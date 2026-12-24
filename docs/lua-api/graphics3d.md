@@ -759,7 +759,7 @@ The properties of the `sprite3d` component, which `node:addComponent('sprite3d',
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `texture` | string | `''` | The package path of the picture, or `''` for none. |
-| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. |
+| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. The filter `'pixelArt'` of 2D draws like `'linear'` here. |
 | `wrap` | string | `'clamp'` | How the texture goes on past its edges, as in [`assets.texture`](assets.md). |
 | `source` | Vec4 | zero | The part of the texture that shows, its `x`, `y`, width and height in pixels, and all of it for a size of 0. |
 | `offset` | Vec2 | zero | Where the source sits in the original picture of a trimmed frame, in pixels. |
@@ -911,7 +911,7 @@ The properties of the `points3d` component, which `node:addComponent('points3d',
 | `size` | number | `4` | The whole width of a point in points of the screen, or in meters without `screenSize`. |
 | `shape` | string | `'circle'` | The shape of the points, `'circle'` or `'square'`. |
 | `texture` | string | `''` | The package path of the picture that covers the square around each point, or `''` for none. |
-| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. |
+| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. The filter `'pixelArt'` of 2D draws like `'linear'` here. |
 | `wrap` | string | `'clamp'` | How the texture goes on past its edges, as in [`assets.texture`](assets.md). |
 | `rotation` | number | `0` | The turn of every point in radians, counter-clockwise as the viewer sees it. |
 | `color` | Color | white | The color that multiplies the texture and the colors of the points. |

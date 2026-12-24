@@ -93,7 +93,7 @@ The functions `assets.load(path, nil, options)` and `assets.loadAsync(path, nil,
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `filter` | string | `'nearest'` | The texture filter of every image of the map, `'nearest'` or `'linear'`. |
+| `filter` | string | `'nearest'` | The texture filter of every image of the map, `'nearest'`, `'linear'` or `'pixelArt'`. |
 | `wrap` | string | `'clamp'` | The texture wrap of every image of the map on every axis, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`. |
 | `mipmaps` | boolean | `false` | Whether every image of the map keeps smaller copies of itself, as for [`assets.texture`](assets.md#assetstexturepath-options). |
 | `project` | string | none | The path of the `.tiled-project` file of the map inside the content folder, as [Tiled projects](#tiled-projects) describes. |
@@ -927,7 +927,7 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 | `The pattern "<regexp>" of the Tiled world "<path>" captures "<text>", which is not a number.` | A capture group of a pattern of a world matched text that is not a number. |
 | `The class "<name>" of the Tiled project holds itself.` | A class of the project contains itself. |
 | `Unknown option "<key>".` | The options of a map or a world have a key that they do not take. |
-| `The texture option "filter" must be "nearest" or "linear", not <value>.` | The option `filter` has another value. |
+| `The texture option "filter" must be "nearest", "linear" or "pixelArt", not <value>.` | The option `filter` has another value. |
 | `The texture option "wrap" must be "clamp", "repeat", "mirror" or "border", not <value>.` | The option `wrap` has another value. |
 | `The texture option "mipmaps" must be true or false, not <value>.` | The option `mipmaps` is not a boolean. |
 

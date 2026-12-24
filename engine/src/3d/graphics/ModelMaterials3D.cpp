@@ -296,10 +296,10 @@ gltf::Material::TextureInfo ModelMaterials3D::place(std::size_t texture, const M
 gltf::Sampler ModelMaterials3D::getSampler(const graphics::Texture& texture) {
     using Filter = gltf::Sampler::Filter;
     const graphics::Texture::Options options = texture.getOptions();
-    const bool smooth = options.getMinFilter() == graphics::Texture::Filter::Linear;
-    const bool blended = options.getMipFilter() == graphics::Texture::Filter::Linear;
+    const bool smooth = options.getMinFilter() != graphics::Texture::Filter::Nearest;
+    const bool blended = options.getMipFilter() != graphics::Texture::Filter::Nearest;
     gltf::Sampler sampler;
-    sampler.magFilter = options.filter == graphics::Texture::Filter::Linear ? Filter::Linear : Filter::Nearest;
+    sampler.magFilter = options.filter == graphics::Texture::Filter::Nearest ? Filter::Nearest : Filter::Linear;
     sampler.wrapS = getWrap(options.wrapU);
     sampler.wrapT = getWrap(options.wrapV);
     if (texture.getMipLevels() == 1) {

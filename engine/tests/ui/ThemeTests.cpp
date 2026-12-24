@@ -121,7 +121,7 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
         static_cast<void>(read(R"({"name": "x", "imageFilter": "blurry"})"));
         ADD_FAILURE() << "An unknown image filter was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The key \"imageFilter\" of \"themes/broken.json\" needs \"nearest\" or \"linear\", not \"blurry\".");
+        EXPECT_STREQ(error.what(), "The key \"imageFilter\" of \"themes/broken.json\" needs \"nearest\", \"linear\" or \"pixelArt\", not \"blurry\".");
     }
 
     EXPECT_THROW(read(R"({"name": "x", "imageFilter": 1})"), std::invalid_argument);

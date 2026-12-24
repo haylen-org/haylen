@@ -9,7 +9,7 @@ layout(binding=6) uniform haylen_draw_params {
     vec4 haylen_fade_more_offset;
     vec4 haylen_draw_tint;
     float haylen_fade_count;
-    // 0 when the texture of the draw has mip levels or a batch picks one of several textures, 1 when it has a single level, which lookups read without slopes, and 2 for the white texture, whose texels are all 1.
+    // 0 when the filter of the texture is `pixelArt`, whose lookups keep the inside of every texel flat, 1 when it has mip levels or a batch picks one of several textures, 2 when it has a single level, which lookups read without slopes, and 3 for the white texture, whose texels are all 1.
     float haylen_texture_form;
 };
 

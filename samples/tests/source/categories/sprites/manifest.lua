@@ -26,5 +26,6 @@ return {
         {code = 'SPR-022', dimension = '2d', title = 'Untrusted images', description = 'A picture decoded only within the longest side the app accepts, and two damaged files, a header that declares a huge image and data that inflates past its image, refused before they take memory.', module = 'untrusted-images'},
         {code = 'SPR-023', dimension = '2d', title = 'Transforms, tints and clips', description = 'Badges that pushed transforms turn and scale, nested transforms that compose, a group colored by one tint, stripes cut by a clip with rounded corners and a turned clip, and a text laid out once and drawn at several places.', module = 'placement'},
         {code = 'SPR-024', dimension = '2d', title = 'Boxes', description = 'A box shaped by the panel, with corners of two radii and four shapes, borders inside, across or outside the edge, solid, dashed or dotted, gradients and outer and inner shadows, beside a grid of boxes that each show one feature.', module = 'boxes'},
+        {code = 'SPR-025', dimension = '2d', title = 'Texture filters', description = 'One knight of pixel art drawn with the filters nearest, linear and pixelArt side by side, at any scale and turning slowly.', module = 'texture-filters'},
     },
 }

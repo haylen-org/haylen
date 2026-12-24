@@ -46,7 +46,7 @@ The `loop` of a sprite animation and of the options of a clip player and an anim
 
 A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `spriteAtlas2d` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas`](#spriteatlas).
 
-The optional options table takes the texture options `filter` (`'nearest'` or `'linear'`, default `'nearest'`), `wrap` (`'clamp'`, `'repeat'` or `'mirror'`, default `'clamp'`) and `mipmaps` (default `false`). Mipmaps keep smaller copies of the image for frames drawn far smaller than they are painted, such as a crowd. Any other key raises `Unknown option "<key>".` The atlas image shares the texture cache, so `atlas.texture` is the same texture that `assets.texture` returns for that image with the same options. The call `assets.loadAsync('ui/hero.json', 'spriteAtlas2d'):await()` loads it without blocking, inside a coroutine.
+The optional options table takes the texture options `filter` (`'nearest'`, `'linear'` or `'pixelArt'`, default `'nearest'`), `wrap` (`'clamp'`, `'repeat'` or `'mirror'`, default `'clamp'`) and `mipmaps` (default `false`). Mipmaps keep smaller copies of the image for frames drawn far smaller than they are painted, such as a crowd. Any other key raises `Unknown option "<key>".` The atlas image shares the texture cache, so `atlas.texture` is the same texture that `assets.texture` returns for that image with the same options. The call `assets.loadAsync('ui/hero.json', 'spriteAtlas2d'):await()` loads it without blocking, inside a coroutine.
 
 ```lua
 local assets = require('haylen.assets')

@@ -1372,7 +1372,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, const Draws& draws) {
             currentClip.reset();
         }
 
-        const TextureForm form = command.program == Program::Batch ? TextureForm::Levels : getTextureForm(*command.texture);
+        const TextureForm form = getTextureForm(*command.texture, command.program == Program::Batch);
         if (fresh || command.transform != currentTransform || command.tint != currentTint || command.fade != currentFade || form != currentForm) {
             applyUniforms(placed, command.blend, passRect.getSize());
             applyDraw(command.fade, command.transform, form, command.tint);
@@ -1916,13 +1916,22 @@ void FrameSubmitter::applyDraw(std::uint32_t fade, const math::Transform2D& tran
     applyBlock(RendererState::kDrawBlock, params);
 }
 
-// A texture without mipmaps, such as the atlas of text, a render target or a dynamic texture, has a single level.
-FrameSubmitter::TextureForm FrameSubmitter::getTextureForm(const graphics::TextureResource& texture) const noexcept {
+// The textures of a batch share their filter. A texture without mipmaps, such as the atlas of text, a render target or a dynamic texture, has a single level.
+FrameSubmitter::TextureForm FrameSubmitter::getTextureForm(const graphics::TextureResource& texture, bool several) const noexcept {
+    const graphics::Texture::Options& options = texture.getOptions();
+    if (options.filter == graphics::Texture::Filter::PixelArt) {
+        return TextureForm::PixelArt;
+    }
+
+    if (several) {
+        return TextureForm::Levels;
+    }
+
     if (&texture == state.white.getResource().get()) {
         return TextureForm::White;
     }
 
-    return texture.getOptions().mipmaps.value_or(false) ? TextureForm::Levels : TextureForm::SingleLevel;
+    return options.mipmaps.value_or(false) ? TextureForm::Levels : TextureForm::SingleLevel;
 }
 
 // Alpha and opaque draws cover the surface and the info by straight alpha and premultiplied draws by premultiplied alpha, while adding, multiplying and screen draws leave them, and multiplying draws also leave the emission.

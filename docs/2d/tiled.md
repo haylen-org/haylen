@@ -76,7 +76,7 @@ A map drawn smaller than its tiles reads the mipmaps of the tileset, smaller cop
 
 Maps are assets of [`haylen.assets`](../lua-api/assets.md). The asset type `tiled` handles `.tmj` files and `tiledWorld` handles `.world` files, so `assets.load` finds the type from the extension. The type `tiledRules` loads automapping rules. Rules have no extension of their own, so pass that type by name. Loading a map also loads its external tilesets, its templates and its images.
 
-The options of a map set the texture `filter`, `wrap` and `mipmaps` of all its images, and its `project` file. The filter is `'nearest'` by default, which keeps pixel art sharp. Use `'linear'` for art painted in high definition. The [reference](../lua-api/tiled.md#loading-maps-and-worlds) lists the options.
+The options of a map set the texture `filter`, `wrap` and `mipmaps` of all its images, and its `project` file. The filter is `'nearest'` by default, which keeps pixel art sharp at whole scales, and `'pixelArt'` keeps it sharp and even at any zoom. Use `'linear'` for art painted in high definition. The [reference](../lua-api/tiled.md#loading-maps-and-worlds) lists the options.
 
 ```lua
 local assets = require('haylen.assets')

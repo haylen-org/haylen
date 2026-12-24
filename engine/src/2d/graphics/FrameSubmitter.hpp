@@ -104,8 +104,9 @@ class FrameSubmitter final {
         std::array<float, 2> padding{};
     };
 
-    // The form of the texture of a draw, which lets the lookups of the shader library skip work: a texture with mip levels, or the several textures of a batch, whose lookups pick a level, a texture of a single level, which they read without slopes, and the white texture, whose texels are all 1.
+    // The form of the texture of a draw, which tells the lookups of the shader library what to do: a texture with the filter `PixelArt`, whose texels they keep flat inside, a texture with mip levels, or the several textures of a batch, whose lookups pick a level, a texture of a single level, which they read without slopes, and the white texture, whose texels are all 1.
     enum class TextureForm : std::uint8_t {
+        PixelArt,
         Levels,
         SingleLevel,
         White,
@@ -454,7 +455,7 @@ class FrameSubmitter final {
 
     // Applies the edges of a fade of the frame, or of none for 0, taken to the coordinates of the draw through its transform, the form of its texture and its tint.
     void applyDraw(std::uint32_t fade, const math::Transform2D& transform, TextureForm form, math::Color tint = math::Color::white());
-    [[nodiscard]] TextureForm getTextureForm(const graphics::TextureResource& texture) const noexcept;
+    [[nodiscard]] TextureForm getTextureForm(const graphics::TextureResource& texture, bool several = false) const noexcept;
 
     // Applies the uniforms of how a command is shaded: the lighting of lit passes, with how its blend covers the emission, the surface and the info, and the values of its material.
     void applyShade(const Shade& shade, PassTarget2D pass, Program program, graphics::BlendMode::Type blend);

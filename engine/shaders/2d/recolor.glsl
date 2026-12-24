@@ -36,7 +36,7 @@ vec3 recolor_part(vec4 tint) {
 
 // Yellow is red and green together, so it counts once and leaves the rest of each to its own part, and the alpha of the mask fades the parts out at their soft edges.
 void main() {
-    vec2 point = haylen_inside(uv);
+    vec2 point = haylen_draw_point();
     vec4 mask = texture(sampler2D(part_mask, sprite_sampler), point);
     float yellow = min(mask.r, mask.g);
     vec4 weights = vec4(mask.r - yellow, mask.g - yellow, mask.b, yellow) * mask.a;

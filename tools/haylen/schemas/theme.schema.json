@@ -8,7 +8,7 @@
     "properties": {
         "name": {"type": "string", "minLength": 1, "description": "The name of the theme, which \"ui.setTheme\" and the property \"theme\" of nodes take. A theme of a registered name replaces it."},
         "highContrast": {"anyOf": [{"type": "string", "minLength": 1}, {"const": false}], "description": "The name of the theme that the UI draws while the system asks for higher contrast, or false to keep this theme. A theme without it takes the one of its base."},
-        "imageFilter": {"enum": ["nearest", "linear"], "description": "The texture filter of the pictures of components: \"nearest\" for pixel art or \"linear\" for painted art that the screen scales."},
+        "imageFilter": {"enum": ["nearest", "linear", "pixelArt"], "description": "The texture filter of the pictures of components: \"nearest\" for pixel art at whole scales, \"pixelArt\" for pixel art at any scale or \"linear\" for painted art that the screen scales."},
         "scrollPhysics": {
             "enum": ["platform", "bounce", "stretch", "clamp"],
             "description": "How the content of every area that scrolls and names no physics of its own flings and what it does past its ends: \"platform\", the feel of each platform, \"bounce\", \"stretch\" or \"clamp\"."
@@ -394,7 +394,7 @@
                 "padding": {"$ref": "#/$defs/insets", "description": "The room between the frame of the image and the content, in UI units."},
                 "tint": {"$ref": "#/$defs/themeColor", "description": "A color that multiplies the image."},
                 "colorize": {"type": "boolean", "description": "Whether the image takes the tone color of the component, such as the accent."},
-                "filter": {"enum": ["nearest", "linear"], "description": "The texture filter of the image."},
+                "filter": {"enum": ["nearest", "linear", "pixelArt"], "description": "The texture filter of the image."},
                 "fill": {"enum": ["stretch", "tile"], "description": "Whether the edges and the center stretch or tile."}
             }
         },

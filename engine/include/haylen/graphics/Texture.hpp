@@ -23,9 +23,11 @@ class TextureResource;
 // Shared handle to a GPU texture. The GPU resource is released on the frame thread after the last handle goes away.
 class Texture final {
   public:
+    // `Nearest` reads the closest pixel of the texture and `Linear` blends the pixels around the point. `PixelArt` keeps every pixel of a texture drawn larger in one flat color and blends two of them only along their border, within one pixel of the destination, so pixel art stays sharp and even at any scale and turn of a 2D draw. It draws a texture smaller, and in the draws of 3D, like `Linear`.
     enum class Filter : std::uint8_t {
         Nearest,
         Linear,
+        PixelArt,
     };
 
     // How the texture reads coordinates outside it, along each axis. `Border` reads the border color, on a device whose capabilities have border colors.
@@ -87,17 +89,17 @@ class Texture final {
 
         // Tells whether a lookup blends the pixels of a level at any size.
         [[nodiscard]] constexpr bool blendsPixels() const noexcept {
-            return filter == Filter::Linear || getMinFilter() == Filter::Linear;
+            return filter != Filter::Nearest || getMinFilter() != Filter::Nearest;
         }
 
         // Tells whether a lookup blends pixels, those of a level or those of two mip levels, which takes a format that the device filters.
         [[nodiscard]] constexpr bool filters() const noexcept {
-            return blendsPixels() || getMipFilter() == Filter::Linear;
+            return blendsPixels() || getMipFilter() != Filter::Nearest;
         }
 
         // Tells whether a texture made from an image with these options keeps mipmaps.
         [[nodiscard]] constexpr bool hasMipmaps() const noexcept {
-            return mipmaps.value_or(getMinFilter() == Filter::Linear);
+            return mipmaps.value_or(getMinFilter() != Filter::Nearest);
         }
 
         // The samples of anisotropic filtering that a sampler of the options takes on a device with `most` of them: those that the options ask for, or the most for a texture whose filters are all linear and that has mipmaps, and otherwise one.
@@ -107,7 +109,7 @@ class Texture final {
 
         // Tells whether lookups with the options may take several samples along the longer side of the texture.
         [[nodiscard]] constexpr bool takesAnisotropy() const noexcept {
-            return mipmaps.value_or(false) && filter == Filter::Linear && getMinFilter() == Filter::Linear && getMipFilter() == Filter::Linear;
+            return mipmaps.value_or(false) && filter != Filter::Nearest && getMinFilter() != Filter::Nearest && getMipFilter() != Filter::Nearest;
         }
 
         // Sets the wrap of every axis.
@@ -189,7 +191,7 @@ class Texture final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics::Texture::Filter> : EnumTable<haylen::graphics::Texture::Filter> {
-    static constexpr std::array<Entry, 2> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}}};
+    static constexpr std::array<Entry, 3> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}, {"pixelArt", Value::PixelArt}}};
 };
 
 template <> struct EnumNames<haylen::graphics::Texture::Wrap> : EnumTable<haylen::graphics::Texture::Wrap> {

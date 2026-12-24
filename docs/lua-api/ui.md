@@ -3313,7 +3313,7 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `fontFiles` | object | Font names mapped to TrueType or OpenType files in the package assets. The function `ui.loadTheme` registers them, unless a font with that name already exists. |
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
-| `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
+| `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art at whole scales, `'pixelArt'` for pixel art at any scale, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
 | `scrollPhysics` | string | The [scroll physics](#scroll-physics) of every area that names none: `'platform'`, the default, `'bounce'`, `'stretch'` or `'clamp'`. |
 | `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
 | `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. |
@@ -3327,7 +3327,7 @@ Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnot
 - `The file "<path>" lacks the key "name".` and `The key "name" of "<path>" needs the name of the theme, not "".`
 - `The file "<path>" has the unknown key "<key>". It takes ...`, and `The key "<section>" of "<path>" has the unknown key "<name>".` for a color role, a metric, a font role, a surface, a sound, a token or any other name that the section does not take.
 - `The key "<section>" of "<path>" needs an object, not <value>.` for a section that is not an object.
-- `The key "imageFilter" of "<path>" needs "nearest" or "linear", not <value>.`, and the same for `scrollPhysics`, `tokens.density`, the `filter` and `fill` of surfaces and the colors of `forcedColors`.
+- `The key "imageFilter" of "<path>" needs "nearest", "linear" or "pixelArt", not <value>.`, and the same for `scrollPhysics`, `tokens.density`, the `filter` and `fill` of surfaces and the colors of `forcedColors`.
 - `The key "highContrast" of "<path>" needs the name of a theme or false, not <value>.`
 - `The key "colors.<name>" of "<path>" needs a color such as "#RRGGBB" or "#AARRGGBB", not <value>.`, and `The key "colors.<name>" of "<path>" names the palette color "<color>", which the palette of the theme does not hold.`
 - `The key "metrics.<name>" of "<path>" needs a number of 0 or more, not <value>.`, and the same for sizes, durations, lengths, tints and the other amounts of the theme.
@@ -3774,13 +3774,13 @@ A surface image is an object with these keys. Insets of four numbers run clockwi
 | `padding` | insets | `0` | The space in design units between the edge of the image and the content. It adds to the padding of the component. |
 | `tint` | color | `'#FFFFFFFF'` | A color multiplied with the image. |
 | `colorize` | boolean | `false` | Also multiplies the image with the color the component would fill the area with, such as the tone of a progress bar or the accent of a slider. So one light image serves every color. Without it, the image ignores that color. |
-| `filter` | string | `'nearest'` | The texture filter, `'nearest'` or `'linear'`. |
+| `filter` | string | `'nearest'` | The texture filter, `'nearest'`, `'linear'` or `'pixelArt'`. |
 | `fill` | string | `'stretch'` | The value `'stretch'` or `'tile'` for the edges and the center. A tiled edge or center that is not empty must be at least 1 design unit wide and tall at `scale`. |
 
 A surface image raises these errors, where `<surface>` is the key of the surface, such as `surfaces.panel`:
 
 - `The key "<surface>" of "<path>" has the unknown key "<key>". ...` and `The file "<path>" lacks the key "<surface>.image".`
-- `The key "<surface>.filter" of "<path>" needs "nearest" or "linear", not <value>.` and `The key "<surface>.fill" of "<path>" needs "stretch" or "tile", not <value>.`
+- `The key "<surface>.filter" of "<path>" needs "nearest", "linear" or "pixelArt", not <value>.` and `The key "<surface>.fill" of "<path>" needs "stretch" or "tile", not <value>.`
 - `The key "<surface>.colorize" of "<path>" needs true or false, not <value>.`
 - `The key "<surface>.pieces" of "<path>" needs nine rectangles, not <value>.`, and `The key "<surface>.pieces[0]" of "<path>" needs four numbers: x, y, width and height, not <value>.`, the same for `source`.
 - `The key "<surface>.slice" of "<path>" needs one, two or four numbers, not <value>.`, the same for `padding`, and `The key "<surface>.slice[0]" of "<path>" needs a number of 0 or more, not <value>.` for a side that is negative.
@@ -3838,7 +3838,7 @@ scene.push({
 
 #### ui.themeImageFilter()
 
-Returns the texture filter that the pictures of components load with in the active theme: `'nearest'` or `'linear'`. The key `imageFilter` of a [theme file](#theme-files) sets it.
+Returns the texture filter that the pictures of components load with in the active theme: `'nearest'`, `'linear'` or `'pixelArt'`. The key `imageFilter` of a [theme file](#theme-files) sets it.
 
 ```lua
 local ui = require('haylen.ui')

@@ -559,6 +559,45 @@ TEST_P(GpuRenderer2DTest, DrawsTilesWithoutLinesBetweenThem) {
     }
 }
 
+// A texture with the filter `PixelArt` gives every pixel of the destination the share that each texel covers of it, at a scale that is no whole number, for a sprite and for a sprite of a batch with several textures, so no texel looks wider than the others and none blurs.
+TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
+    constexpr int kTexels = 48;
+    constexpr float kScale = 2.4F;
+    constexpr float kLeft = 5.3F;
+    graphics::Image stripes(kTexels, 1, math::Color::black());
+    for (int texel = 1; texel < kTexels; texel += 2) {
+        stripes.fill({texel, 0, 1, 1}, math::Color::white());
+    }
+
+    const graphics::Texture::Options options{.filter = graphics::Texture::Filter::PixelArt};
+    const std::array<graphics::Texture, 2> textures{fixture->engine().getGraphics().createTexture(stripes, options), fixture->engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()), options)};
+    const math::Vec2 size{static_cast<float>(kTexels) * kScale, 40.0F};
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("pixel art", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        const std::array<graphics2d::SpriteInstance, 1> sprites{{{.position = {kLeft, 64.0F}, .size = size, .pivot = {}}}};
+        const std::array<graphics2d::SpriteData, 1> data{};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.draw({.texture = textures[0], .position = {kLeft, 8.0F}, .size = size, .pivot = {}});
+        renderer.drawBatch(textures, sprites, data);
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    const int last = static_cast<int>(kLeft + size.x) - 1;
+    for (int x = static_cast<int>(kLeft) + 1; x < last; ++x) {
+        const float begin = (static_cast<float>(x) - kLeft) / kScale;
+        const float end = begin + 1.0F / kScale;
+        float white = 0.0F;
+        for (int texel = 1; texel < kTexels; texel += 2) {
+            white += std::max(0.0F, std::min(end, static_cast<float>(texel + 1)) - std::max(begin, static_cast<float>(texel))) * kScale;
+        }
+
+        EXPECT_NEAR(image->getPixel(x, 28).r, white, 0.03F) << "The sprite at the column " << x << ".";
+        EXPECT_NEAR(image->getPixel(x, 84).r, white, 0.03F) << "The sprite of the batch at the column " << x << ".";
+    }
+}
+
 // Text of the font that the engine embeds, with an outline and a shadow.
 TEST_P(GpuRenderer2DTest, DrawsText) {
     // clang-format off

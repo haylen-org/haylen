@@ -143,7 +143,7 @@ std::optional<Texture::Filter> TextureAssetOptions::readFilter(const core::Json&
     const core::Json& value = options.at(key);
     const std::optional<Texture::Filter> filter = value.is_string() ? core::EnumNames<Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
     if (!filter) {
-        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"nearest\" or \"linear\", not " + core::JsonValidator::quote(value) + ".");
+        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"nearest\", \"linear\" or \"pixelArt\", not " + core::JsonValidator::quote(value) + ".");
     }
 
     return filter;
