@@ -154,7 +154,7 @@ struct AppConfig {
         bool xrSimulator = true;
     };
 
-    // What the engine reads of the `xr` object, whose other keys only the tooling reads: whether the app reaches the XR runtime of the system through OpenXR on Windows, Linux and Android, and the extensions of OpenXR that the instance enables besides those of the engine where the runtime offers them, such as one that a plugin reaches through the handles of the session.
+    // What the engine reads of the `xr` object, whose `modes` only the tooling reads: whether the app reaches the XR runtime of the system through OpenXR on Windows, Linux and Android, and the extensions of OpenXR that the instance enables besides those of the engine where the runtime offers them, such as one that a plugin reaches through the handles of the session.
     struct Xr {
         bool openXr = false;
         std::vector<std::string> openXrExtensions;

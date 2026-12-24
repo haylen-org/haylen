@@ -715,9 +715,9 @@ void AppConfig::readAccessibility(const JsonReader& section, AppConfig& config) 
     section.readInto("outputMirror", config.accessibility.outputMirror);
 }
 
-// The tooling declares the sessions of `modes`, `required`, `optional`, `referenceSpace` and `frameRate` in the projects of the targets, so the engine reads only how it reaches the runtime of the system.
+// The tooling declares the sessions of `modes` in the projects of the targets, so the engine reads only how it reaches the runtime of the system.
 void AppConfig::readXr(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"modes", "required", "optional", "referenceSpace", "frameRate", "openXr", "openXrExtensions"});
+    section.requireObject({"modes", "openXr", "openXrExtensions"});
     section.readInto("openXr", config.xr.openXr);
     if (const std::optional<JsonReader> extensions = section.find("openXrExtensions")) {
         config.xr.openXrExtensions = readNames(*extensions, "the name of an extension of OpenXR, such as \"XR_FB_passthrough\"");

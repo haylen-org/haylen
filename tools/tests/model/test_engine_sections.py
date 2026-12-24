@@ -13,4 +13,4 @@ class EngineSectionsTest:
         assert values["physics3d.gravity"].origin == f'{app.origin} at "physics3d.gravity"'
         assert values["graphics3d.antialiasing"].origin == f'{app.origin} at "graphics3d.antialiasing"'
         assert values["physics3d.velocitySteps"].origin == EngineSections.DEFAULT_ORIGIN
-        assert "xr.referenceSpace" in values
+        assert "xr.openXr" in values

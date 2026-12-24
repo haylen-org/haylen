@@ -29,8 +29,6 @@
     },
     "xr": {
         "modes": ["immersiveVr", "immersiveAr"],
-        "optional": ["handTracking"],
-        "referenceSpace": "localFloor",
         "openXr": true
     },
     "platforms": {

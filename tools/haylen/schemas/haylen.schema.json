@@ -368,14 +368,10 @@
         },
         "xr": {
             "type": "object",
-            "description": "The XR sessions that the app opens, which the tooling declares in the projects of the targets that run XR, and whether the app reaches the XR runtime of the system through OpenXR.",
+            "description": "The kinds of XR sessions that the app opens, which the tooling declares in the projects of visionOS and the web, and whether the app reaches the XR runtime of the system through OpenXR.",
             "additionalProperties": false,
             "properties": {
                 "modes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["immersiveVr", "immersiveAr"]}, "description": "The kinds of sessions that the app opens: a virtual world that covers the view, or the world of the app over the room around the person."},
-                "required": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/xrFeature"}, "description": "The features without which the app opens no session."},
-                "optional": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/xrFeature"}, "description": "The features that the app uses where the device has them."},
-                "referenceSpace": {"enum": ["viewer", "local", "localFloor", "boundedFloor", "unbounded"], "description": "The space that the poses of a session are relative to, \"localFloor\" by default."},
-                "frameRate": {"type": "number", "exclusiveMinimum": 0, "description": "The frames per second that a session asks the device for, where the device offers it."},
                 "openXr": {"type": "boolean", "description": "Whether the app reaches the XR runtime of the system through OpenXR on Windows, Linux and Android, false by default."},
                 "openXrExtensions": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "The extensions of OpenXR that the instance enables besides those of the engine where the runtime offers them, such as \"XR_FB_passthrough\"."}
             }
@@ -544,7 +540,6 @@
                 }
             }
         },
-        "xrFeature": {"enum": ["handTracking", "bodyTracking", "faceTracking", "eyeTracking", "passthrough", "planes", "meshes", "anchors", "hitTest", "layers", "depthSensing"]},
         "nativePlatform": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",

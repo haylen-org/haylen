@@ -16,7 +16,7 @@ class AssetProfilesTest:
 
     def test_reads_the_profiles_and_rules_of_textures_and_models(self, tmp_path):
         models = {"profiles": {"props": {"weld": True, "compress": "meshopt", "levels": [0.5, 0.25], "textures": "ui"}}, "rules": [{"match": "models/**", "profile": "props"}]}
-        app = ToolingFixture(tmp_path).app({"textures": AssetProfilesTest.TEXTURES, "models": models, "xr": {"modes": ["immersiveVr"], "optional": ["handTracking"]}})
+        app = ToolingFixture(tmp_path).app({"textures": AssetProfilesTest.TEXTURES, "models": models, "xr": {"modes": ["immersiveVr"]}})
 
         manifest = AppManifest.load(app)
 

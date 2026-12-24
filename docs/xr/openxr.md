@@ -10,8 +10,6 @@ OpenXR is the standard of Khronos through which an app talks to the software of 
 {
     "xr": {
         "modes": ["immersiveVr"],
-        "optional": ["handTracking"],
-        "referenceSpace": "localFloor",
         "openXr": true
     }
 }
@@ -25,7 +23,7 @@ local xr = require('haylen.xr')
 
 function Scene:enterHeadset()
     async.spawn(function()
-        local session, message, failure = xr.requestSessionAsync({mode = 'immersiveVr', space = 'localFloor', owner = self}):await()
+        local session, message, failure = xr.requestSessionAsync({mode = 'immersiveVr', space = 'localFloor', optional = {'handTracking'}, owner = self}):await()
         if failure then
             self.status.text = message
             return

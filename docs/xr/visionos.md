@@ -9,8 +9,7 @@ An app on visionOS starts in its window, like on every other platform. An immers
 ```json
 {
     "xr": {
-        "modes": ["immersiveVr", "immersiveAr"],
-        "referenceSpace": "localFloor"
+        "modes": ["immersiveVr", "immersiveAr"]
     }
 }
 ```
