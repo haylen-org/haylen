@@ -7,6 +7,7 @@
 
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon2D.hpp"
@@ -157,7 +158,7 @@ TEST_F(Primitives3DTest, RaisesTextAndVectorImagesIntoClosedSolids) {
     EXPECT_GT(letters.box.max.x, 0.0F);
 
     const std::string document = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#FF0000"/><rect x="10" y="10" width="30" height="30" fill="#0000FF"/></svg>)";
-    const graphics::VectorImage image = graphics::VectorImage::parse(test::TestFiles::bytes(document));
+    const graphics::VectorImage image = graphics::VectorFormats().open(test::TestFiles::bytes(document));
     const Primitives3D::RaisedImage sign = Primitives3D::vectorImage(image, {.extrude = {.depth = 0.1F}});
     ASSERT_EQ(sign.colors.size(), 2U);
     EXPECT_EQ(sign.colors[1], (math::Color{0.0F, 0.0F, 1.0F, 1.0F}));

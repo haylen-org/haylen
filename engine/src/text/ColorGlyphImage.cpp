@@ -14,7 +14,7 @@
 
 namespace haylen::text {
 
-ColorGlyphImage::ColorGlyphImage(hb_font_t& shapingFont, std::uint32_t glyphIndex, const hb_glyph_extents_t& box, float unitScale) : VectorImageResource({static_cast<float>(box.width) * unitScale, static_cast<float>(-box.height) * unitScale}), font(hb_font_reference(&shapingFont), &hb_font_destroy), glyph(glyphIndex), extents(box) {}
+ColorGlyphImage::ColorGlyphImage(hb_font_t& shapingFont, std::uint32_t glyphIndex, const hb_glyph_extents_t& box, float unitScale) : font(hb_font_reference(&shapingFont), &hb_font_destroy), glyph(glyphIndex), extents(box), size(static_cast<float>(box.width) * unitScale, static_cast<float>(-box.height) * unitScale) {}
 
 std::uint8_t ColorGlyphImage::unpremultiply(unsigned int channel, unsigned int alpha) noexcept {
     return static_cast<std::uint8_t>(std::min(255U, (channel * 255U + alpha / 2U) / alpha));

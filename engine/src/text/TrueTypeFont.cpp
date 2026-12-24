@@ -270,9 +270,9 @@ Font::Glyph TrueTypeFont::paintColors(Glyph glyph, std::uint32_t index) const {
     const hb_glyph_extents_t& extents = *found;
     if (const std::shared_ptr<const FontFace>& drawn = face->file->getDrawnFace()) {
         const math::Vec2 size{static_cast<float>(extents.width) * face->scale, static_cast<float>(-extents.height) * face->scale};
-        glyph.image = graphics::VectorImage(std::make_shared<FaceGlyphImage>(drawn, index, size));
+        glyph.image = graphics::VectorImage(std::make_unique<FaceGlyphImage>(drawn, index, size));
     } else {
-        glyph.image = graphics::VectorImage(std::make_shared<ColorGlyphImage>(face->file->getFont(), index, extents, face->scale));
+        glyph.image = graphics::VectorImage(std::make_unique<ColorGlyphImage>(face->file->getFont(), index, extents, face->scale));
     }
 
     glyph.source = {0.0F, 0.0F, glyph.image.getSize().x, glyph.image.getSize().y};

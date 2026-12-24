@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a4bdf5f96468ea312a63b8ffff01cf9f8488b0e0e94965699647c6dc606afd7d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b36f6f9b8b2342bdb80573e1a8afe5d7b8d6ed5457af2899518c0901a6fee2b6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -84,6 +84,26 @@ typedef struct HaylenGraphicsOutputTapImage {
 static const uint64_t HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE = 0x4BB6F5385DE799A8ULL;
 
 // One extension of the files of the format.
+typedef struct HaylenGraphicsVectorFormatExtension {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenGraphicsVectorFormatExtension;
+
+// The id of the type of `HaylenGraphicsVectorFormatExtension`, the hash of `haylen.graphics.VectorFormat.Extension`.
+static const uint64_t HAYLEN_GRAPHICS_VECTOR_FORMAT_EXTENSION_TYPE = 0x794193EF63480C38ULL;
+
+// One outline or hole of what a color shows. The outlines of one color form one area.
+typedef struct HaylenGraphicsVectorPictureOutline {
+    HaylenStruct header;
+    HaylenColor color;
+    const HaylenVec2* points;
+    size_t pointsCount;
+} HaylenGraphicsVectorPictureOutline;
+
+// The id of the type of `HaylenGraphicsVectorPictureOutline`, the hash of `haylen.graphics.VectorPicture.Outline`.
+static const uint64_t HAYLEN_GRAPHICS_VECTOR_PICTURE_OUTLINE_TYPE = 0x09B391C48C79115AULL;
+
+// One extension of the files of the format.
 typedef struct HaylenGraphicsVideoDecoderExtension {
     HaylenStruct header;
     HaylenString text;
@@ -159,6 +179,28 @@ typedef struct HaylenGraphicsOutputTapTable {
     HaylenResult (*tap)(void* self, const HaylenGraphicsOutputTapImage* image, HaylenError* error);
 } HaylenGraphicsOutputTapTable;
 
+// Reads the files of one format of vector images, such as a format that a plugin adds or reads in its own way, which `VectorFormats` holds. The threads of the workers call every function, several at once, so a format keeps no state of a file, and each file that it opens gets a picture of its own.
+typedef struct HaylenGraphicsVectorFormatTable {
+    // Writes the extensions of the files of the format into the sink.
+    void (*listExtensions)(void* self, HaylenSink extensions);
+    // Tells from the bytes of a file whether it belongs to the format.
+    HaylenResult (*recognizes)(void* self, HaylenBytes file, bool* result, HaylenError* error);
+    // Reads a file that the format recognized into a picture, failing with `failed` and the sentence that says why for a file that does not read.
+    HaylenResult (*open)(void* self, HaylenBytes file, HaylenObject* result, HaylenError* error);
+} HaylenGraphicsVectorFormatTable;
+
+// The picture of one file, which never changes once it is open. The threads of the workers call every function, several at once.
+typedef struct HaylenGraphicsVectorPictureTable {
+    // Returns the size that the picture gives itself in its units. An image without a size of finite numbers above 0 fails to load.
+    HaylenVec2 (*getSize)(void* self);
+    // Paints the whole picture into the view, from the top row and the left pixel, as colors of sRGB with straight alpha, four bytes for each pixel. The view starts transparent, and the engine calls it only once it checked the raster against the largest side of an image and spreads the colors of the edges into the transparent pixels around them itself.
+    HaylenResult (*rasterize)(void* self, float scale, int32_t width, int32_t height, varn_dataview* target, HaylenError* error);
+    // Writes the outlines of what each color of the picture shows into the sink, such as for a mesh of 3D that raises a logo, each cut where a later color lies over it, so no two areas overlap. A picture that holds no outlines writes nothing.
+    HaylenResult (*listAreas)(void* self, float tolerance, HaylenSink outlines, HaylenError* error);
+    // Closes the picture once the last image that shows it is gone.
+    void (*release)(void* self);
+} HaylenGraphicsVectorPictureTable;
+
 // Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own.
 typedef struct HaylenGraphicsVideoDecoderTable {
     // Writes the extensions of the files of the format into the sink.
@@ -226,6 +268,17 @@ typedef struct HaylenGraphicsPresenterTable {
     // Presents an image as a frame of its own, between the passes of the frame of the app that `present` presents, such as a frame that a plugin generated between two frames of the app: it draws the image into the swapchain of the surface and submits and presents it before the frame of the app goes on.
     HaylenResult (*presentImage)(void* self, uint64_t image, int32_t surface, HaylenError* error);
 } HaylenGraphicsPresenterTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVectorFormatsTable`.
+static const char HAYLEN_GRAPHICS_VECTOR_FORMATS_SERVICE[] = "haylen.graphics.VectorFormats";
+
+// The formats of vector images, which every vector image that the engine reads goes through, starting with the reader of SVG documents of the engine. A file that a format of a plugin recognizes opens through it before the formats added earlier, the format added last first, so a plugin also takes the place of the reader of SVG.
+typedef struct HaylenGraphicsVectorFormatsTable {
+    // Adds a format until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a format, while the pictures that it opened stay with the images that hold them.
+    HaylenResult (*remove)(void* self, HaylenHandle format, HaylenError* error);
+} HaylenGraphicsVectorFormatsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVideoDecodersTable`.
 static const char HAYLEN_GRAPHICS_VIDEO_DECODERS_SERVICE[] = "haylen.graphics.VideoDecoders";

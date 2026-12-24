@@ -30,6 +30,7 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -960,10 +961,10 @@ int GraphicsBinding::shaderReadUniforms(lua_State* L) {
     return 1;
 }
 
-// Reads the text of an SVG document into a vector image with `newVectorImage(text)`.
+// Reads the bytes of a vector image, such as the text of an SVG document, with `newVectorImage(text)`.
 int GraphicsBinding::newVectorImage(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
-    lua::Stack::push(L, haylen::graphics::VectorImage::parse(std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size())));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics::VectorFormats>().open(std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size())));
     return 1;
 }
 

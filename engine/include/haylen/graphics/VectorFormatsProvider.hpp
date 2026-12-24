@@ -1,0 +1,63 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5510a5ee69acb65bb3a8b7d99cc4bf0bb931bd002c577d514582e680c2643470`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/graphics/VectorFormatClient.hpp"
+#include "haylen/graphics/VectorFormatsClient.hpp"
+
+namespace haylen::graphics {
+
+// The base of an implementation of `haylen.graphics.VectorFormats`, whose object fills the table of the contract with the functions of the class.
+class VectorFormatsProvider {
+  public:
+    virtual ~VectorFormatsProvider() = default;
+
+    VectorFormatsProvider(const VectorFormatsProvider&) = delete;
+    VectorFormatsProvider& operator=(const VectorFormatsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] VectorFormatsClient getClient() noexcept {
+        return VectorFormatsClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static VectorFormatsProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<VectorFormatsProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(VectorFormatClient format, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle format) = 0;
+
+  protected:
+    VectorFormatsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VectorFormatsClient::kName, "add", {}}, [&] { *result = static_cast<VectorFormatsProvider*>(self)->add(VectorFormatClient(format), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle format, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VectorFormatsClient::kName, "remove", {}}, [&] { static_cast<VectorFormatsProvider*>(self)->remove(format); });
+    }
+
+    [[nodiscard]] static const HaylenGraphicsVectorFormatsTable& getTable() noexcept {
+        static constexpr HaylenGraphicsVectorFormatsTable table{.add = &VectorFormatsProvider::addEntry, .remove = &VectorFormatsProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::graphics

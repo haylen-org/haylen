@@ -19,6 +19,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -53,7 +54,7 @@ class SvgExport3DTest : public ::testing::Test {
             throw std::runtime_error("The export drew no image. " + failure);
         }
 
-        return graphics::VectorImage::parse(std::span(reinterpret_cast<const std::uint8_t*>(image->data()), image->size())).rasterize(1.0F);
+        return graphics::VectorFormats().open(std::span(reinterpret_cast<const std::uint8_t*>(image->data()), image->size())).rasterize(1.0F);
     }
 
     static void expectColor(const graphics::Image& image, int x, int y, const math::Color& expected) {

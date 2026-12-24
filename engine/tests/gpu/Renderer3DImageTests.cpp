@@ -146,6 +146,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -6407,7 +6408,7 @@ TEST_P(GpuRenderer3DTest, DrawsEveryPrimitiveWithItsFacesOut) {
     const std::vector<math::Vec2> square{{-0.2F, -0.2F}, {0.2F, -0.2F}, {0.2F, 0.2F}, {-0.2F, 0.2F}};
     const math::Spline3D curve({{-0.6F, -0.3F, 0.0F}, {-0.2F, 0.3F, 0.2F}, {0.2F, -0.3F, -0.2F}, {0.6F, 0.3F, 0.0F}});
     const std::string drawing = R"(<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffffff"/><circle cx="50" cy="50" r="30" fill="#c0c0c0"/></svg>)";
-    const graphics::VectorImage logo = graphics::VectorImage::parse({reinterpret_cast<const std::uint8_t*>(drawing.data()), drawing.size()});
+    const graphics::VectorImage logo = graphics::VectorFormats().open({reinterpret_cast<const std::uint8_t*>(drawing.data()), drawing.size()});
     const auto letters = fixture->engine().getService<text::FontLibrary>().getDefaultFont()->layout("Ag", {.size = 80.0F, .bold = true, .underline = true});
     // clang-format off
     const std::vector<std::pair<std::string_view, graphics3d::MeshData3D>> primitives{

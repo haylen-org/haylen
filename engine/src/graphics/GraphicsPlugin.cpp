@@ -26,6 +26,7 @@
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/graphics/VectorFormatsClient.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -38,6 +39,8 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Graphics");
     definition.provide(imageDecoders);
     definition.provide(ImageDecodersClient::kName, imageDecodersService.getObject());
+    definition.provide(vectorFormats);
+    definition.provide(VectorFormatsClient::kName, vectorFormatsService.getObject());
     definition.provide(externalTextures);
     definition.provide(gpu::DeviceClient::kName, deviceService.getObject());
     definition.provide(gpu::NativeInteropClient::kName, nativeInterop.getObject());
@@ -52,6 +55,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
     imageDecodersService.start(engine.getKernel().getLifetimes());
+    vectorFormatsService.start(engine.getKernel().getLifetimes());
     deviceService.start(device);
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
@@ -225,7 +229,7 @@ void GraphicsPlugin::addVectorImages(assets::Manager& assets) {
         .name = "vectorImage",
         .extensions = {".svg"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return VectorImage::parse(request.bytes).getResource(); },
+        .decode = [this](assets::Manager::Request& request) { return vectorFormats.open(request.bytes, request.path).getResource(); },
         .finalize = [](std::shared_ptr<VectorImageResource> resource, const assets::Manager::Request&) { return resource; },
         .view = [](std::shared_ptr<VectorImageResource> resource) { return VectorImage(std::move(resource)); },
     }, getLifetime());

@@ -4,8 +4,8 @@
 #include <memory>
 #include <vector>
 
-#include "graphics/VectorImageResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
+#include "haylen/graphics/VectorPicture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -18,10 +18,13 @@ struct NSVGshape;
 namespace haylen::graphics {
 
 // An SVG document read into the curves of nanosvg, whose size is its view box, its width and height, or the extent of what it draws.
-class SvgDocument final : public VectorImageResource {
+class SvgDocument final : public VectorPicture {
   public:
     SvgDocument(std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> parsed, math::Vec2 documentSize) noexcept;
 
+    [[nodiscard]] math::Vec2 getSize() const noexcept override {
+        return size;
+    }
     [[nodiscard]] Image rasterize(float scale) const override;
     [[nodiscard]] std::vector<VectorImage::Area> getAreas(float tolerance) const override;
 
@@ -39,6 +42,7 @@ class SvgDocument final : public VectorImageResource {
     static void appendDashes(const std::vector<math::Vec2>& line, const NSVGshape& shape, float zoom, std::vector<math::Polygon2D::Outline>& dashes);
 
     std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> document;
+    math::Vec2 size;
 };
 
 } // namespace haylen::graphics

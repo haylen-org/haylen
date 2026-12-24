@@ -8,6 +8,7 @@
 #include "2d/graphics/VectorAtlas.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -16,7 +17,7 @@ namespace haylen::graphics2d {
 class VectorAtlas2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static graphics::VectorImage parse(std::string_view svg) {
-        return graphics::VectorImage::parse(std::span(reinterpret_cast<const std::uint8_t*>(svg.data()), svg.size()));
+        return graphics::VectorFormats().open(std::span(reinterpret_cast<const std::uint8_t*>(svg.data()), svg.size()));
     }
 
     test::EngineFixture fixture;

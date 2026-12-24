@@ -57,7 +57,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `fontFamily` | `.fontfamily` | A [`FontFamily`](graphics.md#fontfamily) from a JSON file whose keys are those of [`graphics.newFontFamily`](graphics.md#graphicsnewfontfamilyfaces) with the path of a font in place of each font, as [font family files](graphics.md#font-family-files) describes. Its fonts load as the `font` and `bitmapFont` assets of their files. | None. |
 | `shader` | `.shader` | Shader from [`haylen.graphics`](graphics.md), compiled by the tooling as the [shader guide](../graphics/shaders.md) explains. | None. |
 | `colorLut` | `.cube`, `.3dl`, and an image loaded with the type `'colorLut'` | A volume Texture from [`haylen.graphics`](graphics.md) of a table of colors that grades the colors of a screen, which the `grading.lut` of the [post chain](graphics3d.md#the-post-chain) of a 3D camera takes. An image is a strip of square tiles, one for each step of blue from left to right, whose columns step red from the left and whose rows step green from the top. A table holds 2 to 128 steps on each axis, and a `.cube` file whose domain is not 0 to 1 does not read. | None. |
-| `vectorImage` | `.svg` | VectorImage from [`haylen.graphics`](graphics.md#vectorimage), an SVG document that draws sharp at any size. | None. |
+| `vectorImage` | `.svg` | VectorImage from [`haylen.graphics`](graphics.md#vectorimage), an SVG document that draws sharp at any size. The files of a [format of a plugin](../2d/graphics.md#vector-formats-of-plugins) load as this type too. | None. |
 | `video` | `.mp4`, `.m4v`, `.mov`, `.webm` | A [`VideoFile`](video.md#videofile) that [`video.load`](video.md#videoloadfile-options) plays. The file streams as a video plays it, so its load reads nothing of it. | None. |
 | `json` | `.json` | A plain Lua table, with objects as tables with string keys and arrays as sequences. | None. |
 | `catalog` | None, so load a language file with the type `'catalog'` | A table with the `language` that the file is named after, in its canonical form, and its `texts`, the table that [`localization.add`](localization.md#localizationaddlanguage-table) takes. The language files of a folder that [`haylen.localization`](localization.md) loads are these assets. | None. |
@@ -169,7 +169,7 @@ print(shader.name, #shader.uniforms)
 
 #### assets.vectorImage(path)
 
-Loads an `.svg` file at once and returns its [`VectorImage`](graphics.md#vectorimage), for [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). A file that is not an SVG document with a size raises `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.`.
+Loads an `.svg` file, or a file of a [format of a plugin](../2d/graphics.md#vector-formats-of-plugins), at once and returns its [`VectorImage`](graphics.md#vectorimage), for [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). A file that no format reads raises `The image "<path>" is damaged, or it is not a file of a format of vector images that the engine or a plugin reads, which are .svg.`, and an SVG document without a size raises `The image "<path>" is not an SVG document with a size. Give its root element a view box, or a width and a height.`.
 
 ```lua
 local assets = require('haylen.assets')

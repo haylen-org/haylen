@@ -8,6 +8,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon2D.hpp"
@@ -30,7 +31,7 @@ class VectorImageTest : public ::testing::Test {
     // clang-format on
 
     [[nodiscard]] static haylen::graphics::VectorImage parse(const char* text) {
-        return haylen::graphics::VectorImage::parse(test::TestFiles::bytes(text));
+        return haylen::graphics::VectorFormats().open(test::TestFiles::bytes(text));
     }
 };
 
@@ -166,14 +167,20 @@ TEST_F(VectorImageTest, ReadsStylesWithEmptyDeclarations) {
 }
 
 TEST_F(VectorImageTest, RejectsDocumentsWithoutASize) {
-    try {
-        static_cast<void>(parse("not an svg document"));
-        ADD_FAILURE() << "Text without an SVG document was read.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.");
-    }
+    // clang-format off
+    const auto fail = [](const char* document) {
+        try {
+            static_cast<void>(parse(document));
+        } catch (const std::runtime_error& error) {
+            return std::string(error.what());
+        }
 
-    EXPECT_THROW(static_cast<void>(parse(R"(<svg xmlns="http://www.w3.org/2000/svg"></svg>)")), std::invalid_argument);
+        return std::string();
+    };
+    // clang-format on
+
+    EXPECT_EQ(fail("not an svg document"), "The image is damaged, or it is not a file of a format of vector images that the engine or a plugin reads, which are .svg.");
+    EXPECT_EQ(fail(R"(<svg xmlns="http://www.w3.org/2000/svg"></svg>)"), "The image is not an SVG document with a size. Give its root element a view box, or a width and a height.");
 
     // A document that names no size takes the size of what it draws.
     EXPECT_EQ(parse(R"(<svg xmlns="http://www.w3.org/2000/svg"><rect x="2" width="4" height="3"/></svg>)").getSize(), haylen::math::Vec2(4.0F, 3.0F));
@@ -184,7 +191,7 @@ TEST_F(VectorImageTest, LoadsAndRasterizesFromLua) {
     fixture.runLua("assets = require('haylen.assets') graphics = require('haylen.graphics') icon = assets.vectorImage('icons/icon.svg')");
     EXPECT_EQ(fixture.lua("return icon.width .. ' ' .. icon.height .. ' ' .. tostring(icon == assets.load('icons/icon.svg')) .. ' ' .. assets.typeForPath('icons/icon.svg')"), "40.0 20.0 true vectorImage");
     EXPECT_EQ(fixture.lua("return graphics.newVectorImage('<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 4\"/>').width"), "8.0");
-    EXPECT_NE(fixture.lua("return graphics.newVectorImage('nothing')").find("The bytes are not an SVG document with a size."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newVectorImage('nothing')").find("it is not a file of a format of vector images"), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(

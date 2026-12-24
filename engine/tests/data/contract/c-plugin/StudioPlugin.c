@@ -3,12 +3,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenGraphics.h"
 #include "haylen/contract/c/HaylenText.h"
 #include "haylen/contract/c/HaylenUi.h"
+#include "varn/varn.h"
 
 // The services that the plugin requires.
-enum { STUDIO_REQUIREMENTS = 5 };
+enum { STUDIO_REQUIREMENTS = 7 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires and the owner of everything that it adds.
 typedef struct StudioState {
@@ -19,6 +22,8 @@ typedef struct StudioState {
     HaylenObject themes;
     HaylenObject editors;
     HaylenObject previews;
+    HaylenObject formats;
+    HaylenObject assetTypes;
     HaylenOwner owner;
 
     // The fields of the cell that the property editor showed last, which stay valid until its next call.
@@ -144,6 +149,92 @@ static HaylenResult studioAddPreview(const StudioState* state, HaylenError* erro
     return previews->add(state->previews.self, studioText("video"), &view, state->owner, &added, error);
 }
 
+static void badgeListExtensions(void* self, HaylenSink extensions) {
+    HaylenGraphicsVectorFormatExtension badge;
+    (void)self;
+    memset(&badge, 0, sizeof badge);
+    badge.header.type = HAYLEN_GRAPHICS_VECTOR_FORMAT_EXTENSION_TYPE;
+    badge.text = studioText(".badge");
+    extensions.write(extensions.user, &badge);
+}
+
+static HaylenResult badgeRecognizes(void* self, HaylenBytes file, bool* result, HaylenError* error) {
+    (void)self;
+    (void)error;
+    *result = file.size >= 5 && (memcmp(file.data, "BADGE", 5) == 0 || memcmp(file.data, "<svg ", 5) == 0);
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenVec2 badgeGetSize(void* self) {
+    const HaylenVec2 size = {20.0F, 10.0F};
+    (void)self;
+    return size;
+}
+
+static HaylenResult badgeRasterize(void* self, float scale, int32_t width, int32_t height, varn_dataview* target, HaylenError* error) {
+    unsigned char* pixels = (unsigned char*)varn_dataview_data(target);
+    const size_t count = (size_t)width * (size_t)height;
+    size_t index = 0;
+    (void)self;
+    (void)scale;
+    (void)error;
+    for (index = 0; index < count; ++index) {
+        pixels[index * 4] = 255;
+        pixels[index * 4 + 3] = 255;
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult badgeListAreas(void* self, float tolerance, HaylenSink outlines, HaylenError* error) {
+    static const HaylenVec2 corners[4] = {{0.0F, 0.0F}, {20.0F, 0.0F}, {20.0F, 10.0F}, {0.0F, 10.0F}};
+    HaylenGraphicsVectorPictureOutline outline;
+    (void)self;
+    (void)tolerance;
+    (void)error;
+    memset(&outline, 0, sizeof outline);
+    outline.header.type = HAYLEN_GRAPHICS_VECTOR_PICTURE_OUTLINE_TYPE;
+    outline.color.r = 1.0F;
+    outline.color.a = 1.0F;
+    outline.points = corners;
+    outline.pointsCount = 4;
+    outlines.write(outlines.user, &outline);
+    return HAYLEN_RESULT_OK;
+}
+
+// Every badge shows the same picture, which holds nothing to free.
+static void badgeRelease(void* self) {
+    (void)self;
+}
+
+static HaylenResult badgeOpen(void* self, HaylenBytes file, HaylenObject* result, HaylenError* error) {
+    static const HaylenGraphicsVectorPictureTable pictureTable = {badgeGetSize, badgeRasterize, badgeListAreas, badgeRelease};
+    (void)self;
+    (void)file;
+    (void)error;
+    result->table = &pictureTable;
+    result->self = NULL;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult studioAddFormat(StudioState* state, HaylenError* error) {
+    static const HaylenGraphicsVectorFormatTable badgeTable = {badgeListExtensions, badgeRecognizes, badgeOpen};
+    const HaylenGraphicsVectorFormatsTable* formats = (const HaylenGraphicsVectorFormatsTable*)state->formats.table;
+    const HaylenAssetsTypesTable* types = (const HaylenAssetsTypesTable*)state->assetTypes.table;
+    const HaylenString extension = studioText(".badge");
+    HaylenObject badge;
+    HaylenHandle added = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    badge.table = &badgeTable;
+    badge.self = state;
+    result = formats->add(state->formats.self, badge, state->owner, &added, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    return types->addExtensions(state->assetTypes.self, studioText("vectorImage"), &extension, 1, state->owner, &added, error);
+}
+
 // Adds every entry under an owner of the plugin, which ends when the plugin stops or retires them.
 static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     StudioState* state = (StudioState*)self;
@@ -169,6 +260,10 @@ static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenEr
 
     if (result == HAYLEN_RESULT_OK) {
         result = studioAddPreview(state, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = studioAddFormat(state, error);
     }
 
     return result;
@@ -211,6 +306,10 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* ker
     state->requirements[3].resolved = &state->editors;
     state->requirements[4].service = studioText(HAYLEN_UI_FILE_PREVIEWS_SERVICE);
     state->requirements[4].resolved = &state->previews;
+    state->requirements[5].service = studioText(HAYLEN_GRAPHICS_VECTOR_FORMATS_SERVICE);
+    state->requirements[5].resolved = &state->formats;
+    state->requirements[6].service = studioText(HAYLEN_ASSETS_TYPES_SERVICE);
+    state->requirements[6].resolved = &state->assetTypes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

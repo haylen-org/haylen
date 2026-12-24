@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 319 of the contract.
+The engine follows version 320 of the contract.
 
 ## The context ai
 
@@ -3202,6 +3202,48 @@ The image of an output that the frame drew.
 | `image` | `u64` | The id of the image in `haylen.gpu.NativeInterop`, which holds what the frame drew into the output. |
 | `size` | `vec2` | The size of the image in pixels. |
 
+### `haylen.graphics.VectorFormat`
+
+An interface. Reads the files of one format of vector images, such as a format that a plugin adds or reads in its own way, which `VectorFormats` holds. The threads of the workers call every function, several at once, so a format keeps no state of a file, and each file that it opens gets a picture of its own. The C++ layer calls it through `graphics::VectorFormatClient` and implements it through `graphics::VectorFormatProvider`.
+
+In Lua: Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
+| `recognizes(file: bytes)` | `bool` | `any` | `failed` | Tells from the bytes of a file whether it belongs to the format. |
+| `open(file: bytes)` | `object<VectorPicture>` | `any` | `failed` | Reads a file that the format recognized into a picture, failing with `failed` and the sentence that says why for a file that does not read. |
+
+#### The struct `VectorFormat.Extension` of graphics
+
+One extension of the files of the format.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The extension in lowercase with its dot, such as `.svg`. |
+
+### `haylen.graphics.VectorPicture`
+
+An interface. The picture of one file, which never changes once it is open. The threads of the workers call every function, several at once. The C++ layer calls it through `graphics::VectorPictureClient` and implements it through `graphics::VectorPictureProvider`.
+
+In Lua: Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSize()` | `vec2` | `any` | None | Returns the size that the picture gives itself in its units. An image without a size of finite numbers above 0 fails to load. |
+| `rasterize(scale: f32, width: i32, height: i32, target: view)` | Nothing | `any` | `failed` | Paints the whole picture into the view, from the top row and the left pixel, as colors of sRGB with straight alpha, four bytes for each pixel. The view starts transparent, and the engine calls it only once it checked the raster against the largest side of an image and spreads the colors of the edges into the transparent pixels around them itself. |
+| `listAreas(tolerance: f32, outlines: sink<Outline>)` | Nothing | `any` | `failed` | Writes the outlines of what each color of the picture shows into the sink, such as for a mesh of 3D that raises a logo, each cut where a later color lies over it, so no two areas overlap. A picture that holds no outlines writes nothing. |
+| `release()` | Nothing | `any` | None | Closes the picture once the last image that shows it is gone. |
+
+#### The struct `VectorPicture.Outline` of graphics
+
+One outline or hole of what a color shows. The outlines of one color form one area.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `color` | `color` | The color, with straight alpha. |
+| `points` | `list<vec2>` | The points in the units of the picture with `y` pointing down, three or more, where the last joins the first. A hole runs the other way around than the outline that holds it. |
+
 ### `haylen.graphics.VideoDecoder`
 
 An interface. Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own. The C++ layer calls it through `graphics::VideoDecoderClient` and implements it through `graphics::VideoDecoderProvider`.
@@ -3307,6 +3349,17 @@ The frame that the composer presents.
 | `spares` | `list<u64>` | The ids in `haylen.gpu.NativeInterop` of the spare images that the needs of the presenter ask for. |
 | `size` | `vec2` | The size of the framebuffer of the window in pixels. |
 | `shown` | `bool` | Whether the window shows, so the frame draws into its swapchain. |
+
+### `haylen.graphics.VectorFormats`
+
+A registry service. The formats of vector images, which every vector image that the engine reads goes through, starting with the reader of SVG documents of the engine. A file that a format of a plugin recognizes opens through it before the formats added earlier, the format added last first, so a plugin also takes the place of the reader of SVG. The C++ layer calls it through `graphics::VectorFormatsClient` and implements it through `graphics::VectorFormatsProvider`.
+
+In Lua: Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(format: object<VectorFormat>, owner: owner)` | `handle<VectorFormat>` | `frame` | `invalid`, `stale` | Adds a format until its owner ends or it is removed. |
+| `remove(format: handle<VectorFormat>)` | Nothing | `frame` | `stale` | Removes a format, while the pictures that it opened stay with the images that hold them. |
 
 ### `haylen.graphics.VideoDecoders`
 

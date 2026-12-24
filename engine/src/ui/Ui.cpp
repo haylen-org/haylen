@@ -163,7 +163,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
         .languages = [this](std::string_view language) { return languageProviders.find(language); },
         .themes = [this](std::string_view name) { return findTheme(name); },
-        .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->getTexture(path, options.filter, 1.0F); },
+        .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->isVector(path) ? std::nullopt : std::optional(images->getTexture(path, options.filter, 1.0F)); },
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
         .pixels = [this](std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) { readPixel(path, x, y, std::move(done), std::move(lifetime)); },
@@ -677,7 +677,7 @@ void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead d
         return;
     }
 
-    const bool file = !ui::ImageLibrary::isNamed(path) && !ui::ImageLibrary::isVector(path);
+    const bool file = !ui::ImageLibrary::isNamed(path) && !images->isVector(path);
     const std::optional<std::shared_ptr<graphics::Image>> kept = file ? owner->getAssets().find<std::shared_ptr<graphics::Image>>("image", path) : std::nullopt;
     if (kept && *kept && x < (*kept)->getWidth() && y < (*kept)->getHeight()) {
         done((*kept)->getPixel(x, y), false);
@@ -1387,8 +1387,8 @@ ui::Theme Ui::readTheme(core::Engine& engine, const core::JsonReader& definition
     }
 
     // clang-format off
-    ui::Theme theme = ui::Theme::fromJson(definition, *baseTheme, [&engine](std::string_view texture, graphics::Texture::Options options) {
-        return engine.getAssets().load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options));
+    ui::Theme theme = ui::Theme::fromJson(definition, *baseTheme, [this, &engine](std::string_view path, graphics::Texture::Options options) {
+        return images->isVector(path) ? std::nullopt : std::optional(engine.getAssets().load<graphics::Texture>("texture", path, graphics::TextureAssetOptions::write(options)));
     });
     // clang-format on
     text::FontLibrary& library = engine.getService<text::FontLibrary>();

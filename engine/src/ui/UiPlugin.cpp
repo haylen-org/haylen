@@ -33,7 +33,6 @@
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/FilePreviewsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
-#include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/LanguageProvidersClient.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/MessageStylesClient.hpp"
@@ -140,7 +139,7 @@ void UiPlugin::addThemeType(core::Engine& engine) {
             ui.addTheme(changed);
             *theme = std::move(changed);
         },
-        .dependencies = [](const core::Json& document, const assets::Manager::Request& request) { return findThemeFiles(document, request); },
+        .dependencies = [&engine](const core::Json& document, const assets::Manager::Request& request) { return findThemeFiles(engine.getAssets(), document, request); },
     }, getLifetime());
     // clang-format on
 }
@@ -150,8 +149,8 @@ core::Json UiPlugin::readTheme(const assets::Manager::Request& request) {
     return core::JsonReader::parse(text, request.path);
 }
 
-// The images of the surfaces, besides the SVG documents that raster as they draw, and the font files load first. A surface without an image loads nothing, and a file that breaks the format of themes fails with the sentence that reading it gives.
-std::vector<assets::Manager::Dependency> UiPlugin::findThemeFiles(const core::Json& document, const assets::Manager::Request& request) {
+// The images of the surfaces, besides the vector images that raster as they draw, and the font files load first. A surface without an image loads nothing, and a file that breaks the format of themes fails with the sentence that reading it gives.
+std::vector<assets::Manager::Dependency> UiPlugin::findThemeFiles(const assets::Manager& assets, const core::Json& document, const assets::Manager::Request& request) {
     const core::JsonReader theme(document, request.path);
     std::vector<assets::Manager::Dependency> files;
     if (const std::optional<core::JsonReader> surfaces = theme.find("surfaces"); surfaces && surfaces->isObject()) {
@@ -163,7 +162,7 @@ std::vector<assets::Manager::Dependency> UiPlugin::findThemeFiles(const core::Js
             }
 
             const std::string path = image->readText();
-            if (ImageLibrary::isVector(path)) {
+            if (assets.findTypeForPath(path) == "vectorImage") {
                 continue;
             }
 

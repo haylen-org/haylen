@@ -117,6 +117,174 @@
       ]
     },
     {
+      "name": "VectorFormat",
+      "documentation": "Reads the files of one format of vector images, such as a format that a plugin adds or reads in its own way, which `VectorFormats` holds. The threads of the workers call every function, several at once, so a format keeps no state of a file, and each file that it opens gets a picture of its own.",
+      "lua": {
+        "reason": "Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`."
+      },
+      "structs": [
+        {
+          "name": "Extension",
+          "documentation": "One extension of the files of the format.",
+          "fields": [
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The extension in lowercase with its dot, such as `.svg`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "listExtensions",
+          "documentation": "Writes the extensions of the files of the format into the sink.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "extensions",
+              "type": "sink<Extension>",
+              "documentation": "The sink of the extensions."
+            }
+          ]
+        },
+        {
+          "name": "recognizes",
+          "documentation": "Tells from the bytes of a file whether it belongs to the format.",
+          "thread": "any",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "file",
+              "type": "bytes",
+              "documentation": "The bytes of the file, which stay valid during the call."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the file belongs to the format."
+          }
+        },
+        {
+          "name": "open",
+          "documentation": "Reads a file that the format recognized into a picture, failing with `failed` and the sentence that says why for a file that does not read.",
+          "thread": "any",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "file",
+              "type": "bytes",
+              "documentation": "The bytes of the file, which stay valid during the call, so the picture copies what it keeps."
+            }
+          ],
+          "returns": {
+            "type": "object<VectorPicture>",
+            "documentation": "The picture of the file, which the engine releases. The images that show it may outlive the plugin, so it holds everything that it needs itself."
+          }
+        }
+      ]
+    },
+    {
+      "name": "VectorPicture",
+      "documentation": "The picture of one file, which never changes once it is open. The threads of the workers call every function, several at once.",
+      "lua": {
+        "reason": "Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`."
+      },
+      "structs": [
+        {
+          "name": "Outline",
+          "documentation": "One outline or hole of what a color shows. The outlines of one color form one area.",
+          "fields": [
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color, with straight alpha."
+            },
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points in the units of the picture with `y` pointing down, three or more, where the last joins the first. A hole runs the other way around than the outline that holds it."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getSize",
+          "documentation": "Returns the size that the picture gives itself in its units. An image without a size of finite numbers above 0 fails to load.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The size."
+          }
+        },
+        {
+          "name": "rasterize",
+          "documentation": "Paints the whole picture into the view, from the top row and the left pixel, as colors of sRGB with straight alpha, four bytes for each pixel. The view starts transparent, and the engine calls it only once it checked the raster against the largest side of an image and spreads the colors of the edges into the transparent pixels around them itself.",
+          "thread": "any",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The pixels of the raster for each unit of the picture."
+            },
+            {
+              "name": "width",
+              "type": "i32",
+              "documentation": "The width of the raster in pixels, the width of the picture at the scale rounded up."
+            },
+            {
+              "name": "height",
+              "type": "i32",
+              "documentation": "The height of the raster in pixels, the height of the picture at the scale rounded up."
+            },
+            {
+              "name": "target",
+              "type": "view",
+              "documentation": "The view that receives the pixels, exactly as many bytes as the raster holds."
+            }
+          ]
+        },
+        {
+          "name": "listAreas",
+          "documentation": "Writes the outlines of what each color of the picture shows into the sink, such as for a mesh of 3D that raises a logo, each cut where a later color lies over it, so no two areas overlap. A picture that holds no outlines writes nothing.",
+          "thread": "any",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tolerance",
+              "type": "f32",
+              "documentation": "How far the outlines may stray from the curves of the picture, in its units and above 0."
+            },
+            {
+              "name": "outlines",
+              "type": "sink<Outline>",
+              "documentation": "The sink of the outlines."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Closes the picture once the last image that shows it is gone.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own.",
       "lua": {"reason": "Decoders of video files open files and decode frames on the threads of the workers, where Lua never runs, and scripts play the videos of every format through `haylen.video`."},
@@ -370,6 +538,56 @@
               "name": "surface",
               "type": "i32",
               "documentation": "The surface, 0 for the window, which fails with `invalid` for a surface that the device does not have."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "VectorFormats",
+      "kind": "registry",
+      "documentation": "The formats of vector images, which every vector image that the engine reads goes through, starting with the reader of SVG documents of the engine. A file that a format of a plugin recognizes opens through it before the formats added earlier, the format added last first, so a plugin also takes the place of the reader of SVG.",
+      "lua": {
+        "reason": "Formats read files on the threads of the workers, where Lua never runs, and scripts load the vector images of every format as `vectorImage` assets through `haylen.assets` and read them with `graphics.newVectorImage`."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a format until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "format",
+              "type": "object<VectorFormat>",
+              "documentation": "The format, which stays valid while it is added and which lists at least one extension, each with its dot."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the format, or 0 for a format that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<VectorFormat>",
+            "documentation": "The handle of the format, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a format, while the pictures that it opened stay with the images that hold them.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "format",
+              "type": "handle<VectorFormat>",
+              "documentation": "The handle of the format."
             }
           ]
         }

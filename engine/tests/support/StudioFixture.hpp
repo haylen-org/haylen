@@ -28,7 +28,11 @@ class StudioFixture final : public EngineFixture {
   private:
     [[nodiscard]] static std::map<std::string, std::string> files() {
         const std::vector<std::uint8_t> badge = TestFiles::pngImage(32, 8, 0xFFFFFFFFU);
-        return {{"content/studio/badge.png", {badge.begin(), badge.end()}}};
+        return {
+            {"content/studio/badge.png", {badge.begin(), badge.end()}},
+            {"content/studio/logo.badge", "BADGE"},
+            {"content/studio/logo.svg", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 4"><rect width="6" height="4" fill="#0000FF"/></svg>)"},
+        };
     }
 };
 

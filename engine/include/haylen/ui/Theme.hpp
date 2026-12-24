@@ -401,8 +401,8 @@ class Theme final {
         float interval = 0.05F;
     };
 
-    // Loads a texture for a theme image from a path relative to the package `content/` folder.
-    using TextureLoader = std::function<graphics::Texture(std::string_view path, graphics::Texture::Options options)>;
+    // Loads the texture of a theme image from a path relative to the package `content/` folder, or answers nothing for a vector image, which rasters while it draws.
+    using TextureLoader = std::function<std::optional<graphics::Texture>(std::string_view path, graphics::Texture::Options options)>;
 
     static constexpr std::size_t kColorCount = static_cast<std::size_t>(Color::CodeDirective) + 1;
     static constexpr std::size_t kMetricCount = static_cast<std::size_t>(Metric::OverlayOpacity) + 1;

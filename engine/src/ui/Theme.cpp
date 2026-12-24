@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "haylen/text/FontLibrary.hpp"
-#include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 
@@ -68,16 +67,16 @@ Theme::Image Theme::readImage(const core::JsonReader& value, const TextureLoader
     graphics::Texture::Options options;
     value.readInto("filter", options.filter);
 
-    // An SVG document rasters while it draws, at the pixels its borders cover, so it loads no texture here.
+    // A vector image rasters while it draws, at the pixels its borders cover, so it loads no texture here.
     const std::string path = value.at("image").readText();
-    const bool vector = ImageLibrary::isVector(path);
-    const graphics::Texture texture = vector ? graphics::Texture{} : loadTexture(path, options);
+    const std::optional<graphics::Texture> loaded = loadTexture(path, options);
+    const graphics::Texture texture = loaded.value_or(graphics::Texture{});
     const std::optional<core::JsonReader> pieces = value.find("pieces");
     const std::optional<core::JsonReader> source = value.find("source");
     const std::optional<core::JsonReader> slice = value.find("slice");
 
     Image image;
-    if (vector) {
+    if (!loaded) {
         image.vector = path;
         image.whole = !pieces && !source;
         image.borders = slice ? readInsets(*slice) : math::Insets{};

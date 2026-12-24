@@ -17,7 +17,7 @@
 
 namespace haylen::graphics {
 
-SvgDocument::SvgDocument(std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> parsed, math::Vec2 documentSize) noexcept : VectorImageResource(documentSize), document(std::move(parsed)) {}
+SvgDocument::SvgDocument(std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> parsed, math::Vec2 documentSize) noexcept : document(std::move(parsed)), size(documentSize) {}
 
 // The rasterizer of nanosvg spreads the colors of the edges into the transparent pixels around them as it turns its premultiplied pixels into straight ones.
 Image SvgDocument::rasterize(float scale) const {

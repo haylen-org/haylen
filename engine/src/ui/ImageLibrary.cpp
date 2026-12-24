@@ -1,7 +1,6 @@
 #include "haylen/ui/ImageLibrary.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -15,16 +14,19 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/VectorImage.hpp"
-#include "haylen/io/Path.hpp"
 
 namespace haylen::ui {
 
 ImageLibrary::ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget) : assets(assetManager), device(graphicsDevice), jobs(jobSystem), rasterBudget(budget) {}
 
-bool ImageLibrary::isVector(std::string_view path) noexcept {
-    constexpr std::string_view svg = ".svg";
-    const std::string_view extension = io::Path::extension(path);
-    return std::ranges::equal(extension, svg, [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+// What the UI drew once answers without asking the asset types, so a frame that draws it again allocates nothing.
+bool ImageLibrary::isVector(std::string_view path) const {
+    if (vectors.contains(path)) {
+        return true;
+    }
+
+    const bool texture = isNamed(path) || std::ranges::any_of(files, [path](const auto& loaded) { return loaded.contains(path); });
+    return !texture && assets.findTypeForPath(path) == "vectorImage";
 }
 
 int ImageLibrary::getStep(float scale) noexcept {
@@ -100,7 +102,7 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
         return requireTexture(path);
     }
 
-    if (!isVector(path) && !isNamed(path)) {
+    if (!isVector(path)) {
         const graphics::Texture& texture = requestFile(path, filter).texture;
         if (!texture.isValid()) {
             markWaiting();
@@ -142,7 +144,7 @@ math::Vec2 ImageLibrary::getSize(std::string_view path, graphics::Texture::Filte
         return requireTexture(path).getSize();
     }
 
-    if (!isVector(path) && !isNamed(path)) {
+    if (!isVector(path)) {
         const graphics::Texture& texture = requestFile(path, filter).texture;
         if (!texture.isValid()) {
             markWaiting();

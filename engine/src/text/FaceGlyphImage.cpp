@@ -8,7 +8,7 @@
 
 namespace haylen::text {
 
-FaceGlyphImage::FaceGlyphImage(std::shared_ptr<const FontFace> source, std::uint32_t glyphIndex, math::Vec2 boxSize) : VectorImageResource(boxSize), face(std::move(source)), glyph(glyphIndex) {}
+FaceGlyphImage::FaceGlyphImage(std::shared_ptr<const FontFace> source, std::uint32_t glyphIndex, math::Vec2 boxSize) : face(std::move(source)), glyph(glyphIndex), size(boxSize) {}
 
 graphics::Image FaceGlyphImage::rasterize(float scale) const {
     const auto [width, height] = graphics::VectorImage::getRasterSize(getSize(), scale);

@@ -2413,11 +2413,11 @@ print(simulation:get('spring').g)
 
 ## VectorImage
 
-A `VectorImage` is an SVG document read into curves, or the colors of a color glyph of a font, which draws sharp at any size with [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). Load one from a `.svg` file with `assets.vectorImage(path)` or `assets.load(path)`, or make one with `graphics.newVectorImage`, and take the image of a color glyph from the `image` of [`font:glyph`](#fontglyphcharacter). The [rendering guide](../2d/graphics.md#vector-images) lists the parts of SVG that the engine reads and explains how it rasterizes them. Two images compare equal with `==` when they are the same image. A file that changes on disk loads anew the next time the app asks for it, and the images the app holds keep their document.
+A `VectorImage` is an SVG document read into curves, a picture of a [format of a plugin](../2d/graphics.md#vector-formats-of-plugins), or the colors of a color glyph of a font, which draws sharp at any size with [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). Load one from a `.svg` file with `assets.vectorImage(path)` or `assets.load(path)`, or make one with `graphics.newVectorImage`, and take the image of a color glyph from the `image` of [`font:glyph`](#fontglyphcharacter). The [rendering guide](../2d/graphics.md#vector-images) lists the parts of SVG that the engine reads and explains how it rasterizes them. Two images compare equal with `==` when they are the same image. A file that changes on disk loads anew the next time the app asks for it, and the images the app holds keep their document.
 
 ### graphics.newVectorImage(text)
 
-Reads `text`, the text of an SVG document, into a `VectorImage`, such as a document that an app builds or downloads. Images of the package load with [`assets.vectorImage`](assets.md#assetsvectorimagepath), which reads them on a worker thread and caches them. Text that is not an SVG document with a size raises `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.`.
+Reads `text`, the text of an SVG document or the bytes of a file of a [format of a plugin](../2d/graphics.md#vector-formats-of-plugins), into a `VectorImage`, such as a document that an app builds or downloads. Images of the package load with [`assets.vectorImage`](assets.md#assetsvectorimagepath), which reads them on a worker thread and caches them. Bytes that no format reads raise `The image is damaged, or it is not a file of a format of vector images that the engine or a plugin reads, which are .svg.`, and an SVG document without a size raises `The image is not an SVG document with a size. Give its root element a view box, or a width and a height.`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -2678,7 +2678,8 @@ These messages come from the functions and methods of the module.
 | `The texture "<name>" of the shader "<shader>" reads the state of that name. Fill the state from a texture with "write".` | A value of the simulation takes the name of a state. |
 | `The state "<state>" of the simulation takes a flat texture of colors of <width> by <height> pixels.` | The texture of `simulation:write` has another kind or size. |
 | `A simulation takes from 1 to 1024 steps in one call, not <count>.` | The count of `simulation:step` is out of range. |
-| `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
+| `The image is not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is an SVG document without a size. |
+| `The image is damaged, or it is not a file of a format of vector images that the engine or a plugin reads, which are <extensions>.` | No format reads the bytes of `graphics.newVectorImage`. |
 | `A bitmap font has no outlines. Use a TrueType or an OpenType font.` | A text of `font:outlines` or `family:outlines` takes a bitmap font. |
 | `The tolerance of the outlines of a text must be a finite number of 0 or more.` | The `tolerance` of `font:outlines` or `family:outlines` is negative or not finite. |
 | `The tolerance of the areas of a vector image must be a finite number of 0 or more.` | The `tolerance` of `vectorImage:areas` is negative or not finite. |

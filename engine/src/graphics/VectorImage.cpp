@@ -2,34 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
-#include <memory>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 
-#include "graphics/SvgDocument.hpp"
-
-#include <nanosvg.h>
+#include "graphics/VectorImageResource.hpp"
+#include "haylen/graphics/VectorPicture.hpp"
 
 namespace haylen::graphics {
 
-// The reader changes the text it reads, which therefore is a copy, and `currentColor` becomes white, which the color of a draw then tints.
-VectorImage VectorImage::parse(std::span<const std::uint8_t> bytes) {
-    std::string text(bytes.begin(), bytes.end());
-    constexpr std::string_view kCurrent = "currentColor";
-    constexpr std::string_view kWhite = "#FFFFFF";
-    for (std::size_t found = text.find(kCurrent); found != std::string::npos; found = text.find(kCurrent, found + kWhite.size())) {
-        text.replace(found, kCurrent.size(), kWhite);
-    }
-
-    std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> document{nsvgParse(text.data(), "px", 96.0F), &nsvgDelete};
-    if (!document || !(document->width > 0.0F && document->height > 0.0F)) {
-        throw std::invalid_argument("The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.");
-    }
-
-    const math::Vec2 size{document->width, document->height};
-    return VectorImage(std::make_shared<SvgDocument>(std::move(document), size));
-}
+VectorImage::VectorImage(std::unique_ptr<const VectorPicture> picture) : resource(std::make_shared<VectorImageResource>(std::move(picture))) {}
 
 math::Vec2 VectorImage::getSize() const {
     return resource->getSize();
@@ -50,7 +31,13 @@ Image VectorImage::rasterize(float scale) const {
         throw std::invalid_argument("The raster of the vector image at this scale would have more than " + std::to_string(Image::kMaxSide) + " pixels on a side. Rasterize it at a smaller scale.");
     }
 
-    return resource->rasterize(scale);
+    Image image = resource->getPicture().rasterize(scale);
+    const auto [width, height] = getRasterSize(resource->getSize(), scale);
+    if (image.getWidth() != width || image.getHeight() != height) {
+        throw std::runtime_error("A vector image did not rasterize into the " + std::to_string(width) + " by " + std::to_string(height) + " pixels of its size. Report it to the author of the reader of its format.");
+    }
+
+    return image;
 }
 
 std::vector<VectorImage::Area> VectorImage::getAreas(float tolerance) const {
@@ -59,7 +46,7 @@ std::vector<VectorImage::Area> VectorImage::getAreas(float tolerance) const {
     }
 
     const math::Vec2 size = resource->getSize();
-    return resource->getAreas(tolerance > 0.0F ? tolerance : std::max(size.x, size.y) * 0.001F);
+    return resource->getPicture().getAreas(tolerance > 0.0F ? tolerance : std::max(size.x, size.y) * 0.001F);
 }
 
 } // namespace haylen::graphics

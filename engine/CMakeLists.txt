@@ -577,6 +577,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/DeviceObjects.cpp
   src/graphics/DeviceState.cpp
   src/graphics/ContractImageDecoder.cpp
+  src/graphics/ContractVectorFormat.cpp
+  src/graphics/ContractVectorPicture.cpp
   src/graphics/DeviceService.cpp
   src/graphics/EngineImageDecoder.cpp
   src/graphics/ExrWriter.cpp
@@ -632,6 +634,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/StreamedTexture.cpp
   src/graphics/Streaming.cpp
   src/graphics/SvgDocument.cpp
+  src/graphics/SvgFormat.cpp
   src/graphics/Texture.cpp
   src/graphics/TextureAssetOptions.cpp
   src/graphics/TextureImage.cpp
@@ -642,6 +645,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureStream.cpp
   src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
+  src/graphics/VectorFormats.cpp
+  src/graphics/VectorFormatsService.cpp
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
   src/graphics/Video.cpp

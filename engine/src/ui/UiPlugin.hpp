@@ -45,7 +45,7 @@ class UiPlugin final : public core::Plugin {
     void addThemeType(core::Engine& engine);
 
     [[nodiscard]] static core::Json readTheme(const assets::Manager::Request& request);
-    [[nodiscard]] static std::vector<assets::Manager::Dependency> findThemeFiles(const core::Json& document, const assets::Manager::Request& request);
+    [[nodiscard]] static std::vector<assets::Manager::Dependency> findThemeFiles(const assets::Manager& assets, const core::Json& document, const assets::Manager::Request& request);
 
     Ui ui;
     HaylenObject viewportObject{};

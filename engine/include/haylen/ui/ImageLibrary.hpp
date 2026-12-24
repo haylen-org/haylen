@@ -76,7 +76,8 @@ class ImageLibrary final {
     void remove(std::string_view name);
 
     [[nodiscard]] static bool isNamed(std::string_view path) noexcept;
-    [[nodiscard]] static bool isVector(std::string_view path) noexcept;
+    // Tells whether the UI draws a path through the vector images: a name that `setVector` gave, or a file whose extension loads as the asset type `vectorImage`, such as an SVG document or a file of a format of a plugin.
+    [[nodiscard]] bool isVector(std::string_view path) const;
     [[nodiscard]] static int getStep(float scale) noexcept;
     [[nodiscard]] static float getStepScale(int step) noexcept;
 

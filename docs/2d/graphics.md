@@ -1002,9 +1002,9 @@ scene.push({
 
 ## Vector images
 
-A vector image, `graphics::VectorImage` (`haylen/graphics/VectorImage.hpp`), is an SVG document that NanoSVG reads into curves, or the colors of a color glyph of a font, which the [text guide](../graphics/text.md#color-emoji) describes. It keeps paths and basic shapes with their fills and strokes, line joins, caps and dashes, linear and radial gradients, transforms, groups, opacity and the view box. A gradient lays itself out in the bounding box of its shape, the default of SVG, where `x2="1"` is the far side of the box, or in user space with `gradientUnits="userSpaceOnUse"`. The color `currentColor` paints white, so the color of a draw tints the parts that use it, the way icons follow the color of their text. Clip paths, masks, `use`, style sheets and text are left out.
+A vector image, `graphics::VectorImage` (`haylen/graphics/VectorImage.hpp`), is an SVG document that NanoSVG reads into curves, a picture of a [format of a plugin](#vector-formats-of-plugins), or the colors of a color glyph of a font, which the [text guide](../graphics/text.md#color-emoji) describes. An SVG document keeps paths and basic shapes with their fills and strokes, line joins, caps and dashes, linear and radial gradients, transforms, groups, opacity and the view box. A gradient lays itself out in the bounding box of its shape, the default of SVG, where `x2="1"` is the far side of the box, or in user space with `gradientUnits="userSpaceOnUse"`. The color `currentColor` paints white, so the color of a draw tints the parts that use it, the way icons follow the color of their text. Clip paths, masks, `use`, style sheets and text are left out.
 
-The asset type `vectorImage` reads `.svg` files on the task pool, and `graphics.newVectorImage(text)` reads a document from Lua. The method `VectorImage::rasterize(scale)` turns an image into straight RGBA pixels on any thread, with the colors of its edges spread into the transparent pixels around them, which Lua reaches as a texture with `vectorImage:rasterizeAsync` and as an image with `vectorImage:rasterizeImageAsync`. The method `VectorImage::getAreas`, `vectorImage:areas` in Lua, turns a document into the outlines of each color instead, for meshes and bodies of physics in its shape.
+The asset type `vectorImage` reads `.svg` files on the task pool, and `graphics.newVectorImage(text)` reads a document from Lua. Both read through `graphics::VectorFormats`, whose method `open` reads one in C++. The method `VectorImage::rasterize(scale)` turns an image into straight RGBA pixels on any thread, with the colors of its edges spread into the transparent pixels around them, which Lua reaches as a texture with `vectorImage:rasterizeAsync` and as an image with `vectorImage:rasterizeImageAsync`. The method `VectorImage::getAreas`, `vectorImage:areas` in Lua, turns a document into the outlines of each color instead, for meshes and bodies of physics in its shape.
 
 The function `graphics2d.drawVector`, `Renderer2D::drawVector(image, sprite)` in C++, draws an image in the place, size and look of a sprite. It works out the scale that the image covers on the screen: the size of the draw in pixels of its destination over the size of the image. Then it draws the raster of the step that covers that scale from the vector atlas of the renderer:
 
@@ -1030,6 +1030,42 @@ scene.push({
         graphics2d.drawVector(heart, 300, 100, {width = 240, height = 240, color = '#FFFF8080'})
     end,
 })
+```
+
+### Vector formats of plugins
+
+A plugin adds a format of vector images, or reads SVG documents in its own way, with a `haylen::graphics::VectorFormat` of `haylen/graphics/VectorFormat.hpp`. The formats find the reader of a file by its bytes, never by its name, and a format that a plugin adds answers before the reader of SVG of the engine, the one added last first, until its owner ends. The images it read stay with whoever holds them. Every vector image goes through the formats: the assets, `graphics.newVectorImage` and the pictures and icons of the UI.
+
+- The method `getExtensions` names the extensions of the files of the format, such as `.drawing`.
+- The method `recognizes` reads the bytes of a file and tells whether the file belongs to the format.
+- The method `open` reads a file into a `VectorPicture`, which keeps nothing of the bytes of the file and never changes.
+
+The picture tells its size in its units with `getSize`, which must be finite and above 0, paints itself at a scale with `rasterize`, and gives the outlines of its colors to meshes and bodies with `getAreas`, or nothing. The engine checks a raster against the largest side of an image, `Image::kMaxSide`, before it asks for one, so a file never makes it take memory without a bound.
+
+All these functions run on worker threads, several at once, so a format keeps no state of a file. The formats are the service `haylen.graphics.VectorImages` in C++. The method `assets::Manager::addExtensions` makes the files of its extensions load as `vectorImage` when a load names no type, which also makes the UI draw them, and [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does it from Lua.
+
+```cpp
+#include <memory>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
+
+void DrawingPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::graphics::VectorFormats>().add(std::make_shared<DrawingFormat>(), getLifetime());
+    engine.getAssets().addExtensions("vectorImage", {".drawing"}, getLifetime());
+}
+```
+
+A plugin of any language adds a format through the registry `haylen.graphics.VectorFormats` of the [plugin contract](../reference/contract.md) and the extension through `haylen.assets.Types`. The interface `VectorFormat` lists its extensions, recognizes a file and opens it as a `VectorPicture`, which paints into a view of exactly the bytes of the raster and writes its outlines into a sink. An image may outlive the plugin, so a picture holds everything that it needs itself until the engine calls its `release`.
+
+```cpp
+#include "haylen/assets/TypesClient.hpp"
+#include "haylen/graphics/VectorFormatsClient.hpp"
+
+formats.add(drawing.getClient(), owner);
+const std::array<HaylenString, 1> extensions{haylen::core::ContractValues::toC(".drawing")};
+types.addExtensions("vectorImage", extensions, owner);
 ```
 
 ## Text

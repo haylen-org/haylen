@@ -7,6 +7,7 @@
 
 #include "2d/graphics/VectorAtlas.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -18,7 +19,7 @@ class VectorAtlas2DTest : public ::testing::Test {
     static constexpr const char* kSquare = R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#FF8000"/></svg>)";
 
     [[nodiscard]] static haylen::graphics::VectorImage square() {
-        return haylen::graphics::VectorImage::parse(test::TestFiles::bytes(kSquare));
+        return haylen::graphics::VectorFormats().open(test::TestFiles::bytes(kSquare));
     }
 
     test::LuaFixture fixture;
