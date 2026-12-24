@@ -6,7 +6,6 @@
 
 #include "3d/navigation/ContractBackend3D.hpp"
 #include "3d/navigation/LentBackend3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/navigation/BackendRegistry3D.hpp"
 #include "haylen/core/ContractError.hpp"
 
@@ -22,12 +21,12 @@ void Backends3DService::stop() noexcept {
     }
 
     lent.clear();
-    lifetimes = nullptr;
+    owners.reset();
     jobs = nullptr;
 }
 
 HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     std::shared_ptr<ContractBackend3D> contracted;
     try {
         contracted = std::make_shared<ContractBackend3D>(backend);

@@ -7,11 +7,11 @@
 #include <string>
 #include <utility>
 
-#include "3d/animation/ContractSkeleton3D.hpp"
 #include "animation/ContractStateGraphs.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Clips3DClient.hpp"
+#include "haylen/3d/animation/SkeletonValues3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -82,7 +82,7 @@ void Animators3DService::getBones(std::uint64_t tree, std::uint64_t node, Haylen
     }
 
     for (const Skeleton3D::Bone& bone : skeleton->getBones()) {
-        const HaylenAnimation3DSkeleton3DBone written = Skeleton3DClient::Bone::toC(ContractSkeleton3D::toContract(bone));
+        const HaylenAnimation3DSkeleton3DBone written = Skeleton3DClient::Bone::toC(SkeletonValues3D::toContract(bone));
         bones.write(bones.user, &written);
     }
 }
@@ -125,7 +125,7 @@ std::shared_ptr<const nodes::ComponentType> Animators3DService::getAnimatorType(
 }
 
 SkeletonModifier3D::Target Animators3DService::findTarget(std::uint64_t tree, const Animators3DClient::ModifierOptions& options) const {
-    SkeletonModifier3D::Target target{.node = {}, .transform = ContractSkeleton3D::fromContract(options.target)};
+    SkeletonModifier3D::Target target{.node = {}, .transform = SkeletonValues3D::fromContract(options.target)};
     if (options.targetNode != 0) {
         target.node = nodes3d::Node3D::from(findNode(tree, options.targetNode));
     }

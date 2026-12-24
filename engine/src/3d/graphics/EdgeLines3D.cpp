@@ -6,7 +6,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {

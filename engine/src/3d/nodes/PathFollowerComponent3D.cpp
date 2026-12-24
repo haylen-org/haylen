@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/nodes/NodePlacer3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 #include "haylen/animation/Playhead.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"

@@ -6,8 +6,8 @@
 #include <utility>
 
 #include "3d/physics/ArticulationSolver3D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 

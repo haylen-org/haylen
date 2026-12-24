@@ -1,4 +1,4 @@
-#include "3d/nodes/NodeKeys3D.hpp"
+#include "haylen/3d/nodes/NodeKeys3D.hpp"
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"

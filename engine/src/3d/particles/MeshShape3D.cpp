@@ -13,8 +13,8 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/spatial/MeshBvh3D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Ray3D.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::particles3d {
 

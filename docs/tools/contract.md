@@ -368,8 +368,9 @@ A plugin of C++ that links the engine writes a service with the same tools as th
 | `core::StateParts` | Makes the parts of the snapshots for objects that save their state through `core::StatePart`. |
 | `core::ContractEnums` | Checks the enums of a call, which a plugin of C may fill with any number, and turns them into the enums of the engine by their names. |
 | `core::ContractFailure` | Turns a `core::Result` into the code and the sentence of an answer, and an answer into a `core::Failure`. |
+| `animation3d::SkeletonValues3D` | Converts the transforms and the bones of skeletons between C++ and the structs of the contract. |
 | `core::ContractViews` | Reads the memory of a data view as floats, whole numbers or bytes. |
-| `nodes::NodeKeys` and `nodes2d::NodeKeys2D` | Find the nodes and the trees that a call names by their keys. |
+| `nodes::NodeKeys`, `nodes2d::NodeKeys2D` and `nodes3d::NodeKeys3D` | Find the nodes and the trees that a call names by their keys. |
 
 A service reads the owner of a call first. An owner that ended throws there, before the call changed anything:
 

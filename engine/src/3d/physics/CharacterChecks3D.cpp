@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 

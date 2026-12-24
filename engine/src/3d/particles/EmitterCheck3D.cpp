@@ -9,7 +9,7 @@
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/graphics/ParticleKernels.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "math/ColorCheck.hpp"
 
 namespace haylen::particles3d {

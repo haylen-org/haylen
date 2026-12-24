@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -25,7 +26,6 @@
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

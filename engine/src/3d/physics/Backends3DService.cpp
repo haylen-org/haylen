@@ -7,7 +7,6 @@
 #include "3d/physics/ContractBackend3D.hpp"
 #include "3d/physics/LentBackend3D.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics3d {
@@ -22,12 +21,12 @@ void Backends3DService::stop() noexcept {
     }
 
     lent.clear();
-    lifetimes = nullptr;
+    owners.reset();
     jobs = nullptr;
 }
 
 HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     std::unique_ptr<ContractBackend3D> contracted;
     try {
         contracted = std::make_unique<ContractBackend3D>(backend);

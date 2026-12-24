@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "3d/animation/ContractSkeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonValues3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -19,23 +20,23 @@ float ContractModifierPose3D::getDeltaSeconds() noexcept {
 }
 
 Skeleton3DClient::Transform ContractModifierPose3D::getWorld() noexcept {
-    return ContractSkeleton3D::toContract(pose.getWorld());
+    return SkeletonValues3D::toContract(pose.getWorld());
 }
 
 Skeleton3DClient::Transform ContractModifierPose3D::getLocal(std::uint64_t bone) {
-    return ContractSkeleton3D::toContract(pose.getLocal(find(bone)));
+    return SkeletonValues3D::toContract(pose.getLocal(find(bone)));
 }
 
 void ContractModifierPose3D::setLocal(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
-    pose.setLocal(find(bone), ContractSkeleton3D::fromContract(transform));
+    pose.setLocal(find(bone), SkeletonValues3D::fromContract(transform));
 }
 
 Skeleton3DClient::Transform ContractModifierPose3D::getModel(std::uint64_t bone) {
-    return ContractSkeleton3D::toContract(pose.getModel(find(bone)));
+    return SkeletonValues3D::toContract(pose.getModel(find(bone)));
 }
 
 void ContractModifierPose3D::setModel(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
-    pose.setModel(find(bone), ContractSkeleton3D::fromContract(transform));
+    pose.setModel(find(bone), SkeletonValues3D::fromContract(transform));
 }
 
 void ContractModifierPose3D::rotateModel(std::uint64_t bone, math::Quat rotation) {
@@ -47,11 +48,11 @@ math::Vec3 ContractModifierPose3D::getBoneAxis(std::uint64_t bone) {
 }
 
 Skeleton3DClient::Transform ContractModifierPose3D::getTarget() noexcept {
-    return ContractSkeleton3D::toContract(pose.resolve(target));
+    return SkeletonValues3D::toContract(pose.resolve(target));
 }
 
 Skeleton3DClient::Transform ContractModifierPose3D::toSkeleton(const Skeleton3DClient::Transform& transform) noexcept {
-    return ContractSkeleton3D::toContract(pose.resolve({.transform = ContractSkeleton3D::fromContract(transform)}));
+    return SkeletonValues3D::toContract(pose.resolve({.transform = SkeletonValues3D::fromContract(transform)}));
 }
 
 ModifierPose3DClient::GroundHit ContractModifierPose3D::castGround(const ModifierPose3DClient::Ray& ray, std::span<const HaylenString> categories) {

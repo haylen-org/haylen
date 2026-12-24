@@ -23,10 +23,10 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

@@ -4,7 +4,7 @@
 
 #include "3d/navigation/ContractTypes3D.hpp"
 #include "3d/navigation/TreeMeshes3D.hpp"
-#include "3d/nodes/NodeKeys3D.hpp"
+#include "haylen/3d/nodes/NodeKeys3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Dimension.hpp"

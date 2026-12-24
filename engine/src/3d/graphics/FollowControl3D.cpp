@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

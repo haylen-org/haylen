@@ -10,10 +10,10 @@
 #include <utility>
 
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/text/Outlines.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

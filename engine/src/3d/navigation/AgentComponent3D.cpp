@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/navigation/NavLink3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Variant.hpp"

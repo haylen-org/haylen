@@ -20,9 +20,9 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Random.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

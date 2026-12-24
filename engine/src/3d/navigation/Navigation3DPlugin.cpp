@@ -1,4 +1,5 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -55,7 +56,7 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation3DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
-    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
+    backendsService->start(core::Owners(engine.getKernel()), engine.getJobs());
     meshesService->start(engine);
     agentsService->start(engine);
 

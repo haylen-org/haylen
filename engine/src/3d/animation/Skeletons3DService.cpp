@@ -7,8 +7,8 @@
 #include <utility>
 #include <vector>
 
-#include "3d/animation/ContractSkeleton3D.hpp"
 #include "haylen/3d/animation/Skeleton3DClient.hpp"
+#include "haylen/3d/animation/SkeletonValues3D.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::animation3d {
@@ -30,7 +30,7 @@ HaylenHandle Skeletons3DService::create(HaylenOwner owner, const Skeletons3DClie
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The bone \"{}\" of the skeleton names the parent {}. Name the index of a bone before it, or -1 for a root.", bone.name, bone.parent));
         }
 
-        Skeleton3D::Bone& made = bones.emplace_back(Skeleton3D::Bone{.name = std::string(bone.name), .rest = ContractSkeleton3D::fromContract(bone.rest)});
+        Skeleton3D::Bone& made = bones.emplace_back(Skeleton3D::Bone{.name = std::string(bone.name), .rest = SkeletonValues3D::fromContract(bone.rest)});
         if (bone.parent >= 0) {
             made.parent = static_cast<std::size_t>(bone.parent);
         }

@@ -3,10 +3,10 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/xr/Session.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::xr {
 

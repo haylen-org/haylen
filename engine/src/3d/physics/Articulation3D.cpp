@@ -16,8 +16,8 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Mat3.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 

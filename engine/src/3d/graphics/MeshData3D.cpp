@@ -18,7 +18,7 @@
 #include "3d/graphics/CornerKey3D.hpp"
 #include "3d/graphics/TangentSpace3D.hpp"
 #include "3d/graphics/VertexCodec3D.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

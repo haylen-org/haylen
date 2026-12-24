@@ -9,7 +9,6 @@
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
@@ -17,6 +16,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "physics/HelperVariants.hpp"
 #include "physics/WorldCalls.hpp"
@@ -33,7 +33,7 @@ void Characters3DService::stop() {
 
 template <typename Kind, typename Options> HaylenHandle Characters3DService::keep(HaylenHandle world, HaylenOwner owner, Options options) {
     const std::shared_ptr<PhysicsWorld3D> holder = worlds.require(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto made = physics::WorldCalls::run([&] { return std::make_shared<Kind>(*holder, std::move(options)); });
     const HaylenHandle handle = characters.getHandle(world, made.get());
     owned.keep(made, lifetime);

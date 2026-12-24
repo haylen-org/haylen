@@ -4,7 +4,6 @@
 
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/LentShape3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "physics/WorldCalls.hpp"
@@ -21,7 +20,7 @@ std::shared_ptr<const CollisionShape3D> Shapes3DService::require(HaylenHandle sh
 }
 
 HaylenHandle Shapes3DService::create(HaylenOwner owner, const Backend3DClient::ShapeSettings& options) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     return shapes.add(physics::WorldCalls::run([&] { return plugin.createShape(ContractTypes3D::fromContract(options)); }), lifetime);
 }
 

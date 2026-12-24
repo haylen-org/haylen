@@ -14,9 +14,9 @@
 #include "3d/gltf/UriResolver3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::gltf {
 

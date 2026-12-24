@@ -3,8 +3,8 @@
 #include <limits>
 #include <string_view>
 
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::math {
 

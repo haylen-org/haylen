@@ -1,4 +1,5 @@
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -81,14 +82,14 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics3DPlugin::start(core::Engine& engine) {
     running = &engine;
-    shapesService->start(engine.getKernel().getLifetimes());
+    shapesService->start(core::Owners(engine.getKernel()));
     worldsService->start(engine);
     bodiesService->start(engine);
     jointsService->start(engine);
     vehiclesService->start(engine);
     ragdollsService->start(engine);
     charactersService->start(engine);
-    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
+    backendsService->start(core::Owners(engine.getKernel()), engine.getJobs());
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();

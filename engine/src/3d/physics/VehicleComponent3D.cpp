@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "3d/nodes/NodePlacer3D.hpp"
 #include "3d/physics/ComponentValues3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"

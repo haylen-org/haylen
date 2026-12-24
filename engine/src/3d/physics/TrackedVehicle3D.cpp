@@ -10,7 +10,7 @@
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3D.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 

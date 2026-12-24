@@ -3,8 +3,8 @@
 #include <format>
 #include <memory>
 
-#include "3d/nodes/NodeKeys3D.hpp"
 #include "3d/physics/Worlds3DService.hpp"
+#include "haylen/3d/nodes/NodeKeys3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/ContractError.hpp"

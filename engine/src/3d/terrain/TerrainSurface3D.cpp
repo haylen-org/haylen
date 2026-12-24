@@ -10,7 +10,7 @@
 
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::terrain3d {
 

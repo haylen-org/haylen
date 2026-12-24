@@ -3,21 +3,10 @@
 #include <format>
 #include <optional>
 
+#include "haylen/3d/animation/SkeletonValues3D.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::animation3d {
-
-Skeleton3DClient::Transform ContractSkeleton3D::toContract(const math::Transform3D& transform) noexcept {
-    return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
-}
-
-Skeleton3DClient::Bone ContractSkeleton3D::toContract(const Skeleton3D::Bone& bone) noexcept {
-    return {.name = bone.name, .parent = bone.parent ? static_cast<std::int64_t>(*bone.parent) : -1, .rest = toContract(bone.rest)};
-}
-
-math::Transform3D ContractSkeleton3D::fromContract(const Skeleton3DClient::Transform& transform) noexcept {
-    return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
-}
 
 std::size_t ContractSkeleton3D::find(const Skeleton3D& skeleton, std::uint64_t bone) {
     if (bone >= skeleton.getBoneCount()) {
@@ -32,7 +21,7 @@ std::uint64_t ContractSkeleton3D::getBoneCount() noexcept {
 }
 
 Skeleton3DClient::Bone ContractSkeleton3D::getBone(std::uint64_t bone) {
-    return toContract(skeleton.getBones()[find(skeleton, bone)]);
+    return SkeletonValues3D::toContract(skeleton.getBones()[find(skeleton, bone)]);
 }
 
 std::uint64_t ContractSkeleton3D::findBone(std::string_view name) {

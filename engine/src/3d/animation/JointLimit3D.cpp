@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/core/JsonReader.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::animation3d {
 

@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "2d/lighting/ShadowMap2D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::lighting2d {
 

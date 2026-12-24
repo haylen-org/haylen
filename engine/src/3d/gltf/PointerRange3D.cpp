@@ -2,8 +2,8 @@
 
 #include <cmath>
 
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::gltf {
 

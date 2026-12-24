@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/graphics/TextureResource.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "math/ColorCheck.hpp"
 
 namespace haylen::lighting3d {

@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::math {
 

@@ -1852,6 +1852,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Skeleton3D.cpp
     src/3d/animation/SkeletonModifier3D.cpp
     src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonRest3D.cpp
+    src/3d/animation/SkeletonValues3D.cpp
     src/3d/animation/Skeletons3DService.cpp
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp

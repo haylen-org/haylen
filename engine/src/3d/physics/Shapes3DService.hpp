@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -8,10 +9,7 @@
 #include "haylen/3d/physics/Shapes3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/OwnedEntries.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::physics3d {
 
@@ -23,8 +21,8 @@ class Shapes3DService final : public Shapes3DProvider {
     explicit Shapes3DService(const Physics3DPlugin& owner) noexcept : plugin(owner) {}
 
     // Takes the owners of the kernel, which turn the owners of shapes into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Lets go of every shape once the plugin stops.
@@ -41,7 +39,7 @@ class Shapes3DService final : public Shapes3DProvider {
 
   private:
     const Physics3DPlugin& plugin;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::OwnedEntries<std::shared_ptr<const CollisionShape3D>> shapes{[](const std::shared_ptr<const CollisionShape3D>&) {}};
 };
 

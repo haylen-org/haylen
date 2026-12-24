@@ -12,9 +12,9 @@
 #include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/ModelRoot3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 

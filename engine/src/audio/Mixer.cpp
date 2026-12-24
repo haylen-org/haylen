@@ -14,7 +14,7 @@
 #include "audio/StreamSource.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::audio {
 

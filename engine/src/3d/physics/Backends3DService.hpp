@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -11,10 +12,10 @@
 #include "haylen/3d/physics/Backends3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::core {
 class JobSystem;
-class LifetimesService;
 class PluginCalls;
 } // namespace haylen::core
 
@@ -33,8 +34,8 @@ class Backends3DService final : public Backends3DProvider {
     Backends3DService& operator=(const Backends3DService&) = delete;
 
     // Takes the owners of the kernel, which turn the owners of the backends into their lifetimes, and the job system that the lent backends step on, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, core::JobSystem& jobSystem) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value, core::JobSystem& jobSystem) noexcept {
+        owners = value;
         jobs = &jobSystem;
     }
 
@@ -56,7 +57,7 @@ class Backends3DService final : public Backends3DProvider {
 
     BackendRegistry3D& backends;
     Worlds3DService& worlds;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::JobSystem* jobs = nullptr;
     std::unordered_map<HaylenHandle, Added> added;
     std::map<std::string, std::unique_ptr<LentBackend3D>, std::less<>> lent;

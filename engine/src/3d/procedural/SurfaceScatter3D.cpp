@@ -11,8 +11,8 @@
 #include <stdexcept>
 #include <tuple>
 
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Random.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::procedural3d {
 

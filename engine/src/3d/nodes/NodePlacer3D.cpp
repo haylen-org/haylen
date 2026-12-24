@@ -1,4 +1,4 @@
-#include "3d/nodes/NodePlacer3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 
 #include <cmath>
 #include <format>

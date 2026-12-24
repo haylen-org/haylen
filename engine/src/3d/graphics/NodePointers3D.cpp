@@ -7,8 +7,8 @@
 #include <tuple>
 
 #include "3d/graphics/PointerComponent3D.hpp"
-#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/graphics/Behavior3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/GizmoDrag.hpp"
 #include "haylen/math/Math.hpp"

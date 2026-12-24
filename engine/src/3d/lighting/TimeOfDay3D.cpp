@@ -6,7 +6,7 @@
 #include <numbers>
 #include <stdexcept>
 
-#include "math/AngleLimit.hpp"
+#include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::lighting3d {
 

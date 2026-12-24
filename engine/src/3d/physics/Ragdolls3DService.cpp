@@ -6,15 +6,14 @@
 #include <utility>
 #include <vector>
 
-#include "3d/animation/ContractSkeleton3D.hpp"
 #include "3d/physics/Bodies3DService.hpp"
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Skeleton3DClient.hpp"
+#include "haylen/3d/animation/SkeletonValues3D.hpp"
 #include "haylen/3d/animation/Skeletons3DClient.hpp"
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
@@ -25,6 +24,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "physics/WorldCalls.hpp"
@@ -57,7 +57,7 @@ Ragdolls3DClient::Options Ragdolls3DService::getDefaultOptions() noexcept {
 
 HaylenHandle Ragdolls3DService::add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) {
     const std::shared_ptr<PhysicsWorld3D> holder = worlds.require(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const HaylenInstance skeleton = engine->getClient<animation3d::Skeletons3DClient>().getInstance(options.skeleton);
     Ragdoll3D::Options settings;
     settings.skeleton = static_cast<const animation3d::Skeleton3D*>(skeleton.pointer)->shared_from_this();
@@ -153,7 +153,7 @@ Ragdolls3DClient::PartState Ragdolls3DService::getPart(HaylenHandle world, Hayle
 void Ragdolls3DService::getBones(HaylenHandle world, HaylenHandle ragdoll, HaylenSink bones) {
     const std::shared_ptr<const animation3d::Skeleton3D> skeleton = require(world, ragdoll).getOptions().skeleton;
     for (const animation3d::Skeleton3D::Bone& bone : skeleton->getBones()) {
-        ContractTypes3D::write(bones, animation3d::ContractSkeleton3D::toContract(bone));
+        ContractTypes3D::write(bones, animation3d::SkeletonValues3D::toContract(bone));
     }
 }
 

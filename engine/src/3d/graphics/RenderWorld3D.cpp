@@ -15,10 +15,10 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
-#include "math/AngleLimit.hpp"
 #include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {

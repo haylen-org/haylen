@@ -4,8 +4,8 @@
 #include <string>
 #include <utility>
 
-#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"

@@ -15,10 +15,10 @@
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/math/Box3D.hpp"
 
-namespace haylen::content {
-class BinaryReader;
-class BinaryWriter;
-} // namespace haylen::content
+namespace haylen::core {
+class ByteReader;
+class ByteWriter;
+} // namespace haylen::core
 
 namespace haylen::navigation3d::recast {
 
@@ -50,31 +50,34 @@ class NavMeshFile3D final {
     [[nodiscard]] static std::string describeDamage(std::string_view file);
 
   private:
-    [[nodiscard]] static std::string getSubject(std::string_view file);
+    // Refuses bytes that break a rule of the format, as a read past their end does, which `decode` turns into the error that names the file.
+    [[noreturn]] static void refuse();
+    [[nodiscard]] static Contents read(core::ByteReader& reader);
 
-    static void writeFloat(content::BinaryWriter& writer, float value);
-    static void writeVector(content::BinaryWriter& writer, const std::array<float, 3>& value);
-    static void writeSettings(content::BinaryWriter& writer, const NavMeshSettings3D& settings);
-    static void writeMesh(content::BinaryWriter& writer, const TileMesh3D& mesh);
-    static void writeLayer(content::BinaryWriter& writer, const TileLayer3D& layer);
+    static void writeVector(core::ByteWriter& writer, const std::array<float, 3>& value);
+    static void writeArea(core::ByteWriter& writer, std::string_view name);
+    static void writeSettings(core::ByteWriter& writer, const NavMeshSettings3D& settings);
+    static void writeMesh(core::ByteWriter& writer, const TileMesh3D& mesh);
+    static void writeLayer(core::ByteWriter& writer, const TileLayer3D& layer);
 
-    [[nodiscard]] static float readFloat(content::BinaryReader& reader);
-    [[nodiscard]] static float readFinite(content::BinaryReader& reader);
-    [[nodiscard]] static float readCoordinate(content::BinaryReader& reader);
-    [[nodiscard]] static std::array<float, 3> readVector(content::BinaryReader& reader);
-    [[nodiscard]] static bool readFlag(content::BinaryReader& reader);
-    [[nodiscard]] static std::size_t readCount(content::BinaryReader& reader, std::size_t itemSize);
-    [[nodiscard]] static NavMeshSettings3D readSettings(content::BinaryReader& reader);
-    [[nodiscard]] static std::vector<std::string> readAreas(content::BinaryReader& reader);
-    [[nodiscard]] static MeshLink3D readLink(content::BinaryReader& reader, std::size_t areaCount);
-    [[nodiscard]] static TileMesh3D readMesh(content::BinaryReader& reader, const Contents& contents, const TileGrid3D& grid);
-    [[nodiscard]] static TileLayer3D readLayer(content::BinaryReader& reader, const Contents& contents, const TileGrid3D& grid);
+    [[nodiscard]] static float readFinite(core::ByteReader& reader);
+    [[nodiscard]] static float readCoordinate(core::ByteReader& reader);
+    [[nodiscard]] static std::array<float, 3> readVector(core::ByteReader& reader);
+    [[nodiscard]] static bool readFlag(core::ByteReader& reader);
+    [[nodiscard]] static std::size_t readCount(core::ByteReader& reader, std::size_t itemSize);
+    [[nodiscard]] static NavMeshSettings3D readSettings(core::ByteReader& reader);
+    [[nodiscard]] static std::vector<std::uint8_t> readBytes(core::ByteReader& reader, std::size_t count);
+    [[nodiscard]] static std::string readArea(core::ByteReader& reader);
+    [[nodiscard]] static std::vector<std::string> readAreas(core::ByteReader& reader);
+    [[nodiscard]] static MeshLink3D readLink(core::ByteReader& reader, std::size_t areaCount);
+    [[nodiscard]] static TileMesh3D readMesh(core::ByteReader& reader, const Contents& contents, const TileGrid3D& grid);
+    [[nodiscard]] static TileLayer3D readLayer(core::ByteReader& reader, const Contents& contents, const TileGrid3D& grid);
 
     // These check what Detour trusts: the vertices and neighbors of every polygon and the vertices of every detail triangle, and the areas and the connections of every voxel of a layer, which must lead to a voxel of the layer.
-    static void checkPolygons(content::BinaryReader& reader, const TileMesh3D& mesh, std::size_t areaCount, int tileCells);
-    static void checkDetail(content::BinaryReader& reader, const TileMesh3D& mesh);
-    static void checkVoxels(content::BinaryReader& reader, const TileLayer3D& layer, std::size_t areaCount);
-    static void checkTile(content::BinaryReader& reader, const TileGrid3D& grid, float cellSize, int x, int z, const std::array<float, 3>& min, const std::array<float, 3>& max);
+    static void checkPolygons(const TileMesh3D& mesh, std::size_t areaCount, int tileCells);
+    static void checkDetail(const TileMesh3D& mesh);
+    static void checkVoxels(const TileLayer3D& layer, std::size_t areaCount);
+    static void checkTile(const TileGrid3D& grid, float cellSize, int x, int z, const std::array<float, 3>& min, const std::array<float, 3>& max);
 };
 
 } // namespace haylen::navigation3d::recast

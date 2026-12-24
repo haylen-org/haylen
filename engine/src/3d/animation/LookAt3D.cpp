@@ -8,8 +8,8 @@
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Quat.hpp"
-#include "math/AngleLimit.hpp"
 
 namespace haylen::animation3d {
 

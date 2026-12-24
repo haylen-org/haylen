@@ -35,8 +35,8 @@ class LayerIsolationTest:
         # A renderer of a plugin sees only the public headers of graphics, so the built-in renderers take nothing more.
         "2D and 3D reach graphics through its public headers": (r"engine/(?:src|tests)/[23]d/", r'#\s*include\s*"graphics/'),
         # A plugin of another repository does what a built-in one does only while these plugins build on public headers, besides their own and the ones that both dimensions of their subject share.
-        "2D physics reaches the rest of the engine through its public headers": (r"engine/src/(?:2d/)?physics/", r'#\s*include\s*"(?!haylen/|(?:2d/)?physics/)'),
-        "2D navigation reaches the rest of the engine through its public headers": (r"engine/src/(?:2d/)?navigation/", r'#\s*include\s*"(?!haylen/|(?:2d/)?navigation/)'),
+        "physics reaches the rest of the engine through its public headers": (r"engine/src/(?:[23]d/)?physics/", r'#\s*include\s*"(?!haylen/|(?:[23]d/)?physics/)'),
+        "navigation reaches the rest of the engine through its public headers": (r"engine/src/(?:[23]d/)?navigation/", r'#\s*include\s*"(?!haylen/|(?:[23]d/)?navigation/)'),
         "only the booleans of 3D meshes reach Manifold": (r"(?!engine/src/3d/procedural/manifold/)", r'#\s*include\s*[<"]manifold/'),
         "only the private parts of 3D navigation reach Recast and Detour": (r"(?!engine/src/3d/navigation/)", r'#\s*include\s*[<"](?:Recast|Detour)\w*\.h[>"]'),
         "the public headers of XR include no framework of a platform": (
