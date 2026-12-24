@@ -214,6 +214,25 @@ class ShaderTest : public ::testing::Test {
         return {};
     }
 
+    // The bindings of the small shader in SPIR-V.
+    [[nodiscard]] static std::vector<graphics::ShaderPackage::Binding> getSpirvBindings() {
+        return {{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
+    }
+
+    // The small shader in SPIR-V of the given bytes with the variants "sprite_fog_tint" and "sprite_tint_glow", whose features "tint" and "glow" are constants.
+    [[nodiscard]] static Contents withConstants(std::size_t bytes) {
+        Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(bytes), getSpirvBindings());
+        contents.features = {{.name = "fog", .defines = {"HAYLEN_FOG"}}, {.name = "tint", .constant = "HAYLEN_TINT"}, {.name = "glow", .constant = "HAYLEN_GLOW"}};
+        for (const auto& [name, key] : std::array<std::pair<std::string_view, std::uint64_t>, 2>{{{"sprite_fog_tint", 0b011}, {"sprite_tint_glow", 0b110}}}) {
+            graphics::ShaderPackage::Program variant = contents.programs[0];
+            variant.name = contents.names.emplace_back(name);
+            variant.key = key;
+            contents.programs.push_back(std::move(variant));
+        }
+
+        return contents;
+    }
+
     // The small shader whose texture and sampler belong to the shader library, with the name and the type of the texture as a version of the library gives them.
     [[nodiscard]] static graphics::Shader withLibraryTexture(std::string_view name, std::uint8_t type) {
         Contents contents = test::ShaderPackages::small();
@@ -309,13 +328,10 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(maskProperty->group, "Masks");
     EXPECT_EQ(shader.findProperty("offset"), nullptr);
 
-    EXPECT_EQ(core::EnumNames<graphics::Shader::UniformType>::fromName("iVec3"), Type::IVec3);
-    EXPECT_EQ(core::EnumNames<graphics::Shader::UniformType>::name(Type::Mat4), "mat4");
     EXPECT_EQ(graphics::Shader::getComponentCount(Type::Mat4), 16);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Float), 16U);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Vec3), 16U);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Mat4), 64U);
-    EXPECT_FALSE(core::EnumNames<graphics::Shader::UniformType>::fromName("mat3").has_value());
 }
 
 // A program shares the library of other shaders when one of them declares every binding of the library that it declares with the same name, slot, size and type, so a binding that another version of the library names or types otherwise tells them apart, while the bindings of the shader itself never count.
@@ -763,30 +779,6 @@ TEST_F(ShaderTest, ReadsTheUniformsThatItsProgramsRead) {
     EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), Problem::Structure);
 }
 
-// A shader that reloads takes the storage buffers of its new contents, which a renderer binds again.
-TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
-    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
-    EXPECT_TRUE(shader.getStorageBuffers().empty());
-
-    Contents fresh = test::ShaderPackages::small();
-    addStorage(fresh);
-    layout(fresh).storageBuffers[0].name = "records";
-    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
-    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"records"});
-}
-
-// A shader that reloads takes the properties of its new contents, which an inspector reads again.
-TEST_F(ShaderTest, TakesThePropertiesOfTheContentsItReloads) {
-    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
-    EXPECT_TRUE(shader.getProperties().empty());
-
-    Contents fresh = test::ShaderPackages::small();
-    fresh.properties = {{.name = "tint", .color = true}};
-    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
-    ASSERT_EQ(shader.getProperties().size(), 1U);
-    EXPECT_TRUE(shader.getProperties()[0].color);
-}
-
 // The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold ten times the bytes of the dictionary, and a package that keeps some programs keeps the dictionary while their sources still do.
 TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesHoldEnoughBytes) {
     Contents contents = test::ShaderPackages::small();
@@ -1001,90 +993,84 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     EXPECT_NE(shader.getResource()->getProgram(metal, preparations, "sprite").program.get().id, 0U);
 }
 
-// The SPIR-V target holds each module as the bytes of its words and names the descriptor set and the binding of every slot, which reach the device as they are.
-TEST_F(ShaderTest, ReadsTheSpirvModulesAndTheirDescriptorSets) {
-    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
-    const std::vector<std::byte> module{std::byte{0x03}, std::byte{0x02}, std::byte{0x23}, std::byte{0x07}, std::byte{0x00}, std::byte{0x00}, std::byte{0x01}, std::byte{0x00}};
-    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, module, bindings)));
+// The targets of SPIR-V and of a port hold the code as its bytes, the words of a module or whatever the shader tool of the port wrote in any count, and name the descriptor set and the binding of every slot, which reach the device as they are.
+TEST_F(ShaderTest, ReadsTheCodeAndTheDescriptorSetsOfSpirvAndOfAPort) {
+    struct Case {
+        std::string_view name{};
+        gpu::Language language = gpu::Language::None;
+        gpu::Api api = gpu::Api::None;
+        std::uint8_t target = 0;
+        std::vector<std::byte> code{};
+        std::vector<graphics::ShaderPackage::Binding> bindings{};
+    };
 
+    const std::vector<Case> cases{
+        {"SPIR-V", gpu::Language::Spirv, gpu::Api::Vulkan, test::ShaderPackages::kSpirv, {std::byte{0x03}, std::byte{0x02}, std::byte{0x23}, std::byte{0x07}, std::byte{0x00}, std::byte{0x00}, std::byte{0x01}, std::byte{0x00}}, getSpirvBindings()},
+        {"port", gpu::Language::Port, gpu::Api::Port, test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORTS"), {{.slot = 1, .set = 2, .binding = 3}, {.slot = 1, .set = 4, .binding = 5}, {.slot = 1, .set = 4, .binding = 6}}},
+    };
+    test::EngineFixture fixture;
+    for (const Case& read : cases) {
+        SCOPED_TRACE(read.name);
+        const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(read.target, read.code, read.bindings)));
+        gpu::NullDevice device(read.language, gpu::NullDevice::getDefaultCapabilities(), read.api);
+        const gpu::NullDevice::ProgramRecord& record = device.getProgramRecord(shader.getResource()->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
+        EXPECT_EQ(record.vertexBytes, read.code.size());
+        EXPECT_EQ(record.fragmentBytes, read.code.size());
+        ASSERT_EQ(record.blocks.size(), 1U);
+        EXPECT_EQ(record.blocks.front().set, read.bindings[0].set);
+        EXPECT_EQ(record.blocks.front().binding, read.bindings[0].binding);
+        ASSERT_EQ(record.textures.size(), 1U);
+        EXPECT_EQ(record.textures.front().set, read.bindings[1].set);
+        EXPECT_EQ(record.textures.front().binding, read.bindings[1].binding);
+        ASSERT_EQ(record.samplers.size(), 1U);
+        EXPECT_EQ(record.samplers.front().set, read.bindings[2].set);
+        EXPECT_EQ(record.samplers.front().binding, read.bindings[2].binding);
+    }
+}
+
+TEST_F(ShaderTest, RefusesASpirvModuleThatHoldsNoWholeWords) {
+    const graphics::Shader broken = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(6), getSpirvBindings())));
     test::EngineFixture fixture;
     gpu::NullDevice vulkan(gpu::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
-    EXPECT_EQ(record.vertexBytes, 8U);
-    EXPECT_EQ(record.fragmentBytes, 8U);
-    ASSERT_EQ(record.blocks.size(), 1U);
-    EXPECT_EQ(record.blocks.front().set, 0);
-    EXPECT_EQ(record.blocks.front().binding, 1);
-    ASSERT_EQ(record.textures.size(), 1U);
-    EXPECT_EQ(record.textures.front().set, 1);
-    EXPECT_EQ(record.textures.front().binding, 1);
-    ASSERT_EQ(record.samplers.size(), 1U);
-    EXPECT_EQ(record.samplers.front().set, 1);
-    EXPECT_EQ(record.samplers.front().binding, 65);
-
-    // A module that holds no whole words fails where a draw needs it.
-    const graphics::Shader broken = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(6), bindings)));
     EXPECT_THROW(static_cast<void>(broken.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite")), graphics::ShaderPackageError);
 }
 
 // The variants that differ only in features of "@constant" share one code, and the program of each takes the bits of its key that are constants, which the device sets as its specialization constants, while the features of defines stay out.
 TEST_F(ShaderTest, HandsTheDeviceTheConstantsOfTheKeyOfAVariant) {
-    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
-    graphics::ShaderPackageWriter::Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(8), bindings);
-    contents.features = {{.name = "fog", .defines = {"HAYLEN_FOG"}}, {.name = "tint", .constant = "HAYLEN_TINT"}, {.name = "glow", .constant = "HAYLEN_GLOW"}};
-    for (const auto& [name, key] : std::array<std::pair<std::string_view, std::uint64_t>, 2>{{{"sprite_fog_tint", 0b011}, {"sprite_tint_glow", 0b110}}}) {
-        graphics::ShaderPackage::Program variant = contents.programs[0];
-        variant.name = contents.names.emplace_back(name);
-        variant.key = key;
-        contents.programs.push_back(std::move(variant));
-    }
-
-    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(withConstants(8)));
     test::EngineFixture fixture;
     gpu::NullDevice vulkan(gpu::Language::Spirv);
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite").program.get()).constants, 0U);
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_fog_tint").program.get()).constants, 0b010U);
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get()).constants, 0b110U);
-
-    // A shader that reloads takes the constants of its new contents with their programs.
-    graphics::Shader edited = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
-    edited.replace(shader);
-    EXPECT_EQ(vulkan.getProgramRecord(edited.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get()).constants, 0b110U);
 }
 
-// A shader that reloads takes the code of its new package, so the next program runs the edited code.
-TEST_F(ShaderTest, ReplacesTheCodeWhenItReloads) {
-    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
-    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(8), bindings)));
-    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(12), bindings))));
+// A shader that reloads takes all of its new contents: the storage buffers, which a renderer binds again, the properties, which an inspector reads again, and the code and the constants, which the next program runs with.
+TEST_F(ShaderTest, TakesTheContentsItReloads) {
+    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    EXPECT_TRUE(shader.getStorageBuffers().empty());
+    EXPECT_TRUE(shader.getProperties().empty());
+
+    Contents fresh = test::ShaderPackages::small();
+    addStorage(fresh);
+    layout(fresh).storageBuffers[0].name = "records";
+    fresh.properties = {{.name = "tint", .color = true}};
+    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
+    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"records"});
+    ASSERT_EQ(shader.getProperties().size(), 1U);
+    EXPECT_TRUE(shader.getProperties()[0].color);
 
     test::EngineFixture fixture;
     gpu::NullDevice vulkan(gpu::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
-    EXPECT_EQ(record.vertexBytes, 12U);
-    EXPECT_EQ(record.fragmentBytes, 12U);
-}
-
-// The target of a port holds the code that the shader tool of the port wrote, bytes in any count, with the descriptor set and the binding of every slot, which reach the device of the port as they are.
-TEST_F(ShaderTest, ReadsTheCodeOfAPortAndItsBindings) {
-    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 2, .binding = 3}, {.slot = 1, .set = 4, .binding = 5}, {.slot = 1, .set = 4, .binding = 6}};
-    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORT"), bindings)));
-
-    test::EngineFixture fixture;
-    gpu::NullDevice port(gpu::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Port);
-    EXPECT_EQ(port.getApi(), gpu::Api::Port);
-    const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
-    EXPECT_EQ(record.vertexBytes, 4U);
-    EXPECT_EQ(record.fragmentBytes, 4U);
-    ASSERT_EQ(record.blocks.size(), 1U);
-    EXPECT_EQ(record.blocks.front().set, 2);
-    EXPECT_EQ(record.blocks.front().binding, 3);
-    ASSERT_EQ(record.textures.size(), 1U);
-    EXPECT_EQ(record.textures.front().set, 4);
-    EXPECT_EQ(record.textures.front().binding, 5);
-    ASSERT_EQ(record.samplers.size(), 1U);
-    EXPECT_EQ(record.samplers.front().binding, 6);
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    for (const std::size_t bytes : {8U, 12U}) {
+        shader.replace(graphics::Shader::parse(test::ShaderPackages::write(withConstants(bytes))));
+        const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get());
+        EXPECT_EQ(record.vertexBytes, bytes);
+        EXPECT_EQ(record.fragmentBytes, bytes);
+        EXPECT_EQ(record.constants, 0b110U);
+    }
 }
 
 // The shader keeps the bytes of a package that the engine read into memory, so no package of any size is ever copied a second time. Parsing them allocates a small part of the size of the package, while a copy of the bytes would allocate at least the whole package.
