@@ -4,6 +4,7 @@
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/sdl/Runtime.hpp"
@@ -16,7 +17,7 @@ void ControllerInput::watch(Runtime& target) {
         watchRemote((__bridge const void*)controller);
     }
 
-    [NSNotificationCenter.defaultCenter addObserverForName:GCControllerDidConnectNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { this->watchRemote((__bridge const void*)notification.object); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:GCControllerDidConnectNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run("GCControllerDidConnectNotification", [this, notification] { watchRemote((__bridge const void*)notification.object); }); }];
 }
 
 void ControllerInput::follow() {
@@ -36,9 +37,9 @@ void ControllerInput::watchRemote(const void* handle) {
         return;
     }
 
-    remote.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kMenu, pressed == YES); };
-    remote.buttonA.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kSelect, pressed == YES); };
-    remote.buttonX.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kPlayPause, pressed == YES); };
+    remote.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the remote", [&] { press(kMenu, pressed == YES); }); };
+    remote.buttonA.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the remote", [&] { press(kSelect, pressed == YES); }); };
+    remote.buttonX.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the remote", [&] { press(kPlayPause, pressed == YES); }); };
 }
 
 // A press that UIKit receives reaches the app through UIKit, so only the presses that UIKit does not receive post their keys.
