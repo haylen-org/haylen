@@ -195,6 +195,7 @@ class CloudVolumes3D final {
         std::array<float, 4> place{};
         std::array<float, 4> settings{};
         std::array<float, 4> sky{};
+        std::array<std::array<float, 4>, 2> positions{};
     };
 
     // The first of the texels that march in a frame with the texels from one to the next.
@@ -247,7 +248,9 @@ class CloudVolumes3D final {
     void drawMotion(const Images& images, const Frame& frame, const std::array<float, 4>& passed);
     void drawVeil(const Frame& frame, const Target& target, int views);
     void beginPicture(const Picture& picture, int width, int height, int views, std::string_view label);
+    static void bindFog(gpu::Device::Bindings& bindings, const Target& target);
     [[nodiscard]] static EyesBlock makeEyes(const Frame& frame) noexcept;
+    [[nodiscard]] static std::array<std::array<float, 4>, 2> makePositions(const Frame& frame) noexcept;
     [[nodiscard]] static std::array<std::array<float, 16>, 2> makePrevious(const Frame& frame) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getNoisePipeline(Program program);
     [[nodiscard]] gpu::Device::Pipeline getPicturePipeline(Program program, int views);

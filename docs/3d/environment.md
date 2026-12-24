@@ -328,7 +328,7 @@ graphics3d.render(world, mirrored, {feedsWorld = true})
 graphics.endCapture()
 ```
 
-A flat layer between the camera and the clouds with a body draws over them, such as a low haze seen from the ground, and takes no [fog](fog.md#fog-and-the-sky) there. Blended surfaces, such as glass, smoke and particles, write no depth, so each instance draws whole, before the clouds or behind them. An instance goes behind them once enough cloud lies between it and the camera to hide most of it, measured to the center of its bounds or to its `sortPoint`. Split a trail of smoke that enters a cloud into several instances, so each one hides in its turn. With [weighted transparency](materials.md#weighted-transparency) every weighted surface draws before the clouds.
+A flat layer between the camera and the clouds with a body draws over them, such as a low haze seen from the ground. Blended surfaces, such as glass, smoke and particles, write no depth, so each instance draws whole, before the clouds or behind them. An instance goes behind them once enough cloud lies between it and the camera to hide most of it, measured to the center of its bounds or to its `sortPoint`. Split a trail of smoke that enters a cloud into several instances, so each one hides in its turn. With [weighted transparency](materials.md#weighted-transparency) every weighted surface draws before the clouds.
 
 ### The light and the motion of clouds
 
