@@ -116,19 +116,19 @@ void ModelScene3D::addNode(const nodes3d::Node3D& node, std::optional<std::size_
     }
 }
 
-// A node of glTF takes the whole transform of its parent, so a node that inherits less of it takes the transform that shows it at the same place.
+// A node of glTF takes the whole transform of its parent, so a node that inherits less of it takes the transform that shows it at the same place, besides one that its own scale or that of its parent squashes flat, which shows nothing.
 math::Transform3D ModelScene3D::getTransform(const nodes3d::Node3D& node, std::optional<std::size_t> parent) const {
     if (!parent || node.getInheritance().isFull()) {
         return node.getTransform();
     }
 
-    const nodes3d::Node3D& above = placed[*parent].node;
-    const math::Vec3 scale = above.getWorldScale();
-    if (scale.x == 0.0F || scale.y == 0.0F || scale.z == 0.0F) {
+    const math::Mat4 above = placed[*parent].node.getWorldMatrix();
+    const math::Mat4 world = node.getWorldMatrix();
+    if (!above.isInvertible() || !world.isInvertible()) {
         return node.getTransform();
     }
 
-    return math::Transform3D::fromMatrix(above.getWorldMatrix().getAffineInverse() * node.getWorldMatrix());
+    return math::Transform3D::fromMatrix(above.getAffineInverse() * world);
 }
 
 void ModelScene3D::addParts(std::size_t place) {
