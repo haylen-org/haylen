@@ -50,7 +50,9 @@
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/LightLayers3D.hpp"
 #include "3d/graphics/LightProbeGrids3D.hpp"
+#include "3d/graphics/LightRecord3D.hpp"
 #include "3d/graphics/LightmapBakes3D.hpp"
+#include "3d/graphics/LightsBlock3D.hpp"
 #include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
@@ -83,11 +85,13 @@
 #include "3d/graphics/SplatDrawer3D.hpp"
 #include "3d/graphics/SplatKeys3D.hpp"
 #include "3d/graphics/SplatOrders3D.hpp"
+#include "3d/graphics/StereoViewBlock3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "3d/graphics/SurfaceNeeds3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
+#include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -397,63 +401,6 @@ struct Renderer3D::State {
         std::uint64_t sceneNumber = 0;
     };
 
-    // A volume of fog as `haylen_fog3d` of the shader library reads it: the rows that take a point of the world into the volume, whose faces lie at 1 and -1 along each axis, its density, its anisotropy, 1 for an ellipsoid and the cells of its noise in a meter, its own light in linear light with the share of it that the environment gives, how far its fade reaches inward along each axis as a share of half its size with the strength of its noise, the place of its noise, and the share of each color of a light that it scatters.
-    struct FogVolumeRecord {
-        std::array<std::array<float, 4>, 3> rows{};
-        std::array<float, 4> numbers{};
-        std::array<float, 4> light{};
-        std::array<float, 4> fade{};
-        std::array<float, 4> noise{};
-        std::array<float, 4> scattering{};
-
-        [[nodiscard]] bool operator==(const FogVolumeRecord&) const noexcept = default;
-    };
-
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters with the share that it scatters of every light. The place of the grid of the fog closes the block: the cells in a pixel, 0 for a view without one, the place of the corner of the image across its columns and down its rows and the meters that it reaches, and its columns, rows and slices with the slices of each doubling of the distance. The air of the view and its volumes of fog close the block: the light of the sun that they glow around with their count, 1 in the first number of the next row for a fog of the view that shows its lights in the grid, and their records.
-    struct LightsBlock {
-        std::array<float, 4> eye{};
-        std::array<float, 4> counts{};
-        std::array<float, 4> depthRow{};
-        std::array<float, 4> sideRow{};
-        std::array<float, 4> logDepth{};
-        std::array<float, 4> fragmentDistance{};
-        std::array<float, 4> clusterTiles{};
-        std::array<float, 4> clusterSlices{};
-        std::array<float, 4> screen{};
-        std::array<float, 4> environment{};
-        std::array<float, 4> environmentTurn{};
-        std::array<std::array<float, 4>, 9> irradiance{};
-        std::array<float, 4> fogLight{};
-        std::array<float, 4> fogNumbers{};
-        std::array<float, 4> fogLimits{};
-        std::array<float, 4> fogSun{};
-        std::array<float, 4> fogSunLight{};
-        std::array<float, 4> start{};
-        std::array<float, 4> fogGrid{};
-        std::array<float, 4> fogGridSize{};
-        std::array<float, 4> airGas{};
-        std::array<float, 4> airHaze{};
-        std::array<float, 4> airHazeExtinction{};
-        std::array<float, 4> airScattered{};
-        std::array<std::array<float, 4>, 2> airToward{};
-        std::array<std::array<float, 4>, 2> airLight{};
-        std::array<float, 4> fogVolumeSun{};
-        std::array<float, 4> fogVolumeNumbers{};
-        std::array<FogVolumeRecord, RenderWorld3D::kMaxViewFogVolumes> fogVolumes{};
-
-        [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
-    };
-
-    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share, the lower and upper 16 bits of its layers and the layer of its cookie in the array of the textures of the decals plus `kCookieLayers` times its fog intensity in steps of 1 over `kFogIntensitySteps`, and then the rows that take a point of the world into the space of its cookie.
-    struct LightRecord {
-        std::array<float, 4> position{};
-        std::array<float, 4> direction{};
-        std::array<float, 4> color{};
-        std::array<float, 4> extra{};
-
-        [[nodiscard]] bool operator==(const LightRecord&) const noexcept = default;
-    };
-
     // The lines of the area that the image of a view covers: all of them, or the columns or the rows of one parity, counted from the left or the top of the display, as an eye of a stereo view takes them.
     enum class Lines : std::uint8_t {
         All,
@@ -711,40 +658,10 @@ struct Renderer3D::State {
         std::optional<double> skyTime{};
     };
 
-    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, and its pixels in a point of the screen, which contours and sprites read, the position of the camera, the time of the world, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, each vector of three numbers sharing its 16 bytes with the time after it and the up axis with the side of the plane of a planar shadow that the camera stands on, which `getPlaneSide` gives and the block of two eyes leaves at 0, since the shaders that read it draw one eye at a time.
-    struct ViewBlock {
-        std::array<float, 16> viewProjection{};
-        std::array<float, 4> depthRow{};
-        std::array<float, 4> clipDepth{};
-        std::array<float, 16> previousViewProjection{};
-        std::array<float, 4> previousDepthRow{};
-        std::array<float, 4> pixels{};
-        std::array<float, 3> eye{};
-        float time = 0.0F;
-        std::array<float, 3> right{};
-        float previousTime = 0.0F;
-        std::array<float, 4> up{};
-    };
-
-    // The view block of the surface program in a pass of two views, laid out under the std140 rules as `haylen/3d/draw3d.glsl` declares it with `HAYLEN_STEREO`: for each eye the matrix from the world to clip space and its matrix in the frame before, the rows of the depth along the eye now and in the frame before, and its position, right axis and up axis, then the numbers of logarithmic depth, the size of each eye in pixels, the times of the world, and the matrix from the world to the clip space of the group camera, whose clusters of lights both eyes read.
-    struct StereoViewBlock {
-        std::array<std::array<float, 16>, 2> viewProjection{};
-        std::array<std::array<float, 16>, 2> previousViewProjection{};
-        std::array<std::array<float, 4>, 2> depthRow{};
-        std::array<std::array<float, 4>, 2> previousDepthRow{};
-        std::array<std::array<float, 4>, 2> eye{};
-        std::array<std::array<float, 4>, 2> right{};
-        std::array<std::array<float, 4>, 2> up{};
-        std::array<float, 4> clipDepth{};
-        std::array<float, 4> pixels{};
-        std::array<float, 4> times{};
-        std::array<float, 16> groupViewProjection{};
-    };
-
     // The view block that the masks of a view draw through: the block of the view, or the block of both eyes for the first eye of a pair that draws in one pass of two views, with the matrix from the world to clip space of the first eye, and the depth of the surfaces of the view, which tells the ones in sight.
     struct MaskView {
-        ViewBlock block;
-        StereoViewBlock eyes;
+        ViewBlock3D block;
+        StereoViewBlock3D eyes;
         bool stereo = false;
         gpu::Device::Image depth{};
 
@@ -854,9 +771,9 @@ struct Renderer3D::State {
         lighting3d::Environment3D environment;
         std::optional<EnvironmentBaker3D::Bake> bake{};
         bool listed = false;
-        LightsBlock lights{};
+        LightsBlock3D lights{};
         graphics::Buffer buffer{};
-        std::optional<LightsBlock> written{};
+        std::optional<LightsBlock3D> written{};
     };
 
     // The images of a step between the surfaces of a view and its output, which the step writes the light into in turns, with as many for the added light of a view that keeps it, and what they were made as.
@@ -927,7 +844,7 @@ struct Renderer3D::State {
         math::Mat4 projection;
         math::Mat4 viewProjection;
         math::Mat4 inverseViewProjection;
-        ViewBlock block;
+        ViewBlock3D block;
         std::array<float, 4> logDepth{};
         std::array<float, 4> fragmentDistance{};
         bool logarithmicDepth = false;
@@ -961,7 +878,7 @@ struct Renderer3D::State {
 
         // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
         std::size_t untonedDraws = 0;
-        ViewBlock steadyBlock{};
+        ViewBlock3D steadyBlock{};
         gpu::Device::Image untoned;
 
         // The count of the draws of surfaces with a stencil in the frame, whether the depth of the view holds a stencil beside it, which it keeps while the view draws frame after frame, so surfaces with a stencil that come and go make no image again, the format of that depth, and the format of the depth that the image of the view was made with.
@@ -1071,7 +988,7 @@ struct Renderer3D::State {
         // The place of the volume of voxels that the effects of the view read, and the volume as they read it once it holds light.
         std::optional<std::size_t> volume;
         std::optional<ViewEffect3D::Voxels> voxels;
-        LightsBlock lights;
+        LightsBlock3D lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
@@ -1120,11 +1037,11 @@ struct Renderer3D::State {
         // Whether compute programs list the lights of the clusters of this frame, which the CPU does until they compiled.
         bool culledLights = false;
         graphics::Buffer lightsBuffer;
-        std::optional<LightsBlock> writtenLights;
+        std::optional<LightsBlock3D> writtenLights;
 
         // The records of the lights the view took, with two for each of its decals after them, and those that its storage buffer or its data image holds.
-        std::vector<LightRecord> lightRecords;
-        std::vector<LightRecord> writtenRecords;
+        std::vector<LightRecord3D> lightRecords;
+        std::vector<LightRecord3D> writtenRecords;
         bool recordsChanged = false;
 
         // The profiles of the lights of the world that the storage buffer of the records or the data image holds, and their samples.
@@ -1346,7 +1263,7 @@ struct Renderer3D::State {
         int stereoHeight = 0;
         gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::PixelFormat stereoDepthFormat = gpu::Device::PixelFormat::Depth32Float;
-        StereoViewBlock stereoBlock;
+        StereoViewBlock3D stereoBlock;
 
         // The count of the views of the images of the steps between the surfaces of the view and its output, its antialiasing, its effects of the lens and the display and its scale, which hold a layer for each eye of a view of two eyes, so the view makes them again when the count changes.
         int stepViews = 1;
@@ -1755,12 +1672,12 @@ struct Renderer3D::State {
 
     static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize && WrittenCopies3D::kRecordSize == kInstanceRecordSize);
     static_assert(sizeof(RecordStream3D::ShellRecord) == kInstanceRecordSize + sizeof(float));
-    static_assert(sizeof(FogVolumeRecord) == kFogVolumeRecordSize && sizeof(LightsBlock) == kLightsBlockSize);
+    static_assert(sizeof(LightsBlock3D::FogVolumeRecord) == kFogVolumeRecordSize && sizeof(LightsBlock3D) == kLightsBlockSize);
 
     // Every device holds at least this many bytes in a uniform block, as OpenGL ES 3.0 and WebGL2 promise.
     static constexpr std::size_t kLeastUniformBlock = 16384;
     static_assert(kLightsBlockSize <= kLeastUniformBlock);
-    static_assert(sizeof(LightRecord) == kLightRecordSize);
+    static_assert(sizeof(LightRecord3D) == kLightRecordSize);
 
     // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
     static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
@@ -1889,8 +1806,8 @@ struct Renderer3D::State {
         std::string_view label;
         const View* view = nullptr;
         const RecordStream3D* stream = nullptr;
-        ViewBlock viewBlock;
-        std::optional<StereoViewBlock> stereoBlock{};
+        ViewBlock3D viewBlock;
+        std::optional<StereoViewBlock3D> stereoBlock{};
         RenderWorld3D::Instances instances;
         std::optional<MomentsBlock> moments{};
         std::optional<CausticsBlock> caustics{};
@@ -2119,7 +2036,7 @@ struct Renderer3D::State {
     void followCapturedWorlds();
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
-    [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept;
+    [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock3D& block) noexcept;
     [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
@@ -2127,7 +2044,7 @@ struct Renderer3D::State {
     [[nodiscard]] static float packSource(float radius) noexcept;
 
     // The channel of the occlusion image that a light takes, or 0 for a light without one.
-    [[nodiscard]] static int getChannel(const LightRecord& record) noexcept;
+    [[nodiscard]] static int getChannel(const LightRecord3D& record) noexcept;
     static void checkCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
     void bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const;
@@ -2426,10 +2343,10 @@ struct Renderer3D::State {
     void writeFog(View& view, std::size_t globals) const;
     static void writeFogOptions(View& view);
     static void writeFogVolumes(View& view);
-    [[nodiscard]] static FogVolumeRecord makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept;
+    [[nodiscard]] static LightsBlock3D::FogVolumeRecord makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept;
     static void writeAir(View& view);
     void chooseDecals(View& view) const;
-    static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
+    static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord3D, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
     // The boxes that a probe or a grid lights, each larger than the one before it, and how far each one reaches from its position.
     [[nodiscard]] int getBoxLevels(const lighting3d::LightProbeGrid3D& grid) const noexcept;
@@ -2439,9 +2356,9 @@ struct Renderer3D::State {
     template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const;
     void chooseProbes(View& view) const;
     void chooseFogVolumes(View& view) const;
-    [[nodiscard]] static LightRecord makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept;
-    static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept;
-    static void writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept;
+    [[nodiscard]] static LightRecord3D makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept;
+    static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord3D, kReflectionProbeRecords> records) noexcept;
+    static void writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord3D, kLightProbeGridRecords> records) noexcept;
     void requestProbes(View& view);
     void drawProbes(graphics::FrameSource& source, bool whole);
     void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
@@ -2458,7 +2375,7 @@ struct Renderer3D::State {
     void requestCookieLayers(View& view);
 
     // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
-    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept;
+    [[nodiscard]] static std::optional<LightRecord3D> getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept;
 
     // The picture that a light of a view throws, by its place among the lights of the world, or nothing.
     [[nodiscard]] static std::optional<LightPicture> findLightPicture(const View& view, std::uint32_t place);
@@ -4436,7 +4353,7 @@ float Renderer3D::State::packSource(float radius) noexcept {
     return std::round(std::min(radius, kMaxPackedSource) * 1000.0F) * static_cast<float>(kSourceStep);
 }
 
-int Renderer3D::State::getChannel(const LightRecord& record) noexcept {
+int Renderer3D::State::getChannel(const LightRecord3D& record) noexcept {
     return static_cast<int>(record.extra[3]) % kSourceStep;
 }
 
@@ -5946,12 +5863,12 @@ bool Renderer3D::State::writeReflectionEnvironments(View& view) {
         }
 
         if (!reflection.buffer.isValid()) {
-            reflection.buffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-reflection", .announcesLoss = false});
+            reflection.buffer = device.createBuffer(sizeof(LightsBlock3D), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-reflection", .announcesLoss = false});
         }
 
         device.writeBuffer(reflection.buffer, 0, std::as_bytes(std::span(&reflection.lights, 1)));
         reflection.written = reflection.lights;
-        stats.uploadedBytes += sizeof(LightsBlock);
+        stats.uploadedBytes += sizeof(LightsBlock3D);
         kept = false;
     }
 
@@ -7691,7 +7608,7 @@ void Renderer3D::State::chooseFogVolumes(View& view) const {
 }
 
 // The box of a probe or a grid as `haylen_place_box` of the shader library reads it: the rows that take a point of the world into the box, in meters from its middle, and half the size of the box with 1 over its blend distance.
-Renderer3D::State::LightRecord Renderer3D::State::makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept {
+LightRecord3D Renderer3D::State::makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept {
     // clang-format off
     const auto makeRow = [&](math::Vec3 axis) {
         const math::Vec3 turned = rotation.rotate(axis);
@@ -7710,7 +7627,7 @@ Renderer3D::State::LightRecord Renderer3D::State::makeBoxRecord(math::Vec3 posit
 }
 
 // The records of a reflection probe as `haylen_read_probe` of the shader library reads them: its box, the place of its light, the place of its capture in the box with its intensity, and its levels and its layers.
-void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept {
+void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord3D, kReflectionProbeRecords> records) noexcept {
     records[0] = makeBoxRecord(probe.position, probe.rotation, probe.size, probe.blendDistance);
     records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.side), static_cast<float>(light.layer)};
     records[1].direction = {probe.captureOffset.x, probe.captureOffset.y, probe.captureOffset.z, probe.intensity};
@@ -7718,7 +7635,7 @@ void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D
 }
 
 // The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, its intensity, whether it fades over its last cells and its layers, and the place of the maps of what its probes see, whose count in a row is 0 for a grid without them.
-void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept {
+void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord3D, kLightProbeGridRecords> records) noexcept {
     records[0] = makeBoxRecord(light.position, light.rotation, light.size, grid.blendDistance);
     records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.rows), static_cast<float>(light.layer)};
     records[1].direction = {static_cast<float>(light.counts[0]), static_cast<float>(light.counts[1]), static_cast<float>(light.counts[2]), grid.normalBias};
@@ -7760,7 +7677,7 @@ void Renderer3D::State::requestProbes(View& view) {
 }
 
 // The records of a decal as `haylen_apply_decal` of the shader library reads them: the rows that take a point of the world into its box, its color with its share, its emission with the scale of its normals, its region, the cosine of its largest angle with the scale of its fade and its layers, and its metallic share and roughness, below 0 for what the surface keeps, before the layers of its textures, which follow once the array gave them.
-void Renderer3D::State::writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept {
+void Renderer3D::State::writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord3D, kDecalRecords> records) noexcept {
     // clang-format off
     const auto makeRow = [&decal](math::Vec3 axis, float side) {
         const math::Vec3 scaled = decal.rotation.rotate(axis) / side;
@@ -7836,7 +7753,7 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
 }
 
 // The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of a picture that is no cookie.
-std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
+std::optional<LightRecord3D> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
     const bool shaped = light.cookie.isValid() || picture;
     if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == kEveryLayer && light.shadowMask == lighting3d::Light3D::ShadowMask::None && !shaped) {
         return std::nullopt;
@@ -7844,7 +7761,7 @@ std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails
 
     const float fogged = std::round(light.fogIntensity * kFogIntensitySteps) * kCookieLayers;
     const std::uint32_t lower = (light.layers & 0xFFFFU) + (static_cast<std::uint32_t>(light.shadowMask) << 16U);
-    LightRecord details{.position = {light.specular, static_cast<float>(lower), static_cast<float>(light.layers >> 16U), fogged}};
+    LightRecord3D details{.position = {light.specular, static_cast<float>(lower), static_cast<float>(light.layers >> 16U), fogged}};
     if (!shaped) {
         return details;
     }
@@ -7943,7 +7860,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     const math::Vec3 eye = view.camera.position;
     const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
     block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
 
@@ -7953,7 +7870,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
         const lighting3d::Light3D& light = lights[candidate.place];
         const math::Color color = light.getLinearColor();
         const float intensity = light.getStandardIntensity() * candidate.share;
-        LightRecord& record = view.lightRecords[index];
+        LightRecord3D& record = view.lightRecords[index];
         record.position = {light.position.x, light.position.y, light.position.z, light.range};
         record.direction = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
         record.color = {color.r * intensity, color.g * intensity, color.b * intensity, light.shadowIntensity};
@@ -7967,7 +7884,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (const std::optional<LightRecord> details = getLightDetails(light, findLightPicture(view, view.lightCandidates[index].place))) {
+        if (const std::optional<LightRecord3D> details = getLightDetails(light, findLightPicture(view, view.lightCandidates[index].place))) {
             view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
             view.lightRecords.push_back(*details);
         }
@@ -7993,7 +7910,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
 // The fog of a view and its volumes glow around the strongest directional light that the view takes, which its candidates hold first.
 void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     block.fogLight = {};
     block.fogNumbers = {};
     block.fogLimits = {};
@@ -8034,7 +7951,7 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
 }
 
 void Renderer3D::State::writeFogOptions(View& view) {
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     const lighting3d::Fog3D::Options& options = view.fog->getOptions();
     const bool linear = options.falloff == lighting3d::Fog3D::Falloff::Linear;
     const math::Color color = options.color.getLinear();
@@ -8048,7 +7965,7 @@ void Renderer3D::State::writeFogOptions(View& view) {
 }
 
 void Renderer3D::State::writeFogVolumes(View& view) {
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     block.fogVolumeSun = {0.0F, 0.0F, 0.0F, static_cast<float>(view.fogVolumes.size())};
     block.fogVolumeNumbers = {};
     block.fogVolumes = {};
@@ -8058,7 +7975,7 @@ void Renderer3D::State::writeFogVolumes(View& view) {
     }
 }
 
-Renderer3D::State::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept {
+LightsBlock3D::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept {
     const math::Vec3 half = volume.size * 0.5F;
     const std::array<float, 3> sides{half.x, half.y, half.z};
     const std::array<math::Vec3, 3> axes{volume.rotation.rotate({1.0F, 0.0F, 0.0F}), volume.rotation.rotate({0.0F, 1.0F, 0.0F}), volume.rotation.rotate({0.0F, 0.0F, 1.0F})};
@@ -8069,7 +7986,7 @@ Renderer3D::State::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const 
 
     // A volume without a fade ends within a small share of its size, so its fade divides by no 0.
     constexpr float kLeastFade = 1e-4F;
-    FogVolumeRecord record{
+    LightsBlock3D::FogVolumeRecord record{
         .numbers = {volume.density, volume.anisotropy, rounded ? 1.0F : 0.0F, cells},
         .light = {own.r * volume.intensity, own.g * volume.intensity, own.b * volume.intensity, surrounded ? volume.environment : 0.0F},
         .fade = {0.0F, 0.0F, 0.0F, volume.noise},
@@ -8098,7 +8015,7 @@ Renderer3D::State::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const 
 
 // The air of an atmosphere lies over the surfaces of a view as it lies in its sky: the light of the sun and the moon that arrives at the eye, whether or not it dims their light on the surfaces, and the light that the air scattered before, whose mean over every direction the bake of the environment holds.
 void Renderer3D::State::writeAir(View& view) {
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     block.airGas = {};
     block.airHaze = {};
     block.airHazeExtinction = {};
@@ -8296,7 +8213,7 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
             continue;
         }
 
-        LightRecord& record = view.lightRecords[index];
+        LightRecord3D& record = view.lightRecords[index];
         if (getChannel(record) == 0) {
             if (channels == view.screenShadows.size()) {
                 ++view.screenShadowsCut;
@@ -8407,7 +8324,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusters.build(sight, view.clusterLights);
     }
 
-    LightsBlock& block = view.lights;
+    LightsBlock3D& block = view.lights;
     const std::array<float, 16>& rows = sightMatrix.values;
     block.depthRow = stereo ? std::array<float, 4>{-rows[2], -rows[6], -rows[10], -rows[14]} : view.block.depthRow;
     block.sideRow = {rows[0], rows[4], rows[8], rows[12]};
@@ -8428,14 +8345,14 @@ void Renderer3D::State::prepareLightBuffers(View& view) {
         return;
     }
 
-    view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d", .announcesLoss = false});
+    view.lightsBuffer = device.createBuffer(sizeof(LightsBlock3D), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d", .announcesLoss = false});
     view.writtenLights.reset();
     view.writtenRecords.clear();
     view.writtenProfiles.clear();
     view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
     view.writtenShadows.reset();
     if (deviceSupport.getTier() == Tier3D::Modern) {
-        view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + kMaxBoxRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
+        view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (2 * lightBudget + kMaxBoxRecords) * sizeof(LightRecord3D), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
     }
 }
 
@@ -11428,7 +11345,7 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Li
 }
 
 // Whether the camera of the view stands in front of the plane, 1, or behind it, -1. The parallel rays of an orthographic camera come from the side that it looks away from.
-float Renderer3D::State::getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept {
+float Renderer3D::State::getPlaneSide(const math::Plane3D& plane, const ViewBlock3D& block) noexcept {
     const std::array<float, 16>& matrix = block.viewProjection;
     const bool parallel = matrix[3] == 0.0F && matrix[7] == 0.0F && matrix[11] == 0.0F;
     const math::Vec3 along{block.depthRow[0], block.depthRow[1], block.depthRow[2]};
@@ -11951,10 +11868,10 @@ void Renderer3D::State::prepareStereoImages(View& view) {
 
 // The block of both eyes takes the matrices, rows and axes of each eye from the block of its view, and what the eyes share from the first, with the sight of the group camera that the clusters of the first eye follow.
 void Renderer3D::State::writeStereoBlock(View& view, const View& second) {
-    StereoViewBlock& block = view.stereoBlock;
-    const std::array<const ViewBlock*, 2> eyes{&view.block, &second.block};
+    StereoViewBlock3D& block = view.stereoBlock;
+    const std::array<const ViewBlock3D*, 2> eyes{&view.block, &second.block};
     for (std::size_t eye = 0; eye < eyes.size(); ++eye) {
-        const ViewBlock& source = *eyes[eye];
+        const ViewBlock3D& source = *eyes[eye];
         block.viewProjection[eye] = source.viewProjection;
         block.previousViewProjection[eye] = source.previousViewProjection;
         block.depthRow[eye] = source.depthRow;
@@ -17623,7 +17540,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         if (view.writtenLights != view.lights) {
             current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
             view.writtenLights = view.lights;
-            current.stats.uploadedBytes += sizeof(State::LightsBlock);
+            current.stats.uploadedBytes += sizeof(LightsBlock3D);
         }
 
         // The block of the shadows reaches only the programs of a view with tiles, so a view without shadows sends none.
