@@ -1188,6 +1188,10 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
             }
 
             const math::Mat4 transform = batch.batched ? transforms[place] * batch.copies.transforms[copy] : transforms[place];
+            if (!isRayReachable(transform)) {
+                continue;
+            }
+
             const math::Sphere3D around = batch.batched ? placeBounds(posed, transform) : bounds[place];
             if (batch.batched && isCutAway(place, around, options.reach.camera)) {
                 continue;
@@ -1218,9 +1222,14 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
     return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
 }
 
-// A ray enters the space of a mesh by the inverse of its transform, which one that squashes the mesh flat lacks. A cap in front of the triangles that the ray meets hides them.
+// A ray enters the space of a mesh by the inverse of its transform, which one that squashes the mesh flat lacks.
+bool RenderWorld3D::isRayReachable(const math::Mat4& transform) noexcept {
+    return transform.isAffine() && transform.getLinear().isInvertible();
+}
+
+// A cap in front of the triangles that the ray meets hides them.
 std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
-    if (!transform.isAffine() || !transform.getLinear().isInvertible()) {
+    if (!isRayReachable(transform)) {
         return std::nullopt;
     }
 

@@ -1111,6 +1111,9 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
+
+    // Whether a ray can enter the space of a mesh under the transform, which it cannot where the transform squashes the mesh flat.
+    [[nodiscard]] static bool isRayReachable(const math::Mat4& transform) noexcept;
     [[nodiscard]] std::optional<Hit> hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
     [[nodiscard]] std::optional<Hit> hitTriangles(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
 

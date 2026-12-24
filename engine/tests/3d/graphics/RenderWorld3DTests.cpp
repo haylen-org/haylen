@@ -1067,6 +1067,11 @@ TEST_F(RenderWorld3DTest, AFrustumFindsWhatItsTrianglesReach) {
     world.setMorphWeights(instance, std::array{1.0F});
     world.queryFrustum(above, found, {});
     EXPECT_EQ(found.size(), 1U);
+
+    // One squashed flat, such as a thing that pops in from no size, meets no ray, so a selection leaves it out.
+    world.setTransform(instance, math::Mat4::compose({}, {}, {1.0F, 1.0F, 0.0F}));
+    world.queryFrustum(above, found, {});
+    EXPECT_TRUE(found.empty());
 }
 
 TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) {

@@ -91,7 +91,7 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
     }
 
     const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance.get()), {}, options.reach);
-    if (!placed) {
+    if (!placed || isCollapsed(*placed)) {
         return std::nullopt;
     }
 
@@ -104,7 +104,7 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
 }
 
 std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
-    if (!isReached(billboard, options.reach) || data.indices.empty()) {
+    if (!isReached(billboard, options.reach) || data.indices.empty() || isCollapsed(world.getTransform(*instance.get()))) {
         return std::nullopt;
     }
 
@@ -166,6 +166,10 @@ std::optional<math::Mat4> BillboardInstance3D::place(const Billboard3D& billboar
     size = size * scale;
     const math::Vec3 normal = math::Vec3::cross(right, up);
     return math::Mat4::fromLinear(math::Mat3::fromColumns(right * size.x, up * size.y, normal), center);
+}
+
+bool BillboardInstance3D::isCollapsed(const math::Mat4& transform) noexcept {
+    return math::Vec3::cross(transform.getColumn(0).getXyz(), transform.getColumn(1).getXyz()).getLengthSquared() == 0.0F;
 }
 
 math::Vec2 BillboardInstance3D::getLean(math::Vec3 right, math::Vec3 up) noexcept {

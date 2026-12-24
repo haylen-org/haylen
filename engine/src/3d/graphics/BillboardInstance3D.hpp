@@ -58,6 +58,9 @@ class BillboardInstance3D final {
     // The matrix that lays the plane of the mesh in the world, as `haylen_billboard` of `haylen/3d/billboard3d.glsl` does, or nothing for one that keeps its size on a screen that the options do not name.
     [[nodiscard]] static std::optional<math::Mat4> place(const Billboard3D& billboard, const math::Mat4& model, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options);
 
+    // Whether the matrix squashes the plane of the mesh to a line or a point, which no ray meets.
+    [[nodiscard]] static bool isCollapsed(const math::Mat4& transform) noexcept;
+
     // The cosine and the sine of the angle that a flat thing leans to the side by.
     [[nodiscard]] static math::Vec2 getLean(math::Vec3 right, math::Vec3 up) noexcept;
 
