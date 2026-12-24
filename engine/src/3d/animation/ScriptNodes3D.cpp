@@ -98,7 +98,10 @@ void ScriptNodes3D::weigh(Entry& entry, float deltaSeconds) {
         return;
     }
 
-    apply(entry);
+    // The function may end its own owner or the animator, which then takes no weights.
+    if (entry.isConnected() && entry.animator.isValid()) {
+        apply(entry);
+    }
 }
 
 // The layers override the pose one after another, so each input takes its weight over the sum of its own and those of the inputs before it in the order of the layers, and the inputs blend by their shares: weights of 1 and 3 give a quarter and three quarters, whatever the pose below them.
