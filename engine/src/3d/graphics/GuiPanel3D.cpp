@@ -24,7 +24,7 @@
 namespace haylen::graphics3d {
 
 struct GuiPanel3D::State {
-    State(std::shared_ptr<GuiPanels3D> sharedPanels, const Options& value) : panels(std::move(sharedPanels)), options(value), shape(value.size, value.curveRadius), inverse(value.transform.getAffineInverse()) {}
+    State(std::shared_ptr<GuiPanels3D> sharedPanels, const Options& value) : panels(std::move(sharedPanels)), options(value), shape(value.size, value.curveRadius), inverse(invert(value.transform)) {}
 
     // How the view of the last frame that lies on top on the screen shows the panel.
     struct Sight {
@@ -48,12 +48,17 @@ struct GuiPanel3D::State {
     [[nodiscard]] ui::Surface::Options makeSurface(float wanted) const noexcept;
     [[nodiscard]] Billboard3D makeBillboard() const noexcept;
     [[nodiscard]] math::Vec3 toWorld(math::Vec2 point) const noexcept;
-    [[nodiscard]] math::Ray3D toPanel(const math::Ray3D& ray) const noexcept;
+
+    // The inverse of the transform of a panel, or nothing for a transform that squashes it flat, as a panel that grows from a scale of 0 has.
+    [[nodiscard]] static std::optional<math::Mat4> invert(const math::Mat4& transform);
+
+    // Where the ray meets the front of the panel in meters from its top left corner, or nothing, as on a panel that is squashed flat.
+    [[nodiscard]] std::optional<math::Vec2> findPlace(const math::Ray3D& ray, bool unbounded) const noexcept;
 
     std::shared_ptr<GuiPanels3D> panels;
     Options options;
     GuiPanelShape3D shape;
-    math::Mat4 inverse;
+    std::optional<math::Mat4> inverse;
     std::shared_ptr<ui::Surface> surface;
     core::LifetimeSource life;
     Mesh3D mesh;
@@ -116,8 +121,12 @@ math::Vec3 GuiPanel3D::State::toWorld(math::Vec2 point) const noexcept {
     return options.transform.apply(shape.getPoint(point / options.unitsPerMeter));
 }
 
-math::Ray3D GuiPanel3D::State::toPanel(const math::Ray3D& ray) const noexcept {
-    return {.origin = inverse.apply(ray.origin), .direction = inverse.applyVector(ray.direction)};
+std::optional<math::Mat4> GuiPanel3D::State::invert(const math::Mat4& transform) {
+    return transform.isAffine() && transform.getLinear().isInvertible() ? std::optional(transform.getAffineInverse()) : std::nullopt;
+}
+
+std::optional<math::Vec2> GuiPanel3D::State::findPlace(const math::Ray3D& ray, bool unbounded) const noexcept {
+    return inverse ? shape.findPlace({.origin = inverse->apply(ray.origin), .direction = inverse->applyVector(ray.direction)}, unbounded) : std::nullopt;
 }
 
 GuiPanel3D::GuiPanel3D(std::shared_ptr<GuiPanels3D> sharedPanels, const Options& value, core::Lifetime owner) {
@@ -154,7 +163,7 @@ void GuiPanel3D::setOptions(const Options& value) {
     value.check();
     State& current = *state;
     const Options before = std::exchange(current.options, value);
-    current.inverse = value.transform.getAffineInverse();
+    current.inverse = State::invert(value.transform);
     current.surface->setDecorative(value.decorative);
     current.changed = true;
     if (before.size != value.size || before.curveRadius != value.curveRadius || before.interactive != value.interactive) {
@@ -172,7 +181,7 @@ void GuiPanel3D::setOptions(const Options& value) {
 void GuiPanel3D::setTransform(const math::Mat4& value) {
     RenderWorld3D::checkTransform(value);
     state->options.transform = value;
-    state->inverse = value.getAffineInverse();
+    state->inverse = State::invert(value);
     state->changed = true;
 }
 
@@ -181,7 +190,7 @@ math::Vec3 GuiPanel3D::getWorldPoint(math::Vec2 point) const noexcept {
 }
 
 std::optional<math::Vec2> GuiPanel3D::findPoint(const math::Ray3D& ray) const {
-    const std::optional<math::Vec2> place = state->shape.findPlace(state->toPanel(ray), false);
+    const std::optional<math::Vec2> place = state->findPlace(ray, false);
     return place ? std::optional(*place * state->options.unitsPerMeter) : std::nullopt;
 }
 
@@ -278,7 +287,7 @@ bool GuiPanel3D::handlePointer(const ui::PointerEvent& event, const math::Ray3D&
     ui::Ui& ui = current.panels->getUi();
     ui::PointerEvent placed = event;
     if (event.kind != Kind::Leave && event.kind != Kind::Cancel) {
-        const std::optional<math::Vec2> place = current.shape.findPlace(current.toPanel(ray), hit == nullptr);
+        const std::optional<math::Vec2> place = current.findPlace(ray, hit == nullptr);
         if (!place && (hit != nullptr || event.kind != Kind::Up)) {
             return false;
         }
@@ -307,7 +316,7 @@ bool GuiPanel3D::updateLayer(xr::Session& session, const Camera3D& camera) {
         throw std::invalid_argument("A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.");
     }
 
-    if (!session.isRunning() || !current.options.visible || current.surface->isClosed()) {
+    if (!session.isRunning() || !current.options.visible || !current.inverse || current.surface->isClosed()) {
         removeLayer();
         return false;
     }

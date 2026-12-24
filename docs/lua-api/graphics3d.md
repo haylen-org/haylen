@@ -5689,7 +5689,7 @@ local corner = screen:screenPoint(m.vec2(0, 0))
 
 ### panel:updateLayer(session, camera)
 
-Shows the panel as a [composition layer](../xr/rendering.md#composition-layers) of the [`XrSession`](xr.md#xrsession) `session`, over the world and as sharp as the headset can show, and returns whether it does. The app calls it in each frame with the [`Camera3D`](#camera3d) that places the space of the session, as [`controllers:update`](#controllersupdatesession-camera) takes it. The panel stays in the world where the runtime composes no layers and while the session does not run. Pointers reach it in both cases. A panel with a `curveRadius` below 0 raises `A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.`.
+Shows the panel as a [composition layer](../xr/rendering.md#composition-layers) of the [`XrSession`](xr.md#xrsession) `session`, over the world and as sharp as the headset can show, and returns whether it does. The app calls it in each frame with the [`Camera3D`](#camera3d) that places the space of the session, as [`controllers:update`](#controllersupdatesession-camera) takes it. The panel stays in the world where the runtime composes no layers and while the session does not run. Pointers reach it in both cases. A panel whose transform squashes it flat, such as one that opens from a scale of 0, is no layer until it has an area again. A panel with a `curveRadius` below 0 raises `A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.`.
 
 ```lua
 local sharp = menu:updateLayer(session, camera)

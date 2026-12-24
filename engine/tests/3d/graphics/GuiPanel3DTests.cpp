@@ -269,6 +269,23 @@ TEST_F(GuiPanel3DTest, HearsOnlyTheRaysThatReachIt) {
     EXPECT_FALSE(world->point(down, {.origin = camera.position, .direction = corner - camera.position}, {}));
 }
 
+// A panel that opens from a scale of 0 shows and hears no pointer until its transform holds some space, and then takes the presses.
+TEST_F(GuiPanel3DTest, OpensFromAScaleOfZero) {
+    const std::shared_ptr<GuiPanel3D> panel = add({.transform = math::Mat4::compose({}, math::Quat::identity(), {})});
+    const std::shared_ptr<ui::Gui> gui = mountButtons(*panel);
+    const ui::PointerEvent down{.id = 7, .kind = Kind::Down, .device = ui::PointerEvent::Device::Pen};
+    const math::Ray3D ahead{.origin = camera.position, .direction = {0.0F, 0.0F, -1.0F}};
+    EXPECT_FALSE(panel->findPoint(ahead).has_value());
+    panel->setTransform(math::Mat4::compose({}, math::Quat::identity(), {1.0F, 0.0F, 1.0F}));
+    frames(2);
+    EXPECT_FALSE(world->point(down, ahead, {}));
+
+    panel->setTransform(math::Mat4::identity());
+    frames(4);
+    EXPECT_TRUE(world->point(down, getRay(*panel, *gui, "two"), {}));
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // A press that leaves the button does not click, wherever its ray ends, and neither does one whose device goes away.
 TEST_F(GuiPanel3DTest, HoldsAPressUntilItEnds) {
     const std::shared_ptr<GuiPanel3D> panel = add({});
