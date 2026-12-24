@@ -131,7 +131,7 @@ void StoreFiles::remove(const std::string& name) {
 
     for (auto entry = resident.begin(); entry != resident.end();) {
         if (entry->first.first == name) {
-            residentBytes -= entry->second.bytes.size();
+            looseBytes -= entry->second.pinned ? 0 : entry->second.bytes.size();
             onlyBytes -= entry->second.only ? entry->second.bytes.size() : 0;
             entry = resident.erase(entry);
         } else {
@@ -224,8 +224,9 @@ std::uint64_t StoreFiles::getUnwrittenBytes() const {
 
 void StoreFiles::pin(const std::vector<Range>& ranges) {
     for (const Range& range : ranges) {
-        if (const auto found = resident.find({range.name, range.offset}); found != resident.end()) {
+        if (const auto found = resident.find({range.name, range.offset}); found != resident.end() && !found->second.pinned) {
             found->second.pinned = true;
+            looseBytes -= found->second.bytes.size();
         }
     }
 }
@@ -271,9 +272,8 @@ void StoreFiles::finishRequest(std::uint32_t request, std::span<const std::uint8
 }
 
 void StoreFiles::keep(const std::string& name, std::uint64_t offset, std::vector<std::uint8_t> bytes, bool appended) {
-    residentBytes += bytes.size();
     Resident& entry = resident[{name, offset}];
-    residentBytes -= entry.bytes.size();
+    looseBytes -= entry.pinned ? 0 : entry.bytes.size();
     onlyBytes -= entry.only ? entry.bytes.size() : 0;
     entry.bytes = std::move(bytes);
     entry.lastUse = emscripten_get_now();
@@ -286,13 +286,14 @@ void StoreFiles::keep(const std::string& name, std::uint64_t offset, std::vector
         onlyBytes += entry.bytes.size();
     }
 
+    looseBytes += entry.pinned ? 0 : entry.bytes.size();
     evict();
 }
 
 void StoreFiles::evict() {
     // The ranges used least recently go first, never a pinned one and never one read a moment ago, while a record that a download appended and nothing read yet may go at once.
     const double now = emscripten_get_now();
-    while (residentBytes > kResidentBudget) {
+    while (looseBytes > kResidentBudget) {
         auto oldest = resident.end();
         for (auto entry = resident.begin(); entry != resident.end(); ++entry) {
             const bool evictable = entry->second.appended || now - entry->second.lastUse > kRecentMilliseconds;
@@ -305,7 +306,7 @@ void StoreFiles::evict() {
             return;
         }
 
-        residentBytes -= oldest->second.bytes.size();
+        looseBytes -= oldest->second.bytes.size();
         resident.erase(oldest);
     }
 }

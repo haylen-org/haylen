@@ -93,7 +93,9 @@ class StoreFiles final : public content::StoreFiles {
     std::optional<content::Error> refused;
     std::map<std::string, std::uint64_t> segmentSizes;
     mutable std::map<std::pair<std::string, std::uint64_t>, Resident> resident;
-    std::uint64_t residentBytes = 0;
+
+    // The bytes in memory that no pin holds, which the budget bounds.
+    std::uint64_t looseBytes = 0;
     std::uint64_t onlyBytes = 0;
     bool persistent = false;
     std::map<std::uint32_t, Load> loads;
