@@ -4,6 +4,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -52,9 +53,11 @@ struct Video::Shared {
     bool framesEnded = false;
     bool soundEnded = false;
 
-    // The time that the sound of the current generation decodes up to, the ring its voice plays, and the decoded sound that waits for room in it.
+    // The times that the sound of the current generation starts at and decodes up to, the ring its voice plays with the frames that went into it, and the decoded sound that waits for room in it.
+    double soundFrom = 0.0;
     double soundTo = 0.0;
     std::shared_ptr<platform::AudioStream> sound;
+    std::size_t pushedFrames = 0;
     std::vector<float> samples;
 };
 
@@ -235,6 +238,7 @@ void Video::jump(double seconds) {
         shared->seekTo = time;
         shared->framesEnded = false;
         shared->soundEnded = false;
+        shared->soundFrom = time;
         shared->soundTo = time;
         for (ExternalTexture::Frame& frame : shared->queued) {
             shared->spare.push_back(std::move(frame));
@@ -409,10 +413,7 @@ void Video::update(double seconds, bool running) {
 
     // The clock stops at the end of the video, where it waits for the decoder to deliver the last frame, so the time never depends on how fast the decoder runs.
     if (playing && running) {
-        time += seconds * rate;
-        if (shared->info.duration > 0.0) {
-            time = std::min(time, shared->info.duration);
-        }
+        advance(seconds);
     }
 
     // The newest frame whose time came shows, and the frames it passed go back to the spare frames. The first frame of a jump shows whatever its time, since a followed time may have moved behind it.
@@ -462,6 +463,57 @@ void Video::update(double seconds, bool running) {
     }
 
     schedule();
+}
+
+// The sound plays on the clock of the audio output, which goes on while a frame takes long, so the time follows the sound that the voice read. It moves with the frames in between, since the output reads whole periods, and it never goes back.
+void Video::advance(double seconds) {
+    const double duration = shared->info.duration;
+    const double limit = duration > 0.0 ? duration : std::numeric_limits<double>::infinity();
+    const double next = time + seconds * rate;
+    const std::optional<double> heard = readSoundTime(seconds);
+    if (!heard) {
+        time = std::min(next, limit);
+        return;
+    }
+
+    // The picture went on while the output held the sound for long, so the sound starts again at the picture.
+    if (std::exchange(soundReturned, false) && time > *heard) {
+        jump(time);
+        return;
+    }
+
+    const double behind = std::max(kSoundBehind, static_cast<double>(mixer.getOutputLatency())) * rate;
+    time = std::min(std::max(time, std::clamp(next, *heard - behind, *heard)), limit);
+}
+
+// A sound that ended, or that the voice does not read for a while, gives no time, such as while the system holds the output.
+std::optional<double> Video::readSoundTime(double seconds) {
+    const std::scoped_lock lock(shared->mutex);
+    if (voice == 0 || !shared->sound) {
+        return std::nullopt;
+    }
+
+    const std::size_t waitingFrames = shared->sound->getBufferedFrames();
+    if (shared->soundEnded && waitingFrames == 0 && shared->samples.empty()) {
+        return std::nullopt;
+    }
+
+    const std::size_t read = shared->pushedFrames - waitingFrames;
+    if (read != readFrames) {
+        soundReturned = soundHeld >= kSoundSilence;
+        readFrames = read;
+        soundSilence = 0.0;
+        soundHeld = 0.0;
+    } else {
+        soundSilence += seconds;
+        soundHeld = waitingFrames > 0 ? soundHeld + seconds : 0.0;
+    }
+
+    if (soundSilence >= kSoundSilence) {
+        return std::nullopt;
+    }
+
+    return shared->soundFrom + static_cast<double>(read) / shared->info.sampleRate;
 }
 
 void Video::finishOpening(std::string failure) {
@@ -599,7 +651,12 @@ void Video::restartSound() {
     {
         const std::scoped_lock lock(shared->mutex);
         shared->sound = stream;
+        shared->pushedFrames = 0;
     }
+    readFrames = 0;
+    soundSilence = 0.0;
+    soundHeld = 0.0;
+    soundReturned = false;
     audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(bus);
     options.volume = muted ? 0.0F : volume;
     options.pitch = rate;
@@ -742,7 +799,9 @@ void Video::pushSound(Shared& shared) {
 
     const std::size_t channels = shared.info.channels;
     const std::size_t whole = shared.samples.size() / channels * channels;
-    const std::size_t taken = shared.sound->push(std::span<const float>(shared.samples.data(), whole)) * channels;
+    const std::size_t frames = shared.sound->push(std::span<const float>(shared.samples.data(), whole));
+    const std::size_t taken = frames * channels;
+    shared.pushedFrames += frames;
     shared.samples.erase(shared.samples.begin(), shared.samples.begin() + static_cast<std::ptrdiff_t>(taken));
 }
 

@@ -179,6 +179,8 @@ scene.push(Intro)
 
 The `time` of a video follows the real clock, not the time scale of the app. A slow motion effect of the game therefore does not slow a cutscene down, while the `rate` of the video does, with its sound faster and higher or slower and lower. The time stops at the duration, where the video waits for its last frame before it ends. So `complete` comes after the last frame showed, even on a slow device.
 
+The picture follows the sound. The sound plays on the clock of the audio output, which goes on while one frame of the app takes long, such as while a scene loads. The `time` of a video that plays its sound comes from the samples that the output took, so the picture skips ahead to its sound after such a frame. A video without sound, one whose sound ended before its picture and one whose sound the output does not play for a while, such as during a phone call, go on by the time of the frames. The `time` never goes back when the video changes between the two, and the sound starts again at the picture once the output returns.
+
 ## Following another clock
 
 Sometimes the time of a video comes from somewhere else: a slider that a person drags, an animation that moves a door while a screen beside it plays, or a clock that several players share. Leave the video paused and call [`clip:follow`](../lua-api/video.md#clipfollowseconds) with that time in every frame. Small steps ahead play the frames in their order, and a jump seeks. A new jump waits until the picture of the one before it arrived, so the decoder never falls behind a slider that moves fast. The property `seeking` tells that a picture is still to come, for example to show a spinner over the video.

@@ -190,6 +190,10 @@ class Video final {
     // How many seconds of playback the sound is decoded ahead of the time.
     static constexpr double kSoundAhead = 0.5;
 
+    // How far the time stays behind the sound that the voice read, at least the periods that the output reads at once, and how long the voice reads nothing before the time goes on without it.
+    static constexpr double kSoundBehind = 0.05;
+    static constexpr double kSoundSilence = 0.25;
+
     // Decodes on a worker of the task pool the sound that the playback needs, then frames until enough of them wait or the video ends.
     static void decode(const std::shared_ptr<Shared>& shared);
 
@@ -217,6 +221,12 @@ class Video final {
     // Ends the jump whose picture arrived and starts the one that waited for it.
     void finishJump();
     void updateClocked();
+
+    // Moves the time of a video that plays by the seconds of a frame, with its sound where it has one.
+    void advance(double seconds);
+
+    // The time of the sound that the voice read, or nothing while no sound leads the time.
+    [[nodiscard]] std::optional<double> readSoundTime(double seconds);
     void restartSound();
     void stopSound();
     void reachEnd();
@@ -244,6 +254,12 @@ class Video final {
     std::optional<bool> followedRuns;
     std::uint64_t frameCount = 0;
     HaylenHandle voice{};
+
+    // The frames of the ring that the voice read as of the last frame, the seconds since it read any, those that sound waited for it meanwhile, and whether it reads again after the output held the sound for long.
+    std::size_t readFrames = 0;
+    double soundSilence = 0.0;
+    double soundHeld = 0.0;
+    bool soundReturned = false;
     core::ProcessMode processMode;
     float volume;
     float rate;

@@ -165,7 +165,7 @@ TEST_F(VideoTest, SeeksPausesAndPlaysAtItsRate) {
     // The decoder falls behind while the video plays at twice its speed, so the clock stops at the end and waits for the last frame there.
     hold(true);
     fixture.runLua("intro.rate = 2 intro:play()");
-    fixture.frames(6, 0.05);
+    fixture.frames(8, 0.05);
     EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.playing) .. ' ' .. tostring(intro.completed)"), "1.0 true false");
     hold(false);
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.completed)") == "true"; }));
@@ -213,9 +213,8 @@ TEST_F(VideoTest, HoldsWithThePauseOfTheGameByItsProcessMode) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return always.state") == "ready"; }));
     fixture.engine().setPaused(true);
     const std::string held = fixture.lua("return intro.time");
-    fixture.frames(5, 0.05);
+    EXPECT_TRUE(fixture.frameUntil([this] { return std::stod(fixture.lua("return always.time")) > 0.2; }));
     EXPECT_EQ(fixture.lua("return intro.time"), held);
-    EXPECT_GT(std::stod(fixture.lua("return always.time")), 0.2);
 }
 
 TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
@@ -283,6 +282,40 @@ TEST_F(VideoTest, DecodesItsSoundThroughAPictureThatShowsForSeconds) {
     const std::scoped_lock lock(log->mutex);
     EXPECT_GT(log->soundTime, 3.0);
     EXPECT_LT(log->soundTime, 4.0);
+}
+
+// A frame that takes long moves the clock of the frames by a bounded step, while the output plays on, so the picture goes to where the sound is and never back.
+TEST_F(VideoTest, KeepsThePictureWithItsSoundThroughAFrameThatTakesLong) {
+    useDecoder({.info = {.duration = 4.0, .width = 4, .height = 2, .sampleRate = 8000, .channels = 2}});
+    loadIntro("{autoplay = true}");
+    playUntil(1.0);
+
+    // A paused video decodes the sound ahead of its time, so the output finds what it plays through the long frame.
+    fixture.runLua("intro:pause()");
+    const double before = std::stod(fixture.lua("return intro.time"));
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([this, before] {
+        const std::scoped_lock lock(log->mutex);
+        return log->soundTime >= before + 0.24;
+    }));
+    // clang-format on
+    fixture.runLua("intro:play()");
+    fixture.frames(1);
+    fixture.engine().getService<haylen::audio::Audio>().getMixer().update(0.2F);
+    fixture.frames(1);
+    double last = std::stod(fixture.lua("return intro.time"));
+    EXPECT_GT(last, before + 0.14);
+    EXPECT_LT(last, before + 0.3);
+
+    for (int frame = 0; frame < 30; ++frame) {
+        fixture.frames(1);
+        const double now = std::stod(fixture.lua("return intro.time"));
+        EXPECT_GE(now, last);
+        last = now;
+    }
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.completed)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return intro.time"), "4.0");
 }
 
 TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
