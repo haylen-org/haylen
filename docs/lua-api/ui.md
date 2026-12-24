@@ -1716,6 +1716,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 - The pointer drags a row onto a row or a slot of any list or slot grid. It also drops on the free room under the last row of a list, which is the end of that list.
 - A draggable list without rows keeps the height of one row, so it takes a drop too. A `height` or a `minHeight` gives it more room.
 - A finger picks a row up once it held it for the theme `longPressDuration`, since a finger that moves at once scrolls.
+- The row follows the pointer above every GUI, on the raised color of the theme, and stays faint in its place.
 - A dragged row near an end of a `scroll` or a `collection` around it scrolls that area, faster the closer it gets, so it reaches any row.
 - The keyboard, gamepads and remotes carry a row with accept. Accept on a row that is not selected selects it and reports `select`. Accept on the selected row picks it up. So players without a pointer can both choose rows and carry them.
 - While a row is carried, accept on another row drops it there. The free room under the last row of a list that accepts the row takes the focus then too, so accept there drops the row at the end of the list. A list as tall as its rows has no such room. Accept on the carried row, or `uiCancel`, puts it back, and so does a list that no longer has the row.
@@ -1820,6 +1821,7 @@ A slot grid is a grid of square slots that hold pictures and counts, such as an 
 
 - The pointer drags the item of a slot onto another slot, or onto any slot grid or draggable list, in the same GUI or another one.
 - A finger picks an item up once it held it for the theme `longPressDuration`.
+- The slot follows the pointer above every GUI with its picture and its count, and its item stays faint in its place.
 - A dragged item near an end of a `scroll` or a `collection` around it scrolls that area.
 - The keyboard, gamepads and remotes carry an item. Accept picks the focused slot up, the focus moves, and accept drops it on another slot. Accept on the carried slot, or `uiCancel`, puts it back, and so does a grid that no longer has the slot.
 
@@ -2914,7 +2916,7 @@ ui.mount(ui.row{
 
 Every node with an `id` can be dragged with `draggable = true` and can take what drops on it with `accepts`. What moves is a payload: its `dragType`, the node it left and the entry of that node. One drag and drop serves every GUI, so a payload moves between GUIs too.
 
-- The mouse and a pen drag a node once they move past the slop of the [gesture arena](../ui/pointer.md#the-gesture-arena), and a finger once it held the node for the theme `longPressDuration`, since a finger that moves at once scrolls. The node follows the pointer above every GUI and drops where the pointer lets go. A drag whose press the system takes away, such as for its own swipe to the home screen, or that the window that loses the focus ends, drops nowhere.
+- The mouse and a pen drag a node once they move past the slop of the [gesture arena](../ui/pointer.md#the-gesture-arena), and a finger once it held the node for the theme `longPressDuration`, since a finger that moves at once scrolls. The node follows the pointer above every GUI, held by the point that the press landed on also while the area around it scrolls, and drops where the pointer lets go. A drag whose press the system takes away, such as for its own swipe to the home screen, or that the window that loses the focus ends, drops nowhere.
 - A dragged node near an end of a `scroll` or a `collection` scrolls that area, faster the closer it gets.
 - The keyboard, gamepads, remotes and screen readers carry a node. Accept, or the activate action of a screen reader, picks the focused node up, the focus moves, and accept drops it on a node that accepts its type. Accept on the carried node, or `uiCancel`, puts it back, and a node whose `accepts` does not name its type keeps it carried.
 - A node that drags or takes payloads takes the focus itself, and the [states](#styles) `dragging` and `dropTarget` style the node that is dragged and the node that a payload it accepts lies over.

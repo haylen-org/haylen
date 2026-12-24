@@ -91,6 +91,11 @@ void List::render(Context& context, const math::Rect2D& bounds) {
         invalidatePaint();
     }
 
+    if (const std::string_view leaving = DragAndDrop::findLeaving(context, *this); leaving != leavingRow) {
+        leavingRow.assign(leaving);
+        invalidatePaint();
+    }
+
     drawEnd(context, bounds, height);
 }
 
@@ -111,20 +116,22 @@ std::string_view List::findFocusedRow(const Context& context) {
     return last != items.rend() ? std::string_view(last->id) : std::string_view();
 }
 
-// The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
+// The paint holds the rows the list shows, where a disabled row fades as the items of a disabled node do and a row on its way to another place stays faint.
 void List::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
     const float height = ListRow::getHeight(context, captioned);
     for (const std::size_t index : shown.getRows()) {
         const ChoiceItem& item = items[index];
-        if (!item.enabled) {
-            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
+        const float shownShare = item.enabled ? 1.0F : context.getMetric(Theme::Metric::DisabledOpacity);
+        const float opacity = item.id == leavingRow ? shownShare * DragAndDrop::kLeavingOpacity : shownShare;
+        if (opacity < 1.0F) {
+            painter.pushOpacity(opacity);
         }
 
         ListRow::paintContent(painter, context, {bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height}, item);
 
-        if (!item.enabled) {
+        if (opacity < 1.0F) {
             painter.popOpacity();
         }
     }
@@ -183,6 +190,10 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
     }
 
     DragAndDrop::drawCarried(context, row, area);
+    if (moved.lifted) {
+        drawLifted(context, area.translated(*moved.lifted), item);
+    }
+
     context.endDisabled();
     context.popId();
 
@@ -201,6 +212,16 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = item.id});
     }
+}
+
+void List::drawLifted(Context& context, const math::Rect2D& area, const ChoiceItem& item) {
+    context.beginDragLayer();
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    DragAndDrop::paintLifted(painter, context, area, context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
+    ListRow::paintContent(painter, context, area, item);
+    context.play(list);
+    context.endDragLayer();
 }
 
 // The room is a stop of the focus only while the focus carries a payload that the list takes, and room under one unit is what the layout rounds the height of the rows by.

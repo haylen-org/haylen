@@ -1484,21 +1484,23 @@ std::optional<math::Vec2> Component::followDrag(Context& context) {
         return std::nullopt;
     }
 
+    // The node stays where the pointer let go of it until a target took it.
+    DragSession& drag = context.getDrag();
     const std::optional<PointerState::Press>& press = pointerState.getPress();
     if (!press || press->won != GestureArena::Gesture::DragSource || press->cancelled) {
-        return std::nullopt;
+        return drag.findOffset(*this, id);
     }
 
-    DragSession& drag = context.getDrag();
     if (!press->down) {
         drag.release(press->position);
-        return std::nullopt;
+        return drag.findOffset(*this, id);
     }
 
-    drag.hold({.type = common.dragType, .source = id, .item = id}, context.getBackend(), press->start, press->position);
+    const math::Rect2D home = layoutBounds.translated(context.getTranslation() + transform->offset);
+    drag.hold(*this, {.type = common.dragType, .source = id, .item = id}, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = home.getMin()});
     context.carryItem();
     addInteraction(InteractionState::State::Dragging);
-    return press->position - press->start;
+    return drag.findOffset(*this, id);
 }
 
 // A node of drag and drop needs an id, which names it as the source and the entry of what it gives. A target hears a payload of a type it accepts come over it, move over it and leave it, through the pointer over its bounds or the focus on the node, and takes its drop: the pointer that lets go over it or accept while the focus carries it there. Accept on a draggable node while nothing is carried picks the node up, and accept on the node that a payload came from puts it back. A payload of a type the node does not accept never drops on it.

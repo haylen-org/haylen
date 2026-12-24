@@ -7,14 +7,20 @@
 
 namespace haylen::ui {
 
-void DragSession::hold(const PayloadView& value, const Backend& backend, math::Vec2 pressStart, math::Vec2 pressPosition) {
+void DragSession::hold(const Component& source, const PayloadView& value, const Pull& pull) {
+    if (!findOffset(source, value.item)) {
+        grab = pull.start - pull.home;
+    }
+
     payload.type.assign(value.type);
     payload.source.assign(value.source);
     payload.item.assign(value.item);
     payload.image.assign(value.image);
-    start = pressStart;
-    position = pressPosition;
-    dragging = &backend;
+    start = pull.start;
+    position = pull.position;
+    offset = pull.position - grab - pull.home;
+    dragging = &pull.backend;
+    holder = &source;
     device = Device::Pointer;
     active = true;
     held = true;
@@ -49,6 +55,10 @@ void DragSession::carry(const PayloadView& value) {
 
 void DragSession::cancel() noexcept {
     active = false;
+}
+
+std::optional<math::Vec2> DragSession::findOffset(const Component& source, std::string_view item) const noexcept {
+    return isDragged() && holder == &source && payload.item == item ? std::optional(offset) : std::nullopt;
 }
 
 void DragSession::leave(const Backend& backend) noexcept {

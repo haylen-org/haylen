@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -12,6 +13,7 @@
 namespace haylen::ui {
 
 class Backend;
+class Component;
 
 // The one drag and drop of the UI, which every GUI shares, so a payload moves between the nodes of one GUI or of several. The pointer drags a payload while the press of its source holds it and drops it where the press lets go, in the next frame, so every target hears the drop whether it draws before or after the source, while a press that the system cancels, that the lost focus ends or whose source leaves drops nothing. The keyboard, gamepads, remotes and screen readers carry a payload through the focus until accept drops it on a target, cancel puts it back or its source stops drawing.
 class DragSession final {
@@ -38,8 +40,16 @@ class DragSession final {
         std::string_view image{};
     };
 
-    // Keeps the drag of the pointer while the press of its source holds it in every frame, from where the press went down to where it is, in the `backend` whose pointer makes the press, and lets go of it where the press ended. Holding the same payload again allocates nothing.
-    void hold(const PayloadView& value, const Backend& backend, math::Vec2 pressStart, math::Vec2 pressPosition);
+    // The press that drags a payload: the backend whose pointer makes it, where it went down and where it is, and the corner of the place that the payload left, which moves as the area around it scrolls.
+    struct Pull {
+        const Backend& backend;
+        math::Vec2 start;
+        math::Vec2 position;
+        math::Vec2 home;
+    };
+
+    // Keeps the drag of the pointer while the press of its source holds it in every frame, and lets go of it where the press ended. Holding the same payload again allocates nothing.
+    void hold(const Component& source, const PayloadView& value, const Pull& pull);
     void release(math::Vec2 pressPosition) noexcept;
 
     // Starts to carry a payload through the focus.
@@ -78,6 +88,9 @@ class DragSession final {
         return position;
     }
 
+    // How far the pointer took an entry of a source from the place it left, by the point that the press went down on, or nothing for any other entry.
+    [[nodiscard]] std::optional<math::Vec2> findOffset(const Component& source, std::string_view item) const noexcept;
+
     // Whether the payload left a node, or one entry of a node.
     [[nodiscard]] bool isFrom(std::string_view source) const noexcept {
         return active && payload.source == source;
@@ -103,6 +116,9 @@ class DragSession final {
     math::Vec2 position;
     Device device = Device::Pointer;
     const Backend* dragging = nullptr;
+    const Component* holder = nullptr;
+    math::Vec2 grab;
+    math::Vec2 offset;
     bool active = false;
     bool held = false;
     bool releasing = false;

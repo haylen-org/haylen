@@ -102,6 +102,10 @@ class SlotGrid final : public Component {
     // The share of the height of a slot that its count grows to with the text scale, unless the count takes more at the size that the theme gives it.
     static constexpr float kCountShare = 0.4F;
 
+    // Paints what a slot holds, its picture and its count, and draws a slot above every GUI, where the pointer holds it.
+    static void paintItem(Painter& painter, Context& context, const Slot& slot, const math::Rect2D& area);
+    static void drawLifted(Context& context, const Slot& slot, const math::Rect2D& area);
+
     static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area);
 
     std::vector<Slot> slots;
@@ -111,7 +115,7 @@ class SlotGrid final : public Component {
     std::optional<float> gap;
     std::string dragging;
 
-    // The slot whose item a drag or a carry takes away, whose picture fades.
+    // The slot whose item a drag or a carry takes away, which stays faint.
     std::string leavingSlot;
     ShownRows shown;
 };

@@ -21,17 +21,18 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     DragSession& drag = context.getDrag();
     const DragSession::PayloadView payload{.type = common.dragType, .source = component.getId(), .item = entry, .image = image};
 
-    // A drag carries the node and the entry it left while the press of the entry holds it, and shows its picture where the pointer takes it. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
+    // A drag carries the node and the entry it left while the press of the entry holds it. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
     const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
     const bool dragging = common.draggable && press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
     if (dragging && press->down) {
-        drag.hold(payload, context.getBackend(), press->start, press->position);
+        drag.hold(component, payload, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = bounds.getMin()});
         context.carryItem();
-        drawPicture(context, image, bounds, press->start, press->position);
         result.dragged = true;
     } else if (dragging) {
         drag.release(press->position);
     }
+
+    result.lifted = drag.findOffset(component, entry);
 
     // Accept picks the focused entry up, and accept on another entry that accepts its type drops it there. Accept on the carried entry puts it back, and a target that does not accept the type keeps it carried.
     const bool activated = carries && context.getFocus().isActivated(item) && !drag.isDragged();
@@ -80,33 +81,14 @@ void DragAndDrop::drawMark(Context& context, const math::Rect2D& bounds, float r
     context.play(list);
 }
 
-// The picture draws in the drag layer above every GUI, centered where the entry would be if it followed the pointer from where the press took it, but never so far that the pointer leaves it, on a panel that lets what lies under it show through.
-void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect2D& bounds, math::Vec2 start, math::Vec2 position) {
-    const float side = std::min(bounds.width, bounds.height);
-    const float half = side * 0.5F;
-    const math::Vec2 grab = bounds.getCenter() - start;
-    const math::Vec2 center = position + math::Vec2{std::clamp(grab.x, -half, half), std::clamp(grab.y, -half, half)};
-    const math::Rect2D picture{center.x - half, center.y - half, side, side};
-    const math::Color panel = context.getColor(Theme::Color::Raised);
-    const float radius = context.getMetric(Theme::Metric::PanelRadius);
+std::string_view DragAndDrop::findLeaving(Context& context, const Component& component) {
+    const DragSession& drag = context.getDrag();
+    return drag.isFrom(component.getId()) ? std::string_view(drag.getPayload().item) : std::string_view();
+}
 
-    context.beginDragLayer();
-    DrawList& list = context.getFrameDrawList();
-    Painter painter(list);
-    painter.drawShape({
-        .bounds = picture,
-        .radii = {radius, radius, radius, radius},
-        .color = panel.withAlpha(panel.a * kPictureBackgroundAlpha),
-        .borderWidth = context.getMetric(Theme::Metric::BorderWidth),
-        .borderColor = context.getColor(Theme::Color::Border),
-    });
-
-    if (!image.empty()) {
-        painter.drawImage(context.getImage(image, {side, side}), picture);
-    }
-
-    context.play(list);
-    context.endDragLayer();
+void DragAndDrop::paintLifted(Painter& painter, Context& context, const math::Rect2D& bounds, float radius) {
+    Surfaces::drawShadow(painter, context, bounds, radius);
+    Surfaces::draw(painter, context, Theme::Surface::Cell, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), radius);
 }
 
 void DragAndDrop::drawCarried(Context& context, ItemStack::Id item, const math::Rect2D& bounds) {

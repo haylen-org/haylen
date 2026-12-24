@@ -86,6 +86,9 @@ class List final : public Component {
     [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect2D& bounds, float height) const;
     void drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused);
 
+    // Draws a row above every GUI, where the pointer holds it.
+    static void drawLifted(Context& context, const math::Rect2D& area, const ChoiceItem& item);
+
     // Returns the row that takes the focus in this frame, or nothing when the focus stays where it is.
     [[nodiscard]] std::string_view findFocusedRow(const Context& context);
 
@@ -98,6 +101,9 @@ class List final : public Component {
     bool captioned = false;
     std::string selected;
     std::string dragging;
+
+    // The row that a drag or a carry takes away, which stays faint.
+    std::string leavingRow;
 
     // The row that had the focus in the last frame, which draws even outside the view so the focus stays on it.
     std::optional<std::size_t> remembered;

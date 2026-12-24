@@ -137,15 +137,9 @@ void SlotGrid::render(Context& context, const math::Rect2D& bounds) {
         drawSlot(context, index, getSlotArea(context, bounds, index), !focused.empty() && slots[index].id == focused);
     }
 
-    // The picture of a slot whose item is on its way to another place fades, which changes the paint once a drag or a carry starts or ends.
-    std::string_view leavingItem = dragging;
-    const DragSession& drag = context.getDrag();
-    if (drag.isCarried() && drag.isFrom(getId())) {
-        leavingItem = drag.getPayload().item;
-    }
-
-    if (leavingItem != leavingSlot) {
-        leavingSlot.assign(leavingItem);
+    // The item of a slot on its way to another place stays faint, which changes the paint once a drag or a carry starts or ends.
+    if (const std::string_view leaving = DragAndDrop::findLeaving(context, *this); leaving != leavingSlot) {
+        leavingSlot.assign(leaving);
         invalidatePaint();
     }
 }
@@ -164,23 +158,39 @@ void SlotGrid::paint(PaintContext& paintContext, Painter& painter) {
     for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& slot = slots[index];
         const math::Rect2D area = getSlotArea(context, paintContext.getContent(), index);
-        if (!slot.enabled) {
-            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
+        const float shownShare = slot.enabled ? 1.0F : context.getMetric(Theme::Metric::DisabledOpacity);
+        const float opacity = slot.id == leavingSlot ? shownShare * DragAndDrop::kLeavingOpacity : shownShare;
+        if (opacity < 1.0F) {
+            painter.pushOpacity(opacity);
         }
 
-        if (!slot.image.empty()) {
-            const math::Rect2D picture = area.expanded(-area.width * 0.12F);
-            painter.drawImage(context.getImage(slot.image, picture.getSize()), picture, math::Color::white().withAlpha(slot.id == leavingSlot ? 0.35F : 1.0F));
-        }
+        paintItem(painter, context, slot, area);
 
-        if (const std::string_view count = context.getText(slot.count); !count.empty()) {
-            paintCount(painter, context, count, area);
-        }
-
-        if (!slot.enabled) {
+        if (opacity < 1.0F) {
             painter.popOpacity();
         }
     }
+}
+
+void SlotGrid::paintItem(Painter& painter, Context& context, const Slot& slot, const math::Rect2D& area) {
+    if (!slot.image.empty()) {
+        const math::Rect2D picture = area.expanded(-area.width * 0.12F);
+        painter.drawImage(context.getImage(slot.image, picture.getSize()), picture);
+    }
+
+    if (const std::string_view count = context.getText(slot.count); !count.empty()) {
+        paintCount(painter, context, count, area);
+    }
+}
+
+void SlotGrid::drawLifted(Context& context, const Slot& slot, const math::Rect2D& area) {
+    context.beginDragLayer();
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    DragAndDrop::paintLifted(painter, context, area, context.getMetric(Theme::Metric::ControlRadius));
+    paintItem(painter, context, slot, area);
+    context.play(list);
+    context.endDragLayer();
 }
 
 // The surface of a slot follows the pointer, and the chosen slot keeps the selection.
@@ -230,6 +240,10 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
     }
 
     DragAndDrop::drawCarried(context, item, area);
+    if (moved.lifted) {
+        drawLifted(context, slot, area.translated(*moved.lifted));
+    }
+
     context.endDisabled();
     context.popId();
 

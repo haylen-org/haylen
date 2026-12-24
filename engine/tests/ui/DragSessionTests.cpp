@@ -11,6 +11,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/RecordedEvent.hpp"
 #include "support/UiFixture.hpp"
 
@@ -81,6 +82,38 @@ TEST_F(DragSessionTest, DropsNothingWhenTheWindowLosesTheFocus) {
     pointer(platform::Event::Type::MouseUp, getFirstRow("basket"));
     frames(3);
     EXPECT_EQ(countDrops(), 0U);
+}
+
+// The row itself lies in the hand, by the point that the finger pressed, while its place stays faint in the list.
+TEST_F(DragSessionTest, LiftsTheRowThatTheFingerHolds) {
+    const math::Vec2 resting = findDrawnText(getUi(), "Apple").origin;
+    carryToBasket();
+    const math::Vec2 lifted = resting + getFirstRow("basket") - getFirstRow("stall");
+    std::vector<math::Vec2> places;
+    for (const DrawListPlayer::DrawnText& text : inspect(getUi()).texts) {
+        if (text.content == "Apple") {
+            places.push_back(text.origin);
+        }
+    }
+
+    EXPECT_EQ(places, (std::vector<math::Vec2>{resting, lifted}));
+}
+
+// A node that waits near the end of an area scrolls it, and the finger keeps holding the node by the same point.
+TEST_F(DragSessionTest, KeepsTheNodeInTheHandWhileTheAreaScrolls) {
+    getUi().unmount(*gui);
+    gui = mount(R"({"kind": "scroll", "id": "page", "height": 400, "children": [{"kind": "column", "gap": 0, "children": [{"kind": "card", "id": "letter", "height": 100, "draggable": true}, {"kind": "spacer", "id": "rest", "height": 3000}]}]})");
+    frames(2);
+    const math::Rect2D place = getBounds(*gui, "letter");
+    const math::Vec2 grab = place.getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, grab);
+    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+
+    const math::Vec2 end{grab.x, getBounds(*gui, "page").getBottom() - 4.0F};
+    touch(platform::Event::Type::TouchMoved, 1, end);
+    frames(30);
+    ASSERT_LT(getBounds(*gui, "rest").y, place.getBottom() - 50.0F);
+    EXPECT_NEAR(getBounds(*gui, "letter").getCenter().y, end.y, 20.0F);
 }
 
 // The pointer of the screen alone moves what it drags, whatever the pointers of a surface that shows beside it do.
