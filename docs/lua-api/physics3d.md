@@ -2917,7 +2917,7 @@ Makes a joint of the type between the bodies `first` and `second`, or between `f
 | `pathRotation` | string | `'free'` | How the body on a path turns: `'free'`, `'aroundTangent'`, `'aroundNormal'`, `'aroundBinormal'`, `'withPath'` or `'fixed'`. |
 | `pathFraction` | number | `0` | Where on the path the body starts, from 0 to 1. |
 | `ratio` | number | `1` | The ratio of a gear, a rack and pinion or a pulley, which stays as the joint is made. |
-| `joints` | list | none | The two hinges of a gear, or the hinge and the slider of a rack and pinion, so it never drifts from them. |
+| `joints` | list | none | The two hinges of a gear, or the hinge and the slider of a rack and pinion, so it never drifts from them. It is destroyed with the first of them that goes. |
 | `fixedPoint`, `secondFixedPoint` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The fixed points that the ropes of a pulley run over. |
 | `priority` | integer | `0` | Joints of a higher priority are solved later in each pass, so they hold better. |
 | `velocitySteps`, `positionSteps` | integer | `0` | More solver passes for the island of the joint, 0 for the passes of the world. |

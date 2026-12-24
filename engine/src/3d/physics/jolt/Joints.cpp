@@ -364,9 +364,10 @@ void Joints::wakeBodiesOf(BodyId body) const {
     }
 }
 
-// The bodies of a joint wake as it goes, so a body that a joint held up while it slept falls instead of hanging where the joint left it.
+// The bodies of a joint wake as it goes, so a body that a joint held up while it slept falls instead of hanging where the joint left it. A gear or a rack and pinion reads the bodies of the joints it follows in every step, so it goes with the first of them.
 void Joints::destroy(JointId id) {
     Record& record = getRecord(id);
+    const JPH::Ref<JPH::TwoBodyConstraint> gone = record.constraint;
     wake(record);
     system.RemoveConstraint(record.constraint);
     if (record.second && !record.collideConnected) {
@@ -377,6 +378,11 @@ void Joints::destroy(JointId id) {
     record = {};
     record.generation = generation;
     freeSlots.push_back(indexOf(id));
+    for (std::size_t index = 0; index < records.size(); ++index) {
+        if (std::ranges::find(records[index].parts, gone) != records[index].parts.end()) {
+            destroy(idOf(index));
+        }
+    }
 }
 
 void Joints::destroyJointsOf(BodyId body) {

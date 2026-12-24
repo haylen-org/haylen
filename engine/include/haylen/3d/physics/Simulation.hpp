@@ -262,6 +262,8 @@ class Simulation {
 
     // Makes a joint of options that the world checked, between the first body and the second one or the world, whose `joints` the world checked to be live joints of the right types. A body that is destroyed takes its joints with it.
     [[nodiscard]] virtual JointId addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) = 0;
+
+    // A gear and a rack and pinion go with the first of the joints they follow.
     virtual void destroyJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
     [[nodiscard]] virtual Joint::Type getJointType(JointId id) const = 0;

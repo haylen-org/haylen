@@ -1814,7 +1814,7 @@
         },
         {
           "name": "destroyJoint",
-          "documentation": "Destroys a joint.",
+          "documentation": "Destroys a joint, with the gears and the racks and pinions that follow it.",
           "thread": "any",
           "errors": [],
           "parameters": [

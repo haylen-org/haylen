@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `565c3553eca2fd8415be047063eeb1bb063dcad3d5b66b442f003ca22005b96f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5dc710416e9cf8f7fd7c4aa18be489045989184779eff0ae15f41099bc0c2744`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1272,7 +1272,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     HaylenResult (*setChildTransform)(void* self, HaylenHandle body, uint64_t index, const HaylenPhysics3DBodyTransform3D* transform, HaylenError* error);
     // Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it.
     HaylenResult (*addJoint)(void* self, const HaylenPhysics3DSimulation3DJointOptions* options, HaylenHandle* result, HaylenError* error);
-    // Destroys a joint.
+    // Destroys a joint, with the gears and the racks and pinions that follow it.
     void (*destroyJoint)(void* self, HaylenHandle joint);
     // Tells whether a joint lives.
     bool (*isJointValid)(void* self, HaylenHandle joint);

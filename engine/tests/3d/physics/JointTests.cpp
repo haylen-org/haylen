@@ -271,6 +271,21 @@ TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     EXPECT_FLOAT_EQ(gear.getRatio(), 2.0F);
 }
 
+// The frame of a machine is held by its hinge alone, so the gear has to go with the hinge that the frame takes along.
+TEST_F(Joint3DTest, TakesAGearAwayWithAHingeItFollows) {
+    World world({.gravity = {}}, backend);
+    Body frame = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, -5.0F, 0.0F}});
+    const Body driver = world.addBody({.shape = crate});
+    const Body driven = world.addBody({.shape = crate, .position = {3.0F, 0.0F, 0.0F}});
+    const Joint first = world.addJoint(Joint::Type::Hinge, driver, frame);
+    const Joint second = world.addJoint(Joint::Type::Hinge, driven, std::nullopt, {.point = {3.0F, 0.0F, 0.0F}});
+    const Joint gear = world.addJoint(Joint::Type::Gear, driver, driven, {.joints = {first, second}});
+    frame.destroy();
+    run(world, 2);
+    EXPECT_FALSE(gear.isValid());
+    EXPECT_TRUE(second.isValid());
+}
+
 // The limits of a sluice gate that never closes and of a valve that never shuts leave out the place where the joint was made, and the joint takes its body into them.
 TEST_F(Joint3DTest, TakesABodyIntoLimitsThatLeaveOutWhereItWasMade) {
     World world({.gravity = {}}, backend);

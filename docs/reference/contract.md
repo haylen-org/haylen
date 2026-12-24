@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 299 of the contract.
+The engine follows version 300 of the contract.
 
 ## The context ai
 
@@ -7975,7 +7975,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | None | Removes a child of the own copy of a mutable compound of a body. |
 | `setChildTransform(body: handle<Body>, index: u64, transform: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. |
 | `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. |
-| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint. |
+| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. |
 | `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. |
 | `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint holds. |
 | `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. |
