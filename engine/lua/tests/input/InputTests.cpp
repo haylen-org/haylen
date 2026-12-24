@@ -643,6 +643,67 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_NE(lua("input.editText({text = 'A', colour = 1})").find("Unknown option \"colour\""), std::string::npos);
 }
 
+// An app that only shows back what it hears gets undo and redo for its field, as an edit like any other and never as an action.
+TEST_F(InputTest, KeepsTheHistoryOfATextFieldTheAppDraws) {
+    using haylen::platform::TextInput;
+    fixture.device().setNativeTextInput(true);
+    // clang-format off
+    lua(R"(
+        heard, actions = {}, {}
+        function show(text, selectionStart, options)
+            local field = {text = text, selectionStart = selectionStart, width = 400, height = 60}
+            for key, value in pairs(options or {}) do field[key] = value end
+            input.editText(field)
+        end
+        input.on('textEdited', function(e) heard[#heard + 1] = e.text .. '|' .. e.selectionStart show(e.text, e.selectionStart) end)
+        input.on('textAction', function(e) actions[#actions + 1] = e.action end)
+        show('Ana')
+    )");
+    const std::vector<TextInput::Field>& published = fixture.device().getPlatformTextInput().getPublished();
+    const auto type = [this, &published](std::string text, int caret, int compositionStart = -1, int compositionEnd = -1) {
+        haylen::platform::Event typed{.type = haylen::platform::Event::Type::TextEdited};
+        typed.textEdit = {.field = haylen::input::AppTextField::kField, .revision = published.back().revision, .text = std::move(text), .selectionStart = caret, .selectionEnd = caret, .compositionStart = compositionStart, .compositionEnd = compositionEnd};
+        fixture.engine().handleEvent(typed);
+        fixture.frames(60);
+    };
+    const auto act = [this](TextInput::Action action) {
+        fixture.engine().handleEvent({.type = haylen::platform::Event::Type::TextAction, .textEdit = {.field = haylen::input::AppTextField::kField}, .textAction = action});
+        fixture.frames(1);
+        return lua("return heard[#heard] .. ' ' .. #heard .. ' ' .. #actions");
+    };
+    // clang-format on
+    EXPECT_FALSE(published.back().options.canUndo);
+
+    // The words that an input method composes are one step, whatever they were meanwhile.
+    type("Ana B", 5);
+    EXPECT_TRUE(published.back().options.canUndo);
+    const std::size_t before = published.size();
+    type("Ana B\xE3\x81\x82", 6, 5, 6);
+    type("Ana B\xE3\x81\x84\xE3\x81\x86", 7, 5, 7);
+    EXPECT_EQ(published.size(), before) << "Nothing disturbs the composition.";
+    type("Ana B\xE4\xBA\x9C", 6);
+
+    const std::uint64_t revision = published.back().revision;
+    EXPECT_EQ(act(TextInput::Action::Undo), "Ana B|5 5 0");
+    EXPECT_EQ(published.back().text, "Ana B");
+    EXPECT_GT(published.back().revision, revision) << "The native field takes the text of the step.";
+    EXPECT_TRUE(published.back().options.canRedo);
+    EXPECT_EQ(act(TextInput::Action::Undo), "Ana|3 6 0");
+    EXPECT_FALSE(published.back().options.canUndo);
+    EXPECT_EQ(act(TextInput::Action::Undo), "Ana|3 6 0") << "Without a step nothing reaches the app.";
+    EXPECT_EQ(act(TextInput::Action::Redo), "Ana B|5 7 0");
+
+    // The text of another field that the app draws never takes back the one before.
+    lua("show('Bob')");
+    EXPECT_FALSE(published.back().options.canUndo);
+    EXPECT_EQ(act(TextInput::Action::Undo), "Ana B|5 7 0");
+
+    // An app that names what it can undo keeps its own history and hears the actions.
+    lua("show('Bob', 3, {canUndo = false})");
+    EXPECT_EQ(act(TextInput::Action::Undo), "Ana B|5 7 1");
+    EXPECT_EQ(published.back().text, "Bob");
+}
+
 // The command that the person picks in the edit menu of the system reaches the app with its field.
 TEST_F(InputTest, HandsTheAppTheCommandsOfTheEditMenu) {
     lua("commands = {} input.on('textCommand', function(e) commands[#commands + 1] = e.field .. ' ' .. e.command end)");

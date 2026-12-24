@@ -1171,6 +1171,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Shapers.cpp
   src/text/ShapersService.cpp
   src/text/SystemFonts.cpp
+  src/text/SpanDiff.cpp
   src/text/Fit.cpp
   src/text/TextPlugin.cpp
   src/text/ThaiSegmenter.cpp

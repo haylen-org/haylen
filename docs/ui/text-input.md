@@ -68,7 +68,7 @@ The UI keeps the only history of a field, on every platform. The native field ke
 - Letters typed without a pause are one step. The guide of the [text editor](text-editor.md) describes the steps of an editor with several carets.
 - What an input method composes is one step, however long the person takes. An undo in the middle takes the whole composition back, and a composition that the person cancels leaves no step.
 - A `secretField`, and every field with the content type `password` or `newPassword`, forgets its history once its editing ends, so nothing typed there comes back.
-- A field that the app draws itself with [`input.editText`](../lua-api/input.md#inputedittextoptions) keeps its own history: it gives `canUndo` and `canRedo`, and hears the actions as [`textAction`](../lua-api/input.md) events.
+- The engine also keeps the history of a field that the app draws itself with [`input.editText`](../lua-api/input.md#inputedittextoptions). An undo or a redo reaches the app as a `textEdited` event, and a text that the app changed itself starts a new history. An app that gives `canUndo` or `canRedo` keeps its own history, and hears the actions `undo` and `redo` as `textAction` events.
 
 ### Moving between the rows
 

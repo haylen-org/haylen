@@ -27,7 +27,7 @@ class TextWindow final {
         return end;
     }
 
-    // The change that turns the text of the window into the text the platform reports for it, which keeps the longest common start and end of both, so an edit of one character changes one character of the document.
+    // The change that turns the text of the window into the text the platform reports for it.
     [[nodiscard]] text::ChangeSet::Change diff(const text::Document& document, std::string_view edited) const;
 
     [[nodiscard]] bool operator==(const TextWindow&) const noexcept = default;
@@ -35,9 +35,6 @@ class TextWindow final {
   private:
     // The code points between two byte offsets.
     [[nodiscard]] static std::size_t measure(const text::Document& document, std::size_t first, std::size_t last);
-
-    // Moves a byte offset to the start of the character it lies in.
-    [[nodiscard]] static std::size_t toBoundary(const text::Document& document, std::size_t offset);
 
     std::size_t begin = 0;
     std::size_t end = 0;

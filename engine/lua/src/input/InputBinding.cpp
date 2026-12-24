@@ -638,8 +638,15 @@ int InputBinding::editText(lua_State* L) {
     readChoice(L, "contentType", state.options.contentType);
     fields.read("choosing", state.options.choosing);
     fields.read("rowMoves", state.options.rowMoves);
-    fields.read("canUndo", state.options.canUndo);
-    fields.read("canRedo", state.options.canRedo);
+
+    // An app that names either one keeps the history of its field.
+    std::optional<bool> canUndo;
+    std::optional<bool> canRedo;
+    fields.read("canUndo", canUndo);
+    fields.read("canRedo", canRedo);
+    state.keepsHistory = canUndo || canRedo;
+    state.options.canUndo = canUndo.value_or(false);
+    state.options.canRedo = canRedo.value_or(false);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
 }
