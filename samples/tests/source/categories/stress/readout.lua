@@ -79,13 +79,13 @@ function Readout:forget()
     self.shown = {}
 end
 
--- Counts the time since the last refresh and, once the interval passed, shows the numbers of the frame and returns `true`, so the test shows its own rows. The statistics of the engine stay in `stats` until the next refresh.
+-- Counts the time since the last refresh and, once the interval passed, shows the numbers of the frame and returns `true`, so the test shows its own rows. The statistics of the engine stay in `stats`, and the seconds since the refresh before it in `span`, until the next refresh.
 function Readout:update(dt)
     self.elapsed = self.elapsed + dt
     if self.elapsed < Readout.interval or not self.test.gui then
         return false
     end
-    self.elapsed = 0
+    self.span, self.elapsed = self.elapsed, 0
     local stats = debugging.stats()
     local frame = stats.frame
     local gpu = debugging.frame().gpuMilliseconds

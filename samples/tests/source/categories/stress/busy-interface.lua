@@ -398,7 +398,7 @@ function BusyInterface:update(dt)
         local readout = self.readout
         local stats = readout.stats
         local cells = stats.objects.UiCell
-        local changes = self.changes / Readout.interval
+        local changes = self.changes / readout.span
         self.changes = 0
         readout:show('changes', Readout.count(changes))
         readout:show('uiTime', Readout.milliseconds(Readout.scope('ui')))
