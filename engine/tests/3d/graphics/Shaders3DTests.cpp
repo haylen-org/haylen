@@ -29,6 +29,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/io/Package.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -154,7 +155,35 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     drawMesh(fixture, makeMesh(fixture.engine(), true));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing("vertexColors"));
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D().describeMissing("vertexColors"));
+}
+
+// An app folder without shaders of 3D that an app launches draws with those of the first app of the process, over any number of launches, and reaches no other file of it.
+TEST_F(Shaders3DTest, DrawsALaunchedFolderWithTheShadersOfTheFirstApp) {
+    test::EngineFixture fixture({{"haylen.json", features(R"(["vertexColors"])")}, {"content/private.txt", "Private"}});
+    fixture.launch({{"haylen.json", R"({"name": "First Launch"})"}});
+    fixture.launch({{"haylen.json", R"({"name": "Second Launch"})"}});
+    core::Engine& launched = fixture.engine();
+    ASSERT_NE(launched.getShaderHost(), nullptr);
+    EXPECT_EQ(launched.getShaderHost()->app, "Test App");
+    EXPECT_FALSE(launched.getPackage().exists("content/private.txt"));
+    EXPECT_FALSE(launched.getPackage().exists("haylen-shaders/../content/private.txt"));
+    EXPECT_FALSE(launched.getPackage().assetExists("private.txt"));
+    EXPECT_THROW(static_cast<void>(launched.getShaderHost()->packages->read("content/private.txt")), std::runtime_error);
+
+    drawMesh(fixture, makeMesh(launched, true));
+    const Renderer3D& renderer = launched.getService<graphics3d::Renderer3D>();
+    ASSERT_TRUE(fixture.frameUntil([&renderer, &launched] { return renderer.getStats().views == 1 || launched.getError() != nullptr; }));
+    EXPECT_EQ(launched.getError(), nullptr);
+}
+
+// A launched folder that draws with a feature which the first app left out says whose shaders lack it, since its own "haylen.json" keeps the feature.
+TEST_F(Shaders3DTest, NamesTheAppWhoseShadersLackAFeatureOfALaunchedFolder) {
+    test::EngineFixture fixture({{"haylen.json", features(R"(["shadows"])")}});
+    fixture.launch({{"haylen.json", R"({"name": "First Launch"})"}});
+    drawMesh(fixture, makeMesh(fixture.engine(), true));
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "The draw needs the feature of 3D \"vertexColors\". This app brings no shaders of 3D of its own, so it draws with those of the app \"Test App\" around it, whose \"graphics3d.features\" in \"haylen.json\" does not list the feature. Build this app, so its package holds the shaders that it draws with, or add \"vertexColors\" to \"graphics3d.features\" of \"Test App\".");
 }
 
 // The package of a material graph or a surface shader holds only the variants that the features of the app and the list of the graph keep, so a draw that needs another fails with the sentence that names each list that lacks the feature, and never draws the mesh without its colors.
@@ -163,9 +192,9 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureThatTheBuildLeftOutOfItsShade
     const Material3D::Options graph{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(test::MaterialShaders::without(glow, "color", std::vector<std::string_view>{"shadows"}))};
     const Material3D::Options plain{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(test::MaterialShaders::without(glow, "color", std::nullopt))};
     EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", false));
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", true));
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, plain, true), Features3D::describeMissing("vertexColors", "surface-glow"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph, true), Features3D().describeMissingInGraph("vertexColors", "surface-glow.materialgraph"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, graph, true), Features3D::of({}, "The list").describeMissingInGraph("vertexColors", "surface-glow.materialgraph"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, plain, true), Features3D().describeMissing("vertexColors", "surface-glow"));
 }
 
 // A surface whose code reads the colors of its mesh while its own lines leave them out never draws the mesh without them: the sentence names the feature that the app leaves out first, and then the line to change.
@@ -173,11 +202,11 @@ TEST_F(Shaders3DTest, RefusesASurfaceThatReadsAnAttributeWhichNoneOfItsVariantsT
     const std::vector<std::uint8_t> painted = test::MaterialShaders::read("surface-painted");
     const Material3D::Options surface{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(painted)};
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, surface), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, surface, true), Features3D::describeMissing("vertexColors", "surface-painted"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, surface, true), Features3D().describeMissing("vertexColors", "surface-painted"));
     EXPECT_EQ(drawFirstFrames(R"(["vertexColors"])", false, surface, true), "The shader \"surface-painted\" reads the vertex colors of its mesh, which none of its variants takes, so the surface would draw without them. Add \"[color]\" to its \"@variants surface3d\" lines.");
 
     const Material3D::Options lit{.shader = graphics::Shader::parse(test::MaterialShaders::without(painted, "extensions", std::nullopt))};
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, lit), Features3D::describeMissing("materialExtensions", "surface-painted"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, lit), Features3D().describeMissing("materialExtensions", "surface-painted"));
 }
 
 // No app edits the variants of a surface of the engine, so a draw that none of them serves fails with what its material and its mesh lack.
@@ -205,20 +234,20 @@ TEST_F(Shaders3DTest, RefusesADeformedDrawWithoutTheFeatureOfItsDeformation) {
         test::EngineFixture fixture({{"haylen.json", features(std::string("[\"") + std::string(cases[index].second) + "\"]")}});
         drawMesh(fixture, Mesh3D::create(fixture.engine().getGraphics(), *cases[index].first));
         ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
-        EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(missing[index]));
+        EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D().describeMissing(missing[index]));
     }
 }
 
 // The outlines of mesh instances draw with the packages that the feature `outlines` keeps, beside the G-buffer of `screenEffects`, and a view whose instance draws one in an app that leaves the feature out fails with the sentence that names it.
 TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["outlines", "screenEffects"])", true), "");
-    EXPECT_EQ(drawFirstFrames(R"(["screenEffects"])", true), Features3D::describeMissing("outlines"));
+    EXPECT_EQ(drawFirstFrames(R"(["screenEffects"])", true), Features3D().describeMissing("outlines"));
 }
 
 // An app that leaves out `contours` carries no shader of them and makes no normals for them, whatever its meshes ask for, while an app without the key makes them where hard edges need them.
 TEST_F(Shaders3DTest, KeepsTheNormalsOfContoursOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["contours"])", false, {.contourWidth = 0.02F}), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.contourWidth = 0.02F}), Features3D::describeMissing("contours"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.contourWidth = 0.02F}), Features3D().describeMissing("contours"));
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false), "");
 
     const Features3D shadows = Features3D::readSection(core::Json::parse(R"({"features": ["shadows"]})"));
@@ -234,7 +263,7 @@ TEST_F(Shaders3DTest, KeepsTheNormalsOfContoursOnlyInAnAppThatDeclaresThem) {
 // A lit material with layers draws through the variants of the feature `materialExtensions`, and one with dispersion alone draws without them.
 TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["materialExtensions"])", false, {.clearcoat = 1.0F, .sheenColor = math::Color::white()}), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.clearcoat = 1.0F}), Features3D::describeMissing("materialExtensions"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.clearcoat = 1.0F}), Features3D().describeMissing("materialExtensions"));
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.dispersion = 0.5F}), "");
 }
 
@@ -242,7 +271,7 @@ TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
 TEST_F(Shaders3DTest, ProjectsTheTexturesOfAMeshWithoutTextureCoordinates) {
     EXPECT_EQ(drawFirstFrames(R"(["materialExtensions"])", false, {.projection = Material3D::Projection::World}), "");
     EXPECT_EQ(drawFirstFrames(R"(["materialExtensions", "alphaMask"])", false, {.projection = Material3D::Projection::Object, .alphaMode = Material3D::AlphaMode::Mask}), "");
-    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.projection = Material3D::Projection::World}), Features3D::describeMissing("materialExtensions"));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.projection = Material3D::Projection::World}), Features3D().describeMissing("materialExtensions"));
     EXPECT_NE(drawFirstFrames(R"(["materialExtensions"])", false, {.stochasticTiling = true}).find("tiles its textures at random along their texture coordinates"), std::string::npos);
 }
 
@@ -257,7 +286,7 @@ TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     drawMesh(fixture, makeMesh(fixture.engine(), false));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(""));
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D().describeMissing(""));
 }
 
 // A debug view needs the features that keep what it reads: the G-buffer for each of them, the outlines for the ones that draw the layers of the surfaces and the motion for the velocity.
@@ -288,7 +317,7 @@ TEST_F(Shaders3DTest, RefusesADebugViewWithoutTheFeaturesThatItReads) {
             failure = error.what();
         }
 
-        EXPECT_EQ(failure, tried.missing.empty() ? "" : Features3D::describeMissing(tried.missing));
+        EXPECT_EQ(failure, tried.missing.empty() ? "" : Features3D().describeMissing(tried.missing));
         EXPECT_EQ(renderer.getDebugView(), tried.missing.empty() ? tried.view : DebugView3D::None);
         drawMesh(fixture, makeMesh(fixture.engine(), false));
         fixture.frames(3);

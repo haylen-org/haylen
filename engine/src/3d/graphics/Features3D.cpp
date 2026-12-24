@@ -64,6 +64,19 @@ Features3D Features3D::of(std::span<const std::string_view> names, std::string_v
     return features;
 }
 
+Features3D Features3D::borrowingFrom(const Features3D& other, std::string_view otherApp) const {
+    if (!hasAny()) {
+        return *this;
+    }
+
+    Features3D features = *this;
+    features.host = otherApp;
+    features.leftOutByHost = kept & ~other.kept;
+    features.kept = kept & other.kept;
+    features.declared = declared || other.declared;
+    return features;
+}
+
 std::string Features3D::listNames() {
     std::string names;
     for (std::size_t index = 0; index < kFeatures.size(); ++index) {
@@ -82,6 +95,11 @@ std::optional<std::size_t> Features3D::find(std::string_view feature) noexcept {
 bool Features3D::has(std::string_view feature) const noexcept {
     const std::optional<std::size_t> place = find(feature);
     return place && (kept & (std::uint32_t{1} << *place)) != 0;
+}
+
+bool Features3D::isLeftOutByHost(std::string_view feature) const noexcept {
+    const std::optional<std::size_t> place = find(feature);
+    return place && (leftOutByHost & (std::uint32_t{1} << *place)) != 0;
 }
 
 bool Features3D::keeps(const ShaderFeature& feature) const noexcept {
@@ -140,17 +158,24 @@ std::optional<std::string_view> Features3D::findMissingPackage(std::string_view 
     return std::nullopt;
 }
 
-std::string Features3D::describeMissing(std::string_view feature, std::string_view shader) {
+std::string Features3D::describeMissing(std::string_view feature, std::string_view shader) const {
     if (feature.empty()) {
         return "The app draws in 3D, while \"graphics3d.features\" in \"haylen.json\" is an empty list, which leaves 3D out of the app. List the features of 3D the app draws with, or remove the key so the app keeps every feature.";
     }
 
-    const std::string draw = shader.empty() ? "The draw" : std::format("The draw of the shader \"{}\"", shader);
-    return std::format("{} needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or remove the key so the app keeps every feature.", draw, feature, feature);
+    return describeMissingFor(shader.empty() ? "The draw" : std::format("The draw of the shader \"{}\"", shader), feature, "remove the key so the app keeps every feature");
 }
 
-std::string Features3D::describeMissingInGraph(std::string_view feature, std::string_view graph, bool missingInApp) {
-    if (missingInApp) {
+std::string Features3D::describeMissingFor(std::string_view user, std::string_view feature, std::string_view otherWay) const {
+    if (isLeftOutByHost(feature)) {
+        return std::format("{} needs the feature of 3D \"{}\". This app brings no shaders of 3D of its own, so it draws with those of the app \"{}\" around it, whose \"graphics3d.features\" in \"haylen.json\" does not list the feature. Build this app, so its package holds the shaders that it draws with, or add \"{}\" to \"graphics3d.features\" of \"{}\".", user, feature, host, feature, host);
+    }
+
+    return std::format("{} needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or {}.", user, feature, feature, otherWay);
+}
+
+std::string Features3D::describeMissingInGraph(std::string_view feature, std::string_view graph) const {
+    if (!has(feature) && !isLeftOutByHost(feature)) {
         return std::format("The draw needs the feature of 3D \"{}\", which neither \"graphics3d.features\" in \"haylen.json\" nor the \"features\" of the material graph \"{}\" list, so the app holds no shaders for it. Add \"{}\" to both lists.", feature, graph, feature);
     }
 

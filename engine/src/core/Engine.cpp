@@ -964,6 +964,14 @@ const std::optional<Engine::Launch>& Engine::getLaunchRequest() const noexcept {
     return state->launchRequest;
 }
 
+const Engine::ShaderHost* Engine::getShaderHost() const noexcept {
+    return state->launches.getShaders().getHost();
+}
+
+std::shared_ptr<const Engine::ShaderHost> Engine::getOfferedShaders() const {
+    return state->launches.getShaders().offer(state->package.getAppPackage(), state->config);
+}
+
 bool Engine::isLaunched() const noexcept {
     return state->launches.isLaunched();
 }

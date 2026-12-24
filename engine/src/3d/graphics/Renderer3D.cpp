@@ -699,7 +699,7 @@ void Renderer3D::bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance
     }
 
     if (const std::optional<std::string_view> missing = current.shared.shaders.getFeatures().findMissingPackage("lightmapbake3d")) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(current.shared.shaders.getFeatures().describeMissing(*missing));
     }
 
     current.lightmapBakes.add(std::move(world), instance, std::move(options), std::move(done), std::move(progress), std::move(owner));

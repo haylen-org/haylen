@@ -37,7 +37,7 @@ void Shaders3D::preload() const {
         Entry& entry = state->entries[std::string(name)];
         if (!package.exists(path)) {
             entry.finished = true;
-            entry.failure = std::format("The package of the app holds no \"{}\", the shaders of 3D that the app draws with. Run the app with \"haylen app run\", which gives its package the shaders of 3D that \"graphics3d.features\" in \"haylen.json\" declares.", path);
+            entry.failure = std::format("The package of the app holds no \"{}\", the shaders of 3D that the app draws with, and no app that launched or embeds it brings them. Build the app or run it with \"haylen app run\", which gives its package the shaders of 3D that \"graphics3d.features\" in \"haylen.json\" declares.", path);
             continue;
         }
 
@@ -89,7 +89,7 @@ bool Shaders3D::isLoaded() const {
 
 const graphics::Shader& Shaders3D::get(std::string_view name) const {
     if (const std::optional<std::string_view> missing = features.findMissingPackage(name)) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(features.describeMissing(*missing));
     }
 
     preload();

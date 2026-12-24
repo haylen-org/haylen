@@ -349,7 +349,7 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
     const std::array<std::string_view, 1> needed{shadows.filter == lighting3d::Light3D::ShadowFilter::Pcss ? "pcss" : "moments"};
     if (const std::optional<std::string_view> missing = features.findMissing(needed); missing && !missing->empty()) {
         const std::string_view name = core::EnumNames<lighting3d::Light3D::ShadowFilter>::name(shadows.filter);
-        throw std::invalid_argument(std::format("The shadow filter \"{}\" of the quality needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or pick the filter \"pcf\".", name, *missing, *missing));
+        throw std::invalid_argument(features.describeMissingFor(std::format("The shadow filter \"{}\" of the quality", name), *missing, "pick the filter \"pcf\""));
     }
 }
 

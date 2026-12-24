@@ -34,7 +34,7 @@ void ImpostorCaptures3D::checkImpostor(const Mesh3D& mesh, const std::vector<Mat
     }
 
     if (missing) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(features.describeMissing(*missing));
     }
 
     if (!shared.deviceSupport.samplesDepth() || !shared.device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float).render) {

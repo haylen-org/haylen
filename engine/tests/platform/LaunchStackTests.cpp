@@ -42,7 +42,7 @@ TEST_F(LaunchStackTest, KeepsWhatTheLauncherStartedWithForItsReturn) {
     stack.setDevelopmentSession(std::move(session));
     EXPECT_FALSE(stack.isLaunched());
 
-    stack.push(launcher, makeLaunch(true, math::Color::fromHex(0x102030FFU)));
+    stack.push(launcher, makeLaunch(true, math::Color::fromHex(0x102030FFU)), nullptr);
 
     EXPECT_TRUE(stack.isLaunched());
     EXPECT_TRUE(stack.getArguments().empty());
@@ -63,7 +63,7 @@ TEST_F(LaunchStackTest, KeepsWhatTheLauncherStartedWithForItsReturn) {
 TEST_F(LaunchStackTest, HandsBackTheSessionOfTheLaunchedAppAsItEnds) {
     stack.setDevelopmentSession(makeSession());
     const DevelopmentSession* launcherSession = stack.getDevelopmentSession();
-    stack.push(std::make_shared<io::MemoryPackage>("launcher"), makeLaunch(true, ReturnOverlayStyle().panel));
+    stack.push(std::make_shared<io::MemoryPackage>("launcher"), makeLaunch(true, ReturnOverlayStyle().panel), nullptr);
     stack.setDevelopmentSession(makeSession());
     const DevelopmentSession* launchedSession = stack.getDevelopmentSession();
 
@@ -74,10 +74,10 @@ TEST_F(LaunchStackTest, HandsBackTheSessionOfTheLaunchedAppAsItEnds) {
 }
 
 TEST_F(LaunchStackTest, KeepsNativeAccessOnlyWhileEveryLauncherHasIt) {
-    stack.push(std::make_shared<io::MemoryPackage>("first"), makeLaunch(false, ReturnOverlayStyle().panel));
+    stack.push(std::make_shared<io::MemoryPackage>("first"), makeLaunch(false, ReturnOverlayStyle().panel), nullptr);
     EXPECT_FALSE(stack.hasNativeAccess());
 
-    stack.push(std::make_shared<io::MemoryPackage>("second"), makeLaunch(true, ReturnOverlayStyle().panel));
+    stack.push(std::make_shared<io::MemoryPackage>("second"), makeLaunch(true, ReturnOverlayStyle().panel), nullptr);
     EXPECT_FALSE(stack.hasNativeAccess());
 
     static_cast<void>(stack.pop());
@@ -90,8 +90,8 @@ TEST_F(LaunchStackTest, KeepsNativeAccessOnlyWhileEveryLauncherHasIt) {
 TEST_F(LaunchStackTest, RestoresTheColorsOfTheHoldOnNestedReturns) {
     const auto first = std::make_shared<io::MemoryPackage>("first");
     const auto second = std::make_shared<io::MemoryPackage>("second");
-    stack.push(first, makeLaunch(true, math::Color::fromHex(0x111111FFU)));
-    stack.push(second, makeLaunch(true, math::Color::fromHex(0x222222FFU)));
+    stack.push(first, makeLaunch(true, math::Color::fromHex(0x111111FFU)), nullptr);
+    stack.push(second, makeLaunch(true, math::Color::fromHex(0x222222FFU)), nullptr);
     EXPECT_EQ(stack.getReturnOverlay().panel, math::Color::fromHex(0x222222FFU));
 
     EXPECT_EQ(stack.pop().package, second);

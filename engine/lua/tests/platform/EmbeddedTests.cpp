@@ -52,7 +52,7 @@ TEST_F(EmbeddedTest, ExchangesMessagesWithTheApp) {
     EXPECT_EQ(fixture.lua("return heard[1]"), "message pong 2 true");
 }
 
-// The folder of an app in development holds no shaders of 3D, so it draws with those that the SDK keeps for the player around it.
+// The folder of an app in development holds no shaders of 3D, so it draws with those of the app around it.
 TEST_F(EmbeddedTest, DrawsAViewOf3DFromTheFolderOfAnApp) {
     // clang-format off
     runApp(R"(

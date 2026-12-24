@@ -1236,7 +1236,7 @@ The other players ignore other options, with the value that follows an option of
 Among the commands of the tooling, only these turn development on:
 
 - `app run` in the Debug configuration, on any target, starts a development server and launches the app connected to it, or serves a web page that turns on development through `Module.haylen.development`.
-- `app serve` serves the package of a Lua app with a development server to players on other devices of the local network, which download it and play it with [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) and its option `developmentServer`.
+- `app serve` serves the package of a Lua app with a development server to players on other devices of the local network, which download it and play it with [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) and its option `developmentServer`. An app that draws in 3D draws there with the [shaders of 3D of the app that launches it](../platform/embedded-apps.md#the-shaders-of-3d), since the served package holds none.
 
 So apps launched by hand, shipped apps, the sites that `app build` makes and the Release configuration never run in development mode.
 

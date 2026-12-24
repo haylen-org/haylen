@@ -62,7 +62,7 @@ TEST_F(Shaders3DTest, RefusesAMaterialThatNeedsAFeatureTheAppDidNotKeep) {
     // clang-format on
     ASSERT_TRUE(fixture.readShaders3D());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), haylen::graphics3d::Features3D::describeMissing("materialExtensions"));
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), haylen::graphics3d::Features3D().describeMissing("materialExtensions"));
 }
 
 // The motion of a cloth draws through a feature that the app may leave out, so such a cloth names both ways out as it is made and never fails while it draws.

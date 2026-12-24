@@ -56,6 +56,9 @@ class Features3D final {
     // The features that a list names, such as the `features` of a material graph. Throws `std::invalid_argument` for a name that is not in `kFeatures`, or a name given twice, with the sentence that starts with the place of the list.
     [[nodiscard]] static Features3D of(std::span<const std::string_view> names, std::string_view place);
 
+    // The features that an app keeps once it draws with the shader packages of the app around it, those that both apps keep, while a feature that the app itself keeps and the other one leaves out names the other app in the sentence of its draw. An app whose list is empty draws no 3D with any packages.
+    [[nodiscard]] Features3D borrowingFrom(const Features3D& other, std::string_view otherApp) const;
+
     [[nodiscard]] bool has(std::string_view feature) const noexcept;
 
     // Whether the app declared the key, which keeps the features it lists.
@@ -65,7 +68,7 @@ class Features3D final {
 
     // Whether the app draws in 3D at all, which an empty list turns off.
     [[nodiscard]] bool hasAny() const noexcept {
-        return !declared || kept != 0;
+        return !declared || kept != 0 || !host.empty();
     }
 
     // The first feature of the app that the features of a variant need and the app lacks, the first that would keep it where several would, or nothing when the app keeps the variant.
@@ -81,18 +84,28 @@ class Features3D final {
     [[nodiscard]] std::optional<std::string_view> findMissingPackage(std::string_view package) const;
 
     // The sentence that a draw which needs a feature the app lacks fails with, which names the key to add and the surface shader or the material graph of the draw, if it has one of its own.
-    [[nodiscard]] static std::string describeMissing(std::string_view feature, std::string_view shader = {});
+    [[nodiscard]] std::string describeMissing(std::string_view feature, std::string_view shader = {}) const;
+
+    // The same sentence for what needs the feature, such as `The draw`, with another way out besides the key, such as `pick the filter "pcf"`.
+    [[nodiscard]] std::string describeMissingFor(std::string_view user, std::string_view feature, std::string_view otherWay) const;
 
     // The sentence that a draw fails with when the material graph of its shader, named by its file, leaves out the feature, alone or along with the app.
-    [[nodiscard]] static std::string describeMissingInGraph(std::string_view feature, std::string_view graph, bool missingInApp);
+    [[nodiscard]] std::string describeMissingInGraph(std::string_view feature, std::string_view graph) const;
 
   private:
     [[nodiscard]] static std::optional<std::size_t> find(std::string_view feature) noexcept;
     [[nodiscard]] static std::string listNames();
+
+    // Whether the app keeps the feature and the app whose shader packages it draws with leaves it out.
+    [[nodiscard]] bool isLeftOutByHost(std::string_view feature) const noexcept;
     [[nodiscard]] bool keeps(const ShaderFeature& feature) const noexcept;
 
     bool declared = false;
     std::uint32_t kept = 0;
+
+    // The name of the app whose shader packages this one draws with, and the features that this app keeps and that one leaves out.
+    std::string host;
+    std::uint32_t leftOutByHost = 0;
 };
 
 } // namespace haylen::graphics3d

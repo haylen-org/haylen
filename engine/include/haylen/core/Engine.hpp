@@ -696,6 +696,19 @@ class Engine final {
     void requestLaunch(Launch launch);
     [[nodiscard]] const std::optional<Launch>& getLaunchRequest() const noexcept;
 
+    // An app that carries the shader packages of 3D, for the apps around which it plays: its name, its `graphics3d` section of `haylen.json`, whose features say what its packages hold, and the folder `haylen-shaders` of its package, which shows no other file of it.
+    struct ShaderHost {
+        std::string app;
+        Json settings;
+        std::shared_ptr<const io::Package> packages;
+    };
+
+    // The app around this one whose shader packages of 3D it draws with, since its own package holds none, or null for an app that draws with its own or with those that the SDK keeps for its players.
+    [[nodiscard]] const ShaderHost* getShaderHost() const noexcept;
+
+    // The app whose shader packages of 3D an app takes that this one launches or embeds and that brings none: the app around this one that carries them, or else this app when it does, or null.
+    [[nodiscard]] std::shared_ptr<const ShaderHost> getOfferedShaders() const;
+
     // Whether another app launched this one, so that quitting it starts that app again.
     [[nodiscard]] bool isLaunched() const noexcept;
 

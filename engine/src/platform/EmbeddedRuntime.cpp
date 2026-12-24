@@ -39,6 +39,7 @@
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/AppShaders.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/EmbeddedChannel.hpp"
@@ -51,7 +52,6 @@
 #include "platform/PluginManifest.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/ScreenOpenersService.hpp"
-#include "platform/SdkShaders.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -142,15 +142,15 @@ struct EmbeddedRuntime::State {
         launches.setDevelopmentSession(std::make_unique<DevelopmentSession>(kernel, console, kernel.getProgram().framesHalt, std::nullopt, std::move(server)));
     }
 
-    // The folder of an app in development holds no shaders of 3D, so it plays with those of the SDK that the player around it sits in. An app that a development server sends files to plays its package under an overlay that takes them. A protected release plays as it ships, since it carries its shaders and no file of it is ever replaced.
+    // An app that a development server sends files to plays its package under an overlay that takes them. A protected release plays as it ships, since no file of it is ever replaced.
     [[nodiscard]] std::shared_ptr<io::Package> dress(std::shared_ptr<io::Package> source) const {
-        if (std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
+        const DevelopmentSession* session = launches.getDevelopmentSession();
+        const bool overlaid = session != nullptr && session->hasServer();
+        if (!overlaid || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
             return source;
         }
 
-        std::shared_ptr<io::Package> played = SdkShaders::mount(std::move(source), SdkShaders::find());
-        const DevelopmentSession* session = launches.getDevelopmentSession();
-        return session != nullptr && session->hasServer() ? std::make_shared<io::OverlayPackage>(std::move(played)) : played;
+        return std::make_shared<io::OverlayPackage>(std::move(source));
     }
 
     // The application that the options name plays the app, or the one of the program without it.
@@ -316,7 +316,8 @@ void EmbeddedRuntime::start() {
     current.launches.setArguments(current.options.arguments);
     current.launches.setNativeAccess(current.options.nativeAccess);
     current.exitStatus = 0;
-    open(current.options.package);
+    current.launches.setShaders(AppShaders(current.host.getOfferedShaders()));
+    open(current.launches.mountShaders(current.options.package));
     report();
 }
 
@@ -959,13 +960,13 @@ void EmbeddedRuntime::requireAlive() const {
 // A launched app opens like any package, in development with a session of its own when it names a development server, and an app that it launched returns to it once it quits.
 void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
     State& current = *state;
-    current.launches.push(current.package, request);
+    current.launches.push(current.package, request, current.engine->getOfferedShaders());
     if (!request.developmentServer.empty()) {
         current.develop(request.developmentServer);
     }
 
     try {
-        reopen(std::shared_ptr<io::Package>(io::Package::open(request.package, request.address)));
+        reopen(current.launches.mountShaders(io::Package::open(request.package, request.address)));
     } catch (const std::exception& error) {
         current.failures.push_back({.error = core::AppError(core::ExceptionText::describe(error)), .phase = "startup"});
         reopen(current.launches.pop().package);

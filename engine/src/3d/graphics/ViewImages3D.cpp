@@ -140,7 +140,7 @@ void ViewImages3D::measureSurfaces(ViewState3D& view) {
     if (view.keepsAdded) {
         constexpr std::array<std::string_view, 1> kAdditive{"additive"};
         if (const std::optional<std::string_view> missing = shared.shaders.getFeatures().findMissing(kAdditive)) {
-            throw std::invalid_argument(Features3D::describeMissing(*missing));
+            throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(*missing));
         }
     }
 

@@ -5,12 +5,13 @@
 
 namespace haylen::platform {
 
-void LaunchStack::push(std::shared_ptr<io::Package> package, const core::Engine::Launch& request) {
+void LaunchStack::push(std::shared_ptr<io::Package> package, const core::Engine::Launch& request, std::shared_ptr<const core::Engine::ShaderHost> offeredShaders) {
     const bool nativeAccess = current.nativeAccess && request.nativeAccess;
     launchers.push_back({.package = std::move(package), .start = std::exchange(current, {})});
     current.nativeAccess = nativeAccess;
     current.returnOverlay = request.returnOverlay;
     current.returnHold = request.returnHold;
+    current.shaders = AppShaders(std::move(offeredShaders));
 }
 
 LaunchStack::Return LaunchStack::pop() {

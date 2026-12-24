@@ -50,7 +50,7 @@ void DebugViewDrawer3D::checkDebugView(DebugView3D value) const {
     const bool masked = value == DebugView3D::Wireframe || value == DebugView3D::Overdraw || value == DebugView3D::Lods;
     const std::array<std::string_view, 2> needed{"gbuffer", masked ? "outline" : value == DebugView3D::Velocity ? "motion" : "gbuffer"};
     if (const std::optional<std::string_view> missing = shared.shaders.getFeatures().findMissing(needed)) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(*missing));
     }
 
     const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();

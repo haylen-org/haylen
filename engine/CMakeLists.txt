@@ -765,6 +765,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/FileSystemsService.cpp
   src/io/FilesService.cpp
   src/io/FolderBounds.cpp
+  src/io/FolderPackage.cpp
   src/io/LentPackageReader.cpp
   src/io/MemoryPackage.cpp
   src/io/MemoryReader.cpp
@@ -984,6 +985,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/AccessibilityRelay.cpp
   src/platform/plugins/NativePlugin.cpp
   src/platform/AppOutputsService.cpp
+  src/platform/AppShaders.cpp
   src/platform/AudioStream.cpp
   src/platform/Battery.cpp
   src/platform/Bridge.cpp

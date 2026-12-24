@@ -50,7 +50,6 @@
 #include "platform/LaunchStack.hpp"
 #include "platform/PluginManifest.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/SdkShaders.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/GraphicsApiOrder.hpp"
 #include "runtime/Process.hpp"
@@ -116,8 +115,8 @@ void Player::prepare(int argc, char** argv, const Options& options) {
     }
 
     // clang-format off
-    runtime.pending = runtime.load([&launchOptions] {
-        return launchOptions.package.empty() ? Process::getCurrent().openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
+    runtime.pending = runtime.load([&runtime, &launchOptions] {
+        return runtime.launches.mountShaders(launchOptions.package.empty() ? Process::getCurrent().openBundledPackage() : io::Package::open(launchOptions.package));
     });
     // clang-format on
     runtime.package = runtime.pending.package;
@@ -176,7 +175,7 @@ void Player::restart(std::shared_ptr<io::Package> source) {
 void Player::restart(const std::function<std::shared_ptr<io::Package>()>& open) {
     Player& runtime = getCurrent();
     runtime.endLaunched();
-    runtime.replace(runtime.load(open));
+    runtime.replace(runtime.load([&runtime, &open] { return runtime.launches.mountShaders(open()); }));
 }
 
 void Player::restart() {
@@ -204,6 +203,7 @@ void Player::endLaunched() {
 
 void Player::stage(std::shared_ptr<io::Package> source) {
     stop();
+    getCurrent().launches.setShaders({});
     getCurrent().package = std::move(source);
 }
 
@@ -695,14 +695,14 @@ void Player::enableDevelopment(std::optional<std::filesystem::path> folder, std:
 
 // The app that launches keeps its package and what it started with for its return, and the launched app opens like any package, in development with a session of its own when it names a development server, and with the error screen when it cannot open.
 void Player::launchPackage(const core::Engine::Launch& request) {
-    launches.push(package, request);
+    launches.push(package, request, engine->getOfferedShaders());
 
     if (!request.developmentServer.empty()) {
         enableDevelopment(std::nullopt, request.developmentServer);
     }
 
     // A launcher that downloaded the package names the address it came from, which names the app whose `haylen.json` names no identifier.
-    replace(load([&request] { return SdkShaders::mount(io::Package::open(request.package, request.address), SdkShaders::find()); }));
+    replace(load([this, &request] { return launches.mountShaders(io::Package::open(request.package, request.address)); }));
 }
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.

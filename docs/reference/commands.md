@@ -212,7 +212,7 @@ Result: `files`, the paths that the command wrote.
 haylen app zip [app] [--profile <name>] [-o <file>]
 ```
 
-Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, in the formats of a platform that a profile does not name, with the tools of the SDK of this machine. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is.
+Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, with the tools of the SDK of this machine. The zip belongs to no platform, so its textures take the formats that every device reads, and a format that a profile lists for one platform shows only in a build of that platform. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is. It holds no [shader packages of 3D](../3d/rendering.md#features-of-3d) of the engine, which belong to a device, so an app that draws in 3D plays from the zip in a player of the SDK, or inside an app that [launches or embeds](../platform/embedded-apps.md#the-shaders-of-3d) it and carries them.
 
 Result: `output`, the path of the zip, and `files`, the number of files it holds.
 
@@ -364,7 +364,7 @@ Result: `source`, `format` and `output`, the file it wrote.
 haylen app serve [app] [--profile <name>] [--host <address>] [--port <port>]
 ```
 
-Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000`, or the next free one, unless `--port` names another.
+Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000`, or the next free one, unless `--port` names another. The zip is the one of [`app zip`](#app-zip), so its textures take the formats that every device reads, not those that a profile lists for one platform, and an app that draws in 3D takes the shaders of 3D of the app that plays it on the device.
 
 Result: `address`, the address of the zip.
 

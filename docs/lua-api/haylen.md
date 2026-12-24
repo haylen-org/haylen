@@ -625,7 +625,7 @@ haylen.quit({status = broken == 0 and 0 or 1})
 
 #### haylen.launch(path, options)
 
-Runs another app package in place of this app, once the current frame ends. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. The launched app starts with a new engine and a new Lua state. Use it for an app that opens other apps, such as one that downloads a package and plays it.
+Runs another app package in place of this app, once the current frame ends. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. The launched app starts with a new engine and a new Lua state. A package without shaders of 3D, such as the folder of an app in development, draws with [those of the app that launches it](../platform/embedded-apps.md#the-shaders-of-3d). Use it for an app that opens other apps, such as one that downloads a package and plays it.
 
 When the launched app quits, this app starts again from its own package. The launched app quits through [`haylen.quit`](#haylenquitoptions), the Close button of its error screen, the Home of the system, or the return hold: a gesture held for 1.5 seconds. Each gesture is an option, which the launcher picks with `returnHold` and the launched app turns on or off with [`input.returnHold`](../reference/haylen-json.md#input-and-ui) of its `haylen.json`, such as a game whose held Escape aims:
 

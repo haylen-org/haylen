@@ -196,6 +196,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         }
     }
 
+    // An app without shader packages of its own draws with the features that it and the app around it both keep, and the meshes above still hold what the app keeps, so a draw that lacks a feature of the other app names that app.
+    if (const core::Engine::ShaderHost* host = engine.getShaderHost()) {
+        settings.features = settings.features.borrowingFrom(Features3D::readSection(host->settings), host->app);
+    }
+
     engine.getTypes().add<Material3D>();
     engine.getTypes().add<Mesh3D>();
     engine.getTypes().add<Model3D>();

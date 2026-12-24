@@ -247,7 +247,7 @@ std::string SurfaceVariants3D::getVariant(const graphics::Shader& shader, std::u
 
     // A variant that the features of 3D of the app leave out of its package names the feature to declare.
     if (const std::optional<std::string_view> missing = shared.shaders.getFeatures().findMissing(features)) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(*missing));
     }
 
     // Every app keeps the lit variants of a surface, so a surface whose lines name them and whose package lacks them reads the extensions of the material in each one, which the app left out.
@@ -292,12 +292,12 @@ void SurfaceVariants3D::checkTakenFeatures(const graphics::Shader& shader, const
         const std::string graph = std::format("{}{}", shader.getName(), MaterialGraph3D::kExtension);
         const Features3D named = Features3D::of(*names, std::format("The \"features\" of the material graph \"{}\"", graph));
         if (const std::optional<std::string_view> missing = named.findMissing(needed, kept)) {
-            throw std::invalid_argument(Features3D::describeMissingInGraph(*missing, graph, !kept.has(*missing)));
+            throw std::invalid_argument(kept.describeMissingInGraph(*missing, graph));
         }
     }
 
     if (const std::optional<std::string_view> missing = kept.findMissing(needed)) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing, shader.getName()));
+        throw std::invalid_argument(kept.describeMissing(*missing, shader.getName()));
     }
 
     // The code of a surface that reads an attribute which none of its own variants takes would draw as if the mesh had none.
@@ -406,7 +406,7 @@ std::optional<std::string> SurfaceVariants3D::findVariant(const graphics::Shader
     }
 
     if (const std::optional<std::string_view> missing = shared.shaders.getFeatures().findMissing(features)) {
-        throw std::invalid_argument(Features3D::describeMissing(*missing));
+        throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(*missing));
     }
 
     return variant;
@@ -454,7 +454,7 @@ void SurfaceVariants3D::prepareLines(const ViewState3D& view) const {
         const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
         if (draw.part == DrawItem3D::Part::Wireframe) {
             if (!wireShader) {
-                throw std::invalid_argument(Features3D::describeMissing(Features3D::kWireframes));
+                throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(Features3D::kWireframes));
             }
 
             if (!instances.meshes[draw.place].getBarycentrics().isValid()) {
@@ -466,7 +466,7 @@ void SurfaceVariants3D::prepareLines(const ViewState3D& view) const {
         }
 
         if (!contourShader) {
-            throw std::invalid_argument(Features3D::describeMissing(Features3D::kContours));
+            throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(Features3D::kContours));
         }
 
         const Mesh3D& mesh = instances.meshes[draw.place];
