@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +24,7 @@
 #include "3d/graphics/AppliedState3D.hpp"
 #include "3d/graphics/CameraChecks3D.hpp"
 #include "3d/graphics/CasterDrawer3D.hpp"
+#include "3d/graphics/CellViews3D.hpp"
 #include "3d/graphics/ClipCapDrawer3D.hpp"
 #include "3d/graphics/CloudDrawer3D.hpp"
 #include "3d/graphics/CloudVolumes3D.hpp"
@@ -143,7 +143,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameTarget.hpp"
-#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -200,15 +199,6 @@ struct Renderer3D::State {
     static constexpr int kMaxProbePages = 8;
 
     State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
-
-    // Draws the output of a view of cells into the image that holds them, each changed cell inside its scissor, while the others keep their pictures. A view whose pipelines still compile leaves the cells for a later frame.
-    void landCells(ViewState3D& view);
-
-    // Clears an image of cells that holds nothing yet, so it shows as transparent while nothing drew into it.
-    void clearCells(ViewCells3D& cells);
-
-    // What a cell shows of an instance, beside what its surfaces are made of, folded into its digest.
-    [[nodiscard]] bool foldInstance(std::uint64_t& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const;
 
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
@@ -312,6 +302,7 @@ struct Renderer3D::State {
     ProbeFaces3D probeFaces;
     ImpostorCaptures3D impostorCaptures;
     ImageTransitions3D imageTransitions;
+    CellViews3D cellViews;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
     bool untimedNoted = false;
@@ -336,8 +327,6 @@ struct Renderer3D::State {
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
-    std::vector<std::uint64_t> cellDigests;
-    std::vector<std::uint8_t> cellMoves;
 
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
@@ -345,7 +334,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1374,60 +1363,9 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
-// Every cell takes the light of the world, so a change of it reaches all of them, and a world whose light moves by itself keeps the cells drawing.
 void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
     requireRunning();
-    State& current = *state;
-    std::uint64_t light = ViewState3D::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.shared.pixelsPerPoint));
-    const bool moves = current.probeFaces.foldSurroundings(light, world, {});
-    const std::size_t count = cells.getCapacity();
-    current.cellDigests.assign(count, light);
-    current.cellMoves.assign(count, moves ? 1 : 0);
-    const RenderWorld3D::Instances instances = world.getInstances();
-    for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
-        const std::uint32_t cell = cells.findCell(instances.slots[place]);
-        if (cell != ViewCells3D::kNone && instances.visible[place] != 0 && current.foldInstance(current.cellDigests[cell], instances, place)) {
-            current.cellMoves[cell] = 1;
-        }
-    }
-
-    for (std::uint32_t cell = 0; cell < count; ++cell) {
-        if (cells.contains(cell)) {
-            cells.note(cell, current.cellDigests[cell], current.cellMoves[cell] != 0);
-        }
-    }
-}
-
-// A surface that reads the time or a texture that streams may show something else in every frame.
-bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const {
-    // clang-format off
-    const auto foldFloats = [&digest](std::span<const float> values) {
-        for (const float value : values) {
-            digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
-        }
-    };
-    // clang-format on
-    const RenderWorld3D::Batch& batch = instances.batches[place];
-    const math::Color& tint = instances.tints[place];
-    const math::Vec4& custom = instances.customData[place];
-    foldFloats(instances.transforms[place].values);
-    foldFloats(std::array{tint.r, tint.g, tint.b, tint.a, custom.x, custom.y, custom.z, custom.w, instances.lodBiases[place]});
-    for (const math::Vec4& attribute : instances.attributes[place]) {
-        foldFloats(std::array{attribute.x, attribute.y, attribute.z, attribute.w});
-    }
-
-    const math::Vec4& baked = instances.lightMapPlaces[place];
-    foldFloats(std::array{baked.x, baked.y, baked.z, baked.w});
-
-    const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U) | (instances.castsShadows[place] != 0 ? 2U : 0U) | (instances.receivesShadows[place] != 0 ? 4U : 0U);
-    digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, flags), instances.layers[place]), instances.deformVersions[place]);
-    digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
-    bool moves = false;
-    for (const Material3D& material : instances.materials[place]) {
-        moves = stillness.foldSurface(digest, instances.meshes[place], material) || DrawItem3D::readsTime(material) || moves;
-    }
-
-    return moves;
+    state->cellViews.findChangedCells(world, cells);
 }
 
 bool Renderer3D::renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const std::shared_ptr<ViewCells3D>& cells, const math::Rect2D& area) {
@@ -2037,7 +1975,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         // clang-format off
         composer.getRenderGraph().addStep("haylen-cells3d", [this, &composer, index](const graphics::RenderGraph&) {
             renderView(composer, index);
-            state->landCells(state->shared.views[index]);
+            state->cellViews.landCells(state->shared.views[index]);
         });
         // clang-format on
     }
@@ -2046,7 +1984,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         // clang-format off
         composer.getRenderGraph().addStep("haylen-cells3d", [&current](const graphics::RenderGraph&) {
             for (const std::shared_ptr<ViewCells3D>& cells : current.waitingCells) {
-                current.clearCells(*cells);
+                current.cellViews.clearCells(*cells);
             }
         });
         // clang-format on
@@ -2454,46 +2392,6 @@ void Renderer3D::setPixelsPerPoint(float value) {
 
 bool Renderer3D::isSettling() const noexcept {
     return state->settling;
-}
-
-void Renderer3D::State::clearCells(ViewCells3D& cells) {
-    if (!cells.isEmpty()) {
-        return;
-    }
-
-    const gpu::Device::ColorAttachment color{.image = cells.getImage().getColorAttachment(0), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
-    shared.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-cells3d-clear"});
-    shared.composer.endPass();
-    ++shared.stats.passes;
-    cells.finishClear();
-}
-
-void Renderer3D::State::landCells(ViewState3D& view) {
-    ViewCells3D& cells = *view.cells;
-    clearCells(cells);
-    if (view.waiting) {
-        return;
-    }
-
-    const graphics::RenderTarget& image = cells.getImage();
-    const math::Vec2 size = image.getSize();
-    const gpu::Device::ColorAttachment color{.image = image.getColorAttachment(0), .load = gpu::Device::Load::Keep};
-    shared.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-cells3d-pass"});
-    ++shared.stats.passes;
-
-    gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyViewport(view.area);
-    const graphics::FramePass pass{.kind = graphics::FramePass::Kind::Image, .transparent = true, .color = image.getTexture().getFormat(), .bounds = {0.0F, 0.0F, size.x, size.y}};
-    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(ViewImages3D::kIdentity, gpu.getPassTurns());
-    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    for (const std::uint32_t cell : cells.getChanged()) {
-        gpu.applyScissor(cells.getArea(cell));
-        viewOutput.drawOutput(view, pass, false, turn);
-        ++shared.stats.drawCalls;
-    }
-
-    shared.composer.endPass();
-    cells.finishDrawing();
 }
 
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
