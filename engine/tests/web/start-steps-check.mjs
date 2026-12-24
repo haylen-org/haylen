@@ -1,5 +1,5 @@
-// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows.
-// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration>`.
+// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too.
+// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration|unreadableRuntime>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class StartStepsCheck {
@@ -17,7 +17,10 @@ class StartStepsCheck {
     static kConfigurationFailure = "The app configuration could not be loaded.";
     // How long the page of a download that never ends gets to name a later step, which it must not.
     static kQuietMilliseconds = 1000;
-    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*" };
+    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*", unreadableRuntime: "*haylen.js*" };
+    // The failures that the splash shows and logs in the modes that cause one.
+    static kFailures = { failedConfiguration: StartStepsCheck.kConfigurationFailure, unreadableRuntime: "The app could not start.\n\nThe browser could not read the script \"haylen.js\"" };
+    static kUnreadable = btoa("const = 1;");
 
     constructor(session, mode) {
         this.session = session;
@@ -29,12 +32,15 @@ class StartStepsCheck {
         return this.session.entries.filter((entry) => entry.type === "debug").map((entry) => entry.text);
     }
 
-    // The browser holds every request of the pattern of the mode: it fails the download of the configuration and never answers the download of the runtime.
+    // The browser holds every request of the pattern of the mode: it fails the download of the configuration, answers the runtime script with one that it cannot read and never answers the download of the runtime.
     async hold() {
         const session = this.session;
         session.listen("Fetch.requestPaused", (params) => {
             if (this.mode === "failedConfiguration") {
                 session.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
+            } else if (this.mode === "unreadableRuntime") {
+                session.expectedException = "SyntaxError";
+                session.send("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "text/javascript" }], body: StartStepsCheck.kUnreadable });
             }
         });
         await session.send("Fetch.enable", { patterns: [{ urlPattern: StartStepsCheck.kHeld[this.mode] }] });
@@ -42,8 +48,9 @@ class StartStepsCheck {
 
     async follow() {
         const session = this.session;
-        if (this.mode === "failedConfiguration") {
-            await session.stepOnLine("logged the failure", StartStepsCheck.kConfigurationFailure, { since: 0, seconds: 30 });
+        const failure = StartStepsCheck.kFailures[this.mode];
+        if (failure !== undefined) {
+            await session.stepOnLine("logged the failure", failure, { since: 0, seconds: 30 });
             return;
         }
 
@@ -74,7 +81,8 @@ class StartStepsCheck {
 
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
-        session.failsOn = (entry) => (entry.type === "error" && !(mode === "failedConfiguration" && entry.text.startsWith(StartStepsCheck.kConfigurationFailure)) ? entry.text : null);
+        const failure = StartStepsCheck.kFailures[mode];
+        session.failsOn = (entry) => (entry.type === "error" && !(failure !== undefined && entry.text.startsWith(failure)) ? entry.text : null);
         const check = new StartStepsCheck(session, mode);
         if (mode !== "started") {
             await check.hold();
