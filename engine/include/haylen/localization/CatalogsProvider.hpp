@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0bc70275d36ddc9212567331912812a23a5788616adbeb8f468718c9b3439863`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `da9292b3c40e40fd1b2d5e5bd08b099f5836884338202cd43eabbbe1b95ef911`.
 #pragma once
 
 #include <cstdint>
@@ -60,6 +60,7 @@ class CatalogsProvider {
     [[nodiscard]] virtual std::uint64_t getRevision() noexcept = 0;
     [[nodiscard]] virtual bool has(std::string_view key) noexcept = 0;
     [[nodiscard]] virtual std::string_view getText(std::string_view key, const haylen::core::Variant& arguments) = 0;
+    [[nodiscard]] virtual std::string_view getAssetPath(std::string_view path) = 0;
 
   protected:
     CatalogsProvider() = default;
@@ -137,8 +138,12 @@ class CatalogsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getText", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getText(haylen::core::ContractValues::fromC(key), haylen::core::ContractValues::fromC(arguments))); });
     }
 
+    static HaylenResult getAssetPathEntry(void* self, HaylenString path, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getAssetPath", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getAssetPath(haylen::core::ContractValues::fromC(path))); });
+    }
+
     [[nodiscard]] static const HaylenLocalizationCatalogsTable& getTable() noexcept {
-        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .isFollowingSystem = &CatalogsProvider::isFollowingSystemEntry, .setFallback = &CatalogsProvider::setFallbackEntry, .add = &CatalogsProvider::addEntry, .getLanguageCount = &CatalogsProvider::getLanguageCountEntry, .getLanguageAt = &CatalogsProvider::getLanguageAtEntry, .findBestMatch = &CatalogsProvider::findBestMatchEntry, .isRightToLeft = &CatalogsProvider::isRightToLeftEntry, .selectPlural = &CatalogsProvider::selectPluralEntry, .selectOrdinal = &CatalogsProvider::selectOrdinalEntry, .setPseudo = &CatalogsProvider::setPseudoEntry, .isPseudo = &CatalogsProvider::isPseudoEntry, .getRevision = &CatalogsProvider::getRevisionEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry};
+        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .isFollowingSystem = &CatalogsProvider::isFollowingSystemEntry, .setFallback = &CatalogsProvider::setFallbackEntry, .add = &CatalogsProvider::addEntry, .getLanguageCount = &CatalogsProvider::getLanguageCountEntry, .getLanguageAt = &CatalogsProvider::getLanguageAtEntry, .findBestMatch = &CatalogsProvider::findBestMatchEntry, .isRightToLeft = &CatalogsProvider::isRightToLeftEntry, .selectPlural = &CatalogsProvider::selectPluralEntry, .selectOrdinal = &CatalogsProvider::selectOrdinalEntry, .setPseudo = &CatalogsProvider::setPseudoEntry, .isPseudo = &CatalogsProvider::isPseudoEntry, .getRevision = &CatalogsProvider::getRevisionEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry, .getAssetPath = &CatalogsProvider::getAssetPathEntry};
         return table;
     }
 };

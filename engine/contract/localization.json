@@ -242,6 +242,16 @@
             {"name": "arguments", "type": "variant", "documentation": "A map of the arguments by their names, or null for none. A text shows as it is, a whole number without a fraction and any other value as JSON writes it."}
           ],
           "returns": {"type": "string", "documentation": "The text, or the key itself when no language holds it."}
+        },
+        {
+          "name": "getAssetPath",
+          "documentation": "Returns the path of an asset in the current language: the file under `i18n/<language>/` of the content, then under its shorter tags, such as `i18n/pt/voice/intro.ogg` for `pt-BR`, or the path itself when no language has a file of its own. The path stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the asset in the content, such as `voice/intro.ogg`."}
+          ],
+          "returns": {"type": "string", "documentation": "The path to load."}
         }
       ]
     },

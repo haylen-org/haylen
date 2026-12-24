@@ -10,10 +10,12 @@
 
 namespace haylen::localization {
 
+class LocalizationPlugin;
+
 // The provider of `haylen.localization.Catalogs`, which answers from the catalog of the localization plugin.
 class CatalogsService final : public CatalogsProvider {
   public:
-    explicit CatalogsService(Catalog& texts) noexcept : catalog(texts) {}
+    CatalogsService(const LocalizationPlugin& owner, Catalog& texts) noexcept : plugin(owner), catalog(texts) {}
 
     [[nodiscard]] std::string_view getLanguage() noexcept override;
     [[nodiscard]] std::string_view getFallback() noexcept override;
@@ -33,14 +35,16 @@ class CatalogsService final : public CatalogsProvider {
     [[nodiscard]] std::uint64_t getRevision() noexcept override;
     [[nodiscard]] bool has(std::string_view key) noexcept override;
     [[nodiscard]] std::string_view getText(std::string_view key, const core::Variant& arguments) override;
+    [[nodiscard]] std::string_view getAssetPath(std::string_view path) override;
 
   private:
     // Returns the canonical form of the language of a plural category, after it checked the count.
     [[nodiscard]] static std::string readPluralLanguage(std::string_view language, double count);
 
+    const LocalizationPlugin& plugin;
     Catalog& catalog;
 
-    // The text of the last call of `getText` or `findBestMatch`, which the caller reads until its next call.
+    // The text of the last call of `getText`, `getAssetPath` or `findBestMatch`, which the caller reads until its next call.
     std::string text;
 };
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `b30ddb42d34a4c1cf32bf100545a5b2dc6b112671d3e42e0a95be42631a26bad`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `9c12d7048e795772d871e05cc272bacd968aa962dd628a2dcdebb6f405dd3b68`.
 #pragma once
 
 #include <functional>
@@ -31,6 +31,7 @@ class FakeLocalizationCatalogs final : public haylen::localization::CatalogsProv
         std::function<std::uint64_t()> getRevision;
         std::function<bool(std::string_view key)> has;
         std::function<std::string_view(std::string_view key, const haylen::core::Variant& arguments)> getText;
+        std::function<std::string_view(std::string_view path)> getAssetPath;
     };
 
     Answers answers;
@@ -171,6 +172,14 @@ class FakeLocalizationCatalogs final : public haylen::localization::CatalogsProv
         calls.emplace_back("getText");
         if (answers.getText) {
             return answers.getText(key, arguments);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::string_view getAssetPath(std::string_view path) override {
+        calls.emplace_back("getAssetPath");
+        if (answers.getAssetPath) {
+            return answers.getAssetPath(path);
         }
         return {};
     }

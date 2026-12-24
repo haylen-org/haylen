@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0282c13f0b166c71e2b80e37f0553a6614b992398881c8a3e8c936da34f16b20`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `8b8f077b7f1b1798fe9148b04389d02fe697421cefaabcf15e43a5c58c7e172c`.
 #pragma once
 
 #include <array>
@@ -208,6 +208,14 @@ class CatalogsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getText(self, haylen::core::ContractValues::toC(key), haylen::core::ContractValues::toC(arguments), &result, failure.getError());
         failure.check(code, kName, "getText");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] std::string_view getAssetPath(std::string_view path) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getAssetPath(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
+        failure.check(code, kName, "getAssetPath");
         return haylen::core::ContractValues::fromC(result);
     }
 

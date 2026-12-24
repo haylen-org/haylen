@@ -19,10 +19,6 @@
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/LanguageFile.hpp"
 
-namespace haylen::assets {
-class Manager;
-}
-
 namespace haylen::localization {
 
 class CatalogsService;
@@ -55,7 +51,7 @@ class LocalizationPlugin final : public core::Plugin {
     void loadFolderAsync(std::string_view folder, FolderCallback callback, core::Lifetime lifetime = {});
 
     // Returns `i18n/<language>/<path>` for the first of the current language and the tags without its last subtags whose asset exists, such as `i18n/pt-BR/voice/intro.ogg` and then `i18n/pt/voice/intro.ogg`, and the path itself otherwise.
-    [[nodiscard]] std::string getAssetPath(const assets::Manager& assets, std::string_view path) const;
+    [[nodiscard]] std::string getAssetPath(std::string_view path) const;
 
   private:
     using File = std::shared_ptr<LanguageFile>;

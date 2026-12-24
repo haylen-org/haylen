@@ -78,6 +78,8 @@ class CatalogSourcesTest : public ::testing::Test {
         {"haylen.json", R"({"name": "Catalogs", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}, "localization": {"folder": "locale", "language": "en"}})"},
         {"content/locale/en.json", R"({"hello": "Hello", "bye": "Bye"})"},
         {"content/locale/pt.json", R"({"hello": "Olá", "bye": "Tchau"})"},
+        {"content/voice/intro.ogg", "en"},
+        {"content/i18n/pt/voice/intro.ogg", "pt"},
     }};
     // clang-format on
     CatalogsClient catalogs;
@@ -199,6 +201,14 @@ TEST_F(CatalogSourcesTest, AddsLanguagesAndChangesWhatTheTextsShow) {
     catalogs.followSystem();
     EXPECT_TRUE(catalogs.isFollowingSystem());
     EXPECT_EQ(refusalOf([&] { catalogs.add("de", core::Variant::fromList({})); }), "The table of \"localization.add\" needs an object, not [].");
+}
+
+// A picture or a voiced line has a file of its own in the languages that need one, and the common file serves the others.
+TEST_F(CatalogSourcesTest, FindsTheFileOfAnAssetInTheCurrentLanguage) {
+    EXPECT_EQ(catalogs.getAssetPath("voice/intro.ogg"), "voice/intro.ogg");
+    catalogs.setLanguage("pt-BR");
+    EXPECT_EQ(catalogs.getAssetPath("voice/intro.ogg"), "i18n/pt/voice/intro.ogg");
+    EXPECT_EQ(catalogs.getAssetPath("voice/outro.ogg"), "voice/outro.ogg");
 }
 
 TEST_F(CatalogSourcesTest, FillsTheTextsOfPluginsAndTellsThemOfEveryNewLanguage) {

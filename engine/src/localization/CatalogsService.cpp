@@ -11,6 +11,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
@@ -131,6 +132,11 @@ std::string_view CatalogsService::getText(std::string_view key, const core::Vari
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 
+    return text;
+}
+
+std::string_view CatalogsService::getAssetPath(std::string_view path) {
+    core::ContractError::asInvalidResult([&] { text = plugin.getAssetPath(path); });
     return text;
 }
 

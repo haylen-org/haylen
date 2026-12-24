@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `010622f938489e1e04cf6b934b0990f1847a6fb7233bb364938ae3b8e46293dd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `656185062f0356bb57165493bd7f0f8ef83197b3b40776b40a994097c3caef36`.
 #pragma once
 
 #include <exception>
@@ -259,6 +259,19 @@ class ScriptedCatalogsProvider final : public haylen::localization::CatalogsProv
             haylen::lua::Stack::push(L, key);
             haylen::lua::VariantConverter::push(L, arguments);
             callMethod(L, 2, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getAssetPath(std::string_view path) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getAssetPath", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, path);
+            callMethod(L, 1, 1);
             result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         });
         // clang-format on

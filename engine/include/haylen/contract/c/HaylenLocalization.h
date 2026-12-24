@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `cb962ef3c863f8936087b76a46fc9c2bb2c27ef4bb08f18f925ee5edcc9515b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `8f47084621455b4b373d1bdb3317c6cc0fa3bb2abcf1b721ead4f0be16ea70ab`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -143,6 +143,8 @@ typedef struct HaylenLocalizationCatalogsTable {
     bool (*has)(void* self, HaylenString key);
     // Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. Fails with `failed` when the plural rules that a plugin added fail.
     HaylenResult (*getText)(void* self, HaylenString key, HaylenVariant arguments, HaylenString* result, HaylenError* error);
+    // Returns the path of an asset in the current language: the file under `i18n/<language>/` of the content, then under its shorter tags, such as `i18n/pt/voice/intro.ogg` for `pt-BR`, or the path itself when no language has a file of its own. The path stays valid until the next call of the service.
+    HaylenResult (*getAssetPath)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
 } HaylenLocalizationCatalogsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenLocalizationCatalogSourcesTable`.

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 388 of the contract.
+The engine follows version 389 of the contract.
 
 ## The context ai
 
@@ -8086,6 +8086,7 @@ In Lua: the module `haylen.localization` reaches it.
 | `getRevision()` | `u64` | `frame` | None | Returns a number that grows whenever a text that `getText` answers may change: the language, the fallback, the pseudo translation or the texts of a language changed. The interface of the app keeps each text it translated until the number grows. |
 | `has(key: string)` | `bool` | `frame` | None | Returns whether the current or the fallback language holds a text for the key. |
 | `getText(key: string, arguments: variant)` | `string` | `frame` | `invalid`, `failed` | Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. Fails with `failed` when the plural rules that a plugin added fail. |
+| `getAssetPath(path: string)` | `string` | `frame` | `invalid` | Returns the path of an asset in the current language: the file under `i18n/<language>/` of the content, then under its shorter tags, such as `i18n/pt/voice/intro.ogg` for `pt-BR`, or the path itself when no language has a file of its own. The path stays valid until the next call of the service. |
 
 #### The event `Catalogs.LanguageChanged` of localization
 

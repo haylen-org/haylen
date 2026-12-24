@@ -412,8 +412,7 @@ int LocalizationBinding::addPluralRules(lua_State* L) {
 }
 
 int LocalizationBinding::assetPath(lua_State* L) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    lua::Stack::push(L, engine.getService<haylen::localization::LocalizationPlugin>().getAssetPath(engine.getAssets(), lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getCatalogs(L).getAssetPath(lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 

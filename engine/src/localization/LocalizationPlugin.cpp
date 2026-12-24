@@ -37,7 +37,7 @@
 
 namespace haylen::localization {
 
-LocalizationPlugin::LocalizationPlugin() : catalogs(std::make_unique<CatalogsService>(catalog)), sources(std::make_unique<CatalogSourcesService>(catalog)), pluralRules(std::make_unique<PluralRulesService>(catalog)) {}
+LocalizationPlugin::LocalizationPlugin() : catalogs(std::make_unique<CatalogsService>(*this, catalog)), sources(std::make_unique<CatalogSourcesService>(catalog)), pluralRules(std::make_unique<PluralRulesService>(catalog)) {}
 
 LocalizationPlugin::~LocalizationPlugin() = default;
 
@@ -271,10 +271,10 @@ std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, s
     return languages;
 }
 
-std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std::string_view path) const {
+std::string LocalizationPlugin::getAssetPath(std::string_view path) const {
     for (std::string_view tag = catalog.getLanguage(); !tag.empty(); tag = LanguageTag::getParent(tag)) {
         std::string localized = "i18n/" + std::string(tag) + "/" + std::string(path);
-        if (assets.exists(localized)) {
+        if (owner->getAssets().exists(localized)) {
             return localized;
         }
     }
