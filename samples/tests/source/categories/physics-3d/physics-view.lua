@@ -60,6 +60,7 @@ function PhysicsView3D:init(entry)
     self.shown = {}
     self.softs = {}
     self.seas = {}
+    self.lines = {}
     self.reaches = {}
     self.ball = physics3d.newSphere(PhysicsView3D.ballRadius, {density = PhysicsView3D.ballDensity})
     self.rod = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 1, bottomRadius = 1, height = 1, radialSegments = 16}))
@@ -286,6 +287,7 @@ end
 function PhysicsView3D:showLine(from, to, color, pane)
     local instance = self:renderWorld(pane or 1):add({mesh = self.rod, materials = {self:material(color)}, castsShadows = false})
     self:placeRod(instance, from, to, PhysicsView3D.lineRadius)
+    self.lines[#self.lines + 1] = {instance = instance, pane = pane or 1}
     return instance
 end
 
@@ -319,7 +321,13 @@ function PhysicsView3D:clear()
         world:remove(entry.instance)
         world:remove(entry.water)
     end
-    self.shown, self.softs, self.seas = {}, {}, {}
+    for _, entry in ipairs(self.lines) do
+        self:renderWorld(entry.pane):remove(entry.instance)
+    end
+    for pane, reach in pairs(self.reaches) do
+        self:renderWorld(pane):remove(reach.ring)
+    end
+    self.shown, self.softs, self.seas, self.lines, self.reaches = {}, {}, {}, {}, {}
 end
 
 -- Turns and stretches the rod of an instance from one point to another with the radius.
