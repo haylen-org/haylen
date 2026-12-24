@@ -215,7 +215,7 @@ Brings assets onto the device without loading them, and returns a promise that r
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-The owner also ends the progress function. A call that its owner or its cancellation gives up rejects with the message `The call "content.prefetchAsync" was cancelled.`, while the assets go on coming down for the loads that need them.
+The owner and the cancellation also end the progress function. A call that its owner or its cancellation gives up rejects with the message `The call "content.prefetchAsync" was cancelled.`, while the assets go on coming down for the loads that need them.
 
 The assets download as foreground work, ahead of the prefetched content of `haylen.json`. In development they are there in the next frame. The promise rejects with the failure, its message and the table of [`content.error`](#contenterror), such as for a device that is offline, or one without room for the assets and the margin that the store keeps free. That rejection never stops the app, so an app may prefetch without awaiting, and the log tells of every failure once with a warning that names the assets and the reason, such as `The asset group "asia" did not reach the device ahead of time: <reason>`. An asset that does not exist raises `The asset "<path>" does not exist.`, and a group that is not defined raises `The asset group "<name>" is not defined.`.
 

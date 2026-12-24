@@ -110,7 +110,7 @@ TEST_F(ContentTest, TheOwnerOrTheCancellationGivesUpAPrefetch) {
         end
         owner, cancellation = {}, haylen.newCancellation()
         watch('owned', content.prefetchAsync({'levels/forest.json'}, nil, {owner = owner}))
-        watch('cancelled', content.prefetchAsync({'levels/desert.json'}, nil, {cancel = cancellation}))
+        watch('cancelled', content.prefetchAsync({'levels/desert.json'}, function() progressed = true end, {cancel = cancellation}))
         owner = nil
         collectgarbage()
         cancellation:cancel()
@@ -120,6 +120,7 @@ TEST_F(ContentTest, TheOwnerOrTheCancellationGivesUpAPrefetch) {
     const std::string cancelled = "cancelled The call \"content.prefetchAsync\" was cancelled.";
     EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
     EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    EXPECT_EQ(fixture.lua("return tostring(progressed)"), "nil");
     EXPECT_EQ(fixture.lua("return tostring(content.isLocal('levels/forest.json')) .. ' ' .. tostring(content.isLocal('levels/desert.json'))"), "true true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("return content.checkAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);

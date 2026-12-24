@@ -14,6 +14,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -65,6 +66,7 @@ haylen::content::ContentManager::ProgressCallback ContentBinding::readProgress(l
         luaL_checktype(L, index, LUA_TFUNCTION);
     }
 
+    lua::Promise::checkOptions(L, index + 1);
     const std::optional<lua::Options> fields = lua::Options::find(L, index + 1, {lua::Promise::kTieOptions});
     if (!lua_isfunction(L, index)) {
         return {};
@@ -168,6 +170,7 @@ int ContentBinding::addPackSource(lua_State* L) {
     return 1;
 }
 
+// The owner and the cancellation give the call up with its progress while the assets go on coming down.
 int ContentBinding::prefetch(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     std::vector<std::string> paths;
@@ -184,6 +187,7 @@ int ContentBinding::prefetch(lua_State* L) {
 
     // An app often prefetches without awaiting, so the log tells of the failure that its promise rejects with as handled.
     const lua::Promise promise(engine);
+    const auto given = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getContent().prefetch(paths, std::move(onProgress), [promise, group, paths](const haylen::core::Result<void, haylen::content::Error>& result) {
         if (!result.isOk()) {
@@ -193,9 +197,9 @@ int ContentBinding::prefetch(lua_State* L) {
         }
 
         promise.resolve(true);
-    });
+    }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 3, "content.prefetchAsync");
+    promise.tie(L, 3, "content.prefetchAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }
@@ -222,11 +226,12 @@ int ContentBinding::check(lua_State* L) {
     return 1;
 }
 
-// The owner and the cancellation give the call up while the download goes on, as a check does.
+// The owner and the cancellation give the call up with its progress while the download goes on, as a check does.
 int ContentBinding::download(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::content::ContentManager::ProgressCallback onProgress = readProgress(L, 1);
     const lua::Promise promise(engine);
+    const auto given = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getContent().download(std::move(onProgress), [promise](const haylen::core::Result<void, haylen::content::Error>& result) {
         if (!result.isOk()) {
@@ -235,9 +240,9 @@ int ContentBinding::download(lua_State* L) {
         }
 
         promise.resolve(true);
-    });
+    }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 2, "content.downloadAsync");
+    promise.tie(L, 2, "content.downloadAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }
