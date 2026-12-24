@@ -4401,25 +4401,25 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     const MeshInstance3D instance = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}});
     renderWorldEachFrame();
     fixture.frames(1);
-    EXPECT_FALSE(getRenderer().findPathTracing(camera).has_value());
+    EXPECT_FALSE(getRenderer().findPathTracing(world, camera).has_value());
 
     // clang-format off
     const auto isDone = [this] {
-        return getRenderer().findPathTracing(camera)->state == PathTracing3D::State::Done;
+        return getRenderer().findPathTracing(world, camera)->state == PathTracing3D::State::Done;
     };
     // clang-format on
     camera.pathTracing = PathTracing3D{.samples = 2};
     ASSERT_TRUE(fixture.frameUntil(isDone));
-    EXPECT_EQ(getRenderer().findPathTracing(camera)->samples, 2);
-    EXPECT_EQ(getRenderer().findPathTracing(camera)->total, 2);
+    EXPECT_EQ(getRenderer().findPathTracing(world, camera)->samples, 2);
+    EXPECT_EQ(getRenderer().findPathTracing(world, camera)->total, 2);
     fixture.frames(1);
     EXPECT_TRUE(isDone());
     const int still = getGpu().getLastFrame().dispatches;
 
     camera.position.x += 0.5F;
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Tracing);
-    EXPECT_LT(getRenderer().findPathTracing(camera)->samples, 2);
+    EXPECT_EQ(getRenderer().findPathTracing(world, camera)->state, PathTracing3D::State::Tracing);
+    EXPECT_LT(getRenderer().findPathTracing(world, camera)->samples, 2);
     EXPECT_GT(getGpu().getLastFrame().dispatches, still);
     ASSERT_TRUE(fixture.frameUntil(isDone));
 
@@ -4428,7 +4428,14 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     EXPECT_FALSE(isDone());
     ASSERT_TRUE(fixture.frameUntil(isDone));
 
-    // An instance that shows otherwise without a move starts the image over too.
+    // The answer holds for the world and the camera as they are now, before a frame draws them.
+    EXPECT_EQ(getRenderer().findPathTracing(std::make_shared<RenderWorld3D>(), camera)->state, PathTracing3D::State::Preparing);
+    Camera3D aside = camera;
+    aside.position.x += 1.0F;
+    EXPECT_EQ(getRenderer().findPathTracing(world, aside)->samples, 0);
+
+    // An instance that shows otherwise without a move starts the image over too, as do the lights and the sky of the world and a material that takes other options.
+    Material3D painted = Material3D::create();
     // clang-format off
     const std::vector<std::pair<std::string_view, std::function<void()>>> changes{
         {"materials", [this, instance] { world->setMaterials(instance, {Material3D::create({.baseColor = math::Color::black()})}); }},
@@ -4440,10 +4447,16 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
         {"draw distance", [this, instance] { world->setDrawDistance(instance, 0.0F, 50.0F); }},
         {"hidden", [this, instance] { world->setVisible(instance, false); }},
         {"visible", [this, instance] { world->setVisible(instance, true); }},
+        {"light", [this] { static_cast<void>(world->addLight({.intensity = 2.0F})); }},
+        {"environment", [this] { world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16})); }},
+        {"painted", [this, instance, &painted] { world->setMaterials(instance, {painted}); }},
+        {"options of a material", [&painted] { painted.setOptions({.baseColor = math::Color::black()}); }},
     };
     // clang-format on
     for (const auto& [name, change] : changes) {
         change();
+        EXPECT_EQ(getRenderer().findPathTracing(world, camera)->state, PathTracing3D::State::Preparing) << name;
+        EXPECT_EQ(getRenderer().findPathTracing(world, camera)->samples, 0) << name;
         fixture.frames(1);
         EXPECT_FALSE(isDone()) << name;
         ASSERT_TRUE(fixture.frameUntil(isDone)) << name;
@@ -4465,14 +4478,14 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     // A camera whose near plane leans cannot trace, and says why.
     camera.obliquePlane = math::Plane3D{.normal = {0.0F, 0.0F, -1.0F}, .distance = 2.0F};
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Unsupported);
-    EXPECT_FALSE(getRenderer().findPathTracing(camera)->reason.empty());
+    EXPECT_EQ(getRenderer().findPathTracing(world, camera)->state, PathTracing3D::State::Unsupported);
+    EXPECT_FALSE(getRenderer().findPathTracing(world, camera)->reason.empty());
 
     // Clip planes cut no path, so a camera that holds them draws its surfaces, which its planes cut.
     camera.obliquePlane.reset();
     camera.clipPlanes = {math::Plane3D{.normal = {1.0F, 0.0F, 0.0F}, .distance = 0.0F}};
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Unsupported);
+    EXPECT_EQ(getRenderer().findPathTracing(world, camera)->state, PathTracing3D::State::Unsupported);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -4494,8 +4507,8 @@ TEST_F(Renderer3DTest, FinishesTheImageOfAViewWhileAnotherClimbsThroughTheAir) {
         getRenderer().render(world, camera);
     });
     // clang-format on
-    EXPECT_TRUE(fixture.frameUntil([this] { return getRenderer().findPathTracing(camera)->state == PathTracing3D::State::Done; }));
-    EXPECT_EQ(getRenderer().findPathTracing(climbing)->state, PathTracing3D::State::Tracing);
+    EXPECT_TRUE(fixture.frameUntil([this] { return getRenderer().findPathTracing(world, camera)->state == PathTracing3D::State::Done; }));
+    EXPECT_EQ(getRenderer().findPathTracing(world, climbing)->state, PathTracing3D::State::Tracing);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

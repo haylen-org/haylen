@@ -90,6 +90,12 @@ bool TraceScene3D::isTouched(const RenderWorld3D& world) const noexcept {
     return std::ranges::any_of(world.getChanged(), touches) || std::ranges::any_of(world.getReshown(), touches);
 }
 
+bool TraceScene3D::isCurrent() const noexcept {
+    const bool sameMeshes = std::ranges::all_of(shown.meshes, [this](const SceneMesh& mesh) { return meshCache.isCurrent(mesh.mesh, mesh.found.revision); });
+    const bool sameMaterials = std::ranges::all_of(shown.materials, [](const SceneMaterial& entry) { return entry.version == entry.material.getVersion(); });
+    return sameMeshes && sameMaterials && textures.isCurrent();
+}
+
 void TraceScene3D::renderTextures() {
     if (standing) {
         textures.render();

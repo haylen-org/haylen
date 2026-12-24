@@ -48,6 +48,11 @@ TraceMeshes3D::Found TraceMeshes3D::find(const Mesh3D& mesh, std::uint64_t frame
     return entry.found;
 }
 
+bool TraceMeshes3D::isCurrent(const Mesh3D& mesh, std::uint64_t revision) const noexcept {
+    const auto entry = entries.find(mesh.getId());
+    return entry != entries.end() && entry->second.key == getKey(mesh) && !entry->second.found.waits && entry->second.found.revision == revision;
+}
+
 void TraceMeshes3D::collect(std::uint64_t frame) {
     if (!entries.empty()) {
         std::erase_if(entries, [frame](const auto& entry) { return entry.second.frame + kKeptFrames < frame; });

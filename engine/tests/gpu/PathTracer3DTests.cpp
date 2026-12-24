@@ -68,7 +68,7 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         return world->add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {Material3D::create(options)}, .transform = transform});
     }
 
-    // Draws the world in every frame until the image of the paths is done, and reads its light. The first frame comes before the first question, which the image of the world before would answer for the same camera.
+    // Draws the world in every frame until the image of the paths is done, and reads its light.
     [[nodiscard]] graphics::Device::TargetLight trace(const PathTracing3D& paths) {
         camera.pathTracing = paths;
         core::Engine& engine = fixture->engine();
@@ -80,12 +80,11 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         }));
         std::string reason;
         const auto isDone = [this, &engine, &reason] {
-            const std::optional<PathTracing3D::Progress> progress = engine.getService<Renderer3D>().findPathTracing(camera);
+            const std::optional<PathTracing3D::Progress> progress = engine.getService<Renderer3D>().findPathTracing(world, camera);
             reason = progress ? progress->reason : "";
             return progress && (progress->state == PathTracing3D::State::Done || progress->state == PathTracing3D::State::Unsupported);
         };
         // clang-format on
-        fixture->frames(1);
         EXPECT_TRUE(fixture->frameUntil(isDone, std::chrono::minutes(2))) << "The image of the paths was never done.";
         EXPECT_EQ(reason, "");
         return readTargetLight();

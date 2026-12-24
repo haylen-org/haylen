@@ -37,6 +37,9 @@ class TraceMeshes3D final {
 
     [[nodiscard]] Found find(const Mesh3D& mesh, std::uint64_t frame);
 
+    // Whether the content of the number is what the mesh holds now, without asking for another one.
+    [[nodiscard]] bool isCurrent(const Mesh3D& mesh, std::uint64_t revision) const noexcept;
+
     // Lets go of the meshes that no ray asked for in a while.
     void collect(std::uint64_t frame);
 

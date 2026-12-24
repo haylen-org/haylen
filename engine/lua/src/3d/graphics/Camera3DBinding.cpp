@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "3d/graphics/Parameters3DBinding.hpp"
+#include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/lighting/Fog3DBinding.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
@@ -454,7 +455,7 @@ int Camera3DBinding::setPathTracing(lua_State* L) {
 
 int Camera3DBinding::pathTracingProgress(lua_State* L) {
     const auto& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
-    const std::optional<haylen::graphics3d::PathTracing3D::Progress> progress = renderer.findPathTracing(lua::Userdata::check<Camera3D>(L, 1));
+    const std::optional<haylen::graphics3d::PathTracing3D::Progress> progress = renderer.findPathTracing(lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 2), lua::Userdata::check<Camera3D>(L, 1));
     if (!progress) {
         lua_pushnil(L);
         return 1;

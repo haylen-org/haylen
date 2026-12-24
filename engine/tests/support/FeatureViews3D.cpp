@@ -81,8 +81,8 @@ bool FeatureViews3D::isResting() const {
     using State = graphics3d::PathTracing3D::State;
     const graphics3d::Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
     // clang-format off
-    const bool traces = std::ranges::any_of(cameras, [&renderer](const graphics3d::Camera3D& camera) {
-        const std::optional<graphics3d::PathTracing3D::Progress> progress = renderer.findPathTracing(camera);
+    const bool traces = std::ranges::any_of(cameras, [this, &renderer](const graphics3d::Camera3D& camera) {
+        const std::optional<graphics3d::PathTracing3D::Progress> progress = renderer.findPathTracing(world, camera);
         return progress && progress->state != State::Done && progress->state != State::Unsupported;
     });
     // clang-format on

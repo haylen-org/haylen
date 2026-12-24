@@ -39,10 +39,8 @@ void TraceTextures3D::render() {
     bool changed = false;
     for (std::size_t place = 0; place < layers.size(); ++place) {
         Layer& layer = layers[place];
-        const graphics::TextureResource& resource = *layer.source.texture.getResource();
         device.requestLevels(layer.source.texture, static_cast<float>(side));
-        const std::uint64_t lastWrite = device.getLastWrite(layer.source.texture);
-        if (!layer.waits && layer.revision == resource.getRevision() && layer.lastWrite == lastWrite) {
+        if (holds(layer)) {
             continue;
         }
 
@@ -50,12 +48,20 @@ void TraceTextures3D::render() {
         const std::size_t leftOut = composer.getPipelineWaits().getLeftOut();
         copy(layer.source, place);
         layer.waits = composer.getPipelineWaits().getLeftOut() > leftOut;
-        layer.revision = resource.getRevision();
-        layer.lastWrite = lastWrite;
+        layer.revision = layer.source.texture.getResource()->getRevision();
+        layer.lastWrite = device.getLastWrite(layer.source.texture);
         changed = true;
     }
 
     revision += changed ? 1U : 0U;
+}
+
+bool TraceTextures3D::isCurrent() const noexcept {
+    return std::ranges::all_of(layers, [this](const Layer& layer) { return holds(layer); });
+}
+
+bool TraceTextures3D::holds(const Layer& layer) const noexcept {
+    return !layer.waits && layer.revision == layer.source.texture.getResource()->getRevision() && layer.lastWrite == device.getLastWrite(layer.source.texture);
 }
 
 void TraceTextures3D::clear() noexcept {

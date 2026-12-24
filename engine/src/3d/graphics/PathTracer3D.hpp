@@ -19,6 +19,7 @@
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics {
@@ -28,6 +29,9 @@ class PipelineWaits;
 } // namespace haylen::graphics
 
 namespace haylen::graphics3d {
+
+class Camera3D;
+class RenderWorld3D;
 
 // The image of one view whose camera traces paths, which gathers a few more paths for its pixels in every frame, as `pathtrace3d.glsl` follows them through the scene of its world, and starts over once anything that it shows changes.
 class PathTracer3D final {
@@ -64,6 +68,18 @@ class PathTracer3D final {
         }
     };
 
+    // What the image shows of a world besides its scene, as the app set it: the version of its lights, and the environment that a camera sees with its version and the turn that the world gives it.
+    struct Surroundings {
+        std::uint64_t lights = 0;
+        std::uint32_t environment = 0;
+        std::uint32_t environmentVersion = 0;
+        math::Quat turn = math::Quat::identity();
+
+        [[nodiscard]] static Surroundings find(const RenderWorld3D& world, const Camera3D& camera) noexcept;
+
+        friend bool operator==(const Surroundings&, const Surroundings&) = default;
+    };
+
     // What the image of a frame shows, with the place of the lights of the view among the lists of the scene, through the matrices of a camera without jitter, and the last times that the frames took.
     struct Frame {
         const PathTracing3D& options;
@@ -75,6 +91,7 @@ class PathTracer3D final {
         int width = 0;
         int height = 0;
         std::uint32_t layers = 0;
+        Surroundings surroundings{};
         std::optional<Sky> sky{};
 
         // Why the camera of the view cannot trace, or empty for one that can.
@@ -130,6 +147,9 @@ class PathTracer3D final {
     [[nodiscard]] const PathTracing3D::Progress& getProgress() const noexcept {
         return progress;
     }
+
+    // Whether the last frame planned the image for the world and the camera as they are now, so its progress tells of what the next frame would show. The scene is that of the world, or null while the world has none.
+    [[nodiscard]] bool isCurrent(const RenderWorld3D& world, const Camera3D& camera, const TraceScene3D* scene) const noexcept;
 
   private:
     // Everything that an image depends on besides the count of its samples.
@@ -215,6 +235,7 @@ class PathTracer3D final {
     PathPace3D pace;
     PathTracing3D::Progress progress;
     Subject subject;
+    Surroundings surroundings;
     ViewRays3D rays;
     graphics::Buffer params;
     graphics::Buffer tables;
@@ -230,6 +251,9 @@ class PathTracer3D final {
     bool smoothing = false;
     bool skyStale = true;
     bool restarted = false;
+
+    // Whether the camera of the last frame cannot trace, whatever its world holds.
+    bool refusesCamera = false;
 };
 
 } // namespace haylen::graphics3d

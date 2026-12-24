@@ -95,6 +95,9 @@ class TraceScene3D final {
         return state;
     }
 
+    // Whether the buffers still hold what the meshes, the materials and the textures of the scene hold now, which the app may change before the next update.
+    [[nodiscard]] bool isCurrent() const noexcept;
+
     // Whether the places of the instances were taken from the world, for the scene that stands or the next one.
     [[nodiscard]] bool isPlaced() const noexcept {
         return standing || (draft && draft->placed);

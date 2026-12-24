@@ -5303,6 +5303,7 @@ void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
         .width = view.width,
         .height = view.height,
         .layers = view.camera.layers,
+        .surroundings = PathTracer3D::Surroundings::find(*view.world, view.camera),
         .refusal = view.pathRefusal,
         .worldChanged = buffer.changed,
         .gpuTime = gpuTime,
@@ -18201,7 +18202,7 @@ void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
 }
 
-std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const Camera3D& camera) const {
+std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera) const {
     if (!camera.pathTracing) {
         return std::nullopt;
     }
@@ -18212,11 +18213,13 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const Camera3
     }
 
     // clang-format off
-    const auto found = std::ranges::find_if(state->views, [this, &camera](const State::View& view) {
-        return view.tracer && view.capture == 0 && view.drawnFrame == state->frame && view.givenCamera == camera;
+    const auto found = std::ranges::find_if(state->views, [this, &world, &camera](const State::View& view) {
+        return view.tracer && view.capture == 0 && view.drawnFrame == state->frame && view.identity.world.lock() == world && view.givenCamera == camera;
     });
     // clang-format on
-    return found != state->views.end() ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
+    const State::WorldBuffer* const buffer = state->findBuffer(world);
+    const bool current = found != state->views.end() && buffer != nullptr && found->tracer->isCurrent(*world, camera, buffer->scene.get());
+    return current ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
 }
 
 std::optional<QualityAdaptation3D> Renderer3D::getQualityAdaptation() const {

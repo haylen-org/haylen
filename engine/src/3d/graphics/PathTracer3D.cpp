@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cstring>
 
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -37,6 +40,8 @@ void PathTracer3D::update(const Programs& programs, const Frame& frame) {
     dispatches.clear();
     smoothing = false;
     restarted = frame.worldChanged;
+    surroundings = frame.surroundings;
+    refusesCamera = !frame.refusal.empty();
     progress.total = frame.options.samples;
     if (!frame.refusal.empty() || frame.scene.getState() == TraceScene3D::State::Unsupported) {
         restart();
@@ -181,6 +186,21 @@ void PathTracer3D::draw(const Programs& programs, graphics::PipelineWaits& waits
     gpu.applyUniforms(kShowBlock, std::as_bytes(std::span(&block, 1)));
     gpu.applyUniforms(kRaysBlock, std::as_bytes(std::span(&rays, 1)));
     gpu.draw(0, 3, 1);
+}
+
+PathTracer3D::Surroundings PathTracer3D::Surroundings::find(const RenderWorld3D& world, const Camera3D& camera) noexcept {
+    Surroundings found{.lights = world.getLightsVersion(), .turn = camera.environment ? math::Quat::identity() : world.getEnvironmentRotation()};
+    if (const std::optional<lighting3d::Environment3D>& environment = camera.environment ? camera.environment : world.getEnvironment()) {
+        found.environment = environment->getId();
+        found.environmentVersion = environment->getVersion();
+    }
+
+    return found;
+}
+
+bool PathTracer3D::isCurrent(const RenderWorld3D& world, const Camera3D& camera, const TraceScene3D* scene) const noexcept {
+    const bool sameScene = refusesCamera || (scene != nullptr && scene->isCurrent());
+    return !world.hasChanged() && surroundings == Surroundings::find(world, camera) && sameScene;
 }
 
 void PathTracer3D::restart() noexcept {

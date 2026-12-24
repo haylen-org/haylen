@@ -45,6 +45,9 @@ class TraceTextures3D final {
     // Records the passes that copy the textures whose pixels changed since the last copy, once for each frame before the paths run.
     void render();
 
+    // Whether every layer holds the pixels that its texture has now.
+    [[nodiscard]] bool isCurrent() const noexcept;
+
     // Lets go of the array and its textures, which the next list copies again.
     void clear() noexcept;
 
@@ -83,6 +86,7 @@ class TraceTextures3D final {
     // The most lookups along each side of the texels that a pixel of a layer covers, which the programs bound their loops by.
     static constexpr float kMaxLookups = 16.0F;
 
+    [[nodiscard]] bool holds(const Layer& layer) const noexcept;
     void prepareImage();
     void copy(const Source& source, std::size_t place);
     [[nodiscard]] CopyBlock getSettings(const Source& source) const noexcept;

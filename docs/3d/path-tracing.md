@@ -53,11 +53,11 @@ The app never waits for the image. Each frame follows as many paths as fit in `f
 
 While the scene gets ready and before every pixel holds its first path, the view draws its surfaces as usual, so the picture never goes black. The image then takes their place and gets clean on the screen.
 
-The method `camera:pathTracingProgress()` tells how far the image is, for a progress bar or a button that waits:
+The method `camera:pathTracingProgress(world)` tells how far the image of the world is, for a progress bar or a button that waits:
 
 ```lua
 function Scene:update(dt)
-    local progress = self.camera:pathTracingProgress()
+    local progress = self.camera:pathTracingProgress(self.world)
     if progress == nil then
         self.label = 'Not tracing'
     elseif progress.state == 'unsupported' then
@@ -75,7 +75,9 @@ end
 | `done` | The image holds every path and stays as it is, at almost no cost. |
 | `unsupported` | The device or the camera cannot trace, for the `reason` that the answer holds, and the view draws its surfaces. |
 
-In C++, `Renderer3D::findPathTracing(camera)` gives the same answer.
+The answer holds for the world and the camera as they are at that moment. So once the app gives the camera another world, moves an instance or changes a light, the state is `preparing` with no sample at once, before a frame draws the change, and an app that waits for `done` never takes the image of the world before.
+
+In C++, `Renderer3D::findPathTracing(world, camera)` gives the same answer.
 
 The image starts over when anything that it shows changes: the camera moves or turns, the view changes its size, or an instance, a mesh, a material, a texture, a light or the sky changes. So hold a camera still for the image to finish. A material that shows a video, or a render target that the app draws into in every frame, changes in every frame and keeps the image at its first paths for good, so show a still frame of it while the view traces. An [embedded app](../platform/embedded-apps.md) that a material shows counts as such a target while it runs. A render target that the app drew once changes nothing more, and the image finishes.
 

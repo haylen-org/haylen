@@ -2531,14 +2531,14 @@ camera:lookAt(m.vec3(0, 0, 0))
 camera:cut()
 ```
 
-### camera:pathTracingProgress()
+### camera:pathTracingProgress(world)
 
-Returns how far the image of a camera with `pathTracing` is, or `nil` for a camera without it. The table holds the `state`, the `samples` that every pixel holds, the `total` that the image gathers and, for a view that cannot trace, the `reason` as a sentence. The `state` is `'preparing'` until the image starts, also for a camera that drew no view since it last changed, `'tracing'` while it gathers and smooths its paths, `'done'` once it is finished and `'unsupported'` for a device or a camera that cannot trace, as the [path tracing guide](../3d/path-tracing.md#how-the-image-gathers) explains.
+Returns how far the image that a camera with `pathTracing` shows of the render world `world` is, or `nil` for a camera without it. The table holds the `state`, the `samples` that every pixel holds, the `total` that the image gathers and, for a view that cannot trace, the `reason` as a sentence. The `state` is `'preparing'` until the image starts, also as soon as the world or the camera changed and before a frame draws the change, `'tracing'` while it gathers and smooths its paths, `'done'` once it is finished and `'unsupported'` for a device or a camera that cannot trace, as the [path tracing guide](../3d/path-tracing.md#how-the-image-gathers) explains.
 
 ```lua
 camera.pathTracing = {samples = 1024}
 
-local progress = camera:pathTracingProgress()
+local progress = camera:pathTracingProgress(world)
 print(progress.state, progress.samples / progress.total)
 ```
 
