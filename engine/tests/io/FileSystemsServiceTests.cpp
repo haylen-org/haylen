@@ -190,7 +190,7 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     // A decoder that reads its file itself meets the same bytes that have not arrived.
     arriving.answered = true;
     try {
-        static_cast<void>(engine.getAssets().load<audio::Sound>("sound", ArrivingFiles::kPhoto, core::Json{{"stream", true}}));
+        static_cast<void>(engine.getAssets().load<std::shared_ptr<audio::SoundData>>("sound", ArrivingFiles::kPhoto, core::Json{{"stream", true}}));
         FAIL() << "A load that returns the asset at once waited for bytes that its decoder reads.";
     } catch (const assets::LoadError& error) {
         EXPECT_NE(std::string(error.what()).find("\"loadAsync\""), std::string::npos) << error.what();

@@ -193,7 +193,7 @@ TEST_F(AssetsTest, InspectsTypesFilesAndTheCache) {
 
     EXPECT_EQ(lua("return tostring(assets.loaded('images/hero.png'))"), "false");
     lua("base = assets.cachedCount() hero = assets.texture('images/hero.png') tree = assets.texture('images/tree.png')");
-    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. assets.pendingCount() .. ' ' .. tostring(assets.loaded('images/hero.png')) .. ' ' .. tostring(assets.loaded('images/hero.png', 'texture', {filter = 'nearest'}))"), "2 0 true false");
+    EXPECT_EQ(lua("return assets.cachedCount() - base .. ' ' .. assets.pendingCount() .. ' ' .. tostring(assets.loaded('images/hero.png')) .. ' ' .. tostring(assets.loaded('images/hero.png', 'texture', {filter = 'linear'}))"), "2 0 true false");
     lua("pending = assets.loadAsync('data/level.json')");
     EXPECT_EQ(lua("return assets.pendingCount()"), "1");
     ASSERT_TRUE(waitFor("assets.pendingCount() == 0"));

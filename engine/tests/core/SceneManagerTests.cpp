@@ -895,7 +895,7 @@ TEST_F(SceneManagerTest, ChangesThatFailLetGoOfTheScenesThatOnlyTheyHeld) {
     EXPECT_STREQ(fixture.engine().getError()->what(), "the enter broke");
     EXPECT_EQ(menu->getState(), Scene::State::Unloaded);
 
-    // The scene that failed before the screen was covered never took the next one in, which unloads as well.
+    // The next scene loads while the replaced one still waits to exit, whose failure leaves the next one without a way in, so it unloads as well.
     auto map = std::make_shared<test::RecordingScene>("map", log);
     fixture.engine().recover();
     fixture.frames(1);
@@ -907,7 +907,7 @@ TEST_F(SceneManagerTest, ChangesThatFailLetGoOfTheScenesThatOnlyTheyHeld) {
     };
     // clang-format on
 
-    scenes.replace(map, {.transition = graphics2d::SceneTransition::fade(0.2F)});
+    scenes.replace(map, {.transition = graphics2d::SceneTransition::fade(0.2F), .unloadBeforeLoad = false});
     fixture.frames(10, 0.05);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "the exit broke");
