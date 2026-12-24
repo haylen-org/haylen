@@ -47,7 +47,6 @@
 #include "3d/graphics/LightRecord3D.hpp"
 #include "3d/graphics/LightmapBakes3D.hpp"
 #include "3d/graphics/LightsBlock3D.hpp"
-#include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
 #include "3d/graphics/MaskDrawer3D.hpp"
@@ -73,7 +72,6 @@
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowImages3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
-#include "3d/graphics/SkyBodies3D.hpp"
 #include "3d/graphics/SkyDrawer3D.hpp"
 #include "3d/graphics/SkyLights3D.hpp"
 #include "3d/graphics/SkyShader3D.hpp"
@@ -96,6 +94,7 @@
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/ViewStillness3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
+#include "3d/graphics/WorldLight3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "3d/graphics/WorldRecords3D.hpp"
 #include "core/NameSuccession.hpp"
@@ -547,7 +546,6 @@ struct Renderer3D::State {
     void loadShaders();
     void loadExposure();
     void forgetReady();
-    void forgetScenes();
     void beginShadows();
     void forgetShadows();
     void endShadows();
@@ -565,7 +563,6 @@ struct Renderer3D::State {
     void beginDepths();
     void uploadDebugLines();
     void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
-    void showApp(bool shown);
     [[nodiscard]] std::size_t addTransition(const Transition& transition);
     void endTransitions();
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
@@ -656,8 +653,6 @@ struct Renderer3D::State {
     void prepareSurfaces(ViewState3D& view);
     static void releaseSteps(ViewState3D& view);
     void choosePaths(ViewState3D& view, const ViewSight3D& sight);
-    void updateScenes();
-    void planVoxels(std::string_view untracedReason);
     void planPaths(ViewState3D& view, const WorldBuffer3D& buffer);
     void drawPaths(const ViewState3D& view, AppliedState3D& applied);
     void checkEffects(const Camera3D& camera) const;
@@ -813,10 +808,6 @@ struct Renderer3D::State {
     void layWeighted(const ViewState3D& view);
     void copyLight(const ViewState3D& view);
     void prepareShadowSampler();
-
-    // Takes the sky and the lights of the world of the lightmap that bakes, as they reach the place of its mesh.
-    void takeBakeSky();
-    void updateLightmapBake();
     void runEffects(ViewState3D& view);
     static void join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept;
     void keepLight(const ViewState3D& view);
@@ -886,6 +877,7 @@ struct Renderer3D::State {
     CasterDrawer3D casterDrawer;
     ViewStillness3D stillness;
     ViewLights3D viewLights;
+    WorldLight3D worldLight;
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
@@ -950,15 +942,6 @@ struct Renderer3D::State {
 
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
-    std::optional<TraceMeshes3D> traceMeshes;
-
-    // The lights of a world as each view that traces it sees them, while its scene takes them, and the worlds of the frame whose grids of light probes follow them.
-    std::vector<std::span<const lighting3d::Light3D>> tracedLights;
-    std::vector<LiveProbes3D::World> probeWorlds;
-    std::uint64_t scenesMade = 0;
-
-    // Whether the app showed its first complete frame.
-    bool appShown = false;
     std::vector<std::uint64_t> cellDigests;
     std::vector<std::uint8_t> cellMoves;
 
@@ -996,14 +979,9 @@ struct Renderer3D::State {
     std::vector<graphics::RenderTarget> depthTargets;
     std::size_t shadowsHeld = 0;
     graphics::RenderTarget impostorTarget;
-
-    // The lights and the sky that the paths of the lightmaps that bake meet, and whether that sky still draws.
-    std::vector<lighting3d::Light3D> bakeLights;
-    std::optional<LightmapBakes3D::Sky> bakeSky;
-    bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1031,7 +1009,7 @@ void Renderer3D::State::forgetImages() {
     shared.buffers.clear();
     forgetReady();
     lightmapBakes.forget();
-    forgetScenes();
+    worldLight.forgetScenes();
     maskDrawer.forgetEdges();
     shadowCache.forgetDrawn();
     forgetShadows();
@@ -1051,10 +1029,6 @@ void Renderer3D::State::forgetImages() {
 
 void Renderer3D::State::forgetReady() {
     readyPrograms.clear();
-}
-
-void Renderer3D::State::forgetScenes() {
-    traceMeshes.reset();
 }
 
 void Renderer3D::State::beginShadows() {
@@ -1157,10 +1131,6 @@ void Renderer3D::State::uploadDebugLines() {
     }
 
     debugLines.upload(shared.device);
-}
-
-void Renderer3D::State::showApp(bool shown) {
-    appShown = shown;
 }
 
 std::size_t Renderer3D::State::addTransition(const Transition& transition) {
@@ -1357,88 +1327,6 @@ void Renderer3D::State::choosePaths(ViewState3D& view, const ViewSight3D& sight)
         view.pathRefusal = "A camera with an oblique plane traces no paths. Take the plane away from the camera that traces them.";
     } else if (!camera.clipPlanes.empty()) {
         view.pathRefusal = "A camera with clip planes traces no paths. Take the planes away from the camera that traces them.";
-    }
-}
-
-// The scenes of the worlds whose views trace paths, see grids of light probes that follow them or read a volume of voxels take what changed there, with the lights as each of those views sees them, and those of the others leave. The grids and the volumes of a world take the lights and the sky as the first view that reads one of them does.
-void Renderer3D::State::updateScenes() {
-    std::string_view untracedReason;
-    probeWorlds.clear();
-    for (std::size_t index = 0; index < shared.buffers.size(); ++index) {
-        WorldBuffer3D& buffer = shared.buffers[index];
-        tracedLights.clear();
-        const ViewState3D* seer = nullptr;
-        for (ViewState3D& view : std::span(shared.views).first(shared.viewCount)) {
-            if (view.traces && view.buffer == index) {
-                view.lightList = tracedLights.size();
-                tracedLights.push_back(ViewState3D::getLights(view));
-            }
-
-            if ((view.seesLiveProbes || ViewState3D::readsVoxels(view)) && view.buffer == index && seer == nullptr) {
-                seer = &view;
-            }
-        }
-
-        const std::size_t probeLights = tracedLights.size();
-        if (seer != nullptr) {
-            tracedLights.push_back(ViewState3D::getLights(*seer));
-        }
-
-        if (!buffer.drawn || tracedLights.empty()) {
-            buffer.scene.reset();
-            continue;
-        }
-
-        if (!traceMeshes) {
-            traceMeshes.emplace(shared.device, shared.jobs);
-        }
-
-        if (!buffer.scene) {
-            buffer.scene = std::make_unique<TraceScene3D>(shared.device, shared.composer, shared.jobs, shared.shaders, *traceMeshes);
-            buffer.sceneNumber = ++scenesMade;
-        }
-
-        const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
-        buffer.scene->update(*world, tracedLights, seer != nullptr ? buffer.tracedChanged : buffer.changed, seer != nullptr, shared.frame);
-        if (seer != nullptr) {
-            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, ViewState3D::getLights(*seer))});
-            if (seer->environment) {
-                const EnvironmentBaker3D::Bake& bake = *seer->environment;
-                probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = ViewState3D::getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};
-            }
-
-            untracedReason = buffer.scene->getState() == TraceScene3D::State::Unsupported ? std::string_view(buffer.scene->getReason()) : untracedReason;
-        }
-    }
-
-    planVoxels(untracedReason);
-    lightProbeGrids.planRays(probeWorlds, radianceVolumes, shared.quality.lightProbes.raysPerFrame, !appShown);
-    shared.stats.lightProbeRays = static_cast<std::size_t>(lightProbeGrids.getRayCount());
-    shared.degradations.add(Degradation3D::Kind::LightProbeGridRays, lightProbeGrids.countUntraced(), untracedReason, core::Log::Level::Info);
-
-    if (traceMeshes) {
-        traceMeshes->collect(shared.frame);
-    }
-}
-
-// A view of a world that the device cannot hold as a scene draws as one without a volume.
-void Renderer3D::State::planVoxels(std::string_view untracedReason) {
-    const std::span<ViewState3D> shown = std::span(shared.views).first(shared.viewCount);
-    for (ViewState3D& view : shown) {
-        view.volume.reset();
-        view.voxels.reset();
-        if (ViewState3D::readsVoxels(view)) {
-            const math::Vec3 center = view.camera.position + view.camera.getForward() * view.needs.voxelCenterDistance;
-            view.volume = radianceVolumes.claim(*view.world, view.world->getOrigin() + math::DVec3::fromVec3(center), view.needs.voxelSize, shared.quality.voxels.resolution);
-        }
-    }
-
-    radianceVolumes.plan(probeWorlds, shared.quality.voxels.blocksPerFrame, !appShown);
-    shared.degradations.add(Degradation3D::Kind::Effect, radianceVolumes.countUntraced(), untracedReason, core::Log::Level::Info);
-    for (ViewState3D& view : shown) {
-        if (view.volume) {
-            view.voxels = radianceVolumes.find(*view.volume, view.world->getOrigin());
-        }
     }
 }
 
@@ -5952,71 +5840,6 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
 }
 
-// The paths meet the environment of the world alone, since a lightmap serves every camera, and its lights take the mean of the clouds, which move on after the bake.
-void Renderer3D::State::takeBakeSky() {
-    bakeSky.reset();
-    bakeSkyWaits = false;
-    const LightmapBakes3D::Subject subject = lightmapBakes.getSubject();
-    if (!subject.world || !shared.shadersRead) {
-        return;
-    }
-
-    const RenderWorld3D& world = *subject.world;
-    bakeLights.assign(world.getLights().begin(), world.getLights().end());
-    const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment();
-    if (!environment) {
-        return;
-    }
-
-    const lighting3d::Environment3D::Options& options = environment->getOptions();
-    SkySight3D sight = SkySight3D::find(world, options, subject.place);
-    if (SkyLights3D::isDimming(options, sight)) {
-        CloudLayers3D& clouds = environments.getClouds();
-        clouds.place(sight, *environment, shared.frame);
-        std::array<math::Vec3, 2> arriving = SkyLights3D::findArriving(options, sight);
-        const std::array<const SkyBodies3D::Body*, 2> bodies{&sight.bodies.sun, &sight.bodies.moon};
-        for (std::size_t index = 0; index < bodies.size(); ++index) {
-            arriving[index] = arriving[index] * clouds.findShadow(*environment, sight, *bodies[index], true).light;
-        }
-
-        static_cast<void>(SkyDrawer3D::dimBodies(sight, arriving, bakeLights));
-    }
-
-    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, shared.frame);
-    if (!bake) {
-        lightmapBakes.fail(core::Failure{.code = "unsupported", .message = std::string(shared.deviceSupport.getReason(Degradation3D::Kind::Environment))});
-        return;
-    }
-
-    const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    const math::Quat turn = holdsAir ? math::Quat::identity() : (world.getEnvironmentRotation() * options.rotation).getNormalized();
-    bakeSky = LightmapBakes3D::Sky{.cube = bake->cube, .turn = ViewState3D::getSkyTurn(turn), .light = options.ambientIntensity * bake->light, .revision = bake->revision};
-    bakeSkyWaits = !bake->complete && !bake->follows;
-}
-
-// The sky that the paths read draws first, whether a view of the frame asked for it or not. A bake keeps every sample that it takes, so the passes of what its paths read compile inside the frame.
-void Renderer3D::State::updateLightmapBake() {
-    if (!lightmapBakes.isBaking() || !shared.shadersRead) {
-        return;
-    }
-
-    if (!traceMeshes) {
-        traceMeshes.emplace(shared.device, shared.jobs);
-    }
-
-    lightmapBakes.update({.number = shared.frame, .lights = bakeLights, .sky = bakeSky, .skyWaits = bakeSkyWaits, .gpuTime = shared.gpuTime, .interval = shared.frameInterval}, *traceMeshes);
-    // clang-format off
-    shared.composer.getRenderGraph().addStep("haylen-lightmap-bake3d", [this](const graphics::RenderGraph&) {
-        shared.pipelineWaits.setPatient(false);
-        lightLayers.render();
-        environments.bake(shared.frame);
-        if (lightmapBakes.isTracing()) {
-            lightmapBakes.trace();
-        }
-    });
-    // clang-format on
-}
-
 // A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
 std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
     ViewState3D& view = viewImages.takeSlot(world, sight);
@@ -7818,7 +7641,7 @@ void Renderer3D::drawCaptures(bool appShown) {
         throw std::logic_error("The captures of 3D views draw only while the frame draws.");
     }
 
-    current.showApp(appShown);
+    current.worldLight.showApp(appShown);
     current.dropEndedCaptures();
     current.dropEndedPreparations();
     current.dropEndedPicks();
@@ -8626,7 +8449,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.skyLights.takeSky(current.shared.views[index]);
     }
 
-    current.takeBakeSky();
+    current.worldLight.takeBakeSky();
     current.viewImages.chooseSceneDepths();
 
     // Every view draws the occluders that its own eye sees before any view culls, since the view leading a group asks them all.
@@ -8811,8 +8634,8 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         current.worldRecords.writeInstances(buffer, *world);
     }
 
-    current.updateScenes();
-    current.updateLightmapBake();
+    current.worldLight.updateScenes();
+    current.worldLight.updateLightmapBake();
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         ViewState3D& view = current.shared.views[index];
         const WorldBuffer3D& buffer = current.shared.buffers[view.buffer];

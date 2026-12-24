@@ -2220,6 +2220,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/NodeDrawings3D.cpp
     src/3d/graphics/Visibility3D.cpp
     src/3d/graphics/VisibilityComponent3D.cpp
+    src/3d/graphics/WorldLight3D.cpp
     src/3d/graphics/WorldPointers3D.cpp
     src/3d/graphics/Wind3D.cpp
     src/3d/graphics/WorldRecords3D.cpp
