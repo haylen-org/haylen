@@ -14,10 +14,12 @@
 
 namespace haylen::animation3d {
 
-MorphTargets3D::MorphTargets3D(std::size_t meshVertices, std::vector<Target> meshTargets) : vertexCount(meshVertices), targets(std::move(meshTargets)) {
+MorphTargets3D::MorphTargets3D(std::size_t meshVertices, std::vector<Target> meshTargets) : MorphTargets3D(meshVertices, std::move(meshTargets), false) {}
+
+MorphTargets3D::MorphTargets3D(std::size_t meshVertices, std::vector<Target> meshTargets, bool sharesNames) : vertexCount(meshVertices), targets(std::move(meshTargets)) {
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Target& target = targets[index];
-        if (!target.name.empty() && !names.emplace(target.name, index).second) {
+        if (!target.name.empty() && !names.emplace(target.name, index).second && !sharesNames) {
             fail(index, "has the name of another target, while each target needs a name of its own");
         }
 
@@ -43,6 +45,10 @@ MorphTargets3D::MorphTargets3D(std::size_t meshVertices, std::vector<Target> mes
 void MorphTargets3D::fail(std::size_t target, const std::string& problem) const {
     const std::string& name = targets[target].name;
     throw std::invalid_argument(name.empty() ? std::format("Morph target {} {}.", target, problem) : std::format("The morph target \"{}\" {}.", name, problem));
+}
+
+MorphTargets3D MorphTargets3D::withSharedNames(std::size_t vertexCount, std::vector<Target> targets) {
+    return {vertexCount, std::move(targets), true};
 }
 
 // Each target keeps the vertices that any of its attributes moves, so a target that moves the corner of a mouth holds that corner alone.
@@ -109,9 +115,9 @@ MorphTargets3D MorphTargets3D::fromGltf(const gltf::Document& document, std::siz
         readTargets.push_back(std::move(target));
     }
 
-    // The vertices of each target grow within the primitive and match its differences, so what the targets refuse is a name of the file that two targets share or a difference that is not finite.
+    // The vertices of each target grow within the primitive and match its differences, so what the targets refuse is a difference that is not finite.
     try {
-        return MorphTargets3D(vertices, std::move(readTargets));
+        return withSharedNames(vertices, std::move(readTargets));
     } catch (const std::invalid_argument& error) {
         throw gltf::ReadError(gltf::ReadError::Problem::MorphTargets, std::format("The morph targets of {} do not make morph targets. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
     }

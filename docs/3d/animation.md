@@ -522,7 +522,7 @@ end
 
 A morph target is a shape of a mesh: the difference that it adds to the positions, normals and tangents of the vertices, such as a smile, a blink or a dent. The weights of a mesh blend its targets over its base shape, each target times its weight, and a track of `weights` animates them. A weight may lie below zero or above one, which reaches past a target, as glTF allows.
 
-`animation3d.morphTargetsFromGltf` reads the targets of a primitive of a glTF mesh. Each target keeps only the vertices it moves, so a face of fifty targets that each move a few hundred of its vertices takes little memory. A target takes its name from the `targetNames` that the `extras` of the mesh list, which the tools that export glTF write, and `targets:find(name)` finds a target by it. `targets:apply(weights, positions, morphedPositions)` blends the targets on the CPU, with normals and tangents that become unit vectors again, for what needs the morphed shape itself, such as its bounds or a check of the morphing of the GPU.
+`animation3d.morphTargetsFromGltf` reads the targets of a primitive of a glTF mesh. Each target keeps only the vertices it moves, so a face of fifty targets that each move a few hundred of its vertices takes little memory. A target takes its name from the `targetNames` that the `extras` of the mesh list, which the tools that export glTF write, and `targets:find(name)` finds a target by it, the first one where several targets of a file share a name. `targets:apply(weights, positions, morphedPositions)` blends the targets on the CPU, with normals and tangents that become unit vectors again, for what needs the morphed shape itself, such as its bounds or a check of the morphing of the GPU.
 
 ```lua
 local animation3d = require('haylen.animation3d')

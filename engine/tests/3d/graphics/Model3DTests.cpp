@@ -493,7 +493,7 @@ TEST_F(Model3DTest, MovesTheWeightsAndTheContourNormalsWithTheVerticesThatTheCoo
     }
 }
 
-// The asset `model3d` makes the meshes and materials of the file once, and every load of the file shares them.
+// The asset `model3d` makes the meshes and materials of the file once, and every load of the file shares them. A file whose morph targets share a name loads as well.
 TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
     const Model3D model = load("textured-materials.glb");
     ASSERT_TRUE(model.isValid());
@@ -503,6 +503,7 @@ TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
     EXPECT_EQ(model.getMeshMaterials(0).size(), 1U);
     EXPECT_TRUE(model.getMeshMaterials(0)[0] == model.getMaterials()[0]);
     EXPECT_TRUE(load("textured-materials.glb") == model);
+    EXPECT_TRUE(load("morph-duplicate-names.glb").isValid());
     EXPECT_THROW(static_cast<void>(Model3D().getMeshes()), std::logic_error);
 }
 

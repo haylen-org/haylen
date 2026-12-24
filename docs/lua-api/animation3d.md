@@ -1124,7 +1124,7 @@ Returns [`MorphTargets3D`](#morphtargets3d) of a mesh of `vertexCount` vertices 
 
 ### animation3d.morphTargetsFromGltf(document, mesh, options)
 
-Returns the [`MorphTargets3D`](#morphtargets3d) of a primitive of a mesh table of a `Document`, each keeping the vertices it moves, named by the `targetNames` of the `extras` of the mesh when they name every target. The optional table `options` takes `primitive`, counted from 1 (default `1`), and other keys raise `Unknown option "<key>".`.
+Returns the [`MorphTargets3D`](#morphtargets3d) of a primitive of a mesh table of a `Document`, each keeping the vertices it moves, named by the `targetNames` of the `extras` of the mesh when they name every target. A file may give several targets one name, which [`targets:find`](#targetsfindname) then finds the first of. The optional table `options` takes `primitive`, counted from 1 (default `1`), and other keys raise `Unknown option "<key>".`.
 
 ### Properties
 
@@ -1134,7 +1134,7 @@ The list of the names of the 52 face blend shapes that face tracking reports, fr
 
 ### targets:find(name)
 
-Returns the place of the target of a name, counted from 1, or nil, such as the target of a face expression by its name.
+Returns the place of the target of a name, counted from 1, or nil, such as the target of a face expression by its name. A name that several targets of a file share finds the first of them, and `names` lists the others at their places.
 
 ### targets:apply(weights, positions, morphedPositions, options)
 
@@ -1186,7 +1186,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `A vertex takes 4 or 8 influences, while <count> were asked for.` | `skinWeightsFromGltf` got other influences. |
 | `Morph target <index> names vertex <vertex> at place <place>, while the vertices of a target grow and lie among the <count> vertices of the mesh.` | The vertices of a target are out of order or past the mesh. |
 | `The morph target "<name>" holds <count> differences of an attribute for its <vertices> vertices.` | The differences of a target do not match its vertices. |
-| `The morph target "<name>" has the name of another target, while each target needs a name of its own.` | Two targets share a name. |
+| `The morph target "<name>" has the name of another target, while each target needs a name of its own.` | Two targets of `animation3d.newMorphTargets` share a name. |
 | `The options "normals" and "morphedNormals" come together, and so do "tangents" and "morphedTangents".` | `targets:apply` got one of a pair. |
 | `The "<type>" component has no property "<name>".` | An animator or a bone attachment component gets a property it lacks. |
 | `The property "<name>" of the "<type>" component takes <what>.` | An animator or a bone attachment component gets a value of another kind, such as a `loop` that names no way to play. |

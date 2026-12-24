@@ -102,7 +102,7 @@ animation3d::MorphTargets3D MeshDeformation3D::readMorphs(const MeshData3D& data
         }
     }
 
-    return {count, std::move(targets)};
+    return animation3d::MorphTargets3D::withSharedNames(count, std::move(targets));
 }
 
 // Each vertex takes its joints as floats, four to a texel, and then its weights, four to a texel, after the header.

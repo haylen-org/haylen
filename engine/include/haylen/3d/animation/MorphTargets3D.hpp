@@ -45,6 +45,9 @@ class MorphTargets3D final {
     // Throws `std::invalid_argument` for a target whose vertices are not in increasing order or past the vertices of the mesh, whose differences do not match its vertices or are not finite, and for two targets of the same name.
     MorphTargets3D(std::size_t vertexCount, std::vector<Target> targets);
 
+    // Makes the targets of a file, whose names several of them may share. `findTarget` finds the first target of a name, and the others by their place alone. Throws as the constructor does for the rest.
+    [[nodiscard]] static MorphTargets3D withSharedNames(std::size_t vertexCount, std::vector<Target> targets);
+
     // Reads the morph targets of a primitive of a glTF mesh, keeping the vertices that each target moves, with the names that the `targetNames` of the `extras` of the mesh give them when it names every target. Throws `std::out_of_range` for a mesh or a primitive the document lacks and `gltf::ReadError` with a sentence that names the file for targets that break the rules.
     [[nodiscard]] static MorphTargets3D fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive);
 
@@ -73,6 +76,7 @@ class MorphTargets3D final {
     // The attributes of a glTF morph target that a target moves, in the order of the differences of `Target`.
     static constexpr std::array<std::string_view, 3> kAttributes{"POSITION", "NORMAL", "TANGENT"};
 
+    MorphTargets3D(std::size_t vertexCount, std::vector<Target> targets, bool sharesNames);
     [[noreturn]] void fail(std::size_t target, const std::string& problem) const;
 
     std::size_t vertexCount = 0;

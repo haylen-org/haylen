@@ -90,12 +90,17 @@ TEST_F(MorphTargets3DTest, RefusesWeightsAndTargetsPastTheirLimits) {
     EXPECT_EQ(refusal(4, {{.name = "smile"}, {.name = "smile"}}), "The morph target \"smile\" has the name of another target, while each target needs a name of its own.");
 }
 
-// Targets of a file that break the rules, such as two targets that the extras of the mesh give one name, are refused as a read error of the file.
-TEST_F(MorphTargets3DTest, RefusesHostileGltfTargetsAsReadErrors) {
+// The names of the targets are extras of a file, so a file may give two of them one name, which finds the first.
+TEST_F(MorphTargets3DTest, FindsTheFirstOfTwoTargetsOfAFileWithOneName) {
     static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-    const gltf::Document named = gltf::Reader::read(*files, "morph-duplicate-names.glb");
-    EXPECT_EQ(problemOf(named), gltf::ReadError::Problem::MorphTargets);
+    const MorphTargets3D targets = MorphTargets3D::fromGltf(gltf::Reader::read(*files, "morph-duplicate-names.glb"), 0, 0);
+    ASSERT_EQ(targets.getTargetCount(), 2U);
+    EXPECT_EQ(targets.getTargets()[1].name, "Smile");
+    EXPECT_EQ(targets.findTarget("Smile"), 0U);
+}
 
+// Targets of a file that break the rules are refused as a read error of the file.
+TEST_F(MorphTargets3DTest, RefusesHostileGltfTargetsAsReadErrors) {
     gltf::Document flat = quad();
     flat.meshes[0].primitives[0].targets[1][0].accessor = flat.meshes[0].primitives[0].findAttribute("TANGENT").value();
     EXPECT_EQ(problemOf(flat), gltf::ReadError::Problem::AccessorFormat);

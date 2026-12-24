@@ -412,7 +412,7 @@ class GltfFixtures:
 
     @staticmethod
     def duplicate_target_names_file(files: dict) -> None:
-        """Adds a quad with two morph targets whose names in the extras of its mesh are the same, which the reader takes and morph targets refuse."""
+        """Adds a quad with two morph targets whose names in the extras of its mesh are the same, as some editors write them."""
         builder = GltfBuilder()
         attributes = {"POSITION": builder.accessor([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], "float", "VEC3")}
         raised = builder.accessor([(0, 0, 0), (0, 0, 0), (0, 0, 0.5), (0, 0, 0)], "float", "VEC3")
