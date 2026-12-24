@@ -29,11 +29,11 @@ class ShaderStages:
     STATE = "haylen-shader-stages.json"
     FOLDER = "haylen-shader-stages"
     MARK = "haylen-untrimmed"
-    # The size in GiB at which the compiler trims the folder in a job, which the tooling reads from the variable. A runner of Linux has more than 80 GB free beside a folder that holds every stage of the engine and its tests, and one of Windows more than 150 GB. GitHub promises 14 GB on a runner of macOS and names no more, so its folder takes less.
-    SIZE = 8 if sys.platform == "darwin" else 13
+    # The largest size in GiB at which the compiler trims the folder in a job, which holds every stage of the engine and its tests. A disk with less than twice as much free as the job starts, such as that of a runner of macOS, gives the folder half of what it has.
+    SIZE = 13
     SIZE_VARIABLE = "HAYLEN_SHADER_STAGES_SIZE"
     # The largest archive in bytes that a save uploads.
-    BOUND = 2_000_000_000
+    BOUND = 4_000_000_000
     # The share of the bound from which a save warns on the page of the run, before an archive passes the bound and every run compiles again what the bucket no longer takes.
     WARNED = 0.8
     # The stages of one shader lie further apart than the window of the level, so the archive finds what they share through the long distances of Zstandard, within the largest window that every reader takes.
@@ -63,9 +63,10 @@ class ShaderStages:
         sys.stdout.reconfigure(line_buffering=True)
         try:
             if len(command) == 4 and command[0] == "restore":
-                stages.restore(f"{command[1]}/{command[2]}", command[3])
+                size = stages.limit()
+                stages.restore(f"{command[1]}/{command[2]}", command[3], size)
                 with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
-                    variables.write(f"{ShaderStages.SIZE_VARIABLE}={ShaderStages.SIZE}\n")
+                    variables.write(f"{ShaderStages.SIZE_VARIABLE}={size}\n")
             elif command == ["save"]:
                 stages.save()
             else:
@@ -73,9 +74,13 @@ class ShaderStages:
         except Bucket.Error as failure:
             sys.exit(f"::error::{failure}")
 
-    def restore(self, kind: str, sources: str) -> None:
+    def limit(self) -> int:
+        """The size in GiB that the folder takes at most in this job."""
+        return min(ShaderStages.SIZE, self.free() // (2 * 1024**3))
+
+    def restore(self, kind: str, sources: str, size: int) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
-        print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {ShaderStages.SIZE} GiB of it.")
+        print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {size} GiB of it.")
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
         exact = [key for key in objects if key.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
         # A job that failed halfway saves fewer stages of the same sources than one that ended.
@@ -122,7 +127,7 @@ class ShaderStages:
         held = self.stages()
         if not self.mark.is_file():
             print(
-                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job, since it passed the limit of {ShaderStages.SIZE} GiB, the "SIZE" of `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
+                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job, since it passed the limit of {os.environ[ShaderStages.SIZE_VARIABLE]} GiB, which the "SIZE" and the free disk give in `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
                 "The folder may lack stages that the build took, so the job uploads nothing."
             )
             return
