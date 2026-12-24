@@ -255,7 +255,7 @@ end
 
 function AugmentedReality:act(ray, pane)
     if not self:isShowingRoom() then
-        self:status('Open the session to place crates in the room.')
+        self:set('answer', {text = 'Open the session to place crates in the room.'})
         return
     end
     self.placing = true
@@ -268,7 +268,7 @@ end
 -- Places a crate on an anchor where the ring stands on a level surface, turned a little from the crate before it, and takes the oldest crate away once the room holds the most.
 function AugmentedReality:placeCrate(hit)
     if not hit or not AugmentedReality.isLevel(hit) then
-        self:status('The ring meets no level surface there. Aim at the floor or the top of the sideboard.')
+        self:set('answer', {text = 'The ring meets no level surface there. Aim at the floor or the top of the sideboard.'})
         return
     end
     if #self.crates == AugmentedReality.mostCrates then

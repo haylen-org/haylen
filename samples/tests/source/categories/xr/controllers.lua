@@ -141,7 +141,9 @@ function Controllers:update(dt)
     Controllers.super.update(self, dt)
     local session = self.session
     local running = session ~= nil and session.state ~= 'ended'
-    if running then
+
+    -- The controllers follow a session that ended too, so their models and rays leave the stage with it.
+    if session then
         self.controllers:update(session, self.headset)
     end
     local seen = running and session.shown

@@ -126,8 +126,11 @@ end
 function Entering:update(dt)
     Entering.super.update(self, dt)
     local session = Entering.findSession()
-    if session then
-        self.controllers:update(session, self.headset)
+    self.followed = session or self.followed
+
+    -- The controllers follow a session that ended too, so their models and rays leave the scene with it.
+    if self.followed then
+        self.controllers:update(self.followed, self.headset)
     end
     self:layPanel(session)
     Stage3D.showLabel(self.panelName, not (session and session.shown))
