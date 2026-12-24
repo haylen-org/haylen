@@ -21,27 +21,26 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// The native parts of the plugins of the app, in load order. The class `HaylenPluginProvider`, which the manifest that the tooling generates declares for an app whose plugins have native parts, starts them when the process starts, `HaylenActivity` forwards its creation, its destruction and its other events to them while the AndroidX lifecycle of the activity forwards its start, resume, pause and stop, and the engine reads their ids, hands them its errors and stops them once the app ended for good. The process lives on after that, so the next activity or hold of the engine starts them again.
+// The native parts of the plugins of the app, in load order. The class `HaylenPluginProvider`, which the manifest that the tooling generates declares for an app whose plugins have native parts, starts them when the process starts, `HaylenActivity` forwards its creation, its destruction and its other events to them while the AndroidX lifecycle of the activity forwards its start, resume, pause and stop, and the engine reads their ids, hands them its errors and stops them once the app ended for good. The process lives on after that, so the next activity, hold of the engine or background task starts them again.
 final class HaylenPlugins {
     private static final String TAG = "haylen";
     // The file of the APK assets that the tooling writes when it prepares an app, with the plugins of `haylen.json` that run a native part on Android in load order, their versions, their parameter values and the class of each native part.
     private static final String PLUGINS_FILE = "haylen-plugins.json";
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
-    // The plugins of the process, which `HaylenProcess` keeps: the plugins that loaded, whether the provider loaded them, whether an activity checked that it did, whether the end of the app stopped them and how many times an activity or a hold started the app, which tells a stop that the app started again before it ran.
+    // The plugins of the process, which `HaylenProcess` keeps: the plugins that loaded, whether the provider loaded them, whether an activity checked that it did, whether the end of the app stopped them and how many times an activity, a hold or a background task started the app, which tells a stop that the app started again before it ran.
     static final class State {
         private List<Loaded> loaded = Collections.emptyList();
         private boolean started;
         private boolean checked;
         private boolean stopped;
-        private final AtomicInteger starts = new AtomicInteger();
-        // What the plugins asked for while they start, which runs once all of them did, or `null` while none starts.
+        private int starts;
+        // What needs the plugins while they start, such as the holds they ask for and the calls of an app that started before them, which runs once all of them did, or `null` while none starts.
         private List<Runnable> waiting;
     }
 
@@ -55,7 +54,10 @@ final class HaylenPlugins {
     static void load(Application application) {
         State state = state();
         synchronized (state) {
-            state.waiting = new ArrayList<>();
+            state.stopped = false;
+            if (state.waiting == null) {
+                state.waiting = new ArrayList<>();
+            }
         }
 
         List<Loaded> all = new ArrayList<>();
@@ -143,14 +145,23 @@ final class HaylenPlugins {
         return ids.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    // Called from any thread when an activity or a hold of the engine starts the app, so a stop that the end of an earlier app asked for and that has not run yet keeps the plugins, and plugins that an earlier app stopped start again on the main thread.
+    // Called from any thread when an activity, a hold of the engine or a background task starts the app, so a stop that the end of an earlier app asked for and that has not run yet keeps the plugins, and plugins that an earlier app stopped start again on the main thread, before the calls of the app reach them.
     static void appStarting(Context context) {
         State state = state();
-        state.starts.incrementAndGet();
+        synchronized (state) {
+            ++state.starts;
+            if (!state.stopped) {
+                return;
+            }
+
+            if (state.waiting == null) {
+                state.waiting = new ArrayList<>();
+            }
+        }
+
         Application application = (Application) context.getApplicationContext();
         Runnable restart = () -> {
             if (state.stopped) {
-                state.stopped = false;
                 load(application);
             }
         };
@@ -165,13 +176,24 @@ final class HaylenPlugins {
     // Called from the frame thread of the engine once the app of the process ended for good, which happens when the last activity finished and no hold of the engine lasts, never for a change of the configuration. Calls the `stop` of every plugin once on the main thread, in the reverse order of their start, and then ends the handlers, screens and covers that it added. The system ends the process without telling it, so a plugin never hears a stop then.
     static void stop() {
         State state = state();
-        int starts = state.starts.get();
+        int starts;
+        synchronized (state) {
+            starts = state.starts;
+        }
+
         mainThread.post(() -> {
-            if (state.starts.get() != starts || !state.started) {
-                return;
+            List<Loaded> stopping;
+            synchronized (state) {
+                if (state.starts != starts || !state.started) {
+                    return;
+                }
+
+                stopping = new ArrayList<>(state.loaded);
+                state.loaded = Collections.emptyList();
+                state.started = false;
+                state.stopped = true;
             }
 
-            List<Loaded> stopping = new ArrayList<>(state.loaded);
             Collections.reverse(stopping);
             for (Loaded entry : stopping) {
                 try {
@@ -183,10 +205,6 @@ final class HaylenPlugins {
                 entry.context.disconnectAll();
                 entry.context.endCovers();
             }
-
-            state.loaded = Collections.emptyList();
-            state.started = false;
-            state.stopped = true;
         });
     }
 

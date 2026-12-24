@@ -168,17 +168,21 @@ final class HaylenBridge {
         }
     }
 
-    // Called from the native frame thread for every call that no C++ handler answers, with the byte buffers of its parameters and the handles of its views, to which it takes references of its own before it returns. The parameters are parsed on the thread of the handler, so the frame thread only hands the call over.
+    // Called from the native frame thread for every call that no C++ handler answers, with the byte buffers of its parameters and the handles of its views, to which it takes references of its own before it returns. The parameters are parsed on the thread of the handler, so the frame thread only hands the call over. A call of an app that started before its plugins, such as for a background task after they stopped, waits until they started.
     static void dispatch(long call, byte[] methodBytes, byte[] paramsBytes, byte[][] buffers, long[] views) {
         String method = new String(methodBytes, StandardCharsets.UTF_8);
         PendingReply reply = new PendingReply(call, HaylenPayload.share(views));
+        state().pending.put(call, reply);
+        HaylenPlugins.runOnceStarted(() -> run(method, paramsBytes, buffers, reply));
+    }
+
+    private static void run(String method, byte[] paramsBytes, byte[][] buffers, PendingReply reply) {
         Registration registration = state().handlers.get(method);
         if (registration == null) {
             reply.failure("No native handler is registered for \"" + method + "\".", "noHandler", null);
             return;
         }
 
-        state().pending.put(call, reply);
         Runnable run = () -> handle(method, registration, paramsBytes, buffers, reply);
         if (registration.threading == HaylenHandlerOptions.Threading.BACKGROUND) {
             state().background.execute(run);

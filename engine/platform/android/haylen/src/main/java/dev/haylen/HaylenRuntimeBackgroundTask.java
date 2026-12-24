@@ -32,6 +32,7 @@ final class HaylenRuntimeBackgroundTask implements HaylenBackgroundTask {
         }
 
         HaylenEngine.load(context);
+        HaylenPlugins.appStarting(context);
         HaylenRuntimeBackgroundTask task = new HaylenRuntimeBackgroundTask(finish);
         // The engine names the task only once it is in the list, so its finish always finds it.
         synchronized (running) {
