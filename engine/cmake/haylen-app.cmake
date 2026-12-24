@@ -89,7 +89,7 @@ function(haylen_setup_web_page target shell)
   set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" ${files})
 endfunction()
 
-# Places the content of an app next to its binary, where the runtime opens it as the folder "app": a link to the staged package of a Debug build, so the files that the tooling stages again show up without a build of the app, and a copy of a protected release. Every build looks whether the release changed, since a new one mostly leaves the bootstrap as it is and the app without a link.
+# Places the content of an app next to its binary, where the runtime opens it as the folder `app`: a link to the staged package of a Debug build, so the files that the tooling stages again show up without a build of the app, and a copy of a protected release. Every build looks whether the release changed, since a new one mostly leaves the bootstrap as it is and the app without a link.
 function(haylen_place_content target content destination release)
   if(release)
     add_custom_target(${target}-release
@@ -191,7 +191,7 @@ endfunction()
 # - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build.
 # - `BOOTSTRAP` is the bootstrap source that the content tool writes for a protected release, which the binary compiles in and which makes the build a release build without symbols.
 # - `WEB_SHELL` is the page of a web app, by default the shell of the engine.
-# On desktops the app is an executable with its content in the folder "app" next to it, on Android the shared library that the activity loads while Gradle takes the content into the assets, and on the web a page that preloads its package or, for a release, streams it from the folder "app" next to it. A port builds the app with the function that `APP_FUNCTION` of its `haylen_port` names.
+# On desktops the app is an executable with its content in the folder `app` next to it, on Android the shared library that the activity loads while Gradle takes the content into the assets, and on the web a page that preloads its package or, for a release, streams it from the folder `app` next to it. A port builds the app with the function that `APP_FUNCTION` of its `haylen_port` names.
 function(haylen_add_app target)
   cmake_parse_arguments(PARSE_ARGV 1 arg "LUA;CPP;WITH_LUA;CONSOLE;SERVER" "CONTENT;BOOTSTRAP;WEB_SHELL" "SOURCES")
   if(arg_UNPARSED_ARGUMENTS)
@@ -292,7 +292,7 @@ function(haylen_add_app target)
     haylen_setup_web_page(${target} "${arg_WEB_SHELL}")
   endif()
   if(EMSCRIPTEN AND release)
-    # The page of a release downloads its manifests and its app domain before the app starts and streams the rest from the folder "app" next to it.
+    # The page of a release downloads its manifests and its app domain before the app starts and streams the rest from the folder `app` next to it.
     haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ON)
   elseif(EMSCRIPTEN)
     # The link preloads the package into the page, so a change to a file of the package links the page again.

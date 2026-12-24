@@ -63,7 +63,7 @@ if(HAYLEN_LINK_TIME_OPTIMIZATION)
   set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()
 
-# Every function and object lands in a section of its own, so linking with "--gc-sections" drops what a release never calls. Apple linkers strip dead code by atom without them.
+# Every function and object lands in a section of its own, so linking with `--gc-sections` drops what a release never calls. Apple linkers strip dead code by atom without them.
 if(NOT MSVC AND NOT APPLE)
   add_compile_options(-ffunction-sections -fdata-sections)
 endif()

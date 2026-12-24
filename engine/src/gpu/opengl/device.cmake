@@ -1,4 +1,4 @@
-# The OpenGL device, which draws through OpenGL 4.3 core, OpenGL ES 3.0 or WebGL2, the APIs "openGl", "openGlEs" and "webGl2" of the build. It loads the entry points it calls through the context of the platform, so it links no OpenGL library.
+# The OpenGL device, which draws through OpenGL 4.3 core, OpenGL ES 3.0 or WebGL2, the APIs `openGl`, `openGlEs` and `webGl2` of the build. It loads the entry points it calls through the context of the platform, so it links no OpenGL library.
 include_guard(GLOBAL)
 
 target_sources(haylen-gpu PRIVATE

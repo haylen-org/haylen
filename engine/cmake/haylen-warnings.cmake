@@ -16,7 +16,7 @@ endif()
 if(HAYLEN_SANITIZERS STREQUAL "THREAD")
   add_compile_options(-O1 -fsanitize=thread -fno-omit-frame-pointer)
   add_link_options(-fsanitize=thread)
-  # The static runtime of ThreadSanitizer that Clang links on Linux defines the global allocation functions, which the test programs and the benchmarks replace to count allocations, so Clang links the shared runtime there, which the definitions of a program take the place of, as the runtime of GCC and of Apple platforms is. The runtimes of Clang lie in the folder of its builtins library, in the layout of every distribution, while "-frtlib-add-rpath" names only the folder of each target that the newer layout has, so each program names that folder in its path itself.
+  # The static runtime of ThreadSanitizer that Clang links on Linux defines the global allocation functions, which the test programs and the benchmarks replace to count allocations, so Clang links the shared runtime there, which the definitions of a program take the place of, as the runtime of GCC and of Apple platforms is. The runtimes of Clang lie in the folder of its builtins library, in the layout of every distribution, while `-frtlib-add-rpath` names only the folder of each target that the newer layout has, so each program names that folder in its path itself.
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --rtlib=compiler-rt -print-libgcc-file-name OUTPUT_VARIABLE haylen_clang_builtins OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
     cmake_path(GET haylen_clang_builtins PARENT_PATH haylen_clang_runtimes)
@@ -51,7 +51,7 @@ function(haylen_enable_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:preprocessor /utf-8)
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # Clang finds a parameter of a constructor that hides a member, as "-Wshadow" of GCC does, only with a warning of its own. A member that a designated initializer leaves out and that has no default initializer is in "-Wextra" of GCC and of the newest Clang, while the Clang of Xcode raises it only by its name.
+    # Clang finds a parameter of a constructor that hides a member, as `-Wshadow` of GCC does, only with a warning of its own. A member that a designated initializer leaves out and that has no default initializer is in `-Wextra` of GCC and of the newest Clang, while the Clang of Xcode raises it only by its name.
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wshadow-field-in-constructor -Wmissing-designated-field-initializers)
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow)
@@ -61,7 +61,7 @@ function(haylen_enable_warnings target)
     target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
   endif()
 
-  # Every source of the engine on Windows includes the header of the system without its rarely used parts and without its macros "min" and "max", so no source defines them itself.
+  # Every source of the engine on Windows includes the header of the system without its rarely used parts and without its macros `min` and `max`, so no source defines them itself.
   if(WIN32)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
   endif()
