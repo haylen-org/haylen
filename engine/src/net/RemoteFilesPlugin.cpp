@@ -43,6 +43,9 @@ void RemoteFilesPlugin::update(core::Engine&, const core::Plugin::StageContext&)
 
 void RemoteFilesPlugin::stop(core::Engine&) {
     files->close("The app stopped, so its files of the network closed.");
+
+    // The work that waits for the bytes of a file holds that file, so the last update lets both go.
+    files->update();
     const io::FileSystemsClient fileSystems(fileSystemsObject);
     fileSystems.remove(httpsFiles);
     fileSystems.remove(httpFiles);
