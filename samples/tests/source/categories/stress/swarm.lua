@@ -87,7 +87,7 @@ function Swarm:resize(count)
     self.buffer = collections.newFloatBuffer(count * Swarm.stride)
     self.batch:resize(count, self.template)
     if count > 0 then
-        self:handOver('batch')
+        self:handOver(self.handOverMode)
     end
 end
 
