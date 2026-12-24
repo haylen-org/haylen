@@ -26,7 +26,7 @@ void TerrainComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::layers>("layers", {.flags = saved});
     type.field<&Settings::castsShadows>("castsShadows", {.flags = saved});
     type.field<&Settings::visible>("visible", {.flags = saved});
-    type.nested<&Settings::surface, &TerrainSurface3D::Options::blendDepth>("blendDepth", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::surface, &TerrainSurface3D::Options::blendDepth>("blendDepth", {.flags = saved});
     type.nested<&Settings::surface, &TerrainSurface3D::Options::slopeStart>("slopeStart", {.flags = saved, .unit = "radians"});
     type.nested<&Settings::surface, &TerrainSurface3D::Options::slopeFinish>("slopeFinish", {.flags = saved, .unit = "radians"});
     type.nested<&Settings::surface, &TerrainSurface3D::Options::farStart>("farStart", {.flags = saved, .unit = "meters"});

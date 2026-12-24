@@ -519,7 +519,7 @@ Returns a new surface. The table `options` is optional and takes these keys:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `layers` | list | one layer | The look of each paint layer in order, tables `{tile, roughness, metallic, normalStrength}`: the size of its tile in meters, `4` by default, its roughness, `1` by default, its metallic share, `0` by default, and the strength of its normals, `1` by default, from 1 to 8 layers. |
-| `blendDepth` | number | `0.1` | The meters of height over which layers blend where they meet. |
+| `blendDepth` | number | `0.1` | How wide layers blend where they meet. Each layer counts as its weight plus its height, the alpha of its texture from 0 to 1, times this value, and the layers within this value of the highest one show together. `0` gives a hard edge without heights. |
 | `slopeStart`, `slopeFinish` | number | `0.6`, `0.9` | The slopes in radians where the textures along the axes of the world start and finish taking over. |
 | `farStart`, `farFinish` | number | `30`, `120` | The meters along the camera where the far tiles start and finish taking over. |
 | `farScale` | number | `4` | How many times larger the far tiles are, 1 or more. |
