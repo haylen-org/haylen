@@ -32,7 +32,6 @@ class WebSocketTransport {
         std::string text{};
         bool binary = false;
         int code = 0;
-        // The code of a failure.
         Failure::Code failure = Failure::Code::Failed;
     };
 

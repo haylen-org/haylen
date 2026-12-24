@@ -102,7 +102,7 @@ class UdpProtocol final {
         std::uint64_t counter = 0;
     };
 
-    // The bytes that open every hello, "HYUP", and the version of the protocol, which a server of another version refuses.
+    // The bytes that open every hello, `HYUP`, and the version of the protocol, which a server of another version refuses.
     static constexpr std::uint32_t kMagic = 0x50555948;
     static constexpr std::uint8_t kVersion = 1;
 

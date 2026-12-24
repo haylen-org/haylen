@@ -27,7 +27,7 @@ class UdpSocket final {
         Closed,
     };
 
-    // The socket binds the address of `host`, such as "0.0.0.0" for every network of the machine or "127.0.0.1" for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    // The socket binds the address of `host`, such as `0.0.0.0` for every network of the machine or `127.0.0.1` for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;

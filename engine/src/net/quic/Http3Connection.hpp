@@ -48,7 +48,7 @@ class Http3Connection final : public QuicConnection::Listener {
         virtual void sessionFailed(std::string_view reason) = 0;
     };
 
-    // The authority, the path and the headers of the request that opens the session of a client, such as "play.example.com:4433" and "/match?room=7".
+    // The authority, the path and the headers of the request that opens the session of a client, such as `play.example.com:4433` and `/match?room=7`.
     struct Request {
         std::string authority;
         std::string path;

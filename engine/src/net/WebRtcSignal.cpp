@@ -122,7 +122,7 @@ std::array<std::string_view, WebRtcSignal::kWords> WebRtcSignal::split(std::stri
     return words;
 }
 
-// The name is a random UUID, such as "1f4712db-ea17-4bcf-a596-105139dfd8bf.local".
+// The name is a random UUID, such as `1f4712db-ea17-4bcf-a596-105139dfd8bf.local`.
 bool WebRtcSignal::isBrowserName(std::string_view address) noexcept {
     if (address.size() != kBrowserNameSize + kBrowserSuffix.size() || !address.ends_with(kBrowserSuffix)) {
         return false;

@@ -53,7 +53,6 @@ class StateLayout final {
         return all;
     }
 
-    // The fields that the owner of an object writes.
     [[nodiscard]] Fields getOwnerWritten() const noexcept {
         return ownerWritten;
     }

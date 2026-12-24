@@ -149,7 +149,6 @@ class SessionsService::Signalled final : public Held {
     std::uint32_t player;
 };
 
-// A client over WebTransport.
 class SessionsService::WebTransportClient final : public Held {
   public:
     WebTransportClient(SessionsService& owner, std::shared_ptr<WebTransportSession> value, std::uint32_t local) noexcept : Held(owner), session(std::move(value)), player(local) {}
@@ -168,7 +167,6 @@ class SessionsService::WebTransportClient final : public Held {
     std::uint32_t player;
 };
 
-// A server over WebTransport.
 class SessionsService::WebTransportHost final : public Held {
   public:
     WebTransportHost(SessionsService& owner, std::shared_ptr<WebTransportServer> value) noexcept : Held(owner), server(std::move(value)) {}

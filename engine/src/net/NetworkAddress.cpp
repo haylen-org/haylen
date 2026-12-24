@@ -108,7 +108,7 @@ std::optional<NetworkAddress> NetworkAddress::parseV4(std::string_view text) noe
     return address;
 }
 
-// The zone of a link-local address, such as "%en0", names an interface of this machine and no part of the address.
+// The zone of a link-local address, such as `%en0`, names an interface of this machine and no part of the address.
 std::optional<NetworkAddress> NetworkAddress::parseV6(std::string_view text) noexcept {
     text = text.substr(0, text.find('%'));
     NetworkAddress address{.family = Family::V6};

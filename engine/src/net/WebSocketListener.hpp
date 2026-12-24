@@ -44,7 +44,7 @@ class WebSocketListener final {
 
     static void accept(const std::weak_ptr<WebSocketServer>& owner, std::string_view address, const std::shared_ptr<varn::http::WebSocketConnection>& connection);
 
-    // The host of the address with its port that the HTTP server names, such as "192.168.0.2:4000" or "[::1]:4000".
+    // The host of the address with its port that the HTTP server names, such as `192.168.0.2:4000` or `[::1]:4000`.
     [[nodiscard]] static std::string_view getHost(std::string_view address) noexcept;
 
     static void deliver(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player, const std::string& message, bool binary);

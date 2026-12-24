@@ -23,7 +23,7 @@ class WebRtcSignal final {
     // Rewrites one candidate, or answers nothing for one that leaves the signal.
     using Rule = std::optional<std::string> (*)(std::string_view candidate);
 
-    // The words of a candidate by their place: its address, "typ" with its type and, for an address that a server saw, "raddr" with the address of the device behind it and "rport" with the port of that one.
+    // The words of a candidate by their place: its address, `typ` with its type and, for an address that a server saw, `raddr` with the address of the device behind it and `rport` with the port of that one.
     static constexpr std::size_t kAddress = 4;
     static constexpr std::size_t kTypeMark = 6;
     static constexpr std::size_t kType = 7;

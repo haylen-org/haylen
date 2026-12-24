@@ -95,7 +95,7 @@ void QuicWebTransports::Connection::start(const platform::WebTransportsClient::R
     resolve();
 }
 
-// Reads an address such as "https://play.example.com:4433/match?room=7", whose host is a name, an IPv4 address or an IPv6 address in brackets and whose port is 443 when it names none. The fragment of the address stays on this side, as a browser keeps it.
+// Reads an address such as `https://play.example.com:4433/match?room=7`, whose host is a name, an IPv4 address or an IPv6 address in brackets and whose port is 443 when it names none. The fragment of the address stays on this side, as a browser keeps it.
 QuicWebTransports::Connection::Target QuicWebTransports::Connection::readUrl(std::string_view url) {
     constexpr std::string_view scheme = "https://";
     if (!url.starts_with(scheme)) {

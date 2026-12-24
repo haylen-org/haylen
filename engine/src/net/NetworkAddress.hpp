@@ -18,7 +18,7 @@ struct NetworkAddress final {
     Family family = Family::V4;
     std::array<std::uint8_t, 16> bytes{};
 
-    // Reads an address such as "192.168.0.2" or "::1", and answers none for a name or a text that is no address.
+    // Reads an address such as `192.168.0.2` or `::1`, and answers none for a name or a text that is no address.
     [[nodiscard]] static std::optional<NetworkAddress> parse(std::string_view text) noexcept;
 
     // Writes the address as text, an IPv6 address as its eight groups, which a UDP socket sends to.
@@ -30,10 +30,10 @@ struct NetworkAddress final {
     // Whether the address names one host, which the unspecified address, the address of a group, the broadcast address and an IPv4 address that IPv6 maps do not.
     [[nodiscard]] bool isHost() const noexcept;
 
-    // Whether the machine gave itself the address, which reaches only the machines on the same link, such as "169.254.10.1" or "fe80::1".
+    // Whether the machine gave itself the address, which reaches only the machines on the same link, such as `169.254.10.1` or `fe80::1`.
     [[nodiscard]] bool isLink() const noexcept;
 
-    // Whether only this machine or its own network reaches the address, such as "192.168.0.2", the addresses that a provider shares between its customers, "fd00::1" or "::1".
+    // Whether only this machine or its own network reaches the address, such as `192.168.0.2`, the addresses that a provider shares between its customers, `fd00::1` or `::1`.
     [[nodiscard]] bool isPrivate() const noexcept;
 
     [[nodiscard]] friend bool operator==(const NetworkAddress&, const NetworkAddress&) = default;
