@@ -34,6 +34,11 @@ void Terrain3D::check(const Options& candidate) {
     }
 }
 
+void Terrain3D::describe(core::TypeBuilder<Terrain3D>& type) {
+    type.name("Terrain3D");
+    type.property<&Terrain3D::getSpacing>("spacing").property<&Terrain3D::getRevision>("revision").property<&Terrain3D::getHoleCount>("holeCount");
+}
+
 Terrain3D::Terrain3D(const Options& value) : options(value) {
     check(options);
     const int cells = options.resolution - 1;
@@ -76,12 +81,7 @@ void Terrain3D::setHeights(std::span<const float> meters) {
         throw std::invalid_argument(std::format("A terrain of resolution {} takes {} heights, but it was given {}.", options.resolution, heights.size(), meters.size()));
     }
 
-    for (const float height : meters) {
-        if (!std::isfinite(height) || std::fabs(height) > kMaxHeight) {
-            throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
-        }
-    }
-
+    std::ranges::for_each(meters, &Terrain3D::checkHeight);
     std::ranges::copy(meters, heights.begin());
     changed(0, 0, options.resolution - 1, options.resolution - 1);
 }
@@ -147,23 +147,26 @@ void Terrain3D::setWeights(std::span<const std::uint8_t> values) {
     const auto layers = static_cast<std::size_t>(options.layers);
     for (std::size_t first = 0; first < values.size(); first += layers) {
         const std::span<const std::uint8_t> given = values.subspan(first, layers);
-        const std::span<std::uint8_t> kept = std::span(weights).subspan(first, layers);
-        const int sum = std::accumulate(given.begin(), given.end(), 0);
-        if (sum == 0) {
-            std::ranges::fill(kept, std::uint8_t{0});
-            kept.front() = kFullWeight;
-            continue;
-        }
-
-        // The strongest layer takes what the rounding of the shares leaves, so the weights always add up to the whole.
-        std::ranges::transform(given, kept.begin(), [sum](std::uint8_t value) { return static_cast<std::uint8_t>(static_cast<int>(value) * kFullWeight / sum); });
-        const int shared = std::accumulate(kept.begin(), kept.end(), 0);
-        std::uint8_t& strongest = *std::ranges::max_element(kept);
-        strongest = static_cast<std::uint8_t>(static_cast<int>(strongest) + kFullWeight - shared);
+        shareWeights(given, std::span(weights).subspan(first, layers));
     }
 
     ++revision;
     markPainted(0, 0, options.resolution - 1, options.resolution - 1);
+}
+
+void Terrain3D::shareWeights(std::span<const std::uint8_t> given, std::span<std::uint8_t> kept) noexcept {
+    const int sum = std::accumulate(given.begin(), given.end(), 0);
+    if (sum == 0) {
+        std::ranges::fill(kept, std::uint8_t{0});
+        kept.front() = kFullWeight;
+        return;
+    }
+
+    // The strongest layer takes what the rounding of the shares leaves, so the weights always add up to the whole.
+    std::ranges::transform(given, kept.begin(), [sum](std::uint8_t value) { return static_cast<std::uint8_t>(static_cast<int>(value) * kFullWeight / sum); });
+    const int shared = std::accumulate(kept.begin(), kept.end(), 0);
+    std::uint8_t& strongest = *std::ranges::max_element(kept);
+    strongest = static_cast<std::uint8_t>(static_cast<int>(strongest) + kFullWeight - shared);
 }
 
 void Terrain3D::setDensityValues(std::span<const std::uint8_t> values) {
@@ -446,58 +449,66 @@ float Terrain3D::getFalloff(const Brush& brush, float distance) const noexcept {
     return t * t * (3.0F - 2.0F * t);
 }
 
-Terrain3D::Edit Terrain3D::capture(int column, int row, int columns, int rows) const {
-    Edit edit{.column = column, .row = row, .columns = columns, .rows = rows};
+void Terrain3D::writeRegion(const Edit& region, Edit* before) {
+    const Block block{.column = region.column, .row = region.row, .columns = region.columns, .rows = region.rows};
+    checkRegion(block);
     const auto layers = static_cast<std::size_t>(options.layers);
     const auto maps = static_cast<std::size_t>(options.densityMaps);
-    const auto count = static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);
-    edit.heights.reserve(count);
-    edit.holes.reserve(count);
-    edit.weights.reserve(count * layers);
-    edit.density.reserve(count * maps);
-    for (int r = row; r < row + rows; ++r) {
-        for (int c = column; c < column + columns; ++c) {
-            const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
-            edit.heights.push_back(heights[sample]);
-            edit.holes.push_back(holes[sample]);
-            const auto weightsAt = weights.begin() + static_cast<std::ptrdiff_t>(sample * layers);
-            edit.weights.insert(edit.weights.end(), weightsAt, weightsAt + static_cast<std::ptrdiff_t>(layers));
-            const auto densityAt = density.begin() + static_cast<std::ptrdiff_t>(sample * maps);
-            edit.density.insert(edit.density.end(), densityAt, densityAt + static_cast<std::ptrdiff_t>(maps));
+    const auto columns = static_cast<std::size_t>(region.columns);
+    const std::size_t count = columns * static_cast<std::size_t>(region.rows);
+    // clang-format off
+    const auto checkCount = [](std::size_t given, std::size_t expected, std::string_view what) {
+        if (given != 0 && given != expected) {
+            throw std::invalid_argument(std::format("The {} of this region of the terrain take {} values, but it was given {}.", what, expected, given));
         }
+    };
+    // clang-format on
+    checkCount(region.heights.size(), count, "heights");
+    checkCount(region.holes.size(), count, "holes");
+    checkCount(region.weights.size(), count * layers, "weights");
+    checkCount(region.density.size(), count * maps, "density values");
+    std::ranges::for_each(region.heights, &Terrain3D::checkHeight);
+    if (before != nullptr) {
+        readRegion(block, *before);
     }
 
-    return edit;
-}
-
-void Terrain3D::restore(const Edit& edit) {
-    const auto layers = static_cast<std::size_t>(options.layers);
-    const auto maps = static_cast<std::size_t>(options.densityMaps);
-    std::size_t item = 0;
     bool reshapes = false;
     bool repaints = false;
-    for (int r = edit.row; r < edit.row + edit.rows; ++r) {
-        for (int c = edit.column; c < edit.column + edit.columns; ++c) {
-            const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
-            reshapes = reshapes || heights[sample] != edit.heights[item] || holes[sample] != edit.holes[item];
-            heights[sample] = edit.heights[item];
-            holes[sample] = edit.holes[item];
-            const std::span<const std::uint8_t> given = std::span(edit.weights).subspan(item * layers, layers);
+    for (std::size_t item = 0; item < count; ++item) {
+        const std::size_t sample = (static_cast<std::size_t>(region.row) + item / columns) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(region.column) + item % columns;
+        if (!region.heights.empty()) {
+            reshapes = reshapes || heights[sample] != region.heights[item];
+            heights[sample] = region.heights[item];
+        }
+
+        if (!region.holes.empty()) {
+            const std::uint8_t hole = region.holes[item] != 0 ? 1 : 0;
+            reshapes = reshapes || holes[sample] != hole;
+            holes[sample] = hole;
+        }
+
+        if (!region.weights.empty()) {
+            const std::span<const std::uint8_t> given = std::span(region.weights).subspan(item * layers, layers);
             const std::span<std::uint8_t> kept = std::span(weights).subspan(sample * layers, layers);
             repaints = repaints || !std::ranges::equal(given, kept);
-            std::ranges::copy(given, kept.begin());
-            std::copy_n(edit.density.begin() + static_cast<std::ptrdiff_t>(item * maps), maps, density.begin() + static_cast<std::ptrdiff_t>(sample * maps));
-            ++item;
+            shareWeights(given, kept);
+        }
+
+        if (!region.density.empty()) {
+            std::ranges::copy(std::span(region.density).subspan(item * maps, maps), density.begin() + static_cast<std::ptrdiff_t>(sample * maps));
         }
     }
 
+    const int lastColumn = region.column + region.columns - 1;
+    const int lastRow = region.row + region.rows - 1;
     if (reshapes) {
-        changed(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
+        changed(region.column, region.row, lastColumn, lastRow);
     } else {
         ++revision;
     }
+
     if (repaints) {
-        markPainted(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
+        markPainted(region.column, region.row, lastColumn, lastRow);
     }
 }
 
@@ -536,7 +547,7 @@ int Terrain3D::roundShare(float value, math::Random& random) noexcept {
     return static_cast<int>(std::floor(static_cast<double>(value) + static_cast<double>(random.nextU64() >> 32U) * step));
 }
 
-Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
+Terrain3D::Block Terrain3D::findBrushed(const Brush& brush) const {
     checkBrush(brush);
     const int last = options.resolution - 1;
     const float left = (brush.center.x - brush.radius - options.position.x) / spacing;
@@ -544,7 +555,7 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
     const float front = (brush.center.y - brush.radius - options.position.z) / spacing;
     const float back = (brush.center.y + brush.radius - options.position.z) / spacing;
     if (right < 0.0F || front > static_cast<float>(last) || back < 0.0F || left > static_cast<float>(last)) {
-        return Edit{};
+        return Block{};
     }
 
     // A brush may reach past every whole number, so its edges stop at the terrain before they become samples.
@@ -554,14 +565,34 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
     const auto firstRow = static_cast<int>(std::clamp(std::ceil(front), 0.0F, end));
     const auto lastRow = static_cast<int>(std::clamp(std::floor(back), 0.0F, end));
     if (firstColumn > lastColumn || firstRow > lastRow) {
-        return Edit{};
+        return Block{};
     }
 
-    Edit edit = capture(firstColumn, firstRow, lastColumn - firstColumn + 1, lastRow - firstRow + 1);
+    return {.column = firstColumn, .row = firstRow, .columns = lastColumn - firstColumn + 1, .rows = lastRow - firstRow + 1};
+}
+
+void Terrain3D::applyBrush(const Brush& brush, Edit* before) {
+    const Block brushed = findBrushed(brush);
+    if (brushed.columns == 0) {
+        if (before != nullptr) {
+            *before = Edit{};
+        }
+
+        return;
+    }
+
+    // Only a smoothing brush reads the samples around the ones that it changes, so any other brush copies nothing for itself.
+    Edit& held = before != nullptr ? *before : smoothed;
+    if (before != nullptr || brush.kind == BrushKind::Smooth) {
+        readRegion(brushed, held);
+    }
+
+    const int lastColumn = brushed.column + brushed.columns - 1;
+    const int lastRow = brushed.row + brushed.rows - 1;
     const float flatHeight = brush.target - options.position.y;
     math::Random random(revision);
-    for (int row = firstRow; row <= lastRow; ++row) {
-        for (int column = firstColumn; column <= lastColumn; ++column) {
+    for (int row = brushed.row; row <= lastRow; ++row) {
+        for (int column = brushed.column; column <= lastColumn; ++column) {
             const math::Vec2 point{options.position.x + static_cast<float>(column) * spacing, options.position.z + static_cast<float>(row) * spacing};
             const float share = getFalloff(brush, std::sqrt((point - brush.center).getLengthSquared()));
             if (share <= 0.0F) {
@@ -578,7 +609,7 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
                 height = std::max(height - brush.strength * share, -kMaxHeight);
                 break;
             case BrushKind::Smooth:
-                height += (getNeighborhood(edit, column, row) - height) * brush.strength * share;
+                height += (getNeighborhood(held, column, row) - height) * brush.strength * share;
                 break;
             case BrushKind::Flatten:
                 height += (std::clamp(flatHeight, -kMaxHeight, kMaxHeight) - height) * brush.strength * share;
@@ -605,13 +636,11 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
     if (brush.kind == BrushKind::Paint || brush.kind == BrushKind::Density) {
         ++revision;
     } else {
-        changed(firstColumn, firstRow, lastColumn, lastRow);
+        changed(brushed.column, brushed.row, lastColumn, lastRow);
     }
     if (brush.kind == BrushKind::Paint) {
-        markPainted(firstColumn, firstRow, lastColumn, lastRow);
+        markPainted(brushed.column, brushed.row, lastColumn, lastRow);
     }
-
-    return edit;
 }
 
 // The mean of the heights around a sample as they were before the brush, read from the edit inside its region and from the terrain around it.
@@ -637,20 +666,14 @@ Terrain3D::Edit Terrain3D::undo(const Edit& edit) {
         return Edit{};
     }
 
-    const auto count = static_cast<std::size_t>(edit.columns) * static_cast<std::size_t>(edit.rows);
-    const bool fits = edit.column >= 0 && edit.row >= 0 && edit.columns > 0 && edit.rows > 0 && edit.column + edit.columns <= options.resolution && edit.row + edit.rows <= options.resolution;
+    const auto count = static_cast<std::size_t>(std::max(edit.columns, 0)) * static_cast<std::size_t>(std::max(edit.rows, 0));
+    const bool fits = edit.column >= 0 && edit.row >= 0 && edit.columns > 0 && edit.rows > 0 && edit.columns <= options.resolution - edit.column && edit.rows <= options.resolution - edit.row;
     if (!fits || edit.heights.size() != count || edit.holes.size() != count || edit.weights.size() != count * static_cast<std::size_t>(options.layers) || edit.density.size() != count * static_cast<std::size_t>(options.densityMaps)) {
         throw std::invalid_argument("The edit does not fit the samples, paint layers and density maps of this terrain. Undo an edit only on the terrain that made it.");
     }
 
-    for (const float height : edit.heights) {
-        if (!std::isfinite(height) || std::fabs(height) > kMaxHeight) {
-            throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
-        }
-    }
-
-    Edit redo = capture(edit.column, edit.row, edit.columns, edit.rows);
-    restore(edit);
+    Edit redo;
+    writeRegion(edit, &redo);
     return redo;
 }
 

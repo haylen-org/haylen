@@ -126,7 +126,8 @@ TEST_F(Terrain3DTest, MeetsRaysThatAimAtItsSamples) {
 TEST_F(Terrain3DTest, UndoesAndRedoesEveryBrush) {
     Terrain3D terrain = makeTerrain(3, 1);
     const std::vector<float> start(terrain.getHeights().begin(), terrain.getHeights().end());
-    Terrain3D::Edit raise = terrain.applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {8.0F, 8.0F}, .radius = 3.0F, .strength = 2.0F, .falloff = 0.5F});
+    Terrain3D::Edit raise;
+    terrain.applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {8.0F, 8.0F}, .radius = 3.0F, .strength = 2.0F, .falloff = 0.5F}, &raise);
     EXPECT_FLOAT_EQ(terrain.getSample(8, 8), 2.0F);
     EXPECT_FLOAT_EQ(terrain.getSample(8, 11), 0.0F);
     EXPECT_GT(terrain.getSample(10, 8), 0.0F);
@@ -146,7 +147,9 @@ TEST_F(Terrain3DTest, UndoesAndRedoesEveryBrush) {
     EXPECT_FLOAT_EQ(terrain.getSample(5, 8), 1.0F);
 
     const std::uint32_t before = terrain.getRevision();
-    EXPECT_EQ(terrain.applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {100.0F, 100.0F}, .radius = 2.0F}).columns, 0);
+    Terrain3D::Edit outside{.columns = 1};
+    terrain.applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {100.0F, 100.0F}, .radius = 2.0F}, &outside);
+    EXPECT_EQ(outside.columns, 0);
     EXPECT_EQ(terrain.getRevision(), before);
 }
 
@@ -159,7 +162,8 @@ TEST_F(Terrain3DTest, CoversTheWholeTerrainWithABrushFarWiderThanIt) {
 
 TEST_F(Terrain3DTest, PaintsLayersWhoseWeightsKeepTheirSum) {
     Terrain3D terrain = makeTerrain(3, 1);
-    const Terrain3D::Edit paint = terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {4.0F, 4.0F}, .radius = 2.0F, .strength = 0.6F, .falloff = 0.0F, .layer = 1});
+    Terrain3D::Edit paint;
+    terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {4.0F, 4.0F}, .radius = 2.0F, .strength = 0.6F, .falloff = 0.0F, .layer = 1}, &paint);
     terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {4.0F, 4.0F}, .radius = 2.0F, .strength = 0.5F, .falloff = 0.0F, .layer = 2});
     for (int row = 0; row < 17; ++row) {
         for (int column = 0; column < 17; ++column) {
@@ -185,8 +189,8 @@ TEST_F(Terrain3DTest, WeakStrokesOfABrushAddUp) {
     const std::vector<std::uint8_t> even(terrain.getWeights().size(), 1);
     terrain.setWeights(even);
     for (int stroke = 0; stroke < 1000; ++stroke) {
-        static_cast<void>(terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 1}));
-        static_cast<void>(terrain.applyBrush({.kind = Terrain3D::BrushKind::Density, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 0}));
+        terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 1});
+        terrain.applyBrush({.kind = Terrain3D::BrushKind::Density, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 0});
     }
 
     double painted = 0.0;
@@ -210,7 +214,8 @@ TEST_F(Terrain3DTest, WeakStrokesOfABrushAddUp) {
 
 TEST_F(Terrain3DTest, CutsAndFillsHolesWithABrush) {
     Terrain3D terrain = makeTerrain();
-    const Terrain3D::Edit cut = terrain.applyBrush({.kind = Terrain3D::BrushKind::Hole, .center = {8.0F, 8.0F}, .radius = 1.0F, .falloff = 0.0F});
+    Terrain3D::Edit cut;
+    terrain.applyBrush({.kind = Terrain3D::BrushKind::Hole, .center = {8.0F, 8.0F}, .radius = 1.0F, .falloff = 0.0F}, &cut);
     EXPECT_TRUE(terrain.isHole(8, 8));
     EXPECT_FALSE(terrain.getHeight(8.2F, 8.1F).has_value());
     EXPECT_GT(terrain.getRange(0, 2, 2).holes, 0U);
@@ -264,7 +269,8 @@ TEST_F(Terrain3DTest, RefusesOptionsAndEditsThatDoNotFit) {
     EXPECT_THROW(terrain.undo({.column = 10, .row = 10, .columns = 10, .rows = 1, .heights = std::vector<float>(10, 0.0F)}), std::invalid_argument);
 
     Terrain3D other = makeTerrain(2, 0);
-    const Terrain3D::Edit edit = other.applyBrush({.center = {4.0F, 4.0F}});
+    Terrain3D::Edit edit;
+    other.applyBrush({.center = {4.0F, 4.0F}}, &edit);
     EXPECT_THROW(terrain.undo(edit), std::invalid_argument);
 }
 

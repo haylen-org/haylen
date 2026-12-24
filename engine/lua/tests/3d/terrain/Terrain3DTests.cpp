@@ -51,7 +51,7 @@ TEST_F(Terrain3DTest, EditsWithBrushesAndUndoes) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local before = terrain:sample(16, 16)
-        local edit = terrain:applyBrush({kind = 'raise', center = {16, 0, 16}, radius = 3, strength = 1, falloff = 0})
+        local edit = terrain:applyBrush({kind = 'raise', center = {16, 0, 16}, radius = 3, strength = 1, falloff = 0, undo = true})
         local raised = terrain:sample(16, 16)
         local redo = terrain:undo(edit)
         return raised - before .. ' ' .. terrain:sample(16, 16) - before .. ' ' .. edit.columns .. ' ' .. redo.rows
@@ -71,6 +71,21 @@ TEST_F(Terrain3DTest, EditsWithBrushesAndUndoes) {
     // clang-format on
     EXPECT_EQ(lua("local ok, message = pcall(terrain.applyBrush, terrain, {kind = 'paint', layer = 3}) return message"), "A brush paints one of the paint layers of the terrain, and this terrain has 2.");
     EXPECT_EQ(lua("local ok, message = pcall(terrain.applyBrush, terrain, {kind = 'dig'}) return tostring(message:find('dig') ~= nil)"), "true");
+}
+
+TEST_F(Terrain3DTest, WritesARegionAndPutsItBack) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8, layers = 2})
+        local nothing = field:writeRegion({column = 4, row = 4, columns = 2, rows = 1, holes = string.char(0, 1)})
+        local edit = field:writeRegion({column = 4, row = 4, columns = 2, rows = 1, heights = {1.5, 2}, weights = string.char(1, 0, 0, 1), undo = true})
+        local written = field:readRegion({column = 5, row = 4, columns = 1, rows = 1})
+        local painted = field:weight(2, 5, 4)
+        field:undo(edit)
+        return ('%s %g %d %s %g %d'):format(tostring(nothing), written:heights()[1], painted, tostring(field:isHole(5, 4)), field:sample(5, 4), field:weight(2, 5, 4))
+    )"), "nil 2 255 true 0 0");
+    // clang-format on
+    EXPECT_NE(lua("terrain:writeRegion({columns = 2, rows = 2, heights = {1}})").find("The heights of this region of the terrain take 4 values, but it was given 1."), std::string::npos);
 }
 
 TEST_F(Terrain3DTest, PicksChunksAndBuildsTheirMeshes) {

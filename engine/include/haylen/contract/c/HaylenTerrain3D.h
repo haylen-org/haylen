@@ -1,0 +1,137 @@
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `167897d48a74602f4e049c744757ddc06796303d3713d7097d3c83f2c9ffb12e`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: grounds of heights with paint layers, density maps and holes, which plugins of every language make, import, dig and read by their handles, in meters.
+
+// What a brush does.
+enum HaylenTerrain3DTerrains3DBrushKind { HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_RAISE = 0, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_LOWER = 1, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_SMOOTH = 2, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_FLATTEN = 3, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_PAINT = 4, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_DENSITY = 5, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_HOLE = 6, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_FILL = 7 };
+
+// How `create` makes a terrain. A struct of zeros is the terrain of `terrain3d.newTerrain` without options.
+typedef struct HaylenTerrain3DTerrains3DOptions {
+    HaylenStruct header;
+    uint32_t resolution;
+    float size;
+    float height;
+    HaylenVec3 position;
+    uint32_t chunkCells;
+    uint32_t layers;
+    uint32_t densityMaps;
+} HaylenTerrain3DTerrains3DOptions;
+
+// The id of the type of `HaylenTerrain3DTerrains3DOptions`, the hash of `haylen.terrain3d.Terrains3D.Options`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_OPTIONS_TYPE = 0x545DCC266CB4935BULL;
+
+// What a terrain is now.
+typedef struct HaylenTerrain3DTerrains3DDescription {
+    HaylenStruct header;
+    HaylenTerrain3DTerrains3DOptions options;
+    float spacing;
+    HaylenBox3D bounds;
+    uint32_t holes;
+    uint32_t revision;
+    uint32_t shapeRevision;
+} HaylenTerrain3DTerrains3DDescription;
+
+// The id of the type of `HaylenTerrain3DTerrains3DDescription`, the hash of `haylen.terrain3d.Terrains3D.Description`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_DESCRIPTION_TYPE = 0x9FBE97037AEB9613ULL;
+
+// A block of samples.
+typedef struct HaylenTerrain3DTerrains3DRegion {
+    HaylenStruct header;
+    uint32_t column;
+    uint32_t row;
+    uint32_t columns;
+    uint32_t rows;
+} HaylenTerrain3DTerrains3DRegion;
+
+// The id of the type of `HaylenTerrain3DTerrains3DRegion`, the hash of `haylen.terrain3d.Terrains3D.Region`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_REGION_TYPE = 0x022F2DAE91D8A797ULL;
+
+// The samples of a region, row by row from the smallest z, each kind in a view of its own, or null to leave that kind out.
+typedef struct HaylenTerrain3DTerrains3DSamples {
+    HaylenStruct header;
+    varn_dataview* heights;
+    varn_dataview* holes;
+    varn_dataview* weights;
+    varn_dataview* density;
+} HaylenTerrain3DTerrains3DSamples;
+
+// The id of the type of `HaylenTerrain3DTerrains3DSamples`, the hash of `haylen.terrain3d.Terrains3D.Samples`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_SAMPLES_TYPE = 0x05E3E0494804EC5AULL;
+
+// A brush over a circle.
+typedef struct HaylenTerrain3DTerrains3DBrush {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenVec2 center;
+    float radius;
+    float strength;
+    float falloff;
+    float target;
+    uint32_t layer;
+} HaylenTerrain3DTerrains3DBrush;
+
+// The id of the type of `HaylenTerrain3DTerrains3DBrush`, the hash of `haylen.terrain3d.Terrains3D.Brush`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_TYPE = 0x16AC23485150877DULL;
+
+// Where a ray meets a terrain.
+typedef struct HaylenTerrain3DTerrains3DHit {
+    HaylenStruct header;
+    bool hit;
+    HaylenVec3 point;
+    HaylenVec3 normal;
+    float distance;
+} HaylenTerrain3DTerrains3DHit;
+
+// The id of the type of `HaylenTerrain3DTerrains3DHit`, the hash of `haylen.terrain3d.Terrains3D.Hit`.
+static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_HIT_TYPE = 0x0DEB8F1983387E00ULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTerrain3DTerrains3DTable`.
+static const char HAYLEN_TERRAIN3D_TERRAINS3D_SERVICE[] = "haylen.terrain3d.Terrains3D";
+
+// The terrains of plugins, each kept until it is released or its owner ends. The `terrain3d` component of a node draws a terrain and collides with it, and shows every change of its samples from the next frame. An asset type with the value `Terrain3D` hands one out as the asset `terrain3d` of a file of its own format.
+typedef struct HaylenTerrain3DTerrains3DTable {
+    // Makes a flat terrain, which `writeRegion` shapes.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenTerrain3DTerrains3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns what a terrain is now, such as to see by its revision whether something changed it.
+    HaylenResult (*describe)(void* self, HaylenHandle terrain, HaylenTerrain3DTerrains3DDescription* result, HaylenError* error);
+    // Moves the sample of the smallest x and z of a terrain that no component holds, such as with the origin of a large world.
+    HaylenResult (*setPosition)(void* self, HaylenHandle terrain, HaylenVec3 position, HaylenError* error);
+    // The `terrain3d` component of a node draws the terrain and collides with it, in place of what it had, or none for 0. The component moves the terrain to its node, and a saved node leaves it out. One component of a tree holds a terrain at a time.
+    HaylenResult (*setOfComponent)(void* self, HaylenHandle terrain, uint64_t tree, uint64_t node, HaylenError* error);
+    // Returns a handle of the terrain of the `terrain3d` component of a node, such as the one of a `.terrain3d` file, whose changes the component shows. It fails with `notFound` for a component without a terrain.
+    HaylenResult (*getOfComponent)(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Draws the `terrain3d` component of a node with a material in place of the file that its property `material` names.
+    HaylenResult (*setMaterialOfComponent)(void* self, HaylenHandle material, uint64_t tree, uint64_t node, HaylenError* error);
+    // Copies the samples of a region into views, each of the size that its kind takes. Every size is checked before anything is written.
+    HaylenResult (*readRegion)(void* self, HaylenHandle terrain, const HaylenTerrain3DTerrains3DRegion* region, const HaylenTerrain3DTerrains3DSamples* samples, HaylenError* error);
+    // Writes the samples of a region. Every size and height is checked before a sample changes, and only the chunks that hold the region build again.
+    HaylenResult (*writeRegion)(void* self, HaylenHandle terrain, const HaylenTerrain3DTerrains3DRegion* region, const HaylenTerrain3DTerrains3DSamples* samples, const HaylenTerrain3DTerrains3DSamples* before, HaylenError* error);
+    // Returns the samples that a brush reaches, such as to read them before the brush changes them. A brush outside the terrain reaches a region without samples.
+    HaylenResult (*findBrushed)(void* self, HaylenHandle terrain, const HaylenTerrain3DTerrains3DBrush* brush, HaylenTerrain3DTerrains3DRegion* result, HaylenError* error);
+    // Applies a brush to a terrain.
+    HaylenResult (*applyBrush)(void* self, HaylenHandle terrain, const HaylenTerrain3DTerrains3DBrush* brush, HaylenError* error);
+    // Returns the height of the ground in the world at a point. It fails with `notFound` outside the terrain and over a hole.
+    HaylenResult (*getHeight)(void* self, HaylenHandle terrain, float x, float z, float* result, HaylenError* error);
+    // Returns the normal of the ground at a point. It fails with `notFound` outside the terrain and over a hole.
+    HaylenResult (*getNormal)(void* self, HaylenHandle terrain, float x, float z, HaylenVec3* result, HaylenError* error);
+    // Returns where a ray first meets the ground, from above or below.
+    HaylenResult (*raycast)(void* self, HaylenHandle terrain, HaylenVec3 origin, HaylenVec3 direction, float maxDistance, HaylenTerrain3DTerrains3DHit* result, HaylenError* error);
+    // Returns a terrain as an object of the registered type `Terrain3D`, which reaches a script as a terrain of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the terrain itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle terrain, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a terrain that a script or another plugin hands over as an object of the registered type `Terrain3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the terrain takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a terrain go. The component that holds it keeps it.
+    HaylenResult (*release)(void* self, HaylenHandle terrain, HaylenError* error);
+} HaylenTerrain3DTerrains3DTable;
+
+#ifdef __cplusplus
+}
+#endif

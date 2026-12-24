@@ -6,20 +6,24 @@
 
 #include "3d/terrain/TerrainComponent3D.hpp"
 #include "3d/terrain/TerrainFile3D.hpp"
+#include "3d/terrain/Terrains3DService.hpp"
 #include "3d/terrain/TileMapComponent3D.hpp"
 #include "3d/terrain/TileMapFile3D.hpp"
 #include "3d/terrain/TilesetFile3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/terrain/Terrains3DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::terrain3d {
 
-Terrain3DPlugin::Terrain3DPlugin() = default;
+Terrain3DPlugin::Terrain3DPlugin() : terrainsService(std::make_unique<Terrains3DService>(*this)) {}
 
 Terrain3DPlugin::~Terrain3DPlugin() = default;
 
@@ -27,12 +31,17 @@ void Terrain3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.terrain3d");
     definition.setName("3D terrain");
     definition.provide(*this);
+    definition.provide(Terrains3DClient::kName, terrainsService->getObject());
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
+    definition.require(graphics3d::Materials3DClient::kName, materialsObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject, core::PluginDefinition::Need::Optional);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
 }
 
 void Terrain3DPlugin::start(core::Engine& engine) {
+    engine.getTypes().add<Terrain3D>();
+    terrainsService->start(engine, materialsObject);
+
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Terrain3D>, std::shared_ptr<Terrain3D>, Terrain3D>({
         .name = std::string(kType),
@@ -45,6 +54,12 @@ void Terrain3DPlugin::start(core::Engine& engine) {
             terrains->tellReload(terrain);
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<Terrain3D>, Terrain3D>(kType, engine.getTypes(), [](Terrain3D& terrain, const assets::Manager::Request&) {
+        return terrain.shared_from_this();
+    }, [this](const std::shared_ptr<Terrain3D>& terrain, const std::shared_ptr<Terrain3D>& made, const assets::Manager::Request&) {
+        terrain->assign(*made);
+        terrains->tellReload(terrain);
+    });
     // clang-format on
 
     // Files change in development alone, so the components keep the assets they copied only there.
@@ -59,6 +74,10 @@ void Terrain3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(terrains);
         plugin->getComponentTypes().add(maps);
     }
+}
+
+void Terrain3DPlugin::stop(core::Engine&) {
+    terrainsService->stop();
 }
 
 // A tileset that hot reload reads again changes in place, so every map shows it.

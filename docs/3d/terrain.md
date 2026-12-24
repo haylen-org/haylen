@@ -102,18 +102,87 @@ refresh({128, 20, 128})
 
 Brushes edit a terrain while the app runs, such as in a level editor or a game that digs. A brush acts on a circle of `radius` meters around its `center`, and its outer `falloff` share fades to nothing, so the edit blends into the ground around it. The kinds `raise` and `lower` move the ground by meters, `smooth` pulls each sample toward the mean of its neighbors, `flatten` pulls it toward a height, `paint` adds to a paint layer, `density` raises or lowers a density map, and `hole` and `fill` cut and close holes.
 
-Every brush returns an edit that holds what the samples were before. Undoing an edit returns the edit that redoes it, so an editor keeps two stacks of edits.
+A brush with the option `undo = true` returns an edit that holds what the samples were before. Undoing an edit returns the edit that redoes it, so an editor keeps two stacks of edits. A brush without the option copies nothing, so a river that digs its bed in every frame leaves no garbage behind.
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
 
 local island = terrain3d.newTerrain({resolution = 129, size = 128, chunkCells = 16})
 local undoStack, redoStack = {}, {}
-undoStack[#undoStack + 1] = island:applyBrush({kind = 'raise', center = {64, 0, 64}, radius = 12, strength = 3})
-undoStack[#undoStack + 1] = island:applyBrush({kind = 'smooth', center = {64, 0, 64}, radius = 14, strength = 0.5})
+undoStack[#undoStack + 1] = island:applyBrush({kind = 'raise', center = {64, 0, 64}, radius = 12, strength = 3, undo = true})
+undoStack[#undoStack + 1] = island:applyBrush({kind = 'smooth', center = {64, 0, 64}, radius = 14, strength = 0.5, undo = true})
 
 redoStack[#redoStack + 1] = island:undo(table.remove(undoStack))
 ```
+
+## Regions of samples
+
+A tool that computes its own ground, such as erosion or a road that a car presses into the mud, reads and writes a block of samples at once. The method `terrain:readRegion` returns the samples of the block as an edit, whose heights come as a float buffer. The method `terrain:writeRegion` takes any of the four kinds, the `heights`, the `weights`, the `densityValues` and the `holes`, and leaves the ones that it lacks as they are. Only the chunks that hold the block build again.
+
+```lua
+local region = {column = 20, row = 30, columns = 16, rows = 4}
+local heights = island:readRegion(region):heights()
+for index = 1, #heights do
+    heights[index] = heights[index] - 0.2
+end
+
+region.heights = heights
+island:writeRegion(region)
+```
+
+With `undo = true`, a write returns the edit that puts the block back, as a brush does.
+
+## Terrains of plugins
+
+A plugin of any language that calls C makes, imports and digs terrains through the service `haylen.terrain3d.Terrains3D` of the [plugin contract](../tools/contract.md). It makes a terrain under an owner, or takes the one of the `terrain3d` component of a node, whose changes the component then shows. It copies the samples of a region between the terrain and data views, applies brushes, and answers the height, the normal and the hit of a ray.
+
+This class of an engine part lets a river dig its bed. It keeps the view of a region, so it allocates nothing in a frame:
+
+```cpp
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <span>
+
+#include "haylen/3d/terrain/Terrains3DClient.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+class RiverBed final {
+  public:
+    using Terrains = haylen::terrain3d::Terrains3DClient;
+
+    RiverBed(Terrains value, haylen::platform::DataViewsClient memory, std::uint64_t tree, std::uint64_t node, HaylenOwner owner) : terrains(value), views(memory) {
+        ground = terrains.getOfComponent(tree, node, owner);
+        heights = views.allocate(kSide * kSide * sizeof(float));
+    }
+
+    // Lowers a block of samples by what the water carried away since the last frame.
+    void erode(std::uint32_t column, std::uint32_t row, float meters) {
+        const Terrains::Region region{.column = column, .row = row, .columns = kSide, .rows = kSide};
+        terrains.readRegion(ground, region, {.heights = heights});
+        const std::span<const std::byte> read = views.read(heights);
+        std::ranges::transform(std::span(reinterpret_cast<const float*>(read.data()), kSide * kSide), lowered.begin(), [meters](float height) { return height - meters; });
+        views.write(heights, 0, std::as_bytes(std::span(lowered)));
+        terrains.writeRegion(ground, region, {.heights = heights}, {});
+    }
+
+    // Runs as the plugin stops, since the view has no owner.
+    void stop() {
+        views.release(heights);
+    }
+
+  private:
+    static constexpr std::uint32_t kSide = 8;
+
+    Terrains terrains;
+    haylen::platform::DataViewsClient views;
+    HaylenHandle ground = 0;
+    varn_dataview* heights = nullptr;
+    std::array<float, kSide * kSide> lowered{};
+};
+```
+
+An editor hands `writeRegion` a second set of views, which receive what the region held, and writes them back to undo. An importer adds an [asset type](../content/loading.md#objects-of-the-engine-from-a-plugin) with the value `Terrain3D`, whose files then load as `terrain3d` for the property `terrain` of a component.
 
 ## Paint layers and density maps
 
@@ -230,7 +299,7 @@ end, {owner = self})
 
 A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.
 
-From C++, the component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D` and `terrain3d::TerrainTiles3D`.
+From C++, `Terrain3D::readRegion` and `writeRegion` copy blocks of samples, and `applyBrush` and `writeRegion` take an edit to fill for a caller that undoes. The component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D` and `terrain3d::TerrainTiles3D`.
 
 ```cpp
 #include "haylen/3d/terrain/Terrain3D.hpp"

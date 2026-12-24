@@ -149,7 +149,7 @@ print(field:raycast(m.ray3d({8, 10, 8}, {0, -1, 0})).distance) -- 10.0
 
 ### terrain:applyBrush(options)
 
-Applies a brush and returns a `TerrainEdit3D` with what the samples held before, which [`terrain:undo`](#terrainundoedit) writes back. The table `options` takes these keys:
+Applies a brush. With `undo = true` it returns a `TerrainEdit3D` with what the samples held before, which [`terrain:undo`](#terrainundoedit) writes back, and otherwise nothing. The table `options` takes these keys:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -160,16 +160,55 @@ Applies a brush and returns a `TerrainEdit3D` with what the samples held before,
 | `falloff` | number | `0.5` | The outer share of the radius that fades to nothing. |
 | `target` | number | `0` | The height in the world that `flatten` moves toward. |
 | `layer` | integer | `1` | The paint layer of `paint` or the density map of `density`. |
+| `undo` | boolean | `false` | Whether the call returns the edit that undoes it, which copies the samples that the brush reaches. |
 
-The weights of the paint layers of each sample add up to 255, so painting a layer takes its share from the others. The brushes `hole` and `fill` cut and close holes where the brush has at least half its strength. A brush outside the terrain changes nothing and returns an empty edit. A brush for a layer that the terrain lacks raises `A brush paints one of the paint layers of the terrain, and this terrain has <count>.`
+The weights of the paint layers of each sample add up to 255, so painting a layer takes its share from the others. The brushes `hole` and `fill` cut and close holes where the brush has at least half its strength. A brush outside the terrain changes nothing, and its edit is empty. A brush for a layer that the terrain lacks raises `A brush paints one of the paint layers of the terrain, and this terrain has <count>.`
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8, layers = 2})
-local edit = field:applyBrush({kind = 'raise', center = {16, 0, 16}, radius = 3, strength = 1, falloff = 0})
+local edit = field:applyBrush({kind = 'raise', center = {16, 0, 16}, radius = 3, strength = 1, falloff = 0, undo = true})
 field:applyBrush({kind = 'paint', center = {16, 0, 16}, radius = 3, strength = 1, layer = 2})
 print(field:sample(16, 16), edit.columns) -- 1.0 7
+```
+
+### terrain:readRegion(region)
+
+Returns the samples of a block as a [`TerrainEdit3D`](#terrainedit3d). The table `region` takes the first sample `column` and `row`, counted from 0, and the count of samples `columns` and `rows`. A block that is empty or reaches past the terrain raises `A region of a terrain holds one sample at least and lies within its <count> samples on a side.`
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
+local block = field:readRegion({column = 4, row = 4, columns = 8, rows = 8})
+print(#block:heights(), block.columns) -- 64 8
+```
+
+### terrain:writeRegion(options)
+
+Writes the samples of a block. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `column` and `row` | integer | `0` | The first sample of the block, counted from 0. |
+| `columns` and `rows` | integer | required | The samples of the block on each side. |
+| `heights` | [`FloatBuffer`](collections.md#floatbuffer) or list of numbers | none | The height of each sample in meters above the position of the terrain, row by row from the smallest z. |
+| `weights` | bytes | none | One byte for each paint layer of a sample, as [`terrain:setWeights`](#terrainsetweightsbytes-terrainsetdensityvaluesbytes-and-terrainsetholesbytes) takes them. |
+| `densityValues` | bytes | none | One byte for each density map of a sample. |
+| `holes` | bytes | none | One byte for each sample, 0 for ground and any other value for a hole. |
+| `undo` | boolean | `false` | Whether the call returns the `TerrainEdit3D` that undoes it, which copies the block. |
+
+What the options leave out stays as it is. Every value is checked before a sample changes. A count that does not fit raises such as `The heights of this region of the terrain take 64 values, but it was given 60.`
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
+local edit = field:writeRegion({column = 4, row = 4, columns = 2, rows = 1, heights = {1.5, 2}, undo = true})
+print(field:sample(5, 4)) -- 2.0
+field:undo(edit)
+print(field:sample(5, 4)) -- 0.0
 ```
 
 ### terrain:undo(edit)
@@ -180,7 +219,7 @@ Writes back the samples of an edit and returns the edit that undoes the undo. An
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
-local edit = field:applyBrush({kind = 'raise', center = {16, 0, 16}, strength = 2})
+local edit = field:applyBrush({kind = 'raise', center = {16, 0, 16}, strength = 2, undo = true})
 local redo = field:undo(edit)
 field:undo(redo)
 print(field:sample(16, 16)) -- 2.0
@@ -393,7 +432,7 @@ Options and files that do not fit raise `The terrain "<path>" does not load. <re
 
 ## TerrainEdit3D
 
-A `TerrainEdit3D` holds what the samples of a region held before a brush changed them, which [`terrain:undo`](#terrainundoedit) writes back.
+A `TerrainEdit3D` holds the samples of a region: those that [`terrain:readRegion`](#terrainreadregionregion) read, or what a brush or a write found before it changed them. The method [`terrain:undo`](#terrainundoedit) writes them back.
 
 ### TerrainEdit3D properties
 
@@ -402,11 +441,18 @@ A `TerrainEdit3D` holds what the samples of a region held before a brush changed
 | `column` and `row` | integer | read | The first sample of the region of the edit. |
 | `columns` and `rows` | integer | read | The samples of the region on each side, 0 for an empty edit. |
 
+### edit:heights(), edit:weights(), edit:densityValues() and edit:holes()
+
+Return the samples of the region, row by row from the smallest z, in the forms that [`terrain:writeRegion`](#terrainwriteregionoptions) takes: the heights in meters above the position of the terrain in a new float buffer, and the others as bytes in a string.
+
 ```lua
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
-print(field:applyBrush({center = {100, 0, 100}}).columns) -- 0
+print(field:applyBrush({center = {100, 0, 100}, undo = true}).columns) -- 0
+
+local corner = field:readRegion({column = 0, row = 0, columns = 4, rows = 2})
+print(#corner:heights()) -- 8
 ```
 
 ## TerrainTiles3D

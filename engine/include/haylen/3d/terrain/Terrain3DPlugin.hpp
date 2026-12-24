@@ -18,12 +18,13 @@
 namespace haylen::terrain3d {
 
 class TerrainComponent3D;
+class Terrains3DService;
 class TileMapComponent3D;
 
 // Brings terrains and tile maps to 3D nodes. It registers the `terrain3d` component type, which draws a terrain or the tiles of a large world in the render world of its tree at the detail that the views need and builds its colliders in the physics world of the tree, and the `terrain3d` asset type for the terrains of `.terrain3d` files. For the tiles of a grid it registers the `tileMap3d` component type, which draws and collides with a map, and the asset types `tileset3d` and `tileMap3d` for the files of tilesets and maps.
 class Terrain3DPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.terrain3d.Terrains3D";
+    static constexpr std::string_view kService = "haylen.terrain3d.Terrain3D";
 
     // The name of the asset type and of the component type.
     static constexpr std::string_view kType = "terrain3d";
@@ -37,6 +38,7 @@ class Terrain3DPlugin final : public core::Plugin {
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
 
     // The `terrain3d` component type.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getTerrainType() const noexcept;
@@ -73,7 +75,9 @@ class Terrain3DPlugin final : public core::Plugin {
 
     std::shared_ptr<const TerrainComponent3D> terrains;
     std::shared_ptr<const TileMapComponent3D> maps;
+    std::unique_ptr<Terrains3DService> terrainsService;
     HaylenObject graphicsObject{};
+    HaylenObject materialsObject{};
     HaylenObject physicsObject{};
     HaylenObject nodesObject{};
 };

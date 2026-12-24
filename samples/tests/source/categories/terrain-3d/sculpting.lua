@@ -17,7 +17,7 @@ Sculpting.brushes = {{id = 'raise', text = 'Raise'}, {id = 'lower', text = 'Lowe
 Sculpting.code = [[
 local hills = terrain3d.newTerrain({resolution = 65, size = 12, height = 8, chunkCells = 16})
 local edit = hills:applyBrush({kind = 'raise', center = point, radius = 1.5,
-    strength = 0.4, falloff = 0.5})
+    strength = 0.4, falloff = 0.5, undo = true})
 hills:undo(edit)]]
 
 function Sculpting:enter()
@@ -52,7 +52,7 @@ function Sculpting:act(ray)
         return
     end
     local brush = self.brush
-    local edit = self.hills:applyBrush({kind = brush.kind, center = point, radius = brush.radius, strength = brush.strength, falloff = brush.falloff, target = point.y})
+    local edit = self.hills:applyBrush({kind = brush.kind, center = point, radius = brush.radius, strength = brush.strength, falloff = brush.falloff, target = point.y, undo = true})
     self.strokes[#self.strokes + 1] = edit
     self.redos = {}
 
@@ -82,7 +82,7 @@ function Sculpting:showStroke(point)
     local brush = self.brush
     local lines = {
         string.format("local edit = hills:applyBrush({kind = '%s', center = m.vec3(%.2f, %.2f, %.2f),", brush.kind, point.x, point.y, point.z),
-        string.format('    radius = %.1f, strength = %.2f, falloff = %.2f, target = %.2f})', brush.radius, brush.strength, brush.falloff, point.y),
+        string.format('    radius = %.1f, strength = %.2f, falloff = %.2f, target = %.2f, undo = true})', brush.radius, brush.strength, brush.falloff, point.y),
         'hills:undo(edit)',
     }
     self:setCode(table.concat(lines, '\n'))

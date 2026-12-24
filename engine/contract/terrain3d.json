@@ -1,0 +1,668 @@
+{
+  "context": "terrain3d",
+  "documentation": "The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: grounds of heights with paint layers, density maps and holes, which plugins of every language make, import, dig and read by their handles, in meters.",
+  "luaModules": [
+    "haylen.terrain3d"
+  ],
+  "services": [
+    {
+      "name": "Terrains3D",
+      "kind": "singleton",
+      "documentation": "The terrains of plugins, each kept until it is released or its owner ends. The `terrain3d` component of a node draws a terrain and collides with it, and shows every change of its samples from the next frame. An asset type with the value `Terrain3D` hands one out as the asset `terrain3d` of a file of its own format.",
+      "lua": {
+        "reason": "Scripts make terrains with `terrain3d.newTerrain` and give them to a component with `terrain3d.setTerrain`."
+      },
+      "enums": [
+        {
+          "name": "BrushKind",
+          "documentation": "What a brush does.",
+          "values": [
+            {
+              "name": "raise",
+              "documentation": "It raises the ground by its strength in meters."
+            },
+            {
+              "name": "lower",
+              "documentation": "It lowers the ground by its strength in meters."
+            },
+            {
+              "name": "smooth",
+              "documentation": "It pulls each sample toward the mean of the samples around it."
+            },
+            {
+              "name": "flatten",
+              "documentation": "It pulls the ground toward the height `target`."
+            },
+            {
+              "name": "paint",
+              "documentation": "It adds to a paint layer, which takes its share from the others."
+            },
+            {
+              "name": "density",
+              "documentation": "It raises a density map, or lowers it with a strength below 0."
+            },
+            {
+              "name": "hole",
+              "documentation": "It cuts holes where it has half its strength at least."
+            },
+            {
+              "name": "fill",
+              "documentation": "It closes holes there."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How `create` makes a terrain. A struct of zeros is the terrain of `terrain3d.newTerrain` without options.",
+          "fields": [
+            {
+              "name": "resolution",
+              "type": "u32",
+              "documentation": "The samples along each side, a power of two plus one from 3 to 2049, or 0 for 257."
+            },
+            {
+              "name": "size",
+              "type": "f32",
+              "documentation": "The meters from the first sample to the last on each side, or 0 for 256."
+            },
+            {
+              "name": "height",
+              "type": "f32",
+              "documentation": "The height in meters that a sample of 16 bits of 65535 reaches, or 0 for 64."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The place of the sample of the smallest x and z, whose height adds to every sample. The component of a node moves it to its node."
+            },
+            {
+              "name": "chunkCells",
+              "type": "u32",
+              "documentation": "The side in cells of the smallest chunk that the level of detail draws, a power of two from 2 to 256, or 0 for 32."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The paint layers, from 1 to 16, or 0 for 1."
+            },
+            {
+              "name": "densityMaps",
+              "type": "u32",
+              "documentation": "The density maps that place vegetation and details, from 0 to 16."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a terrain is now.",
+          "fields": [
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the terrain was made, with its position now."
+            },
+            {
+              "name": "spacing",
+              "type": "f32",
+              "documentation": "The meters between two samples."
+            },
+            {
+              "name": "bounds",
+              "type": "box3d",
+              "documentation": "The box around every sample."
+            },
+            {
+              "name": "holes",
+              "type": "u32",
+              "documentation": "The samples that are holes."
+            },
+            {
+              "name": "revision",
+              "type": "u32",
+              "documentation": "A number that grows with every change of the samples, their weights and their density."
+            },
+            {
+              "name": "shapeRevision",
+              "type": "u32",
+              "documentation": "The number of the last change of the heights or the holes."
+            }
+          ]
+        },
+        {
+          "name": "Region",
+          "documentation": "A block of samples.",
+          "fields": [
+            {
+              "name": "column",
+              "type": "u32",
+              "documentation": "The first sample along x."
+            },
+            {
+              "name": "row",
+              "type": "u32",
+              "documentation": "The first sample along z."
+            },
+            {
+              "name": "columns",
+              "type": "u32",
+              "documentation": "The samples along x."
+            },
+            {
+              "name": "rows",
+              "type": "u32",
+              "documentation": "The samples along z."
+            }
+          ]
+        },
+        {
+          "name": "Samples",
+          "documentation": "The samples of a region, row by row from the smallest z, each kind in a view of its own, or null to leave that kind out.",
+          "fields": [
+            {
+              "name": "heights",
+              "type": "view",
+              "documentation": "The heights in meters above the position, one float for each sample."
+            },
+            {
+              "name": "holes",
+              "type": "view",
+              "documentation": "One byte for each sample, 0 for ground and any other value for a hole."
+            },
+            {
+              "name": "weights",
+              "type": "view",
+              "documentation": "One byte for each paint layer of a sample, layer 0 first. The weights of a sample share out 255 as they stand to each other."
+            },
+            {
+              "name": "density",
+              "type": "view",
+              "documentation": "One byte for each density map of a sample, map 0 first."
+            }
+          ]
+        },
+        {
+          "name": "Brush",
+          "documentation": "A brush over a circle.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<BrushKind>",
+              "documentation": "What it does."
+            },
+            {
+              "name": "center",
+              "type": "vec2",
+              "documentation": "The middle of the circle on x and z, in meters."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius in meters, above 0."
+            },
+            {
+              "name": "strength",
+              "type": "f32",
+              "documentation": "Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`."
+            },
+            {
+              "name": "falloff",
+              "type": "f32",
+              "documentation": "The outer share of the radius that fades to nothing, from 0 to 1."
+            },
+            {
+              "name": "target",
+              "type": "f32",
+              "documentation": "The height in the world that `flatten` moves toward."
+            },
+            {
+              "name": "layer",
+              "type": "u32",
+              "documentation": "The paint layer or the density map, counted from 0."
+            }
+          ]
+        },
+        {
+          "name": "Hit",
+          "documentation": "Where a ray meets a terrain.",
+          "fields": [
+            {
+              "name": "hit",
+              "type": "bool",
+              "documentation": "Whether the ray meets the ground, without which the other fields are 0."
+            },
+            {
+              "name": "point",
+              "type": "vec3",
+              "documentation": "The point of the ground."
+            },
+            {
+              "name": "normal",
+              "type": "vec3",
+              "documentation": "The normal of the ground, which faces the ray."
+            },
+            {
+              "name": "distance",
+              "type": "f32",
+              "documentation": "The meters from the origin of the ray to the point."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a flat terrain, which `writeRegion` shapes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the terrain, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The terrain."
+            }
+          ],
+          "returns": {
+            "type": "handle<Terrain3D>",
+            "documentation": "The handle of the terrain."
+          }
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a terrain is now, such as to see by its revision whether something changed it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description."
+          }
+        },
+        {
+          "name": "setPosition",
+          "documentation": "Moves the sample of the smallest x and z of a terrain that no component holds, such as with the origin of a large world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The place, in meters."
+            }
+          ]
+        },
+        {
+          "name": "setOfComponent",
+          "documentation": "The `terrain3d` component of a node draws the terrain and collides with it, in place of what it had, or none for 0. The component moves the terrain to its node, and a saved node leaves it out. One component of a tree holds a terrain at a time.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain, or 0 for none."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ]
+        },
+        {
+          "name": "getOfComponent",
+          "documentation": "Returns a handle of the terrain of the `terrain3d` component of a node, such as the one of a `.terrain3d` file, whose changes the component shows. It fails with `notFound` for a component without a terrain.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Terrain3D>",
+            "documentation": "The handle, which `release` lets go."
+          }
+        },
+        {
+          "name": "setMaterialOfComponent",
+          "documentation": "Draws the `terrain3d` component of a node with a material in place of the file that its property `material` names.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<graphics3d.Materials3D.Material3D>",
+              "documentation": "The material, which the component keeps after its handle is released."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ]
+        },
+        {
+          "name": "readRegion",
+          "documentation": "Copies the samples of a region into views, each of the size that its kind takes. Every size is checked before anything is written.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "region",
+              "type": "struct<Region>",
+              "documentation": "The region, which lies within the terrain."
+            },
+            {
+              "name": "samples",
+              "type": "struct<Samples>",
+              "documentation": "The views that receive the samples."
+            }
+          ]
+        },
+        {
+          "name": "writeRegion",
+          "documentation": "Writes the samples of a region. Every size and height is checked before a sample changes, and only the chunks that hold the region build again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "region",
+              "type": "struct<Region>",
+              "documentation": "The region, which lies within the terrain."
+            },
+            {
+              "name": "samples",
+              "type": "struct<Samples>",
+              "documentation": "The samples to write."
+            },
+            {
+              "name": "before",
+              "type": "struct<Samples>",
+              "documentation": "The views that receive what the region held, which a later write puts back, or zeros for a write that nobody undoes."
+            }
+          ]
+        },
+        {
+          "name": "findBrushed",
+          "documentation": "Returns the samples that a brush reaches, such as to read them before the brush changes them. A brush outside the terrain reaches a region without samples.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "brush",
+              "type": "struct<Brush>",
+              "documentation": "The brush."
+            }
+          ],
+          "returns": {
+            "type": "struct<Region>",
+            "documentation": "The region."
+          }
+        },
+        {
+          "name": "applyBrush",
+          "documentation": "Applies a brush to a terrain.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "brush",
+              "type": "struct<Brush>",
+              "documentation": "The brush."
+            }
+          ]
+        },
+        {
+          "name": "getHeight",
+          "documentation": "Returns the height of the ground in the world at a point. It fails with `notFound` outside the terrain and over a hole.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "x",
+              "type": "f32",
+              "documentation": "The place along x, in meters."
+            },
+            {
+              "name": "z",
+              "type": "f32",
+              "documentation": "The place along z, in meters."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The height in meters."
+          }
+        },
+        {
+          "name": "getNormal",
+          "documentation": "Returns the normal of the ground at a point. It fails with `notFound` outside the terrain and over a hole.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "x",
+              "type": "f32",
+              "documentation": "The place along x, in meters."
+            },
+            {
+              "name": "z",
+              "type": "f32",
+              "documentation": "The place along z, in meters."
+            }
+          ],
+          "returns": {
+            "type": "vec3",
+            "documentation": "The normal, of length 1."
+          }
+        },
+        {
+          "name": "raycast",
+          "documentation": "Returns where a ray first meets the ground, from above or below.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            },
+            {
+              "name": "origin",
+              "type": "vec3",
+              "documentation": "The start of the ray."
+            },
+            {
+              "name": "direction",
+              "type": "vec3",
+              "documentation": "The way of the ray, longer than 0."
+            },
+            {
+              "name": "maxDistance",
+              "type": "f32",
+              "documentation": "The length of the ray in meters, or 0 for a ray without end."
+            }
+          ],
+          "returns": {
+            "type": "struct<Hit>",
+            "documentation": "The hit."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a terrain as an object of the registered type `Terrain3D`, which reaches a script as a terrain of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the terrain itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a terrain that a script or another plugin hands over as an object of the registered type `Terrain3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the terrain takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Terrain3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a terrain go. The component that holds it keeps it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "terrain",
+              "type": "handle<Terrain3D>",
+              "documentation": "The terrain."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

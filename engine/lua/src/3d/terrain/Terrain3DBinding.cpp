@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -30,6 +32,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -291,7 +294,7 @@ int Terrain3DBinding::raycast(lua_State* L) {
     return 1;
 }
 
-// Applies a brush with `applyBrush({kind, center, radius, strength, falloff, target, layer})` and returns the edit that `undo` takes.
+// Applies a brush with `applyBrush({kind, center, radius, strength, falloff, target, layer, undo})` and returns the edit that `undo` takes when the option `undo` asks for it.
 int Terrain3DBinding::applyBrush(lua_State* L) {
     Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -310,8 +313,67 @@ int Terrain3DBinding::applyBrush(lua_State* L) {
     lua_pop(L, 1);
 
     brush.center = {center.x, center.z};
-    lua::Userdata::emplace<Terrain3D::Edit>(L, terrain.applyBrush(brush));
+    bool undoable = false;
+    fields.read("undo", undoable);
+    if (!undoable) {
+        terrain.applyBrush(brush);
+        return 0;
+    }
+
+    terrain.applyBrush(brush, &lua::Userdata::emplace<Terrain3D::Edit>(L));
     return 1;
+}
+
+int Terrain3DBinding::readRegion(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const lua::Options fields(L, 2, {std::span(kRegionFields).first(4)});
+    Terrain3D::Block region;
+    fields.read("column", region.column);
+    fields.read("row", region.row);
+    fields.read("columns", region.columns);
+    fields.read("rows", region.rows);
+    lua::Userdata::emplace<Terrain3D::Edit>(L, terrain.readRegion(region));
+    return 1;
+}
+
+int Terrain3DBinding::writeRegion(lua_State* L) {
+    Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const lua::Options fields(L, 2, {kRegionFields});
+    Terrain3D::Edit region;
+    fields.read("column", region.column);
+    fields.read("row", region.row);
+    fields.read("columns", region.columns);
+    fields.read("rows", region.rows);
+    if (fields.push("heights")) {
+        if (const auto* const buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, -1)) {
+            region.heights.assign(buffer->getValues().begin(), buffer->getValues().end());
+        } else {
+            region.heights = lua::Stack::read<std::vector<float>>(L, -1);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    readRegionBytes(L, fields, "weights", region.weights);
+    readRegionBytes(L, fields, "densityValues", region.density);
+    readRegionBytes(L, fields, "holes", region.holes);
+    bool undoable = false;
+    fields.read("undo", undoable);
+    if (!undoable) {
+        terrain.writeRegion(region);
+        return 0;
+    }
+
+    terrain.writeRegion(region, &lua::Userdata::emplace<Terrain3D::Edit>(L));
+    return 1;
+}
+
+void Terrain3DBinding::readRegionBytes(lua_State* L, const lua::Options& fields, const char* name, std::vector<std::uint8_t>& bytes) {
+    if (fields.push(name)) {
+        const std::span<const std::uint8_t> given = readBytes(L, lua_gettop(L));
+        bytes.assign(given.begin(), given.end());
+        lua_pop(L, 1);
+    }
 }
 
 int Terrain3DBinding::undo(lua_State* L) {
@@ -529,6 +591,29 @@ int Terrain3DBinding::editRows(lua_State* L) {
     return 1;
 }
 
+int Terrain3DBinding::editHeights(lua_State* L) {
+    const std::vector<float>& heights = lua::Userdata::check<Terrain3D::Edit>(L, 1).heights;
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(heights.size());
+    buffer->set(0, heights);
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+    return 1;
+}
+
+int Terrain3DBinding::editWeights(lua_State* L) {
+    pushBytes(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).weights);
+    return 1;
+}
+
+int Terrain3DBinding::editDensityValues(lua_State* L) {
+    pushBytes(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).density);
+    return 1;
+}
+
+int Terrain3DBinding::editHoles(lua_State* L) {
+    pushBytes(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).holes);
+    return 1;
+}
+
 int Terrain3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newTerrain", &lua::Binding::native<&newTerrain>},
@@ -544,8 +629,9 @@ int Terrain3DBinding::open(lua_State* L) {
 }
 
 void Terrain3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Terrain3D>(L).function("setHeights", &lua::Binding::native<&setHeights>).function("heights", &lua::Binding::native<&getHeights>).function("setWeights", &lua::Binding::native<&setWeights>).function("weights", &lua::Binding::native<&getWeights>).function("setDensityValues", &lua::Binding::native<&setDensityValues>).function("densityValues", &lua::Binding::native<&getDensityValues>).function("setHoles", &lua::Binding::native<&setHoles>).function("holes", &lua::Binding::native<&getHoles>).function("sample", &lua::Binding::native<&sample>).function("setSample", &lua::Binding::native<&setSample>).function("setHole", &lua::Binding::native<&setHole>).function("isHole", &lua::Binding::native<&isHole>).function("heightAt", &lua::Binding::native<&heightAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("applyBrush", &lua::Binding::native<&applyBrush>).function("undo", &lua::Binding::native<&undo>).function("weight", &lua::Binding::native<&weight>).function("density", &lua::Binding::native<&density>).function("setDensity", &lua::Binding::native<&setDensity>).function("sampleDensity", &lua::Binding::native<&sampleDensity>).function("selectChunks", &lua::Binding::native<&selectChunks>).function("newChunkMesh", &lua::Binding::native<&newChunkMesh>).function("newCollisionShape", &lua::Binding::native<&newCollisionShape>).function("addTo", &lua::Binding::native<&addTo>).function("scatter", &lua::Binding::native<&scatter>).property("resolution", &lua::Binding::native<&resolution>).property("size", &lua::Binding::native<&size>).property("height", &lua::Binding::native<&maxHeight>).property("position", &lua::Binding::native<&position>, &lua::Binding::native<&setPosition>).property("spacing", &lua::Binding::native<&spacing>).property("chunkCells", &lua::Binding::native<&chunkCells>).property("layers", &lua::Binding::native<&layers>).property("densityMaps", &lua::Binding::native<&densityMaps>).property("bounds", &lua::Binding::native<&bounds>).property("revision", &lua::Binding::native<&revision>).property("holeCount", &lua::Binding::native<&holeCount>).property("levelCount", &lua::Binding::native<&levelCount>).install();
-    lua::ClassBuilder<Terrain3D::Edit>(L).property("column", &lua::Binding::native<&editColumn>).property("row", &lua::Binding::native<&editRow>).property("columns", &lua::Binding::native<&editColumns>).property("rows", &lua::Binding::native<&editRows>).install();
+    lua::ClassBuilder<Terrain3D>(L).function("setHeights", &lua::Binding::native<&setHeights>).function("heights", &lua::Binding::native<&getHeights>).function("setWeights", &lua::Binding::native<&setWeights>).function("weights", &lua::Binding::native<&getWeights>).function("setDensityValues", &lua::Binding::native<&setDensityValues>).function("densityValues", &lua::Binding::native<&getDensityValues>).function("setHoles", &lua::Binding::native<&setHoles>).function("holes", &lua::Binding::native<&getHoles>).function("sample", &lua::Binding::native<&sample>).function("setSample", &lua::Binding::native<&setSample>).function("setHole", &lua::Binding::native<&setHole>).function("isHole", &lua::Binding::native<&isHole>).function("heightAt", &lua::Binding::native<&heightAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("applyBrush", &lua::Binding::native<&applyBrush>).function("readRegion", &lua::Binding::native<&readRegion>).function("writeRegion", &lua::Binding::native<&writeRegion>).function("undo", &lua::Binding::native<&undo>).function("weight", &lua::Binding::native<&weight>).function("density", &lua::Binding::native<&density>).function("setDensity", &lua::Binding::native<&setDensity>).function("sampleDensity", &lua::Binding::native<&sampleDensity>).function("selectChunks", &lua::Binding::native<&selectChunks>).function("newChunkMesh", &lua::Binding::native<&newChunkMesh>).function("newCollisionShape", &lua::Binding::native<&newCollisionShape>).function("addTo", &lua::Binding::native<&addTo>).function("scatter", &lua::Binding::native<&scatter>).property("resolution", &lua::Binding::native<&resolution>).property("size", &lua::Binding::native<&size>).property("height", &lua::Binding::native<&maxHeight>).property("position", &lua::Binding::native<&position>, &lua::Binding::native<&setPosition>).property("spacing", &lua::Binding::native<&spacing>).property("chunkCells", &lua::Binding::native<&chunkCells>).property("layers", &lua::Binding::native<&layers>).property("densityMaps", &lua::Binding::native<&densityMaps>).property("bounds", &lua::Binding::native<&bounds>).property("revision", &lua::Binding::native<&revision>).property("holeCount", &lua::Binding::native<&holeCount>).property("levelCount", &lua::Binding::native<&levelCount>).install();
+    lua::ClassBuilder<Terrain3D::Edit>(L).property("column", &lua::Binding::native<&editColumn>).property("row", &lua::Binding::native<&editRow>).property("columns", &lua::Binding::native<&editColumns>).property("rows", &lua::Binding::native<&editRows>).function("heights", &lua::Binding::native<&editHeights>).function("weights", &lua::Binding::native<&editWeights>).function("densityValues", &lua::Binding::native<&editDensityValues>).function("holes", &lua::Binding::native<&editHoles>).install();
+    lua::RegisteredObjects::add<Terrain3D>(L);
     TerrainTiles3DBinding::install(L);
     TerrainSurface3DBinding::install(L);
     Tileset3DBinding::install(L);

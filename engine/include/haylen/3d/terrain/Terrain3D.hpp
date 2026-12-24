@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Random.hpp"
@@ -24,7 +26,7 @@
 namespace haylen::terrain3d {
 
 // A terrain of heights on a square grid, in meters: `resolution` samples along x and along z, `size` meters from the first sample to the last on each axis, and `position` at the sample of the smallest x and z, whose height adds to every sample. Each cell splits into two triangles along the diagonal from its corner of the smallest x and z, the triangles that 3D physics collides with, and a triangle with a hole at one of its corners is missing. Each sample also keeps the weights of the paint layers, which add up to 255, and the values of the density maps, from 0 to 255, which place vegetation and details.
-class Terrain3D final {
+class Terrain3D final : public std::enable_shared_from_this<Terrain3D> {
   public:
     // The resolution is a power of two plus one, and `chunkCells`, a power of two, is the side in cells of the smallest chunk that the level of detail draws, so the chunks of each level split the terrain evenly. A sample of 16 bits of 65535 reaches `height` meters.
     struct Options {
@@ -66,7 +68,7 @@ class Terrain3D final {
         int layer = 0;
     };
 
-    // The samples of a region and what they held, `layers` weights and `densityMaps` values for each sample, which `undo` writes back.
+    // The samples of a region and what they hold, row by row from the smallest z, with `layers` weights and `densityMaps` values for each sample. A write leaves the kinds whose list is empty as they are.
     struct Edit {
         int column = 0;
         int row = 0;
@@ -104,6 +106,8 @@ class Terrain3D final {
 
     // The highest a sample reaches above or below its position, so the squares of the distances of a terrain stay within floats.
     static constexpr float kMaxHeight = 1.0e6F;
+
+    static void describe(core::TypeBuilder<Terrain3D>& type);
 
     // Throws `std::invalid_argument` for options out of their ranges.
     explicit Terrain3D(const Options& value);
@@ -169,8 +173,18 @@ class Terrain3D final {
     // The first triangle that the ray hits from above or below, or nothing.
     [[nodiscard]] std::optional<math::RayHit3D> raycast(const math::Ray3D& ray) const noexcept;
 
-    // Applies the brush and returns what the samples it changed held before. Throws `std::invalid_argument` for a brush whose numbers are not finite, whose radius is not above zero or whose layer the terrain does not have.
-    Edit applyBrush(const Brush& brush);
+    // Reads the samples of a region. Throws `std::invalid_argument` for a region without samples or past the grid. A caller that reads in every frame hands over the same edit, whose storage the read reuses.
+    [[nodiscard]] Edit readRegion(const Block& region) const;
+    void readRegion(const Block& region, Edit& edit) const;
+
+    // Writes the samples of a region, whose heights are meters above the position, whose weights share out 255 as `setWeights` takes them and whose holes are any value but 0. What the region held before goes into `before`, another edit, whose storage the write reuses, for a caller that wants to undo, and a write without it copies nothing. Throws `std::invalid_argument` for a region without samples or past the grid, a list of another count and a height that `setHeights` refuses, before it changes a sample.
+    void writeRegion(const Edit& region, Edit* before = nullptr);
+
+    // The samples that a brush reaches, which is an empty block for a brush outside the terrain. Throws as `applyBrush` does.
+    [[nodiscard]] Block findBrushed(const Brush& brush) const;
+
+    // Applies the brush. What the samples that it reaches held before goes into `before` as `writeRegion` does it. Throws `std::invalid_argument` for a brush whose numbers are not finite, whose radius is not above zero or whose layer the terrain does not have.
+    void applyBrush(const Brush& brush, Edit* before = nullptr);
 
     // Writes back the samples of an edit and returns what they held, which undoes the undo. Throws `std::invalid_argument` for an edit that does not fit the terrain.
     Edit undo(const Edit& edit);
@@ -266,8 +280,11 @@ class Terrain3D final {
     [[nodiscard]] float getFalloff(const Brush& brush, float distance) const noexcept;
     [[nodiscard]] float getNeighborhood(const Edit& before, int column, int row) const noexcept;
     void checkBrush(const Brush& brush) const;
-    [[nodiscard]] Edit capture(int column, int row, int columns, int rows) const;
-    void restore(const Edit& edit);
+    void checkRegion(const Block& region) const;
+    static void checkHeight(float meters);
+
+    // Shares 255 out among the weights of a sample as they stand to each other.
+    static void shareWeights(std::span<const std::uint8_t> given, std::span<std::uint8_t> kept) noexcept;
     void paint(std::size_t sample, int layer, float amount, math::Random& random);
     [[nodiscard]] static int roundShare(float value, math::Random& random) noexcept;
     void markPainted(int column, int row, int lastColumn, int lastRow) noexcept;
@@ -284,6 +301,9 @@ class Terrain3D final {
     // The revision of the last change of the weights in each of the smallest chunks.
     std::vector<std::uint32_t> painted;
     std::uint32_t revision = 0;
+
+    // The samples that a smoothing brush reads while it changes them, whose storage the next one reuses.
+    Edit smoothed;
 };
 
 } // namespace haylen::terrain3d

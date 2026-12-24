@@ -32,7 +32,7 @@ class TerrainBenchmark final {
         }
 
         island.setHeights(heights);
-        static_cast<void>(island.applyBrush({.kind = terrain3d::Terrain3D::BrushKind::Density, .center = {0.0F, 0.0F}, .radius = 300.0F, .strength = 0.6F, .falloff = 0.3F}));
+        island.applyBrush({.kind = terrain3d::Terrain3D::BrushKind::Density, .center = {0.0F, 0.0F}, .radius = 300.0F, .strength = 0.6F, .falloff = 0.3F});
         BenchmarkTable::printTitles("Scene");
 
         const std::array tiles{terrain3d::TerrainLod3D::Tile{.terrain = &island}};
@@ -52,7 +52,7 @@ class TerrainBenchmark final {
 
         // clang-format off
         BenchmarkTable::measure("Raise the ground under a brush of 16 meters", 500, [&] {
-            static_cast<void>(island.applyBrush({.kind = terrain3d::Terrain3D::BrushKind::Raise, .center = {10.0F, -20.0F}, .radius = 16.0F, .strength = 0.01F}));
+            island.applyBrush({.kind = terrain3d::Terrain3D::BrushKind::Raise, .center = {10.0F, -20.0F}, .radius = 16.0F, .strength = 0.01F});
         });
         // clang-format on
 

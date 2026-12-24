@@ -39,7 +39,7 @@ class TerrainSurface3DTest : public ::testing::Test {
 // Each pixel holds the weights of four layers of its sample, the layers 1 to 4 in the first layer of the array and the layers 5 to 8 in the second.
 TEST_F(TerrainSurface3DTest, WritesTheWeightsOfFourLayersIntoEachPixel) {
     const std::shared_ptr<Terrain3D> terrain = makeTerrain(6);
-    static_cast<void>(terrain->applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {0.0F, 0.0F}, .radius = 40.0F, .strength = 1.0F, .falloff = 0.0F, .layer = 5}));
+    terrain->applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {0.0F, 0.0F}, .radius = 40.0F, .strength = 1.0F, .falloff = 0.0F, .layer = 5});
 
     std::vector<std::uint8_t> pixels(33U * 33U * 4U);
     TerrainSurface3D::writeWeights(*terrain, 4, pixels);
@@ -94,12 +94,12 @@ TEST_F(TerrainSurface3DTest, WritesTheWeightsAgainOnlyWhereABrushPaints) {
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 
-    static_cast<void>(terrain->applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F}));
+    terrain->applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F});
     surface.update(device, terrain, material);
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 
-    static_cast<void>(terrain->applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F, .layer = 1}));
+    terrain->applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F, .layer = 1});
     surface.update(device, terrain, material);
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 4);

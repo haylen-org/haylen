@@ -6,9 +6,11 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -53,7 +55,8 @@ class Terrain3DBinding final {
     static constexpr std::array<std::string_view, 7> kOptionFields{"resolution", "size", "height", "position", "chunkCells", "layers", "densityMaps"};
     static constexpr std::array<std::string_view, 1> kLodFields{"lodDistance"};
     static constexpr std::array<std::string_view, 1> kHeightFields{"format"};
-    static constexpr std::array<std::string_view, 7> kBrushFields{"kind", "center", "radius", "strength", "falloff", "target", "layer"};
+    static constexpr std::array<std::string_view, 8> kBrushFields{"kind", "center", "radius", "strength", "falloff", "target", "layer", "undo"};
+    static constexpr std::array<std::string_view, 9> kRegionFields{"column", "row", "columns", "rows", "heights", "weights", "densityValues", "holes", "undo"};
     static constexpr std::array<std::string_view, 8> kScatterFields{"map", "spacing", "seed", "region", "minScale", "maxScale", "maxSlope", "alignToNormal"};
     static constexpr std::array<std::string_view, 1> kAreaFields{"area"};
     static constexpr std::size_t kInstanceFloats = 8;
@@ -86,6 +89,11 @@ class Terrain3DBinding final {
     static int normalAt(lua_State* L);
     static int raycast(lua_State* L);
     static int applyBrush(lua_State* L);
+    static int readRegion(lua_State* L);
+    static int writeRegion(lua_State* L);
+
+    // Reads the bytes of an option of a region into the list, and leaves the list empty without the option.
+    static void readRegionBytes(lua_State* L, const lua::Options& fields, const char* name, std::vector<std::uint8_t>& bytes);
     static int undo(lua_State* L);
     static int weight(lua_State* L);
     static int density(lua_State* L);
@@ -115,6 +123,10 @@ class Terrain3DBinding final {
     static int editRow(lua_State* L);
     static int editColumns(lua_State* L);
     static int editRows(lua_State* L);
+    static int editHeights(lua_State* L);
+    static int editWeights(lua_State* L);
+    static int editDensityValues(lua_State* L);
+    static int editHoles(lua_State* L);
 };
 
 } // namespace haylen::lua::terrain3d

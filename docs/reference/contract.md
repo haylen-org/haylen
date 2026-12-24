@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 407 of the contract.
+The engine follows version 408 of the contract.
 
 ## The context ai
 
@@ -19710,6 +19710,126 @@ In Lua: the module `haylen.storage` reaches it.
 | `add(name: string, backend: object<SaveBackend>, owner: owner)` | `handle<SaveBackend>` | `frame` | `invalid`, `stale` | Adds a backend under a name until its owner ends or it is removed. |
 | `remove(backend: handle<SaveBackend>)` | Nothing | `frame` | `stale` | Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend. |
 | `find(name: string)` | `object<SaveBackend>` | `frame` | `notFound` | Finds a backend by its name. |
+
+## The context terrain3d
+
+The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: grounds of heights with paint layers, density maps and holes, which plugins of every language make, import, dig and read by their handles, in meters.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.terrain3d`.
+
+### `haylen.terrain3d.Terrains3D`
+
+A singleton service. The terrains of plugins, each kept until it is released or its owner ends. The `terrain3d` component of a node draws a terrain and collides with it, and shows every change of its samples from the next frame. An asset type with the value `Terrain3D` hands one out as the asset `terrain3d` of a file of its own format. The C++ layer calls it through `terrain3d::Terrains3DClient` and implements it through `terrain3d::Terrains3DProvider`.
+
+In Lua: Scripts make terrains with `terrain3d.newTerrain` and give them to a component with `terrain3d.setTerrain`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Terrain3D>` | `frame` | `invalid`, `unsupported` | Makes a flat terrain, which `writeRegion` shapes. |
+| `describe(terrain: handle<Terrain3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a terrain is now, such as to see by its revision whether something changed it. |
+| `setPosition(terrain: handle<Terrain3D>, position: vec3)` | Nothing | `frame` | `invalid`, `stale` | Moves the sample of the smallest x and z of a terrain that no component holds, such as with the origin of a large world. |
+| `setOfComponent(terrain: handle<Terrain3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | The `terrain3d` component of a node draws the terrain and collides with it, in place of what it had, or none for 0. The component moves the terrain to its node, and a saved node leaves it out. One component of a tree holds a terrain at a time. |
+| `getOfComponent(tree: u64, node: u64, owner: owner)` | `handle<Terrain3D>` | `frame` | `notFound`, `stale`, `invalid` | Returns a handle of the terrain of the `terrain3d` component of a node, such as the one of a `.terrain3d` file, whose changes the component shows. It fails with `notFound` for a component without a terrain. |
+| `setMaterialOfComponent(material: handle<graphics3d.Materials3D.Material3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Draws the `terrain3d` component of a node with a material in place of the file that its property `material` names. |
+| `readRegion(terrain: handle<Terrain3D>, region: struct<Region>, samples: struct<Samples>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Copies the samples of a region into views, each of the size that its kind takes. Every size is checked before anything is written. |
+| `writeRegion(terrain: handle<Terrain3D>, region: struct<Region>, samples: struct<Samples>, before: struct<Samples>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the samples of a region. Every size and height is checked before a sample changes, and only the chunks that hold the region build again. |
+| `findBrushed(terrain: handle<Terrain3D>, brush: struct<Brush>)` | `struct<Region>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the samples that a brush reaches, such as to read them before the brush changes them. A brush outside the terrain reaches a region without samples. |
+| `applyBrush(terrain: handle<Terrain3D>, brush: struct<Brush>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Applies a brush to a terrain. |
+| `getHeight(terrain: handle<Terrain3D>, x: f32, z: f32)` | `f32` | `frame` | `notFound`, `stale` | Returns the height of the ground in the world at a point. It fails with `notFound` outside the terrain and over a hole. |
+| `getNormal(terrain: handle<Terrain3D>, x: f32, z: f32)` | `vec3` | `frame` | `notFound`, `stale` | Returns the normal of the ground at a point. It fails with `notFound` outside the terrain and over a hole. |
+| `raycast(terrain: handle<Terrain3D>, origin: vec3, direction: vec3, maxDistance: f32)` | `struct<Hit>` | `frame` | `invalid`, `stale` | Returns where a ray first meets the ground, from above or below. |
+| `getInstance(terrain: handle<Terrain3D>)` | `instance` | `frame` | `stale` | Returns a terrain as an object of the registered type `Terrain3D`, which reaches a script as a terrain of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the terrain itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Terrain3D>` | `frame` | `invalid`, `stale` | Returns a handle of a terrain that a script or another plugin hands over as an object of the registered type `Terrain3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the terrain takes its handle here. |
+| `release(terrain: handle<Terrain3D>)` | Nothing | `frame` | `stale` | Lets a terrain go. The component that holds it keeps it. |
+
+#### The enum `Terrains3D.BrushKind` of terrain3d
+
+What a brush does.
+
+| Value | Description |
+| --- | --- |
+| `raise` | It raises the ground by its strength in meters. |
+| `lower` | It lowers the ground by its strength in meters. |
+| `smooth` | It pulls each sample toward the mean of the samples around it. |
+| `flatten` | It pulls the ground toward the height `target`. |
+| `paint` | It adds to a paint layer, which takes its share from the others. |
+| `density` | It raises a density map, or lowers it with a strength below 0. |
+| `hole` | It cuts holes where it has half its strength at least. |
+| `fill` | It closes holes there. |
+
+#### The struct `Terrains3D.Options` of terrain3d
+
+How `create` makes a terrain. A struct of zeros is the terrain of `terrain3d.newTerrain` without options.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `resolution` | `u32` | The samples along each side, a power of two plus one from 3 to 2049, or 0 for 257. |
+| `size` | `f32` | The meters from the first sample to the last on each side, or 0 for 256. |
+| `height` | `f32` | The height in meters that a sample of 16 bits of 65535 reaches, or 0 for 64. |
+| `position` | `vec3` | The place of the sample of the smallest x and z, whose height adds to every sample. The component of a node moves it to its node. |
+| `chunkCells` | `u32` | The side in cells of the smallest chunk that the level of detail draws, a power of two from 2 to 256, or 0 for 32. |
+| `layers` | `u32` | The paint layers, from 1 to 16, or 0 for 1. |
+| `densityMaps` | `u32` | The density maps that place vegetation and details, from 0 to 16. |
+
+#### The struct `Terrains3D.Description` of terrain3d
+
+What a terrain is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `options` | `struct<Options>` | How the terrain was made, with its position now. |
+| `spacing` | `f32` | The meters between two samples. |
+| `bounds` | `box3d` | The box around every sample. |
+| `holes` | `u32` | The samples that are holes. |
+| `revision` | `u32` | A number that grows with every change of the samples, their weights and their density. |
+| `shapeRevision` | `u32` | The number of the last change of the heights or the holes. |
+
+#### The struct `Terrains3D.Region` of terrain3d
+
+A block of samples.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `column` | `u32` | The first sample along x. |
+| `row` | `u32` | The first sample along z. |
+| `columns` | `u32` | The samples along x. |
+| `rows` | `u32` | The samples along z. |
+
+#### The struct `Terrains3D.Samples` of terrain3d
+
+The samples of a region, row by row from the smallest z, each kind in a view of its own, or null to leave that kind out.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `heights` | `view` | The heights in meters above the position, one float for each sample. |
+| `holes` | `view` | One byte for each sample, 0 for ground and any other value for a hole. |
+| `weights` | `view` | One byte for each paint layer of a sample, layer 0 first. The weights of a sample share out 255 as they stand to each other. |
+| `density` | `view` | One byte for each density map of a sample, map 0 first. |
+
+#### The struct `Terrains3D.Brush` of terrain3d
+
+A brush over a circle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<BrushKind>` | What it does. |
+| `center` | `vec2` | The middle of the circle on x and z, in meters. |
+| `radius` | `f32` | The radius in meters, above 0. |
+| `strength` | `f32` | Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`. |
+| `falloff` | `f32` | The outer share of the radius that fades to nothing, from 0 to 1. |
+| `target` | `f32` | The height in the world that `flatten` moves toward. |
+| `layer` | `u32` | The paint layer or the density map, counted from 0. |
+
+#### The struct `Terrains3D.Hit` of terrain3d
+
+Where a ray meets a terrain.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hit` | `bool` | Whether the ray meets the ground, without which the other fields are 0. |
+| `point` | `vec3` | The point of the ground. |
+| `normal` | `vec3` | The normal of the ground, which faces the ray. |
+| `distance` | `f32` | The meters from the origin of the ray to the point. |
 
 ## The context text
 
