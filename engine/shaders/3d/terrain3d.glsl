@@ -75,9 +75,9 @@ struct TerrainSample {
     vec3 normal;
 };
 
-// The places of one lookup of every layer at one scale, in meters, with the slopes of each projection across the pixel, which every lookup takes through `textureGrad`, since a lookup of a layer runs only where the layer shows.
+// The places that every layer reads at a scale of its own, in meters, with the slopes of each projection across the pixel, which every lookup takes through `textureGrad`, since a lookup of a layer runs only where the layer shows.
 struct TerrainLookup {
-    HaylenStochastic ground;
+    HaylenStochasticGrid ground;
     HaylenTriplanar sides;
     vec2 x_slope_x;
     vec2 x_slope_y;
@@ -102,21 +102,22 @@ vec3 terrain_normal(vec2 uv, vec2 slope_x, vec2 slope_y, float layer, float stre
 TerrainSample terrain_ground(TerrainLookup lookup, int layer, float scale, vec3 surface_normal) {
     float index = float(layer);
     float strength = terrain_layers[layer].w;
-    vec2 slope_x = lookup.ground.slope_x * scale;
-    vec2 slope_y = lookup.ground.slope_y * scale;
     TerrainSample result;
     vec3 flat_normal;
     if (lookup.stochastic) {
-        vec4 first = terrain_color(lookup.ground.first * scale, slope_x, slope_y, index);
-        vec4 second = terrain_color(lookup.ground.second * scale, slope_x, slope_y, index);
-        vec4 third = terrain_color(lookup.ground.third * scale, slope_x, slope_y, index);
-        result.color = haylen_stochastic_blend(lookup.ground, first, second, third);
-        vec3 first_normal = terrain_normal(lookup.ground.first * scale, slope_x, slope_y, index, strength);
-        vec3 second_normal = terrain_normal(lookup.ground.second * scale, slope_x, slope_y, index, strength);
-        vec3 third_normal = terrain_normal(lookup.ground.third * scale, slope_x, slope_y, index, strength);
-        flat_normal = first_normal * lookup.ground.weights.x + second_normal * lookup.ground.weights.y + third_normal * lookup.ground.weights.z;
+        HaylenStochastic tile = haylen_stochastic_at(lookup.ground, scale);
+        vec4 first = terrain_color(tile.first, tile.slope_x, tile.slope_y, index);
+        vec4 second = terrain_color(tile.second, tile.slope_x, tile.slope_y, index);
+        vec4 third = terrain_color(tile.third, tile.slope_x, tile.slope_y, index);
+        result.color = haylen_stochastic_blend(tile, first, second, third);
+        vec3 first_normal = terrain_normal(tile.first, tile.slope_x, tile.slope_y, index, strength);
+        vec3 second_normal = terrain_normal(tile.second, tile.slope_x, tile.slope_y, index, strength);
+        vec3 third_normal = terrain_normal(tile.third, tile.slope_x, tile.slope_y, index, strength);
+        flat_normal = first_normal * tile.weights.x + second_normal * tile.weights.y + third_normal * tile.weights.z;
     } else {
-        vec2 uv = lookup.ground.first * scale;
+        vec2 uv = lookup.ground.point * scale;
+        vec2 slope_x = lookup.ground.slope_x * scale;
+        vec2 slope_y = lookup.ground.slope_y * scale;
         result.color = terrain_color(uv, slope_x, slope_y, index);
         flat_normal = terrain_normal(uv, slope_x, slope_y, index, strength);
     }
@@ -193,10 +194,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     // Every lookup of the layers shares the slopes of its coordinates in meters, so a layer that shows in only part of a pixel block samples the same mip level as its neighbors.
     TerrainLookup lookup;
     lookup.stochastic = terrain_distance.w > 0.0;
-    lookup.ground = haylen_stochastic(ground.xz, max(terrain_distance.w, 1e-3));
-    if (!lookup.stochastic) {
-        lookup.ground.first = ground.xz;
-    }
+    lookup.ground = haylen_stochastic_grid(ground.xz, vec2(0.0), max(terrain_distance.w, 1e-3), vec2(0.0));
     lookup.sides = haylen_triplanar(ground, f.face_normal, 1.0, 4.0);
     lookup.ground.slope_x *= haylen_texture_scale();
     lookup.ground.slope_y *= haylen_texture_scale();

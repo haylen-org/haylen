@@ -46,6 +46,18 @@ struct HaylenStochastic {
     vec2 slope_y;
 };
 
+// A point on the grid of stochastic tiling, which textures of several sizes share: the point and the start that it counts from, the shifts of the corners of its triangle, their barycentric weights, and the slopes of the point across the pixel. The shifts count repeats of a texture, whatever the units of the point.
+struct HaylenStochasticGrid {
+    vec2 point;
+    vec2 start;
+    vec2 first_shift;
+    vec2 second_shift;
+    vec2 third_shift;
+    vec3 weights;
+    vec2 slope_x;
+    vec2 slope_y;
+};
+
 // A shift from 0 to 1 on both axes for each corner of the grid, without a pattern that the eye picks up.
 vec2 haylen_stochastic_shift(ivec2 corner) {
     uvec2 value = uvec2(corner) * uvec2(1664525u, 1013904223u) + uvec2(2654435769u, 40503u);
@@ -69,11 +81,11 @@ ivec2 haylen_stochastic_corner(ivec2 corner, ivec2 counts) {
     return ivec2(found.x - across * counts.x, found.y);
 }
 
-// The stochastic lookup of texture coordinates that count from a start, the same for the whole draw, such as `haylen_world_start` times the repeats in each meter, with the size of a cell of the grid in repeats of the texture. The shifts start again after each period, in repeats of the texture on both axes, or never with a period of 0. The start stays apart from the coordinates, so a large one takes nothing from their precision.
-HaylenStochastic haylen_stochastic_from(vec2 uv, vec2 start, float cell, vec2 period) {
-    HaylenStochastic lookup;
-    lookup.slope_x = dFdx(uv);
-    lookup.slope_y = dFdy(uv);
+// The place on the grid of a point that counts from a start, the same for the whole draw, such as `haylen_world_start`, with the size of a cell of the grid. The shifts start again after each period on both axes, or never with a period of 0. The point, the start, the cell and the period take one unit, repeats of a texture or meters. The start stays apart from the point, so a large one takes nothing from its precision.
+HaylenStochasticGrid haylen_stochastic_grid(vec2 point, vec2 start, float cell, vec2 period) {
+    HaylenStochasticGrid found;
+    found.slope_x = dFdx(point);
+    found.slope_y = dFdy(point);
 
     // The point on a grid of equilateral triangles, skewed into a grid of squares whose halves are the triangles.
     float density = 3.46410162 / max(cell, 1e-3);
@@ -87,7 +99,7 @@ HaylenStochastic haylen_stochastic_from(vec2 uv, vec2 start, float cell, vec2 pe
     }
 
     vec2 first_cell = vec2(start.x * grid.x - start.y * grid.y, start.y * grid.z);
-    vec2 skewed = vec2(uv.x * grid.x - uv.y * grid.y, uv.y * grid.z) + fract(first_cell);
+    vec2 skewed = vec2(point.x * grid.x - point.y * grid.y, point.y * grid.z) + fract(first_cell);
     ivec2 base = ivec2(floor(skewed)) + ivec2(floor(first_cell));
     vec3 inside = vec3(fract(skewed), 0.0);
     inside.z = 1.0 - inside.x - inside.y;
@@ -95,17 +107,36 @@ HaylenStochastic haylen_stochastic_from(vec2 uv, vec2 start, float cell, vec2 pe
     ivec2 a = base;
     ivec2 b = base + ivec2(0, 1);
     ivec2 c = base + ivec2(1, 0);
-    lookup.weights = vec3(inside.z, inside.y, inside.x);
+    found.weights = vec3(inside.z, inside.y, inside.x);
     if (inside.z <= 0.0) {
         a = base + ivec2(1, 1);
-        lookup.weights = vec3(-inside.z, 1.0 - inside.x, 1.0 - inside.y);
+        found.weights = vec3(-inside.z, 1.0 - inside.x, 1.0 - inside.y);
     }
 
-    vec2 place = uv + fract(start);
-    lookup.first = place + haylen_stochastic_shift(haylen_stochastic_corner(a, counts));
-    lookup.second = place + haylen_stochastic_shift(haylen_stochastic_corner(b, counts));
-    lookup.third = place + haylen_stochastic_shift(haylen_stochastic_corner(c, counts));
+    found.point = point;
+    found.start = start;
+    found.first_shift = haylen_stochastic_shift(haylen_stochastic_corner(a, counts));
+    found.second_shift = haylen_stochastic_shift(haylen_stochastic_corner(b, counts));
+    found.third_shift = haylen_stochastic_shift(haylen_stochastic_corner(c, counts));
+    return found;
+}
+
+// The stochastic lookup of a texture that repeats `scale` times in each unit of the point of the grid. The shifts join after the scale, so a texture of any size shifts over its whole tile, and the start drops its whole repeats only then, so the texture stays in place as the start moves.
+HaylenStochastic haylen_stochastic_at(HaylenStochasticGrid found, float scale) {
+    vec2 place = found.point * scale + fract(found.start * scale);
+    HaylenStochastic lookup;
+    lookup.first = place + found.first_shift;
+    lookup.second = place + found.second_shift;
+    lookup.third = place + found.third_shift;
+    lookup.weights = found.weights;
+    lookup.slope_x = found.slope_x * scale;
+    lookup.slope_y = found.slope_y * scale;
     return lookup;
+}
+
+// The stochastic lookup of texture coordinates that count from a start, with the start, the cell and the period of `haylen_stochastic_grid` in repeats of the texture.
+HaylenStochastic haylen_stochastic_from(vec2 uv, vec2 start, float cell, vec2 period) {
+    return haylen_stochastic_at(haylen_stochastic_grid(uv, start, cell, period), 1.0);
 }
 
 // The stochastic lookup of texture coordinates, with the size of a cell of the grid in repeats of the texture: about 1 hides the repeats of most textures.
