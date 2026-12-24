@@ -346,6 +346,240 @@
       ]
     },
     {
+      "name": "Fluids3D",
+      "kind": "singleton",
+      "documentation": "The liquids of plugins, such as water, lava and mud: particles that push each other in a box and flow around its walls, a solid and moving balls, under one surface that is a mesh. A liquid is for the eyes alone and pushes nothing. A plugin makes one, fills a part of its box, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world with any material. Every place is in meters in the space of the mesh, so an instance of the mesh places, turns and scales the liquid in the world. When another GPU device replaces a lost one, a liquid that moved there goes on empty.",
+      "lua": {"reason": "Scripts make liquids with `particles3d.newFluid`, whose methods and properties do what these functions do."},
+      "enums": [
+        {
+          "name": "Method",
+          "documentation": "How the particles of a liquid push each other.",
+          "values": [
+            {"name": "sph", "documentation": "Smoothed particle hydrodynamics, which keeps the distances between neighbors and splashes into fine drops."},
+            {"name": "mpm", "documentation": "The material point method, which works out the forces on a grid, costs less for each particle and flows as one body, with waves that carry far."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How `create` makes a liquid. The numbers of water come from `getDefaults`.",
+          "fields": [
+            {"name": "box", "type": "box3d", "documentation": "The box that holds the liquid. Each side is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a particle in meters. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on."},
+            {"name": "method", "type": "enum<Method>", "documentation": "How the particles push each other."},
+            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells."},
+            {"name": "iterations", "type": "u32", "documentation": "The passes of a step, from 1 to 16. More of them compress the liquid less and cost more."},
+            {"name": "viscosity", "type": "f32", "documentation": "The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey."},
+            {"name": "friction", "type": "f32", "documentation": "The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1."},
+            {"name": "restitution", "type": "f32", "documentation": "The share of its speed into a surface that a particle bounces back with, from 0 to 1."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration of every particle in meters per second squared."},
+            {"name": "maxSpeed", "type": "f32", "documentation": "The fastest speed of a particle in meters per second, above 0."},
+            {"name": "maxParticles", "type": "u32", "documentation": "The most particles, from 1 to 1048576."},
+            {"name": "maxTriangles", "type": "u32", "documentation": "The most triangles of the surface, from 1 to 1048576, or 0 for as many as suit the box."}
+          ]
+        },
+        {
+          "name": "Obstacle",
+          "documentation": "A ball that a liquid flows around. A plugin that puts a body of 3D physics in the liquid reads its place and its speed from `haylen.physics3d.Bodies3D`.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The center of the ball."},
+            {"name": "radius", "type": "f32", "documentation": "The radius in meters, above 0."},
+            {"name": "velocity", "type": "vec3", "documentation": "The speed in meters per second, which carries the liquid along."}
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a liquid is now.",
+          "fields": [
+            {"name": "count", "type": "u32", "documentation": "The particles, none of which leaves before `clear`, which is how many places `readPositions` writes."},
+            {"name": "maxParticles", "type": "u32", "documentation": "The most particles that it holds."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a particle."},
+            {"name": "method", "type": "enum<Method>", "documentation": "How the particles push each other."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration of every particle."},
+            {"name": "viscosity", "type": "f32", "documentation": "The share of the difference between the speeds of neighbors that a step evens out."},
+            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the particles move."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaults",
+          "documentation": "Returns the options of water in a box of two by one by two meters that stands on the origin and moves on the GPU, which a plugin changes before it makes a liquid.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Options>", "documentation": "The options."}
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a liquid without particles.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the fluid, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The box, the size of the particles and how they move."}
+          ],
+          "returns": {"type": "handle<Fluid3D>", "documentation": "The handle of the fluid."}
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a liquid is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."}
+          ],
+          "returns": {"type": "struct<Description>", "documentation": "The description."}
+        },
+        {
+          "name": "update",
+          "documentation": "Moves a liquid and gives its mesh the new surface, once in each frame before the frame renders. The liquid moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds since the last update, at least 0."}
+          ]
+        },
+        {
+          "name": "spawn",
+          "documentation": "Adds one particle, such as those of a tap in each frame. The box takes in a position outside of it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "position", "type": "vec3", "documentation": "Where the particle starts."},
+            {"name": "velocity", "type": "vec3", "documentation": "Its speed in meters per second."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the liquid had room for it."}
+        },
+        {
+          "name": "fill",
+          "documentation": "Fills the part of an area that lies inside the box with particles two radii apart. A plugin fills where no particle is yet, since particles that start inside others burst apart.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "area", "type": "box3d", "documentation": "The area."},
+            {"name": "velocity", "type": "vec3", "documentation": "The speed of the particles in meters per second."}
+          ],
+          "returns": {"type": "u32", "documentation": "How many particles it added."}
+        },
+        {
+          "name": "clear",
+          "documentation": "Takes every particle away.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."}
+          ]
+        },
+        {
+          "name": "setObstacles",
+          "documentation": "Places the balls that a liquid flows around from the next update on, in the place of those before. They stand where they are until another call.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "obstacles", "type": "list<struct<Obstacle>>", "documentation": "The balls, at most 16, or none to take them away."}
+          ]
+        },
+        {
+          "name": "setCollisionField",
+          "documentation": "Gives a fluid a solid of any form to flow around, such as the inside of a bowl, in the place of the one before. A particle that lies deeper in the solid than the `band` of the field stays there.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "field", "type": "struct<procedural3d.Generators3D.Field>", "documentation": "The solid, which the call copies, such as one of `Generators3D.editField`."},
+            {"name": "position", "type": "vec3", "documentation": "Where the origin of the space of the field stands in the space of the mesh."}
+          ]
+        },
+        {
+          "name": "clearCollisionField",
+          "documentation": "Takes the solid away.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."}
+          ]
+        },
+        {
+          "name": "setGravity",
+          "documentation": "Changes the acceleration of a fluid.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration in meters per second squared."}
+          ]
+        },
+        {
+          "name": "setViscosity",
+          "documentation": "Changes how thick a liquid is, such as lava that cools.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "viscosity", "type": "f32", "documentation": "The share of the difference between the speeds of neighbors that a step evens out, from 0 to 1."}
+          ]
+        },
+        {
+          "name": "getMesh",
+          "documentation": "Returns a handle of the mesh of the surface, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself. Its colors are white and it has no texture coordinates.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<graphics3d.Meshes3D.Mesh3D>", "documentation": "The handle, which `Meshes3D.release` releases too."}
+        },
+        {
+          "name": "readPositions",
+          "documentation": "Writes where every particle stands in the surface of the last update, in one call. The order of the particles changes from one update to the next. It fails with `unsupported` for a fluid that moves on the GPU, whose particles the CPU never reads, so make the fluid with the simulation `cpu`.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."},
+            {"name": "positions", "type": "view", "documentation": "Receives three 32-bit floats for each particle, in meters in the space of the mesh."}
+          ],
+          "returns": {"type": "u32", "documentation": "How many particles it wrote, which are all of them when the memory holds three floats for each."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a fluid as an object of the registered type `Fluid3D`, which reaches a script as a fluid of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the fluid itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a fluid that a script or another plugin hands over as an object of the registered type `Fluid3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the fluid takes its handle here.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Fluid3D>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a fluid go. Its mesh stays as it is for whatever still draws it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "fluid", "type": "handle<Fluid3D>", "documentation": "The fluid."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Emitters3D",
       "kind": "singleton",
       "documentation": "The particles of the 3D nodes, the `particles3d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles3d`: `haylen.assets.Assets.load` loads it from a `.particles3d` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks.",

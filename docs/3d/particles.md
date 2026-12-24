@@ -462,7 +462,7 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 
 The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can, since it draws in every view without them. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
 
-## Cloths of plugins
+## Cloths and liquids of plugins
 
 A plugin of any language that calls C makes cloths through the service `haylen.particles3d.Cloths3D` of the [plugin contract](../tools/contract.md), such as the sails of a ship or the curtain of a stage. A cloth takes the vertices and the triangles of a [mesh of the plugin](rendering.md#scenes-of-plugins) that was made with `keepData`, lives under a handle until `release` or the end of its owner, and moves when the plugin calls `update`, once in each frame. The function `getMesh` returns the mesh that shows it, which `RenderWorlds3D.addMesh` places in a render world.
 
@@ -537,7 +537,35 @@ void Table::follow(HaylenHandle cloth, HaylenHandle world, HaylenHandle ball, fl
 }
 ```
 
-The functions `getInstance` and `fromInstance` hand a cloth to a script and take one from it as an object of the registered type `Cloth3D`, so a script changes the wind of a sail that a plugin made. Every function is listed in [the contract reference](../reference/contract.md).
+The service `haylen.particles3d.Fluids3D` makes liquids the same way. A plugin gives `create` the box of the liquid, pours particles into it with `fill` or `spawn`, moves it with `update` and places the mesh of its surface with a material such as glass or lava. This function of an engine part fills a tank with water:
+
+```cpp
+#include <array>
+
+#include "haylen/3d/graphics/RenderWorlds3DClient.hpp"
+#include "haylen/3d/particles/Fluids3DClient.hpp"
+#include "haylen/math/Mat4.hpp"
+
+HaylenHandle Aquarium::fillTank(HaylenHandle world, HaylenHandle glass, HaylenOwner owner) const {
+    const haylen::particles3d::Fluids3DClient fluids(fluidsObject);
+    const haylen::graphics3d::RenderWorlds3DClient worlds(worldsObject);
+    haylen::particles3d::Fluids3DClient::Options options = fluids.getDefaults();
+    options.box = {.min = {-1.0F, 0.0F, -0.5F}, .max = {1.0F, 1.0F, 0.5F}};
+    options.method = haylen::particles3d::Fluids3DClient::Method::Mpm;
+    const HaylenHandle water = fluids.create(owner, options);
+    static_cast<void>(fluids.fill(water, {.min = {-1.0F, 0.0F, -0.5F}, .max = {1.0F, 0.6F, 0.5F}}, {}));
+
+    const std::array materials{glass};
+    haylen::graphics3d::RenderWorlds3DClient::Options placed = worlds.getDefaults();
+    placed.materials = materials;
+    static_cast<void>(worlds.addMesh(world, fluids.getMesh(water, owner), haylen::math::Mat4{}, placed, owner));
+    return water;
+}
+```
+
+Its obstacles are balls, its `readPositions` writes the places of the particles, whose order changes in every update, and its solid is one that the water flows around, such as the inside of a bowl.
+
+The functions `getInstance` and `fromInstance` hand a cloth to a script and take one from it as an object of the registered type `Cloth3D`, and those of the liquids do the same with `Fluid3D`, so a script changes the wind of a sail that a plugin made. Every function is listed in [the contract reference](../reference/contract.md).
 
 ## Emitters of nodes from plugins
 

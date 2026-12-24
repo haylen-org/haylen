@@ -209,9 +209,10 @@ TEST_F(Particles3DTest, PoursAFluidThatDrawsAsAMesh) {
         local spawned = {fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5})}
         local kept = fluid.count
         fluid:update(0)
+        local read = fluid:readPositions(require('haylen.collections').newFloatBuffer(100))
         fluid:clear()
-        return poured .. ' ' .. tostring(spawned[3]) .. ' ' .. tostring(spawned[4]) .. ' ' .. kept .. ' ' .. fluid.count .. ' ' .. fluid.method .. ' ' .. fluid.simulation .. ' ' .. fluid.gravity.y .. ' ' .. fluid.viscosity
-    )"), "27 true false 30 0 mpm cpu -4.0 0.5");
+        return read .. ' ' .. poured .. ' ' .. tostring(spawned[3]) .. ' ' .. tostring(spawned[4]) .. ' ' .. kept .. ' ' .. fluid.count .. ' ' .. fluid.method .. ' ' .. fluid.simulation .. ' ' .. fluid.gravity.y .. ' ' .. fluid.viscosity
+    )"), "30 27 true false 30 0 mpm cpu -4.0 0.5");
     // clang-format on
 
     EXPECT_NE(lua("particles3d.newFluid({box = m.box3d({0, 0, 0}, {1, 0.05, 1})})").find("at least four times as long as the radius"), std::string::npos);

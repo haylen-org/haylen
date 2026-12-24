@@ -11,9 +11,12 @@
 #include "3d/particles/GpuFluid3D.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
+#include "3d/particles/PlaceWriter3D.hpp"
 #include "3d/procedural/MarchingSlabs3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/UnsupportedError.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::particles3d {
@@ -57,6 +60,11 @@ Fluid3D::Fluid3D(const Options& settings, core::JobSystem& workers, std::shared_
 }
 
 Fluid3D::~Fluid3D() = default;
+
+void Fluid3D::describe(core::TypeBuilder<Fluid3D>& type) {
+    type.name("Fluid3D");
+    type.property<&Fluid3D::getGravity, &Fluid3D::setGravity>("gravity").property<&Fluid3D::getViscosity, &Fluid3D::setViscosity>("viscosity").property<&Fluid3D::getCount>("count");
+}
 
 void Fluid3D::makeSimulation() {
     GpuSimulation3D& simulation = *kit->getGpuSimulation();
@@ -145,6 +153,16 @@ graphics3d::MarchingMesh3D::Options Fluid3D::describeSurface() const {
 
 EmitterConfig3D::Simulation Fluid3D::getSimulation() const noexcept {
     return gpu ? EmitterConfig3D::Simulation::Gpu : EmitterConfig3D::Simulation::Cpu;
+}
+
+std::size_t Fluid3D::readPositions(std::span<float> values) const {
+    if (gpu) {
+        throw graphics::UnsupportedError("A fluid that moves on the GPU keeps its particles there, so the CPU reads none of them. Make the fluid with the simulation \"cpu\" to read its particles.");
+    }
+
+    const std::span<const FluidSolver3D::Particle> particles = solver->getParticles();
+    const FluidSettings3D step = describeStep();
+    return PlaceWriter3D::write(values, particles.size(), [&](std::size_t index) { return step.origin + FluidSolver3D::getLedPlace(step, particles[index], pending) * step.spacing; });
 }
 
 bool Fluid3D::spawn(math::Vec3 position, math::Vec3 velocity) {

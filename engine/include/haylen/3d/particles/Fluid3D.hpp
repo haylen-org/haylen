@@ -23,7 +23,8 @@
 
 namespace haylen::core {
 class JobSystem;
-}
+template <typename T> class TypeBuilder;
+} // namespace haylen::core
 
 namespace haylen::particles3d {
 
@@ -33,7 +34,7 @@ class ParticleKit3D;
 struct FluidSettings3D;
 
 // A liquid of particles in a box, for the eyes alone: it flows around the walls of the box, a distance field and moving balls, and pushes none of them. Its surface is a mesh that takes a new shape in every update and draws with any material, such as glass, water or lava. The compute programs of the particles plugin move the particles and build the surface on a device that runs them, where the CPU never reads them, and the task pool does the same everywhere else. Places are in meters in the space of the mesh. `Particles3DPlugin::makeFluid` makes it.
-class Fluid3D final {
+class Fluid3D final : public std::enable_shared_from_this<Fluid3D> {
   public:
     // How the particles push each other. `Sph`, smoothed particle hydrodynamics, keeps the distances between neighbors, which splashes into fine drops. `Mpm`, the material point method, works out the forces on a grid, which costs less for each particle and flows as one body, with waves that carry far.
     enum class Method : std::uint8_t {
@@ -86,6 +87,8 @@ class Fluid3D final {
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kMaxSteps = 4;
 
+    static void describe(core::TypeBuilder<Fluid3D>& type);
+
     // The jobs outlive the fluid. Throws `std::invalid_argument` for options out of their ranges, which the sentence names.
     Fluid3D(const Options& settings, core::JobSystem& workers, std::shared_ptr<ParticleKit3D> sharedKit);
     ~Fluid3D();
@@ -125,6 +128,9 @@ class Fluid3D final {
     [[nodiscard]] const graphics3d::Mesh3D& getMesh() const noexcept {
         return mesh->getMesh();
     }
+
+    // Writes where the particles stand in the surface that the last update showed, three floats each, and returns how many fit. Their order changes from one update to the next. Throws `graphics::UnsupportedError` for a fluid that moves on the GPU, whose particles the CPU never reads.
+    std::size_t readPositions(std::span<float> values) const;
 
     // The particles, none of which leaves before a clear.
     [[nodiscard]] std::size_t getCount() const noexcept {

@@ -2355,6 +2355,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/EmitterView3D.cpp
     src/3d/particles/Fluid3D.cpp
     src/3d/particles/FluidSolver3D.cpp
+    src/3d/particles/Fluids3DService.cpp
     src/3d/particles/GpuCloth3D.cpp
     src/3d/particles/GpuEmitter3D.cpp
     src/3d/particles/GpuFluid3D.cpp

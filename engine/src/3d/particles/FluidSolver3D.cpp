@@ -31,7 +31,6 @@ std::size_t FluidSolver3D::getCell(const FluidSettings3D& settings, math::Vec3 p
     return (static_cast<std::size_t>(z) * static_cast<std::size_t>(cells.y) + static_cast<std::size_t>(y)) * static_cast<std::size_t>(cells.x) + static_cast<std::size_t>(x);
 }
 
-// The place of a particle after it went on at its speed for the seconds, inside the box.
 math::Vec3 FluidSolver3D::getLedPlace(const FluidSettings3D& settings, const Particle& particle, float lead) noexcept {
     const math::Vec3 place = particle.place + particle.speed * lead;
     return {std::clamp(place.x, 0.0F, settings.size.x), std::clamp(place.y, 0.0F, settings.size.y), std::clamp(place.z, 0.0F, settings.size.z)};

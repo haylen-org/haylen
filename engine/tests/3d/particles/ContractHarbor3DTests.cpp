@@ -12,7 +12,7 @@
 
 namespace haylen::particles3d {
 
-// A plugin of C hangs a cloth in a world of its own.
+// A plugin of C hangs a cloth and pours a liquid in a world of its own.
 class ContractHarbor3DTest : public ::testing::Test {
   protected:
     // The length of the flag and how far its lower corner lies under the top of the pole before it hangs.
@@ -55,6 +55,21 @@ TEST_F(ContractHarbor3DTest, TheCornerOfAFlagFollowsTheWind) {
 
     getHarbor().retire(object.self);
     EXPECT_EQ(getHarbor().blow(object.self, {}, 1, &error), HAYLEN_RESULT_STALE);
+}
+
+TEST_F(ContractHarbor3DTest, TheWaterOfABoxSettlesAroundABall) {
+    constexpr float kRadius = 0.15F;
+    float highest = 0.0F;
+    float nearest = 0.0F;
+    ASSERT_EQ(getHarbor().pour(object.self, {0.7F, kRadius, 0.5F}, kRadius, &error), HAYLEN_RESULT_OK) << refusal;
+    ASSERT_EQ(getHarbor().settle(object.self, 0, &highest, &nearest, &error), HAYLEN_RESULT_OK) << refusal;
+    EXPECT_NEAR(highest, 0.95F, 1.0e-4F);
+
+    // Half of the box fills all of it to about half of its height.
+    ASSERT_EQ(getHarbor().settle(object.self, 240, &highest, &nearest, &error), HAYLEN_RESULT_OK) << refusal;
+    EXPECT_GT(highest, 0.3F);
+    EXPECT_LT(highest, 0.6F);
+    EXPECT_GT(nearest, kRadius);
 }
 
 } // namespace haylen::particles3d

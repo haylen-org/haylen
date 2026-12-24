@@ -10,6 +10,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -96,6 +97,7 @@ int Fluid3DBinding::getMethod(lua_State* L) {
 void Fluid3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Fluid3D> builder(L);
     ParticleMethods3D<Fluid3D>::addCollisionField(builder);
+    ParticleMethods3D<Fluid3D>::addPositions(builder);
     // clang-format off
     builder.method<&Fluid3D::update>("update")
         .method<&Fluid3D::clear>("clear")
@@ -112,6 +114,7 @@ void Fluid3DBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Fluid3D>>)
         .install();
     // clang-format on
+    lua::RegisteredObjects::add<Fluid3D>(L);
 }
 
 } // namespace haylen::lua::particles3d

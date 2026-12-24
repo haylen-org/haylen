@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `afa79e0dd8a274b376d73997a27a17c87db26ae1863ff44566e7cf9f0266d80a`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8a876caaba6162578c0e5d2ec30151bc371ceaa6af7db2a144fef8d69c6f3fb8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -90,6 +90,55 @@ typedef struct HaylenParticles3DCloths3DDescription {
 // The id of the type of `HaylenParticles3DCloths3DDescription`, the hash of `haylen.particles3d.Cloths3D.Description`.
 static const uint64_t HAYLEN_PARTICLES3D_CLOTHS3D_DESCRIPTION_TYPE = 0xEEECD99878B976B2ULL;
 
+// How the particles of a liquid push each other.
+enum HaylenParticles3DFluids3DMethod { HAYLEN_PARTICLES3D_FLUIDS3D_METHOD_SPH = 0, HAYLEN_PARTICLES3D_FLUIDS3D_METHOD_MPM = 1 };
+
+// How `create` makes a liquid. The numbers of water come from `getDefaults`.
+typedef struct HaylenParticles3DFluids3DOptions {
+    HaylenStruct header;
+    HaylenBox3D box;
+    float radius;
+    uint32_t method;
+    uint32_t simulation;
+    uint32_t iterations;
+    float viscosity;
+    float friction;
+    float restitution;
+    HaylenVec3 gravity;
+    float maxSpeed;
+    uint32_t maxParticles;
+    uint32_t maxTriangles;
+} HaylenParticles3DFluids3DOptions;
+
+// The id of the type of `HaylenParticles3DFluids3DOptions`, the hash of `haylen.particles3d.Fluids3D.Options`.
+static const uint64_t HAYLEN_PARTICLES3D_FLUIDS3D_OPTIONS_TYPE = 0x01F08954F02E9302ULL;
+
+// A ball that a liquid flows around. A plugin that puts a body of 3D physics in the liquid reads its place and its speed from `haylen.physics3d.Bodies3D`.
+typedef struct HaylenParticles3DFluids3DObstacle {
+    HaylenStruct header;
+    HaylenVec3 position;
+    float radius;
+    HaylenVec3 velocity;
+} HaylenParticles3DFluids3DObstacle;
+
+// The id of the type of `HaylenParticles3DFluids3DObstacle`, the hash of `haylen.particles3d.Fluids3D.Obstacle`.
+static const uint64_t HAYLEN_PARTICLES3D_FLUIDS3D_OBSTACLE_TYPE = 0xAEE4B559421EA29DULL;
+
+// What a liquid is now.
+typedef struct HaylenParticles3DFluids3DDescription {
+    HaylenStruct header;
+    uint32_t count;
+    uint32_t maxParticles;
+    float radius;
+    uint32_t method;
+    HaylenVec3 gravity;
+    float viscosity;
+    uint32_t simulation;
+} HaylenParticles3DFluids3DDescription;
+
+// The id of the type of `HaylenParticles3DFluids3DDescription`, the hash of `haylen.particles3d.Fluids3D.Description`.
+static const uint64_t HAYLEN_PARTICLES3D_FLUIDS3D_DESCRIPTION_TYPE = 0x7ADDA83FBA522316ULL;
+
 // What the emitters of a component do.
 typedef struct HaylenParticles3DEmitters3DFacts {
     HaylenStruct header;
@@ -167,6 +216,47 @@ typedef struct HaylenParticles3DCloths3DTable {
     // Lets a cloth go. Its mesh stays as it is for whatever still draws it.
     HaylenResult (*release)(void* self, HaylenHandle cloth, HaylenError* error);
 } HaylenParticles3DCloths3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DFluids3DTable`.
+static const char HAYLEN_PARTICLES3D_FLUIDS3D_SERVICE[] = "haylen.particles3d.Fluids3D";
+
+// The liquids of plugins, such as water, lava and mud: particles that push each other in a box and flow around its walls, a solid and moving balls, under one surface that is a mesh. A liquid is for the eyes alone and pushes nothing. A plugin makes one, fills a part of its box, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world with any material. Every place is in meters in the space of the mesh, so an instance of the mesh places, turns and scales the liquid in the world. When another GPU device replaces a lost one, a liquid that moved there goes on empty.
+typedef struct HaylenParticles3DFluids3DTable {
+    // Returns the options of water in a box of two by one by two meters that stands on the origin and moves on the GPU, which a plugin changes before it makes a liquid.
+    void (*getDefaults)(void* self, HaylenParticles3DFluids3DOptions* result);
+    // Makes a liquid without particles.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenParticles3DFluids3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns what a liquid is now.
+    HaylenResult (*describe)(void* self, HaylenHandle fluid, HaylenParticles3DFluids3DDescription* result, HaylenError* error);
+    // Moves a liquid and gives its mesh the new surface, once in each frame before the frame renders. The liquid moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile.
+    HaylenResult (*update)(void* self, HaylenHandle fluid, float deltaSeconds, HaylenError* error);
+    // Adds one particle, such as those of a tap in each frame. The box takes in a position outside of it.
+    HaylenResult (*spawn)(void* self, HaylenHandle fluid, HaylenVec3 position, HaylenVec3 velocity, bool* result, HaylenError* error);
+    // Fills the part of an area that lies inside the box with particles two radii apart. A plugin fills where no particle is yet, since particles that start inside others burst apart.
+    HaylenResult (*fill)(void* self, HaylenHandle fluid, HaylenBox3D area, HaylenVec3 velocity, uint32_t* result, HaylenError* error);
+    // Takes every particle away.
+    HaylenResult (*clear)(void* self, HaylenHandle fluid, HaylenError* error);
+    // Places the balls that a liquid flows around from the next update on, in the place of those before. They stand where they are until another call.
+    HaylenResult (*setObstacles)(void* self, HaylenHandle fluid, const HaylenParticles3DFluids3DObstacle* obstacles, size_t obstaclesCount, HaylenError* error);
+    // Gives a fluid a solid of any form to flow around, such as the inside of a bowl, in the place of the one before. A particle that lies deeper in the solid than the `band` of the field stays there.
+    HaylenResult (*setCollisionField)(void* self, HaylenHandle fluid, const HaylenProcedural3DGenerators3DField* field, HaylenVec3 position, HaylenError* error);
+    // Takes the solid away.
+    HaylenResult (*clearCollisionField)(void* self, HaylenHandle fluid, HaylenError* error);
+    // Changes the acceleration of a fluid.
+    HaylenResult (*setGravity)(void* self, HaylenHandle fluid, HaylenVec3 gravity, HaylenError* error);
+    // Changes how thick a liquid is, such as lava that cools.
+    HaylenResult (*setViscosity)(void* self, HaylenHandle fluid, float viscosity, HaylenError* error);
+    // Returns a handle of the mesh of the surface, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself. Its colors are white and it has no texture coordinates.
+    HaylenResult (*getMesh)(void* self, HaylenHandle fluid, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Writes where every particle stands in the surface of the last update, in one call. The order of the particles changes from one update to the next. It fails with `unsupported` for a fluid that moves on the GPU, whose particles the CPU never reads, so make the fluid with the simulation `cpu`.
+    HaylenResult (*readPositions)(void* self, HaylenHandle fluid, varn_dataview* positions, uint32_t* result, HaylenError* error);
+    // Returns a fluid as an object of the registered type `Fluid3D`, which reaches a script as a fluid of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the fluid itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle fluid, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a fluid that a script or another plugin hands over as an object of the registered type `Fluid3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the fluid takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a fluid go. Its mesh stays as it is for whatever still draws it.
+    HaylenResult (*release)(void* self, HaylenHandle fluid, HaylenError* error);
+} HaylenParticles3DFluids3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DEmitters3DTable`.
 static const char HAYLEN_PARTICLES3D_EMITTERS3D_SERVICE[] = "haylen.particles3d.Emitters3D";

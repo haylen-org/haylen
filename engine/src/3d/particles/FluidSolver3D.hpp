@@ -32,6 +32,9 @@ class FluidSolver3D final {
     // The settings of one part of a step of the grid. A particle crosses less than a cell in it, so it stays within the nodes that it reaches.
     [[nodiscard]] static FluidSettings3D dividePart(const FluidSettings3D& settings) noexcept;
 
+    // The place of a particle after it went on at its speed for the seconds, inside the box.
+    [[nodiscard]] static math::Vec3 getLedPlace(const FluidSettings3D& settings, const Particle& particle, float lead) noexcept;
+
     void add(std::span<const Particle> added);
     void clear() noexcept;
     [[nodiscard]] std::span<const Particle> getParticles() const noexcept {
@@ -102,7 +105,6 @@ class FluidSolver3D final {
     [[nodiscard]] static float getLevel(math::Vec3 offset, float weight) noexcept;
     void sortIntoCells(const FluidSettings3D& settings, float lead);
     [[nodiscard]] static std::size_t getCell(const FluidSettings3D& settings, math::Vec3 place) noexcept;
-    [[nodiscard]] static math::Vec3 getLedPlace(const FluidSettings3D& settings, const Particle& particle, float lead) noexcept;
     template <typename Visit> void visitNeighbors(const FluidSettings3D& settings, math::Vec3 place, Visit&& visit) const;
     template <typename Visit> static void visitNodes(const FluidSettings3D& settings, math::Vec3 place, Visit&& visit);
     void visitLayers(const FluidSettings3D& settings, core::JobSystem& jobs, core::FunctionRef<void(std::size_t, std::size_t)> visit) const;

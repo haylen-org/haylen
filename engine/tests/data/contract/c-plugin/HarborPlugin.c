@@ -1,5 +1,6 @@
 #include "HarborPlugin.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,14 +10,14 @@
 #include "haylen/contract/c/HaylenParticles3D.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-// The services that the plugin requires, and the vertices along the flag and down its pole.
-enum { HARBOR_REQUIREMENTS = 6, HARBOR_COLUMNS = 13, HARBOR_ROWS = 9, HARBOR_VERTICES = HARBOR_COLUMNS * HARBOR_ROWS, HARBOR_INDICES = (HARBOR_COLUMNS - 1) * (HARBOR_ROWS - 1) * 6 };
+// The services that the plugin requires, the vertices along the flag and down its pole, and the most drops of the water.
+enum { HARBOR_REQUIREMENTS = 7, HARBOR_COLUMNS = 13, HARBOR_ROWS = 9, HARBOR_VERTICES = HARBOR_COLUMNS * HARBOR_ROWS, HARBOR_INDICES = (HARBOR_COLUMNS - 1) * (HARBOR_ROWS - 1) * 6, HARBOR_DROPS = 512 };
 
 // The meters between two vertices of the flag, and the seconds of an update.
 static const float HARBOR_SPACING = 0.1F;
 static const float HARBOR_UPDATE = 1.0F / 60.0F;
 
-// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of everything that it makes, the world with the flag and the memory that receives the places of its vertices.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of everything that it makes, the world with the flag and the water, where the ball stands in the water, and the memory that receives the places of the vertices and the drops.
 typedef struct HarborState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[HARBOR_REQUIREMENTS];
@@ -26,10 +27,13 @@ typedef struct HarborState {
     HaylenObject materials;
     HaylenObject worlds;
     HaylenObject cloths;
+    HaylenObject fluids;
     HaylenOwner owner;
     HaylenHandle material;
     HaylenHandle world;
     HaylenHandle flag;
+    HaylenHandle water;
+    HaylenVec3 ball;
     varn_dataview* places;
 } HarborState;
 
@@ -55,7 +59,7 @@ static HaylenResult harborMakeWorld(HarborState* state, HaylenError* error) {
     return worlds->create(state->worlds.self, state->owner, &world, &state->world, error);
 }
 
-// Draws the mesh of a cloth where the cloth stands.
+// Draws a mesh at the origin of the world, where the flag and the water stand.
 static HaylenResult harborPlace(HarborState* state, HaylenHandle mesh, HaylenError* error) {
     static const HaylenMat4 origin = {{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}};
     const HaylenGraphics3DRenderWorlds3DTable* worlds = (const HaylenGraphics3DRenderWorlds3DTable*)state->worlds.table;
@@ -171,6 +175,80 @@ static HaylenResult harborFindCorner(void* self, HaylenVec3* corner, HaylenError
     return result;
 }
 
+// The drops are large, so few of them fill half of the box.
+static HaylenResult harborPour(void* self, HaylenVec3 ball, float radius, HaylenError* error) {
+    HarborState* state = (HarborState*)self;
+    const HaylenParticles3DFluids3DTable* fluids = (const HaylenParticles3DFluids3DTable*)state->fluids.table;
+    const HaylenBox3D box = {{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}};
+    const HaylenBox3D half = {{0.0F, 0.0F, 0.0F}, {0.5F, 1.0F, 1.0F}};
+    const HaylenVec3 still = {0.0F, 0.0F, 0.0F};
+    HaylenParticles3DFluids3DOptions options;
+    HaylenParticles3DFluids3DObstacle obstacle;
+    HaylenHandle mesh = 0;
+    uint32_t count = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    fluids->getDefaults(state->fluids.self, &options);
+    options.box = box;
+    options.radius = 0.05F;
+    options.method = HAYLEN_PARTICLES3D_FLUIDS3D_METHOD_MPM;
+    options.simulation = HAYLEN_PARTICLES3D_SIMULATION3D_CPU;
+    options.maxParticles = HARBOR_DROPS;
+    result = fluids->create(state->fluids.self, state->owner, &options, &state->water, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&obstacle, 0, sizeof obstacle);
+    obstacle.header.type = HAYLEN_PARTICLES3D_FLUIDS3D_OBSTACLE_TYPE;
+    obstacle.position = ball;
+    obstacle.radius = radius;
+    state->ball = ball;
+    result = fluids->setObstacles(state->fluids.self, state->water, &obstacle, 1, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = fluids->fill(state->fluids.self, state->water, half, still, &count, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = fluids->getMesh(state->fluids.self, state->water, state->owner, &mesh, error);
+    }
+
+    return result == HAYLEN_RESULT_OK ? harborPlace(state, mesh, error) : result;
+}
+
+static HaylenResult harborSettle(void* self, uint32_t updates, float* highest, float* nearest, HaylenError* error) {
+    const HarborState* state = (const HarborState*)self;
+    const HaylenPlatformDataViewsTable* views = (const HaylenPlatformDataViewsTable*)state->dataViews.table;
+    const HaylenParticles3DFluids3DTable* fluids = (const HaylenParticles3DFluids3DTable*)state->fluids.table;
+    HaylenBytes bytes = {0};
+    const float* drops = NULL;
+    uint32_t count = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    for (uint32_t update = 0; update < updates && result == HAYLEN_RESULT_OK; ++update) {
+        result = fluids->update(state->fluids.self, state->water, HARBOR_UPDATE, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = fluids->readPositions(state->fluids.self, state->water, state->places, &count, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = views->read(state->dataViews.self, state->places, &bytes, error);
+    }
+
+    *highest = 0.0F;
+    *nearest = HUGE_VALF;
+    drops = (const float*)bytes.data;
+    for (uint32_t drop = 0; drop < count && result == HAYLEN_RESULT_OK; ++drop) {
+        const float x = drops[drop * 3] - state->ball.x;
+        const float y = drops[drop * 3 + 1] - state->ball.y;
+        const float z = drops[drop * 3 + 2] - state->ball.z;
+        *highest = fmaxf(*highest, drops[drop * 3 + 1]);
+        *nearest = fminf(*nearest, sqrtf(x * x + y * y + z * z));
+    }
+
+    return result;
+}
+
 static void harborRetire(void* self) {
     HarborState* state = (HarborState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
@@ -192,7 +270,7 @@ static HaylenResult harborStart(void* self, const HaylenKernel* kernel, HaylenEr
     owner.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
     result = lifetimes->create(state->lifetimes.self, &owner, &state->owner, error);
     if (result == HAYLEN_RESULT_OK) {
-        result = views->allocate(state->dataViews.self, sizeof(float) * 3 * HARBOR_VERTICES, &state->places, error);
+        result = views->allocate(state->dataViews.self, sizeof(float) * 3 * HARBOR_DROPS, &state->places, error);
     }
 
     if (result == HAYLEN_RESULT_OK) {
@@ -225,7 +303,7 @@ static void harborRequire(HarborState* state, size_t index, const char* service,
 
 // The state of each definition holds everything that the definition points to, which `harborRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_harbor(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestHarborTable table = {harborBlow, harborFindCorner, harborRetire};
+    static const TestHarborTable table = {harborBlow, harborFindCorner, harborPour, harborSettle, harborRetire};
     HarborState* state = (HarborState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -242,6 +320,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_harbor(const HaylenKernel* ker
     harborRequire(state, 3, HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE, &state->materials);
     harborRequire(state, 4, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SERVICE, &state->worlds);
     harborRequire(state, 5, HAYLEN_PARTICLES3D_CLOTHS3D_SERVICE, &state->cloths);
+    harborRequire(state, 6, HAYLEN_PARTICLES3D_FLUIDS3D_SERVICE, &state->fluids);
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

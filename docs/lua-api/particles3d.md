@@ -789,6 +789,21 @@ Adds a particle and returns whether the liquid had room for it. The box takes in
 
 Fills the part of the [Box3D](math.md) `area` that lies inside the box of the liquid with particles two radii apart, and returns how many it added. Call it where no particle is yet, since particles that start inside others burst apart.
 
+### fluid:readPositions(buffer, first)
+
+Copies the `x`, `y` and `z` of every particle, where the surface of the last update shows it, into a [float buffer](collections.md#float-buffers), three values for each particle from the value at `first`, which defaults to 1, and returns how many particles fit. The order of the particles changes from one update to the next. A liquid whose property `simulation` is `'gpu'` raises an error, so make the liquid that a script reads with `simulation = 'cpu'`.
+
+```lua
+local collections = require('haylen.collections')
+local m = require('haylen.math')
+local particles3d = require('haylen.particles3d')
+
+local tank = particles3d.newFluid({simulation = 'cpu', radius = 0.05, maxParticles = 4000})
+tank:fill(m.box3d({-1, 0, -1}, {1, 0.4, 1}))
+local positions = collections.newFloatBuffer(3 * 4000)
+print(tank:readPositions(positions) == tank.count) -- true
+```
+
 ### fluid:clear()
 
 Takes every particle away.
@@ -1067,6 +1082,7 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A fluid flows around at most 16 obstacles.` | Raised by `fluid:setObstacles`. |
 | `The radius of an obstacle of a fluid is above 0.` | Raised by `fluid:setObstacles`. |
 | `The time of the update of a fluid is at least 0.` | Raised by `fluid:update`. |
+| `A fluid that moves on the GPU keeps its particles there, so the CPU reads none of them. Make the fluid with the simulation "cpu" to read its particles.` | Raised by `fluid:readPositions`. |
 | `The mesh of a cloth holds at most 262144 vertices.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
 | `The pinned vertices of a cloth name a vertex past the last one of its mesh.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
 | `A cloth with vertices that hang from no pinned one needs a "box" to fall in.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 418 of the contract.
+The engine follows version 419 of the contract.
 
 ## The context ai
 
@@ -11926,6 +11926,84 @@ What a cloth is now.
 | `wind` | `vec3` | The speed of the air. |
 | `gusts` | `f32` | The share of the wind that its gusts sway to the sides. |
 | `simulation` | `enum<Simulation3D>` | Where the cloth moves. |
+
+### `haylen.particles3d.Fluids3D`
+
+A singleton service. The liquids of plugins, such as water, lava and mud: particles that push each other in a box and flow around its walls, a solid and moving balls, under one surface that is a mesh. A liquid is for the eyes alone and pushes nothing. A plugin makes one, fills a part of its box, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world with any material. Every place is in meters in the space of the mesh, so an instance of the mesh places, turns and scales the liquid in the world. When another GPU device replaces a lost one, a liquid that moved there goes on empty. The C++ layer calls it through `particles3d::Fluids3DClient` and implements it through `particles3d::Fluids3DProvider`.
+
+In Lua: Scripts make liquids with `particles3d.newFluid`, whose methods and properties do what these functions do.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaults()` | `struct<Options>` | `frame` | None | Returns the options of water in a box of two by one by two meters that stands on the origin and moves on the GPU, which a plugin changes before it makes a liquid. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Fluid3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a liquid without particles. |
+| `describe(fluid: handle<Fluid3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a liquid is now. |
+| `update(fluid: handle<Fluid3D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a liquid and gives its mesh the new surface, once in each frame before the frame renders. The liquid moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile. |
+| `spawn(fluid: handle<Fluid3D>, position: vec3, velocity: vec3)` | `bool` | `frame` | `invalid`, `stale` | Adds one particle, such as those of a tap in each frame. The box takes in a position outside of it. |
+| `fill(fluid: handle<Fluid3D>, area: box3d, velocity: vec3)` | `u32` | `frame` | `invalid`, `stale` | Fills the part of an area that lies inside the box with particles two radii apart. A plugin fills where no particle is yet, since particles that start inside others burst apart. |
+| `clear(fluid: handle<Fluid3D>)` | Nothing | `frame` | `stale` | Takes every particle away. |
+| `setObstacles(fluid: handle<Fluid3D>, obstacles: list<struct<Obstacle>>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places the balls that a liquid flows around from the next update on, in the place of those before. They stand where they are until another call. |
+| `setCollisionField(fluid: handle<Fluid3D>, field: struct<procedural3d.Generators3D.Field>, position: vec3)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a fluid a solid of any form to flow around, such as the inside of a bowl, in the place of the one before. A particle that lies deeper in the solid than the `band` of the field stays there. |
+| `clearCollisionField(fluid: handle<Fluid3D>)` | Nothing | `frame` | `stale` | Takes the solid away. |
+| `setGravity(fluid: handle<Fluid3D>, gravity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the acceleration of a fluid. |
+| `setViscosity(fluid: handle<Fluid3D>, viscosity: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes how thick a liquid is, such as lava that cools. |
+| `getMesh(fluid: handle<Fluid3D>, owner: owner)` | `handle<graphics3d.Meshes3D.Mesh3D>` | `frame` | `stale` | Returns a handle of the mesh of the surface, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself. Its colors are white and it has no texture coordinates. |
+| `readPositions(fluid: handle<Fluid3D>, positions: view)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Writes where every particle stands in the surface of the last update, in one call. The order of the particles changes from one update to the next. It fails with `unsupported` for a fluid that moves on the GPU, whose particles the CPU never reads, so make the fluid with the simulation `cpu`. |
+| `getInstance(fluid: handle<Fluid3D>)` | `instance` | `frame` | `stale` | Returns a fluid as an object of the registered type `Fluid3D`, which reaches a script as a fluid of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the fluid itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Fluid3D>` | `frame` | `invalid`, `stale` | Returns a handle of a fluid that a script or another plugin hands over as an object of the registered type `Fluid3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the fluid takes its handle here. |
+| `release(fluid: handle<Fluid3D>)` | Nothing | `frame` | `stale` | Lets a fluid go. Its mesh stays as it is for whatever still draws it. |
+
+#### The enum `Fluids3D.Method` of particles3d
+
+How the particles of a liquid push each other.
+
+| Value | Description |
+| --- | --- |
+| `sph` | Smoothed particle hydrodynamics, which keeps the distances between neighbors and splashes into fine drops. |
+| `mpm` | The material point method, which works out the forces on a grid, costs less for each particle and flows as one body, with waves that carry far. |
+
+#### The struct `Fluids3D.Options` of particles3d
+
+How `create` makes a liquid. The numbers of water come from `getDefaults`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `box` | `box3d` | The box that holds the liquid. Each side is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long. |
+| `radius` | `f32` | The radius of a particle in meters. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on. |
+| `method` | `enum<Method>` | How the particles push each other. |
+| `simulation` | `enum<Simulation3D>` | Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells. |
+| `iterations` | `u32` | The passes of a step, from 1 to 16. More of them compress the liquid less and cost more. |
+| `viscosity` | `f32` | The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey. |
+| `friction` | `f32` | The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1. |
+| `restitution` | `f32` | The share of its speed into a surface that a particle bounces back with, from 0 to 1. |
+| `gravity` | `vec3` | The acceleration of every particle in meters per second squared. |
+| `maxSpeed` | `f32` | The fastest speed of a particle in meters per second, above 0. |
+| `maxParticles` | `u32` | The most particles, from 1 to 1048576. |
+| `maxTriangles` | `u32` | The most triangles of the surface, from 1 to 1048576, or 0 for as many as suit the box. |
+
+#### The struct `Fluids3D.Obstacle` of particles3d
+
+A ball that a liquid flows around. A plugin that puts a body of 3D physics in the liquid reads its place and its speed from `haylen.physics3d.Bodies3D`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The center of the ball. |
+| `radius` | `f32` | The radius in meters, above 0. |
+| `velocity` | `vec3` | The speed in meters per second, which carries the liquid along. |
+
+#### The struct `Fluids3D.Description` of particles3d
+
+What a liquid is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `count` | `u32` | The particles, none of which leaves before `clear`, which is how many places `readPositions` writes. |
+| `maxParticles` | `u32` | The most particles that it holds. |
+| `radius` | `f32` | The radius of a particle. |
+| `method` | `enum<Method>` | How the particles push each other. |
+| `gravity` | `vec3` | The acceleration of every particle. |
+| `viscosity` | `f32` | The share of the difference between the speeds of neighbors that a step evens out. |
+| `simulation` | `enum<Simulation3D>` | Where the particles move. |
 
 ### `haylen.particles3d.Emitters3D`
 
