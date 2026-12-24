@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "core/PluginCalls.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -799,7 +800,7 @@ bool RemoteFile::isWaiting(std::uint64_t offset) noexcept {
         return state->isWaiting(offset);
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(state->mutex);
-        state->fail(exception.what());
+        state->fail(core::ExceptionText::describe(exception));
         return false;
     }
 }

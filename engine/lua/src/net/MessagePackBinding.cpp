@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/MessagePack.hpp"
 #include "haylen/core/MessagePackTimestamp.hpp"
@@ -115,7 +116,7 @@ int MessagePackBinding::decodeAsync(lua_State* L, int codec, int bytes) {
                 lua_settop(state, top);
             });
         } catch (const std::exception& exception) {
-            promise.reject(lua::Promise::Failure{.code = "invalid", .message = exception.what()});
+            promise.reject(lua::Promise::Failure{.code = "invalid", .message = haylen::core::ExceptionText::describe(exception)});
             return;
         }
 

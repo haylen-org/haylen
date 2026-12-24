@@ -4,6 +4,7 @@
 #include <exception>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -51,7 +52,7 @@ bool Messages::deliver(const MSG& message) {
         try {
             kept = hook.message(seen);
         } catch (const std::exception& error) {
-            core::Log::error("A hook of the messages of Windows failed to see a message: {}", error.what());
+            core::Log::error("A hook of the messages of Windows failed to see a message: {}", core::ExceptionText::describe(error));
         }
     });
     // clang-format on

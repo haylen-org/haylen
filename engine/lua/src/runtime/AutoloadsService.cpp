@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "runtime/Autoloads.hpp"
 
 namespace haylen::lua {
@@ -51,7 +52,7 @@ HaylenHandle AutoloadsService::add(AutoloadClient autoload, HaylenOwner owner) {
         load(handle);
     } catch (const std::exception& error) {
         registry->remove(handle);
-        throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("The autoload \"{}\" of a plugin did not load: {}", module, error.what()));
+        throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("The autoload \"{}\" of a plugin did not load: {}", module, haylen::core::ExceptionText::describe(error)));
     }
 
     return handle;

@@ -909,6 +909,9 @@ class Manager final {
     // Runs a step of the creation of an asset and turns its failure into a `LoadError` that names the asset.
     static void create(const Request& request, const std::function<void()>& step);
 
+    // The text of a failure, with the name of the asset before a text that names nothing, such as that of a device without memory left.
+    [[nodiscard]] static std::string explain(const std::exception& failure, std::string_view path);
+
     // A failure of the JSON reader in a file of an asset, in plain words that name the asset.
     [[nodiscard]] static std::string describeJson(const core::Json::exception& failure, const Request& request);
 

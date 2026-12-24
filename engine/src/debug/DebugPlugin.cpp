@@ -32,6 +32,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -680,7 +681,7 @@ void DebugPlugin::answerInspection(const std::vector<std::string>& path, const s
             entries.push_back(debug::Inspector::describeEntry(entry));
         }
     } catch (const std::exception& error) {
-        reply(false, {{"code", "invalidPath"}, {"message", error.what()}});
+        reply(false, {{"code", "invalidPath"}, {"message", core::ExceptionText::describe(error)}});
         return;
     }
     reply(true, {{"path", debug::Inspector::joinPath(path)}, {"entries", std::move(entries)}});

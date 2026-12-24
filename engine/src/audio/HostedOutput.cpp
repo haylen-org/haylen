@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "audio/ChannelMap.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
@@ -94,7 +95,7 @@ ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* co
         try {
             self.playback = self.output.open({.sampleRate = descriptor->sampleRate, .channels = descriptor->channels, .latency = toContract(self.latency)}, self.mix.getClient());
         } catch (const std::exception& error) {
-            self.refusal = error.what();
+            self.refusal = core::ExceptionText::describe(error);
             return MA_ERROR;
         }
 

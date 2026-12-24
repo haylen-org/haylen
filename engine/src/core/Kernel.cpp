@@ -30,6 +30,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -206,7 +207,7 @@ void Kernel::shutdown() noexcept {
         try {
             state->scope->stopProcess(*member);
         } catch (const std::exception& exception) {
-            Log::error("The plugin \"{}\" of the process failed to stop. {}", member->getId(), exception.what());
+            Log::error("The plugin \"{}\" of the process failed to stop. {}", member->getId(), ExceptionText::describe(exception));
         } catch (...) {
             Log::error("The plugin \"{}\" of the process failed to stop.", member->getId());
         }

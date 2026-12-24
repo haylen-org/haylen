@@ -9,6 +9,7 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Quat.hpp"
@@ -74,7 +75,7 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
     try {
         bytes = std::make_shared<const std::vector<std::uint8_t>>(session.readModelData(entry.id));
     } catch (const std::exception& error) {
-        core::Log::warning("The XR runtime did not give the file of the model of a controller, so the controller shows the model of Haylen. {}", error.what());
+        core::Log::warning("The XR runtime did not give the file of the model of a controller, so the controller shows the model of Haylen. {}", core::ExceptionText::describe(error));
         entry.load = Load::Failed;
         return;
     }

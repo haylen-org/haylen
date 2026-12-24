@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/ScreenOpenerClient.hpp"
 #include "haylen/platform/ScreenOpenersClient.hpp"
@@ -124,7 +125,7 @@ void Screens::present() {
             return;
         }
     } catch (const std::exception& error) {
-        relay.finish(request.id, false, core::Json{{"message", std::format("The screen \"{}\" of \"{}\" did not open. {}", request.screen, request.plugin, error.what())}, {"code", "exception"}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
+        relay.finish(request.id, false, core::Json{{"message", std::format("The screen \"{}\" of \"{}\" did not open. {}", request.screen, request.plugin, core::ExceptionText::describe(error))}, {"code", "exception"}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         return;
     }
 

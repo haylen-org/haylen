@@ -22,6 +22,7 @@
 #include "graphics/TextureCompressionBinding.hpp"
 #include "graphics/TextureSimulationBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -1011,7 +1012,7 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
         try {
             texture = device->createTexture(*result.value, options);
         } catch (const std::exception& error) {
-            promise.reject(error.what());
+            promise.reject(haylen::core::ExceptionText::describe(error));
             return;
         }
 

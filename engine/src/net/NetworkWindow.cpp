@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -140,7 +141,7 @@ void NetworkWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
     try {
         tools.setRecording(!tools.isRecording());
     } catch (const std::exception& error) {
-        failure = error.what();
+        failure = core::ExceptionText::describe(error);
     }
 
     gui.set("failure", {{"text", failure}, {"visible", !failure.empty()}});

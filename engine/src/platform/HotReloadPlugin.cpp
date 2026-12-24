@@ -11,6 +11,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
@@ -425,7 +426,7 @@ void HotReloadPlugin::readIds(core::Engine& engine, Report& report) {
         engine.getAssets().readIds();
         report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "The ids of the assets changed, so the next load by an id reads the asset that has it now."});
     } catch (const std::exception& error) {
-        core::AppError rejection(std::string("The ids of the assets could not be read: ") + error.what());
+        core::AppError rejection(std::string("The ids of the assets could not be read: ") + core::ExceptionText::describe(error));
         rejection.setCode(core::AppError::Code::Asset);
         report.files.push_back({.path = path, .change = Change::Rejected, .reason = rejection.getMessage()});
         report.rejected.push_back({.path = path, .error = std::move(rejection)});
@@ -450,8 +451,8 @@ bool HotReloadPlugin::reloadHandled(core::Engine& engine, const Batch& batch, Re
 
             inPlace = inPlace || result.change == Change::InPlace;
         } catch (const std::exception& error) {
-            core::Log::warning("The file \"{}\" could not be reloaded yet: {}", handled.path, error.what());
-            core::AppError rejection(std::string("The file \"") + handled.path + "\" could not be reloaded: " + error.what());
+            core::Log::warning("The file \"{}\" could not be reloaded yet: {}", handled.path, core::ExceptionText::describe(error));
+            core::AppError rejection(std::string("The file \"") + handled.path + "\" could not be reloaded: " + core::ExceptionText::describe(error));
             report.files.push_back({.path = handled.path, .change = Change::Rejected, .reason = rejection.getMessage()});
             report.rejected.push_back({.path = handled.path, .error = std::move(rejection)});
         }

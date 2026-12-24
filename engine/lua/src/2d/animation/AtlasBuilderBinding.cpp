@@ -9,6 +9,7 @@
 
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -94,7 +95,7 @@ int AtlasBuilderBinding::buildAsync(lua_State* L) {
             haylen::graphics::Texture texture = device->createTexture(result.value->image, options.texture);
             atlas = std::make_shared<haylen::animation2d::SpriteAtlas>(haylen::animation2d::AtlasBuilder::finish(std::move(*result.value), std::move(texture)));
         } catch (const std::exception& error) {
-            promise.reject(error.what());
+            promise.reject(haylen::core::ExceptionText::describe(error));
             return;
         }
 

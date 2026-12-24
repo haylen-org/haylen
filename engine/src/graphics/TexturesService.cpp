@@ -18,6 +18,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -197,7 +198,7 @@ void TexturesService::finish(HaylenHandle callback, const Decode& decode, const 
             result.texture = take(decode, *image.value);
             result.outcome = TexturesClient::Outcome::Completed;
         } catch (const std::exception& refusal) {
-            failure = refusal.what();
+            failure = core::ExceptionText::describe(refusal);
         }
     }
 

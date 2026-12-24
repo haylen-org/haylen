@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -116,7 +117,7 @@ class StorageBinding final {
             });
             // clang-format on
         } catch (const std::exception& error) {
-            promise.reject(error.what());
+            promise.reject(haylen::core::ExceptionText::describe(error));
             return;
         }
 

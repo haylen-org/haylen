@@ -8,6 +8,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -103,7 +104,7 @@ void EmbeddingService::report(core::EmbeddingClient::ReportKind kind, std::strin
         try {
             listener.callback->invoke(form.header);
         } catch (const std::exception& error) {
-            core::Log::error("A listener of the reports of the player failed: {}", error.what());
+            core::Log::error("A listener of the reports of the player failed: {}", core::ExceptionText::describe(error));
         }
     }
 

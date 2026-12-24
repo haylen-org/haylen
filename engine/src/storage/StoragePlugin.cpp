@@ -16,6 +16,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -100,13 +101,13 @@ void StoragePlugin::start(core::Engine& engine) {
     try {
         preferences->load();
     } catch (const std::exception& error) {
-        core::Log::warning("{} The app starts with default preferences, and the next save replaces the file.", error.what());
+        core::Log::warning("{} The app starts with default preferences, and the next save replaces the file.", core::ExceptionText::describe(error));
     }
 
     try {
         resume->load();
     } catch (const std::exception& error) {
-        core::Log::warning("{}", error.what());
+        core::Log::warning("{}", core::ExceptionText::describe(error));
     }
 
     // The plugin hears the app going to the background after the listeners of the app, so what they changed is saved with the rest, and it hears the app coming back after them too.

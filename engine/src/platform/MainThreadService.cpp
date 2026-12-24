@@ -7,6 +7,7 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::platform {
 
@@ -51,7 +52,7 @@ void MainThreadService::finish(const std::shared_ptr<Record>& record) {
     try {
         std::rethrow_exception(record->failure);
     } catch (const std::exception& error) {
-        throw std::runtime_error(std::string("A work that a plugin ran on the main thread failed: ") + error.what());
+        throw std::runtime_error(std::string("A work that a plugin ran on the main thread failed: ") + core::ExceptionText::describe(error));
     }
 }
 

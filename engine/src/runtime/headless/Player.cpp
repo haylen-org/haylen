@@ -17,6 +17,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "runtime/EmbeddingService.hpp"
@@ -62,7 +63,7 @@ int Player::run(const Options& options) {
     try {
         return play(options);
     } catch (const std::exception& exception) {
-        core::Log::error("{}", exception.what());
+        core::Log::error("{}", core::ExceptionText::describe(exception));
         return 1;
     }
 }

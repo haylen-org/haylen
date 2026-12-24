@@ -8,6 +8,7 @@
 
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "nodes/PrefabResolver.hpp"
 
 namespace haylen::nodes {
@@ -35,7 +36,7 @@ PrefabBuild::Progress PrefabBuild::advance() {
     try {
         progress = step();
     } catch (const std::exception& failure) {
-        error = failure.what();
+        error = core::ExceptionText::describe(failure);
     }
 
     // The callbacks run code of the app, whose failure is no failure of the build.

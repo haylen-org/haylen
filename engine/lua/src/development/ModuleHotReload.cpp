@@ -13,6 +13,7 @@
 #include "development/ModuleSnapshot.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Reference.hpp"
@@ -110,7 +111,7 @@ bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std
             result = reloader.reload(path);
         } catch (const std::exception& exception) {
             lua_settop(L, top);
-            result = {.status = ModuleReloader::Status::Failed, .error = ErrorReader::read(exception.what())};
+            result = {.status = ModuleReloader::Status::Failed, .error = ErrorReader::read(haylen::core::ExceptionText::describe(exception))};
         }
 
         // Code that a module registers may ask for a restart as it refuses a change that cannot apply in place, such as other properties of a component type.

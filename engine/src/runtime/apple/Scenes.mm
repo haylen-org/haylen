@@ -3,6 +3,7 @@
 #if !TARGET_OS_OSX
 #include <exception>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::platform::apple {
@@ -16,7 +17,7 @@ void Scenes::add(std::string_view plugin, const std::vector<PluginScenes::Declar
         try {
             scenes.add(plugin, scene);
         } catch (const std::exception& error) {
-            core::Log::error("{}", error.what());
+            core::Log::error("{}", haylen::core::ExceptionText::describe(error));
         }
     }
 }

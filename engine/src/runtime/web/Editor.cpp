@@ -19,6 +19,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -391,7 +392,7 @@ int Editor::loadZip(double request, const std::uint8_t* bytes, int size) {
         try {
             package = io::Package::openZip(std::vector<std::uint8_t>(bytes, bytes + size), "app.zip", editorLocation());
         } catch (const std::exception& error) {
-            throw Call::Error("package", error.what());
+            throw Call::Error("package", core::ExceptionText::describe(error));
         }
         checkBudget(measure(*package));
 

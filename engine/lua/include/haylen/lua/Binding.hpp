@@ -11,6 +11,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FunctionTraits.hpp"
 #include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -22,18 +23,16 @@ namespace haylen::lua {
 // Turns C++ functions, member functions and data members into Lua functions and registers modules.
 class Binding final {
   public:
-    // Runs `body` and turns a C++ exception into a Lua error with the same message, a `CodedError` into the table of its failure, and a failed allocation into a sentence that says the app ran out of memory. Lua errors raised inside `body` pass through untouched.
+    // Runs `body` and turns a C++ exception into a Lua error with the same message, a `CodedError` into the table of its failure, and an exception of the standard library into the sentence of `core::ExceptionText`. Lua errors raised inside `body` pass through untouched.
     template <typename Body> static int guarded(lua_State* L, Body&& body) {
         std::string message;
         std::optional<CodedError> coded;
         try {
             return body();
-        } catch (const std::bad_alloc&) {
-            message = "The app ran out of memory.";
         } catch (const CodedError& failure) {
             coded.emplace(failure);
         } catch (const std::exception& exception) {
-            message = exception.what();
+            message = haylen::core::ExceptionText::describe(exception);
         }
 
         if (coded) {

@@ -18,6 +18,7 @@
 #include "3d/navigation/recast/NavMeshState.hpp"
 #include "3d/navigation/recast/NearestPolygon.hpp"
 #include "3d/navigation/recast/RandomPoints.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d::recast {
@@ -346,7 +347,7 @@ void NavMeshBackend3D::update(core::JobSystem* jobs) {
             try {
                 result.value.emplace(NavMeshState::buildColumn(state->settings, state->grid, std::move(work)));
             } catch (const std::exception& exception) {
-                result.error = exception.what();
+                result.error = core::ExceptionText::describe(exception);
             }
             state->finish(index, std::move(result));
             continue;

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "audio/ChannelMap.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/port/Contract.hpp"
@@ -329,7 +330,7 @@ void Device::requestRoute(Connection& target, const Mixer::Setup& setup) {
     try {
         setup.route.request(std::min(target.routeChannels, getChannelLimit(setup)));
     } catch (const std::exception& error) {
-        core::Log::warning("The system did not let the audio output play every channel that the app asked for, so it plays fewer. {}", error.what());
+        core::Log::warning("The system did not let the audio output play every channel that the app asked for, so it plays fewer. {}", core::ExceptionText::describe(error));
     }
 }
 

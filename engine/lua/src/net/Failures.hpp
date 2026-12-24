@@ -8,6 +8,7 @@
 #include <string>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/lua/CodedError.hpp"
 #include "haylen/net/Failure.hpp"
 
@@ -31,7 +32,7 @@ class Failures final {
         } catch (const std::logic_error& failure) {
             throw lua::CodedError("invalid", failure.what());
         } catch (const std::exception& failure) {
-            throw lua::CodedError("failed", failure.what());
+            throw lua::CodedError("failed", haylen::core::ExceptionText::describe(failure));
         }
     }
 

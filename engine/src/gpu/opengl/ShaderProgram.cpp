@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "gpu/opengl/Conversions.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -225,7 +226,7 @@ void ShaderProgram::finish() {
         std::ranges::for_each(externals, &ShaderProgram::finish);
     } catch (const std::exception& error) {
         progress = Progress::Failed;
-        failure = error.what();
+        failure = core::ExceptionText::describe(error);
         releaseStages();
         throw;
     }

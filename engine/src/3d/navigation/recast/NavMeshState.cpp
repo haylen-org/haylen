@@ -11,6 +11,7 @@
 #include "3d/navigation/recast/NavMeshBackend3D.hpp"
 #include "3d/navigation/recast/TileBaker.hpp"
 #include "3d/navigation/recast/TileIndex.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -97,7 +98,7 @@ void NavMeshState::indexBake(const std::shared_ptr<Bake>& bake) {
         state.addSourceLinks(*bake->source);
         bake->index = std::make_unique<TileIndex>(*bake->source, state.grid, state.settings.cellSize);
     } catch (const std::exception& exception) {
-        bake->error = exception.what();
+        bake->error = core::ExceptionText::describe(exception);
         deliverBake(bake);
         return;
     }
@@ -122,7 +123,7 @@ void NavMeshState::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t ind
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(bake->mutex);
         if (bake->error.empty()) {
-            bake->error = exception.what();
+            bake->error = core::ExceptionText::describe(exception);
         }
     }
 
@@ -139,7 +140,7 @@ void NavMeshState::deliverBake(const std::shared_ptr<Bake>& bake) {
             bake->state->start();
             result->value.emplace(std::make_unique<NavMeshBackend3D>(std::move(bake->state)));
         } catch (const std::exception& exception) {
-            result->error = exception.what();
+            result->error = core::ExceptionText::describe(exception);
         }
     } else {
         result->error = bake->error;
@@ -319,7 +320,7 @@ void NavMeshState::finish(std::size_t index, core::JobSystem::Result<Built> resu
         try {
             place(index, std::move(*result.value));
         } catch (const std::exception& exception) {
-            error = exception.what();
+            error = core::ExceptionText::describe(exception);
         }
     }
     if (!column.dirty) {

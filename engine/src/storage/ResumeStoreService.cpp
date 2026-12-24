@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"
@@ -24,7 +25,7 @@ void ResumeStoreService::load() {
         try {
             find(path.stem().string()).load();
         } catch (const std::exception& error) {
-            core::Log::warning("{}", error.what());
+            core::Log::warning("{}", core::ExceptionText::describe(error));
         }
     }
 }

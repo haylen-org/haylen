@@ -1,5 +1,6 @@
 #include "haylen/net/Http.hpp"
 
+#include "haylen/core/ExceptionText.hpp"
 #include "varn/http/HttpClient.h"
 
 #include <algorithm>
@@ -165,7 +166,7 @@ void Http::prepare(const std::shared_ptr<Transfer::State>& state) {
             try {
                 answered = added.interceptor->prepare(state->number, state->request);
             } catch (const std::exception& error) {
-                complete(state, Failure{Failure::Code::Callback, std::format("An interceptor of the request to \"{}\" failed: {}", state->url, error.what())});
+                complete(state, Failure{Failure::Code::Callback, std::format("An interceptor of the request to \"{}\" failed: {}", state->url, core::ExceptionText::describe(error))});
                 return;
             }
 
@@ -205,7 +206,7 @@ void Http::answer(const std::shared_ptr<Transfer::State>& state, Response respon
                 state->callbacks.onProgress({.received = response.body.size(), .total = response.body.size()});
             }
         } catch (const std::exception& error) {
-            complete(state, Failure{Failure::Code::Callback, std::format("A callback of the request to \"{}\" failed: {}", state->url, error.what())});
+            complete(state, Failure{Failure::Code::Callback, std::format("A callback of the request to \"{}\" failed: {}", state->url, core::ExceptionText::describe(error))});
             return;
         }
     }

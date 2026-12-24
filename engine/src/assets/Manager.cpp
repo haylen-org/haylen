@@ -15,6 +15,7 @@
 #include "haylen/assets/ContractAsset.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -462,7 +463,7 @@ std::vector<Manager::FileReload> Manager::reload(std::span<const std::string> pa
         } catch (const LoadError& failure) {
             file.error = failure;
         } catch (const std::exception& failure) {
-            file.error = LoadError(LoadError::Problem::Unreadable, failure.what());
+            file.error = LoadError(LoadError::Problem::Unreadable, core::ExceptionText::describe(failure, "The asset \"" + paths[index] + "\" did not reload."));
         }
     }
 
@@ -582,7 +583,7 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
         }
 
         const auto* error = dynamic_cast<const LoadError*>(&failure);
-        throw LoadError(error != nullptr ? error->getProblem() : LoadError::Problem::Unreadable, "The asset \"" + entry.path + "\" stays as it was after a change of the file \"" + changed + "\", which it uses. " + failure.what());
+        throw LoadError(error != nullptr ? error->getProblem() : LoadError::Problem::Unreadable, "The asset \"" + entry.path + "\" stays as it was after a change of the file \"" + changed + "\", which it uses. " + core::ExceptionText::describe(failure));
     }
 
     uses.files = listCompanions(fresh);
@@ -734,7 +735,7 @@ void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>&
     try {
         source->type.restore(restore.asset, made);
     } catch (const std::exception& failure) {
-        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, failure.what());
+        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, core::ExceptionText::describe(failure));
     }
 }
 
@@ -1155,10 +1156,8 @@ std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
         throw;
     } catch (const core::Json::exception& failure) {
         throw LoadError(LoadError::Problem::Unreadable, describeJson(failure, request));
-    } catch (const std::bad_alloc&) {
-        throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" needs more memory than the app has.");
     } catch (const std::exception& failure) {
-        throw LoadError(LoadError::Problem::Unreadable, failure.what());
+        throw LoadError(LoadError::Problem::Unreadable, explain(failure, request.path));
     }
 }
 
@@ -1195,8 +1194,12 @@ void Manager::create(const Request& request, const std::function<void()>& step) 
     } catch (const core::Json::exception& failure) {
         throw LoadError(LoadError::Problem::Unreadable, describeJson(failure, request));
     } catch (const std::exception& failure) {
-        throw LoadError(LoadError::Problem::Creation, failure.what());
+        throw LoadError(LoadError::Problem::Creation, explain(failure, request.path));
     }
+}
+
+std::string Manager::explain(const std::exception& failure, std::string_view path) {
+    return core::ExceptionText::describe(failure, "The asset \"" + std::string(path) + "\" did not load.");
 }
 
 std::string Manager::describeJson(const core::Json::exception& failure, const Request& request) {
@@ -1224,7 +1227,7 @@ void Manager::readFile(Request& request, bool streamed) const {
     } catch (const io::PackageReader::Waiting&) {
         throw makeWaitingError(request);
     } catch (const std::exception& failure) {
-        throw LoadError(findReadProblem(request.path), failure.what());
+        throw LoadError(findReadProblem(request.path), explain(failure, request.path));
     }
 }
 
@@ -1250,7 +1253,7 @@ void Manager::readArrived(Request& request, bool streamed) const {
     } catch (const io::PackageReader::Waiting&) {
         throw;
     } catch (const std::exception& failure) {
-        throw LoadError(findReadProblem(request.path), failure.what());
+        throw LoadError(findReadProblem(request.path), explain(failure, request.path));
     }
 }
 
@@ -1441,7 +1444,7 @@ void Manager::startReading(std::shared_ptr<Reading> reading) {
             reading->offset = stopped.getOffset();
             waiting = true;
         } catch (const std::exception& failure) {
-            error = failure.what();
+            error = explain(failure, reading->path);
         }
 
         jobs.postToFrame([this, owner, reading = std::move(reading), error = std::move(error), waiting] {

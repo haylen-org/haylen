@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "2d/navigation/delaunay/NavMeshBackend2D.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -93,7 +94,7 @@ void NavMeshState2D::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t ind
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(bake->mutex);
         if (bake->error.empty()) {
-            bake->error = exception.what();
+            bake->error = core::ExceptionText::describe(exception);
         }
     }
 

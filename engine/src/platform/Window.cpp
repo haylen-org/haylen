@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::platform {
@@ -291,7 +292,7 @@ void Window::end(Request& request) noexcept {
     try {
         apply(resource, std::move(report));
     } catch (const std::exception& error) {
-        core::Log::error("The window could not apply the values of the app after a request of a plugin ended: {}", error.what());
+        core::Log::error("The window could not apply the values of the app after a request of a plugin ended: {}", core::ExceptionText::describe(error));
     }
 }
 

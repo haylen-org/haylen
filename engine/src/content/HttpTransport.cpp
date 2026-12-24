@@ -1,5 +1,6 @@
 #include "content/HttpTransport.hpp"
 
+#include "haylen/core/ExceptionText.hpp"
 #include "varn/http/HttpClient.h"
 #include "varn/runtime/Scheduler.h"
 
@@ -194,7 +195,7 @@ void HttpTransport::receiveBytes(Download::State& state, std::span<const std::ui
     } catch (const Error& error) {
         stop(state, error);
     } catch (const std::exception& error) {
-        stop(state, Error(Error::Code::NetworkFailed, "The download of \"" + state.request.url + "\" stopped: " + error.what()));
+        stop(state, Error(Error::Code::NetworkFailed, "The download of \"" + state.request.url + "\" stopped: " + core::ExceptionText::describe(error)));
     }
 }
 

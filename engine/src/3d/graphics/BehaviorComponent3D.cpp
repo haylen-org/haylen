@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -184,7 +185,7 @@ void BehaviorComponent3D::Behavior::preparePlayer() {
     } catch (const std::invalid_argument& error) {
         report(std::format("The behavior graph \"{}\" of \"{}\" does not run. {}", names[wanted], model.getFile(), error.what()));
     } catch (const std::exception& error) {
-        problem = std::format("The behavior graph \"{}\" of \"{}\" does not run. {}", names[wanted], model.getFile(), error.what());
+        problem = std::format("The behavior graph \"{}\" of \"{}\" does not run. {}", names[wanted], model.getFile(), core::ExceptionText::describe(error));
         reported = true;
         throw;
     }

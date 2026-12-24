@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::platform::linux {
@@ -196,7 +197,7 @@ void VideoDecoder::feed(unsigned int length) {
     try {
         count = file->read(readOffset, std::span(chunk));
     } catch (const std::exception& failure) {
-        readFailure = failure.what();
+        readFailure = core::ExceptionText::describe(failure);
     }
 
     if (count == 0) {

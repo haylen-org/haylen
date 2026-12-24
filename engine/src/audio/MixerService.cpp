@@ -27,6 +27,7 @@
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::audio {
 
@@ -71,7 +72,7 @@ void MixerService::update(core::Engine& engine) {
         try {
             pump(pumped);
         } catch (const std::exception& failure) {
-            engine.reportError(std::format("A live audio stream of a plugin failed to read, so its voice stops. {}", failure.what()));
+            engine.reportError(std::format("A live audio stream of a plugin failed to read, so its voice stops. {}", core::ExceptionText::describe(failure)));
             getMixer().stop(pumped.voice);
         }
     }
@@ -547,7 +548,7 @@ void MixerService::setHrtfSet(std::span<const std::byte> data) {
     try {
         getMixer().setHrtfSet(std::make_shared<const HrtfSet>(HrtfFile::decode(bytes, "setHrtfSet")));
     } catch (const std::exception& failure) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+        throw core::ContractError(HAYLEN_RESULT_INVALID, core::ExceptionText::describe(failure));
     }
 }
 

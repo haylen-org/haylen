@@ -28,6 +28,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -314,7 +315,7 @@ void GltfBinding::resolveDocument(haylen::core::Engine& engine, lua_State* main,
         });
         // clang-format on
     } catch (const std::exception& exception) {
-        promise.reject(exception.what());
+        promise.reject(haylen::core::ExceptionText::describe(exception));
         return;
     }
 

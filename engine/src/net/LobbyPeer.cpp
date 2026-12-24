@@ -9,6 +9,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyConnection.hpp"
@@ -198,7 +199,7 @@ void LobbyPeer::connectDirectly(const Link& link, std::optional<std::string_view
             link.way->session->connect(link.station);
         }
     } catch (const std::exception& error) {
-        core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open: {}", error.what());
+        core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open: {}", core::ExceptionText::describe(error));
     }
 }
 

@@ -9,6 +9,7 @@
 #include "core/ReadyQueue.hpp"
 #include "core/ScheduledTask.hpp"
 #include "core/TaskStore.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/JobsClient.hpp"
 #include "haylen/debug/ObjectAccount.hpp"
@@ -86,7 +87,7 @@ std::string JobSystem::describe(const std::exception_ptr& error) {
     try {
         std::rethrow_exception(error);
     } catch (const std::exception& exception) {
-        return exception.what();
+        return ExceptionText::describe(exception);
     } catch (...) {
         return std::string(kUnknownFailure);
     }

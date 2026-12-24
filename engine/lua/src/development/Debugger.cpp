@@ -12,6 +12,7 @@
 #include "development/Evaluation.hpp"
 #include "development/ExecutionBudget.hpp"
 #include "development/HaltedStack.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -76,7 +77,7 @@ void Debugger::handleBetweenFrames(const haylen::core::Json& request) {
     try {
         lua::Runtime::protectedRun(state, [this, &request](lua_State* L) { handle(request, L); });
     } catch (const std::exception& error) {
-        fail(request, std::string("The debugger could not answer the request. ") + error.what());
+        fail(request, std::string("The debugger could not answer the request. ") + haylen::core::ExceptionText::describe(error));
     }
 }
 

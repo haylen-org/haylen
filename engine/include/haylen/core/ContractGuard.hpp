@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <exception>
+#include <new>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -10,6 +11,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::core {
 
@@ -88,6 +90,9 @@ class ContractGuard final {
         } catch (const ContractError& failure) {
             ContractError::write(error, failure.what(), failure.getCode());
             return failure.getResult();
+        } catch (const std::bad_alloc&) {
+            ContractError::write(error, ExceptionText::kNoMemory, {});
+            return HAYLEN_RESULT_OUT_OF_MEMORY;
         } catch (const std::exception& failure) {
             ContractError::write(error, failure.what(), {});
             return HAYLEN_RESULT_FAILED;

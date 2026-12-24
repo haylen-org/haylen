@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "runtime/Player.hpp"
 
@@ -78,7 +79,7 @@ OutputReport Outputs::getReport(std::uint32_t number, const Graphics& graphics) 
         return {.surface = surface, .scale = entry.scale};
     } catch (const std::exception& error) {
         entry.ending = Output::Ending::Unsupported;
-        entry.reason = error.what();
+        entry.reason = core::ExceptionText::describe(error);
         return {.ending = entry.ending, .reason = entry.reason};
     }
 }

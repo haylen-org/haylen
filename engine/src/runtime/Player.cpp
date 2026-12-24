@@ -24,6 +24,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
@@ -269,7 +270,7 @@ void Player::replaceLostDevice() {
             restoreGraphics();
         }
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
     }
 }
 
@@ -420,7 +421,7 @@ bool Player::loadPlugins(const std::filesystem::path& list) {
     try {
         process.loadPluginLibraries(list);
     } catch (const std::exception& error) {
-        const std::string reason = std::format("The plugins of the app could not load. {}", error.what());
+        const std::string reason = std::format("The plugins of the app could not load. {}", core::ExceptionText::describe(error));
         core::Log::error("{}", reason);
         reportFailure(core::AppError(reason).toJson());
         process.end(1);
@@ -448,7 +449,7 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
 
         kernel.launch(phase);
     } catch (const std::exception& error) {
-        const std::string reason = std::format("The plugins of the process could not start. {}", error.what());
+        const std::string reason = std::format("The plugins of the process could not start. {}", core::ExceptionText::describe(error));
         core::Log::error("{}", reason);
         reportFailure(core::AppError(reason).toJson());
         process.end(1);
@@ -782,8 +783,8 @@ void Player::launch() {
         heldSeconds = 0.0;
     } catch (const std::exception& error) {
         // Without an engine there is no error screen, so the failure goes to the log and the page.
-        core::Log::error("The engine could not start: {}", error.what());
-        core::Json report = core::AppError(error.what()).toJson();
+        core::Log::error("The engine could not start: {}", core::ExceptionText::describe(error));
+        core::Json report = core::AppError(core::ExceptionText::describe(error)).toJson();
         report["phase"] = "startup";
         reportFailure(report);
         Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
@@ -827,7 +828,7 @@ void Player::launchWhenReady() {
             return;
         }
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
         return;
     }
 

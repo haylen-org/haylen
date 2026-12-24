@@ -8,6 +8,7 @@
 #include "3d/gltf/FormatNames.hpp"
 #include "haylen/3d/gltf/ExtensionReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::gltf {
 
@@ -132,7 +133,7 @@ template <typename Find> void ExtensionVisitor::read(Find&& find, const std::str
             throw;
         } catch (const std::exception& failure) {
             const std::string place = pointer.empty() ? std::string("the document") : std::format("\"{}\"", pointer);
-            diagnostics.refuse(ReadError::Problem::ExtensionData, std::format("holds data of the extension \"{}\" at {} that the reader of the extension refused", entry->name, place), failure.what());
+            diagnostics.refuse(ReadError::Problem::ExtensionData, std::format("holds data of the extension \"{}\" at {} that the reader of the extension refused", entry->name, place), core::ExceptionText::describe(failure));
         }
 
         if (value) {

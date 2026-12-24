@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::platform {
 
@@ -23,7 +24,7 @@ void NoticesService::read(std::string_view file, HaylenCallback contents) {
     try {
         text = getFiles()->readText(file);
     } catch (const std::exception& error) {
-        message = error.what();
+        message = core::ExceptionText::describe(error);
     }
 
     held.invoke(NoticesClient::Contents::toC({.text = text, .message = message}).header);

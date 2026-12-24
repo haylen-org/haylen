@@ -8,6 +8,7 @@
 #include "2d/navigation/delaunay/CrowdBackend2D.hpp"
 #include "2d/navigation/delaunay/NavMeshFile2D.hpp"
 #include "2d/navigation/delaunay/NavMeshState2D.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
@@ -174,7 +175,7 @@ void NavMeshBackend2D::update(core::JobSystem* jobs) {
             try {
                 result.value.emplace(NavMeshState2D::buildTile(std::move(work)));
             } catch (const std::exception& exception) {
-                result.error = exception.what();
+                result.error = core::ExceptionText::describe(exception);
             }
             state->finish(index, std::move(result));
             continue;

@@ -12,6 +12,7 @@
 
 #include "haylen/3d/gltf/AudioSource.hpp"
 #include "haylen/audio/SoundGraph.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/io/MemoryReader.hpp"
 
 namespace haylen::graphics3d {
@@ -51,7 +52,7 @@ audio::Sound GltfSounds3D::readClip(const gltf::Document& document, const audio:
         return seconds > 0.0F && seconds <= kLongestDecoded ? audio::Sound::decode(decoders, reader) : streamed;
     } catch (const std::exception& error) {
         const std::string name = source.path.empty() ? std::format("number {}", clip) : std::format("\"{}\"", source.path);
-        notes.push_back(std::format("The model \"{}\" keeps its sound {} silent, since it does not decode: {}", document.file, name, error.what()));
+        notes.push_back(std::format("The model \"{}\" keeps its sound {} silent, since it does not decode: {}", document.file, name, core::ExceptionText::describe(error)));
         constexpr std::array<float, 1> kSilence{0.0F};
         return audio::Sound::fromSamples(kSilence, 1, kSilentRate);
     }

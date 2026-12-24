@@ -18,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
@@ -250,7 +251,7 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
     try {
         languages = addFiles(load->folder, load->paths, loaded);
     } catch (const std::exception& failure) {
-        const assets::LoadError error(assets::LoadError::Problem::Unreadable, failure.what());
+        const assets::LoadError error(assets::LoadError::Problem::Unreadable, core::ExceptionText::describe(failure));
         load->callback({}, &error);
         return;
     }
@@ -299,7 +300,7 @@ void LocalizationPlugin::loadNewFiles(std::span<const std::string> paths) {
             addFiles(*folder, std::span<const std::string>(&file, 1), std::span<const File>(&loaded, 1));
             core::Log::info("Added the texts of \"{}\".", file);
         } catch (const std::exception& error) {
-            core::Log::warning("The texts of \"{}\" could not be added yet: {}", file, error.what());
+            core::Log::warning("The texts of \"{}\" could not be added yet: {}", file, core::ExceptionText::describe(error));
         }
     }
 }

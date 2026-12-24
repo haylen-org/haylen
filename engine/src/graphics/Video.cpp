@@ -17,6 +17,7 @@
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
@@ -147,7 +148,7 @@ void Video::open(Opener opener) {
             failure = exception.what();
             noDecoder = exception.getResult() == HAYLEN_RESULT_UNSUPPORTED;
         } catch (const std::exception& exception) {
-            failure = exception.what();
+            failure = core::ExceptionText::describe(exception);
         }
 
         const std::shared_ptr<Shared> alive = target.lock();
@@ -378,7 +379,7 @@ void Video::update(double seconds, bool running) {
 
                 shared->info = PictureTurn::makeUpright(shared->decoder.getInfo());
             } catch (const std::exception& exception) {
-                failure = exception.what();
+                failure = core::ExceptionText::describe(exception);
             }
         }
 
@@ -393,7 +394,7 @@ void Video::update(double seconds, bool running) {
         try {
             updateClocked();
         } catch (const std::exception& exception) {
-            error = exception.what();
+            error = core::ExceptionText::describe(exception);
             fail();
         }
 
@@ -444,7 +445,7 @@ void Video::update(double seconds, bool running) {
         try {
             present(*shown);
         } catch (const std::exception& exception) {
-            error = exception.what();
+            error = core::ExceptionText::describe(exception);
         }
 
         const std::scoped_lock lock(shared->mutex);
@@ -778,7 +779,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
         }
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(state.mutex);
-        state.failure = exception.what();
+        state.failure = core::ExceptionText::describe(exception);
     }
 
     const std::scoped_lock lock(state.mutex);

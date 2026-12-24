@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "haylen/core/Application.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/DevelopmentConnection.hpp"
@@ -171,7 +172,7 @@ void DevelopmentSession::Scan::run() {
             session.addChanges(changed, ++session.scans);
         }
     } catch (const std::exception& error) {
-        core::Log::warning("The package folder could not be scanned for changes: {}", error.what());
+        core::Log::warning("The package folder could not be scanned for changes: {}", core::ExceptionText::describe(error));
     }
 }
 

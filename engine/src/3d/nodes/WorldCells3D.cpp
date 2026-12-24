@@ -9,6 +9,7 @@
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -548,7 +549,7 @@ void WorldCells3D::start(Entry& entry, bool far) {
         }, part.build->getLifetime());
         // clang-format on
     } catch (const std::exception& failure) {
-        fail(entry, far, failure.what());
+        fail(entry, far, core::ExceptionText::describe(failure));
     }
 }
 

@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
@@ -28,7 +29,7 @@ void* Streams::openVideoStream(const char* plugin, const char* name) {
     try {
         return Process::getCurrent().getPluginStreams().openVideo(plugin, name, VideoStream::Format::Rgba8, 0, 0).get();
     } catch (const std::exception& error) {
-        lastError = Call::describe("failed", error.what());
+        lastError = Call::describe("failed", core::ExceptionText::describe(error));
         return nullptr;
     }
 }
@@ -70,7 +71,7 @@ void* Streams::openAudioStream(const char* plugin, const char* name, int sampleR
 
         return Process::getCurrent().getPluginStreams().openAudio(plugin, name, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), AudioStream::Format::Float32, static_cast<std::size_t>(capacityFrames)).get();
     } catch (const std::exception& error) {
-        lastError = Call::describe("failed", error.what());
+        lastError = Call::describe("failed", core::ExceptionText::describe(error));
         return nullptr;
     }
 }

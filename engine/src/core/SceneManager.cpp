@@ -13,6 +13,7 @@
 #include "core/NameSuccession.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -300,7 +301,7 @@ void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, Variant parame
         } catch (const core::AppError& error) {
             load->fail(error);
         } catch (const std::exception& exception) {
-            load->fail(core::AppError(exception.what()));
+            load->fail(core::AppError(ExceptionText::describe(exception)));
         }
     }
 
@@ -478,7 +479,7 @@ void SceneManager::advance(float deltaSeconds) {
 
                 if (change->options.completion) {
                     const auto* error = dynamic_cast<const core::AppError*>(&exception);
-                    change->options.completion({.outcome = scenes::Outcome::Failed, .error = error != nullptr ? *error : core::AppError(exception.what())});
+                    change->options.completion({.outcome = scenes::Outcome::Failed, .error = error != nullptr ? *error : core::AppError(ExceptionText::describe(exception))});
                 }
             }
 
@@ -506,7 +507,7 @@ void SceneManager::abandon(Change& change) {
         try {
             std::rethrow_exception(failure);
         } catch (const std::exception& exception) {
-            Log::error("A scene failed as well while the failed change of scenes let go of it: {}", exception.what());
+            Log::error("A scene failed as well while the failed change of scenes let go of it: {}", ExceptionText::describe(exception));
         }
     }
 }

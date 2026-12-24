@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::graphics {
@@ -39,7 +40,7 @@ void CaptureRequest::process(gpu::Device& gpu) {
     try {
         path = gpu.endCapture();
     } catch (const std::exception& error) {
-        done(std::nullopt, error.what());
+        done(std::nullopt, core::ExceptionText::describe(error));
         return;
     }
 
@@ -66,7 +67,7 @@ Device::CaptureCallback CaptureRequest::abandon(gpu::Device& gpu) noexcept {
     try {
         static_cast<void>(gpu.endCapture());
     } catch (const std::exception& error) {
-        core::Log::warning("The GPU capture that stopped before its last frame failed to end: {}", error.what());
+        core::Log::warning("The GPU capture that stopped before its last frame failed to end: {}", core::ExceptionText::describe(error));
     }
 
     return done;

@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -37,7 +38,7 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
         try {
             copied = advance(gpu, read);
         } catch (const std::exception& error) {
-            failed.emplace_back(std::move(read.done), error.what());
+            failed.emplace_back(std::move(read.done), core::ExceptionText::describe(error));
             reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
             continue;
         }
@@ -173,7 +174,7 @@ void Readbacks::processBufferReads(gpu::Device& gpu, core::FailureList& failures
                 bytes = read.copy->poll();
             }
         } catch (const std::exception& error) {
-            failed.emplace_back(std::move(read.done), error.what());
+            failed.emplace_back(std::move(read.done), core::ExceptionText::describe(error));
             bufferReads.erase(bufferReads.begin() + static_cast<std::ptrdiff_t>(index));
             continue;
         }

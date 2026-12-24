@@ -18,6 +18,7 @@
 #include "3d/graphics/MeshPool3DBinding.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -182,7 +183,7 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
         });
         // clang-format on
     } catch (const std::exception& failure) {
-        promise.reject(failure.what());
+        promise.reject(haylen::core::ExceptionText::describe(failure));
     }
 }
 

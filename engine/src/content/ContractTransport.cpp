@@ -11,6 +11,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::content {
@@ -108,7 +109,7 @@ void ContractTransport::receive(Download& download, const TransportClient::Event
     } catch (const Error& failure) {
         download.failure = failure;
     } catch (const std::exception& failure) {
-        download.failure = Error(Error::Code::NetworkFailed, "The download of \"" + download.url + "\" stopped: " + failure.what());
+        download.failure = Error(Error::Code::NetworkFailed, "The download of \"" + download.url + "\" stopped: " + core::ExceptionText::describe(failure));
     }
 
     if (download.failure && download.transfer.isPresent()) {

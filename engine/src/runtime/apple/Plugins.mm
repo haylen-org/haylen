@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
@@ -22,7 +23,7 @@ void Plugins::load() {
     try {
         listedPlugins = PluginList::read(NSBundle.mainBundle.resourcePath.UTF8String);
     } catch (const std::exception& error) {
-        core::Log::error("The native parts of the plugins do not run, because the plugins of the app could not be read. {}", error.what());
+        core::Log::error("The native parts of the plugins do not run, because the plugins of the app could not be read. {}", haylen::core::ExceptionText::describe(error));
         return;
     }
 

@@ -11,6 +11,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/TypesClient.hpp"
@@ -133,7 +134,7 @@ void SessionService::apply() {
     try {
         system.apply(state);
     } catch (const std::exception& failure) {
-        core::Log::warning("The system did not take the audio session that the app asks for, so the sound of the app shares the speakers as it did before. {}", failure.what());
+        core::Log::warning("The system did not take the audio session that the app asks for, so the sound of the app shares the speakers as it did before. {}", core::ExceptionText::describe(failure));
     }
 }
 

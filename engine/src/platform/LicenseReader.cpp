@@ -10,6 +10,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -96,7 +97,7 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
         } catch (const core::ContractError& error) {
             fail(error);
         } catch (const std::exception& error) {
-            fail(core::ContractError(HAYLEN_RESULT_FAILED, error.what()));
+            fail(core::ContractError(HAYLEN_RESULT_FAILED, core::ExceptionText::describe(error)));
         }
     }
 

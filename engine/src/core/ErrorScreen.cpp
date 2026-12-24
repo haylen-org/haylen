@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -65,7 +66,7 @@ std::vector<ErrorScreen::SourceLine> ErrorScreen::readExcerpt() const {
     try {
         source = package.readText(file);
     } catch (const std::exception& exception) {
-        Log::warning("The error screen shows no source excerpt, because \"{}\" could not be read: {}", file, exception.what());
+        Log::warning("The error screen shows no source excerpt, because \"{}\" could not be read: {}", file, ExceptionText::describe(exception));
         return {};
     }
 

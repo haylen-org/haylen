@@ -13,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/apple/xr/Runtime.hpp"
@@ -579,7 +580,7 @@ void Session::send(const haylen::xr::SessionClient::Event& event) noexcept {
     try {
         events.invoke(haylen::xr::SessionClient::Event::toC(event).header);
     } catch (const std::exception& error) {
-        core::Log::error("A listener of the immersive space of visionOS failed: {}", error.what());
+        core::Log::error("A listener of the immersive space of visionOS failed: {}", haylen::core::ExceptionText::describe(error));
     }
 }
 

@@ -10,6 +10,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/port/Provision.hpp"
@@ -56,7 +57,7 @@ Instance* Runtime::reach() {
         instance = std::make_unique<Instance>(platform, Instance::App{.name = config.name, .build = config.build, .extensions = config.xr.openXrExtensions}, graphics, graphicsOptional);
         core::Log::info("The app reaches the OpenXR runtime \"{}\".", instance->getRuntimeName());
     } catch (const std::exception& error) {
-        failure = error.what();
+        failure = core::ExceptionText::describe(error);
         core::Log::warning("{}", failure);
     }
 
@@ -92,7 +93,7 @@ std::shared_ptr<const gpu::DeviceRequest> Runtime::require(gpu::Api api) {
 
         return std::make_shared<const gpu::DeviceRequest>(binding.require(reached->get(), *system));
     } catch (const std::exception& error) {
-        deviceFailure = error.what();
+        deviceFailure = core::ExceptionText::describe(error);
         core::Log::warning("{}", deviceFailure);
         return nullptr;
     }

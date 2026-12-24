@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
+
 namespace haylen::platform {
 
 // Runs the body of every entry that code of another language calls, the JNI functions of Android, the methods and blocks that UIKit, AppKit and plugins call on the Apple platforms, the functions that the page calls, the C interface of native libraries and the callbacks that C libraries and systems call, so no C++ exception crosses into a language that cannot carry it and ends the process. A failure becomes an engine error that names the entry, and the caller goes on. An entry that answers a value answers the value that the caller reads as a failure.
@@ -26,7 +28,7 @@ class BoundaryGuard final {
         try {
             std::forward<Body>(body)();
         } catch (const std::exception& error) {
-            report(entry, error.what());
+            report(entry, core::ExceptionText::describe(error));
         } catch (...) {
             report(entry, kUnknownFailure);
         }
@@ -36,7 +38,7 @@ class BoundaryGuard final {
         try {
             return std::forward<Body>(body)();
         } catch (const std::exception& error) {
-            report(entry, error.what());
+            report(entry, core::ExceptionText::describe(error));
         } catch (...) {
             report(entry, kUnknownFailure);
         }

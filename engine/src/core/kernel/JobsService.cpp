@@ -7,6 +7,7 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 namespace haylen::core {
 
@@ -128,7 +129,7 @@ void JobsService::run(const std::shared_ptr<Record>& held) {
             const HaylenCoreJobsRun arguments = JobsClient::Run::toC({.job = record.id, .next = nullptr});
             record.work.invoke(arguments.header);
         } catch (const std::exception& failure) {
-            record.failure = failure.what();
+            record.failure = ExceptionText::describe(failure);
         } catch (...) {
             record.failure = "The work of the job failed.";
         }

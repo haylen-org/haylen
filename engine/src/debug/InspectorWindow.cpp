@@ -17,6 +17,7 @@
 
 #include <fast_float/fast_float.h>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -146,7 +147,7 @@ bool InspectorWindow::listBranch(std::size_t depth, const std::string& id) {
         branch.error.clear();
     } catch (const std::exception& error) {
         branch.listing.entries.clear();
-        branch.error = error.what();
+        branch.error = core::ExceptionText::describe(error);
     }
 
     const std::vector<Inspector::Entry>& entries = branch.listing.entries;
@@ -427,7 +428,7 @@ void InspectorWindow::apply(std::span<const std::string> edited, std::string_vie
         status = std::format("Set \"{}\" to {}.", Inspector::joinPath(edited), text);
         failed = false;
     } catch (const std::exception& error) {
-        status = error.what();
+        status = core::ExceptionText::describe(error);
         failed = true;
     }
 

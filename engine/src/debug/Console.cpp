@@ -1,4 +1,5 @@
 #include "haylen/debug/Console.hpp"
+#include "haylen/core/ExceptionText.hpp"
 
 #include <algorithm>
 #include <array>
@@ -129,7 +130,7 @@ Console::Result Console::run(std::string_view line) {
         const core::Json arguments = readArguments(entry->command, line, tokens);
         return {.ok = true, .output = entry->command.handler(arguments)};
     } catch (const std::exception& error) {
-        return {.ok = false, .output = error.what()};
+        return {.ok = false, .output = core::ExceptionText::describe(error)};
     }
 }
 

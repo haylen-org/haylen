@@ -15,6 +15,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "runtime/openxr/Conversions.hpp"
@@ -306,7 +307,7 @@ void Session::changeState(XrSessionState value) noexcept {
             break;
         }
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
     }
 }
 
@@ -364,7 +365,7 @@ void Session::changeVisible(bool visible) noexcept {
 
         stopContainer();
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
     }
 }
 
@@ -389,7 +390,7 @@ void Session::closeContainer() noexcept {
     try {
         stopContainer();
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
     }
 }
 
@@ -426,7 +427,7 @@ void Session::changeBounds() noexcept {
     try {
         readBounds();
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
         return;
     }
 
@@ -441,7 +442,7 @@ void Session::changeProfiles() noexcept {
     try {
         actions->readProfiles(instance, session.get());
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
     }
 }
 
@@ -906,7 +907,7 @@ void Session::close() noexcept {
         try {
             container->hide();
         } catch (const std::exception& error) {
-            fail(error.what());
+            fail(core::ExceptionText::describe(error));
         }
 
         return;
@@ -946,7 +947,7 @@ void Session::send(const haylen::xr::SessionClient::Event& event) noexcept {
     try {
         events.invoke(haylen::xr::SessionClient::Event::toC(event).header);
     } catch (const std::exception& error) {
-        core::Log::error("A listener of the session of OpenXR failed: {}", error.what());
+        core::Log::error("A listener of the session of OpenXR failed: {}", core::ExceptionText::describe(error));
     }
 }
 

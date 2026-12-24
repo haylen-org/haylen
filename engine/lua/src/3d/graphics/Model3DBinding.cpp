@@ -33,6 +33,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -105,7 +106,7 @@ int Model3DBinding::createAsync(lua_State* L) {
             const Model3D model = engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), **result.value);
             promise.resolveWith([model](lua_State* state) { push(state, model); });
         } catch (const std::exception& failure) {
-            promise.reject(failure.what());
+            promise.reject(haylen::core::ExceptionText::describe(failure));
         }
     });
     // clang-format on

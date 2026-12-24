@@ -24,6 +24,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -623,8 +624,8 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         config = core::AppConfig::fromPackage(*current.package, std::vector<std::string_view>(sections.begin(), sections.end()));
         application->configure(config);
     } catch (const std::exception& error) {
-        core::Log::error("The embedded app could not be loaded: {}", error.what());
-        application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + error.what());
+        core::Log::error("The embedded app could not be loaded: {}", core::ExceptionText::describe(error));
+        application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + core::ExceptionText::describe(error));
         plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns));
         plugins->addBuiltIn(std::make_unique<EmbeddedHostPlugin>(current.channel));
         config = {};
@@ -636,8 +637,8 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     try {
         current.engine = std::make_unique<core::Engine>(setup, std::move(device), current.package, std::move(config), std::move(application), std::move(*plugins));
     } catch (const std::exception& error) {
-        core::Log::error("The embedded app could not start: {}", error.what());
-        current.failures.push_back({.error = core::AppError(error.what()), .phase = "startup"});
+        core::Log::error("The embedded app could not start: {}", core::ExceptionText::describe(error));
+        current.failures.push_back({.error = core::AppError(core::ExceptionText::describe(error)), .phase = "startup"});
         return;
     }
 
@@ -942,7 +943,7 @@ void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
     try {
         reopen(std::shared_ptr<io::Package>(io::Package::open(request.package, request.address)));
     } catch (const std::exception& error) {
-        current.failures.push_back({.error = core::AppError(error.what()), .phase = "startup"});
+        current.failures.push_back({.error = core::AppError(core::ExceptionText::describe(error)), .phase = "startup"});
         reopen(current.launches.pop().package);
     }
 }

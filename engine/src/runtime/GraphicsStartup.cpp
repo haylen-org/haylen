@@ -10,6 +10,7 @@
 #include <system_error>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "platform/ContractOutputs.hpp"
@@ -56,8 +57,8 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, c
             presented.reset();
             return device;
         } catch (const std::exception& error) {
-            core::Log::warning("The graphics API \"{}\" could not start. {}", core::EnumNames<gpu::Api>::name(api), error.what());
-            answer(error.what());
+            core::Log::warning("The graphics API \"{}\" could not start. {}", core::EnumNames<gpu::Api>::name(api), core::ExceptionText::describe(error));
+            answer(core::ExceptionText::describe(error));
             window.closeSurface();
         }
     }
@@ -81,7 +82,7 @@ const gpu::DeviceOptions& GraphicsStartup::gather(gpu::Api api, const gpu::Devic
         try {
             request = requester->request(api);
         } catch (const std::exception& error) {
-            core::Log::error("A requester of the GPU device failed, so the device starts without its request. {}", error.what());
+            core::Log::error("A requester of the GPU device failed, so the device starts without its request. {}", core::ExceptionText::describe(error));
             continue;
         }
 
@@ -145,7 +146,7 @@ void GraphicsStartup::answer(const std::optional<std::string_view>& failure) {
         try {
             answered.requesters[index]->answer(answered.api, outcome, failure ? std::string(*failure) : declined);
         } catch (const std::exception& error) {
-            core::Log::error("A requester of the GPU device failed to hear how the device started. {}", error.what());
+            core::Log::error("A requester of the GPU device failed to hear how the device started. {}", core::ExceptionText::describe(error));
         }
     }
 }

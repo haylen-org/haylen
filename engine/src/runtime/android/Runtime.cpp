@@ -18,6 +18,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -498,7 +499,7 @@ void Runtime::openWindow(const MessageQueue::Window& message) {
         try {
             graphics.attachWindow(Player::getGpuDevice());
         } catch (const std::exception& error) {
-            core::Log::error("The app cannot draw into the window of the activity. {}", error.what());
+            core::Log::error("The app cannot draw into the window of the activity. {}", core::ExceptionText::describe(error));
             quit();
             finishFrame();
             return;

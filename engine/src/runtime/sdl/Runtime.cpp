@@ -25,6 +25,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/DesktopClient.hpp"
@@ -280,7 +281,7 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
         playerCreated = true;
         listenToPlayer();
     } catch (const std::exception& error) {
-        return failStart(std::format("The player could not start: {}", error.what()));
+        return failStart(std::format("The player could not start: {}", core::ExceptionText::describe(error)));
     }
 
     if (Player::isLaunchForwarded()) {
@@ -325,7 +326,7 @@ SDL_AppResult Runtime::start() {
             return SDL_APP_CONTINUE;
         }
     } catch (const std::exception& error) {
-        return failStart(error.what());
+        return failStart(core::ExceptionText::describe(error));
     }
 
     if (getLayer().parts.start) {

@@ -4,6 +4,7 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 
@@ -97,7 +98,7 @@ void BackgroundHoldsService::expire() noexcept {
         try {
             record->expired.invoke(form.header);
         } catch (const std::exception& error) {
-            core::Log::error("The hold of the time in the background for \"{}\" failed to hear that the system ended that time: {}", record->reason, error.what());
+            core::Log::error("The hold of the time in the background for \"{}\" failed to hear that the system ended that time: {}", record->reason, core::ExceptionText::describe(error));
         }
     }
 

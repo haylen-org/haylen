@@ -8,6 +8,7 @@
 #include <span>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Strings.hpp"
 
@@ -53,7 +54,7 @@ using haylen::platform::BoundaryGuard;
                     }
                 }
             } catch (const std::exception& error) {
-                [request finishLoadingWithError:[NSError errorWithDomain:@"dev.haylen" code:1 userInfo:@{NSLocalizedDescriptionKey : haylen::platform::apple::Strings::toNSString(error.what())}]];
+                [request finishLoadingWithError:[NSError errorWithDomain:@"dev.haylen" code:1 userInfo:@{NSLocalizedDescriptionKey : haylen::platform::apple::Strings::toNSString(haylen::core::ExceptionText::describe(error))}]];
                 return YES;
             }
         }

@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::platform::web {
@@ -33,7 +34,7 @@ class Call final {
             lastError = describe(error.getCode(), error.what());
             return -1;
         } catch (const std::exception& error) {
-            lastError = describe("failed", error.what());
+            lastError = describe("failed", core::ExceptionText::describe(error));
             return -1;
         }
     }

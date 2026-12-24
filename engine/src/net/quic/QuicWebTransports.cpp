@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
@@ -82,7 +83,7 @@ void QuicWebTransports::Connection::start(const platform::WebTransportsClient::R
 
         tls = QuicTls::makeClient(hashes);
     } catch (const std::exception& error) {
-        fail(error.what());
+        fail(core::ExceptionText::describe(error));
         return;
     }
 

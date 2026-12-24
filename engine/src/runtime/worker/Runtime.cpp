@@ -13,6 +13,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -218,8 +219,8 @@ int Runtime::initialize(int argc, char** argv) {
     try {
         Player::create(argc, argv, getPlayerOptions());
     } catch (const std::exception& error) {
-        core::Log::error("The player could not start: {}", error.what());
-        Player::reportFailure(core::AppError(error.what()).toJson());
+        core::Log::error("The player could not start: {}", core::ExceptionText::describe(error));
+        Player::reportFailure(core::AppError(core::ExceptionText::describe(error)).toJson());
         layer.running = nullptr;
         delete this;
         return 1;
@@ -255,8 +256,8 @@ void Runtime::start() {
             return;
         }
     } catch (const std::exception& error) {
-        core::Log::error("{}", error.what());
-        Player::reportFailure(core::AppError(error.what()).toJson());
+        core::Log::error("{}", core::ExceptionText::describe(error));
+        Player::reportFailure(core::AppError(core::ExceptionText::describe(error)).toJson());
         closing = true;
         return;
     }

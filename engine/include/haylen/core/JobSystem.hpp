@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/InplaceFunction.hpp"
@@ -126,7 +127,7 @@ class JobSystem final {
             try {
                 result->value.emplace(work());
             } catch (const std::exception& exception) {
-                result->error = exception.what();
+                result->error = ExceptionText::describe(exception);
             } catch (...) {
                 result->error = kUnknownFailure;
             }

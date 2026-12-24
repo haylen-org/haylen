@@ -10,6 +10,7 @@
 #include "content/format/ChannelDescriptor.hpp"
 #include "content/format/ChunkRecord.hpp"
 #include "content/format/StoreEntry.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -152,7 +153,7 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
         } catch (const std::exception& error) {
             // The files of the release that the measure opens can fail to read, such as a pack folder that went away.
             offer.reset();
-            failure = Error(Error::Code::CacheCorrupt, error.what());
+            failure = Error(Error::Code::CacheCorrupt, core::ExceptionText::describe(error));
         }
 
         // An update encrypted under a key the app does not hold yet asks the key provider for it once, and reads the offer again with it.

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
@@ -71,7 +72,7 @@ void CellTemplate::readDefinition(const core::Json& definition) {
             nodes[node].focusable = created[node]->isFocusable();
         }
     } catch (const std::exception& error) {
-        throw std::invalid_argument("The template of the type \"" + name + "\" has a problem. " + error.what());
+        throw std::invalid_argument("The template of the type \"" + name + "\" has a problem. " + core::ExceptionText::describe(error));
     }
 
     // A cell takes the focus as a whole unless a part of it takes the focus itself.
@@ -357,7 +358,7 @@ void CellTemplate::applyValues(const CollectionCell& cell, std::size_t node, con
         Component& component = *cell.nodes[node];
         component.invalidate(component.apply(values));
     } catch (const std::exception& error) {
-        throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(node) + " a value it does not accept. " + error.what());
+        throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(node) + " a value it does not accept. " + core::ExceptionText::describe(error));
     }
 }
 

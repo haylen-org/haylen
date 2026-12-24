@@ -11,6 +11,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/TextureReads.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
@@ -193,7 +194,7 @@ void TextureCompressor::draw(Device& device, DeviceState& state, TextureReads& r
         try {
             advance(device, reads, job);
         } catch (const std::exception& error) {
-            job.error = error.what();
+            job.error = core::ExceptionText::describe(error);
         }
     }
 

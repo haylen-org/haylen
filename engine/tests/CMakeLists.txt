@@ -370,6 +370,7 @@ set(HAYLEN_TEST_SOURCES
   core/EngineEventsTests.cpp
   core/ErrorScreensTests.cpp
   core/EventBusTests.cpp
+  core/ExceptionTextTests.cpp
   core/FloatBufferTests.cpp
   core/Fnv1aTests.cpp
   core/FrameOrderTests.cpp

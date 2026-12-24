@@ -8,6 +8,7 @@
 
 #include <rtc/configuration.hpp>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -27,7 +28,7 @@ void WebRtcConnection::start(std::string_view configuration, std::string hint) {
     try {
         read = readConfiguration(configuration);
     } catch (const std::exception& error) {
-        refusal = error.what();
+        refusal = core::ExceptionText::describe(error);
     }
 
     wire = std::make_shared<WebRtcWire>(std::move(read), std::move(hint));
@@ -91,7 +92,7 @@ void WebRtcConnection::run(std::function<void(WebRtcWire&)> step) {
         try {
             work(*target);
         } catch (const std::exception& error) {
-            core::Log::debug("A step of a WebRTC connection failed: {}", error.what());
+            core::Log::debug("A step of a WebRTC connection failed: {}", core::ExceptionText::describe(error));
             target->fail("The WebRTC connection could not negotiate with the other player. Hand the session every signal of that player once, as it came and in its order.");
         }
     }));

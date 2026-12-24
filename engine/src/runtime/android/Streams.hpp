@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/platform/AudioStream.hpp"
 #include "haylen/platform/VideoStream.hpp"
 #include "runtime/android/FrameReleases.hpp"
@@ -52,7 +53,7 @@ class Streams final {
         } catch (const std::invalid_argument& error) {
             return Failure{.javaClass = kIllegalArgument, .message = error.what()};
         } catch (const std::exception& error) {
-            return Failure{.javaClass = kIllegalState, .message = error.what()};
+            return Failure{.javaClass = kIllegalState, .message = core::ExceptionText::describe(error)};
         }
     }
 

@@ -22,6 +22,7 @@
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/opengl/GlxConfig.hpp"
 #include "gpu/opengl/Staging.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/GlContext.hpp"
@@ -1026,7 +1027,7 @@ void Device::landPipelines() {
             }
 
             record->progress = PipelineState::Failed;
-            core::Log::error("{}", error.what());
+            core::Log::error("{}", core::ExceptionText::describe(error));
         }
 
         return true;

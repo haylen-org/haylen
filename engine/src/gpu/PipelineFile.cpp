@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gpu/PipelineKey.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"
 
@@ -148,7 +149,7 @@ template <typename Work> void PipelineFile::State::run(Work&& work) {
     try {
         work();
     } catch (const std::exception& error) {
-        core::Log::warning("The compiled pipelines of the app were not saved, so the next start compiles them again: {}", error.what());
+        core::Log::warning("The compiled pipelines of the app were not saved, so the next start compiles them again: {}", core::ExceptionText::describe(error));
     }
 
     end();

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -195,7 +196,7 @@ void NativeViews::HostView::setParams(std::string_view params) noexcept {
         const JavaLocalRef json = Jni::toBytes(env, params);
         views.jni->call(views.paramsMethod, {{.j = static_cast<jlong>(id)}, {.l = json.get()}});
     } catch (const std::exception& error) {
-        core::Log::error("The parameters of a native view could not reach Android. {}", error.what());
+        core::Log::error("The parameters of a native view could not reach Android. {}", core::ExceptionText::describe(error));
     }
 }
 
@@ -217,7 +218,7 @@ void NativeViews::HostView::text(std::string_view text) noexcept {
         const JavaLocalRef typed = Jni::toBytes(env, text);
         views.jni->call(views.typedMethod, {{.j = static_cast<jlong>(id)}, {.l = typed.get()}});
     } catch (const std::exception& error) {
-        core::Log::error("The text that a native view takes could not reach Android. {}", error.what());
+        core::Log::error("The text that a native view takes could not reach Android. {}", core::ExceptionText::describe(error));
     }
 }
 
