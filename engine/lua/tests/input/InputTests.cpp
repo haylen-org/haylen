@@ -625,6 +625,16 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_EQ(published[3].selectionStart, 2);
     EXPECT_EQ(published[3].selectionEnd, 2);
 
+    // Typing over a selection that ran backward leaves a caret, so the app that shows it back keeps the composition going.
+    lua("input.editText({text = 'abc', selectionStart = 0, selectionEnd = 2, selectionBackward = true, x = 100, y = 200, width = 400, height = 60})");
+    ASSERT_EQ(published.size(), 5U);
+    EXPECT_TRUE(published[4].selectionBackward);
+    typed.textEdit = {.field = haylen::input::AppTextField::kField, .revision = published[4].revision, .text = "\xE3\x81\x82z", .selectionStart = 1, .selectionEnd = 1, .compositionStart = 0, .compositionEnd = 1};
+    fixture.engine().handleEvent(typed);
+    fixture.frames(1);
+    lua("input.editText({text = events[#events].text, selectionStart = 1, x = 100, y = 200, width = 400, height = 60})");
+    EXPECT_EQ(published.size(), 5U);
+
     lua("input.finishText()");
     EXPECT_FALSE(fixture.device().getPlatformTextInput().isEditing());
     EXPECT_NE(lua("input.editText({text = 'A', selectionStart = 5})").find("The selection of a text field must run from 0 to the length of its text"), std::string::npos);

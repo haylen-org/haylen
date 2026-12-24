@@ -9,7 +9,8 @@ AppTextField::~AppTextField() {
 }
 
 void AppTextField::edit(State state) {
-    const bool changed = state.text != field.text || state.selectionStart != field.selectionStart || state.selectionEnd != field.selectionEnd || state.selectionBackward != field.selectionBackward;
+    const bool backward = state.selectionBackward && state.selectionStart != state.selectionEnd;
+    const bool changed = state.text != field.text || state.selectionStart != field.selectionStart || state.selectionEnd != field.selectionEnd || backward != field.selectionBackward;
     if (changed) {
         ++field.revision;
     }
@@ -18,7 +19,7 @@ void AppTextField::edit(State state) {
     field.text = std::move(state.text);
     field.selectionStart = state.selectionStart;
     field.selectionEnd = state.selectionEnd;
-    field.selectionBackward = state.selectionBackward;
+    field.selectionBackward = backward;
     field.bounds = state.bounds;
     field.caret = {state.bounds.getRight(), state.bounds.y, 0.0F, state.bounds.height};
     field.options = state.options;
@@ -65,6 +66,9 @@ void AppTextField::receive(const platform::TextInput::Edit& edit) {
     field.text = edit.text;
     field.selectionStart = edit.selectionStart;
     field.selectionEnd = edit.selectionEnd;
+
+    // A caret has no direction, so typing over a backward selection leaves none for the app to repeat.
+    field.selectionBackward = field.selectionBackward && edit.selectionStart != edit.selectionEnd;
 }
 
 } // namespace haylen::input
