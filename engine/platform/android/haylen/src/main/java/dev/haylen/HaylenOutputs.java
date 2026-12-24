@@ -55,10 +55,12 @@ final class HaylenOutputs {
         }
     }
 
-    // Ends every output as the activity ends, before its windows go.
+    // Ends every output as the activity ends, before its windows go, which the app hears when a hold keeps its engine running without the activity.
     void dismissAll() {
         while (shown.size() > 0) {
-            dismiss(shown.keyAt(0));
+            int number = shown.keyAt(0);
+            dismiss(number);
+            nativeEnded(number, ENDING_PERSON, new byte[0]);
         }
     }
 
