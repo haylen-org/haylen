@@ -238,7 +238,9 @@ function player:digest(dt)
             self.starving = true
             self.game:notify('hud.starving')
         end
-        if self:hurt(food.starving * dt) then
+        -- Hunger flashes no hit, since it costs health in every frame and the survivor would stay white.
+        self.health = math.max(0, self.health - food.starving * dt)
+        if self.health <= 0 then
             self.game:playerFell()
         end
     else

@@ -103,7 +103,7 @@ tiny-island/
     preload.json         The boot, menu and gameplay preload groups.
   tools/
     generate-island-map.py  The island map generator.
-  ui-tests/
+  ui-tests/apple/
     StartTests.swift     The UI test that taps Play and Start, or presses them with the remote of the Apple TV, and waits for the island, which "haylen app test samples/games/tiny-island" runs on an iOS or tvOS simulator.
 ```
 
