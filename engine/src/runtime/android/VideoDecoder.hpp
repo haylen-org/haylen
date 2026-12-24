@@ -86,6 +86,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     // Takes the image that the codec rendered into the image reader and turns it into RGBA.
     void takeImage(Frame& frame);
     void release(Track& track) noexcept;
+    // Whether the index that a decoder answered instead of a buffer is an error.
+    [[nodiscard]] static bool isFailure(ssize_t index) noexcept;
     [[noreturn]] void fail(std::string_view what) const;
 
     // Converts the decoded sound to the rate the video reported when it opened, for a codec whose output runs at another rate, as the sound of HE-AAC with an implicit SBR runs at twice the rate of its track.

@@ -234,12 +234,22 @@ void VideoDecoder::takeImage(Frame& frame) {
     frame.height = yuv.height;
 }
 
+// The answers of a decoder without a buffer are the three that say to wait or that its output changed, and every other negative one is an error that stays, such as the one of a decoder that the system took away.
+bool VideoDecoder::isFailure(ssize_t index) noexcept {
+    return index < AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED;
+}
+
 void VideoDecoder::fail(std::string_view what) const {
     throw std::runtime_error("The video \"" + path + "\" stopped decoding: " + std::string(what) + ".");
 }
 
 // Pictures before the time of a seek decode on the way from the key frame before it and never show.
 NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
+    // A decoder may end its stream with the last picture itself, after which it gives no other buffer.
+    if (picture.outputEnded) {
+        return Read::End;
+    }
+
     for (int waits = 0; waits < kPatience;) {
         feed(picture);
         AMediaCodecBufferInfo buffer{};
@@ -251,6 +261,10 @@ NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
             continue;
         }
 
+        if (isFailure(index)) {
+            fail("the decoder of its picture failed");
+        }
+
         if (index < 0) {
             waits += index == AMEDIACODEC_INFO_TRY_AGAIN_LATER ? 1 : 0;
             continue;
@@ -259,6 +273,7 @@ NativeVideoDecoder::Read VideoDecoder::readFrame(Frame& frame) {
         const bool last = (buffer.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0;
         const double time = static_cast<double>(buffer.presentationTimeUs) / 1000000.0;
         if (buffer.size > 0 && time >= skipUntil) {
+            picture.outputEnded = last;
             AMediaCodec_releaseOutputBuffer(picture.codec, static_cast<std::size_t>(index), true);
             takeImage(frame);
             frame.time = time;
@@ -300,6 +315,10 @@ bool VideoDecoder::readAudio(std::vector<float>& samples, double until) {
             floatSound = encoding == 4;
             setSoundRate(static_cast<std::uint32_t>(std::max(rate, 1)));
             continue;
+        }
+
+        if (isFailure(index)) {
+            fail("the decoder of its sound failed");
         }
 
         if (index < 0) {
