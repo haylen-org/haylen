@@ -821,14 +821,14 @@ An unknown name raises an error that lists the names of these surfaces.
 
 The water of a render world moves a flat grid of the app, such as a plane of many cells or the mesh of a pool. The app gives the grid a material with the water surface and hands that material to `world:addWater`, which returns a [`Water3D`](../lua-api/graphics3d.md#water3d). The water then writes its waves, what pushes it and the boxes that keep it out into the material by itself in every frame. A material belongs to one water, and several meshes may share it, such as the two halves of a lake.
 
-The waves are the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, up to 16 of them, so what floats rides the waves that show. The water follows the time of its world, or the `time` that the app gives it, such as the time of the water of the physics. An app whose [`redraw`](../reference/haylen-json.md) is `onChange` draws every frame while a view shows water, and it rests once the `timeScale` of the world is 0. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` of the material give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid. In a [large world](world-cells.md), the sea stays in place as the origin of the tree moves.
+The waves are the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, up to 16 of them, so what floats rides the waves that show. The water follows the time of its world, or the `time` that the app gives it, such as the time of the water of the physics. An app whose [`redraw`](../reference/haylen-json.md) is `onChange` draws every frame while a view shows water, and it rests once the `timeScale` of the world is 0. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` of the material give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid. The preset `'water'` starts the material with numbers that suit a sea, and the app changes the ones it wants. A material made with `graphics3d.surfaceShader('water')` alone starts with every number at 0, which gives black water with black foam on every crest, so set the first four of these uniforms there. In a [large world](world-cells.md), the sea stays in place as the origin of the tree moves.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}, {direction = {-0.4, 1}, wavelength = 5, amplitude = 0.15}})
-local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
+local surface = graphics3d.newMaterial({preset = 'water'})
 surface:set('water_color', {0.02, 0.12, 0.16, 0.85})
 surface:set('water_foam', {0.9, 0.95, 1, 0.3})
 surface:set('water_surface', {0.05, 0.2, 2, 0.5})
@@ -869,7 +869,7 @@ Water mirrors the light of the sky and of the [reflection probes](reflection-pro
 A lake with a village on its shore looks best with `'planar'`, and an open sea with a few boats does well with `'screen'` or `'sky'`. The `reflectionScale`, 0.5 by default, makes the mirrored view smaller, and `reflectionLayers` holds the bits of the layers that it draws, such as 1 for the first layer alone while the grass of the shore stands in the second. The mirrored view leaves the water itself out and draws without the effects of the screen.
 
 ```lua
-local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), transmission = 1})
+local surface = graphics3d.newMaterial({preset = 'water', alphaMode = 'opaque', transmission = 1})
 surface:set('water_transmission', {0.85, 1.5, 4, 0})
 local lake = world:addWater({material = surface, waves = waves, level = 12, reflections = 'planar', reflectionScale = 0.5, reflectionLayers = 1})
 ```
@@ -930,7 +930,7 @@ surface:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
 Water reads as water by its depth as much as by its waves. A water material with a `softDistance` fades by the depth of the water over what lies under it, measured along the camera: over a bed a few centimeters down it shows the bed, over deep water it keeps its own color, and the line where it meets a hull, a rock or a quay is soft instead of a hard cut. The fade reads the depth of the opaque surfaces of the view, so a soft water material makes its view draw a G-buffer, as soft particles do. A soft material takes no transmission.
 
 ```lua
-local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
+local surface = graphics3d.newMaterial({preset = 'water', softDistance = 1.5})
 ```
 
 The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The property `exclusions` of the water takes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.

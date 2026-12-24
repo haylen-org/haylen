@@ -1339,13 +1339,15 @@ A surface shader gives a material its own look, as the [surface shaders guide](.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. The uniforms of the material then start at 0, so set each one that the look needs, or take a [preset](#graphics3dnewmaterialoptions), which brings the shader with its values. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+sea:set('water_foam', {0.9, 0.95, 1, 0.3})
+sea:set('water_surface', {0.05, 0.2, 2, 0.5})
 ```
 
 #### graphics3d.addShieldHit(material, point, time)
