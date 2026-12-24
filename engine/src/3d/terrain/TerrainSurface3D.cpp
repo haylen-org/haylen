@@ -4,10 +4,12 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::terrain3d {
@@ -47,6 +49,11 @@ void TerrainSurface3D::setOptions(Options value) {
 }
 
 void TerrainSurface3D::writeWeights(const Terrain3D& terrain, int firstLayer, std::span<std::uint8_t> pixels) {
+    const int side = terrain.getOptions().resolution;
+    writeWeights(terrain, firstLayer, pixels, {0, 0, side, side});
+}
+
+void TerrainSurface3D::writeWeights(const Terrain3D& terrain, int firstLayer, std::span<std::uint8_t> pixels, gpu::Device::Region region) {
     const auto side = static_cast<std::size_t>(terrain.getOptions().resolution);
     const std::size_t samples = side * side;
     if (pixels.size() != samples * 4) {
@@ -55,10 +62,13 @@ void TerrainSurface3D::writeWeights(const Terrain3D& terrain, int firstLayer, st
 
     const auto layers = static_cast<std::size_t>(terrain.getOptions().layers);
     const std::span<const std::uint8_t> weights = terrain.getWeights();
-    for (std::size_t sample = 0; sample < samples; ++sample) {
-        for (std::size_t channel = 0; channel < kPaintLayers; ++channel) {
-            const std::size_t layer = static_cast<std::size_t>(firstLayer) + channel;
-            pixels[sample * 4 + channel] = layer < layers ? weights[sample * layers + layer] : 0;
+    for (int row = region.y; row < region.y + region.height; ++row) {
+        const std::size_t first = static_cast<std::size_t>(row) * side + static_cast<std::size_t>(region.x);
+        for (std::size_t sample = first; sample < first + static_cast<std::size_t>(region.width); ++sample) {
+            for (std::size_t channel = 0; channel < kPaintLayers; ++channel) {
+                const std::size_t layer = static_cast<std::size_t>(firstLayer) + channel;
+                pixels[sample * 4 + channel] = layer < layers ? weights[sample * layers + layer] : 0;
+            }
         }
     }
 }
@@ -80,11 +90,13 @@ void TerrainSurface3D::update(graphics::Device& device, const std::shared_ptr<co
         }
     }
 
-    // The array takes the weights again only when the terrain changed or another terrain takes the surface.
+    // The array takes the weights that changed, and all of them only once another terrain takes the surface.
     const std::weak_ptr<const Terrain3D>& written = weights->written;
     const bool same = !written.owner_before(terrain) && !terrain.owner_before(written) && !written.expired();
-    if (fresh || !same || terrain->getRevision() != weights->revision) {
-        weights->take(device, terrain);
+    if (fresh || !same) {
+        weights->take(device, terrain, {0, 0, side, side});
+    } else if (const std::optional<Terrain3D::Block> painted = terrain->findPainted(weights->revision)) {
+        weights->take(device, terrain, {painted->column, painted->row, painted->columns, painted->rows});
     }
 
     material.setTexture("terrain_weights", weights->texture);
@@ -104,10 +116,15 @@ void TerrainSurface3D::Weights::make(graphics::Device& device, int side, int cou
     layers = count;
 }
 
-void TerrainSurface3D::Weights::take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain) {
+void TerrainSurface3D::Weights::take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain, gpu::Device::Region region) {
+    // Every layer takes the same regions, and an upload that still waits joins this one.
+    if (const std::optional<gpu::Device::Region> waiting = texture.getResource()->getWaitingRegion(0)) {
+        region = region.merged(*waiting);
+    }
+
     for (int layer = 0; layer < layers; ++layer) {
-        writeWeights(*terrain, layer * kPaintLayers, pixels);
-        device.updateTexture(texture, layer, pixels, {0, 0, resolution, resolution});
+        writeWeights(*terrain, layer * kPaintLayers, pixels, region);
+        device.updateTexture(texture, layer, pixels, region);
     }
 
     written = terrain;
@@ -116,7 +133,7 @@ void TerrainSurface3D::Weights::take(graphics::Device& device, const std::shared
 
 void TerrainSurface3D::Weights::write(graphics::Device& device) {
     if (const std::shared_ptr<const Terrain3D> terrain = written.lock()) {
-        take(device, terrain);
+        take(device, terrain, {0, 0, resolution, resolution});
     }
 }
 

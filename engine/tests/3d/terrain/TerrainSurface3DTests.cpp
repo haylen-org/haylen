@@ -77,8 +77,8 @@ TEST_F(TerrainSurface3DTest, GivesTheMaterialTheAreaOfTheWeightsAndTheLookOfEach
     EXPECT_EQ(material.getTexture("terrain_weights"), surface.getWeights());
 }
 
-// The array takes the weights again only when the terrain changed, so an update of a terrain that stays the same writes nothing and allocates nothing.
-TEST_F(TerrainSurface3DTest, WritesTheWeightsAgainOnlyWhenTheTerrainChanges) {
+// The array takes the weights again only where a brush painted, so an update of a terrain that stays the same or whose ground alone moved writes nothing, and the update of a small stroke writes the chunks that it touched.
+TEST_F(TerrainSurface3DTest, WritesTheWeightsAgainOnlyWhereABrushPaints) {
     const std::shared_ptr<Terrain3D> terrain = makeTerrain(16);
     TerrainSurface3D surface({.layers = std::vector<TerrainSurface3D::Layer>(16)});
     graphics::Device& device = fixture.engine().getGraphics();
@@ -91,6 +91,11 @@ TEST_F(TerrainSurface3DTest, WritesTheWeightsAgainOnlyWhenTheTerrainChanges) {
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
 
+    fixture.frames(1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
+
+    static_cast<void>(terrain->applyBrush({.kind = Terrain3D::BrushKind::Raise, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F}));
+    surface.update(device, terrain, material);
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 

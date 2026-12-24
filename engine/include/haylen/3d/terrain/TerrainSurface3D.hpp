@@ -49,7 +49,7 @@ class TerrainSurface3D final {
     // Throws `std::invalid_argument` for no layers or more than `kMaxLayers`, numbers that are not finite, a tile that is not above 0, a roughness, metallic share or normal strength outside 0 to 1, a blend depth below 0, slopes outside 0 to a right angle or a finish that is not above the start, far distances below 0 or a finish below the start, a far scale below 1 and a stochastic cell below 0.
     void setOptions(Options value);
 
-    // Writes the weights of the terrain into the array when the terrain changed since the last update or is another terrain, makes the array on the first update, and gives the material the array and the uniforms of the surface. Allocates nothing once the array exists for a terrain of the same resolution and paint layers. Throws `std::invalid_argument` for a material whose shader has no terrain surface and for a terrain with a paint layer that the options do not describe.
+    // Writes the weights of the chunks that a brush painted since the last update into the array, and every weight of another terrain, makes the array on the first update, and gives the material the array and the uniforms of the surface. Allocates nothing once the array exists for a terrain of the same resolution and paint layers. Throws `std::invalid_argument` for a material whose shader has no terrain surface and for a terrain with a paint layer that the options do not describe.
     void update(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain, graphics3d::Material3D& material);
 
     // Whether the shader of the material is the terrain surface shader of the engine, or another one with its uniforms and textures, which `update` needs.
@@ -63,6 +63,9 @@ class TerrainSurface3D final {
     // Writes the weights of four paint layers from `firstLayer` into the channels of RGBA pixels, one pixel for each sample of the terrain, row after row from the smallest z, with 0 for a layer the terrain does not have. Throws `std::invalid_argument` for pixels that are not 4 bytes for each sample.
     static void writeWeights(const Terrain3D& terrain, int firstLayer, std::span<std::uint8_t> pixels);
 
+    // Writes the same pixels for the samples of a region of the terrain alone and leaves the others as they are.
+    static void writeWeights(const Terrain3D& terrain, int firstLayer, std::span<std::uint8_t> pixels, gpu::Device::Region region);
+
   private:
     // The paint layers in the channels of each layer of the array.
     static constexpr int kPaintLayers = 4;
@@ -70,7 +73,7 @@ class TerrainSurface3D final {
     // The array of the weights with the terrain and the revision it holds, which a copy of the surface shares.
     struct Weights final : graphics::Device::Content {
         void make(graphics::Device& device, int side, int count);
-        void take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain);
+        void take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain, gpu::Device::Region region);
 
         // Writes the weights of the terrain again while it lives.
         void write(graphics::Device& device) override;
