@@ -260,6 +260,27 @@ TEST_P(GpuPathTracer3DTest, SumsTheReflectionsInAClosedRoom) {
     EXPECT_NEAR(captured->image.getPixel(20, 40).r, kGlow * 1.875F, 0.01F);
 }
 
+// The light of a lamp takes the color of a thin pane of glass whichever side of the pane faces the lamp.
+TEST_P(GpuPathTracer3DTest, TintsTheLightOfALampThroughEitherSideOfAPane) {
+    std::array<math::Vec3, 2> seen{};
+    camera.position = {0.0F, 0.0F, 3.0F};
+    for (std::size_t side = 0; side < seen.size(); ++side) {
+        world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = makeQuad(8.0F), .materials = {Material3D::create({.roughness = 1.0F, .specular = 0.0F})}}));
+        const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), side == 0 ? 0.0F : math::Math::kPi);
+        const Material3D glass = Material3D::create({.baseColor = {1.0F, 0.5F, 0.2F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F, .doubleSided = true});
+        static_cast<void>(world->add({.mesh = makeQuad(2.0F), .materials = {glass}, .transform = placedAt({0.0F, 0.0F, 1.0F}, turn)}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 8.0F, .position = {0.0F, 0.0F, 2.0F}, .castsShadows = true}));
+        seen[side] = getMean(trace({.samples = 64, .bounces = 1, .denoise = false}), 24, 24, 16);
+    }
+
+    ASSERT_GT(seen[0].x, 0.01F);
+    EXPECT_NEAR(seen[1].x, seen[0].x, seen[0].x * 0.03F);
+    EXPECT_NEAR(seen[1].y, seen[0].y, seen[0].x * 0.03F);
+    EXPECT_NEAR(seen[1].z, seen[0].z, seen[0].x * 0.03F);
+    EXPECT_LT(seen[0].y, seen[0].x * 0.1F) << "The light crosses the pane on its way to the wall and again on its way to the eye.";
+}
+
 // Each type of light gives a matte wall the light that the raster gives it, and shines through nothing.
 TEST_P(GpuPathTracer3DTest, LightsAMatteWallAsTheRasterDoes) {
     using Light = lighting3d::Light3D;

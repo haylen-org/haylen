@@ -151,8 +151,9 @@ bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction) {
         return mode < 1.5 || path_random() < color.a;
     }
 
-    // The paths themselves find the light that a sky sends through glass, so the rays toward the sky stop at it, while a lamp, which no path meets, shines through in the color of the glass.
-    vec3 clear = shadow && straight > 0.0 ? (front ? color.rgb * straight : vec3(1.0)) : vec3(0.0);
+    // The paths themselves find the light that a sky sends through glass, so the rays toward the sky stop at it, while a lamp, which no path meets, shines through in the color of the glass. A volume takes its color once, where the light meets its front, and a thin wall takes it from either side.
+    bool colors = front || (kind & kPathVolume) == 0u;
+    vec3 clear = shadow && straight > 0.0 ? (colors ? color.rgb * straight : vec3(1.0)) : vec3(0.0);
     path_passed *= mode > 1.5 ? mix(vec3(1.0), clear, color.a) : clear;
     return max(path_passed.r, max(path_passed.g, path_passed.b)) < 1e-4;
 }
