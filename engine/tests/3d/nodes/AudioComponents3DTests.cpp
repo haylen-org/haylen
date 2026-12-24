@@ -139,6 +139,16 @@ TEST_F(AudioComponents3DTest, HearsNoMotionAsTheOriginMoves) {
     EXPECT_NEAR(mix->distance, 4.0F, 1e-3F);
 }
 
+// The world of the fixture lives on past the app, as one in a global of a script does, so its sound has to end while the mixer still runs.
+TEST_F(AudioComponents3DTest, EndsAWorldThatTheAppStillHoldsWhenItStops) {
+    static_cast<void>(tree->add({}).addComponent(findType("sound3d"), core::Json{{"sound", "audio/tone.wav"}}));
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+
+    fixture.engine().stop();
+    EXPECT_TRUE(world->isDestroyed());
+}
+
 TEST_F(AudioComponents3DTest, RefusesSoundsThatCannotPlay) {
     Node3D radio = tree->add({});
     EXPECT_THROW(static_cast<void>(radio.addComponent(findType("sound3d"), core::Json{{"bus", "radio"}})), std::invalid_argument);

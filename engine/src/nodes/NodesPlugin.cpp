@@ -27,6 +27,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -130,14 +131,22 @@ void NodesPlugin::addPrefabs(assets::Manager& manager) {
 }
 
 // The types that apps and plugins added leave with the stop, since a type that a script describes holds functions of the Lua state, which closes before the plugin goes away.
+// A world that the app still holds, such as one in a global of a script, ends here, while the mixer and every other service that its components use still run.
 void NodesPlugin::stop(core::Engine&) {
     builds.clear();
+    core::FailureList failures;
+    // clang-format off
+    worlds.forEach([&failures](World& world) {
+        failures.attempt([&world] { world.destroy(); });
+    });
+    // clang-format on
     worlds.clear();
     addedTypes.clear();
     phaseTypes.clear();
     prefabKinds.setAssets(nullptr);
     assets = nullptr;
     clock = nullptr;
+    failures.raise();
 }
 
 std::shared_ptr<World> NodesPlugin::createWorld() {

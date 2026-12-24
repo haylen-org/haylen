@@ -810,7 +810,7 @@ Every scene owns a world of nodes, a `nodes::World`, from the start of its load 
 - **Covered.** While another scene covers the scene, its world pauses, and the components of its trees do not run. The world goes on when the scene comes back to the top.
 - **The unload.** The engine destroys the world right after the `unload` hook, with its trees, their nodes and every subsystem in it. So nothing of a scene that is gone keeps simulating or drawing.
 
-Lua reads the world with [`scene.world(self)`](../lua-api/scene.md#sceneworldscene) and C++ with `Scene::getWorld()`. A space of its own next to the world of the scene, such as the preview of an item that turns in a menu, comes from [`nodes.newWorld`](../lua-api/nodes.md#nodesnewworldoptions), which takes an owner that destroys it when it ends.
+Lua reads the world with [`scene.world(self)`](../lua-api/scene.md#sceneworldscene) and C++ with `Scene::getWorld()`. A space of its own next to the world of the scene, such as the preview of an item that turns in a menu, comes from [`nodes.newWorld`](../lua-api/nodes.md#nodesnewworldoptions), which takes an owner that destroys it when it ends. The engine destroys the worlds that the app still holds when it stops.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
