@@ -11,6 +11,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/scenes/ViewsClient.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -653,6 +654,31 @@ TEST_F(NavigationTest, DragsASheetBetweenItsDetentsAndAwayBelowTheLowest) {
     EXPECT_TRUE(hasEntry("queue:back"));
     EXPECT_TRUE(sheet->isDismissed());
     EXPECT_EQ(queue->getState(), haylen::ui::Screen::State::Removed);
+}
+
+// A tap on the backdrop dismisses a sheet, while a finger that lands on the backdrop and travels, such as one that tries to scroll what lies under it, dismisses nothing.
+TEST_F(NavigationTest, DismissesASheetWithATapOnItsBackdropAlone) {
+    usePhone();
+    const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("queue"), {});
+    settle();
+    const float scale = getUi().getBackend().getScale();
+    const haylen::math::Vec2 backdrop{getUi().getBackend().getLiftedDisplayRect().getCenter().x * scale, 60.0F * scale};
+    touch(haylen::platform::Event::Type::TouchBegan, 1, backdrop);
+    for (int step = 1; step <= 6; ++step) {
+        frames(1);
+        touch(haylen::platform::Event::Type::TouchMoved, 1, backdrop + haylen::math::Vec2{0.0F, 30.0F * scale * static_cast<float>(step)});
+    }
+
+    touch(haylen::platform::Event::Type::TouchEnded, 1, backdrop + haylen::math::Vec2{0.0F, 180.0F * scale});
+    settle();
+    EXPECT_FALSE(sheet->isDismissed());
+
+    touch(haylen::platform::Event::Type::TouchBegan, 1, backdrop);
+    frames(2);
+    EXPECT_FALSE(sheet->isDismissed());
+    touch(haylen::platform::Event::Type::TouchEnded, 1, backdrop);
+    settle();
+    EXPECT_TRUE(sheet->isDismissed());
 }
 
 // A screen that keeps its place, such as one with unsaved work, refuses every dismissal by the person, and its sheet glides back to its detent.

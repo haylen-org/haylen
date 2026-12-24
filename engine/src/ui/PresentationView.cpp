@@ -111,7 +111,7 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
     }
 }
 
-// The grabber cycles the detents on a tap, a drag of the surface or the grabber moves the presentation and a press on the backdrop dismisses it.
+// The grabber cycles the detents on a tap, a drag of the surface or the grabber moves the presentation and a tap on the backdrop dismisses it.
 void PresentationView::followRegions(Presentation& presentation, const PresentationStyle::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect2D& surface, std::optional<Panes::Id> pane) {
     if (!layout.grabber.isEmpty()) {
         const math::Rect2D grabber = layout.grabber.translated(offset);
@@ -242,10 +242,10 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
     }
 }
 
-// A press outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a press that a control under the pointer takes never reaches the backdrop.
+// A tap outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a finger that lands there and travels dismisses nothing, and a press that a control under the pointer takes never reaches the backdrop.
 void PresentationView::followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look) {
     const std::optional<PointerState::Press>& press = presentation.backdropRegion->getState().getPress();
-    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !press || !press->began) {
+    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !press || !press->tapped || press->over != PointerRegion::kWhole) {
         return;
     }
 
