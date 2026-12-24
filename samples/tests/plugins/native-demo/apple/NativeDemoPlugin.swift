@@ -246,6 +246,10 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         context.addHandler("start") { [unowned self] (_: Empty) async throws -> Empty in
             self.stopTicking()
             self.stopBursts()
+            self.video?.stop()
+            self.video = nil
+            self.tone?.stop()
+            self.tone = nil
             self.banner?.remove()
             self.banner = nil
             self.device?.stop()
