@@ -11902,7 +11902,7 @@ Achados cobertos: o lado 2D de D-008, D-009, D-010, D-011, D-012, D-013 e D-014,
 - **Complexity:** 8
 - **Dependencies:** [KB-366](#kb-366), que move os arquivos da camada Lua e troca o `Type<T>::name` por `kName`; [KB-355](#kb-355) e [KB-356](#kb-356); o stream do iOS ([KB-341](#kb-341), [KB-349](#kb-349)).
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão no `main`. O clang-tidy leu os 2.330 fontes que um Mac compila e não acha nada neles. Falta a passada nos fontes de Linux e a compilação dos arquivos de Windows e Android que a mudança alcançou.
+- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão no `main`. O clang-tidy leu os 2.330 fontes que um Mac compila e não acha nada neles. A passada nos fontes de Linux achou dois problemas, os dois corrigidos na `main`. Falta repetir essa passada e compilar os arquivos de Windows e Android que a mudança alcançou.
 
 #### Description
 
@@ -14909,7 +14909,7 @@ Testes de Lua e referência de cada um.
 - **Priority:** medium
 - **Complexity:** 8
 - **Dependencies:** [KB-363](#kb-363) (registro de tipos), [KB-525](#kb-525) (a camada Lua no contrato), [KB-379](#kb-379) (rede em C++) e [KB-402](#kb-402) (prova da exportação).
-- **Progress:** Já na `main`: a busca de grade com buffers reaproveitados, as buscas assíncronas no núcleo, o guia `docs/core/bindings.md`, os nomes neutros dos módulos compilados, os ganchos que recusam um segundo dono ou aceitam vários, o dono nas tarefas de navegação, física e idiomas, a recarga sem nomes de Lua no núcleo e a descrição de um tipo pelo contrato, com a descrição do contrato inteiro no SDK para o gerador de outra linguagem. O trabalho segue nesta ordem: a API em C++ de criptografia, a lista das chamadas assíncronas sem dono, as APIs em C++ de zip, datas e XML, que a nova versão do Varn já traz prontas e revisadas, e, depois do ramo grande do 3D e da troca de nomes, o resultado com erro tipado.
+- **Progress:** Já na `main`: a busca de grade com buffers reaproveitados, as buscas assíncronas no núcleo, o guia `docs/core/bindings.md`, os nomes neutros dos módulos compilados, os ganchos que recusam um segundo dono ou aceitam vários, o dono nas tarefas de navegação, física e idiomas, a recarga sem nomes de Lua no núcleo, a descrição de um tipo pelo contrato, com a descrição do contrato inteiro no SDK para o gerador de outra linguagem, e a API em C++ de criptografia, identificadores únicos e codificações de texto. Em trabalho: a lista das chamadas assíncronas sem dono, a frase que explica na web a criptografia que o navegador não tem, e as APIs em C++ de zip, datas e XML, que a nova versão do Varn já traz prontas e revisadas. Depois do ramo grande do 3D e da troca de nomes vem o resultado com erro tipado.
 
 #### Description
 
@@ -17561,11 +17561,11 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - **Complexity:** 6
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-376](#kb-376), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536), [KB-538](#kb-538), [KB-539](#kb-539), [KB-540](#kb-540)
-- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. No repositório de plugins, o de localização já segue essa forma, provado no Linux, e os outros onze estão em trabalho.
+- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. No repositório de plugins, todos seguem essa forma. A biblioteca compartilhada com outras opções de compilador já tem prova: o binário pronto do plugin de demonstração, em toda plataforma. Em trabalho: a física e a navegação 2D compiladas por um projeto de fora, só com os cabeçalhos do SDK instalado. Depois vem a matriz completa do CI.
 
 #### Description
 
-Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine consumers` compila a camada Lua e os plugins de armazenamento e física 2D como arquivos estáticos separados só contra os cabeçalhos do SDK instalado, liga no player sem janela e roda os seus testes ali. Um deles compila como biblioteca compartilhada com outras opções de compilador que as da engine, como a outra configuração do runtime do MSVC no Windows e o GCC no Linux, e carrega no player de desktop. O projeto de testes roda inteiro sem janela, o plugin de teste de cada mecanismo roda em toda plataforma que ele nomeia, e os testes de UI dos samples que usam plugins rodam em toda plataforma. Os samples, os modelos de apps C++ e de plugins e os samples C++ passam à camada C++ gerada onde os blocos anteriores não passaram. O `AGENTS.md` ganha a regra do contrato, os parágrafos de plugins e de ports, a seção de plugins nativos com escopos, contribuições do produto, a parte web, extensões das ferramentas e runtimes de linguagens, a seção de bindings Lua e o layout do repositório, e o `docs/tools/api-policy.md` ganha o contrato como API pública de C++ e de plugins. A árvore de docs fica completa com `docs/core/plugins.md`, `docs/tools/contract.md`, `docs/tools/extensions.md`, `docs/platform/plugin-kinds.md` e `docs/reference/contract.md`, todos nos índices, com as regras do `DocsTest` para a referência gerada. Roda a matriz completa do CI no `main`. O fechamento roda depois dos blocos 22 a 24 também, e os testes de UI incluem os companheiros em simuladores de relógio e emuladores pareados e os apps de carro na unidade de cabeça e no emulador do Android Automotive OS.
+Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine consumers` compila a camada Lua e os plugins de física 2D e navegação 2D como arquivos estáticos separados só contra os cabeçalhos do SDK instalado, liga no player sem janela e roda os seus testes ali. Um deles compila como biblioteca compartilhada com outras opções de compilador que as da engine, como a outra configuração do runtime do MSVC no Windows e o GCC no Linux, e carrega no player de desktop. O projeto de testes roda inteiro sem janela, o plugin de teste de cada mecanismo roda em toda plataforma que ele nomeia, e os testes de UI dos samples que usam plugins rodam em toda plataforma. Os samples, os modelos de apps C++ e de plugins e os samples C++ passam à camada C++ gerada onde os blocos anteriores não passaram. O `AGENTS.md` ganha a regra do contrato, os parágrafos de plugins e de ports, a seção de plugins nativos com escopos, contribuições do produto, a parte web, extensões das ferramentas e runtimes de linguagens, a seção de bindings Lua e o layout do repositório, e o `docs/tools/api-policy.md` ganha o contrato como API pública de C++ e de plugins. A árvore de docs fica completa com `docs/core/plugins.md`, `docs/tools/contract.md`, `docs/tools/extensions.md`, `docs/platform/plugin-kinds.md` e `docs/reference/contract.md`, todos nos índices, com as regras do `DocsTest` para a referência gerada. Roda a matriz completa do CI no `main`. O fechamento roda depois dos blocos 22 a 24 também, e os testes de UI incluem os companheiros em simuladores de relógio e emuladores pareados e os apps de carro na unidade de cabeça e no emulador do Android Automotive OS.
 
 #### Acceptance criteria
 
@@ -24619,7 +24619,7 @@ Um plugin nativo acrescenta tipos de componente, mas não cria um nó, não põe
 - **Complexity:** 7
 - **Dependencies:** [KB-788](#kb-788)
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Já na `main`: as extensões de glTF e os tipos de modificador de esqueleto, cada um com um plugin em C que prova o caminho. Os testes ainda não rodaram. Em trabalho: o registro das placas de vídeo, que leva a interface inteira da placa. Os efeitos de vista e as fontes de seleção esperam o ramo grande do 3D na `main`. Os desenhos de depuração do 3D já entram pelo registro `haylen.debug.Drawings` e recebem só o teste e o exemplo. A leitura do desenho achou um defeito: um modelo que exige uma extensão de glTF acrescentada por um plugin não carrega, e a correção também espera esse ramo.
+- **Progress:** Já na `main`: as extensões de glTF e os tipos de modificador de esqueleto, cada um com um plugin em C que prova o caminho, e os 24 enums da placa de vídeo, que agora vêm do contrato. Os testes ainda não rodaram. Em trabalho: a união de três enums repetidos e o registro das placas de vídeo, que leva a interface inteira da placa. Os efeitos de vista e as fontes de seleção esperam o ramo grande do 3D na `main`. Os desenhos de depuração do 3D já entram pelo registro `haylen.debug.Drawings` e recebem só o teste e o exemplo. Um modelo que exige uma extensão de glTF acrescentada por um plugin não carrega, e a correção também espera esse ramo.
 
 #### Description
 
@@ -24644,7 +24644,7 @@ O `AGENTS.md` diz que um plugin acrescenta uma placa de vídeo ao registro `gpu:
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Os seis serviços estão na `main`: ícones do texto, temas, editores de propriedades, prévias de arquivos, formatos de imagem vetorial e efeitos de texto. Os testes ainda não rodaram. Falta o ícone que recebe uma textura de um plugin, que espera o serviço de texturas do KB-788.
+- **Progress:** Os seis serviços estão na `main`: ícones do texto, temas, editores de propriedades, prévias de arquivos, formatos de imagem vetorial e efeitos de texto. Os testes ainda não rodaram. Falta o ícone que recebe uma textura de um plugin, que já pode ser escrito, porque o serviço de texturas do KB-788 está na `main`.
 
 #### Description
 
