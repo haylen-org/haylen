@@ -1,10 +1,12 @@
 #include "haylen/graphics/TextureAssetOptions.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -88,11 +90,12 @@ std::optional<int> TextureAssetOptions::readAnisotropy(const core::Json& options
         return std::nullopt;
     }
 
-    if (!value->is_number_integer()) {
+    const std::optional<std::int64_t> samples = core::JsonNumber::toWhole(*value);
+    if (!samples || !std::in_range<int>(*samples)) {
         throw std::invalid_argument("The texture option \"anisotropy\" must be a whole number, not " + core::JsonValidator::quote(*value) + ".");
     }
 
-    return value->get<int>();
+    return static_cast<int>(*samples);
 }
 
 void TextureAssetOptions::checkAnisotropy(int anisotropy, int most) {

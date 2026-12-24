@@ -199,6 +199,7 @@ TEST_F(AppConfigTest, ThePublisherFollowsTheNameUntilTheAppGivesItsOwn) {
 TEST_F(AppConfigTest, TheBuildNumberIsAWholeNumberFromOne) {
     EXPECT_EQ(AppConfig::fromJson(Json::object()).build, 1U);
     EXPECT_EQ(AppConfig::fromJson(Json{{"build", AppConfig::kMaxBuild}}).toJson().at("build"), AppConfig::kMaxBuild);
+    EXPECT_EQ(AppConfig::fromJson(Json::parse(R"({"build": 2.0})")).build, 2U);
 
     for (const char* document : {R"({"build": 0})", R"({"build": -3})", R"({"build": 2.5})", R"({"build": "7"})", R"({"build": 2100000001})", R"({"build": 18446744073709551615})"}) {
         EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
@@ -208,7 +209,7 @@ TEST_F(AppConfigTest, TheBuildNumberIsAWholeNumberFromOne) {
         static_cast<void>(AppConfig::fromJson(Json{{"build", "7"}}));
         FAIL() << "A build number in a string must be refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The \"build\" value \"7\" in \"haylen.json\" is not a build number. It is a whole number from 1 to 2100000000 that grows with every upload of the app.");
+        EXPECT_STREQ(error.what(), "The key \"build\" of \"haylen.json\" needs a whole number from 1 to 2100000000 that grows with every upload of the app, not \"7\".");
     }
 }
 

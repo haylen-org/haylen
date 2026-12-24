@@ -234,10 +234,9 @@ std::uint32_t AppConfig::readBuild(const JsonReader& file) {
         return 1;
     }
 
-    const Json& value = found->getValue();
-    const std::int64_t number = value.is_number_integer() ? value.get<std::int64_t>() : 0;
+    const std::int64_t number = JsonNumber::toWhole(found->getValue()).value_or(0);
     if (number < 1 || number > kMaxBuild) {
-        throw std::invalid_argument("The \"build\" value " + value.dump() + " in \"haylen.json\" is not a build number. It is a whole number from 1 to " + std::to_string(kMaxBuild) + " that grows with every upload of the app.");
+        found->fail("a whole number from 1 to " + std::to_string(kMaxBuild) + " that grows with every upload of the app");
     }
 
     return static_cast<std::uint32_t>(number);

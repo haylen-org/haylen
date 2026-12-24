@@ -43,11 +43,12 @@ void CellTemplate::readDefinition(const core::Json& definition) {
 
     if (const auto lanes = definition.find("span"); lanes != definition.end()) {
         const bool full = lanes->is_string() && lanes->get_ref<const std::string&>() == kFullSpan;
-        if (!full && (!lanes->is_number_integer() || lanes->get<int>() < 1 || lanes->get<int>() > kMaxSpan)) {
+        const std::int64_t count = core::JsonNumber::toWhole(*lanes).value_or(0);
+        if (!full && (count < 1 || count > kMaxSpan)) {
             throw std::invalid_argument("The \"span\" of the type \"" + name + "\" must be a whole number from 1 to 64 or \"full\".");
         }
 
-        span = full ? 0 : static_cast<std::uint16_t>(lanes->get<int>());
+        span = full ? 0 : static_cast<std::uint16_t>(count);
     }
 
     for (const auto& [key, target] : {std::pair<const char*, bool*>{"sticky", &sticky}, std::pair<const char*, bool*>{"interactive", &interactive}}) {

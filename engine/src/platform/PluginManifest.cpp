@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
@@ -85,7 +86,7 @@ std::vector<std::string> PluginManifest::readSectionNames(const core::Json& mani
 // The contract is the version of the plugin contract of Haylen that the plugin was written for, a whole number from 1.
 void PluginManifest::checkContract(const core::Json& manifest, const std::string& path) {
     const auto contract = manifest.find("contract");
-    if (contract == manifest.end() || !contract->is_number_integer() || contract->get<std::int64_t>() < 1) {
+    if (contract == manifest.end() || core::JsonNumber::toWhole(*contract).value_or(0) < 1) {
         throw std::runtime_error("The file \"" + path + "\" of the package has no \"contract\", the version of the plugin contract of Haylen that the plugin was written for, such as 1.");
     }
 }

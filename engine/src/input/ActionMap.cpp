@@ -268,11 +268,12 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
             throw std::invalid_argument("Only a \"sequence\" trigger takes \"priority\".");
         }
 
-        if (!priorityField->is_number_integer()) {
+        const std::optional<std::int64_t> priority = core::JsonNumber::toWhole(*priorityField);
+        if (!priority || !std::in_range<int>(*priority)) {
             throw std::invalid_argument("The priority of a \"sequence\" trigger must be a whole number.");
         }
 
-        result.priority = priorityField->get<int>();
+        result.priority = static_cast<int>(*priority);
     }
 
     const auto actionsField = json.find("actions");
@@ -631,11 +632,12 @@ ActionMap::Context ActionMap::readContext(const core::Json& entry) {
 
     Context context{.name = name->get<std::string>()};
     if (const auto priority = entry.find("priority"); priority != entry.end()) {
-        if (!priority->is_number_integer()) {
+        const std::optional<std::int64_t> number = core::JsonNumber::toWhole(*priority);
+        if (!number || !std::in_range<int>(*number)) {
             throw std::invalid_argument("The priority of the context \"" + context.name + "\" must be a whole number.");
         }
 
-        context.priority = priority->get<int>();
+        context.priority = static_cast<int>(*number);
     }
 
     if (const auto enabled = entry.find("enabled"); enabled != entry.end()) {

@@ -159,21 +159,17 @@ float JsonReader::readFloat(float minimum, float maximum) const {
     fail(std::format("a number from {} to {}", minimum, maximum));
 }
 
-// A whole number may be written with a fraction of zero, such as `3.0`, as the numbers that other tools write often are.
 std::int64_t JsonReader::readInteger() const {
-    if (value->is_number_unsigned() && value->get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+    if (value->is_number_unsigned() && !std::in_range<std::int64_t>(value->get<std::uint64_t>())) {
         fail("a whole number that fits in 64 bits");
     }
 
-    if (value->is_number_integer()) {
-        return value->get<std::int64_t>();
-    }
-
-    if (!value->is_number_float() || std::trunc(value->get<double>()) != value->get<double>() || std::abs(value->get<double>()) >= 0x1p63) {
+    const std::optional<std::int64_t> number = JsonNumber::toWhole(*value);
+    if (!number) {
         fail("a whole number");
     }
 
-    return static_cast<std::int64_t>(value->get<double>());
+    return *number;
 }
 
 bool JsonReader::readBool() const {

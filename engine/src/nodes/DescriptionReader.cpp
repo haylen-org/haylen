@@ -39,12 +39,12 @@ int DescriptionReader::integer(const core::Json& description, std::string_view k
         return fallback;
     }
 
-    const bool fits = found->is_number_unsigned() ? std::in_range<int>(found->get<std::uint64_t>()) : found->is_number_integer() && std::in_range<int>(found->get<std::int64_t>());
-    if (!fits) {
+    const std::optional<std::int64_t> number = core::JsonNumber::toWhole(*found);
+    if (!number || !std::in_range<int>(*number)) {
         throw std::invalid_argument(describe(path, key) + " must be an integer from -2147483648 to 2147483647.");
     }
 
-    return found->get<int>();
+    return static_cast<int>(*number);
 }
 
 std::uint32_t DescriptionReader::mask(const core::Json& description, std::string_view key, std::uint32_t fallback, std::string_view path) {
@@ -53,12 +53,12 @@ std::uint32_t DescriptionReader::mask(const core::Json& description, std::string
         return fallback;
     }
 
-    const bool fits = found->is_number_unsigned() ? std::in_range<std::uint32_t>(found->get<std::uint64_t>()) : found->is_number_integer() && std::in_range<std::uint32_t>(found->get<std::int64_t>());
-    if (!fits) {
+    const std::optional<std::int64_t> number = core::JsonNumber::toWhole(*found);
+    if (!number || !std::in_range<std::uint32_t>(*number)) {
         throw std::invalid_argument(describe(path, key) + " must be an integer from 0 to 4294967295.");
     }
 
-    return found->get<std::uint32_t>();
+    return static_cast<std::uint32_t>(*number);
 }
 
 bool DescriptionReader::flag(const core::Json& description, std::string_view key, bool fallback, std::string_view path) {

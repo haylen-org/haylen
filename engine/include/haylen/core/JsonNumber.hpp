@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "haylen/core/Json.hpp"
@@ -19,6 +21,9 @@ class JsonNumber final {
 
     // Reads the number of a key of an object as a float, or returns the fallback when the object lacks the key.
     [[nodiscard]] static float toFloat(const Json& object, std::string_view key, float fallback);
+
+    // The whole number that the value holds, or nothing for any other value and for one that 64 bits do not hold. A whole number may be written with a fraction of zero, such as `3.0`, as the numbers that other tools write often are.
+    [[nodiscard]] static std::optional<std::int64_t> toWhole(const Json& value);
 
   private:
     // The magnitude from which a double rounds to infinity as a float, half a step past the largest float.

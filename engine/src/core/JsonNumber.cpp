@@ -9,6 +9,7 @@
 #include <format>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::core {
 
@@ -32,6 +33,22 @@ float JsonNumber::toFloat(const Json& value) {
 
     const auto largest = static_cast<double>(std::numeric_limits<float>::max());
     return static_cast<float>(std::clamp(number, -largest, largest));
+}
+
+std::optional<std::int64_t> JsonNumber::toWhole(const Json& value) {
+    if (value.is_number_unsigned() && !std::in_range<std::int64_t>(value.get<std::uint64_t>())) {
+        return std::nullopt;
+    }
+
+    if (value.is_number_integer()) {
+        return value.get<std::int64_t>();
+    }
+
+    if (!value.is_number_float() || std::trunc(value.get<double>()) != value.get<double>() || std::abs(value.get<double>()) >= 0x1p63) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::int64_t>(value.get<double>());
 }
 
 float JsonNumber::toFloat(const Json& object, std::string_view key, float fallback) {
