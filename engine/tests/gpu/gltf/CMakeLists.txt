@@ -21,7 +21,7 @@ add_executable(haylen-gltf-tests
   ${HAYLEN_GPU_OFFSCREEN_SOURCES}
 )
 set_target_properties(haylen-gltf-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-target_link_libraries(haylen-gltf-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES} GTest::gtest)
+target_link_libraries(haylen-gltf-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu haylen-harfbuzz ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES} GTest::gtest)
 target_include_directories(haylen-gltf-tests PRIVATE "${haylen_tests_dir}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_compile_shader(haylen-gltf-tests SOURCE "${haylen_tests_dir}/gpu/shaders/conformance.glsl" SYMBOL getConformanceShader)
 haylen_join_shaders(haylen-gltf-test-shaders haylen-gltf-tests)

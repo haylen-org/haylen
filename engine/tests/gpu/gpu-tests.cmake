@@ -72,7 +72,7 @@ else()
   add_executable(haylen-gpu-tests ${haylen_gpu_test_sources})
 endif()
 # The scenes of the tests play with every optional plugin of the build, such as the 3D renderer and the physics whose determinism they check.
-target_link_libraries(haylen-gpu-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
+target_link_libraries(haylen-gpu-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu haylen-harfbuzz ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
 target_include_directories(haylen-gpu-tests PRIVATE "${haylen_tests_dir}" "${HAYLEN_ENGINE_DIR}/src")
 
 # The surfaces beyond the window are a `CAMetalLayer` on Apple platforms, a hidden window on Windows, a window of X11 on Linux, whose display server the tests reach when one runs, and a canvas of the page on the web.
