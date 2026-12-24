@@ -9,8 +9,13 @@
 
 #include "3d/animation/ClipRetargeter3D.hpp"
 #include "3d/animation/GltfClip3DReader.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::animation3d {
+
+void Clip3D::describe(core::TypeBuilder<Clip3D>& type) {
+    type.name("Clip3D");
+}
 
 Clip3D::Clip3D(Description description) : name(std::move(description.name)), tracks(std::move(description.tracks)), events(std::move(description.events)) {
     float end = 0.0F;

@@ -3,7 +3,13 @@
 #include <cstdint>
 #include <memory>
 
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
+
+namespace haylen::core {
+class Engine;
+}
 
 namespace haylen::nodes {
 
@@ -19,6 +25,12 @@ class NodeKeys final {
 
     // Returns the node of the key, or an invalid node for 0, which names the root of the tree. Throws as `require` does.
     [[nodiscard]] static Node requireOrRoot(const NodeTree& tree, std::uint64_t key);
+
+    // Returns the plugin that holds the trees. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for an app that leaves it out.
+    [[nodiscard]] static NodesPlugin& requirePlugin(const core::Engine& engine);
+
+    // Returns the component of a type that a node of a tree holds. Throws as `requirePlugin`, `requireTree` and `require` do, and `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a node without one.
+    [[nodiscard]] static Component requireComponent(const core::Engine& engine, std::uint64_t tree, std::uint64_t node, const std::shared_ptr<const ComponentType>& type);
 
     // Returns the tree of the key. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a key that no world that lives holds a tree of.
     [[nodiscard]] static std::shared_ptr<NodeTree> requireTree(const NodesPlugin& plugin, std::uint64_t key);

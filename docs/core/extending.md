@@ -563,7 +563,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.physics3d.Backends3D` | Physics engines. | - | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
 | `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 
-The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials and set the numbers that they share, as the [native plugin](#a-native-plugin) does, `haylen.physics3d.Worlds3D` adds hooks to the steps of a world, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
+The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials and set the numbers that they share, as the [native plugin](#a-native-plugin) does, `haylen.animation3d.Animators3D` reaches the clips, the layers, the modifiers, the root motion, the poses and the events of characters, and `Skeletons3D` and `Clips3D` make what they play, as [3D animation](../3d/animation.md#animators-from-plugins) shows, `haylen.physics3d.Worlds3D` adds hooks to the steps of a world, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
 
 ### Graphics, video and text
 

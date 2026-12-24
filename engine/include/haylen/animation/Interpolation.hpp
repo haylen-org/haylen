@@ -1,3 +1,4 @@
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c0f00407d354871c4b773965ebb880de01847ba42e050289eafeac203b16cd96`.
 #pragma once
 
 #include <array>
@@ -6,9 +7,8 @@
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::animation {
-
-// How the values of a track come between two keys, in 2D and in 3D alike: the value of the key before, a straight line, which is the shortest arc for rotations, a cubic Hermite spline through the tangents of the keys, or a cubic Bezier curve through the handles of the keys.
-enum class Interpolation : std::uint8_t {
+// How the values of a track come between two keys, in 2D and in 3D alike: the value of the key before, a straight line, a cubic Hermite spline or a cubic Bezier curve.
+enum class Interpolation : std::uint32_t {
     Step,
     Linear,
     CubicSpline,

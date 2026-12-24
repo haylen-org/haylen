@@ -16,6 +16,7 @@ class ContractSkeleton3D final : public Skeleton3DProvider {
     explicit ContractSkeleton3D(const Skeleton3D& lent) noexcept : skeleton(lent) {}
 
     [[nodiscard]] static Skeleton3DClient::Transform toContract(const math::Transform3D& transform) noexcept;
+    [[nodiscard]] static Skeleton3DClient::Bone toContract(const Skeleton3D::Bone& bone) noexcept;
     [[nodiscard]] static math::Transform3D fromContract(const Skeleton3DClient::Transform& transform) noexcept;
 
     // Returns the index of a bone, failing with `notFound` for one that the skeleton lacks.

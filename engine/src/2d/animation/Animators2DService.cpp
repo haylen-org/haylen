@@ -1,40 +1,22 @@
 #include "2d/animation/Animators2DService.hpp"
 
 #include <format>
-#include <memory>
 #include <span>
 #include <stdexcept>
-#include <utility>
 
 #include "2d/animation/ContractSkeleton2D.hpp"
-#include "2d/nodes/NodeKeys2D.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
-#include "haylen/2d/animation/Skeleton2D.hpp"
-#include "haylen/2d/animation/Skeletons2DClient.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
-#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
-#include "nodes/NodeKeys.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::animation2d {
-
-void Animators2DService::setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) {
-    Animator2D animator = find(tree, node);
-    std::shared_ptr<const Skeleton2D> given;
-    if (skeleton != 0) {
-        given = static_cast<const Skeleton2D*>(getEngine().getClient<Skeletons2DClient>().getInstance(skeleton).pointer)->shared_from_this();
-    }
-
-    core::ContractError::asInvalidResult([&] { animator.setSkeleton(std::move(given)); });
-}
 
 void Animators2DService::getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) {
     const std::shared_ptr<const Skeleton2D> skeleton = find(tree, node).getSkeleton();
@@ -79,22 +61,14 @@ void Animators2DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
     // clang-format on
 }
 
-Animator2D Animators2DService::find(std::uint64_t tree, std::uint64_t node) const {
-    const std::shared_ptr<nodes2d::NodeTree2D> found = nodes2d::NodeKeys2D::requireTree(getEngine(), tree);
-    const nodes::Node holder = nodes::NodeKeys::require(*found, node);
-    const nodes::Component component = holder.findComponent(plugin.getAnimatorType());
-    if (!component.isValid()) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The node \"{}\" holds no \"animator2d\" component. Add the component to the node first.", holder.getPath()));
-    }
-
-    return Animator2D(component);
+std::shared_ptr<const nodes::ComponentType> Animators2DService::getAnimatorType() const {
+    return plugin.getAnimatorType();
 }
 
 SkeletonModifier2D::Target Animators2DService::findTarget(std::uint64_t tree, const Animators2DClient::ModifierOptions& options) const {
     SkeletonModifier2D::Target target{.node = {}, .transform = ContractSkeleton2D::fromContract(options.target)};
     if (options.targetNode != 0) {
-        const std::shared_ptr<nodes2d::NodeTree2D> found = nodes2d::NodeKeys2D::requireTree(getEngine(), tree);
-        target.node = nodes2d::Node2D::from(nodes::NodeKeys::require(*found, options.targetNode));
+        target.node = nodes2d::Node2D::from(findNode(tree, options.targetNode));
     }
 
     return target;

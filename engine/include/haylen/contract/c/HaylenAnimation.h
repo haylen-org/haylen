@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `50a8a57ae1129985882e7007ac42bbe0df714215d5210b252e9450ca6e427f9c`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `337239fa3c00ed87302608e009093795e5b64c1170672dc2c208daf6b900fbcf`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -12,6 +12,9 @@ extern "C" {
 
 // What a clip or a sprite animation does at its ends, in 2D and in 3D alike.
 enum HaylenAnimationLoop { HAYLEN_ANIMATION_LOOP_LOOP = 0, HAYLEN_ANIMATION_LOOP_ONCE = 1, HAYLEN_ANIMATION_LOOP_PING_PONG = 2 };
+
+// How the values of a track come between two keys, in 2D and in 3D alike: the value of the key before, a straight line, a cubic Hermite spline or a cubic Bezier curve.
+enum HaylenAnimationInterpolation { HAYLEN_ANIMATION_INTERPOLATION_STEP = 0, HAYLEN_ANIMATION_INTERPOLATION_LINEAR = 1, HAYLEN_ANIMATION_INTERPOLATION_CUBIC_SPLINE = 2, HAYLEN_ANIMATION_INTERPOLATION_BEZIER = 3 };
 
 // How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.
 enum HaylenAnimationLayerMode { HAYLEN_ANIMATION_LAYER_MODE_OVERRIDE = 0, HAYLEN_ANIMATION_LAYER_MODE_ADDITIVE = 1 };

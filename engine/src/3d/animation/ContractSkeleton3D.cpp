@@ -11,6 +11,10 @@ Skeleton3DClient::Transform ContractSkeleton3D::toContract(const math::Transform
     return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
 }
 
+Skeleton3DClient::Bone ContractSkeleton3D::toContract(const Skeleton3D::Bone& bone) noexcept {
+    return {.name = bone.name, .parent = bone.parent ? static_cast<std::int64_t>(*bone.parent) : -1, .rest = toContract(bone.rest)};
+}
+
 math::Transform3D ContractSkeleton3D::fromContract(const Skeleton3DClient::Transform& transform) noexcept {
     return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
 }
@@ -28,8 +32,7 @@ std::uint64_t ContractSkeleton3D::getBoneCount() noexcept {
 }
 
 Skeleton3DClient::Bone ContractSkeleton3D::getBone(std::uint64_t bone) {
-    const Skeleton3D::Bone& found = skeleton.getBones()[find(skeleton, bone)];
-    return {.name = found.name, .parent = found.parent ? static_cast<std::int64_t>(*found.parent) : -1, .rest = toContract(found.rest)};
+    return toContract(skeleton.getBones()[find(skeleton, bone)]);
 }
 
 std::uint64_t ContractSkeleton3D::findBone(std::string_view name) {

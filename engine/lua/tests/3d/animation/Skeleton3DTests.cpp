@@ -5,6 +5,12 @@
 
 #include "3d/animation/Clip3DBinding.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/Clips3DClient.hpp"
+#include "haylen/3d/animation/Skeletons3DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
@@ -32,6 +38,13 @@ class Skeleton3DTest : public ::testing::Test {
 
     std::string lua(const std::string& source) {
         return fixture.lua(source);
+    }
+
+    // A method of a plugin that takes the object of a script by a handle of its service and hands the object of the handle back.
+    template <typename Client> static int share(lua_State* L) {
+        const auto client = Runtime::getEngine(L).getClient<Client>();
+        ContractValues::pushInstance(L, client.getInstance(client.fromInstance(ContractValues::readInstance(L, 1), 0)));
+        return 1;
     }
 
     test::LuaFixture fixture{test::GltfFiles::getPackageFiles()};
@@ -152,6 +165,14 @@ TEST_F(Skeleton3DTest, PosesMoveThroughFloatBuffers) {
         return moved.position.x .. ' ' .. values[49] .. ' ' .. message:match('A pose.*')
     )"), "3.0 1.0 A pose takes ten floats for each bone of its skeleton.");
     // clang-format on
+}
+
+// A plugin of any language hands a script the same skeleton and clip that it took from one.
+TEST_F(Skeleton3DTest, SharesSkeletonsAndClipsWithPlugins) {
+    lua_register(fixture.lua(), "shareSkeleton", &Binding::native<&share<haylen::animation3d::Skeletons3DClient>>);
+    lua_register(fixture.lua(), "shareClip", &Binding::native<&share<haylen::animation3d::Clips3DClient>>);
+    EXPECT_EQ(lua("return tostring(shareSkeleton(skeleton) == skeleton) .. ' ' .. tostring(shareClip(wave) == wave)"), "true true");
+    EXPECT_NE(lua("return shareClip(skeleton)").find("The object is no clip."), std::string::npos);
 }
 
 } // namespace haylen::lua::animation3d

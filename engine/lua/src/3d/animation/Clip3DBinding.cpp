@@ -16,6 +16,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -284,6 +285,7 @@ int Clip3DBinding::retargeted(lua_State* L) {
 }
 
 void Clip3DBinding::install(lua_State* L) {
+    lua::RegisteredObjects::add<Clip3D>(L);
     lua::ClassBuilder<Clip3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("valueCount", &lua::Binding::native<&valueCount>).property("memorySize", &lua::Binding::native<&memorySize>).property("tracks", &lua::Binding::native<&tracks>).property("events", &lua::Binding::native<&events>).function("track", &lua::Binding::native<&track>).function("offset", &lua::Binding::native<&offset>).function("sample", &lua::Binding::native<&sample>).function("renamed", &lua::Binding::native<&renamed>).function("trimmed", &lua::Binding::native<&trimmed>).function("joined", &lua::Binding::native<&joined>).function("resampled", &lua::Binding::native<&resampled>).function("optimized", &lua::Binding::native<&optimized>).function("compressed", &lua::Binding::native<&compressed>).function("toAdditive", &lua::Binding::native<&toAdditive>).function("retargeted", &lua::Binding::native<&retargeted>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Clip3D>>).install();
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -11,6 +12,10 @@
 #include "haylen/animation/Event.hpp"
 #include "haylen/core/Json.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::gltf {
 struct Document;
 }
@@ -20,8 +25,10 @@ namespace haylen::animation3d {
 class BoneMap3D;
 
 // An animation of a model or a scene: tracks that move the properties of its nodes, bones and components over the same time, and named events at moments of it, such as a footstep. A clip is data that many players and characters share, and it never changes once made, so every edit returns a new clip.
-class Clip3D final {
+class Clip3D final : public std::enable_shared_from_this<Clip3D> {
   public:
+    static void describe(core::TypeBuilder<Clip3D>& type);
+
     // The parts of a new clip. Without a duration, the clip lasts until its last key or event.
     struct Description {
         std::string name{};

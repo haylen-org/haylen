@@ -533,6 +533,48 @@ animator:addModifier('drift', {kind = 'studio.drift', bone = 'RightHand', share 
 
 A modifier that keeps values between updates, such as the swing of a chain, writes them in `save` and takes them back in `restore`, so the character [rolls back](#rolling-an-animator-back) with the rest of the game, and it answers `isMoving` with `true` while it swings on. A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
 
+### Animators from plugins
+
+Plugins of every language that calls C work on the characters of an app through three more services of the plugin contract:
+
+| Service | What it does |
+| --- | --- |
+| `haylen.animation3d.Animators3D` | Reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. |
+| `haylen.animation3d.Skeletons3D` | Makes a skeleton from its bones, each after its parent. |
+| `haylen.animation3d.Clips3D` | Makes a clip from its tracks and events in memory, such as a take of a motion capture or the face that a voice drives. |
+
+The service `Animators3D` gives the animator its skeleton and its clips, crossfades between them, adds, fades and removes layers and modifiers, sets the blend and its parameter, and takes the [root motion](#root-motion) out of the pose. It also hands over the bones, reads the whole pose in one call and tells of the events. The name of the clip, the time and the speed are properties of the component `animator3d`, which `haylen.nodes.Trees` sets.
+
+This plugin plays a take that it recorded. The animator keeps the clip, so the plugin lets go of its handle at once:
+
+```cpp
+#include "haylen/3d/animation/Animators3DClient.hpp"
+#include "haylen/3d/animation/Clips3DClient.hpp"
+
+void StudioPlugin::play(std::uint64_t tree, std::uint64_t node, const Take& take) {
+    using Clips = haylen::animation3d::Clips3DClient;
+    const Clips clips(clipsObject);
+    const HaylenAnimation3DClips3DTrack head = Clips::Track::toC({
+        .target = "Head",
+        .property = "rotation",
+        .type = Clips::KeyType::Quat,
+        .interpolation = haylen::animation::Interpolation::Linear,
+        .times = take.times,
+        .values = take.rotations,
+    });
+    const HaylenHandle clip = clips.create(owner, {.name = "take", .tracks = {&head, 1}});
+
+    const haylen::animation3d::Animators3DClient animators(animatorsObject);
+    animators.addClip(tree, node, clip);
+    animators.crossfade(tree, node, "take", {.seconds = 0.2F});
+    clips.release(clip);
+}
+```
+
+The function `readPose` writes ten floats for each bone into a view of memory: the position, the rotation as a quaternion and the scale, in the space of the parent of each bone or of the skeleton. It allocates nothing, so a plugin reads the pose of a character in every frame, such as to send it to another machine. The clips write the pose again in every update, so a plugin that moves bones adds a [modifier](#modifiers-of-plugins).
+
+Scripts and plugins share skeletons and clips. The function `getInstance` of both services hands an object to scripts as the `Skeleton3D` or the `Clip3D` that they know, and `fromInstance` takes one of a script or of a model.
+
 ## Rolling an animator back
 
 A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, a change of its speed, the clip that a state graph crossfades from with its time and the fade with its curve, whether a clip that plays once holds its last pose, the weight, the fade and the time of each layer, and the clips of the blend trees that a state graph blends with their weights and times, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state. The snapshots keep the weight and the fade of each skeleton modifier and what a modifier keeps between updates, such as the rotations that a limit of speed catches up from, and an animator with other modifiers refuses the state too.

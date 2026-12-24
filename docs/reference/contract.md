@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 355 of the contract.
+The engine follows version 356 of the contract.
 
 ## The context ai
 
@@ -345,6 +345,17 @@ What a clip or a sprite animation does at its ends, in 2D and in 3D alike.
 | `loop` | It starts again from the other end. |
 | `once` | It stops there and reports that it ended. |
 | `pingPong` | It turns and plays the other way. |
+
+#### The enum `Interpolation` of animation
+
+How the values of a track come between two keys, in 2D and in 3D alike: the value of the key before, a straight line, a cubic Hermite spline or a cubic Bezier curve.
+
+| Value | Description |
+| --- | --- |
+| `step` | The value of the key before. |
+| `linear` | A straight line, which is the shortest arc for rotations. |
+| `cubicSpline` | A cubic Hermite spline through the tangents of the keys. |
+| `bezier` | A cubic Bezier curve through the handles of the keys. |
 
 #### The enum `LayerMode` of animation
 
@@ -707,7 +718,7 @@ What an atlas is made of.
 
 ## The context animation3d
 
-The animation of 3D, which the built-in plugin `haylen.animation3d` provides, with the kinds of skeleton modifiers that plugins add by name: each one moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture.
+The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, and the skeletons and the clips that plugins make while the app runs.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation3d`.
 
@@ -839,6 +850,175 @@ In Lua: the module `haylen.animation3d` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, modifier: object<SkeletonModifier3D>, owner: owner)` | `handle<SkeletonModifier3D>` | `frame` | `invalid`, `stale` | Adds a kind under a name until its owner ends or it is removed. |
 | `remove(modifier: handle<SkeletonModifier3D>)` | Nothing | `frame` | `stale` | Removes a kind, whose modifiers then move nothing. |
+
+### `haylen.animation3d.Animators3D`
+
+A singleton service. The animators of the 3D nodes, the `animator3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose clip, time, speed, loop, pause and hold are properties of the component. This service reaches what is no property: the skeleton and the clips, the crossfades, the layers, the blend, the skeleton modifiers, the motion of the root bone, the pose and the events. An animator is named by its tree and its node. A node without an animator fails with `notFound`. The C++ layer calls it through `animation3d::Animators3DClient` and implements it through `animation3d::Animators3DProvider`.
+
+In Lua: A script holds the animator itself, the `Animator3D` that `animation3d.animator` of `haylen.animation3d` returns, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setSkeleton(tree: u64, node: u64, skeleton: handle<Skeleton3D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Gives the animator a skeleton, such as one of `Skeletons3D`, with a new pose at its rest, or takes the skeleton away. The clips and the layers play on over the new pose, and the modifiers bind to the new skeleton. Fails with `invalid` for a skeleton that lacks a bone that the mask of a layer, the root motion or a modifier names, and the animator then keeps the skeleton that it had. |
+| `addClip(tree: u64, node: u64, clip: handle<Clip3D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Adds a clip to those that the animator plays by their names, which its clip and its layers then name, and starts it when the animator names it and plays nothing. Fails with `invalid` for a clip without a name, a name that the animator holds already and a clip that keys a property that a component of the subtree lacks. |
+| `removeClip(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale` | Removes the clip of a name, or does nothing without one. The animator stops when it plays that clip and keeps its name, so the clip plays again once a clip of the name returns. |
+| `crossfade(tree: u64, node: u64, clip: string, options: struct<Crossfade>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Plays a clip while the clip that plays fades out. Fails with `invalid` for a clip that the animator lacks, seconds below zero and a time outside the clip, and the animator then plays on as it was. |
+| `addLayer(tree: u64, node: u64, name: string, layer: struct<animation.AnimatorLayer>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the animator of its own from its start. An additive layer adds a clip that holds the differences from a pose. Fails with `invalid` for a name that a layer holds already, a clip that the animator lacks, a bone of the mask that the skeleton lacks, and a weight outside 0 to 1. |
+| `removeLayer(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names. |
+| `fadeLayer(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds. |
+| `getLayerWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer. |
+| `setBlend(tree: u64, node: u64, blendNode: string, layers: list<string>)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks. |
+| `setBlendParameter(tree: u64, node: u64, parameter: vec2)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number. |
+| `addModifier(tree: u64, node: u64, name: string, description: variant, options: struct<ModifierOptions>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Adds a skeleton modifier after those that the animator holds, made from its description as a script makes one. Fails with `invalid` for a kind that nothing added, a description that the kind refuses, a bone that the skeleton lacks and a name that a modifier holds already. |
+| `removeModifier(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale` | Removes a skeleton modifier, or does nothing without one of the name. Once the last one leaves, the pose is again what the clips wrote. |
+| `fadeModifier(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a skeleton modifier evenly over the seconds of the updates, or at once for 0 seconds. |
+| `getModifierWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a skeleton modifier as of the last update. Fails with `invalid` for a name of no modifier. |
+| `setRootMotion(tree: u64, node: u64, motion: struct<RootMotion>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Takes the motion of the root bone out of the pose, so a walk that the clip carries across the ground moves the node or the character of the plugin. Fails with `invalid` for a bone that the skeleton lacks. |
+| `getRootDelta(tree: u64, node: u64)` | `struct<RootDelta>` | `frame` | `notFound`, `stale` | Returns the motion that the root bone carried in the last update, such as for the character of a physics engine, or none without a root motion. |
+| `getBones(tree: u64, node: u64, bones: sink<Skeleton3D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
+| `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
+| `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+
+#### The enum `Animators3D.PoseSpace` of animation3d
+
+The space of the transforms that a read of a pose gives.
+
+| Value | Description |
+| --- | --- |
+| `local` | The space of the parent of each bone. |
+| `model` | The space of the skeleton, which is the space of the node of the animator. |
+
+#### The struct `Animators3D.ModifierOptions` of animation3d
+
+How an animator takes a skeleton modifier.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `weight` | `f32` | How much of what the modifier writes shows over the pose before it, from 0 to 1. |
+| `targetNode` | `u64` | The key of the node of the same tree that the modifier reaches, looks at or copies from, or 0 for the place that `target` gives. |
+| `target` | `struct<Skeleton3D.Transform>` | The place in the world that the modifier reaches without a node, which stays at the origin of the world for a modifier that takes no target. |
+
+#### The struct `Animators3D.Crossfade` of animation3d
+
+How an animator crossfades into a clip.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seconds` | `f32` | The seconds of the fade, or 0 to play the new clip at once. |
+| `curve` | `string` | The easing curve that the share of the new clip grows along, such as `sineInOut`, or an empty text for `linear`. |
+| `sync` | `bool` | Whether the clip that fades out keeps step with the new clip, at the same share of one pass. |
+| `setsTime` | `bool` | Whether `time` is set. |
+| `time` | `f32` | The seconds that the new clip starts at, or its start without one. |
+
+#### The struct `Animators3D.RootMotion` of animation3d
+
+What of the motion of the root bone leaves the pose.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bone` | `string` | The name of the root bone, such as the hips, or an empty text for no root motion. |
+| `vertical` | `bool` | Whether the height of the bone leaves the pose too, as a jump that a physics character carries, or stays in it, as the bounce of a walk does. |
+| `rotation` | `bool` | Whether the turn of the bone around up leaves the pose and turns the node. |
+| `moveNode` | `bool` | Whether the animator moves and turns its node by the motion in every update, or leaves the node for the plugin, which reads `getRootDelta`. |
+
+#### The struct `Animators3D.RootDelta` of animation3d
+
+The motion of the root bone in the last update.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The move in the space of the parent of the node, in meters. |
+| `turn` | `f32` | The turn around the up axis of the node, in radians. |
+| `seconds` | `f32` | The seconds of the update. |
+
+### `haylen.animation3d.Skeletons3D`
+
+A singleton service. The 3D skeletons that plugins make while the app runs, such as the character of an editor or of a motion capture, and those of the models that the app loads. A skeleton holds the bones that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator, a model or a script holds it. The C++ layer calls it through `animation3d::Skeletons3DClient` and implements it through `animation3d::Skeletons3DProvider`.
+
+In Lua: Scripts make skeletons with `animation3d.newSkeleton` of `haylen.animation3d` and take those of models.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Skeleton3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a skeleton of its bones. Fails with `invalid` for no bones, a name that is empty or taken, a parent that does not come before its bone and a rest pose that is not finite. |
+| `getInstance(skeleton: handle<Skeleton3D>)` | `instance` | `frame` | `stale` | Returns a skeleton as an object of the registered type `Skeleton3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton3D` of `haylen.animation3d`. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Skeleton3D>` | `frame` | `invalid`, `stale` | Returns a handle of a skeleton that a script or C++ handed over as an object of the registered type `Skeleton3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(skeleton: handle<Skeleton3D>)` | Nothing | `frame` | `stale` | Lets a skeleton go, which its animators keep for as long as they play it. |
+
+#### The struct `Skeletons3D.Options` of animation3d
+
+What a skeleton is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bones` | `list<struct<Skeleton3D.Bone>>` | The bones, each after its parent. |
+
+### `haylen.animation3d.Clips3D`
+
+A singleton service. The 3D clips that plugins make while the app runs, such as the take of a motion capture, the face that a voice drives or the step that a motion matcher picks, and those of the files that the app loads. A clip holds the tracks that move the bones of a skeleton and the properties of nodes over time, with named events, and it stays as it was made, so many animators share it. It lives until it is released or its owner ends, and for as long as an animator or a script holds it. The C++ layer calls it through `animation3d::Clips3DClient` and implements it through `animation3d::Clips3DProvider`.
+
+In Lua: Scripts make clips with `animation3d.newClip` of `haylen.animation3d` and take those of models.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Clip3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a clip of its tracks and events. Fails with `invalid` and a sentence that names the track for keys that do not fit its type, two tracks of one property of a target, an event without a name and a duration shorter than a track. |
+| `getInstance(clip: handle<Clip3D>)` | `instance` | `frame` | `stale` | Returns a clip as an object of the registered type `Clip3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Clip3D` of `haylen.animation3d`. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Clip3D>` | `frame` | `invalid`, `stale` | Returns a handle of a clip that a script or C++ handed over as an object of the registered type `Clip3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(clip: handle<Clip3D>)` | Nothing | `frame` | `stale` | Lets a clip go, which its animators keep for as long as they hold it. |
+
+#### The enum `Clips3D.KeyType` of animation3d
+
+What a key of a track holds, with the floats of one value.
+
+| Value | Description |
+| --- | --- |
+| `number` | A number, one float. |
+| `vec2` | A vector of two floats. |
+| `vec3` | A vector of three floats, such as a position in meters or a scale. |
+| `vec4` | A vector of four floats. |
+| `quat` | A rotation, the four floats `x`, `y`, `z`, `w` of a unit quaternion. |
+| `color` | A linear color, four floats. |
+| `weights` | The weights of the morph targets of a mesh, as many floats as the values give for each key. |
+| `boolean` | A boolean, 0 or 1, which changes only by steps. |
+| `string` | A text of `strings`, which changes only by steps. |
+
+#### The struct `Clips3D.Track` of animation3d
+
+The keys of one property of one target.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `target` | `string` | The bone or the node that the track moves, by its name. |
+| `property` | `string` | The property: `position`, `rotation`, `scale` or `weights`, or the path of a property of a component, such as `light3d.intensity`. |
+| `type` | `enum<KeyType>` | What each key holds, which is `vec3` for `position` and `scale` and `quat` for `rotation`. |
+| `interpolation` | `enum<animation.Interpolation>` | How the values come between two keys. |
+| `times` | `list<f32>` | The time of each key in seconds, from 0, each after the one before. |
+| `values` | `list<f32>` | The floats of each key in order. A cubic spline holds the in tangent, the value and the out tangent of each key in a row, with tangents in units per second. |
+| `handles` | `list<f32>` | For `bezier`, four floats for each float of each key: the time and the value of its in handle and of its out handle as offsets from the key. No floats for every other interpolation. |
+| `strings` | `list<string>` | The texts of the keys of a track of `string`, or none for every other type. |
+| `limits` | `bool` | Whether `min` and `max` hold every value that the curve gives. |
+| `min` | `f32` | The smallest value. |
+| `max` | `f32` | The largest value. |
+
+#### The struct `Clips3D.Event` of animation3d
+
+A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The seconds of the moment. |
+| `name` | `string` | The name. |
+| `data` | `variant` | What the event carries, or null. |
+
+#### The struct `Clips3D.Options` of animation3d
+
+What a clip is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name, by which an animator plays the clip. |
+| `tracks` | `list<struct<Track>>` | The tracks. |
+| `events` | `list<struct<Event>>` | The events. |
+| `duration` | `f32` | The seconds of the clip, or 0 for one that lasts until its last key or event. |
 
 ## The context assets
 

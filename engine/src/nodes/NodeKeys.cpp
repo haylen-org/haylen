@@ -4,6 +4,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -26,6 +27,25 @@ Node NodeKeys::require(const NodeTree& tree, std::uint64_t key) {
 
 Node NodeKeys::requireOrRoot(const NodeTree& tree, std::uint64_t key) {
     return key == 0 ? Node{} : require(tree, key);
+}
+
+NodesPlugin& NodeKeys::requirePlugin(const core::Engine& engine) {
+    NodesPlugin* const plugin = engine.findService<NodesPlugin>();
+    if (plugin == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The app leaves out the plugin \"haylen.nodes\", which holds the trees. Keep it in the \"engine\" section of \"haylen.json\".");
+    }
+
+    return *plugin;
+}
+
+Component NodeKeys::requireComponent(const core::Engine& engine, std::uint64_t tree, std::uint64_t node, const std::shared_ptr<const ComponentType>& type) {
+    const std::shared_ptr<NodeTree> found = requireTree(requirePlugin(engine), tree);
+    Component component = require(*found, node).findComponent(type);
+    if (!component.isValid()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The node {} holds no component of the type \"{}\". Add one to it first.", node, type->getName()));
+    }
+
+    return component;
 }
 
 std::shared_ptr<NodeTree> NodeKeys::requireTree(const NodesPlugin& plugin, std::uint64_t key) {

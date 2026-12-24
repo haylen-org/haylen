@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `734576fe619b2092f1bd89fe6aca4aab92fc716ce82f06eff27ed91298636636`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `bdf2c2e2de640b31aa48708758a65db7d131eeab5b1600a3bde82587ede711d1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenXr.h"
 
@@ -9,7 +10,7 @@
 extern "C" {
 #endif
 
-// The animation of 3D, which the built-in plugin `haylen.animation3d` provides, with the kinds of skeleton modifiers that plugins add by name: each one moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture.
+// The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, and the skeletons and the clips that plugins make while the app runs.
 
 // A place, a turn and a scale, such as those of a bone in the space of its parent.
 typedef struct HaylenAnimation3DSkeleton3DTransform {
@@ -85,6 +86,117 @@ typedef struct HaylenAnimation3DSkeletonModifier3DValues {
 // The id of the type of `HaylenAnimation3DSkeletonModifier3DValues`, the hash of `haylen.animation3d.SkeletonModifier3D.Values`.
 static const uint64_t HAYLEN_ANIMATION3D_SKELETON_MODIFIER3D_VALUES_TYPE = 0xB69CE9CE928D82FAULL;
 
+// The space of the transforms that a read of a pose gives.
+enum HaylenAnimation3DAnimators3DPoseSpace { HAYLEN_ANIMATION3D_ANIMATORS3D_POSE_SPACE_LOCAL = 0, HAYLEN_ANIMATION3D_ANIMATORS3D_POSE_SPACE_MODEL = 1 };
+
+// How an animator takes a skeleton modifier.
+typedef struct HaylenAnimation3DAnimators3DModifierOptions {
+    HaylenStruct header;
+    float weight;
+    uint64_t targetNode;
+    HaylenAnimation3DSkeleton3DTransform target;
+} HaylenAnimation3DAnimators3DModifierOptions;
+
+// The id of the type of `HaylenAnimation3DAnimators3DModifierOptions`, the hash of `haylen.animation3d.Animators3D.ModifierOptions`.
+static const uint64_t HAYLEN_ANIMATION3D_ANIMATORS3D_MODIFIER_OPTIONS_TYPE = 0xEFDB90F059BBCEDBULL;
+
+// How an animator crossfades into a clip.
+typedef struct HaylenAnimation3DAnimators3DCrossfade {
+    HaylenStruct header;
+    float seconds;
+    HaylenString curve;
+    bool sync;
+    bool setsTime;
+    float time;
+} HaylenAnimation3DAnimators3DCrossfade;
+
+// The id of the type of `HaylenAnimation3DAnimators3DCrossfade`, the hash of `haylen.animation3d.Animators3D.Crossfade`.
+static const uint64_t HAYLEN_ANIMATION3D_ANIMATORS3D_CROSSFADE_TYPE = 0xC3548730E333CC44ULL;
+
+// What of the motion of the root bone leaves the pose.
+typedef struct HaylenAnimation3DAnimators3DRootMotion {
+    HaylenStruct header;
+    HaylenString bone;
+    bool vertical;
+    bool rotation;
+    bool moveNode;
+} HaylenAnimation3DAnimators3DRootMotion;
+
+// The id of the type of `HaylenAnimation3DAnimators3DRootMotion`, the hash of `haylen.animation3d.Animators3D.RootMotion`.
+static const uint64_t HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_MOTION_TYPE = 0xCA870FDC29DD95F4ULL;
+
+// The motion of the root bone in the last update.
+typedef struct HaylenAnimation3DAnimators3DRootDelta {
+    HaylenStruct header;
+    HaylenVec3 position;
+    float turn;
+    float seconds;
+} HaylenAnimation3DAnimators3DRootDelta;
+
+// The id of the type of `HaylenAnimation3DAnimators3DRootDelta`, the hash of `haylen.animation3d.Animators3D.RootDelta`.
+static const uint64_t HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_DELTA_TYPE = 0xEBACFA66F1028AD0ULL;
+
+// What a skeleton is made of.
+typedef struct HaylenAnimation3DSkeletons3DOptions {
+    HaylenStruct header;
+    const HaylenAnimation3DSkeleton3DBone* bones;
+    size_t bonesCount;
+} HaylenAnimation3DSkeletons3DOptions;
+
+// The id of the type of `HaylenAnimation3DSkeletons3DOptions`, the hash of `haylen.animation3d.Skeletons3D.Options`.
+static const uint64_t HAYLEN_ANIMATION3D_SKELETONS3D_OPTIONS_TYPE = 0x1CB57F2A5403088AULL;
+
+// What a key of a track holds, with the floats of one value.
+enum HaylenAnimation3DClips3DKeyType { HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_NUMBER = 0, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_VEC2 = 1, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_VEC3 = 2, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_VEC4 = 3, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_QUAT = 4, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_COLOR = 5, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_WEIGHTS = 6, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_BOOLEAN = 7, HAYLEN_ANIMATION3D_CLIPS3D_KEY_TYPE_STRING = 8 };
+
+// The keys of one property of one target.
+typedef struct HaylenAnimation3DClips3DTrack {
+    HaylenStruct header;
+    HaylenString target;
+    HaylenString property;
+    uint32_t type;
+    uint32_t interpolation;
+    const float* times;
+    size_t timesCount;
+    const float* values;
+    size_t valuesCount;
+    const float* handles;
+    size_t handlesCount;
+    const HaylenString* strings;
+    size_t stringsCount;
+    bool limits;
+    float min;
+    float max;
+} HaylenAnimation3DClips3DTrack;
+
+// The id of the type of `HaylenAnimation3DClips3DTrack`, the hash of `haylen.animation3d.Clips3D.Track`.
+static const uint64_t HAYLEN_ANIMATION3D_CLIPS3D_TRACK_TYPE = 0x46CD10B05BE83230ULL;
+
+// A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.
+typedef struct HaylenAnimation3DClips3DEvent {
+    HaylenStruct header;
+    float time;
+    HaylenString name;
+    HaylenVariant data;
+} HaylenAnimation3DClips3DEvent;
+
+// The id of the type of `HaylenAnimation3DClips3DEvent`, the hash of `haylen.animation3d.Clips3D.Event`.
+static const uint64_t HAYLEN_ANIMATION3D_CLIPS3D_EVENT_TYPE = 0xF642FB2DABE7B673ULL;
+
+// What a clip is made of.
+typedef struct HaylenAnimation3DClips3DOptions {
+    HaylenStruct header;
+    HaylenString name;
+    const HaylenAnimation3DClips3DTrack* tracks;
+    size_t tracksCount;
+    const HaylenAnimation3DClips3DEvent* events;
+    size_t eventsCount;
+    float duration;
+} HaylenAnimation3DClips3DOptions;
+
+// The id of the type of `HaylenAnimation3DClips3DOptions`, the hash of `haylen.animation3d.Clips3D.Options`.
+static const uint64_t HAYLEN_ANIMATION3D_CLIPS3D_OPTIONS_TYPE = 0x1A2934160A5FD061ULL;
+
 // The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.
 typedef struct HaylenAnimation3DSkeleton3DTable {
     // Returns how many bones the skeleton holds.
@@ -159,6 +271,81 @@ typedef struct HaylenAnimation3DSkeletonModifiers3DTable {
     // Removes a kind, whose modifiers then move nothing.
     HaylenResult (*remove)(void* self, HaylenHandle modifier, HaylenError* error);
 } HaylenAnimation3DSkeletonModifiers3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DAnimators3DTable`.
+static const char HAYLEN_ANIMATION3D_ANIMATORS3D_SERVICE[] = "haylen.animation3d.Animators3D";
+
+// The animators of the 3D nodes, the `animator3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose clip, time, speed, loop, pause and hold are properties of the component. This service reaches what is no property: the skeleton and the clips, the crossfades, the layers, the blend, the skeleton modifiers, the motion of the root bone, the pose and the events. An animator is named by its tree and its node. A node without an animator fails with `notFound`.
+typedef struct HaylenAnimation3DAnimators3DTable {
+    // Gives the animator a skeleton, such as one of `Skeletons3D`, with a new pose at its rest, or takes the skeleton away. The clips and the layers play on over the new pose, and the modifiers bind to the new skeleton. Fails with `invalid` for a skeleton that lacks a bone that the mask of a layer, the root motion or a modifier names, and the animator then keeps the skeleton that it had.
+    HaylenResult (*setSkeleton)(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error);
+    // Adds a clip to those that the animator plays by their names, which its clip and its layers then name, and starts it when the animator names it and plays nothing. Fails with `invalid` for a clip without a name, a name that the animator holds already and a clip that keys a property that a component of the subtree lacks.
+    HaylenResult (*addClip)(void* self, uint64_t tree, uint64_t node, HaylenHandle clip, HaylenError* error);
+    // Removes the clip of a name, or does nothing without one. The animator stops when it plays that clip and keeps its name, so the clip plays again once a clip of the name returns.
+    HaylenResult (*removeClip)(void* self, uint64_t tree, uint64_t node, HaylenString name, HaylenError* error);
+    // Plays a clip while the clip that plays fades out. Fails with `invalid` for a clip that the animator lacks, seconds below zero and a time outside the clip, and the animator then plays on as it was.
+    HaylenResult (*crossfade)(void* self, uint64_t tree, uint64_t node, HaylenString clip, const HaylenAnimation3DAnimators3DCrossfade* options, HaylenError* error);
+    // Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the animator of its own from its start. An additive layer adds a clip that holds the differences from a pose. Fails with `invalid` for a name that a layer holds already, a clip that the animator lacks, a bone of the mask that the skeleton lacks, and a weight outside 0 to 1.
+    HaylenResult (*addLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, const HaylenAnimationAnimatorLayer* layer, HaylenError* error);
+    // Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names.
+    HaylenResult (*removeLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, HaylenError* error);
+    // Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds.
+    HaylenResult (*fadeLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, float weight, float seconds, HaylenError* error);
+    // Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer.
+    HaylenResult (*getLayerWeight)(void* self, uint64_t tree, uint64_t node, HaylenString name, float* result, HaylenError* error);
+    // Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks.
+    HaylenResult (*setBlend)(void* self, uint64_t tree, uint64_t node, HaylenString blendNode, const HaylenString* layers, size_t layersCount, HaylenError* error);
+    // Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number.
+    HaylenResult (*setBlendParameter)(void* self, uint64_t tree, uint64_t node, HaylenVec2 parameter, HaylenError* error);
+    // Adds a skeleton modifier after those that the animator holds, made from its description as a script makes one. Fails with `invalid` for a kind that nothing added, a description that the kind refuses, a bone that the skeleton lacks and a name that a modifier holds already.
+    HaylenResult (*addModifier)(void* self, uint64_t tree, uint64_t node, HaylenString name, HaylenVariant description, const HaylenAnimation3DAnimators3DModifierOptions* options, HaylenError* error);
+    // Removes a skeleton modifier, or does nothing without one of the name. Once the last one leaves, the pose is again what the clips wrote.
+    HaylenResult (*removeModifier)(void* self, uint64_t tree, uint64_t node, HaylenString name, HaylenError* error);
+    // Moves the weight of a skeleton modifier evenly over the seconds of the updates, or at once for 0 seconds.
+    HaylenResult (*fadeModifier)(void* self, uint64_t tree, uint64_t node, HaylenString name, float weight, float seconds, HaylenError* error);
+    // Returns the weight of a skeleton modifier as of the last update. Fails with `invalid` for a name of no modifier.
+    HaylenResult (*getModifierWeight)(void* self, uint64_t tree, uint64_t node, HaylenString name, float* result, HaylenError* error);
+    // Takes the motion of the root bone out of the pose, so a walk that the clip carries across the ground moves the node or the character of the plugin. Fails with `invalid` for a bone that the skeleton lacks.
+    HaylenResult (*setRootMotion)(void* self, uint64_t tree, uint64_t node, const HaylenAnimation3DAnimators3DRootMotion* motion, HaylenError* error);
+    // Returns the motion that the root bone carried in the last update, such as for the character of a physics engine, or none without a root motion.
+    HaylenResult (*getRootDelta)(void* self, uint64_t tree, uint64_t node, HaylenAnimation3DAnimators3DRootDelta* result, HaylenError* error);
+    // Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton.
+    HaylenResult (*getBones)(void* self, uint64_t tree, uint64_t node, HaylenSink bones, HaylenError* error);
+    // Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton.
+    HaylenResult (*readPose)(void* self, uint64_t tree, uint64_t node, uint32_t space, varn_dataview* values, HaylenError* error);
+    // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
+    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+} HaylenAnimation3DAnimators3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DSkeletons3DTable`.
+static const char HAYLEN_ANIMATION3D_SKELETONS3D_SERVICE[] = "haylen.animation3d.Skeletons3D";
+
+// The 3D skeletons that plugins make while the app runs, such as the character of an editor or of a motion capture, and those of the models that the app loads. A skeleton holds the bones that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator, a model or a script holds it.
+typedef struct HaylenAnimation3DSkeletons3DTable {
+    // Makes a skeleton of its bones. Fails with `invalid` for no bones, a name that is empty or taken, a parent that does not come before its bone and a rest pose that is not finite.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation3DSkeletons3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns a skeleton as an object of the registered type `Skeleton3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton3D` of `haylen.animation3d`. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle skeleton, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a skeleton that a script or C++ handed over as an object of the registered type `Skeleton3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a skeleton go, which its animators keep for as long as they play it.
+    HaylenResult (*release)(void* self, HaylenHandle skeleton, HaylenError* error);
+} HaylenAnimation3DSkeletons3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DClips3DTable`.
+static const char HAYLEN_ANIMATION3D_CLIPS3D_SERVICE[] = "haylen.animation3d.Clips3D";
+
+// The 3D clips that plugins make while the app runs, such as the take of a motion capture, the face that a voice drives or the step that a motion matcher picks, and those of the files that the app loads. A clip holds the tracks that move the bones of a skeleton and the properties of nodes over time, with named events, and it stays as it was made, so many animators share it. It lives until it is released or its owner ends, and for as long as an animator or a script holds it.
+typedef struct HaylenAnimation3DClips3DTable {
+    // Makes a clip of its tracks and events. Fails with `invalid` and a sentence that names the track for keys that do not fit its type, two tracks of one property of a target, an event without a name and a duration shorter than a track.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation3DClips3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns a clip as an object of the registered type `Clip3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Clip3D` of `haylen.animation3d`. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle clip, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a clip that a script or C++ handed over as an object of the registered type `Clip3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a clip go, which its animators keep for as long as they hold it.
+    HaylenResult (*release)(void* self, HaylenHandle clip, HaylenError* error);
+} HaylenAnimation3DClips3DTable;
 
 #ifdef __cplusplus
 }

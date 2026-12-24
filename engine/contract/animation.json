@@ -22,6 +22,28 @@
       ]
     },
     {
+      "name": "Interpolation",
+      "documentation": "How the values of a track come between two keys, in 2D and in 3D alike: the value of the key before, a straight line, a cubic Hermite spline or a cubic Bezier curve.",
+      "values": [
+        {
+          "name": "step",
+          "documentation": "The value of the key before."
+        },
+        {
+          "name": "linear",
+          "documentation": "A straight line, which is the shortest arc for rotations."
+        },
+        {
+          "name": "cubicSpline",
+          "documentation": "A cubic Hermite spline through the tangents of the keys."
+        },
+        {
+          "name": "bezier",
+          "documentation": "A cubic Bezier curve through the handles of the keys."
+        }
+      ]
+    },
+    {
       "name": "LayerMode",
       "documentation": "How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.",
       "values": [

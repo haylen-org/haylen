@@ -17,6 +17,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -295,6 +296,7 @@ int Skeleton3DBinding::modelMatrix(lua_State* L) {
 }
 
 void Skeleton3DBinding::install(lua_State* L) {
+    lua::RegisteredObjects::add<Skeleton3D>(L);
     lua::ClassBuilder<Skeleton3D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("bones", &lua::Binding::native<&bones>).function("findBone", &lua::Binding::native<&findBone>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Skeleton3D>>).install();
     lua::ClassBuilder<ScriptedPose3D>(L).property("skeleton", &lua::Binding::native<&poseSkeleton>).function("setRest", &lua::Binding::native<&setRest>).function("sample", &lua::Binding::native<&sample>).function("sampleBlend", &lua::Binding::native<&sampleBlend>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("computeModelMatrices", &lua::Binding::native<&computeModelMatrices>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).install();
 }

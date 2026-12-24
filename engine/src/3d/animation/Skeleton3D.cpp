@@ -12,8 +12,13 @@
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::animation3d {
+
+void Skeleton3D::describe(core::TypeBuilder<Skeleton3D>& type) {
+    type.name("Skeleton3D");
+}
 
 Skeleton3D::Skeleton3D(std::vector<Bone> skeletonBones) : bones(std::move(skeletonBones)) {
     if (bones.empty() || bones.size() > kMaxBones) {

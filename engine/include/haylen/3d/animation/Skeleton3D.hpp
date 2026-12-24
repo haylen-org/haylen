@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,6 +13,10 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::gltf {
 struct Document;
 }
@@ -19,8 +24,10 @@ struct Document;
 namespace haylen::animation3d {
 
 // The hierarchy of the bones of a character: each bone has a name, a parent that comes before it and a rest pose relative to that parent. A skeleton is shared data that never changes once made, and each character keeps its own `Pose3D` of it.
-class Skeleton3D final {
+class Skeleton3D final : public std::enable_shared_from_this<Skeleton3D> {
   public:
+    static void describe(core::TypeBuilder<Skeleton3D>& type);
+
     struct Bone {
         std::string name{};
         std::optional<std::size_t> parent{};

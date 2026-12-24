@@ -28,10 +28,13 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/Node.hpp"
+#include "nodes/NodeKeys.hpp"
 
 namespace haylen::animation {
 
-// What the providers of the animators of both dimensions do alike: the layers, the blend, the skeleton modifiers and the listeners of an animator that a plugin names by its tree and its node. The types of the dimension are its `Provider`, the `Client`, the `Animator`, the `Modifier` and the `Registry` of its kinds. The provider of the dimension finds the animators and reads their poses.
+// What the providers of the animators of both dimensions do alike: the skeleton, the layers, the blend, the skeleton modifiers and the listeners of an animator that a plugin names by its tree and its node. The types of the dimension are its `Provider`, the `Client`, the `Animator`, the `Skeleton` with the client `Skeletons` of its handles, the `Modifier` and the `Registry` of its kinds. The provider of the dimension names the type of its component and reads the poses.
 template <typename Types> class AnimatorsService : public Types::Provider {
   public:
     using Animator = typename Types::Animator;
@@ -40,6 +43,18 @@ template <typename Types> class AnimatorsService : public Types::Provider {
     // Takes the engine, whose worlds hold the trees and whose kernel turns the owners of the contract into lifetimes, once the plugin starts.
     void start(core::Engine& owner) noexcept {
         engine = &owner;
+    }
+
+    void setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) override {
+        using Skeleton = typename Types::Skeleton;
+        Animator animator = find(tree, node);
+        std::shared_ptr<const Skeleton> given;
+        if (skeleton != 0) {
+            const HaylenInstance held = engine->getClient<typename Types::Skeletons>().getInstance(skeleton);
+            given = static_cast<const Skeleton*>(held.pointer)->shared_from_this();
+        }
+
+        core::ContractError::asInvalidResult([&] { animator.setSkeleton(std::move(given)); });
     }
 
     void addLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, const AnimatorLayer& layer) override {
@@ -147,10 +162,19 @@ template <typename Types> class AnimatorsService : public Types::Provider {
     }
 
   protected:
-    // Returns the animator of a node. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a tree of another dimension and a node without an animator, and with `HAYLEN_RESULT_STALE` for a node that is gone.
-    [[nodiscard]] virtual Animator find(std::uint64_t tree, std::uint64_t node) const = 0;
+    // Returns the animator of a node, with the errors of `nodes::NodeKeys::requireComponent`.
+    [[nodiscard]] Animator find(std::uint64_t tree, std::uint64_t node) const {
+        return Animator(nodes::NodeKeys::requireComponent(*engine, tree, node, getAnimatorType()));
+    }
 
-    // Returns the target that the options name, with the errors of `find` for its node.
+    // Returns a node of a tree, with the errors of `nodes::NodeKeys::require`.
+    [[nodiscard]] nodes::Node findNode(std::uint64_t tree, std::uint64_t node) const {
+        return nodes::NodeKeys::require(*nodes::NodeKeys::requireTree(nodes::NodeKeys::requirePlugin(*engine), tree), node);
+    }
+
+    [[nodiscard]] virtual std::shared_ptr<const nodes::ComponentType> getAnimatorType() const = 0;
+
+    // Returns the target that the options name, with the errors of `findNode` for its node.
     [[nodiscard]] virtual typename Types::Modifier::Target findTarget(std::uint64_t tree, const ModifierOptions& options) const = 0;
 
     [[nodiscard]] virtual typename Types::Registry& getKinds() const = 0;

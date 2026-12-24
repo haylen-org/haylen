@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <span>
 #include <string>
@@ -116,7 +117,7 @@ TEST_F(Animators2DServiceTest, AModifierOfAPluginRollsBackWithItsAnimator) {
 
 TEST_F(Animators2DServiceTest, FailsInWordsForWhatItCannotReach) {
     EXPECT_EQ(dress(wind.getKey()), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(message, "The node \"Wind\" holds no \"animator2d\" component. Add the component to the node first.");
+    EXPECT_EQ(message, std::format("The node {} holds no component of the type \"animator2d\". Add one to it first.", wind.getKey()));
 
     ASSERT_EQ(dress(hero.getKey()), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(dress(hero.getKey()), HAYLEN_RESULT_INVALID);
