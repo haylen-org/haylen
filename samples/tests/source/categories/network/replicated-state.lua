@@ -113,10 +113,23 @@ end
 
 -- The network starts empty, as after a player moved from one network to another, and both sides go on from what they confirmed.
 function ReplicatedState:openNetwork()
+    self:closeNetwork()
     self.network = net.newLocalNetwork({latency = self.latency, jitter = self.latency / 4, loss = self.loss, seed = 5})
     self.serverPeer = self.network:addPeer('server')
     self.playerPeer = self.network:addPeer('client')
     self.delay = math.ceil(self.latency * 1.25 * self.clock.stepRate) + ReplicatedState.margin
+end
+
+function ReplicatedState:closeNetwork()
+    if self.network then
+        self.playerPeer:close()
+        self.serverPeer:close()
+    end
+end
+
+function ReplicatedState:exit()
+    self:closeNetwork()
+    ReplicatedState.super.exit(self)
 end
 
 function ReplicatedState:setNetwork(latency, loss)

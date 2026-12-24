@@ -1,5 +1,4 @@
 -- Record and replay: a small app inside the project moves a ball by the seconds of its frames and leaves a dot at every press. The test records the input of the app for two seconds, starts the app again, plays the recording on it and compares the last frame of both runs, which show the same picture.
-local async = require('async')
 local embedded = require('haylen.embedded')
 local haylen = require('haylen')
 local storage = require('haylen.storage')
@@ -101,7 +100,7 @@ end
 
 function EmbeddedReplay:replay(recording)
     self.results:set('record', 'pass', 'The input of the app records', string.format('The recording holds %d frames of %.2f seconds in %d bytes.', recording.frames, recording.duration, #recording:bytes()))
-    async.spawn(function()
+    haylen.spawn(function()
         self:compare(recording)
         self.gui:set('again', {enabled = true})
     end, {owner = self})

@@ -1,5 +1,4 @@
 -- Every presentation of the navigation: a sheet that rests at its detents, a page sheet and a form sheet, a sheet that leaves the app its input, a full screen cover, a dialog with fields, a drawer from the start edge, a popover that points at its button, an alert, an action sheet, a picker that returns what the person picked and a draft that asks before it drops what nobody saved.
-local async = require('async')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -157,10 +156,10 @@ function Presentations:columns()
                         onDismiss = function(event) self:report('The action sheet chose "' .. event.result .. '".') end}
                 end},
                 ui.button{id = 'picker', text = 'Pick a color', onClick = function()
-                    async.spawn(function()
+                    haylen.spawn(function()
                         local picked = self:present(Picker(), {detents = {'fit'}}).result:await()
                         self:report(picked and 'The picker returned "' .. picked.color .. '".' or 'The picker closed without a color.')
-                    end)
+                    end, {owner = self})
                 end},
             }),
             layout.section('Interruptions', {
