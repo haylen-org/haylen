@@ -60,15 +60,19 @@ HaylenHandle TextInputSessionsService::add(const platform::TextInputClient::Fiel
     checkSelection(field);
 
     core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    if (current != 0) {
-        leave(false);
-    }
-
+    const std::optional<Session> replaced = take();
     editing = {};
     follow(field);
     ui.addLayer(listener, pluginLifetime);
-    current = sessions.add({.field = field.id, .client = session, .owner = std::move(lifetime)});
-    return current;
+    const HaylenHandle added = sessions.add({.field = field.id, .client = session, .owner = std::move(lifetime)});
+    current = added;
+
+    // The plugin of the session before hears its end once the new one edits, so a session that it opens in answer takes the input over in its turn, and its failure is its own.
+    if (replaced) {
+        engine->runReporting([&replaced] { tellEnd(*replaced); });
+    }
+
+    return added;
 }
 
 void TextInputSessionsService::update(HaylenHandle session, const platform::TextInputClient::Field& field) {
@@ -93,12 +97,19 @@ void TextInputSessionsService::remove(HaylenHandle session) {
     leave(true);
 }
 
-// The platform hears the end only while the field of the session still holds the input, so the end never closes the input that another field took.
 void TextInputSessionsService::leave(bool pluginEnded) {
-    const std::optional<Session> left = sessions.remove(current);
+    const std::optional<Session> left = take();
+    if (left && !pluginEnded) {
+        tellEnd(*left);
+    }
+}
+
+// The platform hears the end only while the field of the session still holds the input, so the end never closes the input that another field took.
+std::optional<TextInputSessionsService::Session> TextInputSessionsService::take() {
+    std::optional<Session> left = sessions.remove(current);
     current = 0;
     if (!left) {
-        return;
+        return left;
     }
 
     ui.removeLayer(*listener);
@@ -108,8 +119,12 @@ void TextInputSessionsService::leave(bool pluginEnded) {
         input.finish();
     }
 
-    if (!pluginEnded && !left->owner.isEnded()) {
-        left->client.end();
+    return left;
+}
+
+void TextInputSessionsService::tellEnd(const Session& session) {
+    if (!session.owner.isEnded()) {
+        session.client.end();
     }
 }
 

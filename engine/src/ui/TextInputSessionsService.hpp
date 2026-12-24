@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
@@ -79,6 +80,10 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
 
     // Ends the current session, and tells its plugin when the plugin did not end it itself.
     void leave(bool pluginEnded);
+
+    // Takes the current session out and lets its field go, and returns it so its plugin hears the end, or nothing without a session.
+    std::optional<Session> take();
+    static void tellEnd(const Session& session);
 
     Ui& ui;
     core::Engine* engine = nullptr;

@@ -364,8 +364,12 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         }
         void end() override {
             ++ends;
+            if (ended) {
+                ended();
+            }
         }
 
+        std::function<void()> ended;
         std::string heard;
         std::int32_t caret = 0;
         int submits = 0;
@@ -989,6 +993,24 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
     sessions.remove(again);
     EXPECT_FALSE(input.isEditing());
     EXPECT_EQ(entry.ends, 1);
+}
+
+// A plugin that opens its next field as it hears that another plugin took the input takes it over in its turn, so one session edits and every other one heard its end.
+TEST_F(UiServicesTest, ASessionThatOpensAsAnotherOneEndsTakesTheInputInItsTurn) {
+    frames(1);
+    const auto sessions = getEngine().getClient<TextInputSessionsClient>();
+    Entry chat;
+    Entry next;
+    Entry search;
+    HaylenHandle last = 0;
+    chat.ended = [&] { last = sessions.add({.id = 902, .revision = 1, .text = "Next"}, next.getClient(), 0); };
+    static_cast<void>(sessions.add({.id = 900, .revision = 1, .text = "Hi"}, chat.getClient(), 0));
+    const HaylenHandle searching = sessions.add({.id = 901, .revision = 1, .text = "Sea"}, search.getClient(), 0);
+    EXPECT_EQ(chat.ends, 1);
+    EXPECT_EQ(search.ends, 1);
+    EXPECT_EQ(resultOf([&] { sessions.remove(searching); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(next.ends, 0);
+    sessions.remove(last);
 }
 
 // Where the platform has no native field, as on the desktops, a field of a plugin edits from the characters and the keys of the window, as a field of a GUI does.
