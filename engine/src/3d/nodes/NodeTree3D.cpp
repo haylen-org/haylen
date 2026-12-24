@@ -115,7 +115,7 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     const Slot& parent = slots[static_cast<std::size_t>(above)];
     slot.worldEnabled = on && parent.worldEnabled;
     slot.worldVisible = slot.visible && slot.worldEnabled && parent.worldVisible;
-    slot.worldRotation = slot.inheritance.rotation ? parent.worldRotation * shown.rotation : shown.rotation;
+    slot.worldRotation = slot.inheritance.rotation ? parent.worldRotation * mirrorUnder(index, shown.rotation) : shown.rotation;
     slot.worldScale = slot.inheritance.scale ? parent.worldScale * shown.scale : shown.scale;
     if (slot.inheritance.isFull()) {
         slot.world = parent.world * shown.toMatrix();
@@ -124,6 +124,16 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
 
     const math::Vec3 position = slot.inheritance.position ? parent.world.apply(shown.position) : shown.position;
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
+}
+
+math::Quat NodeTree3D::mirrorUnder(std::uint32_t index, math::Quat rotation) const noexcept {
+    const math::Vec3 scale = slots[static_cast<std::size_t>(parents[index])].worldScale;
+    const bool mirrored = std::signbit(scale.x) || std::signbit(scale.y) || std::signbit(scale.z);
+    if (!mirrored || !slots[index].inheritance.scale) {
+        return rotation;
+    }
+
+    return (math::Transform3D{.scale = scale} * math::Transform3D{.rotation = rotation}).rotation;
 }
 
 void NodeTree3D::beginStep() {
@@ -437,7 +447,7 @@ void NodeTree3D::setWorldRotation(std::uint32_t index, math::Quat value) {
         return;
     }
 
-    slot.rotation = (slots[static_cast<std::size_t>(parent)].worldRotation.getInverse() * rotation).getNormalized();
+    slot.rotation = mirrorUnder(index, slots[static_cast<std::size_t>(parent)].worldRotation.getInverse() * rotation).getNormalized();
     markChanged(index);
 }
 

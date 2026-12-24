@@ -60,6 +60,16 @@ The world matrix places a node exactly. A parent that is scaled more along one a
 
 The world rotation and the world scale combine the rotations and the scales of the chain of the node and leave the shear out, since a rotation and a scale cannot hold one. They are what a camera, a light or a sound needs: the direction a node faces and how large it is.
 
+A negative scale mirrors a node along the axis that carries the minus, and the mirror stays there: `worldScale` keeps the minus on that axis, and `worldRotation` is always a plain turn without a mirror in it. The children of a mirrored node turn the other way around the two other axes and the same way around the mirrored one, so the world position, the world rotation and the world scale of a child give its world matrix again. A camera, a light, a sound or a body on a child therefore points where the model draws it:
+
+```lua
+local hero = tree:add({scale = m.vec3(-1, 1, 1)})
+local lamp = hero:add({rotation = m.fromAxisAngle(m.up(), 0.5)})
+
+-- The lamp turned to the left of the hero, which the mirror along `x` shows as a turn to the right.
+print(lamp.worldRotation:rotate(m.forward()).x > 0)
+```
+
 You can also set the world position and the world rotation. The tree then sets the local position or rotation that gives it. Under a parent scaled to nothing on an axis, the local position has no answer, so setting the world position raises an error.
 
 `node:lookAt(target)` turns a node so its forward axis, negative `z`, points at a target in the world. Its up axis stays as close to `up` as it can, which is the world up axis unless you pass another.

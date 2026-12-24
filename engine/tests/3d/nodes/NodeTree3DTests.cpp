@@ -373,6 +373,18 @@ TEST_F(NodeTree3DTest, SetsWorldPlacesAndLooksAtATarget) {
     EXPECT_THROW(child.setRotation({0.0F, 0.0F, 0.0F, 0.0F}), std::invalid_argument);
 }
 
+// The lamp of a character that faces left through a negative scale shines to the side where its model draws it.
+TEST_F(NodeTree3DTest, TurnsTheChildrenOfAMirroredNodeWithTheModel) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    const Node3D hero = tree->add({.rotation = turn(math::Vec3::up(), 0.4F), .scale = {-2.0F, 2.0F, 2.0F}});
+    const Node3D arm = hero.add({.rotation = turn(math::Vec3::up(), 0.7F)});
+    Node3D lamp = arm.add({.position = {0.0F, 1.0F, 0.0F}, .rotation = turn(math::Vec3::right(), 0.3F)});
+    expectNear(math::Mat4::compose(lamp.getWorldPosition(), lamp.getWorldRotation(), lamp.getWorldScale()), lamp.getWorldMatrix());
+
+    lamp.lookAt({5.0F, 1.0F, -3.0F});
+    expectNear(lamp.getWorldMatrix().applyVector(math::Vec3::forward()).getNormalized(), (math::Vec3{5.0F, 1.0F, -3.0F} - lamp.getWorldPosition()).getNormalized());
+}
+
 TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     Node3D root = tree->add({.name = "root"});
