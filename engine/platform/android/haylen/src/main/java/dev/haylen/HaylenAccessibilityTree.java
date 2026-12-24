@@ -537,16 +537,14 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         moveFocus(focusedId);
     }
 
-    // A focus that moved in the UI moves the input focus of the virtual views and the accessibility focus of a running screen reader along.
+    // A focus that moved in the UI moves the input focus of the virtual views and the accessibility focus of a running screen reader along. The focus is known before both move, since they report it back, and a focus that the engine gave never asks the engine for it again.
     private void moveFocus(long focusedId) {
         Integer virtualId = latest.getVirtualId(focusedId);
-        followInputFocus(virtualId);
-        if (focusedId == focused) {
-            return;
-        }
-
+        boolean moved = focusedId != focused;
         focused = focusedId;
-        if (virtualId != null && manager.isTouchExplorationEnabled()) {
+        followInputFocus(virtualId);
+
+        if (moved && virtualId != null && manager.isTouchExplorationEnabled()) {
             getAccessibilityNodeProvider(view).performAction(virtualId, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null);
         }
     }
