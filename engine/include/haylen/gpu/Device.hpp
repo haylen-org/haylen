@@ -327,7 +327,7 @@ class Device {
         int maxVolumeSize = 0;
         int maxCubeSize = 0;
 
-        // Whether images take the type `TextureType::CubeArray` and programs sample them, which OpenGL ES before 3.2 and WebGL2 lack.
+        // Whether images take the type `TextureType::CubeArray` and programs sample them, which the Apple GPUs before the A11, the GPUs of Vulkan without `imageCubeArray`, OpenGL ES before 3.2 and WebGL2 lack.
         bool cubeArrays = false;
 
         // Whether `makeView` makes views of ranges of the mip levels and layers of images, which OpenGL ES without a texture view extension and WebGL2 lack.
@@ -351,7 +351,7 @@ class Device {
         // Whether each color target of a pipeline takes a blend and a write mask of its own, rather than all of them those of the first target.
         bool independentBlend = false;
 
-        // The modes of the depth resolves of passes, as bits whose values are 1 shifted left by the value of each `DepthResolve`, 0 on a device without depth resolves, which Direct3D 11, OpenGL, OpenGL ES, WebGL2 and WebGPU lack.
+        // The modes of the depth resolves of passes, as bits whose values are 1 shifted left by the value of each `DepthResolve`, 0 on a device without depth resolves, which the Apple GPUs before the A9, Direct3D 11, OpenGL, OpenGL ES, WebGL2 and WebGPU lack.
         std::uint8_t depthResolves = 0;
 
         // Whether transient images take no memory, since tile GPUs keep them in the memory of their tiles for the pass alone, rather than the memory of an image of their size.
@@ -386,10 +386,10 @@ class Device {
         int maxFragmentStorageBuffers = 0;
         std::size_t maxStorageBufferSize = 0;
 
-        // Whether buffers serve as the arguments of indirect draws and dispatches, which OpenGL ES 3.0 and WebGL2 lack.
+        // Whether buffers serve as the arguments of indirect draws and dispatches, which the Apple GPUs before the A9, OpenGL ES 3.0 and WebGL2 lack.
         bool indirectBuffers = false;
 
-        // Whether one indirect draw runs its records of arguments as one command of the graphics API, which Direct3D 12, Vulkan with `multiDrawIndirect` and OpenGL 4.3 do, while the other devices run a command for each record with the same result, and whether a count that the GPU wrote tells how many of the records it draws, which Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count` and OpenGL 4.6 or `GL_ARB_indirect_parameters` offer. Without the count, a renderer draws the records that the CPU counted.
+        // Whether one indirect draw runs its records of arguments as one command of the graphics API, which Direct3D 12, Vulkan with `multiDrawIndirect`, OpenGL 4.3 and OpenGL ES with `GL_EXT_multi_draw_indirect` do, while the other devices run a command for each record with the same result, and whether a count that the GPU wrote tells how many of the records it draws, which Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count` and OpenGL 4.6 or `GL_ARB_indirect_parameters` offer. Without the count, a renderer draws the records that the CPU counted.
         bool multiDrawIndirect = false;
         bool indirectDrawCount = false;
 
@@ -399,7 +399,7 @@ class Device {
         // Whether a bundle runs as commands that the graphics API recorded once, which WebGPU does through its render bundles, while the other devices run the recorded calls again in each pass that runs the bundle, with the same pixels.
         bool nativeBundles = false;
 
-        // Whether the device runs compute programs, which every device of Metal, Direct3D, Vulkan and WebGPU and of OpenGL 4.3 and OpenGL ES 3.1 or newer does and WebGL2 and OpenGL ES 3.0 do not, with the most storage buffers and storage images that a compute program reads and writes, whether it reads the storage images it writes, which the Apple GPUs before the A11 do not, the most invocations of a workgroup along each axis and in all, and the most workgroups that a dispatch runs along each axis.
+        // Whether the device runs compute programs, which every device of Metal, Direct3D, Vulkan and WebGPU and of OpenGL 4.3 and OpenGL ES 3.1 or newer does and WebGL2 and OpenGL ES 3.0 do not, with the most storage buffers and storage images that a compute program reads and writes, whether it reads the storage images it writes, which the Apple GPUs before the A11 and the browsers without the language feature `readonly_and_readwrite_storage_textures` of WGSL do not, the most invocations of a workgroup along each axis and in all, and the most workgroups that a dispatch runs along each axis.
         bool compute = false;
         int maxComputeStorageBuffers = 0;
         int maxStorageImages = 0;
