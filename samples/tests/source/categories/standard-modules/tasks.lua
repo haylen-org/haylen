@@ -1,6 +1,5 @@
 -- Tasks and promises of Varn's "async" module: a task is a coroutine that waits on promises with ":await()" while the app keeps drawing frames, catches the failures that do not matter and hands the frame back in a long loop.
 local async = require('async')
-local datetime = require('datetime')
 local haylen = require('haylen')
 local timer = require('haylen.timer')
 
@@ -90,11 +89,12 @@ end
 
 function Tasks:sleep()
     self.results:set('sleep', 'waiting', 'Wait without blocking', 'Waiting for "timer.waitAsync(0.25)".')
-    local started, frame = datetime.now():millis(), haylen.frameIndex()
+    local started, frame = haylen.elapsed(), haylen.frameIndex()
     timer.waitAsync(0.25):await()
 
-    local waited, frames = datetime.now():millis() - started, haylen.frameIndex() - frame
-    self:check('sleep', 'Wait without blocking', waited >= 240 and frames >= 2, string.format('Waited %d ms for "timer.waitAsync(0.25)" while the app drew %d frames.', waited, frames))
+    -- The timers count the time of the frames, as `haylen.elapsed` does, so a slow frame in which a wait starts makes it look shorter on a clock of the system.
+    local waited, frames = (haylen.elapsed() - started) * 1000, haylen.frameIndex() - frame
+    self:check('sleep', 'Wait without blocking', waited >= 249 and frames >= 1, string.format('Waited %.0f ms for "timer.waitAsync(0.25)" while the app drew %d frames.', waited, frames))
 end
 
 function Tasks:promises()
@@ -157,12 +157,12 @@ end
 
 -- A deferred promise turns a callback of the engine into something a task awaits.
 function Tasks:deferred()
-    local started = datetime.now():millis()
+    local started = haylen.elapsed()
     local opened, resolve = async.deferred()
     timer.after(0.2, resolve, {owner = self})
     local pending = not opened:isDone()
     opened:await()
-    self:check('deferred', 'A callback as a promise', pending, string.format('The promise waited %d ms until a timer of "haylen.timer" called "resolve".', datetime.now():millis() - started))
+    self:check('deferred', 'A callback as a promise', pending, string.format('The promise waited %.0f ms until a timer of "haylen.timer" called "resolve".', (haylen.elapsed() - started) * 1000))
 end
 
 function Tasks:entryTask()

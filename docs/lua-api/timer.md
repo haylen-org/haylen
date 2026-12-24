@@ -81,6 +81,7 @@ snapshots.add('timers', timers)
 
 - Timers advance once per frame, after the fixed steps and before tweens and the scene update.
 - A timer fires on the first frame where at least its time has passed. Its callback receives no arguments.
+- The time that passes is the time of the frames, which [`haylen.elapsed`](haylen.md#haylenelapsed) sums, and every frame after the one that created the timer counts in full. A clock of the system, such as `datetime.now()`, can therefore show a little less than the time of the timer when a slow frame created it. Measure a wait with `haylen.elapsed`.
 - By default a timer counts scaled time. So [`haylen.setTimeScale`](haylen.md) slows it down, and a time scale of `0` freezes it. With `unscaled = true` it counts real time instead.
 - By default a timer stops while the game is paused. Its `processMode` option changes that.
 - When several timers are due in the same frame, they fire in the order their time ran out. On a tie, the timer created first fires first. So a callback can still cancel another timer that is due later in the same frame.

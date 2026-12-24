@@ -1,6 +1,5 @@
 -- The combinators of Varn's "async" module, which wait on several promises at once, with a timeline of the jobs each one waits on.
 local async = require('async')
-local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local timer = require('haylen.timer')
@@ -57,6 +56,11 @@ function Combinators:job(label, ms, failure)
 end]]},
 }
 
+-- The time in whole milliseconds on the clock of the timers that the jobs wait on.
+function Combinators.now()
+    return math.floor(haylen.elapsed() * 1000 + 0.5)
+end
+
 function Combinators:run()
     self.groups = {}
     self:all()
@@ -73,8 +77,8 @@ function Combinators:all()
         self:job('Fonts', 450),
     }):await()
 
-    self.group.answered = datetime.now():millis()
-    local elapsed = datetime.now():millis() - started
+    self.group.answered = Combinators.now()
+    local elapsed = Combinators.now() - started
     local text = table.concat(names, ', ')
     self:check('all', 'All of them', text == 'Map, Sounds, Fonts' and elapsed < 900, string.format('Got "%s" in input order after %d ms, the time of the slowest and not the sum.', text, elapsed))
 end
@@ -84,8 +88,8 @@ function Combinators:race()
     local first = async.race({
         self:job('Slow', 500), self:job('Fast', 200),
     }):await()
-    self.group.answered = datetime.now():millis()
-    self:check('race', 'The first to settle', first == 'Fast', string.format('The job "%s" won after %d ms, and "Slow" went on to its end.', tostring(first), datetime.now():millis() - started))
+    self.group.answered = Combinators.now()
+    self:check('race', 'The first to settle', first == 'Fast', string.format('The job "%s" won after %d ms, and "Slow" went on to its end.', tostring(first), Combinators.now() - started))
 end
 
 function Combinators:any()
@@ -94,7 +98,7 @@ function Combinators:any()
         self:job('Broken', 100, 'Lost.'),
         self:job('Backup', 300),
     }):await()
-    self.group.answered = datetime.now():millis()
+    self.group.answered = Combinators.now()
     self:check('any', 'The first to resolve', value == 'Backup', string.format('Passed over the rejection of "Broken" and resolved with "%s".', tostring(value)))
 end
 
@@ -104,7 +108,7 @@ function Combinators:allSettled()
         self:job('Good', 150), self:job('Bad', 250, 'Torn.'),
     }):await()
 
-    self.group.answered = datetime.now():millis()
+    self.group.answered = Combinators.now()
     local good, bad = outcomes[1], outcomes[2]
     self:check('allSettled', 'Every outcome', good.ok and good.value == 'Good' and not bad.ok and bad.error == 'Torn.', string.format('Got {ok = %s, value = "%s"} and {ok = %s, error = "%s"} without a rejection.', tostring(good.ok), tostring(good.value), tostring(bad.ok), tostring(bad.error)))
 end
@@ -116,15 +120,15 @@ function Combinators:mapLimit()
         return self:job(file, 150)
     end):await()
 
-    self.group.answered = datetime.now():millis()
-    local elapsed = datetime.now():millis() - started
+    self.group.answered = Combinators.now()
+    local elapsed = Combinators.now() - started
     self:check('mapLimit', 'A few at a time', #loaded == #files and self.group.peak == 2, string.format('Loaded %d files, never more than %d at once, in %d ms.', #loaded, self.group.peak, elapsed))
 end
 
 -- Starts the row and the lanes of a combinator, which the timeline draws from the moment it starts.
 function Combinators:begin(key, title, name)
     self.results:set(key, 'waiting', title, string.format('Waiting for "%s".', name))
-    self.group = {name = title, start = datetime.now():millis(), lanes = {}, running = 0, peak = 0}
+    self.group = {name = title, start = Combinators.now(), lanes = {}, running = 0, peak = 0}
     self.groups[#self.groups + 1] = self.group
     return self.group.start
 end
@@ -132,13 +136,13 @@ end
 -- Returns a promise that settles after `ms` milliseconds, with `label` or with the error `failure`, and adds the lane that draws it.
 function Combinators:job(label, ms, failure)
     local group = self.group
-    local lane = {label = label, start = datetime.now():millis(), state = 'running'}
+    local lane = {label = label, start = Combinators.now(), state = 'running'}
     group.lanes[#group.lanes + 1] = lane
     group.running = group.running + 1
     group.peak = math.max(group.peak, group.running)
     return async.promise(function()
         timer.waitAsync(ms / 1000):await()
-        lane.finish = datetime.now():millis()
+        lane.finish = Combinators.now()
         group.running = group.running - 1
         if failure then
             lane.state = 'rejected'
@@ -154,7 +158,7 @@ function Combinators:draw(area)
     local margin, labels = Combinators.margin, Combinators.labels
     local left, right = margin + labels, area.width - margin
     local scale = (right - left) / Combinators.span
-    local now = datetime.now():millis()
+    local now = Combinators.now()
     local axis = area.height - margin - 20
     for step = 0, Combinators.span, 250 do
         local x = left + step * scale
