@@ -121,6 +121,12 @@ void DistanceField2D::Image::write(graphics::Device& device) {
 float DistanceField2D::getDistance(math::Vec2 point) const noexcept {
     const math::Vec2 kept{std::clamp(point.x, area.x, area.getRight()), std::clamp(point.y, area.y, area.getBottom())};
     const float outside = (point - kept).getLength();
+
+    // A point infinitely far away is that far from every shape, and one that is no number lies in no cell.
+    if (!std::isfinite(outside)) {
+        return outside;
+    }
+
     const float u = std::clamp((kept.x - area.x) / cellSize.x - 0.5F, 0.0F, static_cast<float>(columns - 1));
     const float v = std::clamp((kept.y - area.y) / cellSize.y - 0.5F, 0.0F, static_cast<float>(rows - 1));
     const int left = std::min(static_cast<int>(u), columns - 2);
@@ -136,7 +142,7 @@ float DistanceField2D::getDistance(math::Vec2 point) const noexcept {
 
 // A field without shapes has no slope, while the distance to its area would give it one along the border.
 math::Vec2 DistanceField2D::getNormal(math::Vec2 point) const noexcept {
-    if (getDistance(point) >= kFar) {
+    if (!point.isFinite() || getDistance(point) >= kFar) {
         return {};
     }
 

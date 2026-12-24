@@ -76,6 +76,18 @@ TEST_F(DistanceField2DTest, ReachesPastItsAreaAndPointsAwayFromTheShapes) {
     EXPECT_NEAR(up.y, -1.0F, 0.01F);
 }
 
+// The arithmetic of a script may give a point that is no number, which ends no app.
+TEST_F(DistanceField2DTest, HasNoDirectionAtAPointThatIsNoNumber) {
+    DistanceField2D field = makeField();
+    const std::array circles{math::Circle2D{{50.0F, 50.0F}, 20.0F}};
+    field.build({.circles = circles});
+
+    EXPECT_TRUE(std::isnan(field.getDistance({std::nanf(""), 10.0F})));
+    EXPECT_TRUE(field.getNormal({std::nanf(""), 10.0F}).isZero());
+    EXPECT_EQ(field.getDistance({std::numeric_limits<float>::infinity(), 10.0F}), std::numeric_limits<float>::infinity());
+    EXPECT_TRUE(field.getNormal({std::numeric_limits<float>::infinity(), 10.0F}).isZero());
+}
+
 // A field without shapes is far from everything and flat, and a build without shapes clears what an earlier build measured.
 TEST_F(DistanceField2DTest, IsFarAndFlatWithoutShapes) {
     DistanceField2D field = makeField();

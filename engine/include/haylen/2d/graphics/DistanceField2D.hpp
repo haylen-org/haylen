@@ -52,10 +52,10 @@ class DistanceField2D final {
     // Makes the texture of the field on the device the first time and writes the distances of the last build into it afterwards. Call it on the frame thread.
     void upload(graphics::Device& device);
 
-    // The distance at the point, blended between the four cells around it, which outside the area adds the distance to the area.
+    // The distance at the point, blended between the four cells around it, which outside the area adds the distance to the area. A point that is not a number has a distance that is not a number either.
     [[nodiscard]] float getDistance(math::Vec2 point) const noexcept;
 
-    // The direction away from the nearest shape at the point, or zero where the field is flat.
+    // The direction away from the nearest shape at the point, or zero where the field is flat and at a point that is not finite.
     [[nodiscard]] math::Vec2 getNormal(math::Vec2 point) const noexcept;
 
     [[nodiscard]] const math::Rect2D& getArea() const noexcept {

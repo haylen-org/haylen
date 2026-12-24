@@ -5217,7 +5217,7 @@ end)
 
 ### field:distance(point)
 
-Returns the distance from `point` to the nearest edge, blended between the four cells around it and negative inside a closed shape. A point outside the area adds its distance to the area, and a field without shapes answers about a million.
+Returns the distance from `point` to the nearest edge, blended between the four cells around it and negative inside a closed shape. A point outside the area adds its distance to the area, and a field without shapes answers about a million. A point that is not a number has a distance that is not a number either.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -5229,7 +5229,7 @@ print(field:distance({100, 100}), field:distance({180, 100}))
 
 ### field:normal(point)
 
-Returns the direction away from the nearest shape at `point` as a `Vec2` of length 1, or a zero vector where the field is flat.
+Returns the direction away from the nearest shape at `point` as a `Vec2` of length 1, or a zero vector where the field is flat, and a point that is not finite gives a zero vector.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
