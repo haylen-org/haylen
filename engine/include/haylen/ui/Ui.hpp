@@ -444,6 +444,9 @@ class Ui final {
     // The context whose GUIs hear the keys: that of the surface that holds them, or that of the screen.
     [[nodiscard]] const ui::Context& getKeysContext() const noexcept;
 
+    // Ends the presses of the fingers when the window turned, since what they held lies elsewhere from then on.
+    void followTurn(math::Vec2 size);
+
     // Whether the focus or the navigation answers a press of a navigation action itself.
     [[nodiscard]] bool answers(ui::NavigationInput::Action action) const;
     static void addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings);
@@ -541,6 +544,7 @@ class Ui final {
     text::Direction direction = text::Direction::LeftToRight;
     bool safeAreaVisible = false;
     ui::Scaling scaling;
+    bool landscape = false;
     bool drawBegun = false;
     bool currentDrawn = false;
     core::Engine* owner = nullptr;

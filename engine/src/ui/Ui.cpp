@@ -132,11 +132,17 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { backend->setFocused(true); }, first));
     // clang-format off
     const auto loseFocus = [this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) {
-        router.queueCancel();
+        router.queueCancel(ui::InputRouter::Presses::All);
         backend->setFocused(false);
     };
     // clang-format on
     listeners.add(bus.on<core::Engine::WindowFocusLost>(loseFocus, first));
+
+    // A screen that turns upside down keeps its size, so the orientation tells it, while the size alone tells a turn that the orientation reports only later.
+    const math::Vec2 windowSize = engine.getWindow().getFramebufferSize();
+    landscape = windowSize.x > windowSize.y;
+    listeners.add(bus.on<core::Engine::WindowResized>([this](const core::Engine::WindowResized& resized, core::EventBus::Event&) { followTurn({resized.width, resized.height}); }, first));
+    listeners.add(bus.on<core::Engine::WindowOrientationChanged>([this](const core::Engine::WindowOrientationChanged&, core::EventBus::Event&) { router.queueCancel(ui::InputRouter::Presses::OnScreen); }, first));
     engine.getGraphics().follow({.released = [this](gpu::Device&) { backend->loseInput(); }}, pluginLifetime);
     listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
     listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
@@ -360,6 +366,13 @@ void Ui::event(const platform::Event& input) {
     }
 
     router.queue(input);
+}
+
+void Ui::followTurn(math::Vec2 size) {
+    const bool wide = size.x > size.y;
+    if (std::exchange(landscape, wide) != wide) {
+        router.queueCancel(ui::InputRouter::Presses::OnScreen);
+    }
 }
 
 void Ui::receiveOutputInput(const platform::Event& input) {

@@ -87,6 +87,8 @@ The controls and the kinds read the pointer of each frame from one `ui::PointerF
 
 A touch button with `slideIn = true` also takes a pressed pointer that slides onto it from anywhere, unless a control claimed that pointer, and lets it go when it slides off. A node that stops drawing while it holds a pointer, because it or its GUI hides, hears that its pointer was cancelled and never hears that pointer again.
 
+A press also ends as cancelled when the system takes the finger away, when the window loses the focus, and for the fingers when the screen turns, since what a finger held lies elsewhere from then on. A cancelled press taps nothing, a slider keeps its value, a dragged item goes back to where it was, a list keeps its order and a sheet glides back to where it rested. A finger that stays on the screen holds nothing until it presses again.
+
 ## The press of a node
 
 Every node keeps a `ui::PointerState` of `haylen/ui/input/PointerState.hpp`, which `Component::getPointerState()` returns. The GUI layer writes into it every event it hands the node, and the kind reads it while it draws: whether the mouse or a pen hovers the node, and the press that went down on it, with where it went down, where it is, whether it went down since the node last drew, whether it is still down, whether it ended as a tap, whether it was cancelled and the gesture the node won with it. The node settles the state once it drew, so a press that went down and ended between two frames still shows its tap once.

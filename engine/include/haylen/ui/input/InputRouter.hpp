@@ -38,13 +38,17 @@ class InputRouter final {
     // Keeps an input of the player for `handleQueued`, and leaves out every other platform event.
     void queue(const platform::Event& event);
     [[nodiscard]] bool hasQueued() const noexcept {
-        return !queued.empty() || cancelPlace.has_value();
+        return !queued.empty() || queuedCancel.has_value();
     }
 
-    // Cancels the presses of the pointers that a layer holds after the input queued before this call was handled, such as once the window lost the focus. What the pointers do until they lift belongs to the game, while a finger that landed on the UI still counts as the UI's.
-    void queueCancel() noexcept {
-        cancelPlace = queued.size();
-    }
+    // The pointers whose presses a cancel ends: every one, or the fingers and the pens on the screen alone.
+    enum class Presses : std::uint8_t {
+        All,
+        OnScreen,
+    };
+
+    // Cancels the presses that a layer holds after the input queued before this call was handled, such as once the window lost the focus. What the pointers do until they lift belongs to the game, while a finger that landed on the UI still counts as the UI's.
+    void queueCancel(Presses presses) noexcept;
 
     // Handles the queued input in the order it arrived. Every event reaches the layers even when a layer failed on an earlier one, and the first failure is thrown again once the last event was handled.
     void handleQueued();
@@ -102,6 +106,12 @@ class InputRouter final {
         std::uint64_t holder = 0;
     };
 
+    // The cancel that waits among the queued input, before the event at its place.
+    struct QueuedCancel {
+        std::size_t place = 0;
+        Presses presses = Presses::All;
+    };
+
     // The layer that took the last move of a hovering pointer.
     struct Hover {
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -113,7 +123,7 @@ class InputRouter final {
     [[nodiscard]] PointerEvent makeTouch(const platform::Event& event, PointerEvent::Kind kind, const platform::TouchPoint& touch) const;
     [[nodiscard]] math::Vec2 toUi(math::Vec2 framebufferPoint) const noexcept;
     bool handleTouches(const platform::Event& event);
-    void cancelPointers();
+    void cancelPointers(Presses presses);
 
     static bool deliver(Layer& layer, const PointerEvent& event);
     static bool deliver(Layer& layer, const KeyEvent& event);
@@ -153,7 +163,7 @@ class InputRouter final {
     double time = 0.0;
     std::vector<platform::Event> queued;
     std::vector<platform::Event> handling;
-    std::optional<std::size_t> cancelPlace;
+    std::optional<QueuedCancel> queuedCancel;
     std::vector<LayerStack::Entry> walking;
     std::vector<PointerPress> pointers;
     std::vector<PointerPress> liftedTouches;

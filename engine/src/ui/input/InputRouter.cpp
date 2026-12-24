@@ -31,16 +31,22 @@ void InputRouter::queue(const platform::Event& event) {
     }
 }
 
+// Two cancels of one frame act as one that ends the presses of both.
+void InputRouter::queueCancel(Presses presses) noexcept {
+    const bool all = presses == Presses::All || (queuedCancel && queuedCancel->presses == Presses::All);
+    queuedCancel = QueuedCancel{.place = queued.size(), .presses = all ? Presses::All : Presses::OnScreen};
+}
+
 // The two lists trade places, so the events of every frame reuse the storage of the frame before. The fingers that lifted in the frame before left the app with it.
 void InputRouter::handleQueued() {
     liftedTouches.clear();
     std::swap(queued, handling);
-    const std::optional<std::size_t> cancelled = std::exchange(cancelPlace, std::nullopt);
+    const std::optional<QueuedCancel> waiting = std::exchange(queuedCancel, std::nullopt);
     core::FailureList failures;
     for (std::size_t index = 0; index <= handling.size(); ++index) {
         try {
-            if (cancelled == index) {
-                cancelPointers();
+            if (waiting && waiting->place == index) {
+                cancelPointers(waiting->presses);
             }
 
             if (index < handling.size()) {
@@ -56,20 +62,22 @@ void InputRouter::handleQueued() {
 }
 
 // A layer may take another input while it handles its cancel, so the loop reaches the presses by index. The mouse hovers again from there, whose release may never come once another window has the focus, and a finger keeps its answer until it lifts.
-void InputRouter::cancelPointers() {
+void InputRouter::cancelPointers(Presses presses) {
+    const bool all = presses == Presses::All;
     for (std::size_t index = 0; index < pointers.size(); ++index) {
-        const std::uint64_t holder = std::exchange(pointers[index].holder, 0);
-        if (holder == 0) {
+        if (pointers[index].holder == 0 || (!all && !pointers[index].latest.isOnScreen())) {
             continue;
         }
 
-        PointerEvent cancel = pointers[index].latest;
-        cancel.kind = PointerEvent::Kind::Cancel;
-        cancel.button = pointers[index].button;
-        static_cast<void>(routeHeld(holder, cancel));
+        PointerEvent end = pointers[index].latest;
+        end.kind = PointerEvent::Kind::Cancel;
+        end.button = pointers[index].button;
+        static_cast<void>(routeHeld(std::exchange(pointers[index].holder, 0), end));
     }
 
-    std::erase_if(pointers, [](const PointerPress& press) { return !press.latest.isOnScreen(); });
+    if (all) {
+        std::erase_if(pointers, [](const PointerPress& press) { return !press.latest.isOnScreen(); });
+    }
 }
 
 math::Vec2 InputRouter::toUi(math::Vec2 framebufferPoint) const noexcept {
@@ -467,7 +475,7 @@ bool InputRouter::isUsingKeyboard() const {
 
 void InputRouter::reset() noexcept {
     queued.clear();
-    cancelPlace.reset();
+    queuedCancel.reset();
     handling.clear();
     walking.clear();
     pointers.clear();

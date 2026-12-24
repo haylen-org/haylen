@@ -309,4 +309,31 @@ TEST_F(LayerTest, AnswersForEachFinger) {
     EXPECT_FALSE(getUi().isUsingPointer(1));
 }
 
+// What a finger held lies elsewhere once the phone turned, so the slider keeps its value until another press.
+TEST_F(LayerTest, EndsThePressOfAFingerWhenTheScreenTurns) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "slider", "id": "volume", "value": 0.5}]})");
+    const math::Vec2 middle = getBounds(*gui, "volume").getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, middle);
+    frames(2);
+    touch(platform::Event::Type::TouchMoved, 1, middle + math::Vec2{40.0F, 0.0F});
+    frames(2);
+    const double held = gui->getProperties("volume").value().at("value").get<double>();
+    ASSERT_GT(held, 0.5);
+
+    getFixture().device().resize({720.0F, 1280.0F});
+    frames(3);
+    EXPECT_EQ(gui->getProperties("volume").value().at("value").get<double>(), held);
+
+    // The finger reports a place at the start of the slider, which only a press of its own may set.
+    const math::Rect2D turned = getBounds(*gui, "volume");
+    const math::Vec2 start{turned.x + 4.0F, turned.getCenter().y};
+    touch(platform::Event::Type::TouchMoved, 1, start);
+    touch(platform::Event::Type::TouchEnded, 1, start);
+    frames(3);
+    EXPECT_EQ(gui->getProperties("volume").value().at("value").get<double>(), held);
+
+    click(start);
+    EXPECT_LT(gui->getProperties("volume").value().at("value").get<double>(), 0.5);
+}
+
 } // namespace haylen::ui
