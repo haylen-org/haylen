@@ -38,7 +38,7 @@
 
 // clang-format off
 EM_JS(void, haylen_js_started, (const char* json), {
-    Module.haylenRuntime.page.reportStarted(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.reportStarted(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(double, haylen_js_project_budget, (int bytes), {
