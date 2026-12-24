@@ -21,6 +21,7 @@
 #include "haylen/scenes/LoadingViewObject.hpp"
 #include "haylen/scenes/SceneObject.hpp"
 #include "haylen/scenes/TransitionObject.hpp"
+#include "nodes/NodeKeys.hpp"
 
 namespace haylen::scenes {
 
@@ -44,13 +45,22 @@ void ScenesService::pop(const ScenesClient::Change& options) {
 }
 
 HaylenOwner ScenesService::getOwner(HaylenHandle scene) {
-    const std::weak_ptr<PluginScene>* found = made.find(scene);
-    const std::shared_ptr<PluginScene> alive = found == nullptr ? nullptr : found->lock();
-    if (!alive || alive->getOwner() == 0) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The scene {} left the stack and unloaded.", scene));
+    return requireMade(scene)->getOwner();
+}
+
+// A scene owns its world from the start of its load, so a scene that a change just asked for has none yet.
+std::uint64_t ScenesService::getTree(HaylenHandle scene, std::uint32_t dimension) {
+    const std::shared_ptr<PluginScene> alive = scene == 0 ? nullptr : requireMade(scene);
+    const core::Scene* shown = scene == 0 ? stack.getTop() : alive.get();
+    if (shown == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The stack holds no scene, so there is no world of a scene. Push a scene first.");
     }
 
-    return alive->getOwner();
+    if (!shown->hasWorld()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The scene has no world yet, which it owns from the start of its load until it unloads, in an app that keeps the plugin \"haylen.nodes\".");
+    }
+
+    return nodes::NodeKeys::getTree(*shown->getWorld(), dimension);
 }
 
 std::uint32_t ScenesService::getDepth() noexcept {
@@ -136,6 +146,16 @@ TransitionClient ScenesService::makeEffect(std::string_view name, const ScenesCl
 
 void ScenesService::forgetEnded() {
     made.removeIf([](const std::weak_ptr<PluginScene>& scene) { return scene.expired(); });
+}
+
+std::shared_ptr<PluginScene> ScenesService::requireMade(HaylenHandle scene) const {
+    const std::weak_ptr<PluginScene>* found = made.find(scene);
+    std::shared_ptr<PluginScene> alive = found == nullptr ? nullptr : found->lock();
+    if (!alive || alive->getOwner() == 0) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The scene {} left the stack and unloaded.", scene));
+    }
+
+    return alive;
 }
 
 std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {

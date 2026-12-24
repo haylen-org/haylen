@@ -37,15 +37,17 @@
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
 #include "haylen/nodes/Prefab.hpp"
+#include "haylen/nodes/TreesClient.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
 #include "nodes/PrefabBuild.hpp"
 #include "nodes/PrefabLoader.hpp"
 #include "nodes/PrefabResolver.hpp"
+#include "nodes/TreesService.hpp"
 
 namespace haylen::nodes {
 
-NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
+NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
 
 NodesPlugin::~NodesPlugin() = default;
 
@@ -54,6 +56,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Nodes");
     definition.provide(*this);
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
+    definition.provide(TreesClient::kName, treesService->getObject());
     definition.provide(Origins3DClient::kName, originsService->getObject());
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
@@ -75,6 +78,7 @@ void NodesPlugin::start(core::Engine& engine) {
     objects2D = std::make_unique<nodes2d::NodeObjects2D>(engine.getTypes());
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
+    treesService->start(engine, *objects2D, *objects3D);
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
@@ -183,6 +187,22 @@ void NodesPlugin::setBuildBudget(double seconds) {
 
 bool NodesPlugin::holdsTree(const NodeTree& tree) const {
     return worlds.any([&tree](const World& world) { return world.findTree(tree.getDimension()).get() == &tree; });
+}
+
+std::shared_ptr<NodeTree> NodesPlugin::findTree(std::uint64_t key) const {
+    std::shared_ptr<NodeTree> found;
+    // clang-format off
+    static_cast<void>(worlds.any([&found, key](const World& world) {
+        for (const Dimension dimension : World::kDimensions) {
+            if (const std::shared_ptr<NodeTree> tree = world.findTree(dimension); tree && tree->getKey() == key) {
+                found = tree;
+            }
+        }
+
+        return found != nullptr;
+    }));
+    // clang-format on
+    return found;
 }
 
 // A build that waits for its assets leaves the time to those after it. Code of the app that hears a build may start others, so the list is read by index and each build is held while it runs.

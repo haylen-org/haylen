@@ -109,6 +109,11 @@ class Scene {
     // The world of the scene, which it owns from the start of its load until it unloads. Throws `std::logic_error` outside that time and in an app that leaves out the plugin of the nodes.
     [[nodiscard]] const std::shared_ptr<nodes::World>& getWorld() const;
 
+    // Whether the scene owns a world now.
+    [[nodiscard]] bool hasWorld() const noexcept {
+        return world != nullptr;
+    }
+
     // The lifetime that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers with it. A scene that loads again gives a new one.
     [[nodiscard]] Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();

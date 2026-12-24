@@ -868,6 +868,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/ContractComponentType.cpp
   src/nodes/DescriptionReader.cpp
   src/nodes/Node.cpp
+  src/nodes/NodeKeys.cpp
   src/nodes/NodeSerializer.cpp
   src/nodes/NodeTree.cpp
   src/nodes/NodesPlugin.cpp
@@ -878,6 +879,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/PrefabLoader.cpp
   src/nodes/PrefabResolver.cpp
   src/nodes/PropertyJson.cpp
+  src/nodes/TreesService.cpp
   src/nodes/World.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElements.cpp

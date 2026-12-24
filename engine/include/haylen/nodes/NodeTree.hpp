@@ -126,6 +126,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Finds a node by the key of its handle, or returns an invalid node once that node is gone.
     [[nodiscard]] Node findByKey(std::uint64_t nodeKey) const;
 
+    // Whether the key named a node of the tree that is gone, so what kept it tells that apart from a key that the tree never gave.
+    [[nodiscard]] bool isGone(std::uint64_t nodeKey) const noexcept;
+
     // Returns the node that holds the slot, as `Node::getIndex` names it, or an invalid node for a slot that no node holds.
     [[nodiscard]] Node getNodeAt(std::uint32_t index) const;
     [[nodiscard]] std::size_t size() const noexcept {

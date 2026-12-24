@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66c036af3a0a8806ebed83387e946e212cde0cc55e907d6fa579b62c1c4e025e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6779473d2d63e299a681d62dd207d53f879980eb8d530cacdf868e5e29095930`.
 #pragma once
 
 #include <exception>
@@ -72,6 +72,19 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
             haylen::lua::Stack::push(L, scene);
             callMethod(L, 1, 1);
             result = haylen::lua::ContractValues::readOwner(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) override {
+        std::uint64_t result{};
+        // clang-format off
+        runMethod("getTree", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            haylen::lua::Stack::push(L, dimension);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
         });
         // clang-format on
         return result;

@@ -1,6 +1,6 @@
 {
   "context": "nodes",
-  "documentation": "The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.",
+  "documentation": "The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the trees of nodes with the worlds that hold them and the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.",
   "luaModules": ["haylen.nodes", "haylen.nodes2d", "haylen.nodes3d"],
   "enums": [
     {
@@ -11,6 +11,17 @@
         {"name": "update", "documentation": "Before the scenes update."},
         {"name": "lateUpdate", "documentation": "After the scenes update and before they update late, where what moves nodes runs, such as a body."},
         {"name": "afterTransforms", "documentation": "After the scenes and the scripts updated late and the trees placed their nodes in the world, where what follows the world place of its node runs, such as a light or a sound."}
+      ]
+    },
+    {
+      "name": "NodeEvent",
+      "documentation": "What a listener of one node hears.",
+      "values": [
+        {"name": "destroyed", "documentation": "The node goes, before its place is free."},
+        {"name": "parentChanged", "documentation": "The node moved under another parent."},
+        {"name": "childAdded", "documentation": "A child joined the node, which the listener receives instead of the node."},
+        {"name": "childRemoved", "documentation": "A child left the node, by a new parent or by its destruction, which the listener receives instead of the node."},
+        {"name": "enabledChanged", "documentation": "The node turned on or off in the hierarchy, by its own flag, the flag of an ancestor or a new parent."}
       ]
     }
   ],
@@ -100,7 +111,8 @@
           "name": "follow",
           "documentation": "Keeps the origin of a tree near one of its nodes from now on: at the start of a fixed step in which the node is farther from the origin than the distance, the origin moves to it by whole steps on each axis. The origin stays while the node is gone.",
           "thread": "frame",
-          "errors": ["notFound", "invalid"],
+          "errors": ["stale",
+                     "notFound", "invalid"],
           "parameters": [
             {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
             {"name": "node", "type": "u64", "documentation": "The key of the node, the property `key` of the registered type `Node3D`."},
@@ -115,6 +127,365 @@
           "errors": ["notFound"],
           "parameters": [
             {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Trees",
+      "kind": "singleton",
+      "documentation": "The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.",
+      "lua": {"reason": "A script holds the tree and its nodes themselves, with `tree:add`, `tree:find`, `node:destroy` and the other members of `haylen.nodes2d` and `haylen.nodes3d`."},
+      "structs": [
+        {
+          "name": "Entry",
+          "documentation": "One node of a list.",
+          "fields": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ]
+        },
+        {
+          "name": "Tag",
+          "documentation": "One tag of a node.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The tag."}
+          ]
+        },
+        {
+          "name": "Component",
+          "documentation": "One component of a node.",
+          "fields": [
+            {"name": "type", "type": "string", "documentation": "The name of its type, such as `sprite2d`."}
+          ]
+        },
+        {
+          "name": "ParentOptions",
+          "documentation": "Where a node goes.",
+          "fields": [
+            {"name": "parent", "type": "u64", "documentation": "The node that takes it after its children, or 0 for the root of the tree."},
+            {"name": "keepWorld", "type": "bool", "documentation": "Whether the node keeps its place in the world instead of its place under its parent."}
+          ]
+        },
+        {
+          "name": "Heard",
+          "documentation": "What a listener of a node hears.",
+          "fields": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node that the listener follows."},
+            {"name": "event", "type": "enum<NodeEvent>", "documentation": "What happened."},
+            {"name": "subject", "type": "u64", "documentation": "The key of the child that joined or left for `childAdded` and `childRemoved`, and of the node itself for every other event."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a node with the default state of its dimension after the children of its parent and returns its key. The properties of its registered type, its tags and its components give it the rest.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "parent", "type": "u64", "documentation": "The key of the parent, or 0 for the root of the tree."},
+            {"name": "name", "type": "string", "documentation": "The name that paths use, or an empty text."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the node."}
+        },
+        {
+          "name": "load",
+          "documentation": "Builds the nodes of a description with their components, the format of a `.prefab` file, after the children of a parent, and returns the key of its root. The tree stays as it was when the description fails.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "parent", "type": "u64", "documentation": "The key of the parent, or 0 for the root of the tree."},
+            {"name": "description", "type": "variant", "documentation": "The description of the nodes, a map with the key `dimension` of the tree."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the root of the nodes."}
+        },
+        {
+          "name": "save",
+          "documentation": "Describes a node and its descendants with their components, the map that `load` builds again.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ],
+          "returns": {"type": "variant", "documentation": "The description of the nodes."}
+        },
+        {
+          "name": "clone",
+          "documentation": "Copies a node and its descendants with their components, without their listeners, after the children of a parent, and returns the key of the copy.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "parent", "type": "u64", "documentation": "The key of the parent of the copy, or 0 for the root of the tree."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the copy."}
+        },
+        {
+          "name": "setParent",
+          "documentation": "Moves a node with its descendants after the children of another parent. It fails with `invalid` under itself or one of its descendants, and the tree stays as it was.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "options", "type": "struct<ParentOptions>", "documentation": "Where the node goes."}
+          ]
+        },
+        {
+          "name": "destroy",
+          "documentation": "Destroys a node and its descendants, deepest first.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ]
+        },
+        {
+          "name": "clear",
+          "documentation": "Destroys every node of a tree.",
+          "thread": "frame",
+          "errors": ["notFound", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a node by a path of names from the root of the tree or from a node, separated by slashes, such as `tank/turret`.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "from", "type": "u64", "documentation": "The key of the node that the path starts under, or 0 for the root of the tree."},
+            {"name": "path", "type": "string", "documentation": "The path."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the node, or 0 where the path finds none."}
+        },
+        {
+          "name": "getParent",
+          "documentation": "Returns the parent of a node.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the parent, or 0 at the root of the tree."}
+        },
+        {
+          "name": "getChildren",
+          "documentation": "Writes the children of a node into the sink, in their order.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node, or 0 for the nodes at the root of the tree."},
+            {"name": "children", "type": "sink<Entry>", "documentation": "Receives each child."}
+          ]
+        },
+        {
+          "name": "getSize",
+          "documentation": "Returns how many nodes a tree holds.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ],
+          "returns": {"type": "u64", "documentation": "The number of nodes."}
+        },
+        {
+          "name": "addTag",
+          "documentation": "Adds a tag to a node, or changes nothing for a tag that it has.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "tag", "type": "string", "documentation": "The tag."}
+          ]
+        },
+        {
+          "name": "removeTag",
+          "documentation": "Removes a tag from a node, or changes nothing for a tag that it lacks.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "tag", "type": "string", "documentation": "The tag."}
+          ]
+        },
+        {
+          "name": "getTags",
+          "documentation": "Writes the tags of a node into the sink.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "tags", "type": "sink<Tag>", "documentation": "Receives each tag."}
+          ]
+        },
+        {
+          "name": "findTagged",
+          "documentation": "Writes every node of a tree with a tag into the sink, in no particular order.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "tag", "type": "string", "documentation": "The tag."},
+            {"name": "nodes", "type": "sink<Entry>", "documentation": "Receives each node."}
+          ]
+        },
+        {
+          "name": "getNode",
+          "documentation": "Returns a node as an object of the registered type `Node2D` or `Node3D`, whose properties `haylen.core.Types` reads and writes and which reaches a script as the node itself. The object stays valid until the next call of the function.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ],
+          "returns": {"type": "instance", "documentation": "The node."}
+        },
+        {
+          "name": "writeTransforms",
+          "documentation": "Moves many nodes in one call, which allocates nothing once it held as many. The floats of each node are its place under its parent, `x`, `y` and the rotation in 2D and the position and the quaternion, seven floats, in 3D. It fails before it moves any node.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "nodes", "type": "list<u64>", "documentation": "The keys of the nodes."},
+            {"name": "values", "type": "view", "documentation": "The floats of each node in the order of the nodes."}
+          ]
+        },
+        {
+          "name": "readTransforms",
+          "documentation": "Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "nodes", "type": "list<u64>", "documentation": "The keys of the nodes."},
+            {"name": "values", "type": "view", "documentation": "Receives the floats of each node in the order of the nodes."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Brings the places in the world of the nodes that changed up to date at once, which each frame does on its own after the scenes updated late, so what reads them in the same frame, such as an update of a scene, finds where the nodes stand now.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ]
+        },
+        {
+          "name": "resetInterpolation",
+          "documentation": "Draws a node where it stands from now on, instead of on its way there between two fixed steps, for a node that jumped to a new place.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."}
+          ]
+        },
+        {
+          "name": "addComponent",
+          "documentation": "Adds a component to a node. It fails with `notFound` for a type that the engine lacks and with `invalid` for a node that holds a component of the type or of its group, a type of the other dimension and an option that the type refuses.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type, such as `sprite2d`."},
+            {"name": "options", "type": "variant", "documentation": "The options of the component, a map of the values of its properties by their names, or null for the defaults."}
+          ]
+        },
+        {
+          "name": "removeComponent",
+          "documentation": "Removes a component from a node, or changes nothing for a node without one of the type.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type."}
+          ]
+        },
+        {
+          "name": "getComponents",
+          "documentation": "Writes the components of a node into the sink.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "components", "type": "sink<Component>", "documentation": "Receives each component."}
+          ]
+        },
+        {
+          "name": "getComponentProperty",
+          "documentation": "Reads a property of a component of a node, by the names of the registered type of its values. It fails with `invalid` for a node without the component.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type."},
+            {"name": "property", "type": "string", "documentation": "The name of the property."}
+          ],
+          "returns": {"type": "variant", "documentation": "The value of the property."}
+        },
+        {
+          "name": "setComponentProperty",
+          "documentation": "Writes a property of a component of a node, as a script does. It fails with `invalid` for a node without the component and a value that the property refuses, and the component stays as it was.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type."},
+            {"name": "property", "type": "string", "documentation": "The name of the property."},
+            {"name": "value", "type": "variant", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "setProcessMode",
+          "documentation": "Sets how the components of a tree run while the game is paused.",
+          "thread": "frame",
+          "errors": ["notFound", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "mode", "type": "enum<core.ProcessMode>", "documentation": "The mode, where `inherit` pauses with the game."}
+          ]
+        },
+        {
+          "name": "getProcessMode",
+          "documentation": "Returns how the components of a tree run while the game is paused.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ],
+          "returns": {"type": "enum<core.ProcessMode>", "documentation": "The mode."}
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "event", "type": "enum<NodeEvent>", "documentation": "The kind of the event."},
+            {"name": "heard", "type": "callback<Heard>", "documentation": "The listener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the node."}
           ]
         }
       ]

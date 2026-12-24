@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6c28e6d94d4fc57bdf3bc2d27232a53068b4d05c3d234bb341be43b2de82eac`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `08df06fad40e1a1a2a99e6d0c79679fe42f95903d7a7065cc6d24520c0607710`.
 #pragma once
 
 #include <array>
@@ -25,11 +25,12 @@ class ScenesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 17> methods{{
+        static constexpr std::array<luaL_Reg, 18> methods{{
             {"push", &push},
             {"replace", &replace},
             {"pop", &pop},
             {"getOwner", &getOwner},
+            {"getTree", &getTree},
             {"getDepth", &getDepth},
             {"isTransitioning", &isTransitioning},
             {"pushScene", &pushScene},
@@ -95,6 +96,19 @@ class ScenesClientBinding final {
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto result = client.getOwner(scene);
             haylen::lua::ContractValues::pushOwner(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getTree(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::ScenesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto dimension = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto result = client.getTree(scene, dimension);
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on

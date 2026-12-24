@@ -1,17 +1,21 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2f8d25a446dfd2e78218c81e2407d76c9b501e0839ae9d9c47cdd6ed8f17401e`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d07f9dd2107efc3e69e46f1183904e413ba6a995a9fc0212386ff447b5091001`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
+// The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the trees of nodes with the worlds that hold them and the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
 
 // The phases of the frame that the nodes plugin runs the components in.
 enum HaylenNodesPhase { HAYLEN_NODES_PHASE_FIXED_UPDATE = 0, HAYLEN_NODES_PHASE_UPDATE = 1, HAYLEN_NODES_PHASE_LATE_UPDATE = 2, HAYLEN_NODES_PHASE_AFTER_TRANSFORMS = 3 };
+
+// What a listener of one node hears.
+enum HaylenNodesNodeEvent { HAYLEN_NODES_NODE_EVENT_DESTROYED = 0, HAYLEN_NODES_NODE_EVENT_PARENT_CHANGED = 1, HAYLEN_NODES_NODE_EVENT_CHILD_ADDED = 2, HAYLEN_NODES_NODE_EVENT_CHILD_REMOVED = 3, HAYLEN_NODES_NODE_EVENT_ENABLED_CHANGED = 4 };
 
 // What the engine tells of a component that a type makes.
 typedef struct HaylenNodesComponentTypeComponent {
@@ -65,6 +69,55 @@ static const uint64_t HAYLEN_NODES_ORIGINS3D_ORIGIN_SHIFTED_TYPE = 0xECB444BBDB3
 // The name of the type of `HaylenNodesOrigins3DOriginShifted` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_NODES_ORIGINS3D_ORIGIN_SHIFTED_NAME[] = "OriginShifted";
 
+// One node of a list.
+typedef struct HaylenNodesTreesEntry {
+    HaylenStruct header;
+    uint64_t node;
+} HaylenNodesTreesEntry;
+
+// The id of the type of `HaylenNodesTreesEntry`, the hash of `haylen.nodes.Trees.Entry`.
+static const uint64_t HAYLEN_NODES_TREES_ENTRY_TYPE = 0xBB384B7E9AC6940EULL;
+
+// One tag of a node.
+typedef struct HaylenNodesTreesTag {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenNodesTreesTag;
+
+// The id of the type of `HaylenNodesTreesTag`, the hash of `haylen.nodes.Trees.Tag`.
+static const uint64_t HAYLEN_NODES_TREES_TAG_TYPE = 0x6A56C451E318E466ULL;
+
+// One component of a node.
+typedef struct HaylenNodesTreesComponent {
+    HaylenStruct header;
+    HaylenString type;
+} HaylenNodesTreesComponent;
+
+// The id of the type of `HaylenNodesTreesComponent`, the hash of `haylen.nodes.Trees.Component`.
+static const uint64_t HAYLEN_NODES_TREES_COMPONENT_TYPE = 0x9F14DFD7A9CC19A5ULL;
+
+// Where a node goes.
+typedef struct HaylenNodesTreesParentOptions {
+    HaylenStruct header;
+    uint64_t parent;
+    bool keepWorld;
+} HaylenNodesTreesParentOptions;
+
+// The id of the type of `HaylenNodesTreesParentOptions`, the hash of `haylen.nodes.Trees.ParentOptions`.
+static const uint64_t HAYLEN_NODES_TREES_PARENT_OPTIONS_TYPE = 0x14D3F293ECA19AB8ULL;
+
+// What a listener of a node hears.
+typedef struct HaylenNodesTreesHeard {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t node;
+    uint32_t event;
+    uint64_t subject;
+} HaylenNodesTreesHeard;
+
+// The id of the type of `HaylenNodesTreesHeard`, the hash of `haylen.nodes.Trees.Heard`.
+static const uint64_t HAYLEN_NODES_TREES_HEARD_TYPE = 0x62968677C6358972ULL;
+
 // A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes.
 typedef struct HaylenNodesComponentTypeTable {
     // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into.
@@ -102,6 +155,69 @@ typedef struct HaylenNodesOrigins3DTable {
     // Leaves the origin of a tree where it is from now on.
     HaylenResult (*unfollow)(void* self, uint64_t tree, HaylenError* error);
 } HaylenNodesOrigins3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNodesTreesTable`.
+static const char HAYLEN_NODES_TREES_SERVICE[] = "haylen.nodes.Trees";
+
+// The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.
+typedef struct HaylenNodesTreesTable {
+    // Adds a node with the default state of its dimension after the children of its parent and returns its key. The properties of its registered type, its tags and its components give it the rest.
+    HaylenResult (*add)(void* self, uint64_t tree, uint64_t parent, HaylenString name, uint64_t* result, HaylenError* error);
+    // Builds the nodes of a description with their components, the format of a `.prefab` file, after the children of a parent, and returns the key of its root. The tree stays as it was when the description fails.
+    HaylenResult (*load)(void* self, uint64_t tree, uint64_t parent, HaylenVariant description, uint64_t* result, HaylenError* error);
+    // Describes a node and its descendants with their components, the map that `load` builds again.
+    HaylenResult (*save)(void* self, uint64_t tree, uint64_t node, HaylenVariant* result, HaylenError* error);
+    // Copies a node and its descendants with their components, without their listeners, after the children of a parent, and returns the key of the copy.
+    HaylenResult (*clone)(void* self, uint64_t tree, uint64_t node, uint64_t parent, uint64_t* result, HaylenError* error);
+    // Moves a node with its descendants after the children of another parent. It fails with `invalid` under itself or one of its descendants, and the tree stays as it was.
+    HaylenResult (*setParent)(void* self, uint64_t tree, uint64_t node, const HaylenNodesTreesParentOptions* options, HaylenError* error);
+    // Destroys a node and its descendants, deepest first.
+    HaylenResult (*destroy)(void* self, uint64_t tree, uint64_t node, HaylenError* error);
+    // Destroys every node of a tree.
+    HaylenResult (*clear)(void* self, uint64_t tree, HaylenError* error);
+    // Finds a node by a path of names from the root of the tree or from a node, separated by slashes, such as `tank/turret`.
+    HaylenResult (*find)(void* self, uint64_t tree, uint64_t from, HaylenString path, uint64_t* result, HaylenError* error);
+    // Returns the parent of a node.
+    HaylenResult (*getParent)(void* self, uint64_t tree, uint64_t node, uint64_t* result, HaylenError* error);
+    // Writes the children of a node into the sink, in their order.
+    HaylenResult (*getChildren)(void* self, uint64_t tree, uint64_t node, HaylenSink children, HaylenError* error);
+    // Returns how many nodes a tree holds.
+    HaylenResult (*getSize)(void* self, uint64_t tree, uint64_t* result, HaylenError* error);
+    // Adds a tag to a node, or changes nothing for a tag that it has.
+    HaylenResult (*addTag)(void* self, uint64_t tree, uint64_t node, HaylenString tag, HaylenError* error);
+    // Removes a tag from a node, or changes nothing for a tag that it lacks.
+    HaylenResult (*removeTag)(void* self, uint64_t tree, uint64_t node, HaylenString tag, HaylenError* error);
+    // Writes the tags of a node into the sink.
+    HaylenResult (*getTags)(void* self, uint64_t tree, uint64_t node, HaylenSink tags, HaylenError* error);
+    // Writes every node of a tree with a tag into the sink, in no particular order.
+    HaylenResult (*findTagged)(void* self, uint64_t tree, HaylenString tag, HaylenSink nodes, HaylenError* error);
+    // Returns a node as an object of the registered type `Node2D` or `Node3D`, whose properties `haylen.core.Types` reads and writes and which reaches a script as the node itself. The object stays valid until the next call of the function.
+    HaylenResult (*getNode)(void* self, uint64_t tree, uint64_t node, HaylenInstance* result, HaylenError* error);
+    // Moves many nodes in one call, which allocates nothing once it held as many. The floats of each node are its place under its parent, `x`, `y` and the rotation in 2D and the position and the quaternion, seven floats, in 3D. It fails before it moves any node.
+    HaylenResult (*writeTransforms)(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error);
+    // Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`.
+    HaylenResult (*readTransforms)(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error);
+    // Brings the places in the world of the nodes that changed up to date at once, which each frame does on its own after the scenes updated late, so what reads them in the same frame, such as an update of a scene, finds where the nodes stand now.
+    HaylenResult (*update)(void* self, uint64_t tree, HaylenError* error);
+    // Draws a node where it stands from now on, instead of on its way there between two fixed steps, for a node that jumped to a new place.
+    HaylenResult (*resetInterpolation)(void* self, uint64_t tree, uint64_t node, HaylenError* error);
+    // Adds a component to a node. It fails with `notFound` for a type that the engine lacks and with `invalid` for a node that holds a component of the type or of its group, a type of the other dimension and an option that the type refuses.
+    HaylenResult (*addComponent)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenVariant options, HaylenError* error);
+    // Removes a component from a node, or changes nothing for a node without one of the type.
+    HaylenResult (*removeComponent)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenError* error);
+    // Writes the components of a node into the sink.
+    HaylenResult (*getComponents)(void* self, uint64_t tree, uint64_t node, HaylenSink components, HaylenError* error);
+    // Reads a property of a component of a node, by the names of the registered type of its values. It fails with `invalid` for a node without the component.
+    HaylenResult (*getComponentProperty)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString property, HaylenVariant* result, HaylenError* error);
+    // Writes a property of a component of a node, as a script does. It fails with `invalid` for a node without the component and a value that the property refuses, and the component stays as it was.
+    HaylenResult (*setComponentProperty)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString property, HaylenVariant value, HaylenError* error);
+    // Sets how the components of a tree run while the game is paused.
+    HaylenResult (*setProcessMode)(void* self, uint64_t tree, uint32_t mode, HaylenError* error);
+    // Returns how the components of a tree run while the game is paused.
+    HaylenResult (*getProcessMode)(void* self, uint64_t tree, uint32_t* result, HaylenError* error);
+    // Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.
+    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+} HaylenNodesTreesTable;
 
 #ifdef __cplusplus
 }

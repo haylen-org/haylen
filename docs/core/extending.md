@@ -644,6 +644,33 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 
 A plugin also extends the tooling with [tool extensions](../tools/extensions.md) and a web editor with an [editor module](../tools/build.md#extending-the-editor).
 
+## Nodes of a scene
+
+An engine part works on the nodes of the scenes of an app, in 2D and in 3D, through the services `haylen.nodes.Trees` and `haylen.scenes.Scenes`. This function of C puts a flag into the 3D tree of the scene on top. The plugin requires both services, as [the engine part](#the-engine-part) shows for others.
+
+```c
+#include "haylen/contract/c/HaylenNodes.h"
+#include "haylen/contract/c/HaylenScenes.h"
+
+// Adds the node "Flag" with a component that marks its place.
+static HaylenResult plantFlag(HaylenObject scenes, HaylenObject trees, uint64_t* flag, HaylenError* error) {
+    static const HaylenString name = {"Flag", 4};
+    static const HaylenString marker = {"marker3d", 8};
+    const HaylenVariant none = {.kind = HAYLEN_VARIANT_NULL};
+    uint64_t tree = 0;
+    HaylenResult result = ((const HaylenScenesScenesTable*)scenes.table)->getTree(scenes.self, 0, 3, &tree, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    const HaylenNodesTreesTable* nodes = (const HaylenNodesTreesTable*)trees.table;
+    result = nodes->add(trees.self, tree, 0, name, flag, error);
+    return result == HAYLEN_RESULT_OK ? nodes->addComponent(trees.self, tree, *flag, marker, none, error) : result;
+}
+```
+
+The guide of the [nodes](../2d/nodes.md#nodes-from-plugins) shows how a plugin moves nodes, reads their properties and moves many of them in one call.
+
 ## Examples of the other registries
 
 The examples below add an entry to each registry that no other guide shows.

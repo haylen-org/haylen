@@ -516,6 +516,48 @@ const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .
 
 A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps. Its hooks, such as `start`, `update` and `stop`, run for each component with a `self` of its own, or its one function `run` runs once for each phase with every node, as [component types of Lua](../3d/nodes.md#component-types-of-lua) explains for both dimensions.
 
+## Nodes from plugins
+
+A plugin of any language makes, finds, moves and destroys nodes of 2D and 3D through `haylen.nodes.Trees` of the [plugin contract](../tools/contract.md). It names a tree and a node by their keys, which are whole numbers. The service `haylen.scenes.Scenes` gives the key of the tree of a scene, where the scene `0` is the one on top. The properties `tree` and `key` of the registered types `Node2D` and `Node3D` hold the keys of a node that a script hands over. A key never names another node: the key of a node that was destroyed fails with `stale`, and a key that the tree never gave fails with `notFound`.
+
+The object of `getNode` holds what a node is, such as its `name`, `position` and `enabled`. The plugin reads and writes these properties through `haylen.core.Types`. The components of a node take their options and properties by the names that saved scenes use.
+
+```cpp
+#include <cstdint>
+
+#include "haylen/core/TypesClient.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/TreesClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
+
+// Adds a tank with a turret to the 2D tree of the scene on top and moves it, with the clients "scenes", "trees" and "types" of the plugin.
+const std::uint64_t tree = scenes.getTree(0, 2);
+const std::uint64_t tank = trees.add(tree, 0, "Tank");
+const std::uint64_t turret = trees.add(tree, tank, "Turret");
+const HaylenInstance node = trees.getNode(tree, tank);
+types.write(node, types.findProperty(node.type, "position"), haylen::core::Variant::fromVec2({120.0F, 40.0F}));
+
+// The turret hears the sounds of the scene, as a node with the component "listener2d" does.
+trees.addComponent(tree, turret, "listener2d", haylen::core::Variant());
+trees.setComponentProperty(tree, turret, "listener2d", "doppler", haylen::core::Variant::fromBool(false));
+
+// A path finds a node again, and a node goes with everything under it.
+if (trees.find(tree, 0, "Tank/Turret") == turret) {
+    trees.destroy(tree, tank);
+}
+```
+
+A plugin that moves many nodes in a frame, such as a flock, keeps their keys and one [data view](../platform/platform-bridge.md) of floats and moves them with `writeTransforms`. The floats of each node are its place under its parent: `x`, `y` and the rotation in 2D, and the position and the quaternion, seven floats, in 3D. The function `readTransforms` reads where the nodes stand in the world in the same floats. The first call makes its room, and the next ones with as many nodes allocate no memory. The function `update` brings the places in the world up to date at once for a plugin that reads them in the same frame.
+
+```cpp
+trees.writeTransforms(tree, birds, places.handle());
+trees.update(tree);
+trees.readTransforms(tree, birds, places.handle());
+```
+
+A node that jumps to a new place calls `resetInterpolation`, as [the smooth motion of the fixed step](#smooth-motion-of-the-fixed-step) explains. The function `listen` calls a plugin when a node is destroyed, changes its parent, gains or loses a child or turns on or off.
+
 ## From C++
 
 The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It derives from `haylen::nodes::NodeTree`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components, as the [3D nodes guide](../3d/nodes.md#from-c) describes. The `nodes::World` of a scene, which `core::Scene::getWorld()` returns, holds the tree whose components the engine runs, which `getTree<nodes2d::NodeTree2D>()` gives, and `NodeTree2D::create()` makes a tree that nothing runs. Its `Node2D` handles derive from `nodes::Node` and watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.

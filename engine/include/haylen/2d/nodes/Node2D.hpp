@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -26,10 +27,13 @@ class Node2D final : public nodes::Node {
     // Returns the 2D handle of a node of a 2D tree, or an invalid handle for an invalid node. Throws `std::invalid_argument` for a node of another dimension.
     [[nodiscard]] static Node2D from(const nodes::Node& node);
 
-    // Describes the handle to the type registry as the type `Node2D` with its name, whether it is on and its transform, color, visibility and order as properties, through which the component types of plugins move their nodes.
+    // Describes the handle to the type registry as the type `Node2D` with its key, the key of its tree, its name, whether it is on and its transform, color, visibility and order as properties, through which the component types of plugins move their nodes.
     static void describe(core::TypeBuilder<Node2D>& type);
 
     [[nodiscard]] NodeTree2D& getTree() const;
+
+    // The key of the tree, `nodes::NodeTree::getKey`.
+    [[nodiscard]] std::uint64_t getTreeKey() const;
 
     // The local transform, relative to the parent, with the rotation in radians.
     [[nodiscard]] math::Vec2 getPosition() const;

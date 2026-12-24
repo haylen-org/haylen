@@ -44,6 +44,7 @@ class ScenesService final : public ScenesProvider {
     [[nodiscard]] HaylenHandle replace(std::string_view type, const ScenesClient::Change& options) override;
     void pop(const ScenesClient::Change& options) override;
     [[nodiscard]] HaylenOwner getOwner(HaylenHandle scene) override;
+    [[nodiscard]] std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) override;
     [[nodiscard]] std::uint32_t getDepth() noexcept override;
     [[nodiscard]] bool isTransitioning() noexcept override;
     void pushScene(SceneClient scene, const ScenesClient::Change& options) override;
@@ -65,6 +66,9 @@ class ScenesService final : public ScenesProvider {
     void forgetEnded();
 
   private:
+    // Returns the scene of the handle that a change gave. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` once it left the stack and unloaded.
+    [[nodiscard]] std::shared_ptr<PluginScene> requireMade(HaylenHandle scene) const;
+
     // The objects that a call lends, which the service takes back and releases before anything of the call can fail.
     struct Lent {
         std::shared_ptr<core::TransitionEffect> effect;

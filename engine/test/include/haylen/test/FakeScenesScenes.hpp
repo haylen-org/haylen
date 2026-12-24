@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `bb7628fd00249c52e320d133f986a7bfc36458b0f57b68dc0c72f1a111fc78bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8df59262f02ab47afe1d7fbd452d7d2d4268ea88f3b834bfeaeacc91881b5b22`.
 #pragma once
 
 #include <functional>
@@ -17,6 +17,7 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
         std::function<HaylenHandle(std::string_view type, const haylen::scenes::ScenesClient::Change& options)> replace;
         std::function<void(const haylen::scenes::ScenesClient::Change& options)> pop;
         std::function<HaylenOwner(HaylenHandle scene)> getOwner;
+        std::function<std::uint64_t(HaylenHandle scene, std::uint32_t dimension)> getTree;
         std::function<std::uint32_t()> getDepth;
         std::function<bool()> isTransitioning;
         std::function<void(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options)> pushScene;
@@ -61,6 +62,14 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
         calls.emplace_back("getOwner");
         if (answers.getOwner) {
             return answers.getOwner(scene);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) override {
+        calls.emplace_back("getTree");
+        if (answers.getTree) {
+            return answers.getTree(scene, dimension);
         }
         return {};
     }

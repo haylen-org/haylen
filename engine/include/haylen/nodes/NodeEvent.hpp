@@ -1,18 +1,14 @@
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `62342f16d0ec4a1d7830b1a82dd5bbd72aed34786a93e4e62f4c14b3c841fde1`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
 
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::nodes {
-
-// What a listener of one node hears. The listener receives the node itself, except for `ChildAdded` and `ChildRemoved`, which hand it the child that joined or left. A child leaves by a new parent or by its destruction, and `EnabledChanged` fires whenever the node turns on or off in the hierarchy, by its own flag, the flag of an ancestor or a new parent.
-enum class NodeEvent : std::uint8_t {
+// What a listener of one node hears.
+enum class NodeEvent : std::uint32_t {
     Destroyed,
     ParentChanged,
     ChildAdded,

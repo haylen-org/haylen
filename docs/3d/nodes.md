@@ -449,6 +449,8 @@ end
 tree:writeTransforms(birds, places)
 ```
 
+A plugin of any language makes and moves 3D nodes the same way through the plugin contract, as [nodes from plugins](../2d/nodes.md#nodes-from-plugins) shows.
+
 ## Nodes with tweens
 
 The `position`, `x`, `y`, `z`, `rotation` and `scale` of a node and its `worldPosition` and `worldRotation` are native properties. So [`haylen.tween`](../lua-api/tween.md) animates them in C++, without a call into Lua in every frame, and a rotation turns along the shorter arc.

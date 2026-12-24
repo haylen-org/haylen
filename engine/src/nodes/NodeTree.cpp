@@ -126,6 +126,13 @@ Node NodeTree::findByKey(std::uint64_t nodeKey) const {
     return handle(static_cast<std::int32_t>(slot));
 }
 
+// A slot counts its nodes from generation 1, and takes the next generation as its node goes.
+bool NodeTree::isGone(std::uint64_t nodeKey) const noexcept {
+    const auto slot = static_cast<std::uint32_t>(nodeKey & 0xFFFFFFFFU);
+    const auto generation = static_cast<std::uint32_t>(nodeKey >> 32U);
+    return slot < links.size() && generation != 0 && generation < links[slot].generation;
+}
+
 Node NodeTree::getNodeAt(std::uint32_t index) const {
     if (index >= links.size() || !links[index].alive) {
         return {};

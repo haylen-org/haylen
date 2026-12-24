@@ -35,8 +35,9 @@ class ComponentTypesService;
 class NodeObjects;
 class Prefab;
 class PrefabBuild;
+class TreesService;
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, the `sound3d` component type, which plays a sound at a 3D node, and the `path3d`, `pathFollower3d`, `follow3d` and `marker3d` component types, which move 3D nodes along paths and after other nodes and mark places, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`. The origins of the 3D trees that follow a node move at the start of every fixed step, and `haylen.nodes.Origins3D` publishes every move.
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, the `sound3d` component type, which plays a sound at a 3D node, and the `path3d`, `pathFollower3d`, `follow3d` and `marker3d` component types, which move 3D nodes along paths and after other nodes and mark places, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`, and reach the trees and their nodes by their keys through `haylen.nodes.Trees`. The origins of the 3D trees that follow a node move at the start of every fixed step, and `haylen.nodes.Origins3D` publishes every move.
 class NodesPlugin final : public core::Plugin, private core::NamedEntries<ComponentType>::Holder {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
@@ -99,6 +100,9 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
 
     // Whether a world that lives holds the tree.
     [[nodiscard]] bool holdsTree(const NodeTree& tree) const;
+
+    // Returns the tree with the key, as `NodeTree::getKey` tells it, or null when no world that lives holds it.
+    [[nodiscard]] std::shared_ptr<NodeTree> findTree(std::uint64_t key) const;
 
     // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree. A type of the name of one whose owner retires, as `core::Lifetime::isRetiring` tells while a hot reload runs, waits for that one to leave and takes its place, with its components when `ComponentType::takeOver` keeps them. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<ComponentType> type, core::Lifetime owner = {});
@@ -185,6 +189,7 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     std::unique_ptr<NodeObjects> objects2D;
     std::unique_ptr<NodeObjects> objects3D;
     std::unique_ptr<ComponentTypesService> componentTypesService;
+    std::unique_ptr<TreesService> treesService;
     std::unique_ptr<nodes3d::Origins3DService> originsService;
     HaylenObject typesObject{};
     HaylenObject eventsObject{};

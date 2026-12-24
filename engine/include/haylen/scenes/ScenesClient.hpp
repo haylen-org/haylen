@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8d50dd3114a888370a136aeb417828ade1143d2c38bec4d76ada3931d9f7f695`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `602c5b823b0e073fde9a68c42e87ee1eb5e9fb42e196395da3cbdb9c08e53a5f`.
 #pragma once
 
 #include <cstdint>
@@ -186,6 +186,14 @@ class ScenesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getOwner(self, scene, &result, failure.getError());
         failure.check(code, kName, "getOwner");
+        return result;
+    }
+
+    [[nodiscard]] std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) const {
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTree(self, scene, dimension, &result, failure.getError());
+        failure.check(code, kName, "getTree");
         return result;
     }
 

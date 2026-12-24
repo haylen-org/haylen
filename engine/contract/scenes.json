@@ -559,6 +559,32 @@
           }
         },
         {
+          "name": "getTree",
+          "documentation": "Returns the key of the tree of the nodes of a dimension in the world of a scene, which the functions of `haylen.nodes.Trees` take. The world makes the tree the first time it is asked for, and it ends with the scene.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "notFound",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene, or 0 for the scene at the top of the stack, such as one of a script."
+            },
+            {
+              "name": "dimension",
+              "type": "u32",
+              "documentation": "The dimension of the nodes, 2 or 3."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The key of the tree."
+          }
+        },
+        {
           "name": "getDepth",
           "documentation": "Counts the scenes of the stack.",
           "thread": "frame",

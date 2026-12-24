@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `013450535de3b709ec415d86e200ac398f1ef95753a773bb761b7386584379f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `0650292ae7df5b48782e346b1a2375015c6f26ea4a3a79595b80d30930e14bcc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -141,6 +141,8 @@ typedef struct HaylenScenesScenesTable {
     HaylenResult (*pop)(void* self, const HaylenScenesScenesChange* options, HaylenError* error);
     // Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers.
     HaylenResult (*getOwner)(void* self, HaylenHandle scene, HaylenOwner* result, HaylenError* error);
+    // Returns the key of the tree of the nodes of a dimension in the world of a scene, which the functions of `haylen.nodes.Trees` take. The world makes the tree the first time it is asked for, and it ends with the scene.
+    HaylenResult (*getTree)(void* self, HaylenHandle scene, uint32_t dimension, uint64_t* result, HaylenError* error);
     // Counts the scenes of the stack.
     uint32_t (*getDepth)(void* self);
     // Tells whether a change of the stack plays.

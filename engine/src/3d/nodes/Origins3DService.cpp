@@ -6,6 +6,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
+#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes3d {
 
@@ -33,12 +34,7 @@ void Origins3DService::shift(std::uint64_t tree, math::DVec3 offset) {
 
 void Origins3DService::follow(std::uint64_t tree, std::uint64_t node, float distance, float step) {
     const std::shared_ptr<NodeTree3D> found = require(tree);
-    const Node3D followed = found->findByKey(node);
-    if (!followed.isValid()) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The 3D node tree {} holds no node with the key {}.", tree, node));
-    }
-
-    found->followOrigin(followed, {.distance = distance, .step = step});
+    found->followOrigin(Node3D::from(nodes::NodeKeys::require(*found, node)), {.distance = distance, .step = step});
 }
 
 void Origins3DService::unfollow(std::uint64_t tree) {
@@ -46,19 +42,12 @@ void Origins3DService::unfollow(std::uint64_t tree) {
 }
 
 std::shared_ptr<NodeTree3D> Origins3DService::require(std::uint64_t tree) const {
-    std::shared_ptr<NodeTree3D> found;
-    // clang-format off
-    plugin.forEachTree(false, [&found, tree](nodes::NodeTree& each) {
-        if (each.getDimension() == nodes::Dimension::ThreeD && each.getKey() == tree) {
-            found = std::static_pointer_cast<NodeTree3D>(each.shared_from_this());
-        }
-    });
-    // clang-format on
-    if (!found) {
+    const std::shared_ptr<nodes::NodeTree> found = plugin.findTree(tree);
+    if (!found || found->getDimension() != nodes::Dimension::ThreeD) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No world of the engine holds a 3D node tree with the key {}.", tree));
     }
 
-    return found;
+    return std::static_pointer_cast<NodeTree3D>(found);
 }
 
 } // namespace haylen::nodes3d

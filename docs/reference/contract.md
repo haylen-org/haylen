@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 316 of the contract.
+The engine follows version 317 of the contract.
 
 ## The context ai
 
@@ -6384,7 +6384,7 @@ In Lua: the module `haylen.net` reaches it.
 
 ## The context nodes
 
-The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
+The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the trees of nodes with the worlds that hold them and the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.nodes`, `haylen.nodes2d`, `haylen.nodes3d`.
 
@@ -6398,6 +6398,18 @@ The phases of the frame that the nodes plugin runs the components in.
 | `update` | Before the scenes update. |
 | `lateUpdate` | After the scenes update and before they update late, where what moves nodes runs, such as a body. |
 | `afterTransforms` | After the scenes and the scripts updated late and the trees placed their nodes in the world, where what follows the world place of its node runs, such as a light or a sound. |
+
+#### The enum `NodeEvent` of nodes
+
+What a listener of one node hears.
+
+| Value | Description |
+| --- | --- |
+| `destroyed` | The node goes, before its place is free. |
+| `parentChanged` | The node moved under another parent. |
+| `childAdded` | A child joined the node, which the listener receives instead of the node. |
+| `childRemoved` | A child left the node, by a new parent or by its destruction, which the listener receives instead of the node. |
+| `enabledChanged` | The node turned on or off in the hierarchy, by its own flag, the flag of an ancestor or a new parent. |
 
 ### `haylen.nodes.ComponentType`
 
@@ -6462,7 +6474,7 @@ In Lua: A script reaches the origin of a tree through the tree itself, with `tre
 | --- | --- | --- | --- | --- |
 | `getOrigin(tree: u64)` | `dvec3` | `frame` | `notFound` | Reads the origin of a tree. A position of the tree added to it is a place in the world, which no move of the origin changes. |
 | `shift(tree: u64, offset: dvec3)` | Nothing | `frame` | `notFound`, `invalid`, `failed` | Moves the origin of a tree by an offset, so every position in the tree is smaller by it while everything keeps its place in the world, and publishes `OriginShifted`. It fails with `failed` while the components of the tree run, inside a step of its physics world and from a listener of the event. |
-| `follow(tree: u64, node: u64, distance: f32, step: f32)` | Nothing | `frame` | `notFound`, `invalid` | Keeps the origin of a tree near one of its nodes from now on: at the start of a fixed step in which the node is farther from the origin than the distance, the origin moves to it by whole steps on each axis. The origin stays while the node is gone. |
+| `follow(tree: u64, node: u64, distance: f32, step: f32)` | Nothing | `frame` | `stale`, `notFound`, `invalid` | Keeps the origin of a tree near one of its nodes from now on: at the start of a fixed step in which the node is farther from the origin than the distance, the origin moves to it by whole steps on each axis. The origin stays while the node is gone. |
 | `unfollow(tree: u64)` | Nothing | `frame` | `notFound` | Leaves the origin of a tree where it is from now on. |
 
 #### The event `Origins3D.OriginShifted` of nodes
@@ -6476,6 +6488,87 @@ The origin of a tree of 3D nodes moved. The nodes, the physics world, the render
 | `origin` | `dvec3` | The place of the origin in the world now, in meters. |
 | `offset` | `dvec3` | How far the origin moved, by which every position in the space of the tree is smaller. |
 | `restored` | `bool` | Whether the tree went back to a saved state that stood at another origin, whose other saved parts bring their own positions back. |
+
+### `haylen.nodes.Trees`
+
+A singleton service. The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`. The C++ layer calls it through `nodes::TreesClient` and implements it through `nodes::TreesProvider`.
+
+In Lua: A script holds the tree and its nodes themselves, with `tree:add`, `tree:find`, `node:destroy` and the other members of `haylen.nodes2d` and `haylen.nodes3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(tree: u64, parent: u64, name: string)` | `u64` | `frame` | `notFound`, `stale`, `failed` | Adds a node with the default state of its dimension after the children of its parent and returns its key. The properties of its registered type, its tags and its components give it the rest. |
+| `load(tree: u64, parent: u64, description: variant)` | `u64` | `frame` | `notFound`, `stale`, `invalid`, `failed` | Builds the nodes of a description with their components, the format of a `.prefab` file, after the children of a parent, and returns the key of its root. The tree stays as it was when the description fails. |
+| `save(tree: u64, node: u64)` | `variant` | `frame` | `notFound`, `stale`, `invalid` | Describes a node and its descendants with their components, the map that `load` builds again. |
+| `clone(tree: u64, node: u64, parent: u64)` | `u64` | `frame` | `notFound`, `stale`, `failed` | Copies a node and its descendants with their components, without their listeners, after the children of a parent, and returns the key of the copy. |
+| `setParent(tree: u64, node: u64, options: struct<ParentOptions>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Moves a node with its descendants after the children of another parent. It fails with `invalid` under itself or one of its descendants, and the tree stays as it was. |
+| `destroy(tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `failed` | Destroys a node and its descendants, deepest first. |
+| `clear(tree: u64)` | Nothing | `frame` | `notFound`, `failed` | Destroys every node of a tree. |
+| `find(tree: u64, from: u64, path: string)` | `u64` | `frame` | `notFound`, `stale` | Finds a node by a path of names from the root of the tree or from a node, separated by slashes, such as `tank/turret`. |
+| `getParent(tree: u64, node: u64)` | `u64` | `frame` | `notFound`, `stale` | Returns the parent of a node. |
+| `getChildren(tree: u64, node: u64, children: sink<Entry>)` | Nothing | `frame` | `notFound`, `stale` | Writes the children of a node into the sink, in their order. |
+| `getSize(tree: u64)` | `u64` | `frame` | `notFound` | Returns how many nodes a tree holds. |
+| `addTag(tree: u64, node: u64, tag: string)` | Nothing | `frame` | `notFound`, `stale` | Adds a tag to a node, or changes nothing for a tag that it has. |
+| `removeTag(tree: u64, node: u64, tag: string)` | Nothing | `frame` | `notFound`, `stale` | Removes a tag from a node, or changes nothing for a tag that it lacks. |
+| `getTags(tree: u64, node: u64, tags: sink<Tag>)` | Nothing | `frame` | `notFound`, `stale` | Writes the tags of a node into the sink. |
+| `findTagged(tree: u64, tag: string, nodes: sink<Entry>)` | Nothing | `frame` | `notFound` | Writes every node of a tree with a tag into the sink, in no particular order. |
+| `getNode(tree: u64, node: u64)` | `instance` | `frame` | `notFound`, `stale` | Returns a node as an object of the registered type `Node2D` or `Node3D`, whose properties `haylen.core.Types` reads and writes and which reaches a script as the node itself. The object stays valid until the next call of the function. |
+| `writeTransforms(tree: u64, nodes: list<u64>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves many nodes in one call, which allocates nothing once it held as many. The floats of each node are its place under its parent, `x`, `y` and the rotation in 2D and the position and the quaternion, seven floats, in 3D. It fails before it moves any node. |
+| `readTransforms(tree: u64, nodes: list<u64>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`. |
+| `update(tree: u64)` | Nothing | `frame` | `notFound` | Brings the places in the world of the nodes that changed up to date at once, which each frame does on its own after the scenes updated late, so what reads them in the same frame, such as an update of a scene, finds where the nodes stand now. |
+| `resetInterpolation(tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale` | Draws a node where it stands from now on, instead of on its way there between two fixed steps, for a node that jumped to a new place. |
+| `addComponent(tree: u64, node: u64, type: string, options: variant)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed` | Adds a component to a node. It fails with `notFound` for a type that the engine lacks and with `invalid` for a node that holds a component of the type or of its group, a type of the other dimension and an option that the type refuses. |
+| `removeComponent(tree: u64, node: u64, type: string)` | Nothing | `frame` | `notFound`, `stale`, `failed` | Removes a component from a node, or changes nothing for a node without one of the type. |
+| `getComponents(tree: u64, node: u64, components: sink<Component>)` | Nothing | `frame` | `notFound`, `stale` | Writes the components of a node into the sink. |
+| `getComponentProperty(tree: u64, node: u64, type: string, property: string)` | `variant` | `frame` | `notFound`, `stale`, `invalid` | Reads a property of a component of a node, by the names of the registered type of its values. It fails with `invalid` for a node without the component. |
+| `setComponentProperty(tree: u64, node: u64, type: string, property: string, value: variant)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed` | Writes a property of a component of a node, as a script does. It fails with `invalid` for a node without the component and a value that the property refuses, and the component stays as it was. |
+| `setProcessMode(tree: u64, mode: enum<core.ProcessMode>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets how the components of a tree run while the game is paused. |
+| `getProcessMode(tree: u64)` | `enum<core.ProcessMode>` | `frame` | `notFound` | Returns how the components of a tree run while the game is paused. |
+| `listen(tree: u64, node: u64, event: enum<NodeEvent>, heard: callback<Heard>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Calls a listener on every event of a kind of a node, until the node is gone or the owner ends. |
+
+#### The struct `Trees.Entry` of nodes
+
+One node of a list.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `u64` | The key of the node. |
+
+#### The struct `Trees.Tag` of nodes
+
+One tag of a node.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The tag. |
+
+#### The struct `Trees.Component` of nodes
+
+One component of a node.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `string` | The name of its type, such as `sprite2d`. |
+
+#### The struct `Trees.ParentOptions` of nodes
+
+Where a node goes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `parent` | `u64` | The node that takes it after its children, or 0 for the root of the tree. |
+| `keepWorld` | `bool` | Whether the node keeps its place in the world instead of its place under its parent. |
+
+#### The struct `Trees.Heard` of nodes
+
+What a listener of a node hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree. |
+| `node` | `u64` | The key of the node that the listener follows. |
+| `event` | `enum<NodeEvent>` | What happened. |
+| `subject` | `u64` | The key of the child that joined or left for `childAdded` and `childRemoved`, and of the node itself for every other event. |
 
 ## The context particles2d
 
@@ -11961,6 +12054,7 @@ In Lua: the module `haylen.scene` reaches it.
 | `replace(type: string, options: struct<Change>)` | `handle<Scene>` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Loads a scene of a type and puts it in place of the scene on top of the stack. |
 | `pop(options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Takes the scene on top off the stack, which uncovers the scene below. |
 | `getOwner(scene: handle<Scene>)` | `owner` | `frame` | `stale` | Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers. |
+| `getTree(scene: handle<Scene>, dimension: u32)` | `u64` | `frame` | `stale`, `notFound`, `invalid` | Returns the key of the tree of the nodes of a dimension in the world of a scene, which the functions of `haylen.nodes.Trees` take. The world makes the tree the first time it is asked for, and it ends with the scene. |
 | `getDepth()` | `u32` | `frame` | None | Counts the scenes of the stack. |
 | `isTransitioning()` | `bool` | `frame` | None | Tells whether a change of the stack plays. |
 | `pushScene(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded. |

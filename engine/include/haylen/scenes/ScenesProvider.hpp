@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `dd30feb60fd9d33da65c724b9d06e61f2dba41486ef8da72ba080a9edc047ce8`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `afeb7559109c00e2cc1ecffe48225093ba0f9630ec9539f997529927c62a60d5`.
 #pragma once
 
 #include <cstdint>
@@ -47,6 +47,7 @@ class ScenesProvider {
     [[nodiscard]] virtual HaylenHandle replace(std::string_view type, const ScenesClient::Change& options) = 0;
     virtual void pop(const ScenesClient::Change& options) = 0;
     [[nodiscard]] virtual HaylenOwner getOwner(HaylenHandle scene) = 0;
+    [[nodiscard]] virtual std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) = 0;
     [[nodiscard]] virtual std::uint32_t getDepth() noexcept = 0;
     [[nodiscard]] virtual bool isTransitioning() noexcept = 0;
     virtual void pushScene(SceneClient scene, const ScenesClient::Change& options) = 0;
@@ -93,6 +94,10 @@ class ScenesProvider {
 
     static HaylenResult getOwnerEntry(void* self, HaylenHandle scene, HaylenOwner* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "getOwner", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->getOwner(scene); });
+    }
+
+    static HaylenResult getTreeEntry(void* self, HaylenHandle scene, uint32_t dimension, uint64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "getTree", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->getTree(scene, dimension); });
     }
 
     static uint32_t getDepthEntry(void* self) noexcept {
@@ -169,7 +174,7 @@ class ScenesProvider {
     }
 
     [[nodiscard]] static const HaylenScenesScenesTable& getTable() noexcept {
-        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry, .pushScene = &ScenesProvider::pushSceneEntry, .replaceScene = &ScenesProvider::replaceSceneEntry, .popTo = &ScenesProvider::popToEntry, .preload = &ScenesProvider::preloadEntry, .cancelPreload = &ScenesProvider::cancelPreloadEntry, .isPreloaded = &ScenesProvider::isPreloadedEntry, .clear = &ScenesProvider::clearEntry, .getScene = &ScenesProvider::getSceneEntry, .getLoadingViewOpacity = &ScenesProvider::getLoadingViewOpacityEntry, .makeEffect = &ScenesProvider::makeEffectEntry};
+        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getTree = &ScenesProvider::getTreeEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry, .pushScene = &ScenesProvider::pushSceneEntry, .replaceScene = &ScenesProvider::replaceSceneEntry, .popTo = &ScenesProvider::popToEntry, .preload = &ScenesProvider::preloadEntry, .cancelPreload = &ScenesProvider::cancelPreloadEntry, .isPreloaded = &ScenesProvider::isPreloadedEntry, .clear = &ScenesProvider::clearEntry, .getScene = &ScenesProvider::getSceneEntry, .getLoadingViewOpacity = &ScenesProvider::getLoadingViewOpacityEntry, .makeEffect = &ScenesProvider::makeEffectEntry};
         return table;
     }
 };

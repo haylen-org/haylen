@@ -23,6 +23,8 @@ Node2D Node2D::from(const nodes::Node& node) {
 void Node2D::describe(core::TypeBuilder<Node2D>& type) {
     type.name("Node2D");
     type.validity<&Node2D::isValid>();
+    type.property<&Node2D::getKey>("key");
+    type.property<&Node2D::getTreeKey>("tree");
     type.property<&Node2D::getName, &Node2D::setName>("name");
     type.property<&Node2D::isEnabled, &Node2D::setEnabled>("enabled");
     type.property<&Node2D::getPosition, &Node2D::setPosition>("position");
@@ -48,6 +50,10 @@ std::shared_ptr<NodeTree2D> Node2D::changeTree() const {
 
 NodeTree2D& Node2D::getTree() const {
     return *lockTree();
+}
+
+std::uint64_t Node2D::getTreeKey() const {
+    return lockTree()->getKey();
 }
 
 math::Vec2 Node2D::getPosition() const {

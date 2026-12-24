@@ -1187,7 +1187,7 @@ void openLevel(haylen::core::Engine& engine, const haylen::core::Lifetime& menu)
 }
 ```
 
-The built-in plugin `haylen.scenes` owns the stack, which C++ finds with `engine.getService<haylen::core::SceneManager>()`. Plugins of every language add types of scenes by name through the service `haylen.scenes.SceneTypes` of the [contract](../reference/contract.md), whose object hears every hook of each scene of the type with the handle of the scene, and change the stack through `haylen.scenes.Scenes`. A change names its transition effect and its easing curve, and its callback hears whether it `completed`, was `dropped` or `failed` with the sentence of the error. `Scenes.getOwner` gives the owner of a scene, which ends when the scene unloads, so what a plugin registers with it ends with the scene.
+The built-in plugin `haylen.scenes` owns the stack, which C++ finds with `engine.getService<haylen::core::SceneManager>()`. Plugins of every language add types of scenes by name through the service `haylen.scenes.SceneTypes` of the [contract](../reference/contract.md), whose object hears every hook of each scene of the type with the handle of the scene, and change the stack through `haylen.scenes.Scenes`. A change names its transition effect and its easing curve, and its callback hears whether it `completed`, was `dropped` or `failed` with the sentence of the error. `Scenes.getOwner` gives the owner of a scene, which ends when the scene unloads, so what a plugin registers with it ends with the scene. `Scenes.getTree` gives the key of the tree of its 2D or 3D nodes, which [nodes from plugins](../2d/nodes.md#nodes-from-plugins) puts to use.
 
 ```cpp
 #include "haylen/core/Names.hpp"
