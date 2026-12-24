@@ -70,7 +70,7 @@ function EmbeddedReplay:enter()
             },
             ui.column{width = 520, gap = 16, align = 'stretch',
                 self.results:view('What the replay showed'),
-                ui.button{id = 'again', text = 'Record again', disabled = true, onClick = function() self:record() end},
+                ui.button{id = 'again', text = 'Record again', enabled = false, onClick = function() self:record() end},
             },
         }},
         focus = 'again',
@@ -87,7 +87,7 @@ end
 
 -- Records a run of the app from its start, whose last frame is the reference of the replay.
 function EmbeddedReplay:record()
-    self.gui:set('again', {disabled = true})
+    self.gui:set('again', {enabled = false})
     self.results:set('record', 'waiting', 'The input of the app records', string.format('The app records for %d seconds. Press it to leave dots.', EmbeddedReplay.seconds))
     self.results:set('play', 'waiting', 'The recording plays to its end', 'The replay starts after the recording.')
     self.results:set('compare', 'waiting', 'Both runs end in the same picture', 'The comparison follows the replay.')
@@ -102,22 +102,27 @@ end
 function EmbeddedReplay:replay(recording)
     self.results:set('record', 'pass', 'The input of the app records', string.format('The recording holds %d frames of %.2f seconds in %d bytes.', recording.frames, recording.duration, #recording:bytes()))
     async.spawn(function()
-        local reference, failure = self.app:captureAsync({owner = self}):await()
-        if not reference then
-            self.results:set('compare', 'fail', 'Both runs end in the same picture', failure)
-            return
-        end
-        self.app:restart()
-        local image, problem = self.app:playAsync(embedded.loadRecording(recording:bytes()), {capture = true, owner = self}):await()
-        if not image then
-            self.results:set('play', 'fail', 'The recording plays to its end', problem)
-            return
-        end
-        self.results:set('play', 'pass', 'The recording plays to its end', 'Every recorded frame played on the app that started again.')
-        local result = image:compare(reference, {tolerance = 2, share = 0.001})
-        self.results:set('compare', result.matches and 'pass' or 'fail', 'Both runs end in the same picture', string.format('%d pixels differ, by at most %d of 255.', result.differing, result.largest))
-        self.gui:set('again', {disabled = false})
+        self:compare(recording)
+        self.gui:set('again', {enabled = true})
     end, {owner = self})
+end
+
+-- Plays the recording on the app started again and compares its last picture with the one of the recorded run.
+function EmbeddedReplay:compare(recording)
+    local reference, failure = self.app:captureAsync({owner = self}):await()
+    if not reference then
+        self.results:set('compare', 'fail', 'Both runs end in the same picture', failure)
+        return
+    end
+    self.app:restart()
+    local image, problem = self.app:playAsync(embedded.loadRecording(recording:bytes()), {capture = true, owner = self}):await()
+    if not image then
+        self.results:set('play', 'fail', 'The recording plays to its end', problem)
+        return
+    end
+    self.results:set('play', 'pass', 'The recording plays to its end', 'Every recorded frame played on the app that started again.')
+    local result = image:compare(reference, {tolerance = 2, share = 0.001})
+    self.results:set('compare', result.matches and 'pass' or 'fail', 'Both runs end in the same picture', string.format('%d pixels differ, by at most %d of 255.', result.differing, result.largest))
 end
 
 return EmbeddedReplay
