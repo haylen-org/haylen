@@ -17,11 +17,11 @@
 #include <utility>
 #include <vector>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginCalls.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFiles.hpp"

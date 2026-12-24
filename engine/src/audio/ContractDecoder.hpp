@@ -7,9 +7,9 @@
 #include <string_view>
 #include <vector>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/DecoderClient.hpp"
+#include "haylen/core/PluginCalls.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/PackageReaderProvider.hpp"
 

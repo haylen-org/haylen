@@ -3,10 +3,10 @@
 #include <memory>
 #include <string_view>
 
-#include "core/PluginCalls.hpp"
 #include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/OwnedList.hpp"
+#include "haylen/core/PluginCalls.hpp"
 #include "haylen/graphics/VideoDecoderClient.hpp"
 #include "haylen/graphics/VideoDecodersProvider.hpp"
 #include "haylen/io/PackageReaderClient.hpp"

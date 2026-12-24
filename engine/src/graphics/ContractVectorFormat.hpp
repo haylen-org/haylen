@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/PluginCalls.hpp"
+#include "haylen/core/PluginCalls.hpp"
 #include "haylen/graphics/VectorFormat.hpp"
 #include "haylen/graphics/VectorFormatClient.hpp"
 

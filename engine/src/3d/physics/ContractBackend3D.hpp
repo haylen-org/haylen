@@ -4,11 +4,11 @@
 #include <string>
 #include <string_view>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::core {
 class JobSystem;

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "core/PluginCalls.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::core {
 

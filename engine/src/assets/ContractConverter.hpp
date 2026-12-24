@@ -4,9 +4,9 @@
 #include <memory>
 #include <vector>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/assets/ConverterClient.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::assets {
 

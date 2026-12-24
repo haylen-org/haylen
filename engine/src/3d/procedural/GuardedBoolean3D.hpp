@@ -1,8 +1,8 @@
 #pragma once
 
-#include "core/PluginCalls.hpp"
 #include "haylen/3d/procedural/Boolean3DClient.hpp"
 #include "haylen/3d/procedural/Boolean3DProvider.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::procedural3d {
 

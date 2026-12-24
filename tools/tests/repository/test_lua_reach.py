@@ -84,6 +84,7 @@ class LuaReachTest:
             "haylen/core/Hex.hpp": "Lua finds the same functions in the module `crypto` of Varn.",
             "haylen/core/NamedRegistry.hpp": "The services of C++ keep the entries that plugins add by name with it, and Lua names those entries in the options of what uses them.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
+            "haylen/core/PluginCalls.hpp": "The registries of the engine and of plugins count through it the calls that workers run inside the object of another plugin, which scripts never make.",
             "haylen/core/SinkList.hpp": "The providers of the plugin contract hand their lists to a sink through it, which Lua reads as tables.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",
             "haylen/core/TweenManager.hpp": "Scripts play their tweens through the service `haylen.tweens.Tweens`, which the manager stands behind.",

@@ -3,9 +3,9 @@
 #include <memory>
 #include <optional>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/3d/gltf/ExtensionReader.hpp"
 #include "haylen/3d/gltf/ExtensionReaderClient.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::gltf {
 

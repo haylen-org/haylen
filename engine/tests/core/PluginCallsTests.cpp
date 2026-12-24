@@ -13,7 +13,6 @@
 #include <thread>
 #include <varn/dataview/DataView.h>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -22,6 +21,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/PluginCalls.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoderProvider.hpp"
 #include "haylen/graphics/ImageDecodersClient.hpp"

@@ -6,9 +6,9 @@
 #include <string>
 #include <string_view>
 
-#include "core/PluginCalls.hpp"
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/Backend2DClient.hpp"
+#include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::navigation2d {
 
