@@ -326,6 +326,8 @@ Some tiles have a special meaning through their property `MatchType`, such as th
 
 The properties of the rule map `DeleteTiles`, `MatchOutsideMap`, `OverflowBorder`, `WrapBorder`, `MatchInOrder` and `NoOverlappingOutput`, and rule options set on the map, act as in Tiled. Rules match the map as it was before the rule map. They write in the order of their place in the rule map, top to bottom and left to right. With `MatchInOrder`, each rule sees what the rules before it wrote. Each rule map sees what the rule maps before it wrote. A tile from a tileset that the map lacks brings that tileset to the map.
 
+On an infinite map, rules match in the box around all of its chunks. A rule that empty cells alone meet, such as one that fills them with water, also fills the cells between the chunks. When the chunks lie so far apart that the box holds more cells than a map may have, such a rule raises an error before any rule writes, while every other rule still works.
+
 ## Worlds
 
 A `.world` file of Tiled places several maps in one large space. It loads as a plain list with one table per map. Each table has the asset `path` of its map, and its `x`, `y`, `width` and `height` in world pixels. The maps that the file lists keep their order, and the maps that its patterns match follow them. The [reference](../lua-api/tiled.md#loading-maps-and-worlds) describes the patterns.

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/core/Json.hpp"
@@ -165,6 +166,35 @@ TEST_F(AutoMapperTest, PlacesRulesByTheirOptionsAndTheBorderOfTheMap) {
     wrapping["properties"] = core::Json::array({{{"name", "WrapBorder"}, {"type", "bool"}, {"value", true}}});
     mapper(wrapping).apply(wrapped, random);
     EXPECT_EQ(row(wrapped, "edges", 0), (std::vector<std::uint32_t>{kEdge, 0, 0}));
+}
+
+// The chunks of an infinite map may lie anywhere, so rules find their tiles around the chunks and never walk the cells between them, which only a rule for empty cells fills.
+TEST_F(AutoMapperTest, MatchesAroundTheChunksOfAnInfiniteMap) {
+    // clang-format off
+    const auto chunked = [](int distance) {
+        Map2D map = parse(document(1, 1, core::Json::array()));
+        map.infinite = true;
+        map.addLayer({.name = "ground"});
+        map.setChunk("ground", 0, 0, spatial2d::CellGrid(2, 2, 0), kGrass);
+        map.setChunk("ground", distance, 0, spatial2d::CellGrid(2, 2, 0), kGrass);
+        return map;
+    };
+    // clang-format on
+    const AutoMapper edges = mapper(document(2, 1, core::Json::array({layer("input_ground", 2, 1, {kEmpty, kGrass}), layer("output_ground", 2, 1, {kEdge, 0})})));
+    const AutoMapper filling = mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kEmpty}), layer("output_ground", 1, 1, {kWater})})));
+
+    Map2D near = chunked(5);
+    EXPECT_EQ(filling.apply(near, random).matches, 6U);
+    EXPECT_EQ(near.getTile("ground", 3, 0), kWater);
+
+    Map2D far = chunked(static_cast<int>(Layer::kMaxChunkReach) - 2);
+    const std::uint64_t revision = far.getRevision();
+    EXPECT_THROW(static_cast<void>(filling.apply(far, random)), std::invalid_argument);
+    EXPECT_EQ(far.getRevision(), revision);
+    EXPECT_EQ(edges.apply(far, random).matches, 4U);
+    EXPECT_EQ(far.getTile("ground", -1, 0), kEdge);
+    EXPECT_EQ(far.getTile("ground", static_cast<int>(Layer::kMaxChunkReach) - 3, 1), kEdge);
+    EXPECT_EQ(far.getChangesSince(revision)->front().kind, Map2D::Change::Kind::Layer);
 }
 
 // Deleting tiles clears the output layers where the input lies before the rule writes, and objects of an output layer are placed with the rule.

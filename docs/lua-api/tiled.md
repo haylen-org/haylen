@@ -779,6 +779,8 @@ These errors can happen when the rules load:
 - A rules file that includes itself raises `The automapping rules file "<path>" includes itself.`.
 - A rule map that outputs a tile of no tileset raises `A rule map outputs the tile "<id>", which no tileset of the rule map holds.`.
 
+Rules match in the box around the chunks of an infinite map. When that box holds more than 16777216 cells and a rule matches empty cells alone, the call raises `The rule map "<path>" has a rule that matches empty cells alone, and the chunks of the infinite map lie too far apart to fill the cells between them. Remove the chunks far away or let the rule need a tile.` and changes nothing.
+
 ```lua
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
@@ -974,4 +976,5 @@ The functions and methods raise these errors:
 | `The rule map "<path>" has "regions" layers, which rule maps do not take. Remove them, so its rules follow the tiles of their input and output layers.` | A rule map has `regions` layers. |
 | `The automapping tile type "<name>" is unknown. It is "Empty", "Ignore", "NonEmpty", "Other" or "Negate".` | A tile of a rule map has an unknown `MatchType`. |
 | `The automapping rules file "<path>" includes itself.` | A rules file includes itself. |
+| `The rule map "<path>" has a rule that matches empty cells alone, and the chunks of the infinite map lie too far apart to fill the cells between them. Remove the chunks far away or let the rule need a tile.` | The method `map:automap` would fill the cells between chunks that lie far apart. |
 | `A rule map outputs the tile "<id>", which no tileset of the rule map holds.` | A rule map outputs a gid of no tileset. |

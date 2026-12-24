@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <limits>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -552,6 +552,7 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
         }
 
         finishInputs(rule);
+        rule.matchesEmptiness = matchesEmptiness(rule);
         for (const OutputSource& output : sources.outputs) {
             readOutput(map, output, rule);
         }
@@ -592,6 +593,25 @@ bool AutoMapper::matches(const Entry& entry, std::uint32_t gid, const TargetCond
     return true;
 }
 
+bool AutoMapper::holds(const CellCondition& cell, std::uint32_t gid, const TargetCondition& target) noexcept {
+    const std::vector<Entry>& wanted = cell.negated ? cell.unwanted : cell.wanted;
+    const std::vector<Entry>& unwanted = cell.negated ? cell.wanted : cell.unwanted;
+    // clang-format off
+    const auto matched = [gid, &target](const Entry& entry) { return matches(entry, gid, target); };
+    // clang-format on
+    return (wanted.empty() || std::ranges::any_of(wanted, matched)) && std::ranges::none_of(unwanted, matched);
+}
+
+bool AutoMapper::matchesEmptiness(const Rule& rule) noexcept {
+    // clang-format off
+    return std::ranges::any_of(rule.inputs, [](const InputIndex& index) {
+        return std::ranges::all_of(index.targets, [](const TargetCondition& target) {
+            return std::ranges::all_of(target.cells, [&target](const CellCondition& cell) { return holds(cell, 0, target); });
+        });
+    });
+    // clang-format on
+}
+
 // A rule matches where every target layer of any one of its input indexes holds one of the wanted tiles and none of the unwanted ones at each of its cells, with the roles swapped at a negated cell.
 bool AutoMapper::satisfies(const CompiledMap& compiled, const Rule& rule, const Target& target, Cell offset) {
     for (const InputIndex& index : rule.inputs) {
@@ -599,11 +619,7 @@ bool AutoMapper::satisfies(const CompiledMap& compiled, const Rule& rule, const 
         const bool all = std::ranges::all_of(index.targets, [&](const TargetCondition& condition) {
             const Layer* layer = target.findLayer(condition.layer, Layer::Kind::Tile);
             return std::ranges::all_of(condition.cells, [&](const CellCondition& cell) {
-                const std::uint32_t gid = target.getGid(compiled, layer, {offset.x + cell.cell.x, offset.y + cell.cell.y});
-                const std::vector<Entry>& wanted = cell.negated ? cell.unwanted : cell.wanted;
-                const std::vector<Entry>& unwanted = cell.negated ? cell.wanted : cell.unwanted;
-                const bool present = wanted.empty() || std::ranges::any_of(wanted, [&](const Entry& entry) { return matches(entry, gid, condition); });
-                return present && std::ranges::none_of(unwanted, [&](const Entry& entry) { return matches(entry, gid, condition); });
+                return holds(cell, target.getGid(compiled, layer, {offset.x + cell.cell.x, offset.y + cell.cell.y}), condition);
             });
         });
         // clang-format on
@@ -615,7 +631,88 @@ bool AutoMapper::satisfies(const CompiledMap& compiled, const Rule& rule, const 
     return false;
 }
 
+std::vector<AutoMapper::Area> AutoMapper::findChunks(Map2D& map) {
+    std::vector<Layer*> layers;
+    collectLayers(map.layers, layers);
+    std::vector<Area> areas;
+    for (const Layer* layer : layers) {
+        for (const Layer::Chunk& chunk : layer->chunks) {
+            if (chunk.width > 0 && chunk.height > 0) {
+                areas.push_back({.left = chunk.x, .top = chunk.y, .right = chunk.x + chunk.width - 1, .bottom = chunk.y + chunk.height - 1});
+            }
+        }
+    }
+
+    return areas;
+}
+
+std::optional<AutoMapper::Area> AutoMapper::findBox(const std::vector<Area>& areas) noexcept {
+    if (areas.empty()) {
+        return std::nullopt;
+    }
+
+    Area box = areas.front();
+    for (const Area& area : areas) {
+        box = {.left = std::min(box.left, area.left), .top = std::min(box.top, area.top), .right = std::max(box.right, area.right), .bottom = std::max(box.bottom, area.bottom)};
+    }
+
+    return box;
+}
+
+std::int64_t AutoMapper::countCells(const Area& area) noexcept {
+    return (static_cast<std::int64_t>(area.right) - area.left + 1) * (static_cast<std::int64_t>(area.bottom) - area.top + 1);
+}
+
+void AutoMapper::requireFillableBox(Map2D& map) const {
+    const std::optional<Area> box = map.infinite ? findBox(findChunks(map)) : std::nullopt;
+    if (!box || countCells(*box) <= Map2D::kMaxCells) {
+        return;
+    }
+
+    for (const CompiledMap& rules : compiled) {
+        const bool applies = rules.filter.empty() || matchesFilter(rules.filter, map.path);
+        if (applies && std::ranges::any_of(rules.rules, [](const Rule& rule) { return rule.matchesEmptiness && !rule.options.disabled; })) {
+            throw std::invalid_argument("The rule map \"" + rules.source->path + "\" has a rule that matches empty cells alone, and the chunks of the infinite map lie too far apart to fill the cells between them. Remove the chunks far away or let the rule need a tile.");
+        }
+    }
+}
+
+std::vector<AutoMapper::Band> AutoMapper::findBands(const std::vector<Area>& areas, const Area& box, Cell size) {
+    std::vector<Area> places;
+    std::set<int> edges;
+    for (const Area& area : areas) {
+        const Area inside{.left = std::max(area.left, box.left), .top = std::max(area.top, box.top), .right = std::min(area.right, box.right), .bottom = std::min(area.bottom, box.bottom)};
+        if (inside.left <= inside.right && inside.top <= inside.bottom) {
+            places.push_back({.left = inside.left - size.x, .top = inside.top - size.y, .right = inside.right, .bottom = inside.bottom});
+            edges.insert({inside.top - size.y, inside.bottom + 1});
+        }
+    }
+
+    // The columns change only where a place starts or ends, and the places of one band join where they overlap or touch, so no place comes twice.
+    std::ranges::sort(places, {}, &Area::left);
+    std::vector<Band> bands;
+    for (auto edge = edges.begin(); edge != edges.end() && std::next(edge) != edges.end(); ++edge) {
+        Band band{.top = *edge, .bottom = *std::next(edge) - 1};
+        for (const Area& place : places) {
+            if (place.top > band.top || place.bottom < band.top) {
+                continue;
+            }
+
+            if (!band.columns.empty() && place.left <= band.columns.back().second + 1) {
+                band.columns.back().second = std::max(band.columns.back().second, place.right);
+            } else {
+                band.columns.emplace_back(place.left, place.right);
+            }
+        }
+
+        bands.push_back(std::move(band));
+    }
+
+    return bands;
+}
+
 AutoMapper::Result AutoMapper::apply(Map2D& map, math::Random& random) const {
+    requireFillableBox(map);
     Result result;
     Target target{.map = map, .result = result};
     std::vector<Layer*> layers;
@@ -644,7 +741,7 @@ AutoMapper::Result AutoMapper::apply(Map2D& map, math::Random& random) const {
         }
     }
 
-    // What follows the map takes the layers the rules created and the object layers they wrote as a whole, and the tile layers they wrote over their whole area.
+    // What follows the map takes the layers the rules created and the object layers they wrote as a whole, and the tile layers they wrote over their whole area, besides one whose chunks lie too far apart to walk the cells between them.
     for (const std::uint32_t id : result.layers) {
         if (id >= firstCreatedLayer) {
             map.recordChange(Map2D::Change::Kind::Layer, id);
@@ -652,18 +749,16 @@ AutoMapper::Result AutoMapper::apply(Map2D& map, math::Random& random) const {
         }
 
         const Layer* layer = map.findLayerById(id);
-        int left = 0;
-        int top = 0;
-        int right = layer->width;
-        int bottom = layer->height;
+        Area area{.right = layer->width - 1, .bottom = layer->height - 1};
         for (const Layer::Chunk& chunk : layer->chunks) {
-            left = std::min(left, chunk.x);
-            top = std::min(top, chunk.y);
-            right = std::max(right, chunk.x + chunk.width);
-            bottom = std::max(bottom, chunk.y + chunk.height);
+            area = {.left = std::min(area.left, chunk.x), .top = std::min(area.top, chunk.y), .right = std::max(area.right, chunk.x + chunk.width - 1), .bottom = std::max(area.bottom, chunk.y + chunk.height - 1)};
         }
 
-        map.recordChange(Map2D::Change::Kind::Cells, id, left, top, right - left, bottom - top);
+        if (countCells(area) > Map2D::kMaxCells) {
+            map.recordChange(Map2D::Change::Kind::Layer, id);
+        } else {
+            map.recordChange(Map2D::Change::Kind::Cells, id, area.left, area.top, area.right - area.left + 1, area.bottom - area.top + 1);
+        }
     }
 
     for (const std::uint32_t id : result.objectLayers) {
@@ -673,60 +768,52 @@ AutoMapper::Result AutoMapper::apply(Map2D& map, math::Random& random) const {
     return result;
 }
 
-// Rules match against the map as it was before the rule map and then write in order, or match and write one by one in order when the rule map matches in order. Finite maps place rules inside themselves unless they match outside, and infinite maps place them around the chunks they have.
-void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Random& random) const {
-    Map2D& map = target.map;
-    const CompiledMap rules = translateInputs(source, target);
-    int left = 0;
-    int top = 0;
-    int right = map.width - 1;
-    int bottom = map.height - 1;
-    if (map.infinite) {
-        std::vector<Layer*> layers;
-        collectLayers(map.layers, layers);
-        left = top = std::numeric_limits<int>::max();
-        right = bottom = std::numeric_limits<int>::min();
-        for (const Layer* layer : layers) {
-            for (const Layer::Chunk& chunk : layer->chunks) {
-                left = std::min(left, chunk.x);
-                top = std::min(top, chunk.y);
-                right = std::max(right, chunk.x + chunk.width - 1);
-                bottom = std::max(bottom, chunk.y + chunk.height - 1);
-            }
-        }
-
-        if (left > right) {
-            return;
-        }
+std::vector<AutoMapper::Cell> AutoMapper::findMatches(const CompiledMap& compiled, const Rule& rule, const Target& target, const Area& box, math::Random& random) {
+    std::vector<Cell> found;
+    if (rule.options.disabled) {
+        return found;
     }
 
-    // clang-format off
-    const auto find = [&](const Rule& rule) {
-        std::vector<Cell> found;
-        if (rule.options.disabled) {
-            return found;
-        }
+    // Only a rule that empty cells meet matches between the chunks of an infinite map.
+    const Cell size{std::ranges::max(rule.region, {}, &Cell::x).x, std::ranges::max(rule.region, {}, &Cell::y).y};
+    std::vector<Band> bands;
+    if (target.map.infinite) {
+        bands = findBands(rule.matchesEmptiness ? std::vector{box} : findChunks(target.map), box, size);
+    } else if (compiled.matchOutsideMap) {
+        bands = findBands({box}, box, size);
+    } else {
+        bands.push_back({.top = box.top, .bottom = box.bottom - size.y, .columns = {{box.left, box.right - size.x}}});
+    }
 
-        const int width = std::ranges::max(rule.region, {}, &Cell::x).x;
-        const int height = std::ranges::max(rule.region, {}, &Cell::y).y;
-        const bool outside = rules.matchOutsideMap || map.infinite;
-        for (int y = outside ? top - height : top; y <= (outside ? bottom : bottom - height); ++y) {
-            for (int x = outside ? left - width : left; x <= (outside ? right : right - width); ++x) {
-                const bool placed = ((x - rule.options.offsetX) % rule.options.modX + rule.options.modX) % rule.options.modX == 0 && ((y - rule.options.offsetY) % rule.options.modY + rule.options.modY) % rule.options.modY == 0;
-                if (placed && satisfies(rules, rule, target, {x, y}) && (rule.options.probability >= 1.0F || random.nextFloat() < rule.options.probability)) {
-                    found.push_back({x, y});
+    for (const Band& band : bands) {
+        for (int y = band.top; y <= band.bottom; ++y) {
+            for (const auto& [first, last] : band.columns) {
+                for (int x = first; x <= last; ++x) {
+                    const bool placed = ((x - rule.options.offsetX) % rule.options.modX + rule.options.modX) % rule.options.modX == 0 && ((y - rule.options.offsetY) % rule.options.modY + rule.options.modY) % rule.options.modY == 0;
+                    if (placed && satisfies(compiled, rule, target, {x, y}) && (rule.options.probability >= 1.0F || random.nextFloat() < rule.options.probability)) {
+                        found.push_back({x, y});
+                    }
                 }
             }
         }
+    }
 
-        return found;
-    };
-    // clang-format on
+    return found;
+}
+
+// Rules match against the map as it was before the rule map and then write in order, or match and write one by one in order when the rule map matches in order. Finite maps place rules inside themselves unless they match outside, and infinite maps place them in the box around their chunks.
+void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Random& random) const {
+    Map2D& map = target.map;
+    const CompiledMap rules = translateInputs(source, target);
+    const std::optional<Area> box = map.infinite ? findBox(findChunks(map)) : Area{.right = map.width - 1, .bottom = map.height - 1};
+    if (!box) {
+        return;
+    }
 
     if (rules.matchInOrder) {
         for (std::size_t index = 0; index < rules.rules.size(); ++index) {
             std::vector<std::pair<std::string, Cell>> written;
-            for (const Cell offset : find(rules.rules[index])) {
+            for (const Cell offset : findMatches(rules, rules.rules[index], target, *box, random)) {
                 if (satisfies(rules, rules.rules[index], target, offset)) {
                     write(source, source.rules[index], target, offset, random, written);
                 }
@@ -739,7 +826,7 @@ void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Rando
     std::vector<std::vector<Cell>> matches;
     matches.reserve(rules.rules.size());
     for (const Rule& rule : rules.rules) {
-        matches.push_back(find(rule));
+        matches.push_back(findMatches(rules, rule, target, *box, random));
     }
 
     for (std::size_t index = 0; index < rules.rules.size(); ++index) {

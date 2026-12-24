@@ -134,6 +134,24 @@ class AutoMapper final {
         std::vector<InputIndex> inputs;
         std::vector<OutputIndex> outputs;
         Options options;
+
+        // Whether empty cells alone meet the rule, so it matches also where an infinite map has no chunks.
+        bool matchesEmptiness = false;
+    };
+
+    // Cells of a map from the first to the last column and row, both in it.
+    struct Area {
+        int left = 0;
+        int top = 0;
+        int right = 0;
+        int bottom = 0;
+    };
+
+    // Rows where a rule may match, each over the same columns, as pairs of the first and the last one from left to right.
+    struct Band {
+        int top = 0;
+        int bottom = 0;
+        std::vector<std::pair<int, int>> columns;
     };
 
     struct CompiledMap {
@@ -199,8 +217,23 @@ class AutoMapper final {
     [[nodiscard]] static Cell objectCell(const Object& object, const Map2D& map) noexcept;
     [[nodiscard]] static Options readOptions(const Properties& properties, Options defaults);
     [[nodiscard]] static bool matches(const Entry& entry, std::uint32_t gid, const TargetCondition& target) noexcept;
+    [[nodiscard]] static bool holds(const CellCondition& cell, std::uint32_t gid, const TargetCondition& target) noexcept;
     [[nodiscard]] static bool satisfies(const CompiledMap& compiled, const Rule& rule, const Target& target, Cell offset);
+    [[nodiscard]] static bool matchesEmptiness(const Rule& rule) noexcept;
 
+    // The areas of the chunks of every tile layer of an infinite map, and the box around them, without a value when the map has no chunk.
+    [[nodiscard]] static std::vector<Area> findChunks(Map2D& map);
+    [[nodiscard]] static std::optional<Area> findBox(const std::vector<Area>& areas) noexcept;
+    [[nodiscard]] static std::int64_t countCells(const Area& area) noexcept;
+
+    // Refuses a map whose chunks lie so far apart that a rule for empty cells would fill more cells between them than a map holds.
+    void requireFillableBox(Map2D& map) const;
+
+    // The places where a rule of a size touches one of the areas inside a box, row by row, so nothing walks the cells between areas that lie far apart.
+    [[nodiscard]] static std::vector<Band> findBands(const std::vector<Area>& areas, const Area& box, Cell size);
+
+    // The places of a rule in the box of a map, row by row, that its options, its probability and its input allow.
+    [[nodiscard]] static std::vector<Cell> findMatches(const CompiledMap& compiled, const Rule& rule, const Target& target, const Area& box, math::Random& random);
     [[nodiscard]] static CompiledMap translateInputs(const CompiledMap& compiled, const Target& target);
     void applyMap(const CompiledMap& source, Target& target, math::Random& random) const;
     static void write(const CompiledMap& compiled, const Rule& rule, Target& target, Cell offset, math::Random& random, std::vector<std::pair<std::string, Cell>>& written);
