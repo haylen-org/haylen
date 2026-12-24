@@ -138,7 +138,10 @@ class SmallBackend3DTest : public ::testing::Test {
 
     class SmallBackend final : public Backend3DProvider {
       public:
-        SmallBackend() : Backend3DProvider(this) {}
+        // The one shape of the backend has a volume, as a dynamic body needs.
+        SmallBackend() : Backend3DProvider(this) {
+            shape.answers.getFacts = [] { return Shape3DClient::Facts{.volume = 1.0F, .mass = 1.0F, .solid = true}; };
+        }
 
         [[nodiscard]] std::string_view getName() noexcept override {
             return "small";
