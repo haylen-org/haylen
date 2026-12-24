@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 379 of the contract.
+The engine follows version 380 of the contract.
 
 ## The context ai
 
@@ -604,6 +604,7 @@ In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.a
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton2D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
 | `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+| `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Animators2D.PoseSpace` of animation2d
 
@@ -878,6 +879,7 @@ In Lua: A script holds the animator itself, the `Animator3D` that `animation3d.a
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton3D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
 | `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+| `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Animators3D.PoseSpace` of animation3d
 
@@ -3137,6 +3139,32 @@ The hash of one part in a step.
 | --- | --- | --- |
 | `name` | `string` | The name of the part. |
 | `hash` | `u64` | The hash of the state of the part in the step. |
+
+### `haylen.core.SnapshotStores`
+
+A singleton service. The snapshots of further simulations of an app, each apart from those of `Snapshots`, which hold the one simulation of an ordinary game. A plugin that runs a second one, such as a match whose players all play in one app or a bot that tries its moves ahead, makes a store for it. The marks of `Snapshots` tell the engine about the steps of every simulation. The C++ layer calls it through `core::SnapshotStoresClient` and implements it through `core::SnapshotStoresProvider`.
+
+In Lua: Scripts make snapshots of their own with `snapshots.newSnapshots` of `haylen.snapshots`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<SnapshotStore>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a store without parts. It fails with `invalid` for more steps than a store keeps at once, which are 1024. |
+| `release(store: handle<SnapshotStore>)` | Nothing | `frame` | `stale` | Lets a store go with every part and every step that it holds. |
+| `add(store: handle<SnapshotStore>, name: string, part: object<SnapshotPart>, owner: owner)` | `handle<SnapshotPart>` | `frame` | `invalid`, `stale` | Adds a part to a store under a name and an owner, whose end removes it, as the end of the store does. |
+| `remove(store: handle<SnapshotStore>, part: handle<SnapshotPart>)` | Nothing | `frame` | `stale` | Removes a part from a store, so the store no longer saves it. |
+| `save(store: handle<SnapshotStore>, step: u64)` | `u64` | `frame` | `stale`, `invalid`, `failed` | Saves every part of a store as the state of a step, in place of what the store kept for the same step, and answers the hash of the whole state. |
+| `restore(store: handle<SnapshotStore>, step: u64)` | Nothing | `frame` | `stale`, `notFound`, `invalid`, `failed` | Takes every part of a store back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it. |
+| `discard(store: handle<SnapshotStore>, before: u64)` | Nothing | `frame` | `stale`, `failed` | Forgets the states of the steps before one in a store and in every part of it. |
+| `getHash(store: handle<SnapshotStore>, step: u64)` | `u64` | `frame` | `stale`, `notFound` | Returns the hash of the whole state that a store saved for a step. |
+| `getHashes(store: handle<SnapshotStore>, step: u64, hashes: sink<Snapshots.PartHash>)` | Nothing | `frame` | `stale`, `notFound` | Writes the hash of every part that a store saved for a step, in the order of their names. |
+
+#### The struct `SnapshotStores.Options` of core
+
+How a store is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `capacity` | `u32` | The steps that the store makes room for when it is made, so saving that many allocates no room for them, or 0 for a store that grows as it saves. |
 
 ### `haylen.core.Embedding`
 
@@ -10021,6 +10049,7 @@ In Lua: A script holds the tree and its nodes themselves, with `tree:add`, `tree
 | `setProcessMode(tree: u64, mode: enum<core.ProcessMode>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets how the components of a tree run while the game is paused. |
 | `getProcessMode(tree: u64)` | `enum<core.ProcessMode>` | `frame` | `notFound` | Returns how the components of a tree run while the game is paused. |
 | `listen(tree: u64, node: u64, event: enum<NodeEvent>, heard: callback<Heard>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Calls a listener on every event of a kind of a node, until the node is gone or the owner ends. |
+| `makeSnapshotPart(tree: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves a tree, its nodes with their names, tags, data and local state and the properties of their components that a file saves, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The struct `Trees.Entry` of nodes
 
@@ -11362,6 +11391,7 @@ In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with
 | `getOfTree(tree: u64)` | `handle<World>` | `frame` | `notFound`, `invalid`, `failed` | Returns the physics world of the world of nodes that holds a tree of 2D nodes, which the plugin makes with the settings of `physics2d` of `haylen.json` the first time something asks for it. The world ends with its world of nodes. |
 | `getGravity(world: handle<World>)` | `vec2` | `frame` | `invalid`, `stale` | Returns the gravity of a world. |
 | `setGravity(world: handle<World>, gravity: vec2)` | Nothing | `frame` | `invalid`, `stale` | Changes the gravity of a world, which wakes its bodies. |
+| `step(world: handle<World>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves a world by one step, with its step hooks and the listeners of its events. No world moves by itself, so whoever runs the simulation steps it, such as a network model that plays steps again after a restore. A world that the scripts of the app step moves by both. |
 | `raycast(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a ray. |
 | `raycastAny(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight. |
 | `raycastAll(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
@@ -11379,6 +11409,7 @@ In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
 | `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
 | `removeHelper(helper: handle<Helper>)` | Nothing | `frame` | `stale` | Removes a helper. |
+| `makeSnapshotPart(world: handle<World>, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `invalid`, `stale` | Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Worlds2D.StepPhase` of physics2d
 
@@ -13184,6 +13215,7 @@ In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks w
 | `getOfTree(tree: u64)` | `handle<World>` | `frame` | `notFound`, `invalid`, `failed` | Returns the physics world of the world of nodes that holds a tree of 3D nodes, which the plugin makes with the settings of `physics3d` of `haylen.json` the first time something asks for it. The world ends with its world of nodes. |
 | `getGravity(world: handle<World>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the gravity of a world. |
 | `setGravity(world: handle<World>, gravity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the gravity of a world, which wakes its bodies. |
+| `step(world: handle<World>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves a world by one step, with its step hooks and the listeners of its events. No world moves by itself, so whoever runs the simulation steps it, such as a network model that plays steps again after a restore. A world that the scripts of the app step moves by both. |
 | `raycast(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a ray. |
 | `raycastAny(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight. |
 | `raycastAll(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
@@ -13199,6 +13231,7 @@ In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks w
 | `listen(world: handle<World>, heard: callback<StepEvents>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body3d`. |
 | `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook3D>, owner: owner)` | `handle<StepHook>` | `frame` | `invalid`, `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
+| `makeSnapshotPart(world: handle<World>, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `invalid`, `stale` | Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Worlds3D.StepPhase` of physics3d
 

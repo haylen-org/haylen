@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `bdf2c2e2de640b31aa48708758a65db7d131eeab5b1600a3bde82587ede711d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `9ee5d5c1ca8ff3eb6c51b9f918d8c279fba3d43b8b01a921947bf7273892efee`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenXr.h"
 
 #ifdef __cplusplus
@@ -315,6 +316,8 @@ typedef struct HaylenAnimation3DAnimators3DTable {
     HaylenResult (*readPose)(void* self, uint64_t tree, uint64_t node, uint32_t space, varn_dataview* values, HaylenError* error);
     // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
+    HaylenResult (*makeSnapshotPart)(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenObject* result, HaylenError* error);
 } HaylenAnimation3DAnimators3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DSkeletons3DTable`.

@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "core/ContractEnums.hpp"
+#include "core/StateParts.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/animation/AnimatorEvent.hpp"
@@ -26,6 +27,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -161,6 +163,10 @@ template <typename Types> class AnimatorsService : public Types::Provider {
         }
     }
 
+    [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {
+        return parts.keep(find(tree, node), engine->getKernel().getLifetimes().toLifetime(owner));
+    }
+
   protected:
     // Returns the animator of a node, with the errors of `nodes::NodeKeys::requireComponent`.
     [[nodiscard]] Animator find(std::uint64_t tree, std::uint64_t node) const {
@@ -185,6 +191,7 @@ template <typename Types> class AnimatorsService : public Types::Provider {
 
   private:
     core::Engine* engine = nullptr;
+    core::StateParts<Animator> parts{"animator"};
 };
 
 } // namespace haylen::animation

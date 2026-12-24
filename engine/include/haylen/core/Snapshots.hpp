@@ -62,6 +62,11 @@ class Snapshots final {
     // Adds a part under a name that no other part holds, which the owner removes when it ends. Throws `ContractError` with `HAYLEN_RESULT_INVALID` for an empty name, a name that another part holds or a part without its object.
     Connection add(std::string_view name, SnapshotPartClient part, Lifetime owner = {});
 
+    // Makes room for the records of the steps, so saving that many allocates none.
+    void reserve(std::size_t steps) {
+        records.reserve(steps);
+    }
+
     // Saves every part as the state of a step, in place of what the snapshots kept for the same step, and returns the hash of the whole state.
     std::uint64_t save(std::uint64_t step);
 

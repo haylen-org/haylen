@@ -8811,6 +8811,28 @@
           ]
         },
         {
+          "name": "step",
+          "documentation": "Moves a world by one step, with its step hooks and the listeners of its events. No world moves by itself, so whoever runs the simulation steps it, such as a network model that plays steps again after a restore. A world that the scripts of the app step moves by both.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "deltaSeconds",
+              "type": "f32",
+              "documentation": "The seconds of the step, the same in every step of a simulation."
+            }
+          ]
+        },
+        {
           "name": "raycast",
           "documentation": "Returns the closest hit of a ray.",
           "thread": "frame",
@@ -9315,6 +9337,31 @@
               "documentation": "The handle that `addStepHook` returned."
             }
           ]
+        },
+        {
+          "name": "makeSnapshotPart",
+          "documentation": "Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the part, or 0 for one that stays until the app stops."
+            }
+          ],
+          "returns": {
+            "type": "object<core.SnapshotPart>",
+            "documentation": "The part."
+          }
         }
       ]
     }

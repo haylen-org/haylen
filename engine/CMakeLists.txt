@@ -513,6 +513,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/kernel/ServiceRegistry.cpp
   src/core/kernel/StageHooksService.cpp
   src/core/kernel/StageRunner.cpp
+  src/core/kernel/SnapshotStoresService.cpp
   src/core/kernel/SnapshotsService.cpp
   src/core/kernel/StartHoldsService.cpp
   src/core/kernel/TypesService.cpp

@@ -6,8 +6,10 @@
 #include <string_view>
 #include <vector>
 
+#include "core/StateParts.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -65,6 +67,7 @@ class TreesService final : public TreesProvider {
     void setProcessMode(std::uint64_t tree, core::ProcessMode mode) override;
     [[nodiscard]] core::ProcessMode getProcessMode(std::uint64_t tree) override;
     void listen(std::uint64_t tree, std::uint64_t node, NodeEvent event, HaylenCallback heard, HaylenOwner owner) override;
+    [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) override;
 
   private:
     // Returns the component type of the name. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for one that the engine lacks.
@@ -80,6 +83,7 @@ class TreesService final : public TreesProvider {
     core::Engine* engine = nullptr;
     NodeObjects* objects2D = nullptr;
     NodeObjects* objects3D = nullptr;
+    core::StateParts<NodeTree> parts{"tree"};
 
     // The value that the last call answered, which the caller reads before the next one.
     core::Variant answer;

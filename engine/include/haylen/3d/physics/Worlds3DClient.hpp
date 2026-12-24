@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `051ba47b5cda1986007473734c52b4d0b7280454e0e3e11ed801ccf8aad2acd2`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e0bd8293868308b6a5799e808af481e47b2e3fd1b6b252421a8ffa0e9622e6f8`.
 #pragma once
 
 #include <array>
@@ -15,6 +15,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -242,6 +243,12 @@ class Worlds3DClient final {
         failure.check(code, kName, "setGravity");
     }
 
+    void step(HaylenHandle world, float deltaSeconds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->step(self, world, deltaSeconds, failure.getError());
+        failure.check(code, kName, "step");
+    }
+
     [[nodiscard]] Worlds3DClient::Hit raycast(HaylenHandle world, const Simulation3DClient::Ray& ray, const Simulation3DClient::QueryFilter& filter) const {
         const HaylenPhysics3DSimulation3DRay rayValue = Simulation3DClient::Ray::toC(ray);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
@@ -360,6 +367,15 @@ class Worlds3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeStepHook(self, hook, failure.getError());
         failure.check(code, kName, "removeStepHook");
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeSnapshotPart(self, world, owner, &result, failure.getError());
+        failure.check(code, kName, "makeSnapshotPart");
+        failure.require(result, kName, "makeSnapshotPart");
+        return haylen::core::SnapshotPartClient(result);
     }
 
   private:

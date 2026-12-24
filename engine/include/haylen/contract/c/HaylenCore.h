@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `693a49e75e69c3873c8e139e2c04ac427f54939251721b66b4a3fe1ac6c89303`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5797b116f3cacfed4313252cd8806d6c9cc9f4a927756eac17c00442d813c024`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -464,6 +464,15 @@ typedef struct HaylenCoreSnapshotsPartHash {
 // The id of the type of `HaylenCoreSnapshotsPartHash`, the hash of `haylen.core.Snapshots.PartHash`.
 static const uint64_t HAYLEN_CORE_SNAPSHOTS_PART_HASH_TYPE = 0x1C00A8322CF88879ULL;
 
+// How a store is made.
+typedef struct HaylenCoreSnapshotStoresOptions {
+    HaylenStruct header;
+    uint32_t capacity;
+} HaylenCoreSnapshotStoresOptions;
+
+// The id of the type of `HaylenCoreSnapshotStoresOptions`, the hash of `haylen.core.SnapshotStores.Options`.
+static const uint64_t HAYLEN_CORE_SNAPSHOT_STORES_OPTIONS_TYPE = 0x733D37C04444794BULL;
+
 // What the player reports about the app that plays.
 enum HaylenCoreEmbeddingReportKind { HAYLEN_CORE_EMBEDDING_REPORT_KIND_STARTED = 0, HAYLEN_CORE_EMBEDDING_REPORT_KIND_START_FAILED = 1, HAYLEN_CORE_EMBEDDING_REPORT_KIND_STOPPED = 2, HAYLEN_CORE_EMBEDDING_REPORT_KIND_FRAME_FINISHED = 3, HAYLEN_CORE_EMBEDDING_REPORT_KIND_DEVICE_CHANGED = 4 };
 
@@ -865,6 +874,31 @@ typedef struct HaylenCoreSnapshotsTable {
     // Returns whether the code that runs now is a step of the simulation, which a plugin reads before it hands out what differs between machines.
     bool (*isSimulating)(void* self);
 } HaylenCoreSnapshotsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreSnapshotStoresTable`.
+static const char HAYLEN_CORE_SNAPSHOT_STORES_SERVICE[] = "haylen.core.SnapshotStores";
+
+// The snapshots of further simulations of an app, each apart from those of `Snapshots`, which hold the one simulation of an ordinary game. A plugin that runs a second one, such as a match whose players all play in one app or a bot that tries its moves ahead, makes a store for it. The marks of `Snapshots` tell the engine about the steps of every simulation.
+typedef struct HaylenCoreSnapshotStoresTable {
+    // Makes a store without parts. It fails with `invalid` for more steps than a store keeps at once, which are 1024.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenCoreSnapshotStoresOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets a store go with every part and every step that it holds.
+    HaylenResult (*release)(void* self, HaylenHandle store, HaylenError* error);
+    // Adds a part to a store under a name and an owner, whose end removes it, as the end of the store does.
+    HaylenResult (*add)(void* self, HaylenHandle store, HaylenString name, HaylenObject part, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a part from a store, so the store no longer saves it.
+    HaylenResult (*remove)(void* self, HaylenHandle store, HaylenHandle part, HaylenError* error);
+    // Saves every part of a store as the state of a step, in place of what the store kept for the same step, and answers the hash of the whole state.
+    HaylenResult (*save)(void* self, HaylenHandle store, uint64_t step, uint64_t* result, HaylenError* error);
+    // Takes every part of a store back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it.
+    HaylenResult (*restore)(void* self, HaylenHandle store, uint64_t step, HaylenError* error);
+    // Forgets the states of the steps before one in a store and in every part of it.
+    HaylenResult (*discard)(void* self, HaylenHandle store, uint64_t before, HaylenError* error);
+    // Returns the hash of the whole state that a store saved for a step.
+    HaylenResult (*getHash)(void* self, HaylenHandle store, uint64_t step, uint64_t* result, HaylenError* error);
+    // Writes the hash of every part that a store saved for a step, in the order of their names.
+    HaylenResult (*getHashes)(void* self, HaylenHandle store, uint64_t step, HaylenSink hashes, HaylenError* error);
+} HaylenCoreSnapshotStoresTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreEmbeddingTable`.
 static const char HAYLEN_CORE_EMBEDDING_SERVICE[] = "haylen.core.Embedding";

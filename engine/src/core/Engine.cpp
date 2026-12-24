@@ -39,6 +39,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
+#include "haylen/core/SnapshotStoresClient.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/SnapshotsClient.hpp"
 #include "haylen/core/StageHooksClient.hpp"
@@ -117,7 +118,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 22> kServices{kService, AppClient::kName, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::FilesClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
+    static constexpr std::array<std::string_view, 23> kServices{kService, AppClient::kName, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, SnapshotStoresClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::FilesClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -183,6 +184,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.profilerService = std::make_unique<ProfilerService>(current.profiler, lifetimes, *current.jobs);
     current.startHoldsService = std::make_unique<StartHoldsService>(current.startHolds, lifetimes);
     current.snapshotsService = std::make_unique<SnapshotsService>(current.snapshots, lifetimes);
+    current.snapshotStoresService = std::make_unique<SnapshotStoresService>(current.events, lifetimes);
     current.filesService = std::make_unique<io::FilesService>(current.package);
     current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
     current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
@@ -200,6 +202,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
     current.services.set(SnapshotsClient::kName, current.snapshotsService->getObject());
+    current.services.set(SnapshotStoresClient::kName, current.snapshotStoresService->getObject());
     current.services.set(io::FilesClient::kName, current.filesService->getObject());
     current.services.set(io::FileSystemsClient::kName, current.fileSystemsService->getObject());
     current.services.set(io::MountsClient::kName, current.mountsService->getObject());

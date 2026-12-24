@@ -495,6 +495,31 @@
             {"name": "heard", "type": "callback<Heard>", "documentation": "The listener."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the node."}
           ]
+        },
+        {
+          "name": "makeSnapshotPart",
+          "documentation": "Makes the part that saves a tree, its nodes with their names, tags, data and local state and the properties of their components that a file saves, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the part, or 0 for one that stays until the app stops."
+            }
+          ],
+          "returns": {
+            "type": "object<core.SnapshotPart>",
+            "documentation": "The part."
+          }
         }
       ]
     },

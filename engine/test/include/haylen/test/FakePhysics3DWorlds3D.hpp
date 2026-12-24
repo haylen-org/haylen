@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5cf864bf6fe87d6425bc312149d3cfa42489cf008e89bdd7b741a0b7992c0c5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `325b83e35db02de6e36cf93d896774dd8bde60018ad8c0a1e4f07a5eef29671b`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,7 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         std::function<HaylenHandle(std::uint64_t tree)> getOfTree;
         std::function<haylen::math::Vec3(HaylenHandle world)> getGravity;
         std::function<void(HaylenHandle world, haylen::math::Vec3 gravity)> setGravity;
+        std::function<void(HaylenHandle world, float deltaSeconds)> step;
         std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> raycast;
         std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> raycastAny;
         std::function<void(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> raycastAll;
@@ -33,6 +34,7 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         std::function<void(HaylenHandle world, HaylenCallback heard, HaylenOwner owner)> listen;
         std::function<HaylenHandle(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner)> addStepHook;
         std::function<void(HaylenHandle hook)> removeStepHook;
+        std::function<haylen::core::SnapshotPartClient(HaylenHandle world, HaylenOwner owner)> makeSnapshotPart;
     };
 
     Answers answers;
@@ -65,6 +67,13 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         calls.emplace_back("setGravity");
         if (answers.setGravity) {
             answers.setGravity(world, gravity);
+        }
+    }
+
+    void step(HaylenHandle world, float deltaSeconds) override {
+        calls.emplace_back("step");
+        if (answers.step) {
+            answers.step(world, deltaSeconds);
         }
     }
 
@@ -178,6 +187,14 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         if (answers.removeStepHook) {
             answers.removeStepHook(hook);
         }
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) override {
+        calls.emplace_back("makeSnapshotPart");
+        if (answers.makeSnapshotPart) {
+            return answers.makeSnapshotPart(world, owner);
+        }
+        return {};
     }
 };
 

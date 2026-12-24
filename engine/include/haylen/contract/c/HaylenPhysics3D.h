@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4ffe3a41be897f2bb03ece247c039c1ab4d575814b1010fe3ba6f700e15cdd89`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `02226b86a3ed7493c87ffeda1c260836ec561d1970775f3cfa537a511b9f6063`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenDebug.h"
 
 #ifdef __cplusplus
@@ -1838,6 +1839,8 @@ typedef struct HaylenPhysics3DWorlds3DTable {
     HaylenResult (*getGravity)(void* self, HaylenHandle world, HaylenVec3* result, HaylenError* error);
     // Changes the gravity of a world, which wakes its bodies.
     HaylenResult (*setGravity)(void* self, HaylenHandle world, HaylenVec3 gravity, HaylenError* error);
+    // Moves a world by one step, with its step hooks and the listeners of its events. No world moves by itself, so whoever runs the simulation steps it, such as a network model that plays steps again after a restore. A world that the scripts of the app step moves by both.
+    HaylenResult (*step)(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error);
     // Returns the closest hit of a ray.
     HaylenResult (*raycast)(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error);
     // Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight.
@@ -1868,6 +1871,8 @@ typedef struct HaylenPhysics3DWorlds3DTable {
     HaylenResult (*addStepHook)(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a hook.
     HaylenResult (*removeStepHook)(void* self, HaylenHandle hook, HaylenError* error);
+    // Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
+    HaylenResult (*makeSnapshotPart)(void* self, HaylenHandle world, HaylenOwner owner, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DWorlds3DTable;
 
 #ifdef __cplusplus

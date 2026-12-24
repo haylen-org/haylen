@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `f445a682ea62208f411c50966badb9ef4739068ea501fc2eb1c2d2010e849281`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `441adb765e5fcb02219fe67c1b3c1f2311826c219430c29b41b8ddbcf661095e`.
 #pragma once
 
 #include <functional>
@@ -42,6 +42,7 @@ class FakeNodesTrees final : public haylen::nodes::TreesProvider {
         std::function<void(std::uint64_t tree, haylen::core::ProcessMode mode)> setProcessMode;
         std::function<haylen::core::ProcessMode(std::uint64_t tree)> getProcessMode;
         std::function<void(std::uint64_t tree, std::uint64_t node, haylen::nodes::NodeEvent event, HaylenCallback heard, HaylenOwner owner)> listen;
+        std::function<haylen::core::SnapshotPartClient(std::uint64_t tree, HaylenOwner owner)> makeSnapshotPart;
     };
 
     Answers answers;
@@ -249,6 +250,14 @@ class FakeNodesTrees final : public haylen::nodes::TreesProvider {
             return;
         }
         haylen::core::ContractCallback(heard).release();
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) override {
+        calls.emplace_back("makeSnapshotPart");
+        if (answers.makeSnapshotPart) {
+            return answers.makeSnapshotPart(tree, owner);
+        }
+        return {};
     }
 
   private:

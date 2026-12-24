@@ -2225,6 +2225,246 @@
       ]
     },
     {
+      "name": "SnapshotStores",
+      "kind": "singleton",
+      "documentation": "The snapshots of further simulations of an app, each apart from those of `Snapshots`, which hold the one simulation of an ordinary game. A plugin that runs a second one, such as a match whose players all play in one app or a bot that tries its moves ahead, makes a store for it. The marks of `Snapshots` tell the engine about the steps of every simulation.",
+      "lua": {
+        "reason": "Scripts make snapshots of their own with `snapshots.newSnapshots` of `haylen.snapshots`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a store is made.",
+          "fields": [
+            {
+              "name": "capacity",
+              "type": "u32",
+              "documentation": "The steps that the store makes room for when it is made, so saving that many allocates no room for them, or 0 for a store that grows as it saves."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a store without parts. It fails with `invalid` for more steps than a store keeps at once, which are 1024.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the store, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the store is made."
+            }
+          ],
+          "returns": {
+            "type": "handle<SnapshotStore>",
+            "documentation": "The store."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a store go with every part and every step that it holds.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            }
+          ]
+        },
+        {
+          "name": "add",
+          "documentation": "Adds a part to a store under a name and an owner, whose end removes it, as the end of the store does.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the part, which no other part holds and which the report of a desync names, such as `physics` or `my-plugin.inventory`."
+            },
+            {
+              "name": "part",
+              "type": "object<SnapshotPart>",
+              "documentation": "The part, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the part, or 0 for a part that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<SnapshotPart>",
+            "documentation": "The handle of the part, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a part from a store, so the store no longer saves it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "part",
+              "type": "handle<SnapshotPart>",
+              "documentation": "The handle of the part."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Saves every part of a store as the state of a step, in place of what the store kept for the same step, and answers the hash of the whole state.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The hash of the state of the step."
+          }
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes every part of a store back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "notFound",
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of a step that `save` kept and `discard` did not forget."
+            }
+          ]
+        },
+        {
+          "name": "discard",
+          "documentation": "Forgets the states of the steps before one in a store and in every part of it.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "before",
+              "type": "u64",
+              "documentation": "The number of the first step that the snapshots keep."
+            }
+          ]
+        },
+        {
+          "name": "getHash",
+          "documentation": "Returns the hash of the whole state that a store saved for a step.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The hash of the state of the step."
+          }
+        },
+        {
+          "name": "getHashes",
+          "documentation": "Writes the hash of every part that a store saved for a step, in the order of their names.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<SnapshotStore>",
+              "documentation": "The store."
+            },
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            },
+            {
+              "name": "hashes",
+              "type": "sink<Snapshots.PartHash>",
+              "documentation": "The sink that receives the hash of each part."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Embedding",
       "kind": "singleton",
       "documentation": "The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.",

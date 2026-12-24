@@ -24,6 +24,7 @@
 #include "core/kernel/PluginsService.hpp"
 #include "core/kernel/ProfilerService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
+#include "core/kernel/SnapshotStoresService.hpp"
 #include "core/kernel/SnapshotsService.hpp"
 #include "core/kernel/StageHooksService.hpp"
 #include "core/kernel/StartHoldsService.hpp"
@@ -96,6 +97,7 @@ struct EngineState {
     std::unique_ptr<ProfilerService> profilerService;
     std::unique_ptr<StartHoldsService> startHoldsService;
     std::unique_ptr<SnapshotsService> snapshotsService;
+    std::unique_ptr<SnapshotStoresService> snapshotStoresService;
     platform::DisplaysService displaysService{providedDisplays};
     // The package of the app with the packages that plugins mount over it and the file systems they mount by scheme, which the engine plays.
     io::MountedPackage package;

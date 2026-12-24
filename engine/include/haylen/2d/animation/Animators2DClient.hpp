@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `5beb2cf8641a21f07465a5ce7c373012852b9ff40b97034a4a793a46963fc49f`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `68681f9c1c37dc243a4799ba73fa133dbfb2554966e74ce899871ceb338984e2`.
 #pragma once
 
 #include <array>
@@ -14,6 +14,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -154,6 +155,15 @@ class Animators2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
         failure.check(code, kName, "listen");
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeSnapshotPart(self, tree, node, owner, &result, failure.getError());
+        failure.check(code, kName, "makeSnapshotPart");
+        failure.require(result, kName, "makeSnapshotPart");
+        return haylen::core::SnapshotPartClient(result);
     }
 
   private:

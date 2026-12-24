@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `9c2eccb3c02749a1be90bf0c9fc87ad536eee612f5db216b1794ffb3c5e5c409`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28af83ee26fb3081a81edfc401c1ab6f21c0aeef52dabf11e76484cc3a40686a`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         std::function<HaylenHandle(std::uint64_t tree)> getOfTree;
         std::function<haylen::math::Vec2(HaylenHandle world)> getGravity;
         std::function<void(HaylenHandle world, haylen::math::Vec2 gravity)> setGravity;
+        std::function<void(HaylenHandle world, float deltaSeconds)> step;
         std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> raycast;
         std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> raycastAny;
         std::function<void(HaylenHandle world, const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> raycastAll;
@@ -35,6 +36,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         std::function<void(HaylenHandle hook)> removeStepHook;
         std::function<HaylenHandle(HaylenHandle world, haylen::physics2d::WorldHelper2DClient helper, HaylenOwner owner)> addHelper;
         std::function<void(HaylenHandle helper)> removeHelper;
+        std::function<haylen::core::SnapshotPartClient(HaylenHandle world, HaylenOwner owner)> makeSnapshotPart;
     };
 
     Answers answers;
@@ -67,6 +69,13 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         calls.emplace_back("setGravity");
         if (answers.setGravity) {
             answers.setGravity(world, gravity);
+        }
+    }
+
+    void step(HaylenHandle world, float deltaSeconds) override {
+        calls.emplace_back("step");
+        if (answers.step) {
+            answers.step(world, deltaSeconds);
         }
     }
 
@@ -195,6 +204,14 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         if (answers.removeHelper) {
             answers.removeHelper(helper);
         }
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) override {
+        calls.emplace_back("makeSnapshotPart");
+        if (answers.makeSnapshotPart) {
+            return answers.makeSnapshotPart(world, owner);
+        }
+        return {};
     }
 };
 

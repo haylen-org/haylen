@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7b022f390f6102ca6e4e6253b8c329c8420ffc04d8b8344b05773a300435b52e`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fc59d6d8d03ac8e8701e51a1ccd5e93be4e9aea2a869b71a318d5a0adaae774c`.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -49,6 +50,7 @@ class Worlds2DProvider {
     [[nodiscard]] virtual HaylenHandle getOfTree(std::uint64_t tree) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 getGravity(HaylenHandle world) = 0;
     virtual void setGravity(HaylenHandle world, haylen::math::Vec2 gravity) = 0;
+    virtual void step(HaylenHandle world, float deltaSeconds) = 0;
     [[nodiscard]] virtual Worlds2DClient::Hit raycast(HaylenHandle world, const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter) = 0;
     [[nodiscard]] virtual Worlds2DClient::Hit raycastAny(HaylenHandle world, const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter) = 0;
     virtual void raycastAll(HaylenHandle world, const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
@@ -66,6 +68,7 @@ class Worlds2DProvider {
     virtual void removeStepHook(HaylenHandle hook) = 0;
     [[nodiscard]] virtual HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) = 0;
     virtual void removeHelper(HaylenHandle helper) = 0;
+    [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) = 0;
 
   protected:
     Worlds2DProvider() = default;
@@ -85,6 +88,10 @@ class Worlds2DProvider {
 
     static HaylenResult setGravityEntry(void* self, HaylenHandle world, HaylenVec2 gravity, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "setGravity", {}}, [&] { static_cast<Worlds2DProvider*>(self)->setGravity(world, haylen::core::ContractValues::fromC(gravity)); });
+    }
+
+    static HaylenResult stepEntry(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "step", {}}, [&] { static_cast<Worlds2DProvider*>(self)->step(world, deltaSeconds); });
     }
 
     static HaylenResult raycastEntry(void* self, HaylenHandle world, const HaylenPhysics2DSimulation2DRay* ray, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error) noexcept {
@@ -222,8 +229,12 @@ class Worlds2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "removeHelper", {}}, [&] { static_cast<Worlds2DProvider*>(self)->removeHelper(helper); });
     }
 
+    static HaylenResult makeSnapshotPartEntry(void* self, HaylenHandle world, HaylenOwner owner, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "makeSnapshotPart", {}}, [&] { *result = static_cast<Worlds2DProvider*>(self)->makeSnapshotPart(world, owner).getObject(); });
+    }
+
     [[nodiscard]] static const HaylenPhysics2DWorlds2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DWorlds2DTable table{.listWorlds = &Worlds2DProvider::listWorldsEntry, .getOfTree = &Worlds2DProvider::getOfTreeEntry, .getGravity = &Worlds2DProvider::getGravityEntry, .setGravity = &Worlds2DProvider::setGravityEntry, .raycast = &Worlds2DProvider::raycastEntry, .raycastAny = &Worlds2DProvider::raycastAnyEntry, .raycastAll = &Worlds2DProvider::raycastAllEntry, .raycastBatch = &Worlds2DProvider::raycastBatchEntry, .castShape = &Worlds2DProvider::castShapeEntry, .castShapeAny = &Worlds2DProvider::castShapeAnyEntry, .castShapeAll = &Worlds2DProvider::castShapeAllEntry, .overlapShape = &Worlds2DProvider::overlapShapeEntry, .queryPoint = &Worlds2DProvider::queryPointEntry, .queryCircle = &Worlds2DProvider::queryCircleEntry, .queryRect = &Worlds2DProvider::queryRectEntry, .pick = &Worlds2DProvider::pickEntry, .listen = &Worlds2DProvider::listenEntry, .addStepHook = &Worlds2DProvider::addStepHookEntry, .removeStepHook = &Worlds2DProvider::removeStepHookEntry, .addHelper = &Worlds2DProvider::addHelperEntry, .removeHelper = &Worlds2DProvider::removeHelperEntry};
+        static constexpr HaylenPhysics2DWorlds2DTable table{.listWorlds = &Worlds2DProvider::listWorldsEntry, .getOfTree = &Worlds2DProvider::getOfTreeEntry, .getGravity = &Worlds2DProvider::getGravityEntry, .setGravity = &Worlds2DProvider::setGravityEntry, .step = &Worlds2DProvider::stepEntry, .raycast = &Worlds2DProvider::raycastEntry, .raycastAny = &Worlds2DProvider::raycastAnyEntry, .raycastAll = &Worlds2DProvider::raycastAllEntry, .raycastBatch = &Worlds2DProvider::raycastBatchEntry, .castShape = &Worlds2DProvider::castShapeEntry, .castShapeAny = &Worlds2DProvider::castShapeAnyEntry, .castShapeAll = &Worlds2DProvider::castShapeAllEntry, .overlapShape = &Worlds2DProvider::overlapShapeEntry, .queryPoint = &Worlds2DProvider::queryPointEntry, .queryCircle = &Worlds2DProvider::queryCircleEntry, .queryRect = &Worlds2DProvider::queryRectEntry, .pick = &Worlds2DProvider::pickEntry, .listen = &Worlds2DProvider::listenEntry, .addStepHook = &Worlds2DProvider::addStepHookEntry, .removeStepHook = &Worlds2DProvider::removeStepHookEntry, .addHelper = &Worlds2DProvider::addHelperEntry, .removeHelper = &Worlds2DProvider::removeHelperEntry, .makeSnapshotPart = &Worlds2DProvider::makeSnapshotPartEntry};
         return table;
     }
 };

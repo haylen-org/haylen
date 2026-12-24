@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `a313cc5816e73b2d3720b67b98b58bf84588eb9067a48e788ac5ec546db9e03a`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `026dd4d5762ca3ef96370952a43a51f88f67aa2620e7bbe37846b207520fc44b`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/NodeEvent.hpp"
 
@@ -329,6 +330,15 @@ class TreesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
         failure.check(code, kName, "listen");
+    }
+
+    [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeSnapshotPart(self, tree, owner, &result, failure.getError());
+        failure.check(code, kName, "makeSnapshotPart");
+        failure.require(result, kName, "makeSnapshotPart");
+        return haylen::core::SnapshotPartClient(result);
     }
 
   private:

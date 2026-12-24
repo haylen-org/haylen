@@ -15,6 +15,7 @@
 #include "core/ContractEnums.hpp"
 #include "core/ContractViews.hpp"
 #include "core/OwnedEntries.hpp"
+#include "core/StateParts.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SlotMap.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "physics/StepLog.hpp"
 #include "physics/WorldCalls.hpp"
 
@@ -54,6 +56,7 @@ template <typename Types> class WorldsService : public Types::Provider {
     // Removes every hook and forgets the worlds once the plugin stops.
     void stop() noexcept {
         hooks.clear();
+        parts.clear();
         worlds.clear();
         engine = nullptr;
     }
@@ -119,6 +122,11 @@ template <typename Types> class WorldsService : public Types::Provider {
     void setGravity(HaylenHandle world, Vector gravity) override {
         const std::shared_ptr<World> found = require(world);
         WorldCalls::run([&] { found->setGravity(gravity); });
+    }
+
+    void step(HaylenHandle world, float deltaSeconds) override {
+        const std::shared_ptr<World> found = require(world);
+        WorldCalls::run([&] { found->step(deltaSeconds); });
     }
 
     [[nodiscard]] Hit raycast(HaylenHandle world, const Ray& ray, const QueryFilter& filter) override {
@@ -234,6 +242,10 @@ template <typename Types> class WorldsService : public Types::Provider {
         hooks.remove(hook, std::format("The step hook {}", hook));
     }
 
+    [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) override {
+        return parts.watch(require(world), engine->getKernel().getLifetimes().toLifetime(owner));
+    }
+
   protected:
     WorldsService() = default;
     WorldsService(const WorldsService&) = delete;
@@ -310,6 +322,7 @@ template <typename Types> class WorldsService : public Types::Provider {
     core::Engine* engine = nullptr;
     core::SlotMap<std::weak_ptr<World>> worlds;
     core::OwnedEntries<core::Connection> hooks{&leaveSteps};
+    core::StateParts<World> parts{"physics world"};
 
     // The lists of a query, which the next one reuses, so a query of many bodies allocates nothing once they grew.
     std::vector<typename Types::EngineHit> foundHits;

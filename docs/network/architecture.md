@@ -666,6 +666,44 @@ void MatchPlugin::step() {
 }
 ```
 
+#### The snapshots of a closed model
+
+A network model that ships as a plugin of any language, such as a closed one, saves the objects of the engine through the plugin contract. The services that hold such an object make its part with `makeSnapshotPart`: `haylen.physics2d.Worlds2D` and `haylen.physics3d.Worlds3D` the part of a physics world, `haylen.nodes.Trees` the part of a tree of nodes, and `haylen.animation2d.Animators2D` and `haylen.animation3d.Animators3D` the part of an animator. A part stays until its owner ends, so the plugin adds it to the snapshots under the same owner. What a plugin counts and draws at random by itself joins as a `SnapshotPart` of its own.
+
+No physics world moves by itself. The model steps it with `step` of `Worlds2D` or `Worlds3D`, the first time and again after a restore, always by the same seconds.
+
+The parts join `haylen.core.Snapshots`, which hold the one simulation of an ordinary game, or a store of `haylen.core.SnapshotStores`, which a plugin makes for one more simulation, such as a bot that tries its moves ahead. This function of C saves a 3D physics world in a store before a step and takes it back:
+
+```c
+static HaylenResult tryStep(const BotState* state, HaylenHandle world, HaylenOwner owner, HaylenError* error) {
+    const HaylenPhysics3DWorlds3DTable* worlds = (const HaylenPhysics3DWorlds3DTable*)state->worlds.table;
+    const HaylenCoreSnapshotStoresTable* stores = (const HaylenCoreSnapshotStoresTable*)state->stores.table;
+    const HaylenString name = {"physics", 7};
+    HaylenCoreSnapshotStoresOptions options = {0};
+    HaylenObject part;
+    HaylenHandle store = 0;
+    HaylenHandle added = 0;
+    uint64_t hash = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    options.header.type = HAYLEN_CORE_SNAPSHOT_STORES_OPTIONS_TYPE;
+    result = stores->create(state->stores.self, owner, &options, &store, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = worlds->makeSnapshotPart(state->worlds.self, world, owner, &part, error);
+    }
+    if (result == HAYLEN_RESULT_OK) {
+        result = stores->add(state->stores.self, store, name, part, owner, &added, error);
+    }
+    if (result == HAYLEN_RESULT_OK) {
+        result = stores->save(state->stores.self, store, 0, &hash, error);
+    }
+    if (result == HAYLEN_RESULT_OK) {
+        result = worlds->step(state->worlds.self, world, 1.0F / 60.0F, error);
+    }
+
+    return result == HAYLEN_RESULT_OK ? stores->restore(state->stores.self, store, 0, error) : result;
+}
+```
+
 The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, the tests `TimerSchedulerTest` and `TweenSchedulerTest` bring back the timers and the tweens of a step, and the Lua tests check that the steps that play again hold their sounds and that a generator of random numbers draws the same numbers after a restore.
 
 ## Replicated state

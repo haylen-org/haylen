@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ac06021616a03b48478dd3e2edf9900160093e54e3dbbc6b674aa2ca2064e07d`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3afb2e7e905e47d166b0ef6d7b21a09040c229a651c1304388c9d6216bebc1aa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -296,6 +296,8 @@ typedef struct HaylenNodesTreesTable {
     HaylenResult (*getProcessMode)(void* self, uint64_t tree, uint32_t* result, HaylenError* error);
     // Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Makes the part that saves a tree, its nodes with their names, tags, data and local state and the properties of their components that a file saves, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
+    HaylenResult (*makeSnapshotPart)(void* self, uint64_t tree, HaylenOwner owner, HaylenObject* result, HaylenError* error);
 } HaylenNodesTreesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesWorldsTable`.

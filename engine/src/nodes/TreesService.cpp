@@ -212,6 +212,10 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
     // clang-format on
 }
 
+core::SnapshotPartClient TreesService::makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) {
+    return parts.watch(NodeKeys::requireTree(plugin, tree), engine->getKernel().getLifetimes().toLifetime(owner));
+}
+
 std::shared_ptr<const ComponentType> TreesService::requireType(std::string_view name) const {
     std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find(name);
     if (!type) {

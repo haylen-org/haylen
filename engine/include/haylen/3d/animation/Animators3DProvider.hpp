@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `0f875c95b86ac50675aed35df8402421110cb76ee106e6c8073813cc6342908d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `d2a03afcedbfe0ac84ee0fd69b22e96f4bec46e54d957ad4de7ce8cdc2548320`.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -64,6 +65,7 @@ class Animators3DProvider {
     virtual void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) = 0;
     virtual void readPose(std::uint64_t tree, std::uint64_t node, Animators3DClient::PoseSpace space, varn_dataview* values) = 0;
     virtual void listen(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) = 0;
 
   protected:
     Animators3DProvider() = default;
@@ -165,8 +167,12 @@ class Animators3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators3DClient::kName, "listen", {}}, [&] { static_cast<Animators3DProvider*>(self)->listen(tree, node, static_cast<haylen::animation::AnimatorEvent>(event), heard, owner); });
     }
 
+    static HaylenResult makeSnapshotPartEntry(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators3DClient::kName, "makeSnapshotPart", {}}, [&] { *result = static_cast<Animators3DProvider*>(self)->makeSnapshotPart(tree, node, owner).getObject(); });
+    }
+
     [[nodiscard]] static const HaylenAnimation3DAnimators3DTable& getTable() noexcept {
-        static constexpr HaylenAnimation3DAnimators3DTable table{.setSkeleton = &Animators3DProvider::setSkeletonEntry, .addClip = &Animators3DProvider::addClipEntry, .removeClip = &Animators3DProvider::removeClipEntry, .crossfade = &Animators3DProvider::crossfadeEntry, .addLayer = &Animators3DProvider::addLayerEntry, .removeLayer = &Animators3DProvider::removeLayerEntry, .fadeLayer = &Animators3DProvider::fadeLayerEntry, .getLayerWeight = &Animators3DProvider::getLayerWeightEntry, .setBlend = &Animators3DProvider::setBlendEntry, .setBlendParameter = &Animators3DProvider::setBlendParameterEntry, .addModifier = &Animators3DProvider::addModifierEntry, .removeModifier = &Animators3DProvider::removeModifierEntry, .fadeModifier = &Animators3DProvider::fadeModifierEntry, .getModifierWeight = &Animators3DProvider::getModifierWeightEntry, .setRootMotion = &Animators3DProvider::setRootMotionEntry, .getRootDelta = &Animators3DProvider::getRootDeltaEntry, .getBones = &Animators3DProvider::getBonesEntry, .readPose = &Animators3DProvider::readPoseEntry, .listen = &Animators3DProvider::listenEntry};
+        static constexpr HaylenAnimation3DAnimators3DTable table{.setSkeleton = &Animators3DProvider::setSkeletonEntry, .addClip = &Animators3DProvider::addClipEntry, .removeClip = &Animators3DProvider::removeClipEntry, .crossfade = &Animators3DProvider::crossfadeEntry, .addLayer = &Animators3DProvider::addLayerEntry, .removeLayer = &Animators3DProvider::removeLayerEntry, .fadeLayer = &Animators3DProvider::fadeLayerEntry, .getLayerWeight = &Animators3DProvider::getLayerWeightEntry, .setBlend = &Animators3DProvider::setBlendEntry, .setBlendParameter = &Animators3DProvider::setBlendParameterEntry, .addModifier = &Animators3DProvider::addModifierEntry, .removeModifier = &Animators3DProvider::removeModifierEntry, .fadeModifier = &Animators3DProvider::fadeModifierEntry, .getModifierWeight = &Animators3DProvider::getModifierWeightEntry, .setRootMotion = &Animators3DProvider::setRootMotionEntry, .getRootDelta = &Animators3DProvider::getRootDeltaEntry, .getBones = &Animators3DProvider::getBonesEntry, .readPose = &Animators3DProvider::readPoseEntry, .listen = &Animators3DProvider::listenEntry, .makeSnapshotPart = &Animators3DProvider::makeSnapshotPartEntry};
         return table;
     }
 };

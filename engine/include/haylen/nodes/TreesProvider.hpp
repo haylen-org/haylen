@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `6cef60e5cff0f82c08970843d426f60ead3b6475bf7ff7a5823c53bdcd1c206c`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `4587486bc4112843494059e276ee2233846332ca6f0b4217ab2ccb4c9fda0fc9`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/NodeEvent.hpp"
 #include "haylen/nodes/TreesClient.hpp"
@@ -72,6 +73,7 @@ class TreesProvider {
     virtual void setProcessMode(std::uint64_t tree, haylen::core::ProcessMode mode) = 0;
     [[nodiscard]] virtual haylen::core::ProcessMode getProcessMode(std::uint64_t tree) = 0;
     virtual void listen(std::uint64_t tree, std::uint64_t node, NodeEvent event, HaylenCallback heard, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) = 0;
 
   protected:
     TreesProvider() = default;
@@ -194,8 +196,12 @@ class TreesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "listen", {}}, [&] { static_cast<TreesProvider*>(self)->listen(tree, node, static_cast<NodeEvent>(event), heard, owner); });
     }
 
+    static HaylenResult makeSnapshotPartEntry(void* self, uint64_t tree, HaylenOwner owner, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "makeSnapshotPart", {}}, [&] { *result = static_cast<TreesProvider*>(self)->makeSnapshotPart(tree, owner).getObject(); });
+    }
+
     [[nodiscard]] static const HaylenNodesTreesTable& getTable() noexcept {
-        static constexpr HaylenNodesTreesTable table{.add = &TreesProvider::addEntry, .load = &TreesProvider::loadEntry, .save = &TreesProvider::saveEntry, .clone = &TreesProvider::cloneEntry, .setParent = &TreesProvider::setParentEntry, .destroy = &TreesProvider::destroyEntry, .clear = &TreesProvider::clearEntry, .find = &TreesProvider::findEntry, .getParent = &TreesProvider::getParentEntry, .getChildren = &TreesProvider::getChildrenEntry, .getSize = &TreesProvider::getSizeEntry, .addTag = &TreesProvider::addTagEntry, .removeTag = &TreesProvider::removeTagEntry, .getTags = &TreesProvider::getTagsEntry, .findTagged = &TreesProvider::findTaggedEntry, .getNode = &TreesProvider::getNodeEntry, .writeTransforms = &TreesProvider::writeTransformsEntry, .readTransforms = &TreesProvider::readTransformsEntry, .update = &TreesProvider::updateEntry, .resetInterpolation = &TreesProvider::resetInterpolationEntry, .addComponent = &TreesProvider::addComponentEntry, .removeComponent = &TreesProvider::removeComponentEntry, .getComponents = &TreesProvider::getComponentsEntry, .getComponentProperty = &TreesProvider::getComponentPropertyEntry, .setComponentProperty = &TreesProvider::setComponentPropertyEntry, .setProcessMode = &TreesProvider::setProcessModeEntry, .getProcessMode = &TreesProvider::getProcessModeEntry, .listen = &TreesProvider::listenEntry};
+        static constexpr HaylenNodesTreesTable table{.add = &TreesProvider::addEntry, .load = &TreesProvider::loadEntry, .save = &TreesProvider::saveEntry, .clone = &TreesProvider::cloneEntry, .setParent = &TreesProvider::setParentEntry, .destroy = &TreesProvider::destroyEntry, .clear = &TreesProvider::clearEntry, .find = &TreesProvider::findEntry, .getParent = &TreesProvider::getParentEntry, .getChildren = &TreesProvider::getChildrenEntry, .getSize = &TreesProvider::getSizeEntry, .addTag = &TreesProvider::addTagEntry, .removeTag = &TreesProvider::removeTagEntry, .getTags = &TreesProvider::getTagsEntry, .findTagged = &TreesProvider::findTaggedEntry, .getNode = &TreesProvider::getNodeEntry, .writeTransforms = &TreesProvider::writeTransformsEntry, .readTransforms = &TreesProvider::readTransformsEntry, .update = &TreesProvider::updateEntry, .resetInterpolation = &TreesProvider::resetInterpolationEntry, .addComponent = &TreesProvider::addComponentEntry, .removeComponent = &TreesProvider::removeComponentEntry, .getComponents = &TreesProvider::getComponentsEntry, .getComponentProperty = &TreesProvider::getComponentPropertyEntry, .setComponentProperty = &TreesProvider::setComponentPropertyEntry, .setProcessMode = &TreesProvider::setProcessModeEntry, .getProcessMode = &TreesProvider::getProcessModeEntry, .listen = &TreesProvider::listenEntry, .makeSnapshotPart = &TreesProvider::makeSnapshotPartEntry};
         return table;
     }
 };
