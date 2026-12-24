@@ -7616,6 +7616,7 @@ A global illumination of the voxels with options of its own, the indirect light 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `voxelSize` | number | `0.25` | The size of the smallest voxels in meters, from 0.05 to 4. |
+| `centerDistance` | number | `0` | The distance in meters in front of the camera where the volume has its middle, 0 or more. |
 | `distance` | number | `50` | The farthest a cone travels in meters, above 0. |
 | `roughnessFade` | number | `0.2` | The roughness from 0 to 1 below which the reflections of the voxels fade, where 0 keeps them on every surface. |
 | `history` | number | `0.95` | The share of the history of the cones that each frame keeps, from 0 to 0.98. |
@@ -7623,6 +7624,7 @@ A global illumination of the voxels with options of its own, the indirect light 
 A value that a check refuses raises its sentence:
 
 - `The size of the voxels of the global illumination must be a number of meters from 0.05 to 4.`
+- `The distance from the camera to the middle of the voxels must be a number of meters from 0.`
 - `The distance of the global illumination of the voxels must be a number of meters above 0.`
 - `The roughness below which the reflections of the voxels fade must be a number from 0 to 1.`
 - `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`

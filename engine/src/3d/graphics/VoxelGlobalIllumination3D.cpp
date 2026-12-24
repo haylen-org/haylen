@@ -29,6 +29,10 @@ void VoxelGlobalIllumination3D::Options::check() const {
         throw std::invalid_argument(std::format("The size of the voxels of the global illumination must be a number of meters from {} to {}.", kMinVoxelSize, kMaxVoxelSize));
     }
 
+    if (!(std::isfinite(centerDistance) && centerDistance >= 0.0F)) {
+        throw std::invalid_argument("The distance from the camera to the middle of the voxels must be a number of meters from 0.");
+    }
+
     if (!(std::isfinite(distance) && distance > 0.0F)) {
         throw std::invalid_argument("The distance of the global illumination of the voxels must be a number of meters above 0.");
     }
@@ -55,7 +59,13 @@ const VoxelGlobalIllumination3D::Options& VoxelGlobalIllumination3D::getOptions(
 
 void VoxelGlobalIllumination3D::setOptions(const Options& value) {
     value.check();
+    const bool changesHistory = value.history != state->options.history;
     state->options = value;
+    if (!changesHistory) {
+        return;
+    }
+
+    // The denoisers start over with new options, while the volume may move with its camera in every frame.
     for (std::optional<ScreenTrace3D>* trace : {&state->reflections, &state->indirect}) {
         if (*trace) {
             (*trace)->setDenoising({.history = value.history});
@@ -78,7 +88,7 @@ ViewEffect3D::Support VoxelGlobalIllumination3D::getSupport(Tier3D tier, const g
 
 ViewEffect3D::Needs VoxelGlobalIllumination3D::getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const {
     const bool gathers = getSupport(tier, capabilities).state == Support::State::Supported;
-    return {.motion = gathers, .voxelSize = gathers ? state->options.voxelSize : 0.0F};
+    return {.motion = gathers, .voxelSize = gathers ? state->options.voxelSize : 0.0F, .voxelCenterDistance = state->options.centerDistance};
 }
 
 ViewEffect3D::Outputs VoxelGlobalIllumination3D::getOutputs(Tier3D tier, const gpu::Device::Capabilities& capabilities) const {

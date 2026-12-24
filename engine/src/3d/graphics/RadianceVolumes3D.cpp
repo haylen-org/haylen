@@ -33,7 +33,7 @@ void RadianceVolumes3D::beginFrame(std::uint64_t value) {
     std::erase_if(entries, [this](const Entry& entry) { return entry.usedFrame + kKeptFrames < frame; });
 }
 
-std::size_t RadianceVolumes3D::claim(const RenderWorld3D& world, const math::DVec3& eye, float voxelSize, int resolution) {
+std::size_t RadianceVolumes3D::claim(const RenderWorld3D& world, const math::DVec3& center, float voxelSize, int resolution) {
     // Both eyes of a person and cameras side by side read one volume, whose first level still reaches far around each of them.
     const double near = static_cast<double>(voxelSize) * resolution * 0.25;
     std::optional<std::size_t> closest;
@@ -44,7 +44,7 @@ std::size_t RadianceVolumes3D::claim(const RenderWorld3D& world, const math::DVe
             continue;
         }
 
-        const double distance = math::DVec3::distance(entry.eye, eye);
+        const double distance = math::DVec3::distance(entry.center, center);
         if (entry.usedFrame == frame && distance <= near) {
             return place;
         }
@@ -61,9 +61,9 @@ std::size_t RadianceVolumes3D::claim(const RenderWorld3D& world, const math::DVe
     }
 
     Entry& entry = entries[*closest];
-    entry.eye = eye;
+    entry.center = center;
     entry.usedFrame = frame;
-    entry.volume->getBlocks().follow(eye);
+    entry.volume->getBlocks().follow(center);
     return *closest;
 }
 
