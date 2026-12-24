@@ -31,7 +31,7 @@ class Viewport final {
         return pixelRect;
     }
 
-    // Region of design space that is visible on screen. It can exceed the design size with `Expand`.
+    // Region of design space that is visible on screen. It can exceed the design size with `Expand`, `FitWidth` and `None`.
     [[nodiscard]] const math::Rect2D& getVisibleRect() const noexcept {
         return visibleRect;
     }

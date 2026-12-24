@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0d59b133864dc0c5edfeb47871a3f87f90612cecae5ab8f2fe5c70c0aa7360fa`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `cbdb70d9ebe71c70fd68fde2a3f7779eb3c4689dc0e1d2d994a671d6bc0f51e2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -96,7 +96,7 @@ typedef struct HaylenConversationConversationsTable {
     HaylenResult (*setVariable)(void* self, HaylenHandle walk, HaylenString name, HaylenVariant value, HaylenError* error);
     // Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them.
     HaylenResult (*takeCommands)(void* self, HaylenHandle walk, HaylenSink commands, HaylenError* error);
-    // Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service.
+    // Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are no part of it, so take them first. The text stays valid until the next call of the service.
     HaylenResult (*save)(void* self, HaylenHandle walk, HaylenString* result, HaylenError* error);
 } HaylenConversationConversationsTable;
 

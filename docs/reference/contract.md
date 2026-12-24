@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 439 of the contract.
+The engine follows version 440 of the contract.
 
 ## The context ai
 
@@ -2740,7 +2740,7 @@ In Lua: the module `haylen.conversation` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(document: string, node: string, owner: owner, options: struct<Options>)` | `handle<Walk>` | `frame` | `invalid`, `stale`, `unsupported` | Reads a conversation from the text of its document and starts a walk at a node, which runs to the first line, the first choices or the end. |
+| `create(document: string, node: string, owner: owner, options: struct<Options>)` | `handle<Walk>` | `frame` | `invalid`, `stale`, `unsupported`, `failed` | Reads a conversation from the text of its document and starts a walk at a node, which runs to the first line, the first choices or the end. |
 | `restore(document: string, saved: string, owner: owner)` | `handle<Walk>` | `frame` | `invalid`, `stale` | Reads a conversation from the text of its document and brings back a walk that `save` kept, where it stood. |
 | `release(walk: handle<Walk>)` | Nothing | `frame` | `stale` | Ends a walk. |
 | `getLine(walk: handle<Walk>)` | `struct<Line>` | `frame` | `stale` | Returns the line that a walk shows. The line stays valid until the next call of the service. |
@@ -2748,13 +2748,13 @@ In Lua: the module `haylen.conversation` reaches it.
 | `isFinished(walk: handle<Walk>)` | `bool` | `frame` | `stale` | Tells whether a walk reached the end of its conversation. |
 | `getNodeName(walk: handle<Walk>)` | `string` | `frame` | `stale` | Returns the name of the node that a walk stands in, or of the last one for a walk that finished. The name stays valid until the walk is released. |
 | `getVisits(walk: handle<Walk>, node: string)` | `i64` | `frame` | `stale` | Counts how many times a walk came to a node, such as for a character that greets a person only once. |
-| `advance(walk: handle<Walk>)` | Nothing | `frame` | `invalid`, `stale` | Goes on from the line that a walk shows, to the next line, the next choices or the end. |
-| `choose(walk: handle<Walk>, place: u32)` | Nothing | `frame` | `invalid`, `stale` | Takes a choice of those that `getChoices` returned and goes on from it. |
-| `refreshChoices(walk: handle<Walk>)` | `bool` | `frame` | `invalid`, `stale` | Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing. |
+| `advance(walk: handle<Walk>)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Goes on from the line that a walk shows, to the next line, the next choices or the end. |
+| `choose(walk: handle<Walk>, place: u32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Takes a choice of those that `getChoices` returned and goes on from it. |
+| `refreshChoices(walk: handle<Walk>)` | `bool` | `frame` | `invalid`, `stale`, `failed` | Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing. |
 | `getVariable(walk: handle<Walk>, name: string)` | `variant` | `frame` | `stale` | Returns the value of a variable of a walk. |
 | `setVariable(walk: handle<Walk>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a variable of a walk, which the conditions of the next steps read. |
 | `takeCommands(walk: handle<Walk>, commands: sink<Command>)` | Nothing | `frame` | `stale` | Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them. |
-| `save(walk: handle<Walk>)` | `string` | `frame` | `stale` | Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service. |
+| `save(walk: handle<Walk>)` | `string` | `frame` | `stale` | Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are no part of it, so take them first. The text stays valid until the next call of the service. |
 
 #### The struct `Conversations.Options` of conversation
 
@@ -2790,7 +2790,7 @@ A command of the app that a walk ran.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the command. |
-| `arguments` | `variant` | The arguments of the command as the document writes them, or null for none. |
+| `arguments` | `variant` | The arguments of the command as the document writes them, or an empty map for none. |
 
 ### `haylen.conversation.Functions`
 

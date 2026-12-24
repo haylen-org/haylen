@@ -132,7 +132,7 @@
             {
               "name": "arguments",
               "type": "variant",
-              "documentation": "The arguments of the command as the document writes them, or null for none."
+              "documentation": "The arguments of the command as the document writes them, or an empty map for none."
             }
           ]
         }
@@ -145,7 +145,8 @@
           "errors": [
             "invalid",
             "stale",
-            "unsupported"
+            "unsupported",
+            "failed"
           ],
           "parameters": [
             {
@@ -326,7 +327,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "stale"
+            "stale",
+            "failed"
           ],
           "parameters": [
             {
@@ -342,7 +344,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "stale"
+            "stale",
+            "failed"
           ],
           "parameters": [
             {
@@ -363,7 +366,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "stale"
+            "stale",
+            "failed"
           ],
           "parameters": [
             {
@@ -449,7 +453,7 @@
         },
         {
           "name": "save",
-          "documentation": "Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service.",
+          "documentation": "Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are no part of it, so take them first. The text stays valid until the next call of the service.",
           "thread": "frame",
           "errors": [
             "stale"
