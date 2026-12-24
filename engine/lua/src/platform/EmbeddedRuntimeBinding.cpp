@@ -234,7 +234,9 @@ int EmbeddedRuntimeBinding::playAsync(lua_State* L) {
     // The callback runs in the frame of the app that played the last one, before the app goes on, so the image shows exactly that frame.
     // clang-format off
     runtime->play(recording, [promise, runtime, capture, owner = cancellation->getLifetime()](bool completed) {
-        if (completed && capture) {
+        if (completed && capture && runtime->isDestroyed()) {
+            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The embedded app was destroyed before the image of its last recorded frame was read.", .data = nullptr});
+        } else if (completed && capture) {
             runtime->capture(lua::graphics::ImageBinding::settle(promise), owner);
         } else if (completed) {
             promise.resolve(true);

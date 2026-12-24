@@ -105,7 +105,6 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 | `cursor` | string | read | The cursor that the app shows over its surface, with the names of [`window.setCursor`](window.md#windowsetcursorname). |
 | `mouseMode` | string | read | `'normal'` or `'hidden'`, as the app asked for the pointer over its surface. |
 | `orientation` | string | read | The orientation of the app, `'landscape'`, `'portrait'` or `'any'`, which the app around it turns the surface to. It is the `orientation` of the `haylen.json` of the app once it started, until the app locks another with [`window.lockOrientationAsync`](window.md#windowlockorientationasyncorientation-options), and `'any'` before the first start. |
-
 | `recording` | boolean | read | Whether [`runtime:startRecording()`](#runtimestartrecording) records the input of the app. |
 | `playing` | boolean | read | Whether the app plays a recording. |
 | `leaks` | list of tables | read | What the last run of the app left behind once its engine closed, as `{name, count, bytes}` for each kind of object, such as `Texture`, `Sound`, `Gui`, `Owner` or `GpuBuffer`. Something outside the app still holds these objects, such as a plugin of the process. The list is empty while the app runs and after a run that let go of everything. |
@@ -171,7 +170,7 @@ runtime:resume()
 
 ### runtime:destroy()
 
-Stops the app and lets go of its texture. Every method but `destroy` and `on` then raises an error, and `texture` is `nil`. The owner of the app destroys it when it ends, and the app around it destroys every app it runs when it stops.
+Stops the app and lets go of its texture. The methods `destroy`, `stop`, `stopPlaying`, `stopRecording` and `on` work as before, every other one raises an error, and `texture` is `nil`. The owner of the app destroys it when it ends, and the app around it destroys every app it runs when it stops.
 
 ```lua
 runtime:destroy()
@@ -242,7 +241,7 @@ end)
 
 ### runtime:playAsync(recording, options)
 
-Plays a recording in the next frames of the app, one recorded frame in each. A frame advances the app by the seconds that it recorded and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. The function returns a promise that resolves once the last frame played, and rejects with the code `cancelled` when `runtime:stopPlaying()`, a resize or the end of the app stopped it before. The table `options` is optional:
+Plays a recording in the next frames of the app, one recorded frame in each. A frame advances the app by the seconds that it recorded and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. The function returns a promise that resolves once the last frame played, and rejects with the code `cancelled` when `runtime:stopPlaying()`, a resize or the end of the app stopped it before. An app that is destroyed before the image of `capture` was read rejects it the same way. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

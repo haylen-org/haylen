@@ -179,6 +179,16 @@ TEST_F(EmbeddedTest, RejectsAPlaybackThatStops) {
     EXPECT_EQ(fixture.lua("return code"), "cancelled");
 }
 
+TEST_F(EmbeddedTest, RejectsTheImageOfAPlaybackWhoseAppIsDestroyedAsItQuits) {
+    runApp("local frames = 0 require('haylen.stages').add('haylen.stage.update', function() frames = frames + 1 if frames == 3 then require('haylen').quit() end end)");
+    fixture.runLua("runtime:startRecording()");
+    ASSERT_TRUE(heardSomething());
+    fixture.runLua("recording = runtime:stopRecording() runtime:restart() runtime:on('quit', function() runtime:destroy() end) "
+                   "require('async').spawn(function() local ok, message, failure = runtime:playAsync(recording, {capture = true}):await() code = failure.code end)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(code)") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return code .. ' ' .. tostring(runtime.destroyed)"), "cancelled true");
+}
+
 TEST_F(EmbeddedTest, RunsALineOnTheConsoleOfTheApp) {
     runApp("require('haylen.debug').addCommand('double', function(value) return 'Twice is ' .. value * 2 .. '.' end, {args = {'integer'}})", "{console = true}");
     fixture.runLua("require('async').spawn(function() answer = runtime:runCommandAsync('double 21'):await() end)");
