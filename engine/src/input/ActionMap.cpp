@@ -1227,13 +1227,16 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     const bool active = state.enabled && !state.played && std::fabs(state.value) >= pressThreshold;
     const bool settling = std::exchange(state.settling, false);
     state.held = active && (blocked || state.held || settling);
-    if (blocked || state.held || state.played || !state.enabled) {
+    // Bindings that are cut off did not let go, so no trigger presses the action for them.
+    const bool cut = blocked || state.held || state.played || !state.enabled;
+    if (cut) {
         state.value = 0.0F;
         state.vector = {};
     }
 
     const bool bound = active && !state.held;
-    state.down = applyTrigger(state, bound, input);
+    const bool triggered = applyTrigger(state, bound, input);
+    state.down = triggered && !cut;
     // A trigger other than a press reads 0 until it presses the action, and a press that fires as the bindings let go, or by a trigger of a plugin, reads 1.
     const Trigger::Type rule = action.trigger.type;
     const bool added = !action.trigger.name.empty();

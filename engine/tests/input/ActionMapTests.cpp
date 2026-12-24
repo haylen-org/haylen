@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -670,6 +671,54 @@ TEST_F(ActionMapTest, TriggersTurnTheBindingsIntoPressesOfTheirOwn) {
     for (const std::string_view entry : invalid) {
         EXPECT_THROW(actions.define(ActionMap::Action::fromJson(core::Json::parse(entry))), std::invalid_argument) << entry;
     }
+}
+
+// Input that a scene change holds back and a context that turns off are no release of the bindings, so a drawn bow never shoots as the scene leaves.
+TEST_F(ActionMapTest, TriggersOfALetGoWaitWhileTheInputIsHeldBack) {
+    // clang-format off
+    ActionMap actions;
+    actions.load(core::Json::parse(R"({
+        "contexts": [{"name": "hunting"}],
+        "actions": [
+            {"name": "shoot", "type": "button", "bindings": ["key:space"], "context": "hunting", "trigger": {"type": "release"}},
+            {"name": "poke", "type": "button", "bindings": ["key:space"], "context": "hunting", "trigger": {"type": "tap", "seconds": 1}}
+        ]
+    })"));
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    int shots = 0;
+    haylen::core::LifetimeSource owner;
+    for (const ActionEvent event : {ActionEvent::Pressed, ActionEvent::Released}) {
+        actions.on(event, [&shots](const ActionMap::Edge&) { ++shots; }, owner.getLifetime());
+    }
+    const auto frame = [&](std::optional<platform::Event::Type> key, bool blocked) {
+        if (key) {
+            input.handleEvent(makeKeyEvent(*key, Key::Space), viewport);
+        }
+        input.advance(0.1F);
+        actions.update(input, virtualInput, blocked);
+        EXPECT_TRUE(actions.notify().empty());
+        input.endFrame();
+    };
+    // clang-format on
+
+    frame(platform::Event::Type::KeyDown, false);
+    frame(std::nullopt, true);
+    EXPECT_FALSE(actions.isDown("shoot"));
+    frame(platform::Event::Type::KeyUp, false);
+    frame(std::nullopt, false);
+
+    frame(platform::Event::Type::KeyDown, false);
+    actions.setContext({.name = "hunting", .enabled = false});
+    frame(std::nullopt, false);
+    actions.setContext({.name = "hunting"});
+    frame(platform::Event::Type::KeyUp, false);
+    EXPECT_EQ(shots, 0);
+
+    frame(platform::Event::Type::KeyDown, false);
+    frame(platform::Event::Type::KeyUp, false);
+    EXPECT_EQ(shots, 2);
 }
 
 // The context of a higher priority takes the controls it binds from the contexts under it while it is enabled, a disabled context reads as up, and an action whose control changed hands waits for the key to let go.
