@@ -14,12 +14,21 @@
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/port/Contract.hpp"
 
 namespace haylen::graphics3d {
 
 Shaders3D::Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers) : features(declared), package(source), jobs(workers) {}
+
+std::string Shaders3D::getPath(std::string_view name) {
+    return std::format("{}/{}.shader", io::Path::kShadersDirectory, name);
+}
+
+bool Shaders3D::isSurface(std::string_view name) noexcept {
+    return std::ranges::find(kSurfaces, name, &std::pair<std::string_view, std::string_view>::second) != kSurfaces.end();
+}
 
 void Shaders3D::preload() const {
     // The reads that start wait for the lock until every entry is in place, so no read finds the entries while they grow.
@@ -33,37 +42,71 @@ void Shaders3D::preload() const {
             continue;
         }
 
-        const std::string path = std::format("{}/{}.shader", io::Path::kShadersDirectory, name);
+        const std::string path = getPath(name);
         Entry& entry = state->entries[std::string(name)];
+        entry.wanted = !isSurface(name);
         if (!package.exists(path)) {
             entry.finished = true;
             entry.failure = std::format("The package of the app holds no \"{}\", the shaders of 3D that the app draws with, and no app that launched or embeds it brings them. Build the app or run it with \"haylen app run\", which gives its package the shaders of 3D that \"graphics3d.features\" in \"haylen.json\" declares.", path);
             continue;
         }
 
-        // The header and the index of the package read by range on the I/O pool, and the code of its programs stays in the file until a view asks for them.
-        // clang-format off
-        entry.task = jobs.schedule([shared = state, &source = package, path, key = std::string(name)] {
-            graphics::Shader shader;
-            std::string failure;
-            try {
-                shader = open(source, path, key);
-            } catch (const std::exception& exception) {
-                failure = core::ExceptionText::describe(exception);
-            }
-
-            {
-                const std::scoped_lock recording(shared->mutex);
-                Entry& read = shared->entries.at(key);
-                read.shader = std::move(shader);
-                read.failure = std::move(failure);
-                read.finished = true;
-            }
-
-            shared->finished.notify_all();
-        }, {.owner = lifetime.getLifetime(), .pool = core::JobSystem::Pool::Io});
-        // clang-format on
+        schedule(std::string(name), entry);
     }
+}
+
+void Shaders3D::schedule(const std::string& name, Entry& entry) const {
+    // The header and the index of the package read by range on the I/O pool, and the code of its programs stays in the file until a view asks for them.
+    entry.waiting = false;
+    entry.task = jobs.schedule([shared = state, &source = package, name] { read(*shared, source, name); }, {.owner = lifetime.getLifetime(), .pool = core::JobSystem::Pool::Io});
+}
+
+void Shaders3D::read(State& shared, const io::Package& source, const std::string& name) {
+    graphics::Shader shader;
+    std::string failure;
+    bool waiting = false;
+    try {
+        shader = open(source, getPath(name), name);
+    } catch (const io::PackageReader::Waiting&) {
+        waiting = true;
+    } catch (const std::exception& exception) {
+        failure = core::ExceptionText::describe(exception);
+    }
+
+    {
+        const std::scoped_lock recording(shared.mutex);
+        Entry& entry = shared.entries.at(name);
+        entry.shader = std::move(shader);
+        entry.failure = std::move(failure);
+        entry.waiting = waiting;
+        entry.finished = !waiting;
+    }
+
+    shared.finished.notify_all();
+}
+
+bool Shaders3D::bringCode(Entry& entry) {
+    if (entry.arrived || !entry.failure.empty()) {
+        return true;
+    }
+
+    if (entry.shader.isWaiting()) {
+        entry.remote = true;
+        return false;
+    }
+
+    // Only a file that was on its way can fail to come, so a file that is always there is never read here.
+    if (entry.remote) {
+        try {
+            entry.shader.checkCode();
+        } catch (const std::exception& exception) {
+            entry.failure = core::ExceptionText::describe(exception);
+            return true;
+        }
+    }
+
+    entry.arrived = true;
+    return true;
 }
 
 graphics::Shader Shaders3D::open(const io::Package& source, const std::string& path, std::string_view name) {
@@ -84,10 +127,66 @@ bool Shaders3D::isLoaded() const {
     }
 
     const std::scoped_lock lock(state->mutex);
-    return state->started && std::ranges::all_of(state->entries, [](const auto& entry) { return entry.second.finished; });
+    if (state->settled || !state->started) {
+        return state->settled;
+    }
+
+    bool loaded = true;
+    for (auto& [name, entry] : state->entries) {
+        if (entry.waiting) {
+            schedule(name, entry);
+            loaded = false;
+            continue;
+        }
+
+        if (!entry.finished) {
+            loaded = false;
+            continue;
+        }
+
+        const bool failed = !entry.failure.empty();
+        if (entry.wanted && !bringCode(entry)) {
+            loaded = false;
+        } else if (!failed && !entry.failure.empty()) {
+            throw std::runtime_error(entry.failure);
+        }
+    }
+
+    state->settled = loaded;
+    return loaded;
+}
+
+bool Shaders3D::isWaitingForIndex() const {
+    if (!features.hasAny()) {
+        return false;
+    }
+
+    // Any surface shader answers for the index, which holds what a call before a frame needs of every package.
+    const std::string path = getPath(kSurfaces.back().second);
+    if (!package.exists(path)) {
+        return false;
+    }
+
+    try {
+        static_cast<void>(package.getFileSize(path));
+        return false;
+    } catch (const io::PackageReader::Waiting&) {
+        return true;
+    } catch (const std::exception&) {
+        // The first use of 3D tells the reason, so an app that draws none starts without it.
+        return false;
+    }
 }
 
 const graphics::Shader& Shaders3D::get(std::string_view name) const {
+    return find(name, true);
+}
+
+const graphics::Shader& Shaders3D::getDeclared(std::string_view name) const {
+    return find(name, false);
+}
+
+const graphics::Shader& Shaders3D::find(std::string_view name, bool draws) const {
     if (const std::optional<std::string_view> missing = features.findMissingPackage(name)) {
         throw std::invalid_argument(features.describeMissing(*missing));
     }
@@ -99,8 +198,8 @@ const graphics::Shader& Shaders3D::get(std::string_view name) const {
         throw std::logic_error(std::format("The shaders of 3D \"{}\" never started reading.", name));
     }
 
-    const Entry& entry = found->second;
-    if (!entry.finished) {
+    Entry& entry = found->second;
+    if (!entry.finished && !entry.waiting) {
         // A page runs every job on its one thread, so its wait runs the read, and a platform with workers reads there while the frame waits.
         if (!port::Contract::hasThreads()) {
             const core::TaskHandle task = entry.task;
@@ -109,7 +208,16 @@ const graphics::Shader& Shaders3D::get(std::string_view name) const {
             lock.lock();
         }
 
-        state->finished.wait(lock, [&entry] { return entry.finished; });
+        state->finished.wait(lock, [&entry] { return entry.finished || entry.waiting; });
+    }
+
+    if (entry.waiting) {
+        throw std::runtime_error("The shaders of 3D that the app draws with have not arrived yet. Check the connection and start the app again.");
+    }
+
+    if (entry.failure.empty() && draws && !entry.arrived) {
+        entry.wanted = true;
+        state->settled = bringCode(entry) && state->settled;
     }
 
     if (!entry.failure.empty()) {

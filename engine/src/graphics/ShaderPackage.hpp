@@ -328,6 +328,12 @@ class ShaderPackage final {
     // Lets go of every decoded chunk and dictionary, once the programs that need them were made, which decode again when a source asks for them.
     void letGo() const noexcept;
 
+    // Whether the chunks of code are still on their way, such as those of a file of the network, and starts bringing them. The chunks of a file whose bytes are always there never are.
+    [[nodiscard]] bool isWaiting() const noexcept;
+
+    // Reads the first byte of the chunks, which throws the reason when they could not come.
+    void checkCode() const;
+
     // The names of the features that a key holds, in the order of the features.
     [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
 

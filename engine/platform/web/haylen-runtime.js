@@ -1227,10 +1227,10 @@ class HaylenDownloads {
     }
 
     // Asks for a file and fails with the status of a response that is not right. The failure of a request without a response never carries the text of the browser, which may hold the whole address.
-    static async request(url) {
+    static async request(url, options = {}) {
         let response;
         try {
-            response = await fetch(url);
+            response = await fetch(url, options);
         } catch {
             throw new Error("The server did not answer, or it does not let this page read the file");
         }
@@ -1242,12 +1242,20 @@ class HaylenDownloads {
         return response;
     }
 
-    // Downloads a file of the start, following its progress.
+    // Downloads a file, following its progress. One that starts once every earlier download ended counts from the start again, so a bar that reached its end fills anew.
     async fetch(url) {
-        const download = { loaded: 0, total: 0 };
+        if ([...this.downloads.values()].every((download) => download.ended)) {
+            this.downloads.clear();
+        }
+
+        const download = { loaded: 0, total: 0, ended: false };
         this.downloads.set(url, download);
-        const response = await HaylenDownloads.request(url);
-        return HaylenDownloads.track(download, response, this).arrayBuffer();
+        try {
+            const response = await HaylenDownloads.request(url);
+            return await HaylenDownloads.track(download, response, this).arrayBuffer();
+        } finally {
+            download.ended = true;
+        }
     }
 
     // Emscripten tells about every chunk of the files that the build preloads through `Module.setStatus`, with the sizes in `Module.dataFileDownloads`, and a status function of the page still hears it.
@@ -1294,6 +1302,65 @@ class HaylenDownloads {
                 })
                 .finally(() => this.runtime.releaseStart("haylen-package", "the package"));
         });
+    }
+}
+
+// The files of the shader packages of 3D that the SDK of the web keeps next to the runtime script, which `PageShaderFiles.cpp` asks for by their names: an index for each graphics API and the files with the code that it names. A page downloads each file once, the first time the engine asks for it, and keeps its bytes for every app that it plays. A page whose package brings its own shaders of 3D, such as the site of an app, never asks for one.
+class HaylenShaderFiles {
+    static kStates = { waiting: 0, arrived: 1, failed: 2 };
+
+    constructor(runtime) {
+        this.runtime = runtime;
+        this.files = new Map();
+    }
+
+    request(name, version) {
+        let file = this.files.get(name);
+        if (file === undefined) {
+            file = { state: HaylenShaderFiles.kStates.waiting, bytes: null, failure: null };
+            this.files.set(name, file);
+            this.download(file, name, version);
+        }
+
+        return file.state;
+    }
+
+    // The index keeps its name in every build, so the browser asks the server whether its copy is still the newest, and it is too small to show in the progress of the page. Every other file takes the version of its content into its address.
+    async download(file, name, version) {
+        let address = name;
+        try {
+            address = this.runtime.page.runtimeFile(name);
+            if (version !== "" && !address.includes("?")) {
+                address += "?v=" + version;
+            }
+
+            const bytes = version === "" ? (await HaylenDownloads.request(address, { cache: "no-cache" })).arrayBuffer() : this.runtime.downloads.fetch(address);
+            file.bytes = new Uint8Array(await bytes);
+            file.state = HaylenShaderFiles.kStates.arrived;
+        } catch (error) {
+            file.failure = { address: HaylenRuntime.absoluteAddress(address), reason: error.message };
+            file.state = HaylenShaderFiles.kStates.failed;
+        }
+    }
+
+    size(name) {
+        return this.files.get(name).bytes.length;
+    }
+
+    read(name, offset, pointer, size) {
+        Module.HEAPU8.set(this.files.get(name).bytes.subarray(offset, offset + size), pointer);
+    }
+
+    failure(name) {
+        return this.files.get(name).failure;
+    }
+
+    forgetFailures() {
+        for (const [name, file] of this.files) {
+            if (file.state === HaylenShaderFiles.kStates.failed) {
+                this.files.delete(name);
+            }
+        }
     }
 }
 
@@ -1898,6 +1965,11 @@ class HaylenPageLink {
 
     contentStoreAddress() {
         return this.state.contentStore;
+    }
+
+    // The address of a file next to the runtime script, which the worker loaded from there too.
+    runtimeFile(name) {
+        return locateFile(HaylenPage.addressOf(this.runtime.options, name));
     }
 
     // The canvas stays an element of the page, whose selector the worker hands the engine parts of plugins.
@@ -2598,6 +2670,7 @@ class HaylenRuntime {
         this.webTransports = new HaylenWebTransports();
         this.contentStore = new HaylenContentStoreLink(this);
         this.downloads = new HaylenDownloads(this);
+        this.shaderFiles = new HaylenShaderFiles(this);
         this.mixer = new HaylenMixer(this);
         this.videoDecoder = new HaylenVideoDecoder(this);
         this.videoFrames = new HaylenVideoFrames();

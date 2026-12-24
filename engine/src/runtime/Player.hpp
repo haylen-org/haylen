@@ -200,6 +200,9 @@ class Player final {
         std::unique_ptr<core::Application> application;
         std::optional<core::PluginSet> plugins;
         bool playing = true;
+
+        // Whether the app shows why it did not load, which draws nothing of the package.
+        bool failed = false;
     };
 
     [[nodiscard]] static Player& getCurrent() noexcept;

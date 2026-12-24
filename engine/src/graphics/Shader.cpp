@@ -71,6 +71,14 @@ Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file)
     return parse(std::vector<std::uint8_t>(bytes.begin(), bytes.end()), file);
 }
 
+bool Shader::isWaiting() const {
+    return getChecked().package->isWaiting();
+}
+
+void Shader::checkCode() const {
+    getChecked().package->checkCode();
+}
+
 const ShaderResource& Shader::getChecked() const {
     return getWritable();
 }
