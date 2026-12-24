@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -4210,6 +4211,36 @@ TEST_F(Renderer3DTest, FinishesTheImageOfAViewWhileAnotherClimbsThroughTheAir) {
     EXPECT_TRUE(fixture.frameUntil([this] { return getRenderer().findPathTracing(camera)->state == PathTracing3D::State::Done; }));
     EXPECT_EQ(getRenderer().findPathTracing(climbing)->state, PathTracing3D::State::Tracing);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The first step of a capture measures the automatic exposure that every tile keeps, so it waits for the ambient light of a new sky, without which the image would come out too bright.
+TEST_F(Renderer3DTest, MeasuresTheExposureOfACaptureOnceTheLightOfItsSkyArrived) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.effects = {"recorded"};
+    camera.autoExposure = Camera3D::AutoExposure{};
+    camera.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .resolution = 16});
+    const core::LifetimeSource owner;
+    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](const std::optional<Renderer3D::Capture>&, const std::string&) {}, owner.getLifetime());
+
+    // The step draws in every frame until the light arrived, so the last frame that drew it is the one whose measure holds.
+    int seen = 0;
+    bool measured = false;
+    bool lit = false;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([this, &effect, &seen, &measured, &lit] {
+        const bool drew = std::exchange(seen, effect->runs) != effect->runs;
+        if (drew && effect->tile.capture != 0 && effect->tile.reach == 0) {
+            measured = true;
+            lit = !getRenderer().isBakingEnvironments();
+        }
+
+        return !effect->tiles.empty();
+    }, std::chrono::seconds(60)));
+    // clang-format on
+    EXPECT_TRUE(measured);
+    EXPECT_TRUE(lit) << "The exposure was measured before the light of the sky arrived.";
 }
 
 // A capture larger than its tiles draws its image over the next frames, next to the view of the screen: the whole view measures the automatic exposure first, then each tile draws its part with the guard band that lies within the image, whose place, reach and capture its effects read, and the image comes back with the count of the tiles and the sentences of what the capture changed.

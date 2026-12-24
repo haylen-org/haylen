@@ -65,7 +65,7 @@ class Graphics3DBinding final {
     // Draws the world in every direction around a camera into a panorama over the next frames with `capturePanoramaAsync(world, camera, {layout, size, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop it as they stop a capture.
     static int capturePanorama(lua_State* L);
 
-    // Draws the world in the six directions of its axes around a camera into the faces of the sky of an environment in the next frame with `captureSkyAsync(world, camera, environment, {resolution, owner, cancel})`, which returns a promise of the environment once it holds them. The owner and the cancellation stop it as they stop a capture.
+    // Draws the world in the six directions of its axes around a camera into the faces of the sky of an environment over the next frames with `captureSkyAsync(world, camera, environment, {resolution, owner, cancel})`, which returns a promise of the environment once it holds them. The owner and the cancellation stop it as they stop a capture.
     static int captureSky(lua_State* L);
 
     // Bakes the impostor of a model over the next frames with `bakeImpostorAsync(mesh, materials, {views, viewSize, hemisphere, owner, cancel})`, which returns a promise of a table with the `mesh` and the `material` of the impostor. The owner and the cancellation stop it as they stop a capture.

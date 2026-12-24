@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -86,6 +87,23 @@ class Renderer3DViewsTest : public ::testing::Test {
     // Draws the scene in every frame from now on.
     void drawEachFrame(std::function<void(core::Engine&)> draw) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+    }
+
+    // Draws frames until the answer came, and tells whether the light of the sky was missing in the first views and there in the last one.
+    [[nodiscard]] bool waitsForLight(const bool& answered) {
+        bool waited = false;
+        bool lit = false;
+        // clang-format off
+        const bool done = fixture.frameUntil([this, &answered, &waited, &lit] {
+            if (getRenderer().getStats().views > 0) {
+                lit = !getRenderer().isBakingEnvironments();
+                waited = waited || !lit;
+            }
+
+            return answered;
+        }, std::chrono::seconds(60));
+        // clang-format on
+        return done && waited && lit;
     }
 
     [[nodiscard]] int countDrawingPasses() {
@@ -866,7 +884,7 @@ TEST_F(Renderer3DViewsTest, RefusesPanoramasItCannotDraw) {
     EXPECT_FALSE(getRenderer().isCapturing());
 }
 
-// A sky draws the six faces of a cube in one frame into images of half floats of the resolution it asks for, which the environment takes as a sky of faces with its other options as they were.
+// A sky draws the six faces of a cube in one frame into images of half floats of the resolution it asks for, which the environment takes in the next frame as a sky of faces with its other options as they were.
 TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
     static_cast<void>(addAt({0.0F, 0.0F, -2.0F}, Material3D::create()));
     const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .intensity = 2.0F});
@@ -874,9 +892,15 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
     const core::LifetimeSource owner;
     getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
     EXPECT_TRUE(getRenderer().isCapturing());
-    ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
+    std::size_t views = 0;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([this, &answer, &views] {
+        views = std::max(views, getRenderer().getStats().views);
+        return answer.has_value();
+    }, std::chrono::seconds(60)));
+    // clang-format on
     EXPECT_EQ(*answer, "");
-    EXPECT_EQ(getRenderer().getStats().views, 6U);
+    EXPECT_EQ(views, 6U);
     EXPECT_FALSE(getRenderer().isCapturing());
 
     const lighting3d::Environment3D::Options& options = environment.getOptions();
@@ -888,6 +912,38 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
         EXPECT_EQ(face.getHeight(), 8);
         EXPECT_EQ(face.getColorSpace(), graphics::Texture::ColorSpace::Linear);
     }
+}
+
+// A sky whose surfaces still compile answers only once a frame drew all its faces with them, and the environment keeps its sky meanwhile, while the frames of the app stay complete.
+TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceItsSurfacesCompiled) {
+    static_cast<void>(addAt({0.0F, 0.0F, -2.0F}, Material3D::create()));
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio});
+    getGpu().holdPipelines(true);
+    std::optional<std::string> answer;
+    const core::LifetimeSource owner;
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    fixture.frames(5);
+    EXPECT_FALSE(answer.has_value());
+    EXPECT_TRUE(getRenderer().isCapturing());
+    EXPECT_EQ(environment.getOptions().sky, lighting3d::Environment3D::Sky::Studio);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
+    EXPECT_EQ(*answer, "");
+    EXPECT_EQ(environment.getOptions().sky, lighting3d::Environment3D::Sky::Faces);
+    EXPECT_FALSE(getRenderer().isCapturing());
+}
+
+// The ambient light of a sky comes back from the GPU some frames after its bake, so a captured sky that follows a new environment at once takes the frame that shows it.
+TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceTheLightOfItsWorldArrived) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    group.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .resolution = 16});
+    bool given = false;
+    const core::LifetimeSource owner;
+    getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const std::string& error) { given = error.empty(); }, owner.getLifetime());
+    EXPECT_TRUE(waitsForLight(given));
 }
 
 // An atmosphere with clouds takes the captured faces as every environment does, and its layers of clouds leave it, since the faces hold what they showed.

@@ -724,7 +724,7 @@ struct Renderer3D::State {
         Reading,
     };
 
-    // A sky that waits for its frame: the world it draws, the camera of its faces, the environment that takes them, the side of a face, the callback and its owner.
+    // A sky that waits or draws: the world it draws, the camera of its faces, the environment that takes them, the side of a face, the callback and its owner, with the images of its faces and how many of them the last frame drew whole.
     struct SkyJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
@@ -733,6 +733,8 @@ struct Renderer3D::State {
         int resolution = 1;
         SkyCallback done{};
         core::Lifetime owner{};
+        std::array<graphics::RenderTarget, 6> targets{};
+        std::size_t drawn = 0;
     };
 
     // A preparation that waits or draws: the world and the camera whose pipelines compile, the target of its views, the number that stands for them as the tile of a capture does, the frames in a row that drew without waiting, the callback and its owner. A preparation for a change of the quality draws a view of the app again, through the sight of its group, and as the two eyes of a pair where it is one.
@@ -2376,6 +2378,7 @@ struct Renderer3D::State {
     void noteUses() noexcept;
     [[nodiscard]] ShadowPlanner3D::Shares getShadowShares(const View& view) const noexcept;
     void drawSky(SkyJob& job, graphics::FrameSource& source);
+    static void giveSky(const SkyJob& job);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
     void drawPicks(graphics::FrameSource& source);
@@ -2590,7 +2593,8 @@ struct Renderer3D::State {
     void requestProbes(View& view);
     void drawProbes(graphics::FrameSource& source, bool whole);
     void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
-    void renderProbeFace(View& view);
+    void renderFace(View& view);
+    [[nodiscard]] static bool awaitsLight(const View& view) noexcept;
 
     // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
     template <typename Work> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work);
@@ -3134,7 +3138,7 @@ struct Renderer3D::State {
     PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
-    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, the preparations in the order they were asked for, the picks that wait for their frame or their read, with the depth that their passes draw through, an empty depth of a view for the shaders that declare one and the target of a texel that their entries join, and the owner of the reads, which ends with the renderer.
+    // The captures in the order they were asked for, the number of the last tile that drew, the skies in the order they were asked for, the preparations in the order they were asked for, the picks that wait for their frame or their read, with the depth that their passes draw through, an empty depth of a view for the shaders that declare one and the target of a texel that their entries join, and the owner of the reads, which ends with the renderer.
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
     std::vector<SkyJob> skies;
@@ -3215,6 +3219,10 @@ void Renderer3D::State::forgetImages() {
         job.frames = 0;
         job.restarts = 0;
         job.exposure = {};
+    }
+
+    if (!skies.empty()) {
+        skies.front().drawn = 0;
     }
 
     for (PickJob& job : picks) {
@@ -13484,7 +13492,7 @@ bool Renderer3D::State::showsSkyShader(const View& view) noexcept {
 }
 
 bool Renderer3D::State::keepsPicture(const View& view) noexcept {
-    return view.capture != 0 || view.prepares || view.probeFace || view.cells;
+    return view.capture != 0 || view.prepares || view.skyFace || view.probeFace || view.cells;
 }
 
 bool Renderer3D::State::holdsSkyTime(const View& view) const noexcept {
@@ -15074,25 +15082,36 @@ ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const View& view) con
     return {.sun = adaptation.sunShadowScale, .local = adaptation.localShadowScale};
 }
 
-// The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and the environment takes them at once, so the bake that reads them in the next frame runs after they drew.
+// The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and they draw again in every frame until one drew all of them whole.
 void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
     static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
     const auto [format, samples] = checkCamera(makeSkyCamera(job.camera, 0));
-    lighting3d::Environment3D::Options options = job.environment.getOptions();
+    job.drawn = 0;
     for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
         const Camera3D camera = makeSkyCamera(job.camera, face);
-        const graphics::RenderTarget target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+        graphics::RenderTarget& target = job.targets[face];
+        if (!target.isValid()) {
+            target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+        }
+
         const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
         captureInto(target, math::Color::transparent(), [&] { composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
-        options.faces[face] = target.getTexture();
+    }
+}
+
+// The faces hold the clouds that the views drew, and no sky but an atmosphere takes layers of them.
+void Renderer3D::State::giveSky(const SkyJob& job) {
+    lighting3d::Environment3D environment = job.environment;
+    lighting3d::Environment3D::Options options = environment.getOptions();
+    for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
+        options.faces[face] = job.targets[face].getTexture();
     }
 
-    // The faces hold the clouds that the views drew, and no sky but an atmosphere takes layers of them.
     options.sky = lighting3d::Environment3D::Sky::Faces;
     options.clouds = {};
-    job.environment.setOptions(options);
+    environment.setOptions(options);
 }
 
 // A probe or a grid that cannot draw ends with the sentence that says why, and the others go on.
@@ -15775,7 +15794,7 @@ void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<gra
     job.done(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}, {});
 }
 
-// A capture, a sky, a preparation or a pick whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
+// A capture, a sky, a preparation or a pick whose owner ended leaves without a word, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
 void Renderer3D::drawCaptures(bool appShown) {
     State& current = *state;
     if (!current.drawing) {
@@ -15805,21 +15824,26 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawImpostors(*this);
 }
 
+// The environment takes the faces in the frame after the one that drew all of them whole, so no sky lacks what still compiled or the light that was still on its way.
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
+    if (!skies.empty() && skies.front().drawn == kSkyFaces.size()) {
+        const SkyJob sky = std::move(skies.front());
+        skies.erase(skies.begin());
+        giveSky(sky);
+        sky.done({});
+    }
+
     if (skies.empty()) {
         return;
     }
 
-    SkyJob sky = std::move(skies.front());
-    skies.erase(skies.begin());
     try {
-        drawSky(sky, source);
+        drawSky(skies.front(), source);
     } catch (const std::invalid_argument& error) {
-        sky.done(error.what());
-        return;
+        const SkyCallback done = std::move(skies.front().done);
+        skies.erase(skies.begin());
+        done(error.what());
     }
-
-    sky.done({});
 }
 
 void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
@@ -16897,8 +16921,8 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     state->preskinCasters();
     if (view.prepares) {
         state->renderPreparation(view);
-    } else if (view.probeFace) {
-        state->renderProbeFace(view);
+    } else if (view.probeFace || view.skyFace) {
+        state->renderFace(view);
     } else if (view.impostor) {
         state->renderImpostor(view);
     } else {
@@ -16919,13 +16943,12 @@ void Renderer3D::State::renderPreparation(View& view) {
     stats.waitingDraws = waited;
 }
 
-// The surfaces that a face of a reflection probe waits for blank no view of the app, so their count leaves the frame with it, and the face draws again in the next one.
-void Renderer3D::State::renderProbeFace(View& view) {
-    composer.pushDebugGroup("haylen-probe-face3d");
+// The surfaces that a face of a probe or of a captured sky waits for blank no view of the app, so their count leaves the frame with it, and the face draws again in the next one.
+void Renderer3D::State::renderFace(View& view) {
+    composer.pushDebugGroup(view.skyFace ? "haylen-sky-face3d" : "haylen-probe-face3d");
     drawLocalShadows();
-    const std::size_t waited = std::exchange(stats.waitingDraws, 0);
+    const std::size_t waited = stats.waitingDraws;
     renderView(view);
-    view.waiting = view.waiting || waited > 0;
     stats.waitingDraws = waited;
     composer.popDebugGroup();
 }
@@ -16956,6 +16979,11 @@ void Renderer3D::State::renderImpostor(View& view) {
 bool Renderer3D::State::isWaiting(const View& view, std::size_t before) const noexcept {
     const bool shadowsWait = localShadowsWait || (cascadesWait && shadowsHeld == view.leader + 1);
     return shadowsWait || stats.waitingDraws > before;
+}
+
+// The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake.
+bool Renderer3D::State::awaitsLight(const View& view) noexcept {
+    return view.awaitsSky || (view.environment && !view.environment->ambient);
 }
 
 void Renderer3D::State::renderView(View& view) {
@@ -17056,8 +17084,9 @@ void Renderer3D::State::renderView(View& view) {
     drawTargetDepth(view);
     composer.popDebugGroup();
 
-    // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the probes and of the volume of voxels that it reads, so every tile of an image shows them.
-    view.waiting = isWaiting(view, before) || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()));
+    // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture and a face of a sky also wait for the light of their own sky and for the first light of the probes and of the volume of voxels that they read, so every image that stays shows them.
+    const bool stays = view.capture != 0 || view.skyFace;
+    view.waiting = isWaiting(view, before) || (stays && (awaitsLight(view) || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()));
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -17672,12 +17701,14 @@ void Renderer3D::endFrame() noexcept {
         view.settling = view.settling || (skyFollows && view.environment);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
-            const bool waited = !committed || view.waiting || view.awaitsSky || (view.environment && !view.environment->ambient);
+            const bool waited = !committed || view.waiting || State::awaitsLight(view);
             if (view.probeFace->owner == ProbeFace3D::Slot::Owner::ReflectionProbe) {
                 current.reflectionProbes.finishFace(view.probeFace->index, waited);
             } else {
                 current.lightProbeGrids.finishFace(view.probeFace->index, waited);
             }
+        } else if (committed && view.skyFace && !current.skies.empty() && !view.waiting) {
+            ++current.skies.front().drawn;
         } else if (committed && view.prepares) {
             current.finishPreparedFrame(view);
         } else if (committed && view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
