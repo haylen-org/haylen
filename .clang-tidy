@@ -25,6 +25,8 @@ CheckOptions:
   readability-identifier-naming.TemplateParameterCase: CamelCase
   readability-identifier-naming.FunctionCase: camelBack
   readability-identifier-naming.MethodCase: camelBack
+  # The name that the standard library gives the pointer of an object that shares itself, which `assets::SharedAsset` answers for the objects that a load made.
+  readability-identifier-naming.MethodIgnoredRegexp: '^shared_from_this$'
   # The state of Lua has the name that its own API gives it.
   readability-identifier-naming.ParameterCase: camelBack
   readability-identifier-naming.ParameterIgnoredRegexp: '^L$'

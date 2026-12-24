@@ -11,6 +11,7 @@
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -24,7 +25,7 @@ template <typename T> class TypeBuilder;
 namespace haylen::animation2d {
 
 // A sprite atlas JSON in the hash or array layout: frames packed into one texture, with frame tags and slices. Frame tags become animations, slices with a nine-slice center become slices that scale as nine-slices, and the other slices become the boxes, points and pivots of the frames their keys cover, while the user data of a frame names its events.
-class SpriteAtlas final : public std::enable_shared_from_this<SpriteAtlas> {
+class SpriteAtlas final : public assets::SharedAsset<SpriteAtlas> {
   public:
     static void describe(core::TypeBuilder<SpriteAtlas>& type);
 

@@ -255,10 +255,10 @@ static HaylenInstance tileGetValue(void* self) {
 }
 ```
 
-A plugin of C++ adds a type whose loads hand out a `graphics::Texture` with `addType`. The plugin that owns a kind of object shares it with the types of plugins through `assets::Manager::addKind`, whose first function takes the object that a plugin made. A type whose loads hand out a `std::shared_ptr` registers the object behind the pointer, and a last function gives the live object the contents of the one that a changed file made:
+A plugin of C++ adds a type whose loads hand out a `graphics::Texture` with `addType`. The plugin that owns a kind of object shares it with the types of plugins through `assets::Manager::addKind`, whose first function takes the object that a plugin made. A type whose loads hand out a `std::shared_ptr` registers the object behind the pointer. The class of that object derives `assets::SharedAsset` (`haylen/assets/SharedAsset.hpp`), whose `shared_from_this` holds the asset as a load does, so an object that a plugin takes by its address stays loaded, reloads and answers the next load. A last function gives the live object the contents of the one that a changed file made:
 
 ```cpp
-// The type "score" of the engine hands out a "std::shared_ptr<Score>", and the class "Score" derives "std::enable_shared_from_this".
+// The type "score" of the engine hands out a "std::shared_ptr<Score>", and the class "Score" derives "haylen::assets::SharedAsset<Score>".
 engine.getTypes().add<Score>();
 // clang-format off
 engine.getAssets().addKind<std::shared_ptr<Score>, Score>("score", engine.getTypes(), [](Score& score, const haylen::assets::Manager::Request&) {

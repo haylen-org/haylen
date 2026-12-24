@@ -17,6 +17,7 @@
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/NavRayHit2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Random.hpp"
@@ -37,7 +38,7 @@ class Backend2D;
 class NavMeshBackend2D;
 
 // A navigation mesh of 2D: the walkable area of a world as triangles in tiles, built from a `SourceGeometry2D` by a `Backend2D`, which `delaunay` does with a constrained Delaunay triangulation, with the areas that query filters give a cost, the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths for agents of any radius, the nearest point, rays along the area and random points, in the units of the world, on the frame thread. Builds and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a build and never sees half of one. The mesh checks every value and hands it to the part that its backend made for it. A mesh moves but does not copy.
-class NavMesh2D final : public std::enable_shared_from_this<NavMesh2D> {
+class NavMesh2D final : public assets::SharedAsset<NavMesh2D> {
   public:
     // A triangle of the mesh. A reference stays valid until its tile rebuilds.
     using PolygonRef = std::uint64_t;

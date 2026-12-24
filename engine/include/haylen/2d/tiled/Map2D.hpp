@@ -17,6 +17,7 @@
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -35,7 +36,7 @@ class CellGrid;
 namespace haylen::tiled {
 
 // A Tiled map in the current JSON format, with external tilesets and templates already merged in. Its methods edit it at run time and record each edit as a change with a growing revision, so what follows the map, such as its drawing and its collision, catches up with only what changed.
-class Map2D final : public std::enable_shared_from_this<Map2D> {
+class Map2D final : public assets::SharedAsset<Map2D> {
   public:
     // The most cells of a finite map and of one layer, 64 MiB of tile ids.
     static constexpr std::int64_t kMaxCells = std::int64_t{1} << 24;

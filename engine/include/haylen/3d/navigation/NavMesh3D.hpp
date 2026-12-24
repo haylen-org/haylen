@@ -17,6 +17,7 @@
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/navigation/NavRayHit3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -37,7 +38,7 @@ class Backend3D;
 class NavMeshBackend3D;
 
 // A navigation mesh of 3D: the walkable surface of a world as convex polygons in tiles, baked from a `SourceGeometry3D` for one size of agent by a `Backend3D`, with the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths, the nearest point, rays along the surface and random points, in meters, on the frame thread. Bakes and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a bake and never sees half of one. The mesh checks every value and hands it to the part that its backend made for it. A mesh moves but does not copy.
-class NavMesh3D final : public std::enable_shared_from_this<NavMesh3D> {
+class NavMesh3D final : public assets::SharedAsset<NavMesh3D> {
   public:
     // A polygon of the mesh. A reference stays valid until its tile rebuilds.
     using PolygonRef = std::uint64_t;

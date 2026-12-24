@@ -11,6 +11,7 @@
 
 #include "haylen/2d/animation/Clip2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/BlendMode.hpp"
@@ -25,7 +26,7 @@ template <typename T> class TypeBuilder;
 namespace haylen::animation2d {
 
 // The immutable hierarchy of a 2D skeleton that many characters share, each with a `Pose2D` of its own: the bones at their rest pose, the slots that hold one attachment each in draw order, the skins that give slots their attachments, the inverse kinematics and transform constraints, and the clips, with the sprite atlas whose frames the attachments show. Angles are in radians, lengths in pixels, and y grows downward.
-class Skeleton2D final : public std::enable_shared_from_this<Skeleton2D> {
+class Skeleton2D final : public assets::SharedAsset<Skeleton2D> {
   public:
     static void describe(core::TypeBuilder<Skeleton2D>& type);
 

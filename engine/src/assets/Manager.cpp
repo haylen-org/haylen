@@ -226,6 +226,7 @@ void Manager::shareKind(Loader& loader, const std::shared_ptr<const Kind>& kind)
     // clang-format on
     loader.view = kind->loader.view;
     loader.restore = kind->loader.restore;
+    loader.hold = kind->loader.hold;
 }
 
 Manager::Value Manager::getValue(std::string_view type, const std::shared_ptr<void>& asset) const {
@@ -868,7 +869,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     }
 
     running.pop_back();
-    std::shared_ptr<void> asset = track(std::move(made), loading);
+    std::shared_ptr<void> asset = track(std::move(made), loading, assetType);
     cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses), .restores = assetType.restore != nullptr});
     return asset;
 }
@@ -899,12 +900,12 @@ LoadError Manager::makeCycleError(std::string_view path) {
     return {LoadError::Problem::Creation, "The asset \"" + std::string(path) + "\" needs itself through the files that it names, so none of them can load. Take the file that leads back to it out of one of them."};
 }
 
-std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request& request) const {
+std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request& request, const Loader& loader) const {
     publisher->publish<AssetLoaded>(request.type, request.path);
 
     // The deleter of the returned pointer holds the asset, so it runs when the last holder lets go, on whatever thread that is.
     // clang-format off
-    return {asset.get(), [inner = asset, weak = std::weak_ptr<Publisher>(publisher), type = request.type, path = request.path](void*) mutable {
+    std::shared_ptr<void> tracked{asset.get(), [inner = asset, weak = std::weak_ptr<Publisher>(publisher), type = request.type, path = request.path](void*) mutable {
         inner.reset();
 
         if (const std::shared_ptr<Publisher> owner = weak.lock()) {
@@ -912,6 +913,11 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
         }
     }};
     // clang-format on
+    if (loader.hold) {
+        loader.hold(tracked);
+    }
+
+    return tracked;
 }
 
 void Manager::startLoad(Request request, Waiter waiter) {
@@ -1899,7 +1905,7 @@ bool Manager::finalizePending() {
                 asset = finalize(std::move(upload.decoded), request, upload.source->type);
                 if (cached) {
                     upload.uses.files = listCompanions(request);
-                    asset = track(std::move(asset), request);
+                    asset = track(std::move(asset), request, upload.source->type);
                     cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr});
                 }
             } catch (const LoadError& failure) {

@@ -155,13 +155,16 @@ TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonThatAPluginMade) {
     EXPECT_EQ(atlas.getAnimation("blink").loop, animation::Loop::Once);
 }
 
+// The character holds the asset that the plugin let go of, so the next load finds it and the asset unloads only once the character takes the skeleton off.
 TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonOfAFileThatAPluginLoaded) {
     constexpr std::string_view path = "hero.skeleton";
     ASSERT_EQ(getPuppets().wear(puppetsObject.self, tree->getKey(), hero.getKey(), {path.data(), path.size()}, &failure), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(animator.getSkeleton(), app.engine().getAssets().load<std::shared_ptr<Skeleton2D>>("skeleton2d", path));
+    EXPECT_TRUE(app.engine().getAssets().isLoaded("skeleton2d", path));
 
     app.engine().getClient<Animators2DClient>().setSkeleton(tree->getKey(), hero.getKey(), 0);
     EXPECT_EQ(animator.getSkeleton(), nullptr);
+    EXPECT_FALSE(app.engine().getAssets().isLoaded("skeleton2d", path));
 }
 
 // The skeletons of a type of a plugin load as those of the engine, and the last holder of one lets the asset of the plugin go.

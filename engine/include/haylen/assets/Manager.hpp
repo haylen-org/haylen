@@ -24,6 +24,7 @@
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/assets/Source.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -440,6 +441,9 @@ class Manager final {
         std::function<bool(const core::Json&)> streams{};
         std::function<void(const std::shared_ptr<void>&, Request&)> reload{};
         std::function<void(const std::shared_ptr<void>&, const std::shared_ptr<void>&)> restore{};
+
+        // Tells a resource that shares itself the pointer that the cache holds it through.
+        std::function<void(const std::shared_ptr<void>&)> hold{};
         std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies{};
         std::function<bool(const std::shared_ptr<void>&, const Request&)> upload{};
     };
@@ -481,6 +485,11 @@ class Manager final {
         if (type.restore) {
             loader.restore = [restore = std::move(type.restore)](const std::shared_ptr<void>& live, const std::shared_ptr<void>& made) {
                 restore(std::static_pointer_cast<Resource>(live), std::static_pointer_cast<Resource>(made));
+            };
+        }
+        if constexpr (std::is_base_of_v<SharedAsset<Resource>, Resource>) {
+            loader.hold = [](const std::shared_ptr<void>& asset) {
+                static_cast<Resource*>(asset.get())->setHolder(asset);
             };
         }
         if (type.dependencies) {
@@ -952,7 +961,7 @@ class Manager final {
     void cancelAll() noexcept;
 
     // Wraps a new asset so the manager learns when its last holder lets go, and announces it.
-    [[nodiscard]] std::shared_ptr<void> track(std::shared_ptr<void> asset, const Request& request) const;
+    [[nodiscard]] std::shared_ptr<void> track(std::shared_ptr<void> asset, const Request& request, const Loader& loader) const;
     void completeGroup(const std::string& name, std::uint64_t generation);
 
     io::Package& package;
