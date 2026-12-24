@@ -71,21 +71,22 @@ function(haylen_setup_web_page target shell)
   endif()
   set_target_properties(${target} PROPERTIES SUFFIX ".html")
   target_link_options(${target} PRIVATE "--shell-file=${shell}")
-  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-audio-worklet.js" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.css" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.js")
 
   # The shell travels with the build output, next to the engine logo that the default shell shows as its icon and the splash of the engine that every page shows.
-  # The runtime loads the processor of its audio output and the worker of its content store from next to its script, and a page of the Worker mode loads the page side of the runtime and the worker that runs it from there, so they travel with the build output too.
+  # The runtime loads the processor of its audio output and the worker of its content store from next to its script, and a page of the Worker mode loads the page side of the runtime and the worker that runs it from there, so they travel with the build output too. They are copied after the link, so a change to one of them links the page again.
+  set(files haylen-logo.svg haylen-splash.css haylen-splash.js haylen-audio-worklet.js haylen-content-store.js haylen-page.js haylen-worker.js)
+  set(copies "")
+  foreach(file IN LISTS files)
+    list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/${file}" "$<TARGET_FILE_DIR:${target}>/${file}")
+  endforeach()
   add_custom_command(TARGET ${target} POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shell}" "$<TARGET_FILE_DIR:${target}>/${target}.shell.html"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-logo.svg" "$<TARGET_FILE_DIR:${target}>/haylen-logo.svg"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.css" "$<TARGET_FILE_DIR:${target}>/haylen-splash.css"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.js" "$<TARGET_FILE_DIR:${target}>/haylen-splash.js"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-audio-worklet.js" "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-content-store.js" "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-page.js" "$<TARGET_FILE_DIR:${target}>/haylen-page.js"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-worker.js" "$<TARGET_FILE_DIR:${target}>/haylen-worker.js"
+    ${copies}
     VERBATIM
   )
+  set_property(TARGET ${target} PROPERTY HAYLEN_WEB_PAGE_FILES ${files})
+  list(TRANSFORM files PREPEND "${HAYLEN_ENGINE_DIR}/platform/web/")
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" ${files})
 endfunction()
 
 # Places the content of an app next to its binary after every build, where the runtime opens it as the folder "app": a link to the staged package of a Debug build, so the files that the tooling stages again show up without a link of the app, and a copy of a protected release, so a file that the release no longer holds never stays behind.
@@ -138,19 +139,24 @@ function(haylen_harden_release target)
       VERBATIM
     )
   elseif(EMSCRIPTEN)
-    # The source map keeps every optimization of the link, which DWARF would limit, and the shipped module drops the address of the map, which never reaches the site. Emscripten minifies the runtime it links, and the workers next to the page go through the terser it ships.
+    # The source map keeps every optimization of the link, which DWARF would limit, and the shipped module drops the address of the map, which never reaches the site. Emscripten minifies the runtime it links, and the scripts next to the page go through the terser it ships.
     target_link_options(${target} PRIVATE -gsource-map --emit-symbol-map)
     execute_process(COMMAND "${EMSCRIPTEN_ROOT_PATH}/em-config${EMCC_SUFFIX}" LLVM_ROOT OUTPUT_VARIABLE llvm_root OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
     find_program(HAYLEN_WASM_OBJCOPY llvm-objcopy HINTS "${llvm_root}" NO_DEFAULT_PATH REQUIRED)
     set(terser "${EMSCRIPTEN_ROOT_PATH}/node_modules/terser/bin/terser")
     set(module "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.wasm")
     add_custom_command(TARGET ${target} POST_BUILD
+    get_target_property(files ${target} HAYLEN_WEB_PAGE_FILES)
+    list(FILTER files INCLUDE REGEX "\\.js$")
+    set(scripts "")
+    foreach(file IN LISTS files)
+      set(script "$<TARGET_FILE_DIR:${target}>/${file}")
+      list(APPEND scripts COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "${script}" --compress --mangle --output "${script}")
+    endforeach()
       COMMAND "${CMAKE_COMMAND}" -E rename "$<TARGET_FILE:${target}>.symbols" "${folder}/$<TARGET_FILE_NAME:${target}>.symbols"
       COMMAND "${CMAKE_COMMAND}" -E rename "${module}.map" "${folder}/$<TARGET_FILE_BASE_NAME:${target}>.wasm.map"
       COMMAND "${HAYLEN_WASM_OBJCOPY}" --remove-section=sourceMappingURL "${module}"
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js"
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js"
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-splash.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-splash.js"
+      ${scripts}
       VERBATIM
     )
   elseif(MSVC)

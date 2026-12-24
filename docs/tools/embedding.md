@@ -197,7 +197,7 @@ A build with a `BOOTSTRAP` also builds without symbols, which stay in `symbols/<
 - Android links with `--gc-sections` and exports only the entry points of Java and GameActivity. The folder keeps the library as it links, and Gradle strips the library that it packs.
 - Windows links with `/DEBUG /OPT:REF /OPT:ICF` and keeps the PDB in that folder.
 - macOS links with dead code stripping, and the linker keeps the objects of link-time optimization where `dsymutil` reads them. The executable leaves its symbols in a dSYM, `<target>.dSYM`, and ships stripped.
-- The web keeps the source map and the symbol map of Emscripten in that folder and drops the address of the source map from the module, and it minifies the processor of the audio output and the worker of the content store next to the page.
+- The web keeps the source map and the symbol map of Emscripten in that folder and drops the address of the source map from the module, and it minifies the scripts next to the page: the splash, the processor of the audio output, the worker of the content store, and the page side and the worker of the Worker mode.
 
 ## An app written in C++
 
