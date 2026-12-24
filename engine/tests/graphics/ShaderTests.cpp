@@ -160,7 +160,7 @@ class ShaderTest : public ::testing::Test {
     // The packages whose compute programs bind more storage buffers than `Device::kMinStorageBuffers`, with how many, which the engine runs only on a device that reads as many.
     static constexpr std::array<std::pair<std::string_view, std::size_t>, 9> kComputeStorages{{{"cloth3d", 5}, {"culling3d", 5}, {"fluid3d", 5}, {"lightmapbake3d", gpu::Device::kMaxStorageBuffers}, {"lightprobes3d", gpu::Device::kMaxStorageBuffers}, {"metaballs3d", 6}, {"particles3d", 5}, {"pathtrace3d", gpu::Device::kMaxStorageBuffers}, {"voxels3d", 6}}};
 
-    // The first promise of every device whose programs read storage buffers that a reflection passes, or an empty text when it fits them all: the storage buffers of each stage and, as WebGPU guarantees them, its textures and samplers.
+    // The first promise of every device that runs compute programs or reads storage buffers that a reflection passes, or an empty text when it fits them all: the storage buffers of each stage and, as WebGPU guarantees them, its textures and samplers.
     [[nodiscard]] static std::string findPassedStoragePromise(std::string_view package, const graphics::ShaderPackage::Layout& reflection) {
         const auto asked = std::ranges::find(kComputeStorages, package, &std::pair<std::string_view, std::size_t>::first);
         constexpr std::size_t kLeast = gpu::Device::kMinStorageBuffers;
@@ -566,7 +566,7 @@ TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     EXPECT_EQ(readError(test::ShaderPackages::write(contents)), Problem::Stage);
 }
 
-// Every program of the engine, of 2D and of 3D, fits what the smallest device of its target promises, so each links there: what OpenGL ES 3.0 and WebGL2 guarantee in the code of the targets without storage buffers, and `Device::kMinStorageBuffers` with the textures and samplers of WebGPU in the others. The shader language keeps every uniform in a block, and a reflection holds every binding that a stage declares, read or not.
+// Every program of the engine, of 2D and of 3D, fits what the smallest device of its target promises, so each links there: what OpenGL ES 3.0 and WebGL2 guarantee in the render programs without storage buffers, and `Device::kMinStorageBuffers` with the textures and samplers of WebGPU in the others. The shader language keeps every uniform in a block, and a reflection holds every binding that a stage declares, read or not.
 TEST_F(ShaderTest, EveryProgramOfTheEngineFitsTheSmallestDeviceOfItsTarget) {
     std::vector<std::vector<std::uint8_t>> packages;
     for (const std::span<const std::uint8_t> embedded : {core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getFieldShader(), core::EmbeddedFiles::getProgressiveShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader(), core::EmbeddedFiles::getStreamShader(), core::EmbeddedFiles::getTexelsShader()}) {
@@ -593,7 +593,8 @@ TEST_F(ShaderTest, EveryProgramOfTheEngineFitsTheSmallestDeviceOfItsTarget) {
                 }
 
                 const graphics::ShaderPackage::Layout layout = package->getLayout(code.layout);
-                const std::string passed = layout.storageBuffers.empty() ? findPassedGuarantee(layout) : findPassedStoragePromise(package->getName(), layout);
+                const bool runsEverywhere = program.kind == graphics::ShaderPackage::kRenderKind && layout.storageBuffers.empty();
+                const std::string passed = runsEverywhere ? findPassedGuarantee(layout) : findPassedStoragePromise(package->getName(), layout);
                 EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than the smallest device of its target promises: " << passed << ".";
             }
             ++programs;
