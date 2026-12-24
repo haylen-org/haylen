@@ -175,7 +175,7 @@ void TiledPlugin::start(core::Engine& engine) {
                     throw std::invalid_argument("The \"project\" of a Tiled map is the path of its \".tiled-project\" file.");
                 }
 
-                normalized["project"] = io::Path::normalizeAsset(project.get<std::string>());
+                normalized["project"] = manager.locate(project.get<std::string>());
             }
 
             return normalized;

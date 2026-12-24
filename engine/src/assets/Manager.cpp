@@ -1597,7 +1597,8 @@ std::vector<GroupManifest::Entry> Manager::expand(const std::vector<GroupManifes
     std::vector<GroupManifest::Entry> expanded;
     for (const GroupManifest::Entry& entry : entries) {
         if (!entry.path.ends_with('/')) {
-            expanded.push_back({.path = entry.path, .type = entry.type.empty() ? getTypeForPath(entry.path) : entry.type, .options = entry.options});
+            const std::string path = locate(entry.path);
+            expanded.push_back({.path = path, .type = entry.type.empty() ? getTypeForPath(path) : entry.type, .options = entry.options});
             continue;
         }
 

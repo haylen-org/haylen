@@ -35,7 +35,6 @@
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
-#include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -78,9 +77,9 @@ void GltfBinding::push(lua_State* L, std::shared_ptr<Document> document) {
 }
 
 int GltfBinding::read(lua_State* L) {
-    const std::string path = io::Path::normalize(lua::Stack::read<std::string_view>(L, 1));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     assets::Manager& assets = engine.getAssets();
+    const std::string path = assets.locate(lua::Stack::read<std::string_view>(L, 1));
     assets.requireLocal(path);
     const haylen::gltf::Limits limits = readLimits(L, 2, {});
     const std::shared_ptr<const haylen::gltf::ExtensionSet> extensions = getExtensions(engine).getSet();
@@ -97,10 +96,9 @@ int GltfBinding::read(lua_State* L) {
 
 // The owner and the cancellation of the options end the lifetime that every step of the read runs with, so a read that they give up brings, opens and loads nothing more. The document names the files beside it as it opens, so all of them come down together.
 int GltfBinding::readAsync(lua_State* L) {
-    const std::string path = io::Path::normalize(lua::Stack::read<std::string_view>(L, 1));
-    const haylen::gltf::Limits limits = readLimits(L, 2, lua::Promise::kTieOptions);
-
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const std::string path = engine.getAssets().locate(lua::Stack::read<std::string_view>(L, 1));
+    const haylen::gltf::Limits limits = readLimits(L, 2, lua::Promise::kTieOptions);
     lua_State* main = lua::Runtime::getMainThread(L);
     const lua::Promise promise(engine);
     const auto steps = std::make_shared<haylen::core::LifetimeSource>();

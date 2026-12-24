@@ -26,6 +26,7 @@ class ContentTest : public ::testing::Test {
         {"content/levels/desert.json", R"({"dunes": 3})"},
         {"content/music/theme.txt", "theme"},
         {"content/data/config.json", R"({"level": 1})"},
+        {"haylen-asset-ids.json", R"({"ids": {"forest": "levels/forest.json"}})"},
     }};
 };
 
@@ -36,6 +37,14 @@ TEST_F(ContentTest, TellsWhatPlaysAndWhatIsOnTheDevice) {
     EXPECT_EQ(fixture.lua("return tostring(content.error()) .. ' ' .. tostring(content.update())"), "nil nil");
     EXPECT_EQ(fixture.lua("local stats = content.stats() return stats.generation .. ' ' .. stats.storedRecords"), "0 0");
     EXPECT_EQ(fixture.lua("local stats = content.stats() return stats.openShards .. ' ' .. stats.decodedChunks .. ' ' .. stats.activeReads .. ' ' .. stats.wantedRecords .. ' ' .. stats.downloadRate .. ' ' .. stats.reusedBytes .. ' ' .. stats.installedShards .. ' ' .. stats.remoteShards .. ' ' .. stats.missingChunks .. ' ' .. stats.pendingPrefetch"), "0 0 0 0 0.0 0 0 0 0 0");
+}
+
+TEST_F(ContentTest, BringsAnAssetByItsId) {
+    EXPECT_EQ(fixture.lua("return tostring(content.isLocal('id:forest')) .. ' ' .. tostring(content.isLocal('id:none'))"), "false true");
+    fixture.runLua("async.spawn(function() result = content.prefetchAsync({'id:forest'}):await() end)");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return result") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return tostring(content.isLocal('id:forest')) .. ' ' .. tostring(content.isLocal('levels/forest.json'))"), "true true");
+    EXPECT_NE(fixture.lua("return content.prefetchAsync({'id:none'})").find("The asset \"id:none\" does not exist."), std::string::npos);
 }
 
 TEST_F(ContentTest, BringsAGroupWithoutLoadingIt) {

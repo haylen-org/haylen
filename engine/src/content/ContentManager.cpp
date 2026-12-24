@@ -62,15 +62,18 @@ std::optional<ContentManager::Update> ContentManager::getUpdate() const {
 }
 
 std::string ContentManager::toPackagePath(std::string_view path) const {
-    return io::Path::asset(path);
+    return io::Path::asset(engine.getAssets().locate(path));
 }
 
 bool ContentManager::isLocal(std::string_view path) const {
     // The file of a file system of a plugin is no content of the app, and its file system reads it where it is. An asset that does not exist is no download to wait for, and its load reports that it is missing.
-    const std::string file = toPackagePath(path);
-    if (!io::Path::scheme(path).empty() || !mounted.exists(file)) {
+    const assets::Manager& assets = engine.getAssets();
+    if (!io::Path::scheme(path).empty() || !assets.exists(path)) {
         return true;
     }
+
+    const std::string asset = assets.locate(path);
+    const std::string file = io::Path::asset(asset);
 
     // A file of a package mounted over the app, such as a level of a mod, is read from there, so the file of the app that it covers is never downloaded for it.
     if (mounted.isCovered(file)) {
@@ -78,7 +81,7 @@ bool ContentManager::isLocal(std::string_view path) const {
     }
 
     if (!release) {
-        return settings.getDelivery(io::Path::normalizeAsset(path)) == Delivery::Required || broughtInDevelopment.contains(io::Path::normalizeAsset(path));
+        return settings.getDelivery(asset) == Delivery::Required || broughtInDevelopment.contains(asset);
     }
 
     return release->isLocal(file);
@@ -309,7 +312,7 @@ std::optional<Error> ContentManager::checkRoom(std::uint64_t downloadBytes, std:
 void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready, core::Lifetime owner) {
     ready = owner.guard(std::move(ready));
     for (const std::string& path : paths) {
-        if (!engine.getPackage().exists(toPackagePath(path))) {
+        if (!engine.getAssets().exists(path)) {
             throw std::invalid_argument("The asset \"" + path + "\" does not exist.");
         }
     }
@@ -628,12 +631,12 @@ void ContentManager::prefetch(const std::vector<std::string>& paths, ProgressCal
 void ContentManager::bringAssets(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, bool readIn) {
     std::vector<std::string> wanted;
     for (const std::string& path : paths) {
-        if (!engine.getPackage().exists(toPackagePath(path))) {
+        if (!engine.getAssets().exists(path)) {
             throw std::invalid_argument("The asset \"" + path + "\" does not exist.");
         }
 
         if (!isLocal(path)) {
-            wanted.push_back(io::Path::normalizeAsset(path));
+            wanted.push_back(engine.getAssets().locate(path));
         }
     }
 
