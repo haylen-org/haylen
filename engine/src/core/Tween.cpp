@@ -81,6 +81,11 @@ Tween::Position Tween::locate(double totalTime) const noexcept {
         return {};
     }
 
+    // A loop without an end, such as the one of a timeline that holds a tween that repeats forever, is the only one.
+    if (std::isinf(period)) {
+        return {.loop = 0, .time = static_cast<float>(totalTime)};
+    }
+
     // The last loop of a tween that repeats forever stays below the largest int, so a step to the loop after it never overflows.
     const int lastLoop = repeatCount < 0 ? std::numeric_limits<int>::max() - 1 : repeatCount;
     const auto loop = static_cast<int>(std::min(std::floor(totalTime / period), static_cast<double>(lastLoop)));
@@ -308,7 +313,7 @@ void Tween::seek(float seconds) {
 
     delayLeft = 0.0F;
     double target = std::max(seconds, 0.0F);
-    if (std::isinf(getTotalDuration())) {
+    if (std::isinf(getTotalDuration()) && !std::isinf(getDuration())) {
         const double period = static_cast<double>(getDuration()) + static_cast<double>(repeatDelay);
         target = static_cast<double>(locate(time).loop) * period + std::min(std::max(seconds, 0.0F), getDuration());
     }
@@ -318,8 +323,8 @@ void Tween::seek(float seconds) {
 
 void Tween::setProgress(float value) {
     const float clamped = std::clamp(value, 0.0F, 1.0F);
-    const float total = getTotalDuration();
-    seek(clamped * (std::isinf(total) ? getDuration() : total));
+    const float total = std::isinf(getTotalDuration()) ? getDuration() : getTotalDuration();
+    seek(std::isinf(total) ? 0.0F : clamped * total);
 }
 
 void Tween::complete(bool withCallbacks) {

@@ -1055,6 +1055,30 @@ TEST(TimelineTest, TweensOutliveTheirTimeline) {
     EXPECT_EQ(inner->size(), 1U);
 }
 
+// A tween that repeats forever gives its timeline no end, so the timeline plays on, seeks by seconds and reports no progress.
+TEST(TimelineTest, PlaysOnWithATweenThatRepeatsForever) {
+    TweenRig rig;
+    TweenRig::Box box;
+    int calls = 0;
+    auto pulse = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
+    pulse->setRepeatCount(-1);
+    auto timeline = std::make_shared<Timeline>();
+    timeline->append(pulse).joinCall([&] { ++calls; });
+    rig.tweens.add(timeline);
+    rig.step(0.25);
+    EXPECT_DOUBLE_EQ(box.x, 2.5);
+    rig.step(1.25);
+    EXPECT_DOUBLE_EQ(box.x, 5.0);
+    EXPECT_EQ(calls, 1);
+    EXPECT_FALSE(timeline->isCompleted());
+    EXPECT_FLOAT_EQ(timeline->getProgress(), 0.0F);
+
+    timeline->seek(3.75F);
+    EXPECT_DOUBLE_EQ(box.x, 7.5);
+    timeline->setProgress(0.5F);
+    EXPECT_DOUBLE_EQ(box.x, 0.0);
+}
+
 TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     TweenRig rig;
     TweenRig::Box first;
