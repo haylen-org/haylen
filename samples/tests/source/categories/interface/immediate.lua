@@ -148,6 +148,14 @@ function Immediate:checkbox(id, rect, text, checked)
     return checked
 end
 
+-- The step that the side arrows of the keyboard, the gamepad and the remote ask of the focused control.
+function Immediate:sideStep()
+    if input.keyPressed('right') or input.gamepadPressed('dpadRight') then
+        return 1
+    end
+    return (input.keyPressed('left') or input.gamepadPressed('dpadLeft')) and -1 or 0
+end
+
 -- The slider holds the pointer while it drags, so the knob follows it outside the track until it lets go.
 function Immediate:slider(id, rect, value, low, high)
     local over = self:control(id, rect)
@@ -157,8 +165,7 @@ function Immediate:slider(id, rect, value, low, high)
     if self.active == id and self.down then
         value = low + math.max(0, math.min(1, (self.x - rect[1]) / rect[3])) * (high - low)
     elseif self.focus == id then
-        local step = (input.keyPressed('right') or input.gamepadPressed('dpadRight')) and 1 or (input.keyPressed('left') or input.gamepadPressed('dpadLeft')) and -1 or 0
-        value = math.max(low, math.min(high, value + step * (high - low) / 10))
+        value = math.max(low, math.min(high, value + self:sideStep() * (high - low) / 10))
     end
     local share = (value - low) / (high - low)
     local middle = rect[2] + rect[4] / 2
@@ -219,7 +226,7 @@ function Immediate:textField(id, rect, state)
     graphics2d.popClip()
 end
 
--- A list draws only inside the border of its box, with a line between its rows, scrolls with the wheel, a dragging finger or the arrows while it has the focus, and returns the row the player picked.
+-- A list draws only inside the border of its box, with a line between its rows, scrolls with the wheel or a dragging finger, picks the row before or after with the side arrows while it has the focus, and returns the row the player picked.
 function Immediate:list(id, rect, rows, state)
     local over = self:control(id, rect)
     local rowHeight = 48
@@ -231,10 +238,17 @@ function Immediate:list(id, rect, rows, state)
         state.scroll = state.scroll - (self.y - state.lastY)
     end
     state.lastY = self.active == id and self.down and self.y or nil
+
+    -- A row that the side arrows pick scrolls into view.
+    local picked
+    local step = self.focus == id and self:sideStep() or 0
+    if step ~= 0 then
+        picked = math.max(1, math.min(#rows, state.selected + step))
+        state.scroll = math.max(picked * rowHeight - rect[4], math.min((picked - 1) * rowHeight, state.scroll))
+    end
     state.scroll = math.max(0, math.min(most, state.scroll))
     self:frame(id, rect, false)
 
-    local picked
     graphics2d.pushClip({rect[1] + 4, rect[2] + 4, rect[3] - 8, rect[4] - 8})
     for index, row in ipairs(rows) do
         local top = rect[2] + (index - 1) * rowHeight - state.scroll
