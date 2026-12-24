@@ -54,7 +54,7 @@ void TerrainScatter3D::scatter(const Terrain3D& terrain, const Options& options,
     const float back = std::floor(maxZ / options.spacing);
     const double cells = (static_cast<double>(right) - static_cast<double>(left) + 1.0) * (static_cast<double>(back) - static_cast<double>(front) + 1.0);
     if (!(cells <= static_cast<double>(kMaxCells))) {
-        throw std::invalid_argument(std::format("A scatter covers at most {} cells, and this one covers {:.0f}. Scatter a smaller region or with a larger \"spacing\".", kMaxCells, cells));
+        throw std::invalid_argument(std::format("A scatter covers at most {} cells. Scatter a smaller region or with a larger \"spacing\".", kMaxCells));
     }
 
     const auto firstColumn = static_cast<std::int64_t>(left);

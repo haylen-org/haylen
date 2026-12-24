@@ -284,7 +284,7 @@ Places instances by a density map and returns them in a float buffer, eight numb
 | `maxSlope` | number | `math.pi / 2` | The steepest slope in radians. |
 | `alignToNormal` | boolean | `false` | Whether an instance leans with the surface instead of standing up. |
 
-A scatter of more than 16777216 cells raises `A scatter covers at most 16777216 cells, and this one covers <count>. Scatter a smaller region or with a larger "spacing".`
+A scatter of more than 16777216 cells raises `A scatter covers at most 16777216 cells. Scatter a smaller region or with a larger "spacing".`
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -853,7 +853,7 @@ A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. T
 | `A brush paints one of the paint layers of the terrain, and this terrain has <count>.` | Raised by `terrain:applyBrush`, as its section explains. |
 | `The edit does not fit the samples, paint layers and density maps of this terrain. Undo an edit only on the terrain that made it.` | Raised by `terrain:undo`, as its section explains. |
 | `The terrain has no chunk of level <level> at column <column> and row <row>. Pass a chunk that "selectChunks" returned.` | Raised by `terrain:newChunkMesh`, as its section explains. |
-| `A scatter covers at most 16777216 cells, and this one covers <count>. Scatter a smaller region or with a larger "spacing".` | Raised by `terrain:scatter`, as its section explains. |
+| `A scatter covers at most 16777216 cells. Scatter a smaller region or with a larger "spacing".` | Raised by `terrain:scatter`, as its section explains. |
 | `The "loadRadius" of terrain tiles is a finite number of meters from 0 on, and their "unloadRadius" is at least as large.` | Raised by `terrain3d.newTiles`, as its section explains. |
 | `The terrain tiles do not wait for the tile at column <column> and row <row>, which is placed or was let go while it loaded.` | Raised by `tiles:newTile`, as its section explains. |
 | `Unknown option "<key>".` | Raised by `terrain3d.newSurface`, as its section explains. |
