@@ -65,14 +65,16 @@ int UserBinding::addUser(lua_State* L) {
     return 1;
 }
 
-// Returns the users in the order they were added.
+// Returns the users in the order they were added, without those whose owner ended since the last frame.
 int UserBinding::users(lua_State* L) {
     const haylen::input::Users& registry = getUsers(L);
     lua_createtable(L, static_cast<int>(registry.getUsers().size()), 0);
     lua_Integer slot = 1;
     for (const haylen::input::Users::User& user : registry.getUsers()) {
-        push(L, user.id);
-        lua_rawseti(L, -2, slot++);
+        if (registry.findUser(user.id) != nullptr) {
+            push(L, user.id);
+            lua_rawseti(L, -2, slot++);
+        }
     }
 
     return 1;

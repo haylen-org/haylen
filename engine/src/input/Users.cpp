@@ -35,14 +35,14 @@ void Users::remove(std::uint32_t id) noexcept {
 
 const Users::User* Users::findUser(std::uint32_t id) const noexcept {
     const auto found = std::ranges::find(users, id, &User::id);
-    return found != users.end() ? &*found : nullptr;
+    return found != users.end() && !found->owner.isEnded() ? &*found : nullptr;
 }
 
 const Users::User* Users::findGamepadUser(std::size_t gamepad) const noexcept {
     // clang-format off
     const auto found = std::ranges::find_if(users, [gamepad](const User& user) {
         const ActionMap::Devices& devices = user.actions->getDevices();
-        return devices.gamepads == ActionMap::Devices::Gamepads::One && devices.gamepad == gamepad;
+        return !user.owner.isEnded() && devices.gamepads == ActionMap::Devices::Gamepads::One && devices.gamepad == gamepad;
     });
     // clang-format on
     return found != users.end() ? &*found : nullptr;
@@ -52,21 +52,30 @@ const Users::User* Users::findGamepadUser(std::size_t gamepad) const noexcept {
 void Users::update(const Input& input) {
     std::erase_if(users, [](const User& user) { return user.owner.isEnded(); });
 
-    for (User& user : users) {
-        const ActionMap::Devices& devices = user.actions->getDevices();
-        const bool lost = isLost(devices, input);
-        if (lost == user.lost) {
+    updated.clear();
+    for (const User& user : users) {
+        updated.push_back(user.id);
+    }
+
+    for (const std::uint32_t id : updated) {
+        const auto found = std::ranges::find(users, id, &User::id);
+        if (found == users.end()) {
             continue;
         }
 
-        user.lost = lost;
+        const ActionMap::Devices& devices = found->actions->getDevices();
+        const bool lost = isLost(devices, input);
+        if (lost == found->lost) {
+            continue;
+        }
+
+        found->lost = lost;
         const auto gamepad = static_cast<std::uint32_t>(devices.gamepad + 1);
         if (lost) {
-            static_cast<void>(UsersClient::UserDeviceLost::emit(events, lostType, {.user = user.id, .gamepad = gamepad}, ""));
-            continue;
+            static_cast<void>(UsersClient::UserDeviceLost::emit(events, lostType, {.user = id, .gamepad = gamepad}, ""));
+        } else {
+            static_cast<void>(UsersClient::UserDeviceRegained::emit(events, regainedType, {.user = id, .gamepad = gamepad}, ""));
         }
-
-        static_cast<void>(UsersClient::UserDeviceRegained::emit(events, regainedType, {.user = user.id, .gamepad = gamepad}, ""));
     }
 }
 
@@ -81,7 +90,7 @@ void Users::checkPairing(std::uint32_t id, const ActionMap::Devices& devices) co
     }
 
     for (const User& other : users) {
-        if (other.id == id) {
+        if (other.id == id || other.owner.isEnded()) {
             continue;
         }
 
@@ -107,7 +116,7 @@ bool Users::isLost(const ActionMap::Devices& devices, const Input& input) noexce
 
 Users::User& Users::require(std::uint32_t id) {
     const auto found = std::ranges::find(users, id, &User::id);
-    if (found == users.end()) {
+    if (found == users.end() || found->owner.isEnded()) {
         throw std::invalid_argument(std::format("The user {} was removed or its owner ended.", id));
     }
 

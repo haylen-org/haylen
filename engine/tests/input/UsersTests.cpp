@@ -115,6 +115,33 @@ TEST_F(UsersTest, PairsTwoUsersWithTwoGamepads) {
     EXPECT_THROW(users().add(map(keyboard), input(), {}), std::invalid_argument);
 }
 
+// A game that removes its players as the first gamepad leaves hears of no player that is gone, and the gamepad of a player whose scene ended is free for the player of the next scene in the same frame.
+TEST_F(UsersTest, FreesTheDevicesOfTheUsersThatLeave) {
+    core::LifetimeSource scene;
+    static_cast<void>(users().add(map(pairing(0)), input(), scene.getLifetime()));
+    scene.end();
+    EXPECT_EQ(users().findGamepadUser(0), nullptr);
+
+    const std::uint32_t first = users().add(map(pairing(0)), input(), owner.getLifetime()).id;
+    const std::uint32_t second = users().add(map(pairing(1)), input(), owner.getLifetime()).id;
+    const HaylenOwner plugin = find<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
+    int heard = 0;
+    // clang-format off
+    find<core::EventsClient>().listen(find<core::TypesClient>().find(UsersClient::UserDeviceLost::kName), core::ContractCallback::make<core::EventsClient::Delivery>([this, &heard, first, second](const core::EventsClient::Delivery&) {
+        ++heard;
+        users().remove(first);
+        users().remove(second);
+    }), {.owner = plugin, .priority = 0, .channel = "", .next = nullptr});
+    // clang-format on
+
+    fixture.device().setGamepad(0, GamepadState{});
+    fixture.device().setGamepad(1, GamepadState{});
+    fixture.frames(2);
+    EXPECT_EQ(heard, 1);
+    EXPECT_TRUE(users().getUsers().empty());
+    find<core::LifetimesClient>().end(plugin);
+}
+
 // A plugin adds a user through the contract, which hears once that its gamepad left and once that a gamepad came back at its place, and the user leaves with its owner.
 TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
     const core::LifetimesClient lifetimes = find<core::LifetimesClient>();

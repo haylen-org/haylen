@@ -36,6 +36,8 @@ class Users final {
     [[nodiscard]] std::span<const User> getUsers() const noexcept {
         return users;
     }
+
+    // A user whose owner ended is found no more and holds no device, also before the next update lets go of it.
     [[nodiscard]] const User* findUser(std::uint32_t id) const noexcept;
     [[nodiscard]] const User* findGamepadUser(std::size_t gamepad) const noexcept;
 
@@ -48,6 +50,9 @@ class Users final {
     [[nodiscard]] User& require(std::uint32_t id);
 
     std::vector<User> users;
+
+    // The users that an update walks, since a listener of its events may add and remove users.
+    std::vector<std::uint32_t> updated;
     std::uint32_t next = 1;
     core::EventsClient events;
     std::uint32_t lostType = 0;
