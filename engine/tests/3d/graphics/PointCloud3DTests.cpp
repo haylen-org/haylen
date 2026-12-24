@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -75,27 +77,25 @@ class PointCloud3DTest : public ::testing::Test {
     }
 
     // A file with the octree of a wall, whose nodes are many more than the kit reads at once.
-    [[nodiscard]] static test::GltfFiles::File makeScan() {
-        const std::vector<math::Vec3> points = placeWall(kScanSide);
-        const PointOctree3D::Build made = PointOctree3D::build(points);
+    [[nodiscard]] test::GltfFiles::File makeScan() const {
         std::vector<float> positions;
-        for (const std::uint32_t point : made.order) {
-            positions.insert(positions.end(), {points[point].x, points[point].y, points[point].z});
+        for (const std::uint32_t point : scan.order) {
+            positions.insert(positions.end(), {scanned[point].x, scanned[point].y, scanned[point].z});
         }
 
         test::GltfFiles::File file = test::GltfFiles::pointOctree();
         core::Json& primitive = file.document["meshes"][0]["primitives"][0];
-        const std::size_t accessor = test::GltfFiles::addAccessor(file, positions, "VEC3", made.order.size());
-        const math::Box3D bounds = math::Box3D::bounds(points);
+        const std::size_t accessor = test::GltfFiles::addAccessor(file, positions, "VEC3", scan.order.size());
+        const math::Box3D bounds = math::Box3D::bounds(scanned);
         file.document["accessors"][accessor].update({{"min", {bounds.min.x, bounds.min.y, bounds.min.z}}, {"max", {bounds.max.x, bounds.max.y, bounds.max.z}}});
         primitive["attributes"] = {{"POSITION", accessor}};
 
-        const std::vector<std::uint8_t> table = made.octree.write();
+        const std::vector<std::uint8_t> table = scan.octree.write();
         file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", file.binary.size()}, {"byteLength", table.size()}});
         file.binary.insert(file.binary.end(), table.begin(), table.end());
         file.document["buffers"][0]["byteLength"] = file.binary.size();
 
-        const PointOctree3D::Node& root = made.octree.getNodes().front();
+        const PointOctree3D::Node& root = scan.octree.getNodes().front();
         primitive["extensions"]["HAYLEN_point_octree"] = {{"bufferView", file.document["bufferViews"].size() - 1}, {"corner", {root.corner.x, root.corner.y, root.corner.z}}, {"size", root.size}};
         return file;
     }
@@ -110,29 +110,29 @@ class PointCloud3DTest : public ::testing::Test {
         return world->raycast(math::Ray3D{{at.x, at.y, 5.0F}, {0.0F, 0.0F, -1.0F}}, {});
     }
 
-    // Whether rays along both diagonals of the wall of the scan meet each of its points there.
-    [[nodiscard]] bool drawsEveryPoint() const {
-        for (int step = 0; step < kScanSide; ++step) {
-            const math::Vec3 rising{static_cast<float>(step) / kScanSide, static_cast<float>(step) / kScanSide, 0.0F};
-            const math::Vec3 falling{rising.x, static_cast<float>(kScanSide - 1 - step) / kScanSide, 0.0F};
-            for (const math::Vec3 point : {rising, falling}) {
-                const std::optional<RenderWorld3D::Hit> hit = shoot(point);
-                if (!hit || (hit->point - point).getLength() > 1e-4F) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+    // Whether rays meet the first and the last point of each node of the scan, which lie in that node alone. The last nodes come from the file last, so a check that comes too early ends at its first rays.
+    [[nodiscard]] bool drawsEveryNode() const {
+        const std::span<const PointOctree3D::Node> nodes = scan.octree.getNodes();
+        return std::ranges::all_of(nodes.rbegin(), nodes.rend(), [this](const PointOctree3D::Node& node) { return drawsPoint(node.firstPoint + node.count - 1U) && drawsPoint(node.firstPoint); });
     }
 
-    [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
+    [[nodiscard]] bool drawsPoint(std::uint32_t place) const {
+        const math::Vec3 point = scanned[scan.order[place]];
+        const std::optional<RenderWorld3D::Hit> hit = shoot(point);
+        return hit && (hit->point - point).getLength() < 1e-4F;
+    }
+
+    [[nodiscard]] std::map<std::string, std::string> makeFiles() const {
         const std::vector<std::uint8_t> cloud = test::GltfFiles::glb(test::GltfFiles::pointOctree());
-        const std::vector<std::uint8_t> scan = test::GltfFiles::glb(makeScan());
-        return {{"content/models/cloud.glb", std::string(cloud.begin(), cloud.end())}, {"content/models/scan.glb", std::string(scan.begin(), scan.end())}};
+        const std::vector<std::uint8_t> streamed = test::GltfFiles::glb(makeScan());
+        return {{"content/models/cloud.glb", std::string(cloud.begin(), cloud.end())}, {"content/models/scan.glb", std::string(streamed.begin(), streamed.end())}};
     }
 
-    static constexpr int kScanSide = 200;
+    static constexpr int kScanSide = 160;
+
+    // The points of the scan and their octree, which its file holds.
+    std::vector<math::Vec3> scanned = placeWall(kScanSide);
+    PointOctree3D::Build scan = PointOctree3D::build(scanned);
     test::EngineFixture app{makeFiles()};
 
     // What the app does in a frame before its view, once the points have made room for others.
@@ -189,7 +189,7 @@ TEST_F(PointCloud3DTest, BringsThePointsOfAStreamedFileOnceAViewNeedsThem) {
 TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAStillView) {
     const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/scan.glb", core::Json{{"stream", true}});
     add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
-    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
+    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryNode(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
 }
 
@@ -198,7 +198,7 @@ TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAViewOfEveryFourthFram
     interval = 4;
     const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/scan.glb", core::Json{{"stream", true}});
     add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
-    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
+    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryNode(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
 }
 
