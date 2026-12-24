@@ -463,7 +463,7 @@ local twin = particles2d.newEmitter(config)
 
 ### emitter:update(dt)
 
-Runs the prewarm time on the first update after creation or `restart`. Then it moves every particle by `dt` seconds, makes them hit what they collide with, removes the ones that expired, spawns new ones and updates the emitters of the sub-emitters. Large emitters simulate on worker threads.
+Runs the prewarm time on the first update after creation or `restart`. Then it moves every particle by `dt` seconds, makes them hit what they collide with, removes the ones that expired, spawns new ones and updates the emitters of the sub-emitters. Large emitters simulate on worker threads. A `dt` that is negative or not finite raises `The time of an update of a particle emitter must be a finite number of seconds of 0 or more.`, and an emitter that was given a position, a scale or a rotation that is not finite raises `The position, the scale and the rotation of a particle emitter must be finite numbers.`.
 
 ### emitter:draw()
 
@@ -731,7 +731,7 @@ explosion.position = {400, 300}
 
 ### system:update(dt)
 
-Updates every emitter by `dt` seconds, as `emitter:update` does.
+Updates every emitter by `dt` seconds, as `emitter:update` does, and raises the same errors for a `dt` that is negative or not finite and for a position, a scale or a rotation that is not finite.
 
 ### system:draw()
 
@@ -928,6 +928,8 @@ dissolve:burst(400)
 | `Unknown option "<key>".` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
 | `The item <n> of "<list>" of "<function>" is invalid: <reason>.` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
+| `The position, the scale and the rotation of a particle emitter must be finite numbers.` | Raised by `emitter:update` and `system:update`, as the section of `emitter:update` explains. |
+| `The time of an update of a particle emitter must be a finite number of seconds of 0 or more.` | Raised by `emitter:update` and `system:update`, as the section of `emitter:update` explains. |
 | `The particle effect holds several emitters, so create it with "particles2d.newSystem".` | Raised by `particles2d.newEmitter`, as its section explains. |
 | `Unknown option "seed".` | Raised by `emitter:configure`, as its section explains. |
 | `This call needs a component of the type "particles2d".` | Raised by [Particles of nodes](#particles-of-nodes), as its section explains. |

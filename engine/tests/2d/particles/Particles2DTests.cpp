@@ -241,6 +241,41 @@ TEST_F(Particles2DTest, KeepsHugeRatesBurstsAndFramesWithinItsRoom) {
     EXPECT_NO_THROW(ParticleEmitter2D({.texture = texture(), .cycle = EmitterConfig2D::Cycle::Loop, .duration = 0.001F, .prewarm = 60.0F}));
 }
 
+// The steps run on worker threads, where a direction that does not exist would end the app without its error screen, so the update refuses its cause first.
+TEST_F(Particles2DTest, RefusesAStepOfNumbersThatAreNotFinite) {
+    const float missing = std::numeric_limits<float>::quiet_NaN();
+    const float infinity = std::numeric_limits<float>::infinity();
+    ParticleEmitter2D emitter({.texture = texture(), .rate = 0.0F, .lifetime = {5.0F, 5.0F}, .radialAcceleration = {10.0F, 10.0F}}, 4);
+    emitter.burst(8);
+    for (const float seconds : {missing, infinity, -0.1F}) {
+        EXPECT_THROW(emitter.update(seconds), std::invalid_argument);
+    }
+
+    emitter.position = {missing, 0.0F};
+    EXPECT_THROW(emitter.update(0.1F), std::invalid_argument);
+    emitter.position = {};
+    emitter.scale = infinity;
+    EXPECT_THROW(emitter.update(0.1F), std::invalid_argument);
+    emitter.scale = 1.0F;
+    emitter.rotation = missing;
+    EXPECT_THROW(emitter.update(0.1F), std::invalid_argument);
+    emitter.rotation = 0.0F;
+    emitter.update(0.1F);
+    EXPECT_EQ(emitter.getCount(), 8U);
+
+    // Particles that a pull threw past the range of their numbers have no direction any more, and the emitter goes on until they end.
+    const float strongest = std::numeric_limits<float>::max();
+    ParticleEmitter2D thrown({.texture = texture(), .rate = 0.0F, .lifetime = {5.0F, 5.0F}, .gravity = {strongest, 0.0F}, .radialAcceleration = {10.0F, 10.0F}}, 4);
+    thrown.burst(8);
+    for (int step = 0; step < 4; ++step) {
+        thrown.update(1.0F);
+    }
+
+    EXPECT_FALSE(thrown.getPositions().front().isFinite());
+    thrown.update(2.0F);
+    EXPECT_EQ(thrown.getCount(), 0U);
+}
+
 TEST_F(Particles2DTest, PrewarmsConesAndAcceleratesAroundTheEmitter) {
     // Prewarming waits for the first update, so it starts where the app placed the emitter.
     ParticleEmitter2D warm({.texture = texture(), .rate = 10.0F, .prewarm = 1.0F, .lifetime = {5.0F, 5.0F}, .speed = {0.0F, 0.0F}}, 1);

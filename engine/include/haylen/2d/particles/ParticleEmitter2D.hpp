@@ -70,6 +70,8 @@ class ParticleEmitter2D final {
     ~ParticleEmitter2D();
 
     void burst(std::size_t count);
+
+    // Moves the particles and spawns new ones. Throws `std::invalid_argument` for a time that is negative or not finite and while the position, the scale or the rotation is not finite.
     void update(float deltaSeconds);
     void update(float deltaSeconds, core::JobSystem& jobs);
     void draw(graphics2d::Renderer2D& renderer) const;
@@ -223,6 +225,7 @@ class ParticleEmitter2D final {
 
     // Keeps the emitter as it is for an update that waits for a program or as it goes on after a rest, so the way it went meanwhile spawns nothing and gives no velocity.
     void hold() noexcept;
+    void requireStep(float deltaSeconds) const;
     void advance(float deltaSeconds, core::JobSystem* jobs);
     void prewarm();
     void step(float deltaSeconds, core::JobSystem* jobs);

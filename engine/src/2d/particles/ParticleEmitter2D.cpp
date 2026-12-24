@@ -876,8 +876,19 @@ void ParticleEmitter2D::hold() noexcept {
     previousPosition = position;
 }
 
+void ParticleEmitter2D::requireStep(float deltaSeconds) const {
+    if (!(deltaSeconds >= 0.0F && std::isfinite(deltaSeconds))) {
+        throw std::invalid_argument("The time of an update of a particle emitter must be a finite number of seconds of 0 or more.");
+    }
+
+    if (!position.isFinite() || !std::isfinite(scale) || !std::isfinite(rotation)) {
+        throw std::invalid_argument("The position, the scale and the rotation of a particle emitter must be finite numbers.");
+    }
+}
+
 // The bursts that the emitter held come before the time that starts to run, as they came before it.
 void ParticleEmitter2D::advance(float deltaSeconds, core::JobSystem* jobs) {
+    requireStep(deltaSeconds);
     placeChildren();
     for (const HeldBurst& burst : heldBursts) {
         burstGpu(burst);
@@ -996,9 +1007,10 @@ void ParticleEmitter2D::simulate(float deltaSeconds, std::size_t begin, std::siz
         math::Vec2& point = particles.positions[index];
         math::Vec2& motion = particles.velocities[index];
         math::Vec2 acceleration = gravity;
-        // A particle right on the center has no way out of it or around it, so neither acceleration moves it there.
-        if ((particles.radial[index] != 0.0F || particles.tangential[index] != 0.0F) && point != center) {
-            const math::Vec2 outward = (point - center).getNormalized();
+        // A particle right on the center, or one that a module or a strong pull threw past the range of its numbers, has no way out of the center or around it, so neither acceleration moves it there.
+        const math::Vec2 away = point - center;
+        if ((particles.radial[index] != 0.0F || particles.tangential[index] != 0.0F) && away.isFinite() && !away.isZero()) {
+            const math::Vec2 outward = away.getNormalized();
             acceleration += outward * particles.radial[index] + math::Vec2{-outward.y, outward.x} * particles.tangential[index];
         }
 
