@@ -51,7 +51,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.alpha *= texture(sampler2D(contour_texture, contour_sampler), turned).a;
 #endif
     if (contour_cut.z != 0.0) {
-        s.alpha *= clamp(1.0 - (length(haylen_draw_eye - f.world_position) - contour_cut.y) * contour_cut.z, 0.0, 1.0);
+        s.alpha *= clamp(1.0 - (haylen_draw_distance(f.world_position) - contour_cut.y) * contour_cut.z, 0.0, 1.0);
     }
 #endif
 }

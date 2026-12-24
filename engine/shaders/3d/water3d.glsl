@@ -87,7 +87,7 @@ const float kWaterReach = 200.0;
 
 // The light of the mirrored world that a ray from the water meets, with the share of the sky that it takes the place of. The ray meets the mirrored world as far from the water as the eye stands from it, so the waves tilt what lies far away more than what stands in the water.
 vec4 water3d_mirrored(vec3 point, vec3 direction, float roughness) {
-    vec4 reached = vec4(point + direction * distance(haylen_eye.xyz, point), 1.0);
+    vec4 reached = vec4(point + direction * haylen_draw_distance(point), 1.0);
     int count = int(water_reflection.y + 0.5);
     for (int index = 0; index < count; ++index) {
         vec4 view = water_mirrors[index * 5];
