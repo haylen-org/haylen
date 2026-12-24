@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -208,6 +209,11 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
     }
 
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
+    if (direction == FocusDirection::Up || direction == FocusDirection::Down) {
+        moveFocus(context, parts, *direction);
+        return false;
+    }
+
     const std::optional<Channel> channel = getFocusedChannel(context.getFocus().getFocusedTarget());
     if (!direction || !channel) {
         return false;
@@ -217,6 +223,31 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
     const double moved = Widgets::snap(getChannel(*channel) + step * Widgets::getStep(context, *direction), 0.0, 1.0, step);
     setChannel(*channel, static_cast<float>(moved));
     return commitPicked();
+}
+
+void ColorField::moveFocus(Context& context, const Parts& parts, FocusDirection direction) {
+    const std::array<std::pair<ItemStack::Id, math::Rect2D>, kChannelCount + 1> stops{{
+        {channelItems[0], parts.square},
+        {channelItems[1], parts.square},
+        {channelItems[2], parts.hue},
+        {channelItems[3], parts.opacity.value_or(math::Rect2D{})},
+        {entryItem, parts.text},
+    }};
+    const ItemStack::Id focused = context.getFocus().getFocusedTarget();
+    const auto found = std::ranges::find(stops, focused, &std::pair<ItemStack::Id, math::Rect2D>::first);
+    if (focused == 0 || found == stops.end()) {
+        return;
+    }
+
+    const std::ptrdiff_t step = direction == FocusDirection::Down ? 1 : -1;
+    for (std::ptrdiff_t stop = found - stops.begin() + step; stop >= 0 && stop < std::ssize(stops); stop += step) {
+        const auto& [item, area] = stops[static_cast<std::size_t>(stop)];
+        if (item != 0) {
+            Widgets::focusItem(context, item, area);
+            context.playSound(Theme::Sound::Focus);
+            return;
+        }
+    }
 }
 
 std::optional<ColorField::Channel> ColorField::getFocusedChannel(ItemStack::Id focused) const noexcept {
@@ -229,9 +260,9 @@ std::optional<ColorField::Channel> ColorField::getFocusedChannel(ItemStack::Id f
     return std::nullopt;
 }
 
-// The picker takes left and right while it shows, before the focus reaches a channel, so the first step of a screen reader on a channel moves it.
-bool ColorField::usesFocusDirection(FocusDirection direction) const noexcept {
-    return (direction == FocusDirection::Left || direction == FocusDirection::Right) && channelItems[static_cast<std::size_t>(Channel::Hue)] != 0;
+// The picker takes every direction while it shows, before the focus reaches a channel, so the first step of a screen reader on a channel moves it.
+bool ColorField::usesFocusDirection(FocusDirection) const noexcept {
+    return channelItems[static_cast<std::size_t>(Channel::Hue)] != 0;
 }
 
 float ColorField::getChannel(Channel channel) const noexcept {

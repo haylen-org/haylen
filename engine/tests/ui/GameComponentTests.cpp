@@ -1241,6 +1241,23 @@ TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
     key(input::Key::Right);
     frames();
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
+
+    // Down walks the brightness, the hue and the opacity beside the square to the text field under it, and up goes back.
+    button(input::GamepadButton::DpadDown);
+    button(input::GamepadButton::DpadLeft);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFF20000"}}));
+    button(input::GamepadButton::DpadRight);
+    button(input::GamepadButton::DpadDown);
+    button(input::GamepadButton::DpadRight);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF1500"}}));
+    button(input::GamepadButton::DpadDown);
+    button(input::GamepadButton::DpadDown);
+    button(input::GamepadButton::DpadUp);
+    button(input::GamepadButton::DpadLeft);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#F2FF1500"}}));
 }
 
 // The text field of the picker changes the color once its text reads as a color, keeps the color and shows as invalid while it does not, and shows the color again once the editing ends.
