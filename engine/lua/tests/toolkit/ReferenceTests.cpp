@@ -38,6 +38,9 @@ class ReferenceTest : public ::testing::Test {
     // Adds the string keys of the table at the index that do not start with two underscores, the metamethods.
     static void collectNames(lua_State* L, int index, std::set<std::string>& names);
 
+    // Adds the writable properties of the metatable at the top of the stack that are named after an event, such as `onChange`, as `<type>.<property>`.
+    static void collectListenerProperties(lua_State* L, std::string_view type, std::set<std::string>& found);
+
     test::LuaFixture fixture;
 };
 
@@ -139,6 +142,26 @@ void ReferenceTest::collectNames(lua_State* L, int index, std::set<std::string>&
     }
 }
 
+void ReferenceTest::collectListenerProperties(lua_State* L, std::string_view type, std::set<std::string>& found) {
+    lua_pushstring(L, "__writable");
+    if (lua_rawget(L, -2) != LUA_TTABLE) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    lua_pushnil(L);
+    while (lua_next(L, -2) != 0) {
+        const std::string_view name = lua_type(L, -2) == LUA_TSTRING ? Stack::read<std::string_view>(L, -2) : std::string_view{};
+        if (name.size() > 2 && name.starts_with("on") && std::isupper(static_cast<unsigned char>(name[2])) != 0) {
+            found.insert(std::format("{}.{}", type, name));
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+}
+
 TEST_F(ReferenceTest, NamesEveryFieldOfAModuleOnItsPageInCamelCase) {
     lua_State* L = fixture.lua();
     lua_getglobal(L, "modules");
@@ -190,6 +213,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
     std::set<std::string> undocumented;
     std::set<std::string> misnamed;
     std::set<std::string> twice;
+    std::set<std::string> listeners;
     std::size_t types = 0;
     lua_pushnil(L);
     while (lua_next(L, LUA_REGISTRYINDEX) != 0) {
@@ -202,6 +226,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
         // Every type that `ClassBuilder` binds keeps the getters of its properties under `__properties`.
         const std::string type = Stack::read<std::string>(L, -2);
         const int metatable = lua_gettop(L);
+        collectListenerProperties(L, type, listeners);
         std::set<std::string> properties;
         std::set<std::string> methods;
         lua_pushstring(L, "__properties");
@@ -251,6 +276,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
     EXPECT_TRUE(misnamed.empty()) << "These members of bound types are not in camelCase: " << testing::PrintToString(misnamed);
     EXPECT_TRUE(undocumented.empty()) << "The reference in \"docs/lua-api\" leaves out these members of bound types: " << testing::PrintToString(undocumented);
     EXPECT_TRUE(twice.empty()) << "These types set a property both as a property and with a method: " << testing::PrintToString(twice);
+    EXPECT_TRUE(listeners.empty()) << "These properties take listeners, which an object takes through \"on\": " << testing::PrintToString(listeners);
 }
 
 } // namespace haylen::lua

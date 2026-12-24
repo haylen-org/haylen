@@ -546,10 +546,14 @@ TEST(SceneTest, EverythingASceneOwnsEndsWhenItUnloads) {
         tween = require('haylen.tween')
         events = require('haylen.events')
         ui = require('haylen.ui')
+        changed = require('haylen.signal').newSignal()
         fired = {}
+        plain = {}
+        events.on('ping', function() fired[#fired + 1] = 'plain' end, {owner = plain, priority = 1})
         owner = {
             load = function(self)
                 events.on('ping', function() fired[#fired + 1] = 'event' end, {owner = self})
+                changed:connect(function() fired[#fired + 1] = 'signal' end, {owner = self})
             end,
             enter = function(self)
                 timer.after(0.05, function() fired[#fired + 1] = 'timer' end, {owner = self})
@@ -563,15 +567,15 @@ TEST(SceneTest, EverythingASceneOwnsEndsWhenItUnloads) {
     )");
     // clang-format on
     fixture.frames(1);
-    fixture.runLua("events.emit('ping')");
-    EXPECT_EQ(fixture.lua("return tostring(owner.gui.mounted) .. ' ' .. table.concat(fired, ', ')"), "true event");
+    fixture.runLua("events.emit('ping') changed:emit()");
+    EXPECT_EQ(fixture.lua("return tostring(owner.gui.mounted) .. ' ' .. table.concat(fired, ', ')"), "true plain, event, signal");
 
     fixture.runLua("scene.pop()");
     fixture.frames(1);
     const std::string value = fixture.lua("return owner.value.x");
-    fixture.runLua("events.emit('ping')");
+    fixture.runLua("events.emit('ping') changed:emit()");
     fixture.frames(10, 0.05);
-    EXPECT_EQ(fixture.lua("return tostring(owner.gui.mounted) .. ' ' .. table.concat(fired, ', ')"), "false event, unload");
+    EXPECT_EQ(fixture.lua("return tostring(owner.gui.mounted) .. ' ' .. table.concat(fired, ', ')"), "false plain, event, signal, unload, plain");
     EXPECT_EQ(fixture.lua("return owner.value.x"), value);
     EXPECT_NE(fixture.lua("ui.mount(ui.label{text = 'x'}, {owner = 3})").find("An owner must be a table or a userdata"), std::string::npos);
 }

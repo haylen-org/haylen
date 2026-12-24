@@ -418,16 +418,21 @@ TEST(CoreTest, SchedulesTimersOnTheFrameClock) {
         fired, ticks = 0, 0
         once = timer.after(0.1, function() fired = fired + 1 end)
         repeating = timer.every(0.1, function() ticks = ticks + 1 end, {count = 3})
-        paused = timer.every(0.1, function() error('paused timers never fire') end)
+        resumed = 0
+        paused = timer.every(0.1, function() resumed = resumed + 1 end)
         paused.paused = true
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return once.active and paused.paused"), "true");
     fixture.frames(20, 0.05);
-    EXPECT_EQ(fixture.lua("return fired .. ' ' .. ticks"), "1 3");
+    EXPECT_EQ(fixture.lua("return fired .. ' ' .. ticks .. ' ' .. resumed"), "1 3 0");
     EXPECT_EQ(fixture.lua("return once.active or repeating.active"), "false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    fixture.runLua("paused.paused = false");
+    fixture.frames(3, 0.05);
+    EXPECT_EQ(fixture.lua("return resumed > 0 and paused.active and not paused.paused"), "true");
 
     fixture.runLua("paused:cancel() failing = timer.after(0, function() error('timer failure') end)");
     EXPECT_EQ(fixture.lua("return paused.active"), "false");
@@ -436,26 +441,6 @@ TEST(CoreTest, SchedulesTimersOnTheFrameClock) {
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("timer failure"), std::string::npos);
     EXPECT_NE(fixture.lua("timer.after(1, 'not a function')").find("error: "), std::string::npos);
-}
-
-TEST(CoreTest, ATimerHandlePausesAndResumesItsTimer) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        timer = require('haylen.timer')
-        ticks = 0
-        ticker = timer.every(0.1, function() ticks = ticks + 1 end)
-        ticker.paused = true
-    )");
-    // clang-format on
-
-    fixture.frames(6, 0.05);
-    EXPECT_EQ(fixture.lua("return ticks"), "0");
-    fixture.runLua("ticker.paused = false");
-    fixture.frames(3, 0.05);
-    EXPECT_EQ(fixture.lua("return ticks > 0 and ticker.active and not ticker.paused"), "true");
-    fixture.runLua("ticker:cancel()");
-    EXPECT_EQ(fixture.lua("return ticker.active"), "false");
 }
 
 // A cancelled timer never runs again and lets go of its function, and once the owner of a timer ends, nothing but the owner holds its function, even before any update follows.

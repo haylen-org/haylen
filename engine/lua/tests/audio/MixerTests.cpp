@@ -138,10 +138,12 @@ TEST_F(MixerTest, ChainsOfEffectsComeFromDescriptions) {
     EXPECT_EQ(fixture->lua("return chain.glue.threshold .. ' ' .. chain.glue.ratio .. ' ' .. chain[2].shape .. ' ' .. chain.level.pan .. ' ' .. chain[7].semitones .. ' ' .. chain[8].bits"), "-18.0 3.0 hard -0.25 -5.0 6.0");
 
     // A bus takes the chain in one call, in order, and tweens animate the parameters of its effects.
-    fixture->runLua("audio.addBusEffect('music', chain) tween = require('haylen.tween') tween.to(chain.level, 0.5, {volume = 0.2})");
+    fixture->runLua("audio.addBusEffect('music', chain) tween = require('haylen.tween') tween.to(chain.level, 0.5, {volume = 0.2}) lowpass = audio.newEffect('lowpass', {cutoff = 2000}) tween.to(lowpass, 0.5, {cutoff = 500})");
     EXPECT_EQ(fixture->lua("local list = audio.busEffects('music') return #list .. ' ' .. tostring(list[1] == chain.glue) .. ' ' .. tostring(list[8] == chain[8]) .. ' ' .. tostring(chain.glue.attached)"), "8 true true true");
-    fixture->frames(40);
-    EXPECT_EQ(fixture->lua("return string.format('%.2f %.1f', chain.level.volume, chain.glue.reduction)"), "0.20 0.0");
+    fixture->frames(15);
+    EXPECT_EQ(fixture->lua("return lowpass.cutoff < 2000 and lowpass.cutoff > 500"), "true");
+    fixture->frames(25);
+    EXPECT_EQ(fixture->lua("return string.format('%.2f %.1f %.1f', chain.level.volume, chain.glue.reduction, lowpass.cutoff)"), "0.20 0.0 500.0");
 
     // A chain whose last effect is taken joins no effect at all, so the app adds it again once it changed the chain.
     EXPECT_NE(fixture->lua("spare = audio.newEffect('gain') audio.addBusEffect('sfx', {spare, echo})").find("already processes another bus or voice"), std::string::npos);
@@ -157,15 +159,6 @@ TEST_F(MixerTest, ChainsOfEffectsComeFromDescriptions) {
     EXPECT_NE(fixture->lua("audio.newEffects({3})").find("The effects of a chain are a list of audio effects and descriptions of them."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffect('compressor', {ratio = 50})").find("A compressor ratio must be from 1 to 20."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffect('distortion', {shape = 'fold'})").find("fold"), std::string::npos);
-}
-
-TEST_F(MixerTest, TweensAnimateEffectParameters) {
-    const auto fixture = makeEngine();
-    fixture->runLua("tween = require('haylen.tween') lowpass = audio.newEffect('lowpass', {cutoff = 2000}) tween.to(lowpass, 0.5, {cutoff = 500})");
-    fixture->frames(15);
-    EXPECT_EQ(fixture->lua("return lowpass.cutoff < 2000 and lowpass.cutoff > 500"), "true");
-    fixture->frames(30);
-    EXPECT_EQ(fixture->lua("return lowpass.cutoff"), "500.0");
 }
 
 TEST_F(MixerTest, SpatializesAndFollowsCameras) {

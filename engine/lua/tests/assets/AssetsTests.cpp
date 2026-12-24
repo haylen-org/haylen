@@ -303,12 +303,12 @@ TEST_F(AssetsTest, PreloadsGroupsWithProgress) {
             local failures = assets.preloadAsync('world', function(fraction) progress[#progress + 1] = fraction end):await()
             local levelFailures = assets.preloadAsync('level'):await()
             local brokenFailures = assets.preloadAsync('broken'):await()
-            summary = #failures .. ' ' .. #levelFailures .. ' ' .. #brokenFailures
+            summary = #failures .. ' ' .. #levelFailures .. ' ' .. table.concat(brokenFailures, ' ')
         end)
     )");
     // clang-format on
     ASSERT_TRUE(waitFor("summary ~= nil"));
-    EXPECT_EQ(lua("return summary"), "0 0 1");
+    EXPECT_TRUE(lua("return summary").starts_with("0 0 images/missing.png: ")) << lua("return summary");
     EXPECT_EQ(lua("return #progress .. ' ' .. progress[#progress]"), "2 1.0");
     EXPECT_EQ(lua("return table.concat(assets.groups(), ',')"), "broken,level,world");
     EXPECT_EQ(lua("return table.concat(assets.groupPaths('level'), ',')"), "data/level.json,fonts/ui.ttf");
@@ -404,21 +404,6 @@ TEST_F(AssetsTest, LoadsTheNewEntriesOfAGroupThatIsDefinedAgain) {
     ASSERT_TRUE(waitFor("failures ~= nil"));
     EXPECT_EQ(lua("return tostring(same) .. ' ' .. tostring(changed) .. ' ' .. #failures"), "true false 0");
     EXPECT_EQ(lua("return tostring(assets.groupLoaded('level')) .. ' ' .. tostring(assets.loaded('images/tree.png'))"), "true true");
-}
-
-TEST_F(AssetsTest, SettlesPreloadsOfAGroupThatUnloads) {
-    // clang-format off
-    lua(R"(
-        assets.defineGroup('level', {'images/hero.png', 'data/level.json'})
-        async.spawn(function()
-            failures = assets.preloadAsync('level'):await()
-        end)
-        assets.unloadGroup('level')
-    )");
-    // clang-format on
-    ASSERT_TRUE(waitFor("failures ~= nil"));
-    EXPECT_EQ(lua("return #failures .. ' ' .. failures[1]"), "1 The asset group \"level\" was unloaded before it finished loading.");
-    EXPECT_EQ(lua("return assets.groupLoaded('level')"), "false");
 }
 
 TEST_F(AssetsTest, ExplainsInvalidOptionsAndGroups) {

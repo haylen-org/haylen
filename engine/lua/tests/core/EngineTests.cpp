@@ -608,6 +608,7 @@ TEST_F(EngineTest, NamesTheKindAndThePhaseOfErrors) {
         test::LuaFixture fixture({{"source/main.lua", "local broken = "}});
         EXPECT_EQ(fixture.engine().getErrorRecord().at("code"), "syntax");
         EXPECT_EQ(fixture.engine().getErrorRecord().at("phase"), "startup");
+        EXPECT_EQ(fixture.engine().getErrorRecord().at("file"), "source/main.lua");
     }
     {
         test::LuaFixture fixture({{"source/main.lua", "require('haylen.scene').push({update = function() require('broken') end})"}, {"source/broken.lua", "return {"}});
@@ -664,15 +665,9 @@ TEST_F(EngineTest, HandsTheErrorThatStoppedTheAppToTheHost) {
 }
 
 TEST_F(EngineTest, TurnsStartupFailuresIntoErrors) {
-    {
-        test::LuaFixture failing({}, std::make_unique<test::TestApplication>([](haylen::core::Engine&) { throw std::runtime_error("cannot start"); }));
-        ASSERT_NE(failing.engine().getError(), nullptr);
-        EXPECT_STREQ(failing.engine().getError()->what(), "cannot start");
-    }
-
-    test::LuaFixture broken({{"source/main.lua", "this is not lua"}});
-    ASSERT_NE(broken.engine().getError(), nullptr);
-    EXPECT_NE(std::string_view(broken.engine().getError()->what()).find("source/main.lua"), std::string::npos);
+    test::LuaFixture failing({}, std::make_unique<test::TestApplication>([](haylen::core::Engine&) { throw std::runtime_error("cannot start"); }));
+    ASSERT_NE(failing.engine().getError(), nullptr);
+    EXPECT_STREQ(failing.engine().getError()->what(), "cannot start");
 }
 
 TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {

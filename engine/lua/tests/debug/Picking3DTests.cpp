@@ -136,18 +136,10 @@ TEST_F(Picking3DTest, MovesWhatASourceOfAScriptPlacesThroughTheSource) {
     frames();
     slide(middle(), middle() + haylen::math::Vec2{40.0F, 0.0F});
     EXPECT_GT(number("car.transform:column(4).x"), 0.1);
-}
 
-// A source without a function that moves gives the gizmo nothing to drag, so an edit never stands for one frame alone.
-TEST_F(Picking3DTest, LeavesWhatASourceOnlyPlacesWhereItIs) {
-    // clang-format off
-    getFixture().runLua(R"(
-        car = world:add({mesh = triangle, materials = {material}})
-        graphics3d.addPickSource('traffic', {place = function(instance) return {transform = instance.transform} end})
-    )");
-    // clang-format on
+    // A source without a function that moves only places the instance, so the finger leaves it where it is.
+    getFixture().runLua("car.transform = m.mat4() graphics3d.addPickSource('road', {place = function(instance) return {transform = instance.transform} end})");
     frames();
-    tap(middle());
     slide(middle(), middle() + haylen::math::Vec2{40.0F, 0.0F});
     EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == car)"), "true");
     EXPECT_EQ(number("car.transform:column(4).x"), 0.0);

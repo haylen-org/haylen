@@ -165,40 +165,6 @@ TEST_F(EventsPluginTest, HearsTheEventsThatAPluginRegistersThroughTheContract) {
     EXPECT_NE(fixture.lua("events.emit('maps.regionChanged', 1)").find("belongs to the engine or a plugin, so only they publish it."), std::string::npos);
 }
 
-TEST(EventsTest, ScenesListenForAsLongAsTheyLive) {
-    test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        haylen = require('haylen')
-        scene = require('haylen.scene')
-        signal = require('haylen.signal')
-        timer = require('haylen.timer')
-        events = require('haylen.events')
-        changed = signal.newSignal()
-        heard = {}
-        Level = haylen.class('Level')
-        function Level:enter()
-            changed:connect(function(value) heard[#heard + 1] = 'signal ' .. value end, {owner = self})
-            events.on('score', function(value) heard[#heard + 1] = 'event ' .. value end, {owner = self})
-            timer.every(0.1, function() heard[#heard + 1] = 'tick' end, {owner = self, count = 50})
-        end
-        level = Level()
-        plain = {}
-        events.on('score', function(value) heard[#heard + 1] = 'plain ' .. value end, {owner = plain, priority = 1})
-        scene.push(level)
-    )");
-    // clang-format on
-    fixture.frames(1);
-    fixture.runLua("changed:emit(1) events.emit('score', 2)");
-    fixture.frames(6, 0.02);
-    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "signal 1, plain 2, event 2, tick");
-    fixture.runLua("heard = {} scene.pop()");
-    fixture.frames(1);
-    fixture.runLua("changed:emit(3) events.emit('score', 4)");
-    fixture.frames(10, 0.02);
-    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "plain 4");
-}
-
 TEST(EventsTest, OwnerFunctionsDoNotKeepTheirOwnerAlive) {
     test::LuaFixture fixture;
     // clang-format off
