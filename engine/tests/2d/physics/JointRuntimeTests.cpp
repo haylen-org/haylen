@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -119,6 +120,10 @@ TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
     const float weight = shelf.getMass() * 980.0F;
     Joint2D glue = world.addJoint(Joint2D::Type::Fixed, shelf, std::nullopt, {.breakForce = weight * 5.0F});
     EXPECT_NEAR(glue.getBreakForce().value_or(0.0F), weight * 5.0F, weight * 0.01F);
+
+    Joint2D endless = world.addJoint(Joint2D::Type::Fixed, shelf, std::nullopt, {.breakForce = std::numeric_limits<float>::infinity()});
+    EXPECT_FALSE(endless.getBreakForce().has_value());
+    endless.destroy();
     simulate(2.0F);
     EXPECT_TRUE(glue.isValid());
     EXPECT_NEAR(glue.getLoad().force, weight, weight * 0.05F);

@@ -11,6 +11,10 @@
 
 namespace haylen::physics2d::box2d {
 
+float Joints2D::toThreshold(float value, float factor) noexcept {
+    return value < FLT_MAX ? std::min(value / factor, FLT_MAX) : FLT_MAX;
+}
+
 std::uint64_t Joints2D::add(Simulation2D& simulation, Joint2D::Type type, std::uint64_t first, std::optional<std::uint64_t> second, const Joint2D::Options& options) {
     const float scale = simulation.getScale();
     const b2WorldId world = simulation.getWorld();
@@ -37,8 +41,8 @@ std::uint64_t Joints2D::add(Simulation2D& simulation, Joint2D::Type type, std::u
     base.bodyIdB = b;
     base.localFrameA = {.p = b2Body_GetLocalPoint(a, pointA), .q = {.c = axis.x, .s = axis.y}};
     base.localFrameB = {.p = b2Body_GetLocalPoint(b, pointB), .q = b2InvMulRot(b2Body_GetRotation(b), b2MulRot(b2Body_GetRotation(a), base.localFrameA.q))};
-    base.forceThreshold = options.breakForce ? *options.breakForce / scale : FLT_MAX;
-    base.torqueThreshold = options.breakTorque ? *options.breakTorque / (scale * scale) : FLT_MAX;
+    base.forceThreshold = toThreshold(options.breakForce.value_or(FLT_MAX), scale);
+    base.torqueThreshold = toThreshold(options.breakTorque.value_or(FLT_MAX), scale * scale);
     base.collideConnected = options.collideConnected;
     b2JointId joint{};
 
@@ -250,10 +254,10 @@ void Joints2D::setValue(Simulation2D& simulation, std::uint64_t id, JointValue w
     const float scale = simulation.getScale();
     switch (which) {
     case JointValue::BreakForce:
-        b2Joint_SetForceThreshold(joint, std::isinf(value) ? FLT_MAX : value / scale);
+        b2Joint_SetForceThreshold(joint, toThreshold(value, scale));
         break;
     case JointValue::BreakTorque:
-        b2Joint_SetTorqueThreshold(joint, std::isinf(value) ? FLT_MAX : value / (scale * scale));
+        b2Joint_SetTorqueThreshold(joint, toThreshold(value, scale * scale));
         break;
     case JointValue::RestLength:
         b2DistanceJoint_SetRestLength(joint, value / scale);

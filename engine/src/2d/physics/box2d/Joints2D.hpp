@@ -53,6 +53,9 @@ class Joints2D final {
     [[nodiscard]] static float toBox2D(float value, float factor);
     [[nodiscard]] static float fromBox2D(float value, float factor);
 
+    // Returns the force or the torque that breaks a joint in Box2D units, where a joint without a limit holds the largest float.
+    [[nodiscard]] static float toThreshold(float value, float factor) noexcept;
+
     [[nodiscard]] static float getLimit(const Simulation2D& simulation, b2JointId joint, JointValue which);
 };
 
