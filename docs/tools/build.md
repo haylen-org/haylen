@@ -1224,7 +1224,7 @@ Each request gets an id, which its answer carries as `request`, and a promise. T
 | `clearFiles` | | `{revision}` once the app stopped and the package is empty |
 | `applyChanges` | | `{revision, report}` once the frame that applied the changes ended |
 | `run` | | `{revision, app, error}` once the app started |
-| `loadZip` | `{bytes}` | `{revision, app, error}` once the app of the zipped package started |
+| `loadZip` | `{bytes}`, an `ArrayBuffer` or a view of one | `{revision, app, error}` once the app of the zipped package started |
 | `stop` | | `{revision}` once the app ended |
 | `pause`, `resume` | | `{paused}` |
 | `console` | `{line}` | `{ok, output}` once the next frame ran the line |
@@ -1248,7 +1248,7 @@ The request `edit` applies a batch of operations to the package that plays, all 
 - `{op: "remove", path}` removes a file.
 - `{op: "rename", from, to}` moves a file to another path, replacing a file there.
 
-Paths are relative to the root of the package, such as `source/main.lua` or `content/ui/logo.png`. The batch checks every operation before it changes anything. A path that is absolute or leaves the package fails it with `invalidPath`, and a remove or a rename of a file that the package does not hold at that point of the batch fails it with `missingFile`. A batch after which the package would hold more files or bytes than `Module.haylen.projectBudget` allows fails with `projectBudget` and a sentence that names both counts, and so does a zipped package of `loadZip`, so a project never fills the memory of the page. Every batch that applied makes a new revision of the package, a number that grows by one, which its answer carries. The app reads an edited file the next time it loads it, and `applyChanges` applies the files of every batch since the last `applyChanges` at once.
+Paths are relative to the root of the package, such as `source/main.lua` or `content/ui/logo.png`. The batch checks every operation before it changes anything. A path that is empty, is absolute or leaves the package fails it with `invalidPath`, and a remove or a rename of a file that the package does not hold at that point of the batch fails it with `missingFile`. A batch after which the package would hold more files or bytes than `Module.haylen.projectBudget` allows fails with `projectBudget` and a sentence that names both counts, and so does a zipped package of `loadZip`, so a project never fills the memory of the page. Every batch that applied makes a new revision of the package, a number that grows by one, which its answer carries. The app reads an edited file the next time it loads it, and `applyChanges` applies the files of every batch since the last `applyChanges` at once.
 
 A page without a release, `packageData` or `packageUrl`, such as a page of the editor before its first project, starts with an empty package and shows the empty screen of a stopped app until the editor runs a project, since a package without files plays no app on any platform and the log says so. The request `clearFiles` stops the app and empties the package, for a project that the editor writes file by file before `run`. The request `loadZip` replaces the package with a zipped one and runs it, and bytes that are no zip archive fail it with `package` and leave the app as it is.
 

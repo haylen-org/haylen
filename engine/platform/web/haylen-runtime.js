@@ -212,6 +212,10 @@ class HaylenEditorHost {
         return { namespace: userData.storageNamespace ?? null, available: refusal === "", reason: refusal === "" ? null : refusal };
     }
 
+    static isBytes(value) {
+        return value instanceof ArrayBuffer || ArrayBuffer.isView(value);
+    }
+
     // A write carries its content as a string, which goes as UTF-8, or as bytes, an `ArrayBuffer` or a view of one.
     static encodeEdits(operations) {
         if (!Array.isArray(operations)) {
@@ -227,8 +231,8 @@ class HaylenEditorHost {
             const content = operation.content;
             if (typeof content === "string") {
                 buffers.push(new TextEncoder().encode(content));
-            } else if (content instanceof ArrayBuffer || ArrayBuffer.isView(content)) {
-                buffers.push(content instanceof ArrayBuffer ? new Uint8Array(content) : new Uint8Array(content.buffer, content.byteOffset, content.byteLength));
+            } else if (HaylenEditorHost.isBytes(content)) {
+                buffers.push(HaylenRuntime.view(content));
             } else {
                 throw HaylenEngineCalls.failure("invalidRequest", "The write of \"" + operation.path + "\" needs its content as a string or as bytes.");
             }
@@ -267,10 +271,13 @@ class HaylenEditorHost {
         return this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_run_files(request), Module._haylen_web_editor_error));
     }
 
-    // Replaces the package with a zipped one, as bytes, and runs it.
+    // Replaces the package with a zipped one, whose bytes are an `ArrayBuffer` or a view of one, and runs it.
     loadZip(request, params) {
-        const data = params.bytes instanceof Uint8Array ? params.bytes : new Uint8Array(params.bytes);
-        return HaylenEngineCalls.withBytes(data, (pointer, length) => this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_load_zip(request, pointer, length), Module._haylen_web_editor_error)));
+        if (!HaylenEditorHost.isBytes(params.bytes)) {
+            throw HaylenEngineCalls.failure("invalidRequest", "The request \"loadZip\" needs the zipped package in \"bytes\", as an ArrayBuffer or a view of one.");
+        }
+
+        return HaylenEngineCalls.withBytes(HaylenRuntime.view(params.bytes), (pointer, length) => this.completeLater(request, () => HaylenEngineCalls.checked(Module._haylen_web_load_zip(request, pointer, length), Module._haylen_web_editor_error)));
     }
 
     // Ends the app and leaves an empty canvas until the next run.

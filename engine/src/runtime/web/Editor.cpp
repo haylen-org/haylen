@@ -196,11 +196,18 @@ std::string Editor::readPath(const core::Json& operation, const char* key) {
         throw Call::Error("invalidRequest", std::string("An edit needs the path \"") + key + "\" as a string.");
     }
 
+    std::string path;
     try {
-        return io::Path::normalize(found->get<std::string>());
+        path = io::Path::normalize(found->get<std::string>());
     } catch (const std::invalid_argument& error) {
         throw Call::Error("invalidPath", error.what());
     }
+
+    if (path.empty()) {
+        throw Call::Error("invalidPath", "An edit names a file by its path in the package, such as \"source/main.lua\", not an empty path.");
+    }
+
+    return path;
 }
 
 // An edit is `{op: "write", path, bytes}` with the index of its buffer, `{op: "remove", path}` or `{op: "rename", from, to}`.
