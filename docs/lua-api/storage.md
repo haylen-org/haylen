@@ -1041,4 +1041,5 @@ These messages come from the save slots.
 | `The device holds no save slot "<slot>" to push.` | The function `storage.pushSlotAsync` named a slot that the device lacks. |
 | `The save backend "<backend>" could not store the save slot "<slot>". <reason>` | The backend failed to upload the slot, with the reason it gave. The download, the list and the removal fail with `could not read the save slot`, `could not list its save slots` and `could not remove the save slot`. |
 | `The save backend "<backend>" listed its save slots in something other than a list of their names.` | The backend answered a listing with another value. |
+| `The save backend "<backend>" gave no answer.` | The plugin of the backend let a call go without saying how it ended. |
 | `The save backend "<backend>" was removed before it answered.` | The plugin of the backend removed it, or ended, while a call waited for it. |

@@ -33,6 +33,11 @@ class HeldAuthenticator final : public net::AuthenticatorProvider {
         return signOuts;
     }
 
+    // Lets every sign-in go without an answer.
+    void drop() {
+        pending.clear();
+    }
+
     // Answers the sign-in that waits longest, with the ticket as the bytes of a text.
     void answer(net::AuthenticatorClient::Outcome outcome, std::string_view account, std::string_view name, std::string_view ticket);
 

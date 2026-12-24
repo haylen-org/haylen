@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <optional>
 #include <string>
 #include <utility>
 
-#include "haylen/core/ContractCallback.hpp"
+#include "core/ContractAnswer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Frames.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/NamedRegistry.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
@@ -141,8 +143,12 @@ std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::st
 }
 
 void NetPlugin::findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done) {
-    const MatchmakerClient client = matchmakers->find(matchmaker);
-    client.findLobbies(filter, core::ContractCallback::make(owner.guard(std::move(done))));
+    const auto entry = matchmakers->resolve(matchmaker);
+    // clang-format off
+    core::ContractAnswer<MatchmakerClient::Found>::ask(*jobs, {.name = std::format("The matchmaker \"{}\"", matchmaker), .lifetime = entry.lifetime}, std::move(owner), [done = std::move(done)](const core::Result<const MatchmakerClient::Found*>& answer) {
+        done(answer.isOk() ? *answer.getValue() : MatchmakerClient::Found{.code = answer.getFailure().code, .message = answer.getFailure().message});
+    }, [&](HaylenCallback found) { entry.client.findLobbies(filter, found); });
+    // clang-format on
 }
 
 // The two entries share an owner of their own, which ends as soon as the connection closes.
@@ -206,8 +212,12 @@ bool NetPlugin::updateLobbies(double now, core::FailureList& failures) {
 }
 
 void NetPlugin::signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done) {
-    const AuthenticatorClient client = authenticators->find(authenticator);
-    client.signIn(options, core::ContractCallback::make(owner.guard(std::move(done))));
+    const auto entry = authenticators->resolve(authenticator);
+    // clang-format off
+    core::ContractAnswer<AuthenticatorClient::SignIn>::ask(*jobs, {.name = std::format("The authenticator \"{}\"", authenticator), .lifetime = entry.lifetime}, std::move(owner), [done = std::move(done)](const core::Result<const AuthenticatorClient::SignIn*>& answer) {
+        done(answer.isOk() ? *answer.getValue() : AuthenticatorClient::SignIn{.outcome = AuthenticatorClient::Outcome::Failed, .message = answer.getFailure().message});
+    }, [&](HaylenCallback signedIn) { entry.client.signIn(options, signedIn); });
+    // clang-format on
 }
 
 void NetPlugin::signOut(std::string_view authenticator) {

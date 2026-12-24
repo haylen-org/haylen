@@ -345,4 +345,32 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     EXPECT_EQ(sentence, R"(No authenticator is named "test.Missing". Add the plugin that provides it to the app.)");
 }
 
+// A sign-in fails once its authenticator leaves the app or lets the call go, so nobody waits for an account that never comes.
+TEST_F(NetworkExtensionsTest, FailsTheSignInOfAnAuthenticatorThatNeverAnswers) {
+    auto authenticator = std::make_unique<test::HeldAuthenticator>();
+    const AuthenticatorsClient authenticators = fixture.engine().getClient<AuthenticatorsClient>();
+    const HaylenHandle added = authenticators.add("test.Account", authenticator->getClient(), test::Owners::make(fixture.engine()));
+    std::vector<std::string> failures;
+    // clang-format off
+    const auto hear = [&failures](const AuthenticatorClient::SignIn& signIn) {
+        ASSERT_EQ(signIn.outcome, AuthenticatorClient::Outcome::Failed);
+        failures.emplace_back(signIn.message);
+    };
+    // clang-format on
+
+    getNet().signIn("test.Account", core::Variant(), {}, hear);
+    authenticator->drop();
+    ASSERT_TRUE(fixture.frameUntil([&failures] { return failures.size() == 1; }));
+    EXPECT_EQ(failures.back(), R"(The authenticator "test.Account" gave no answer.)");
+
+    getNet().signIn("test.Account", core::Variant(), {}, hear);
+    authenticators.remove(added);
+    ASSERT_TRUE(fixture.frameUntil([&failures] { return failures.size() == 2; }));
+    EXPECT_EQ(failures.back(), R"(The authenticator "test.Account" was removed before it answered.)");
+
+    authenticator.reset();
+    fixture.frames(2);
+    EXPECT_EQ(failures.size(), 2U);
+}
+
 } // namespace haylen::net

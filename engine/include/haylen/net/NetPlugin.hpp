@@ -138,7 +138,7 @@ class NetPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options);
     [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby);
 
-    // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found, which stays valid while the function runs. Throws `core::ContractError` as `hostLobby` does.
+    // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found or why the search failed, which stays valid while the function runs. A matchmaker that refuses the search, leaves the app or lets the call go fails the search. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds.
     void findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);
 
     // Connects to a `LobbyServer` over the client peer and adds the connection to the matchmakers and the transports under the name, such as `my-game.Lobbies`, which `hostLobby`, `joinLobby`, `findLobbies` and `openPeer` then take. The plugin updates the connection until it closes, which its owner ends with itself, and then the name is free again. Throws `core::ContractError` with `invalid` for a name without an id and a dot or that another matchmaker or transport holds, and `std::invalid_argument` for options that `LobbyConnection::create` refuses.
@@ -147,7 +147,7 @@ class NetPlugin final : public core::Plugin {
     // Makes a lobby server that the plugin updates at the start of every frame. Throws `std::invalid_argument` for options out of their ranges.
     [[nodiscard]] std::shared_ptr<LobbyServer> createLobbyServer(const LobbyServer::Options& options);
 
-    // Signs the player in with the authenticator that a plugin added under the name, with the options that the authenticator documents, and calls the function once on the frame thread while the owner lasts, with how it ended, which stays valid while the function runs. Throws `core::ContractError` with `notFound` for a name that no authenticator holds, and with the failure of the authenticator when it refuses the options.
+    // Signs the player in with the authenticator that a plugin added under the name, with the options that the authenticator documents, and calls the function once on the frame thread while the owner lasts, with how it ended, which stays valid while the function runs. An authenticator that refuses the options, leaves the app or lets the call go fails the sign-in. Throws `core::ContractError` with `notFound` for a name that no authenticator holds.
     void signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done);
     void signOut(std::string_view authenticator);
 

@@ -609,7 +609,7 @@ Searches the lobbies of the matchmaker of the name `matchmaker` that the player 
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the search up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the search up. |
 
-A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with its sentence and the code that the matchmaker gave, or `failed`.
+A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with its sentence and the code that the matchmaker gave, or `failed`. A matchmaker that leaves the app or lets the search go without an answer fails it with the code `failed` too.
 
 ```lua
 local async = require('async')
@@ -695,7 +695,7 @@ Signs the player in with the authenticator that a plugin added under the name `a
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the sign-in up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the sign-in up. |
 
-When the player turns the sign-in down, the promise rejects with the code `cancelled` and `The player turned the sign-in down.`, which never reaches the error screen. A sign-in that fails rejects with the code `failed` and the sentence of the authenticator, and one that is given up rejects with the code `cancelled`.
+When the player turns the sign-in down, the promise rejects with the code `cancelled` and `The player turned the sign-in down.`, which never reaches the error screen. A sign-in that fails rejects with the code `failed` and the sentence of the authenticator, and one that is given up rejects with the code `cancelled`. An authenticator that leaves the app or lets the sign-in go without an answer fails it with the code `failed` too.
 
 ```lua
 local async = require('async')
@@ -2822,6 +2822,10 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The player holds a peer of this lobby already. Close it before another one opens.` | A second `net.newPeer` named the lobby. |
 | `Only the owner of the lobby opens the peer of its server.` | Another member asked `net.newPeer` for the role `'server'`. |
 | `No authenticator is named "<name>". Add the plugin that provides it to the app.` | The functions `net.signInAsync` or `net.signOut` named an authenticator that no plugin of the app added. |
+| `The authenticator "<name>" gave no answer.` | The authenticator let a sign-in go without saying how it ended. The promise of `net.signInAsync` rejects with it. |
+| `The authenticator "<name>" was removed before it answered.` | The plugin of the authenticator removed it, or ended, while `net.signInAsync` waited for it. |
+| `The matchmaker "<name>" gave no answer.` | The matchmaker let a search go without saying what it found. The promise of `net.findLobbiesAsync` rejects with it. |
+| `The matchmaker "<name>" was removed before it answered.` | The plugin of the matchmaker removed it, or ended, while `net.findLobbiesAsync` waited for it. |
 | `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:replaceData` ran on a lobby whose state is not `'entered'`. |
 | The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
