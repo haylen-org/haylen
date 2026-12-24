@@ -1697,7 +1697,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `lights` | integer | The most lights that one view takes, up to [`graphics3d.maxViewLights`](#graphics3dmaxviewlights). |
 | `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
 | `lightProbes` | table | The grids of light probes that follow their world: `raysPerFrame`, from 1024 to 1048576, the rays that all of them trace together in a frame. |
-| `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of a view along both of its sides, from 1/32 to 1/8, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
+| `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of the area of a view along both of its sides, from 1/32 to 1/8, whatever the resolution scale, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |

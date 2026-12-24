@@ -261,7 +261,7 @@
                                     "description": "The grids that the views gather their volumetric fog in.",
                                     "additionalProperties": false,
                                     "properties": {
-                                        "resolution": {"type": "number", "minimum": 0.03125, "maximum": 0.125, "description": "The cells in each pixel of a view along both of its sides, such as 0.0625 for cells of 16 by 16 pixels."},
+                                        "resolution": {"type": "number", "minimum": 0.03125, "maximum": 0.125, "description": "The cells in each pixel of the area of a view along both of its sides, such as 0.0625 for cells of 16 by 16 pixels."},
                                         "slices": {"type": "integer", "minimum": 32, "maximum": 128, "description": "The slices of the distance that the fog reaches."}
                                     }
                                 },

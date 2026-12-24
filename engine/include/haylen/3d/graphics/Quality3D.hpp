@@ -60,7 +60,7 @@ struct Quality3D {
         friend bool operator==(const LightProbes&, const LightProbes&) = default;
     };
 
-    // The grids that the views gather their volumetric fog in: the cells in each pixel of a view along both of its sides, so the default gives each cell 16 by 16 pixels, and the slices of the distance that the fog reaches. A finer grid shows sharper shafts of light and takes the GPU more time and memory, which grow with the square of the resolution and with the slices.
+    // The grids that the views gather their volumetric fog in: the cells in each pixel of the area of a view along both of its sides, so the default gives each cell 16 by 16 pixels whatever the resolution scale of the view, and the slices of the distance that the fog reaches. A finer grid shows sharper shafts of light and takes the GPU more time and memory, which grow with the square of the resolution and with the slices.
     struct Fog {
         static constexpr std::array<std::string_view, 2> kKeys{"resolution", "slices"};
         static constexpr float kMinResolution = 0.03125F;

@@ -50,14 +50,14 @@ FogGrid3D::Place FogGrid3D::plan(graphics::Device& device, const Frame& frame) {
         params = device.createBuffer(kEyes * kEyeBlockSize, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-fog3d-params", .announcesLoss = false});
     }
 
-    const Place place{.grid = {1.0F / static_cast<float>(layout.side), layout.corner[0], layout.corner[1], layout.reach}, .size = layout.getSize()};
+    const Place place{.grid = {1.0F / layout.side, layout.corner[0], layout.corner[1], layout.reach}, .size = layout.getSize()};
     const std::array<float, 3> shift = keeps ? getShift(frame.number) : std::array<float, 3>{};
     std::array<std::byte, kEyes * kEyeBlockSize> blocks{};
     for (std::size_t index = 0; index < eyes; ++index) {
         Block block = makeBlock(frame, frame.eyes[index]);
         block.grid = place.grid;
         block.size = place.size;
-        block.pastGrid = {static_cast<float>(past.image[0]) / static_cast<float>(past.side), static_cast<float>(past.image[1]) / static_cast<float>(past.side), past.corner[0], past.corner[1]};
+        block.pastGrid = {static_cast<float>(past.image[0]) / past.side, static_cast<float>(past.image[1]) / past.side, past.corner[0], past.corner[1]};
         block.pastSize = past.getSize();
         block.pastEye[3] = keeps ? kKept : 0.0F;
         block.clusterPixels = {static_cast<float>(frame.width), static_cast<float>(frame.height), static_cast<float>(index * layout.count()), static_cast<float>(index * past.count())};
@@ -115,16 +115,16 @@ std::array<float, 4> FogGrid3D::Layout::getSize() const noexcept {
     return {static_cast<float>(size[0]), static_cast<float>(size[1]), static_cast<float>(size[2]), static_cast<float>(size[2]) / kDoublings};
 }
 
-// The cells of every tile of a larger image lie on the squares of the whole image, so the fog runs on across their edges, and a grid that one buffer of the device does not hold takes larger cells.
+// The cells lie on the squares of the image at its whole size, so they keep their places and the light that they gathered while the scale of the view changes. The cells of every tile of a larger image lie on the squares of the whole image, so the fog runs on across their edges, and a grid that one buffer of the device does not hold takes larger cells.
 FogGrid3D::Layout FogGrid3D::arrange(const Frame& frame, std::size_t largestBuffer) noexcept {
-    Layout made{.image = {frame.width, frame.height}, .side = static_cast<int>(std::lround(1.0F / frame.quality.resolution)), .size = {0, 0, frame.quality.slices}, .corner = {}, .reach = frame.reach};
-    for (;; made.side *= 2) {
-        const int across = frame.left % made.side;
-        const int down = frame.top % made.side;
-        made.size[0] = divide(frame.width + across, made.side) + 2;
-        made.size[1] = divide(frame.height + down, made.side) + 2;
-        made.corner = {1.0F + static_cast<float>(across) / static_cast<float>(made.side), 1.0F + static_cast<float>(down) / static_cast<float>(made.side)};
-        const bool smallest = made.side >= std::max(frame.width, frame.height);
+    Layout made{.image = {frame.width, frame.height}, .side = std::round(1.0F / frame.quality.resolution) * frame.scale, .size = {0, 0, frame.quality.slices}, .corner = {}, .reach = frame.reach};
+    for (;; made.side *= 2.0F) {
+        const float across = std::fmod(static_cast<float>(frame.left), made.side) / made.side;
+        const float down = std::fmod(static_cast<float>(frame.top), made.side) / made.side;
+        made.size[0] = static_cast<int>(std::ceil(static_cast<float>(frame.width) / made.side + across)) + 2;
+        made.size[1] = static_cast<int>(std::ceil(static_cast<float>(frame.height) / made.side + down)) + 2;
+        made.corner = {1.0F + across, 1.0F + down};
+        const bool smallest = made.side >= static_cast<float>(std::max(frame.width, frame.height));
         if (smallest || made.count() * frame.eyes.size() * kCellBytes <= largestBuffer) {
             return made;
         }

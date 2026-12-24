@@ -23,7 +23,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// The grid of one view that holds the fog between its eye and everything it sees, which the programs of `foggrid3d.glsl` fill in every frame from the fog and the lights of the view, and which its surfaces, its background, its splats and its paths read through `haylen/3d/media3d.glsl`. Its cells split the image into squares of pixels, with a margin of a cell around it, and the distance from the eye into slices that grow with it. A view that jitters its samples also moves the samples of the grid in every frame and keeps most of the light of the frame before, so the grid shows more detail than its cells hold.
+// The grid of one view that holds the fog between its eye and everything it sees, which the programs of `foggrid3d.glsl` fill in every frame from the fog and the lights of the view, and which its surfaces, its background, its splats and its paths read through `haylen/3d/media3d.glsl`. Its cells split the image into squares of its pixels at its whole size, whatever the resolution scale of the view, with a margin of a cell around it, and the distance from the eye into slices that grow with it. A view that jitters its samples also moves the samples of the grid in every frame and keeps most of the light of the frame before, so the grid shows more detail than its cells hold.
 class FogGrid3D final {
   public:
     // The bytes of the block of the programs for each eye.
@@ -56,11 +56,12 @@ class FogGrid3D final {
         math::Mat4 previousProjection{};
     };
 
-    // What the grid of a frame spans: the size of the view in pixels, the place of the view in the image that it draws a part of, the meters that the grid reaches, the matrix from the world to the image of the clusters of the lights, whether the frame moves its samples, whether the slot of the view drew the frame before, the count of the frames that it drew and the exposure of the view.
+    // What the grid of a frame spans: the size of the view in pixels, the pixels that it draws along each pixel of its image at its whole size, the place of the view in the image that it draws a part of, the meters that the grid reaches, the matrix from the world to the image of the clusters of the lights, whether the frame moves its samples, whether the slot of the view drew the frame before, the count of the frames that it drew and the exposure of the view.
     struct Frame {
         std::span<const Eye> eyes;
         int width = 1;
         int height = 1;
+        float scale = 1.0F;
         int left = 0;
         int top = 0;
         float reach = 1.0F;
@@ -110,10 +111,10 @@ class FogGrid3D final {
     }
 
   private:
-    // How the cells of a frame lie: the size of the view in pixels, the pixels along each side of a cell, the columns, rows and slices, the place of the corner of the image across the columns and down the rows, and the meters that they reach.
+    // How the cells of a frame lie: the size of the view in pixels, the pixels of the view along each side of a cell, the columns, rows and slices, the place of the corner of the image across the columns and down the rows, and the meters that they reach.
     struct Layout {
         std::array<int, 2> image{};
-        int side = 1;
+        float side = 1.0F;
         std::array<int, 3> size{};
         std::array<float, 2> corner{};
         float reach = 1.0F;

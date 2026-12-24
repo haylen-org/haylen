@@ -1280,9 +1280,10 @@ struct Renderer3D::State {
         int colorsWidth = 0;
         int colorsHeight = 0;
 
-        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, its place there in the image that it draws a part of, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
+        // The size in pixels of the area of the view, the scale of this frame that the view draws it at, by its camera and by the dynamic resolution, its place there in the image that it draws a part of, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
         int areaWidth = 1;
         int areaHeight = 1;
+        float scale = 1.0F;
         ViewTile3D areaTile;
         StepImages scaled;
 
@@ -8010,6 +8011,7 @@ void Renderer3D::State::planFog(View& view) {
         .eyes = std::span(eyes).first(paired ? 2 : 1),
         .width = view.width,
         .height = view.height,
+        .scale = view.scale,
         .left = view.tile.x,
         .top = view.tile.y,
         .reach = volumetric ? fog.volumetricDistance : getFogVolumesReach(view),
@@ -13693,6 +13695,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.height = height;
     view.areaWidth = sight.width;
     view.areaHeight = sight.height;
+    view.scale = scale;
     view.samples = samples;
     view.format = format;
     view.compresses = format == gpu::Device::PixelFormat::Rgba8Srgb;
