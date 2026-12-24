@@ -57,16 +57,18 @@ function WorldMap:change(name, value)
     self.dirty = true
 end
 
--- Generates in a job and shows the world when it is ready, unless a newer request replaced it.
+-- Generates in a job and shows the world when it is ready. A newer request cancels the job before it, so the worlds that a slider passes over never hold up the one it stops at.
 function WorldMap:generate()
-    self.request = (self.request or 0) + 1
-    local request = self.request
+    if self.job then
+        self.job:cancel()
+    end
     local options = {seed = self.options.seed, sea = self.options.sea, islands = self.options.islands, towns = self.options.towns}
     local started = haylen.elapsed()
-    local promise = jobs.spawn(function() return WorldMap.build(options) end, {owner = self}).promise
+    local job = jobs.spawn(function() return WorldMap.build(options) end, {owner = self})
+    self.job = job
     haylen.spawn(function()
-        local world = promise:await()
-        if world and request == self.request then
+        local world = job.promise:await()
+        if world then
             world.milliseconds = (haylen.elapsed() - started) * 1000
             world.texture = graphics.newTexture(WorldMap.columns, WorldMap.rows, {pixels = world.pixels, filter = 'linear'})
             world.pixels = nil
