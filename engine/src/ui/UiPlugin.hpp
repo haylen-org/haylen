@@ -10,6 +10,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "ui/AccessibilityProvidersService.hpp"
 #include "ui/ComponentKindsService.hpp"
+#include "ui/FilePreviewsService.hpp"
 #include "ui/GuisService.hpp"
 #include "ui/LanguageProvidersService.hpp"
 #include "ui/LayersService.hpp"
@@ -66,6 +67,7 @@ class UiPlugin final : public core::Plugin {
     NavigationService navigationService{ui, guisService};
     NavigationEffectsService navigationEffectsService{ui};
     PresentationStylesService presentationStylesService{ui};
+    FilePreviewsService filePreviewsService{ui};
     PropertyEditorsService propertyEditorsService{ui};
     MessageStylesService messageStylesService{ui};
     ComponentKindsService componentKindsService{ui};

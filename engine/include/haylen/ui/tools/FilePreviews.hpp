@@ -1,12 +1,11 @@
 #pragma once
 
-#include <memory>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/NamedStack.hpp"
 
 namespace haylen::assets {
 class Manager;
@@ -24,7 +23,6 @@ class FilePreviews final {
     };
 
     explicit FilePreviews(const assets::Manager& manager);
-    ~FilePreviews();
 
     FilePreviews(const FilePreviews&) = delete;
     FilePreviews& operator=(const FilePreviews&) = delete;
@@ -39,12 +37,8 @@ class FilePreviews final {
     [[nodiscard]] const View* find(std::string_view type) const;
 
   private:
-    class Entry;
-
-    void prune() noexcept;
-
     const assets::Manager& assets;
-    std::vector<std::shared_ptr<Entry>> entries;
+    core::NamedStack<View> views;
 };
 
 } // namespace haylen::ui

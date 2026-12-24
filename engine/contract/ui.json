@@ -3694,6 +3694,80 @@
       ]
     },
     {
+      "name": "FilePreviews",
+      "kind": "singleton",
+      "documentation": "The views that a `filePreview` shows a file of the package with, by the asset type of the file: the image view for textures and vector images, the sound view for sounds, the video view for videos, the model view for models, and those that apps and plugins add. The view added last for a type answers, and the one before it answers again once that one leaves.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "structs": [
+        {
+          "name": "View",
+          "documentation": "The node that shows a file.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "string",
+              "documentation": "The kind of the node, such as `soundView` or a kind of `haylen.ui.ComponentKinds`."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The property of the kind that takes the path of the file, such as `sound`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Shows the files of an asset type with a view until its owner ends or it is removed. The file previews that are built or that change their file afterwards take it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The asset type, such as `sound` or a type of `haylen.assets.Types`."
+            },
+            {
+              "name": "view",
+              "type": "struct<View>",
+              "documentation": "The node that shows the file."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the view, or 0 for a view that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<View>",
+            "documentation": "The handle of the view, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a view.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "view",
+              "type": "handle<View>",
+              "documentation": "The handle of the view."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Layers",
       "kind": "registry",
       "documentation": "The layers that plugins add to the layer stack of the UI.",

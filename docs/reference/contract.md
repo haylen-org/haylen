@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 313 of the contract.
+The engine follows version 314 of the contract.
 
 ## The context ai
 
@@ -13784,6 +13784,26 @@ What the nodes of a kind are: the type of their properties, the children they ho
 | `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
 | `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives. |
 | `control` | `object<ComponentControl>` | What makes the nodes a control, or an absent object for nodes that only lay out and paint. |
+
+### `haylen.ui.FilePreviews`
+
+A singleton service. The views that a `filePreview` shows a file of the package with, by the asset type of the file: the image view for textures and vector images, the sound view for sounds, the video view for videos, the model view for models, and those that apps and plugins add. The view added last for a type answers, and the one before it answers again once that one leaves. The C++ layer calls it through `ui::FilePreviewsClient` and implements it through `ui::FilePreviewsProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(type: string, view: struct<View>, owner: owner)` | `handle<View>` | `frame` | `invalid`, `stale`, `unsupported` | Shows the files of an asset type with a view until its owner ends or it is removed. The file previews that are built or that change their file afterwards take it. |
+| `remove(view: handle<View>)` | Nothing | `frame` | `stale` | Removes a view. |
+
+#### The struct `FilePreviews.View` of ui
+
+The node that shows a file.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The kind of the node, such as `soundView` or a kind of `haylen.ui.ComponentKinds`. |
+| `property` | `string` | The property of the kind that takes the path of the file, such as `sound`. |
 
 ### `haylen.ui.Layers`
 

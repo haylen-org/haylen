@@ -24,6 +24,7 @@ template <typename Value> class NamedStack final {
 
     // Adds a value over the ones of its name. An owner without a source keeps the value until its connection is disconnected.
     Connection add(std::string name, Value value, Lifetime owner) {
+        removeEnded();
         auto entry = std::make_shared<Entry>(*this, std::move(name), std::move(value), std::move(owner));
         entries.push_back(entry);
         ++revision;
@@ -53,10 +54,10 @@ template <typename Value> class NamedStack final {
         return names;
     }
 
-    // Grows whenever a name starts or stops answering with a value, so what keeps the values of names takes them again. The values that left go here, where one that was disconnected counted as it was and one whose owner ended counts now.
+    // Grows whenever a name starts or stops answering with a value, so what keeps the values of names takes them again. The values that left go here or when another one is added, where one that was disconnected counted as it was and one whose owner ended counts now.
     [[nodiscard]] std::uint64_t getRevision() {
         revision += static_cast<std::uint64_t>(std::ranges::count_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->connected && entry->owner.isEnded(); }));
-        std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return !entry->isConnected(); });
+        removeEnded();
         return revision;
     }
 
@@ -100,6 +101,10 @@ template <typename Value> class NamedStack final {
         bool connected = true;
         bool blocked = false;
     };
+
+    void removeEnded() noexcept {
+        std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return !entry->isConnected(); });
+    }
 
     std::vector<std::shared_ptr<Entry>> entries;
     std::uint64_t revision = 0;

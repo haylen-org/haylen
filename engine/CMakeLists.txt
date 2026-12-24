@@ -1229,6 +1229,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/TextWindow.cpp
   src/ui/EngineTexts.cpp
   src/ui/EventQueue.cpp
+  src/ui/FilePreviewsService.cpp
   src/ui/FocusNavigator.cpp
   src/ui/FocusSearch.cpp
   src/ui/IconColor.cpp

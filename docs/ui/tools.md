@@ -385,13 +385,20 @@ ui.mount(ui.modelView3d{model = 'models/lantern.glb', width = 280, height = 280,
 
 ### File previews
 
-A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) shows any file of the package with the view of its asset type, so a file browser needs one node for every file the person taps: pictures go to the image view, sounds to the sound view, videos to the video view and 3D models to the model view. A file of a type without a view shows its name and a sentence that says it has no preview. A plugin that brings an asset type of its own, such as the levels of a game, adds its view with [`ui.addFilePreview`](../lua-api/ui.md#uiaddfilepreviewdefinition) in Lua or through the `ui::FilePreviews` of `ComponentRegistry::getFilePreviews` in C++, and the newest view of a type wins, so an app may also take the place of a view of the engine.
+A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) shows any file of the package with the view of its asset type, so a file browser needs one node for every file the person taps: pictures go to the image view, sounds to the sound view, videos to the video view and 3D models to the model view. A file of a type without a view shows its name and a sentence that says it has no preview. A plugin that brings an asset type of its own, such as the levels of a game, adds its view with [`ui.addFilePreview`](../lua-api/ui.md#uiaddfilepreviewdefinition) in Lua or through the `ui::FilePreviews` of `ComponentRegistry::getFilePreviews` in C++, and a plugin of any language with the service `haylen.ui.FilePreviews` of the [plugin contract](../reference/contract.md). The view added last for a type answers, so an app may also take the place of a view of the engine, and the view before it answers again once that one leaves.
 
 ```lua
 local ui = require('haylen.ui')
 
 local gui = ui.mount(ui.filePreview{id = 'preview', file = 'audio/rain.ogg', width = 360, height = 240})
 gui:set('preview', {file = 'videos/intro.mp4'})
+```
+
+```cpp
+#include "haylen/ui/FilePreviewsClient.hpp"
+
+// Shows the files of the asset type "level" with the kind of nodes "levelThumbnail" of the plugin.
+const HaylenHandle view = previews.add("level", {.kind = "levelThumbnail", .property = "level"}, owner);
 ```
 
 ## Kinds of your own

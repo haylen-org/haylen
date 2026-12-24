@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ddb87f7bf7afc2cabd88a5c8c60d1a11c9eef5d545a4407d52e2d8cf3c384068`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `45851c17b3df64b55842d8ec292fa4c8542e6a772e3f04f489dc68764e91e7a8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -513,6 +513,16 @@ typedef struct HaylenUiComponentKindsDescription {
 // The id of the type of `HaylenUiComponentKindsDescription`, the hash of `haylen.ui.ComponentKinds.Description`.
 static const uint64_t HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE = 0xF079A1390B5E2AD4ULL;
 
+// The node that shows a file.
+typedef struct HaylenUiFilePreviewsView {
+    HaylenStruct header;
+    HaylenString kind;
+    HaylenString property;
+} HaylenUiFilePreviewsView;
+
+// The id of the type of `HaylenUiFilePreviewsView`, the hash of `haylen.ui.FilePreviews.View`.
+static const uint64_t HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE = 0x6F0C50062E96BEB4ULL;
+
 // What an editor edits, by either its type or its name.
 typedef struct HaylenUiPropertyEditorsMatch {
     HaylenStruct header;
@@ -825,6 +835,17 @@ typedef struct HaylenUiComponentKindsTable {
     // Removes a kind.
     HaylenResult (*remove)(void* self, HaylenHandle component, HaylenError* error);
 } HaylenUiComponentKindsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiFilePreviewsTable`.
+static const char HAYLEN_UI_FILE_PREVIEWS_SERVICE[] = "haylen.ui.FilePreviews";
+
+// The views that a `filePreview` shows a file of the package with, by the asset type of the file: the image view for textures and vector images, the sound view for sounds, the video view for videos, the model view for models, and those that apps and plugins add. The view added last for a type answers, and the one before it answers again once that one leaves.
+typedef struct HaylenUiFilePreviewsTable {
+    // Shows the files of an asset type with a view until its owner ends or it is removed. The file previews that are built or that change their file afterwards take it.
+    HaylenResult (*add)(void* self, HaylenString type, const HaylenUiFilePreviewsView* view, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a view.
+    HaylenResult (*remove)(void* self, HaylenHandle view, HaylenError* error);
+} HaylenUiFilePreviewsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiLayersTable`.
 static const char HAYLEN_UI_LAYERS_SERVICE[] = "haylen.ui.Layers";

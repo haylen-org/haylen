@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenUi.h"
 
 // The services that the plugin requires.
-enum { STUDIO_REQUIREMENTS = 4 };
+enum { STUDIO_REQUIREMENTS = 5 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires and the owner of everything that it adds.
 typedef struct StudioState {
@@ -18,6 +18,7 @@ typedef struct StudioState {
     HaylenObject icons;
     HaylenObject themes;
     HaylenObject editors;
+    HaylenObject previews;
     HaylenOwner owner;
 
     // The fields of the cell that the property editor showed last, which stay valid until its next call.
@@ -132,6 +133,17 @@ static HaylenResult studioAddEditor(StudioState* state, HaylenError* error) {
     return editors->add(state->editors.self, &match, studioMap(cellKeys, cellValues, 3), gain, state->owner, &added, error);
 }
 
+static HaylenResult studioAddPreview(const StudioState* state, HaylenError* error) {
+    const HaylenUiFilePreviewsTable* previews = (const HaylenUiFilePreviewsTable*)state->previews.table;
+    HaylenUiFilePreviewsView view;
+    HaylenHandle added = 0;
+    memset(&view, 0, sizeof view);
+    view.header.type = HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE;
+    view.kind = studioText("label");
+    view.property = studioText("text");
+    return previews->add(state->previews.self, studioText("video"), &view, state->owner, &added, error);
+}
+
 // Adds every entry under an owner of the plugin, which ends when the plugin stops or retires them.
 static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     StudioState* state = (StudioState*)self;
@@ -153,6 +165,10 @@ static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenEr
 
     if (result == HAYLEN_RESULT_OK) {
         result = studioAddEditor(state, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = studioAddPreview(state, error);
     }
 
     return result;
@@ -193,6 +209,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* ker
     state->requirements[2].resolved = &state->themes;
     state->requirements[3].service = studioText(HAYLEN_UI_PROPERTY_EDITORS_SERVICE);
     state->requirements[3].resolved = &state->editors;
+    state->requirements[4].service = studioText(HAYLEN_UI_FILE_PREVIEWS_SERVICE);
+    state->requirements[4].resolved = &state->previews;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
