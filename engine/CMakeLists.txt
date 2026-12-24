@@ -2182,6 +2182,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TraceTextures3D.cpp
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
+    src/3d/graphics/TransparencyDrawer3D.cpp
     src/3d/graphics/VertexLayout3D.cpp
     src/3d/graphics/SoundTrack3D.cpp
     src/3d/graphics/VideoTrack3D.cpp
