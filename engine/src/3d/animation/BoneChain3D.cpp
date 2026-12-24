@@ -56,9 +56,13 @@ void BoneChain3D::aim(ModifierPose3D& pose, std::span<const math::Vec3> points) 
 void BoneChain3D::bendTowardPole(ModifierPose3D& pose, math::Vec3 goal, math::Vec3 pole) const {
     const math::Vec3 start = pose.getModel(bones.front()).position;
     const math::Vec3 line = goal - start;
+    if (bones.size() < 3 || line.getLength() <= 1e-6F) {
+        return;
+    }
+
     const math::Vec3 axis = line.getNormalized();
     const math::Vec3 side = pole - axis * math::Vec3::dot(pole, axis);
-    if (bones.size() < 3 || line.getLength() <= 1e-6F || side.getLength() <= 1e-6F) {
+    if (side.getLength() <= 1e-6F) {
         return;
     }
 

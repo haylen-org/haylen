@@ -284,6 +284,10 @@ TEST_F(SkeletonModifier3DTest, BendsAStraightChainTowardThePoleToReachATargetOnI
             EXPECT_GT(posed.positionOf(1).y * side, 0.5F);
             EXPECT_GT(posed.positionOf(2).y * side, 0.5F);
         }
+
+        // A target on the root of the chain gives no line to bend beside, so the chain reaches for it from the bend it has.
+        posed.run(*make({0.0F, 1.0F, 0.0F}), {});
+        EXPECT_LT(posed.positionOf(3).getLength(), 0.5F);
     }
 }
 
