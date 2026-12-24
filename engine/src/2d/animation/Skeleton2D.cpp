@@ -580,7 +580,8 @@ class Skeleton2D::Reader final {
             clip.events.push_back(std::move(event));
         }
 
-        std::ranges::sort(clip.events, {}, &animation::Event::time);
+        // Events of one moment fire in the order the file lists them.
+        std::ranges::stable_sort(clip.events, {}, &animation::Event::time);
     }
 
     [[nodiscard]] Clip2D readClip(const std::string& name, const core::JsonReader& entry) {
