@@ -2896,7 +2896,7 @@ A `PixelCanvas2D` renders pixel art at a low resolution and draws it scaled up, 
 
 ### graphics2d.newPixelCanvas(width, height, options)
 
-Returns a new `PixelCanvas2D` of `width` by `height` pixels. The option `smooth`, `true` by default, shifts the image by the part of a pixel that the camera lies between. A size under one pixel raises `A pixel canvas needs a width and a height of one pixel or more.`, a side longer than the largest texture of the device less a border of one pixel on each side raises `A pixel canvas has at most <largest> pixels on a side on this device, and <width> by <height> pixels is larger.`, and a size that is not a 32-bit integer raises a `bad argument` error that ends with `integer out of range`.
+Returns a new `PixelCanvas2D` of `width` by `height` pixels. The option `smooth`, `true` by default, shifts the image by the part of a pixel that the camera lies between, while the view of the camera is not turned. A size under one pixel raises `A pixel canvas needs a width and a height of one pixel or more.`, a side longer than the largest texture of the device less a border of one pixel on each side raises `A pixel canvas has at most <largest> pixels on a side on this device, and <width> by <height> pixels is larger.`, and a size that is not a 32-bit integer raises a `bad argument` error that ends with `integer out of range`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2974,7 +2974,7 @@ scene.push({
 
 ### canvas:fraction()
 
-Returns the part of a pixel, on each axis, that the camera lay between at the last `begin`, which the draw shifts the image by.
+Returns the part of a pixel, on each axis, that the camera lay between at the last `begin`, which the draw shifts the image by. It is 0 on both axes with `smooth` off and while the view of the camera is turned.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

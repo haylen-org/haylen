@@ -21,20 +21,23 @@ PixelCanvas2D::PixelCanvas2D(graphics::Device& device, int width, int height, Op
     target = device.createRenderTarget(width + 2, height + 2, {}, {.announcesLoss = false});
 }
 
-// The camera renders at the whole pixel nearest to where it is, and the part of a pixel it moved is what the draw shifts the image by. A camera anchored at the top-left corner steps back one pixel, so the border of the image lies around the view on that side too.
+// The camera renders at the whole pixel nearest to where it is, and the part of a pixel it moved is what the draw shifts the image by. A camera anchored at the top-left corner steps back one pixel along the axes of its view, so the border of the image lies around the view on that side too.
 void PixelCanvas2D::begin(Renderer2D& renderer, const Camera2D& camera, const Renderer2D::CanvasOptions& canvasOptions) {
     Camera2D snapped = camera;
     snapped.viewport.reset();
     snapped.pixelSnap = true;
     const math::Vec2 zoom = camera.getZoom();
+    const float rotation = camera.getRenderRotation();
     const math::Vec2 exact = camera.getRenderPosition() * zoom;
-    fraction = options.smooth ? exact - math::Vec2::round(exact) : math::Vec2{};
+    const math::Vec2 between = exact - math::Vec2::round(exact);
+    snapped.position -= between / zoom;
 
     if (snapped.anchor == Camera2D::Anchor::TopLeft) {
-        snapped.position -= math::Vec2{1.0F, 1.0F} / zoom;
+        snapped.position -= (math::Vec2{1.0F, 1.0F} / zoom).rotated(rotation);
     }
 
     renderer.beginTarget(target, snapped, canvasOptions);
+    fraction = options.smooth && rotation == 0.0F ? between : math::Vec2{};
 }
 
 void PixelCanvas2D::draw(Renderer2D& renderer, const math::Rect2D& area, const DrawOrder2D& order) const {

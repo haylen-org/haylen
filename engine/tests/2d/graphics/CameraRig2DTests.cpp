@@ -10,6 +10,9 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
@@ -251,6 +254,36 @@ TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     EXPECT_EQ(stats.canvases, 2U);
     EXPECT_NEAR(canvas.getFraction().x, 0.25F, 1e-5F);
     EXPECT_NEAR(canvas.getFraction().y, 0.25F, 1e-5F);
+
+    // A step across the middle of a pixel moves the drawn view by that step, also where the border of a view from its corner shifts the pixels by one.
+    camera.anchor = Camera2D::Anchor::TopLeft;
+    // clang-format off
+    const auto edge = [&](float x) {
+        camera.position = {x, 0.0F};
+        math::Rect2D bounds;
+        test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+            canvas.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {});
+            bounds = engine.getService<haylen::graphics2d::Renderer2D>().getCanvasBounds();
+        });
+        return bounds.getLeft() + 1.0F + canvas.getFraction().x;
+    };
+    // clang-format on
+    EXPECT_NEAR(edge(0.49F), 0.49F, 1e-5F);
+    EXPECT_NEAR(edge(0.5F), 0.5F, 1e-5F);
+
+    // A turned view keeps the border around its corner and draws without the shift.
+    camera.rotation = math::Math::kHalfPi;
+    camera.position = {10.25F, 20.0F};
+    math::Rect2D turned;
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+        canvas.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {});
+        turned = engine.getService<haylen::graphics2d::Renderer2D>().getCanvasBounds();
+    });
+    // clang-format on
+    EXPECT_NEAR(turned.getRight(), 11.0F, 1e-3F);
+    EXPECT_NEAR(turned.getTop(), 19.0F, 1e-3F);
+    EXPECT_EQ(canvas.getFraction(), haylen::math::Vec2(0.0F, 0.0F));
 
     PixelCanvas2D blocky(fixture.engine().getGraphics(), 64, 64, {.smooth = false});
     test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) { blocky.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {}); });

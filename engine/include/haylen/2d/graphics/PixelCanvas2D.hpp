@@ -37,7 +37,7 @@ class PixelCanvas2D final {
         return target;
     }
 
-    // Returns the part of a pixel of the canvas the camera lay between at the last `begin`, which the draw shifts the image by.
+    // Returns the part of a pixel of the canvas the camera lay between at the last `begin`, which the draw shifts the image by, and zero for a turned view.
     [[nodiscard]] math::Vec2 getFraction() const noexcept {
         return fraction;
     }
