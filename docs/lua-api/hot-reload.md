@@ -113,6 +113,7 @@ A module that ran without errors joins its new code to the state of the app:
 - The variables that its functions capture, such as `local count = 0`, keep their values. The old and new functions share them from then on.
 - A field or a variable that holds a number, a string, a boolean or `nil` takes the edited literal, as long as the app never changed it. Otherwise it keeps the value that the app gave it. A field that the new source no longer has goes away, unless the app changed it.
 - Tables of the module and classes of `haylen.class` keep their identity and merge field by field, so every instance sees the new methods.
+- The table that the module returns merges the same way whatever metatable it has, such as a module that other code calls through `__call`, or the one instance of a class. A plain metatable merges with its table.
 - Arrays that `json.decode` of Varn returns, and tables of `json.array` and `json.object`, are tables of data like any other, although Varn marks them with a metatable of its own.
 - A field keyed by a table of the module, such as `labels[Kind]`, merges under the live table of its key, whatever the order of the fields.
 - An engine object that the module registered at its top level, such as a GUI, a timer, a tween or a world, ends with the last load, as the paragraph below says. So a field or a variable that holds it takes the object of the new load, and goes away when the new load has nothing there.

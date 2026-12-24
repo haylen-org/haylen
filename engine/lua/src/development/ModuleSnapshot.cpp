@@ -50,11 +50,15 @@ void ModuleSnapshot::push(lua_State* L, int value, int upvalues, int globals, in
     const int globalsIndex = lua_absindex(L, globals);
     const int creatorsIndex = lua_absindex(L, creators);
     const int keysIndex = keys != 0 ? lua_absindex(L, keys) : 0;
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, 4);
     const int snapshot = lua_gettop(L);
     lua_newtable(L);
+    lua_pushvalue(L, -1);
+    lua_setfield(L, snapshot, "metatables");
+    const int metatables = lua_gettop(L);
+    lua_newtable(L);
     const int copies = lua_gettop(L);
-    Copying copying{.copies = copies, .creators = creatorsIndex, .keys = keysIndex, .path = path};
+    Copying copying{.copies = copies, .metatables = metatables, .creators = creatorsIndex, .keys = keysIndex, .path = path};
     copy(L, valueIndex, 0, copying);
     lua_setfield(L, snapshot, "value");
     copy(L, upvaluesIndex, 0, copying);
@@ -62,7 +66,7 @@ void ModuleSnapshot::push(lua_State* L, int value, int upvalues, int globals, in
     copy(L, globalsIndex, 0, copying);
     lua_setfield(L, snapshot, "globals");
     claim(L, copies, creatorsIndex, path);
-    lua_pop(L, 1);
+    lua_settop(L, snapshot);
 }
 
 // Every original table that the snapshot copied and no module claimed yet becomes a table of the module.
@@ -91,7 +95,8 @@ bool ModuleSnapshot::isForeign(lua_State* L, int index, const Copying& copying) 
 // Keys keep their identity, or become the live table that replaces them, because the live tables a snapshot is compared with use the same keys. Every table of the module itself is copied, however many it made, so a reload tells which ones the app changed.
 void ModuleSnapshot::copy(lua_State* L, int value, int depth, Copying& copying) {
     luaL_checkstack(L, 6, "The snapshot of a module is too deep.");
-    if (!isMergeable(L, value)) {
+    const bool copied = isMergeable(L, value) || (depth == 0 && lua_istable(L, value));
+    if (!copied) {
         lua_pushvalue(L, value);
         return;
     }
@@ -114,6 +119,11 @@ void ModuleSnapshot::copy(lua_State* L, int value, int depth, Copying& copying) 
     lua_pushvalue(L, value);
     lua_pushvalue(L, result);
     lua_rawset(L, copying.copies);
+
+    if (!foreign) {
+        copyMetatable(L, value, result, depth, copying);
+    }
+
     lua_pushnil(L);
     while (lua_next(L, value) != 0) {
         if (foreign) {
@@ -135,6 +145,22 @@ void ModuleSnapshot::copy(lua_State* L, int value, int depth, Copying& copying) 
         lua_rawset(L, result);
         lua_pop(L, 1);
     }
+}
+
+// A copy never takes a metatable itself, so no finalizer or other metamethod of the app ever runs on it.
+void ModuleSnapshot::copyMetatable(lua_State* L, int value, int result, int depth, Copying& copying) {
+    if (lua_getmetatable(L, value) == 0) {
+        return;
+    }
+
+    const int metatable = lua_gettop(L);
+    if (isMergeable(L, metatable) && !isJsonMarker(L, metatable)) {
+        lua_pushvalue(L, result);
+        copy(L, metatable, depth + 1, copying);
+        lua_rawset(L, copying.metatables);
+    }
+
+    lua_settop(L, metatable - 1);
 }
 
 bool ModuleSnapshot::equals(lua_State* L, int live, int base) {

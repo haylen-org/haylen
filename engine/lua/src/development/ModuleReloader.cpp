@@ -128,6 +128,9 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     const int baseValue = top + 7;
     const int baseUpvalues = top + 8;
     const int baseGlobals = top + 9;
+    lua_getfield(state, top + 6, "metatables");
+    metatables = Reference(state, -1);
+    lua_pop(state, 1);
 
     const bool tables = lua_istable(state, live) && lua_istable(state, fresh);
     const bool functions = lua_isfunction(state, live) && lua_isfunction(state, fresh);
@@ -343,7 +346,7 @@ void ModuleReloader::mergeTable(int live, int fresh, int base, const std::string
         lua_pop(state, 1);
     }
 
-    mergeMetatables(current, next, field);
+    mergeMetatables(current, next, previous, field);
     lua_settop(state, map - 1);
 }
 
@@ -437,14 +440,20 @@ void ModuleReloader::mergeDeferred() {
     lua_settop(state, map - 1);
 }
 
-void ModuleReloader::mergeMetatables(int live, int fresh, const std::string& field) {
+void ModuleReloader::mergeMetatables(int live, int fresh, int base, const std::string& field) {
+    const int previous = lua_absindex(state, base);
     const int top = lua_gettop(state);
     const bool liveHas = lua_getmetatable(state, live) != 0;
     const int liveMeta = lua_gettop(state);
     const bool freshHas = lua_getmetatable(state, fresh) != 0;
     const int freshMeta = lua_gettop(state);
     if (liveHas && freshHas && lua_rawequal(state, liveMeta, freshMeta) == 0 && ModuleSnapshot::isMergeable(state, liveMeta) && ModuleSnapshot::isMergeable(state, freshMeta)) {
-        lua_pushnil(state);
+        metatables.push(state);
+        if (lua_istable(state, -1)) {
+            lua_pushvalue(state, previous);
+            lua_rawget(state, -2);
+        }
+
         mergeTable(liveMeta, freshMeta, lua_gettop(state), field + " metatable");
 
         // The tables a merged metatable belongs to, such as the classes themselves, are no instances whose hooks run.

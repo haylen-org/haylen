@@ -23,7 +23,7 @@ ModuleClosures::ModuleClosures(lua_State* L, std::string_view path, std::span<co
     }
 }
 
-// Only mergeable tables lead further, so the functions of instances and engine objects, which a reload keeps as they are, stay out.
+// Only the value of the module and mergeable tables lead further, so the functions of instances and engine objects, which a reload keeps as they are, stay out.
 void ModuleClosures::visit(lua_State* L, int index, int depth) {
     luaL_checkstack(L, 6, "The functions of a module are nested too deeply.");
 
@@ -47,7 +47,8 @@ void ModuleClosures::visit(lua_State* L, int index, int depth) {
         return;
     }
 
-    if (type != LUA_TTABLE || !ModuleSnapshot::isMergeable(L, index) || !seen.insert(lua_topointer(L, index)).second) {
+    const bool leads = type == LUA_TTABLE && (depth == 0 || ModuleSnapshot::isMergeable(L, index));
+    if (!leads || !seen.insert(lua_topointer(L, index)).second) {
         return;
     }
 

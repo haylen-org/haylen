@@ -61,7 +61,7 @@ class ModuleReloader final {
     // Keeps a field keyed by a table for after the merge of the module, when the table of the new load that keys it has merged into its live table wherever the module holds it.
     void defer(int live, int fresh, int base, int key, const std::string& field);
     void mergeDeferred();
-    void mergeMetatables(int live, int fresh, const std::string& field);
+    void mergeMetatables(int live, int fresh, int base, const std::string& field);
 
     // Maps the functions of a live table that the new load replaced in the same table, such as a table kept with `hotReload.keep`, from the functions of the last load.
     void mapReplaced(int live, int base, int depth);
@@ -81,6 +81,9 @@ class ModuleReloader final {
     Reference replacements;
     Reference patched;
     Reference deferred;
+
+    // The copies of the metatables that the tables of the last load of the module had, by the copy of each table.
+    Reference metatables;
     std::string path;
     std::string name;
 };

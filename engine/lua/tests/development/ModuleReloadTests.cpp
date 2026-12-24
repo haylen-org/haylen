@@ -637,6 +637,36 @@ return M
     EXPECT_EQ(lua("return thing.describe() .. ' ' .. tostring(getmetatable(classes.Thing) == classes.Base)"), "base v2 true");
 }
 
+// The value of a module keeps its state whatever metatable it has, such as a module that other code calls or the one instance of a class.
+TEST_F(ModuleReloadTest, KeepsTheStateOfAModuleWhoseValueHasAMetatable) {
+    start({{"source/spawner.lua", R"(
+local count = 0
+local M = {limit = 3, speed = 1}
+function M.next() count = count + 1 return count end
+return setmetatable(M, {__call = function(_, kind) return 'v1 ' .. kind end, __index = {rate = 1, label = function() return 'v1' end}})
+)"}, {"source/state.lua", R"(
+local State = {}
+State.__index = State
+function State:describe() return 'v1 ' .. self.score .. ' ' .. self.lives end
+return setmetatable({score = 0, lives = 3}, State)
+)"}, {"source/main.lua", "spawner = require('spawner') state = require('state') spawner.limit = 9 spawner.target = 'door' spawner.next() state.score = 7"}});
+
+    edit({{"source/spawner.lua", R"(
+local count = 0
+local M = {limit = 3, speed = 2}
+function M.next() count = count + 1 return count end
+return setmetatable(M, {__call = function(_, kind) return 'v2 ' .. kind end, __index = {rate = 5, label = function() return 'v2' end}})
+)"}, {"source/state.lua", R"(
+local State = {}
+State.__index = State
+function State:describe() return 'v2 ' .. self.score .. ' ' .. self.lives end
+return setmetatable({score = 0, lives = 5}, State)
+)"}});
+    EXPECT_EQ(error(), "");
+    EXPECT_EQ(lua("return spawner('bat') .. ' ' .. spawner.label() .. ' ' .. spawner.limit .. ' ' .. tostring(spawner.target) .. ' ' .. spawner.next()"), "v2 bat v2 9 door 2");
+    EXPECT_EQ(lua("return spawner.speed .. ' ' .. spawner.rate .. ' ' .. state:describe()"), "2 5 v2 7 5");
+}
+
 // Only Lua functions of the module file take the place of the functions the last load made, so native functions stay as they are everywhere.
 TEST_F(ModuleReloadTest, ReplacesOnlyTheFunctionsOfTheModule) {
     start({{"source/tools.lua", "return {format = string.format}"}, {"source/main.lua", "tools = require('tools')"}});
