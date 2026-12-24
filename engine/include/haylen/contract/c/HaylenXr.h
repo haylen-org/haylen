@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1ce30068300242199cda578a5899355aae1d9accdce4d66fb903db27602880ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `17164da6882d2a8c6ce1235fd96a6298a1d87b2eb0b053e88d61a9a923797ea1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -466,6 +466,91 @@ typedef struct HaylenXrSessionsInfo {
 // The id of the type of `HaylenXrSessionsInfo`, the hash of `haylen.xr.Sessions.Info`.
 static const uint64_t HAYLEN_XR_SESSIONS_INFO_TYPE = 0x47DC4425B7969883ULL;
 
+// A hand of the person in the frame that the app updates.
+typedef struct HaylenXrSessionsHand {
+    HaylenStruct header;
+    uint32_t handedness;
+    bool tracked;
+    float pinch;
+    HaylenXrSessionLocation aim;
+} HaylenXrSessionsHand;
+
+// The id of the type of `HaylenXrSessionsHand`, the hash of `haylen.xr.Sessions.Hand`.
+static const uint64_t HAYLEN_XR_SESSIONS_HAND_TYPE = 0xE656102CEA4100BEULL;
+
+// Both hands of the person.
+typedef struct HaylenXrSessionsHands {
+    HaylenStruct header;
+    HaylenXrSessionsHand left;
+    HaylenXrSessionsHand right;
+} HaylenXrSessionsHands;
+
+// The id of the type of `HaylenXrSessionsHands`, the hash of `haylen.xr.Sessions.Hands`.
+static const uint64_t HAYLEN_XR_SESSIONS_HANDS_TYPE = 0xA53E49520C745C57ULL;
+
+// The body of the person in the frame that the app updates.
+typedef struct HaylenXrSessionsBody {
+    HaylenStruct header;
+    bool tracked;
+} HaylenXrSessionsBody;
+
+// The id of the type of `HaylenXrSessionsBody`, the hash of `haylen.xr.Sessions.Body`.
+static const uint64_t HAYLEN_XR_SESSIONS_BODY_TYPE = 0x2FCC7ED9499C9A9FULL;
+
+// The face of the person in the frame that the app updates.
+typedef struct HaylenXrSessionsFace {
+    HaylenStruct header;
+    bool tracked;
+    HaylenXrTrackingFace face;
+} HaylenXrSessionsFace;
+
+// The id of the type of `HaylenXrSessionsFace`, the hash of `haylen.xr.Sessions.Face`.
+static const uint64_t HAYLEN_XR_SESSIONS_FACE_TYPE = 0x7CF8DCBAA8AC897EULL;
+
+// A flat surface of the world, such as the floor, a wall or a table, whose text and outline stay valid while the sink receives it.
+typedef struct HaylenXrSessionsPlane {
+    HaylenStruct header;
+    HaylenXrTrackingPlane plane;
+    const HaylenVec2* polygon;
+    size_t polygonCount;
+} HaylenXrSessionsPlane;
+
+// The id of the type of `HaylenXrSessionsPlane`, the hash of `haylen.xr.Sessions.Plane`.
+static const uint64_t HAYLEN_XR_SESSIONS_PLANE_TYPE = 0xEF2B39B9F6181C5FULL;
+
+// A mesh of the surfaces of the world, such as a room with its furniture, whose text stays valid while the sink receives it.
+typedef struct HaylenXrSessionsSceneMesh {
+    HaylenStruct header;
+    HaylenXrTrackingSceneMesh mesh;
+    uint64_t revision;
+    uint32_t vertexCount;
+    uint32_t indexCount;
+} HaylenXrSessionsSceneMesh;
+
+// The id of the type of `HaylenXrSessionsSceneMesh`, the hash of `haylen.xr.Sessions.SceneMesh`.
+static const uint64_t HAYLEN_XR_SESSIONS_SCENE_MESH_TYPE = 0xACFFCB72AECD649CULL;
+
+// A place that stays fixed to the world, whose texts stay valid while the sink receives it.
+typedef struct HaylenXrSessionsAnchor {
+    HaylenStruct header;
+    HaylenXrTrackingAnchor anchor;
+    bool addedByApp;
+} HaylenXrSessionsAnchor;
+
+// The id of the type of `HaylenXrSessionsAnchor`, the hash of `haylen.xr.Sessions.Anchor`.
+static const uint64_t HAYLEN_XR_SESSIONS_ANCHOR_TYPE = 0xBA14C1C3EFA8B65EULL;
+
+// A source of input, such as a controller, a hand, the gaze or a finger on a screen, whose text stays valid while the sink receives it.
+typedef struct HaylenXrSessionsInput {
+    HaylenStruct header;
+    HaylenXrSessionInputSource source;
+    HaylenString profile;
+    uint64_t device;
+} HaylenXrSessionsInput;
+
+// The id of the type of `HaylenXrSessionsInput`, the hash of `haylen.xr.Sessions.Input`.
+static const uint64_t HAYLEN_XR_SESSIONS_INPUT_TYPE = 0x4CDCA5174C6A39E5ULL;
+
 // A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
 typedef struct HaylenXrRuntimeTable {
     // Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.
@@ -655,7 +740,7 @@ typedef struct HaylenXrExtensionsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenXrSessionsTable`.
 static const char HAYLEN_XR_SESSIONS_SERVICE[] = "haylen.xr.Sessions";
 
-// The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read where the person and the spaces are in every frame and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, with its sources of input, its layers and its anchors.
+// The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks.
 typedef struct HaylenXrSessionsTable {
     // Asks the runtimes whether they run sessions of a mode, the runtime added last first, and calls the callback once on the frame thread, at once or once the system answered, with `denied` or `unsupported` and the reasons of every runtime where none grants the mode.
     HaylenResult (*getSupport)(void* self, uint32_t mode, HaylenOwner owner, HaylenCallback answered, HaylenError* error);
@@ -671,6 +756,24 @@ typedef struct HaylenXrSessionsTable {
     HaylenResult (*getView)(void* self, HaylenHandle session, uint32_t index, HaylenXrSessionView* result, HaylenError* error);
     // Tells where a space is in the space of the session at the moment that the frame shows, such as the head of the person as the space `viewer`. It fails with `unsupported` for a space that the runtime does not have and while the session does not run.
     HaylenResult (*locate)(void* self, HaylenHandle session, uint32_t space, HaylenXrSessionLocation* result, HaylenError* error);
+    // Writes the sources of input of the frame that the app updates, in the order the runtime lists them.
+    HaylenResult (*listInputs)(void* self, HaylenHandle session, HaylenSink inputs, HaylenError* error);
+    // Writes the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns how many points it has, 0 where the runtime knows none.
+    HaylenResult (*readBounds)(void* self, HaylenHandle session, varn_dataview* points, uint32_t* result, HaylenError* error);
+    // Returns both hands and writes the joints of both in one call. It fails with `unsupported` where neither the runtime nor an extension tracks hands.
+    HaylenResult (*readHands)(void* self, HaylenHandle session, varn_dataview* joints, HaylenXrSessionsHands* result, HaylenError* error);
+    // Returns whether the body is tracked and writes its joints in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a body.
+    HaylenResult (*readBody)(void* self, HaylenHandle session, varn_dataview* joints, HaylenXrSessionsBody* result, HaylenError* error);
+    // Returns the face and writes its expressions in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a face.
+    HaylenResult (*readFace)(void* self, HaylenHandle session, varn_dataview* expressions, HaylenXrSessionsFace* result, HaylenError* error);
+    // Writes the flat surfaces of the world, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds planes.
+    HaylenResult (*listPlanes)(void* self, HaylenHandle session, HaylenSink planes, HaylenError* error);
+    // Writes the meshes of the surfaces of the world without their triangles, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds meshes.
+    HaylenResult (*listSceneMeshes)(void* self, HaylenHandle session, HaylenSink meshes, HaylenError* error);
+    // Writes the triangles of a mesh of the world in one call. It fails with `notFound` for a mesh that the session no longer tracks and with `invalid` for memory that is too small, and writes nothing then.
+    HaylenResult (*readSceneMesh)(void* self, HaylenHandle session, uint64_t mesh, varn_dataview* vertices, varn_dataview* indices, HaylenError* error);
+    // Writes the anchors of the session, those that the app added and those that the runtime and the extensions publish, in the order they came.
+    HaylenResult (*listAnchors)(void* self, HaylenHandle session, HaylenSink anchors, HaylenError* error);
     // Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus.
     HaylenResult (*close)(void* self, HaylenHandle session, HaylenError* error);
 } HaylenXrSessionsTable;

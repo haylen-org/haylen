@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `07195d472f037c3ced278e13a20e29636d129554dd15a3aff6fe117adb5fe56c`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `680f0d0d32bd97846d81a3fffe3d3f58f748258967a6cb77ce7d8cac2ca5e79f`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,15 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
         std::function<haylen::xr::SessionClient::Frame(HaylenHandle session)> getFrame;
         std::function<haylen::xr::SessionClient::View(HaylenHandle session, std::uint32_t index)> getView;
         std::function<haylen::xr::SessionClient::Location(HaylenHandle session, haylen::xr::SessionClient::Space space)> locate;
+        std::function<void(HaylenHandle session, HaylenSink inputs)> listInputs;
+        std::function<std::uint32_t(HaylenHandle session, varn_dataview* points)> readBounds;
+        std::function<haylen::xr::SessionsClient::Hands(HaylenHandle session, varn_dataview* joints)> readHands;
+        std::function<haylen::xr::SessionsClient::Body(HaylenHandle session, varn_dataview* joints)> readBody;
+        std::function<haylen::xr::SessionsClient::Face(HaylenHandle session, varn_dataview* expressions)> readFace;
+        std::function<void(HaylenHandle session, HaylenSink planes)> listPlanes;
+        std::function<void(HaylenHandle session, HaylenSink meshes)> listSceneMeshes;
+        std::function<void(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices)> readSceneMesh;
+        std::function<void(HaylenHandle session, HaylenSink anchors)> listAnchors;
         std::function<void(HaylenHandle session)> close;
     };
 
@@ -82,6 +91,73 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
             return answers.locate(session, space);
         }
         return {};
+    }
+
+    void listInputs(HaylenHandle session, HaylenSink inputs) override {
+        calls.emplace_back("listInputs");
+        if (answers.listInputs) {
+            answers.listInputs(session, inputs);
+        }
+    }
+
+    [[nodiscard]] std::uint32_t readBounds(HaylenHandle session, varn_dataview* points) override {
+        calls.emplace_back("readBounds");
+        if (answers.readBounds) {
+            return answers.readBounds(session, points);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::xr::SessionsClient::Hands readHands(HaylenHandle session, varn_dataview* joints) override {
+        calls.emplace_back("readHands");
+        if (answers.readHands) {
+            return answers.readHands(session, joints);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::xr::SessionsClient::Body readBody(HaylenHandle session, varn_dataview* joints) override {
+        calls.emplace_back("readBody");
+        if (answers.readBody) {
+            return answers.readBody(session, joints);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::xr::SessionsClient::Face readFace(HaylenHandle session, varn_dataview* expressions) override {
+        calls.emplace_back("readFace");
+        if (answers.readFace) {
+            return answers.readFace(session, expressions);
+        }
+        return {};
+    }
+
+    void listPlanes(HaylenHandle session, HaylenSink planes) override {
+        calls.emplace_back("listPlanes");
+        if (answers.listPlanes) {
+            answers.listPlanes(session, planes);
+        }
+    }
+
+    void listSceneMeshes(HaylenHandle session, HaylenSink meshes) override {
+        calls.emplace_back("listSceneMeshes");
+        if (answers.listSceneMeshes) {
+            answers.listSceneMeshes(session, meshes);
+        }
+    }
+
+    void readSceneMesh(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices) override {
+        calls.emplace_back("readSceneMesh");
+        if (answers.readSceneMesh) {
+            answers.readSceneMesh(session, mesh, vertices, indices);
+        }
+    }
+
+    void listAnchors(HaylenHandle session, HaylenSink anchors) override {
+        calls.emplace_back("listAnchors");
+        if (answers.listAnchors) {
+            answers.listAnchors(session, anchors);
+        }
     }
 
     void close(HaylenHandle session) override {

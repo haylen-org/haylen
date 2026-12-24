@@ -1436,6 +1436,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/SessionsService.cpp
   src/xr/SimulatorRuntime.cpp
   src/xr/SimulatorSession.cpp
+  src/xr/TrackedMemory.cpp
   src/xr/TrackingSource.cpp
   src/xr/WindowSessionStates.cpp
   src/xr/Xr.cpp

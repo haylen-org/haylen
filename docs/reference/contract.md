@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 372 of the contract.
+The engine follows version 373 of the contract.
 
 ## The context ai
 
@@ -19452,7 +19452,7 @@ In Lua: the module `haylen.xr` reaches it.
 
 ### `haylen.xr.Sessions`
 
-A singleton service. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read where the person and the spaces are in every frame and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, with its sources of input, its layers and its anchors. The C++ layer calls it through `xr::SessionsClient` and implements it through `xr::SessionsProvider`.
+A singleton service. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks. The C++ layer calls it through `xr::SessionsClient` and implements it through `xr::SessionsProvider`.
 
 In Lua: A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr` and holds the `XrSession` itself, which offers more than this service.
 
@@ -19465,6 +19465,15 @@ In Lua: A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr`
 | `getFrame(session: handle<Session>)` | `struct<Session.Frame>` | `frame` | `stale` | Returns the frame of the session that the app updates, which the engine reads in the stage `haylen.stage.input`, without a view before the first frame. |
 | `getView(session: handle<Session>, index: u32)` | `struct<Session.View>` | `frame` | `invalid`, `stale` | Returns a view of the frame that the app updates, such as an eye of a headset, in the space of the session. |
 | `locate(session: handle<Session>, space: enum<Session.Space>)` | `struct<Session.Location>` | `frame` | `stale`, `unsupported` | Tells where a space is in the space of the session at the moment that the frame shows, such as the head of the person as the space `viewer`. It fails with `unsupported` for a space that the runtime does not have and while the session does not run. |
+| `listInputs(session: handle<Session>, inputs: sink<Input>)` | Nothing | `frame` | `stale` | Writes the sources of input of the frame that the app updates, in the order the runtime lists them. |
+| `readBounds(session: handle<Session>, points: view)` | `u32` | `frame` | `invalid`, `stale` | Writes the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns how many points it has, 0 where the runtime knows none. |
+| `readHands(session: handle<Session>, joints: view)` | `struct<Hands>` | `frame` | `invalid`, `stale`, `unsupported` | Returns both hands and writes the joints of both in one call. It fails with `unsupported` where neither the runtime nor an extension tracks hands. |
+| `readBody(session: handle<Session>, joints: view)` | `struct<Body>` | `frame` | `invalid`, `stale`, `unsupported` | Returns whether the body is tracked and writes its joints in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a body. |
+| `readFace(session: handle<Session>, expressions: view)` | `struct<Face>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the face and writes its expressions in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a face. |
+| `listPlanes(session: handle<Session>, planes: sink<Plane>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the flat surfaces of the world, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds planes. |
+| `listSceneMeshes(session: handle<Session>, meshes: sink<SceneMesh>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the meshes of the surfaces of the world without their triangles, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds meshes. |
+| `readSceneMesh(session: handle<Session>, mesh: u64, vertices: view, indices: view)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes the triangles of a mesh of the world in one call. It fails with `notFound` for a mesh that the session no longer tracks and with `invalid` for memory that is too small, and writes nothing then. |
+| `listAnchors(session: handle<Session>, anchors: sink<Anchor>)` | Nothing | `frame` | `stale` | Writes the anchors of the session, those that the app added and those that the runtime and the extensions publish, in the order they came. |
 | `close(session: handle<Session>)` | Nothing | `frame` | `stale` | Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus. |
 
 #### The enum `Sessions.Outcome` of xr
@@ -19511,6 +19520,82 @@ A session that the app or a plugin opened, whose text stays valid until the next
 | `space` | `enum<Session.Space>` | The space that the poses of its views are in. |
 | `state` | `enum<Session.State>` | Where it is in its life. |
 | `runtime` | `string` | The name of the runtime that runs it, such as `inline` or `openXr`. |
+
+#### The struct `Sessions.Hand` of xr
+
+A hand of the person in the frame that the app updates.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handedness` | `enum<Session.Handedness>` | Which hand it is. |
+| `tracked` | `bool` | Whether the runtime or an extension tracks it now. |
+| `pinch` | `f32` | How far the thumb and the index finger meet, from 0 to 1. |
+| `aim` | `struct<Session.Location>` | The ray that the hand aims with, along the negative `z` of its pose. |
+
+#### The struct `Sessions.Hands` of xr
+
+Both hands of the person.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` | `struct<Hand>` | The left hand. |
+| `right` | `struct<Hand>` | The right hand. |
+
+#### The struct `Sessions.Body` of xr
+
+The body of the person in the frame that the app updates.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tracked` | `bool` | Whether the runtime or an extension tracks it now. |
+
+#### The struct `Sessions.Face` of xr
+
+The face of the person in the frame that the app updates.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tracked` | `bool` | Whether the runtime or an extension tracks it now. |
+| `face` | `struct<Tracking.Face>` | Where the head is in the space of the session, and how sure the runtime is of the two halves of the face. |
+
+#### The struct `Sessions.Plane` of xr
+
+A flat surface of the world, such as the floor, a wall or a table, whose text and outline stay valid while the sink receives it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plane` | `struct<Tracking.Plane>` | The plane, under a number that no other plane of the app takes. |
+| `polygon` | `list<vec2>` | Its outline in the `x` and the `z` of its pose, in meters. |
+
+#### The struct `Sessions.SceneMesh` of xr
+
+A mesh of the surfaces of the world, such as a room with its furniture, whose text stays valid while the sink receives it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mesh` | `struct<Tracking.SceneMesh>` | The mesh, under a number that no other mesh of the app takes. |
+| `revision` | `u64` | A number that grows whenever the mesh changes, so a plugin reads its triangles again only for a new one. |
+| `vertexCount` | `u32` | How many vertices it has. |
+| `indexCount` | `u32` | How many indices it has, three for each triangle. |
+
+#### The struct `Sessions.Anchor` of xr
+
+A place that stays fixed to the world, whose texts stay valid while the sink receives it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `anchor` | `struct<Tracking.Anchor>` | The anchor, under a number that no other anchor of the app takes. |
+| `addedByApp` | `bool` | Whether the app added it, while the runtime or an extension published it otherwise. |
+
+#### The struct `Sessions.Input` of xr
+
+A source of input, such as a controller, a hand, the gaze or a finger on a screen, whose text stays valid while the sink receives it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | `struct<Session.InputSource>` | Its state in the frame that the app updates. |
+| `profile` | `string` | The kind of controller, such as `oculus-touch-v3`, or an empty text. |
+| `device` | `u64` | The input device of `haylen.input.Devices` that the action map reads it through, or 0 in an app without the input plugin. |
 
 ### `haylen.xr.SystemRuntime`
 

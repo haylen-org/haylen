@@ -1193,7 +1193,7 @@
     {
       "name": "Sessions",
       "kind": "singleton",
-      "documentation": "The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read where the person and the spaces are in every frame and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, with its sources of input, its layers and its anchors.",
+      "documentation": "The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks.",
       "lua": {"reason": "A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr` and holds the `XrSession` itself, which offers more than this service."},
       "enums": [
         {
@@ -1238,6 +1238,72 @@
             {"name": "space", "type": "enum<Session.Space>", "documentation": "The space that the poses of its views are in."},
             {"name": "state", "type": "enum<Session.State>", "documentation": "Where it is in its life."},
             {"name": "runtime", "type": "string", "documentation": "The name of the runtime that runs it, such as `inline` or `openXr`."}
+          ]
+        },
+        {
+          "name": "Hand",
+          "documentation": "A hand of the person in the frame that the app updates.",
+          "fields": [
+            {"name": "handedness", "type": "enum<Session.Handedness>", "documentation": "Which hand it is."},
+            {"name": "tracked", "type": "bool", "documentation": "Whether the runtime or an extension tracks it now."},
+            {"name": "pinch", "type": "f32", "documentation": "How far the thumb and the index finger meet, from 0 to 1."},
+            {"name": "aim", "type": "struct<Session.Location>", "documentation": "The ray that the hand aims with, along the negative `z` of its pose."}
+          ]
+        },
+        {
+          "name": "Hands",
+          "documentation": "Both hands of the person.",
+          "fields": [
+            {"name": "left", "type": "struct<Hand>", "documentation": "The left hand."},
+            {"name": "right", "type": "struct<Hand>", "documentation": "The right hand."}
+          ]
+        },
+        {
+          "name": "Body",
+          "documentation": "The body of the person in the frame that the app updates.",
+          "fields": [{"name": "tracked", "type": "bool", "documentation": "Whether the runtime or an extension tracks it now."}]
+        },
+        {
+          "name": "Face",
+          "documentation": "The face of the person in the frame that the app updates.",
+          "fields": [
+            {"name": "tracked", "type": "bool", "documentation": "Whether the runtime or an extension tracks it now."},
+            {"name": "face", "type": "struct<Tracking.Face>", "documentation": "Where the head is in the space of the session, and how sure the runtime is of the two halves of the face."}
+          ]
+        },
+        {
+          "name": "Plane",
+          "documentation": "A flat surface of the world, such as the floor, a wall or a table, whose text and outline stay valid while the sink receives it.",
+          "fields": [
+            {"name": "plane", "type": "struct<Tracking.Plane>", "documentation": "The plane, under a number that no other plane of the app takes."},
+            {"name": "polygon", "type": "list<vec2>", "documentation": "Its outline in the `x` and the `z` of its pose, in meters."}
+          ]
+        },
+        {
+          "name": "SceneMesh",
+          "documentation": "A mesh of the surfaces of the world, such as a room with its furniture, whose text stays valid while the sink receives it.",
+          "fields": [
+            {"name": "mesh", "type": "struct<Tracking.SceneMesh>", "documentation": "The mesh, under a number that no other mesh of the app takes."},
+            {"name": "revision", "type": "u64", "documentation": "A number that grows whenever the mesh changes, so a plugin reads its triangles again only for a new one."},
+            {"name": "vertexCount", "type": "u32", "documentation": "How many vertices it has."},
+            {"name": "indexCount", "type": "u32", "documentation": "How many indices it has, three for each triangle."}
+          ]
+        },
+        {
+          "name": "Anchor",
+          "documentation": "A place that stays fixed to the world, whose texts stay valid while the sink receives it.",
+          "fields": [
+            {"name": "anchor", "type": "struct<Tracking.Anchor>", "documentation": "The anchor, under a number that no other anchor of the app takes."},
+            {"name": "addedByApp", "type": "bool", "documentation": "Whether the app added it, while the runtime or an extension published it otherwise."}
+          ]
+        },
+        {
+          "name": "Input",
+          "documentation": "A source of input, such as a controller, a hand, the gaze or a finger on a screen, whose text stays valid while the sink receives it.",
+          "fields": [
+            {"name": "source", "type": "struct<Session.InputSource>", "documentation": "Its state in the frame that the app updates."},
+            {"name": "profile", "type": "string", "documentation": "The kind of controller, such as `oculus-touch-v3`, or an empty text."},
+            {"name": "device", "type": "u64", "documentation": "The input device of `haylen.input.Devices` that the action map reads it through, or 0 in an app without the input plugin."}
           ]
         }
       ],
@@ -1308,6 +1374,102 @@
             {"name": "space", "type": "enum<Session.Space>", "documentation": "The space to find."}
           ],
           "returns": {"type": "struct<Session.Location>", "documentation": "Where the space is."}
+        },
+        {
+          "name": "listInputs",
+          "documentation": "Writes the sources of input of the frame that the app updates, in the order the runtime lists them.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "inputs", "type": "sink<Input>", "documentation": "Receives each source."}
+          ]
+        },
+        {
+          "name": "readBounds",
+          "documentation": "Writes the bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage`, and returns how many points it has, 0 where the runtime knows none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "points", "type": "view", "documentation": "Receives two 32-bit floats for each point, its `x` and its `z` in meters, or null to count the points alone."}
+          ],
+          "returns": {"type": "u32", "documentation": "The count of the points."}
+        },
+        {
+          "name": "readHands",
+          "documentation": "Returns both hands and writes the joints of both in one call. It fails with `unsupported` where neither the runtime nor an extension tracks hands.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "joints", "type": "view", "documentation": "Receives nine 32-bit floats for each of the 26 joints of the left and then of the right hand, 468 in all, in the order of `Tracking.setHand`: 1 for a tracked joint or 0, the position, the turn as `x`, `y`, `z` and `w`, and the radius, or null for the hands alone."}
+          ],
+          "returns": {"type": "struct<Hands>", "documentation": "The hands."}
+        },
+        {
+          "name": "readBody",
+          "documentation": "Returns whether the body is tracked and writes its joints in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a body.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "joints", "type": "view", "documentation": "Receives nine 32-bit floats for each of the 22 joints, 198 in all, in the order of `Tracking.setBody`: 1 for a tracked joint or 0, the position, the turn as `x`, `y`, `z` and `w`, and the confidence, or null for the state alone."}
+          ],
+          "returns": {"type": "struct<Body>", "documentation": "The body."}
+        },
+        {
+          "name": "readFace",
+          "documentation": "Returns the face and writes its expressions in one call. It fails with `unsupported` where neither the runtime nor an extension tracks a face.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "expressions", "type": "view", "documentation": "Receives how far the face makes each of the 52 expressions, a 32-bit float from 0 to 1 each, in the order of `Tracking.setFace`, or null for the face alone."}
+          ],
+          "returns": {"type": "struct<Face>", "documentation": "The face."}
+        },
+        {
+          "name": "listPlanes",
+          "documentation": "Writes the flat surfaces of the world, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds planes.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "planes", "type": "sink<Plane>", "documentation": "Receives each plane."}
+          ]
+        },
+        {
+          "name": "listSceneMeshes",
+          "documentation": "Writes the meshes of the surfaces of the world without their triangles, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds meshes.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "meshes", "type": "sink<SceneMesh>", "documentation": "Receives each mesh."}
+          ]
+        },
+        {
+          "name": "readSceneMesh",
+          "documentation": "Writes the triangles of a mesh of the world in one call. It fails with `notFound` for a mesh that the session no longer tracks and with `invalid` for memory that is too small, and writes nothing then.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "mesh", "type": "u64", "documentation": "The number of the mesh."},
+            {"name": "vertices", "type": "view", "documentation": "Receives three 32-bit floats for each vertex in the space of the pose of the mesh, in meters."},
+            {"name": "indices", "type": "view", "documentation": "Receives each index as an unsigned number of 32 bits, counted from 0."}
+          ]
+        },
+        {
+          "name": "listAnchors",
+          "documentation": "Writes the anchors of the session, those that the app added and those that the runtime and the extensions publish, in the order they came.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "anchors", "type": "sink<Anchor>", "documentation": "Receives each anchor."}
+          ]
         },
         {
           "name": "close",

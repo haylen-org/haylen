@@ -104,4 +104,42 @@ static HaylenResult enterHeadset(PortalState* state, HaylenError* error) {
 
 The outcome is `opened` with the handle of the session, `denied` when the person or the system refused the mode, `unsupported` when no runtime has the mode or a feature that the session needs, or `failed`, each with the sentence that says why. A second immersive session fails at once with `invalid`, since the person sees one immersive world at a time. A browser opens an immersive session only inside a gesture of the person, so a plugin asks for one from the press of a button.
 
-While the session runs, `getFrame` and `getView` answer the frame that the app updates, and `locate` tells where a space is, such as the head of the person as the space `viewer`. A plugin that moves something with the head reads it in the stage `haylen.stage.update`. The call `list` writes every session of the app, those of scripts too, and `close` ends one. A session that ended is `stale`, and the bus tells of every change of its state as the event `XrSessionStateChanged`. An [extension](#extensions) of the plugin receives the session itself, with its sources of input, its layers and its anchors.
+While the session runs, `getFrame` and `getView` answer the frame that the app updates, and `locate` tells where a space is, such as the head of the person as the space `viewer`. A plugin that moves something with the head reads it in the stage `haylen.stage.update`. The call `list` writes every session of the app, those of scripts too, and `close` ends one. A session that ended is `stale`, and the bus tells of every change of its state as the event `XrSessionStateChanged`. An [extension](#extensions) of the plugin receives the session itself, to add layers and anchors and to publish what it tracks.
+
+A plugin also reads what the session [tracks](input.md#hands-planes-meshes-and-anchors), whoever found it, in the frame that the app updates:
+
+| Call | What it gives |
+| --- | --- |
+| `listInputs` | The controllers, hands, gazes and fingers with their rays, grips, buttons and sticks. |
+| `readBounds` | The outline of the area that the person walks in. |
+| `readHands` | Both hands with their pinch and their ray, and the 26 joints of each. |
+| `readBody` | Whether the body is tracked, and its 22 joints. |
+| `readFace` | Where the head is, how sure the runtime is of the face, and the 52 expressions. |
+| `listPlanes` | The floor, the walls and the tables with their outlines and labels. |
+| `listSceneMeshes`, `readSceneMesh` | The meshes of the room with their revisions, and the triangles of one of them. |
+| `listAnchors` | The anchors of the app, of the runtime and of the extensions. |
+
+The large sets cross in one call into memory of the plugin, a [data view](../platform/platform-bridge.md) that it makes once and fills in every frame, so reading them allocates nothing. A view that is too small fails with `invalid` and stays as it was, and a null view of the hands, the body, the face and the bounds leaves the set out. A joint takes nine floats: 1 for a tracked joint or 0, its position, its turn as `x`, `y`, `z` and `w`, and its radius, or its confidence in the body. The `revision` of a mesh grows when it changes, so a plugin reads the triangles again only then.
+
+```c
+enum { JOINT_FLOATS = 9, RIGHT_INDEX_TIP = 36 };
+
+static HaylenResult findFingertip(PortalState* state, HaylenVec3* tip, HaylenError* error) {
+    const HaylenXrSessionsTable* sessions = (const HaylenXrSessionsTable*)state->sessions.table;
+    const HaylenPlatformDataViewsTable* views = (const HaylenPlatformDataViewsTable*)state->views.table;
+    HaylenXrSessionsHands hands = {.header.type = HAYLEN_XR_SESSIONS_HANDS_TYPE};
+    HaylenBytes joints;
+    HaylenResult result = sessions->readHands(state->sessions.self, state->session, state->joints, &hands, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = views->read(state->views.self, state->joints, &joints, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK && hands.right.tracked) {
+        memcpy(tip, (const float*)joints.data + RIGHT_INDEX_TIP * JOINT_FLOATS + 1, sizeof *tip);
+    }
+
+    return result;
+}
+```
+
+A set that neither the runtime nor an extension tracks fails with `unsupported` and a sentence that names the feature to ask for. A runtime that enabled the feature and has not found anything yet answers with `tracked` false or an empty list, as the lists of Lua do.

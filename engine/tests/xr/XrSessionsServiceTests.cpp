@@ -11,15 +11,20 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/xr/ExtensionsClient.hpp"
+#include "haylen/xr/Hand.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionsClient.hpp"
 #include "haylen/xr/Xr.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::xr {
@@ -68,6 +73,7 @@ class XrSessionsServiceTest : public ::testing::Test {
     }
 
     test::TestXrRuntime runtime;
+    test::TestXrExtension extension;
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-portal", .entry = &haylen_plugin_c_portal}}}};
     SessionsClient sessions = app.engine().getClient<SessionsClient>();
     HaylenObject portal = app.engine().findObject(core::Names::intern(TEST_PORTAL_SERVICE));
@@ -99,6 +105,46 @@ TEST_F(XrSessionsServiceTest, APluginOpensASessionFollowsTheHeadAndEndsIt) {
     EXPECT_EQ(getKnown().session, 0U);
     EXPECT_TRUE(listSessions().empty());
     EXPECT_TRUE(app.engine().getService<Xr>().getSessions().empty());
+}
+
+// The hands, the floor, a wall and an anchor that an extension publishes reach a plugin, which reads the triangles of the wall once, and looking again in every frame allocates nothing.
+TEST_F(XrSessionsServiceTest, APluginSeesTheHandsAndTheRoomOfThePerson) {
+    static_cast<void>(app.engine().getClient<ExtensionsClient>().add(extension.getClient(), 0));
+    enter();
+    ASSERT_EQ(getPortal().look(portal.self, &failure), HAYLEN_RESULT_OK) << message;
+    const TestPortalSight& sight = getKnown().sight;
+    EXPECT_FALSE(sight.leftTracked);
+    EXPECT_TRUE(sight.rightTracked);
+    EXPECT_FLOAT_EQ(sight.pinch, 0.5F);
+    EXPECT_EQ(sight.trackedJoints, Hand::kJoints);
+    EXPECT_FLOAT_EQ(sight.fingertip.x, static_cast<float>(Hand::Joint::IndexTip) * 0.01F);
+    EXPECT_FLOAT_EQ(sight.fingertip.z, -0.3F);
+    EXPECT_EQ(sight.floorPoints, 4U);
+    EXPECT_STREQ(static_cast<const char*>(sight.floorLabel), "floor");
+    EXPECT_EQ(sight.triangles, 1U);
+    EXPECT_FLOAT_EQ(sight.corner.y, 1.0F);
+    EXPECT_STREQ(static_cast<const char*>(sight.anchor), "kitchen");
+
+    const std::uint32_t reads = sight.meshReads;
+    const test::AllocationTracker tracker;
+    for (int look = 0; look < 3; ++look) {
+        ASSERT_EQ(getPortal().look(portal.self, &failure), HAYLEN_RESULT_OK);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(sight.meshReads, reads);
+}
+
+// Something that nobody tracks fails in words, while a feature that the runtime enabled answers as not tracked yet, and memory without enough room stays as it was.
+TEST_F(XrSessionsServiceTest, TellsWhatTheSessionDoesNotTrack) {
+    enter();
+    EXPECT_EQ(getPortal().seeFace(portal.self, &failure), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(message, "Neither the runtime \"test\" of this session of XR nor an extension of a plugin tracks the face of the person. Name the feature \"faceTracking\" when you open the session, on a runtime that has it.");
+    EXPECT_FALSE(sessions.readHands(getKnown().session, nullptr).left.tracked);
+
+    core::FloatBuffer small(8, 7.0F);
+    EXPECT_THROW(static_cast<void>(sessions.readHands(getKnown().session, small.getView().handle())), core::ContractError);
+    EXPECT_FLOAT_EQ(small.get(0), 7.0F);
 }
 
 TEST_F(XrSessionsServiceTest, APluginHearsWhyTheDeviceOpensNoSession) {
