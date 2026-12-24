@@ -110,6 +110,7 @@ class OffscreenSwapchain final : public gpu::Device {
     void trim() override;
 
     void resizeSurface(const gpu::Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const gpu::Surface& surface) override;
     [[nodiscard]] int addSurface(const gpu::Surface& surface) override;

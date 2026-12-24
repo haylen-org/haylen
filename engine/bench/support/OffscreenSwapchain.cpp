@@ -346,6 +346,10 @@ void OffscreenSwapchain::resizeSurface(const gpu::Surface::Size& size) {
     device->resizeSurface(size);
 }
 
+void OffscreenSwapchain::setVsync(bool value) {
+    device->setVsync(value);
+}
+
 void OffscreenSwapchain::detachSurface() {
     device->detachSurface();
 }
