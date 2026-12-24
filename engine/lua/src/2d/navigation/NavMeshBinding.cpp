@@ -251,20 +251,23 @@ int NavMeshBinding::rebuildAsync(lua_State* L) {
     const auto rect = lua::Stack::read<haylen::math::Rect2D>(L, 3);
     lua::Promise::checkOptions(L, 4);
     self.rebuild(std::make_shared<const haylen::navigation2d::SourceGeometry2D>(geometry), rect);
-    return pushUpdated(L, self, 4, "mesh:rebuildAsync");
+    return pushUpdated(L, 4, "mesh:rebuildAsync");
 }
 
 // Returns a promise with `updatedAsync([{owner, cancel}])` that resolves once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
 int NavMeshBinding::updatedAsync(lua_State* L) {
-    haylen::navigation2d::NavMesh2D& self = check(L);
+    static_cast<void>(check(L));
     lua::Promise::checkOptions(L, 2);
-    return pushUpdated(L, self, 2, "mesh:updatedAsync");
+    return pushUpdated(L, 2, "mesh:updatedAsync");
 }
 
-// An owner or a cancellation that gives the promise up leaves the tiles rebuilding, since other promises and the mesh itself wait for them.
-int NavMeshBinding::pushUpdated(lua_State* L, haylen::navigation2d::NavMesh2D& mesh, int options, std::string_view function) {
-    const lua::Promise promise(lua::Runtime::getEngine(L));
-    mesh.whenUpToDate([promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); });
+// An owner or a cancellation that gives the promise up leaves the tiles rebuilding, since other promises and the mesh itself wait for them. The plugin holds the mesh until its tiles are in place, so the promise settles also when the app let go of the mesh.
+int NavMeshBinding::pushUpdated(lua_State* L, int options, std::string_view function) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const std::shared_ptr<haylen::navigation2d::NavMesh2D>& mesh = lua::Userdata::checkShared<haylen::navigation2d::NavMesh2D>(L, 1);
+    const lua::Promise promise(engine);
+    mesh->whenUpToDate([promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); });
+    engine.getService<haylen::navigation2d::Navigation2DPlugin>().keepUntilUpToDate(mesh);
     promise.tie(L, options, function);
     promise.push(L);
     return 1;

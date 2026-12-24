@@ -1119,7 +1119,7 @@ print(mesh:link(rope).kind) -- ladder
 
 ### mesh:rebuildAsync(geometry, rect, options)
 
-Builds the tiles that touch the `Rect2D` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The links of the geometry stay out, since links belong to the mesh. A rectangle outside the bounds the mesh was built for raises `The area of a rebuild must touch the bounds that the navigation mesh was built for.`.
+Builds the tiles that touch the `Rect2D` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The mesh stays until then, also when the app holds only the promise. The links of the geometry stay out, since links belong to the mesh. A rectangle outside the bounds the mesh was built for raises `The area of a rebuild must touch the bounds that the navigation mesh was built for.`.
 
 The optional table `options` takes:
 
@@ -1153,7 +1153,7 @@ scene.push(level)
 
 ### mesh:updatedAsync(options)
 
-Returns a promise that resolves with `true` once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
+Returns a promise that resolves with `true` once no tile waits for its rebuild, or rejects with the error of a rebuild that failed. The mesh stays until then, also when the app holds only the promise.
 
 The optional table `options` takes:
 

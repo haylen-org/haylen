@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/navigation/BackendRegistry3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
@@ -83,6 +84,9 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     void track(const std::shared_ptr<const NavVolume3D>& volume);
     void track(const std::shared_ptr<Crowd3D>& crowd);
 
+    // Holds a mesh whose tiles wait for their rebuild until every one is in place, so what waits for the mesh hears of it, also once nothing else holds the mesh.
+    void keepUntilUpToDate(const std::shared_ptr<NavMesh3D>& mesh);
+
   private:
     // Whether the tiles of a mesh wait for their rebuild or an agent of a world moves.
     [[nodiscard]] bool isMoving(const core::FrameClock& clock) const;
@@ -99,6 +103,7 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     BackendRegistry3D backends;
     std::unique_ptr<Backends3DService> backendsService;
     core::LiveObjects<NavMesh3D> meshes;
+    std::vector<std::shared_ptr<NavMesh3D>> rebuilding;
     core::LiveObjects<const NavVolume3D> volumes;
     core::LiveObjects<Crowd3D> crowds;
     std::shared_ptr<TreeMeshes3D> treeMeshes;

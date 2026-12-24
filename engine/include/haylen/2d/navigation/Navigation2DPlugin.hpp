@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "haylen/2d/navigation/BackendRegistry2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
@@ -51,6 +52,9 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
     void track(const std::shared_ptr<NavMesh2D>& mesh);
     void track(const std::shared_ptr<Crowd2D>& crowd);
 
+    // Holds a mesh whose tiles wait for their rebuild until every one is in place, so what waits for the mesh hears of it, also once nothing else holds the mesh.
+    void keepUntilUpToDate(const std::shared_ptr<NavMesh2D>& mesh);
+
   private:
     // Whether the tiles of a mesh wait for their rebuild.
     [[nodiscard]] bool isMoving() const;
@@ -65,6 +69,7 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
     std::unique_ptr<Backends2DService> backendsService;
     std::unique_ptr<NavMeshes2DService> meshesService;
     core::LiveObjects<NavMesh2D> meshes;
+    std::vector<std::shared_ptr<NavMesh2D>> rebuilding;
     core::LiveObjects<Crowd2D> crowds;
     HaylenObject lifetimesObject{};
     HaylenObject drawingsObject{};

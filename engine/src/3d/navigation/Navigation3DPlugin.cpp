@@ -1,9 +1,11 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "3d/navigation/AgentComponent3D.hpp"
 #include "3d/navigation/Agents3DService.hpp"
@@ -103,6 +105,7 @@ void Navigation3DPlugin::readSection(const core::AppConfig& config) {
 void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     core::JobSystem& jobs = engine.getJobs();
     meshes.forEach([&jobs](NavMesh3D& mesh) { mesh.update(&jobs); });
+    std::erase_if(rebuilding, [](const std::shared_ptr<NavMesh3D>& mesh) { return mesh->isUpToDate(); });
 }
 
 // The agents walk before the components of the nodes run, so their nodes stand where the agents are before the scenes update.
@@ -170,6 +173,7 @@ void Navigation3DPlugin::stop(core::Engine&) {
     }
 
     meshes.clear();
+    rebuilding.clear();
     volumes.clear();
     crowds.clear();
     backendsService->stop();
@@ -193,6 +197,12 @@ void Navigation3DPlugin::track(const std::shared_ptr<NavMesh3D>& mesh) {
 
 void Navigation3DPlugin::track(const std::shared_ptr<const NavVolume3D>& volume) {
     volumes.add(volume);
+}
+
+void Navigation3DPlugin::keepUntilUpToDate(const std::shared_ptr<NavMesh3D>& mesh) {
+    if (!mesh->isUpToDate() && std::ranges::find(rebuilding, mesh) == rebuilding.end()) {
+        rebuilding.push_back(mesh);
+    }
 }
 
 void Navigation3DPlugin::track(const std::shared_ptr<Crowd3D>& crowd) {

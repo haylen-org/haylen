@@ -148,6 +148,13 @@ TEST_F(Navigation3DTest, RebuildsTheTilesOfAChangedGeometryInTheBackground) {
     EXPECT_EQ(lua("return tostring(done[1]) .. ' ' .. string.format('%.1f', mesh:findPath({-10, 0, 8}, {10, 0, 8}).length)"), "true 20.0");
 }
 
+TEST_F(Navigation3DTest, SettlesTheRebuildOfAMeshThatTheAppLetGo) {
+    fixture.runLua("dropped = navigation3d.buildNavMesh(room, settings):rebuildAsync(room, m.box3d({-1, -1, -15}, {1, 3, 15})) collectgarbage() collectgarbage()");
+
+    await("dropped");
+    EXPECT_EQ(lua("return tostring(done[1])"), "true");
+}
+
 TEST_F(Navigation3DTest, WritesBytesThatDecodeIntoTheSameMesh) {
     fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) bytes = mesh:encode() copy = navigation3d.decodeNavMesh(bytes, 'room.navmesh')");
 

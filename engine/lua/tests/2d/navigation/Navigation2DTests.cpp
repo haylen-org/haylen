@@ -305,6 +305,21 @@ TEST_F(Navigation2DTest, CarvesObstaclesAndCrossesLinksThatChangeTheMesh) {
     EXPECT_NE(lua("carved:setObstacle(99, {shape = 'circle', position = {0, 0}, radius = 1})").find("The navigation mesh has no obstacle 99."), std::string::npos);
 }
 
+TEST_F(Navigation2DTest, SettlesTheRebuildOfAMeshThatTheAppLetGo) {
+    // clang-format off
+    fixture.runLua(R"(
+        field = navigation2d.newSourceGeometry()
+        field:addPolygon({{0, 0}, {400, 0}, {400, 300}, {0, 300}})
+        dropped = navigation2d.buildNavMesh(field, {tileSize = 128}):rebuildAsync(field, {0, 0, 400, 300})
+        collectgarbage()
+        collectgarbage()
+    )");
+    // clang-format on
+
+    await("dropped");
+    EXPECT_EQ(lua("return tostring(done[1])"), "true");
+}
+
 TEST_F(Navigation2DTest, WritesBytesThatDecodeIntoTheSameMeshAndBuildsInTheBackground) {
     // clang-format off
     fixture.runLua(R"(

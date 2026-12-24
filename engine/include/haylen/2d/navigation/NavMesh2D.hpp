@@ -156,7 +156,7 @@ class NavMesh2D final : public assets::SharedAsset<NavMesh2D> {
     // Starts the rebuild of every tile that changed, each in a job of its own on the task pool, or on the calling thread without jobs, and puts the tiles that finished in place, which ends the polygon references of the tiles they replace.
     void update(core::JobSystem* jobs);
 
-    // Calls back on the frame thread once no tile waits for its rebuild and every link joined the mesh, at once when nothing waits, with nothing or the failure of a rebuild that failed. The end of the owner drops the call, so it waits no more. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
+    // Calls back on the frame thread once no tile waits for its rebuild and every link joined the mesh, at once when nothing waits, with nothing or the failure of a rebuild that failed. The end of the owner or of the mesh drops the call, so it waits no more. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
     void whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner = {});
     [[nodiscard]] bool isUpToDate() const noexcept;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept;

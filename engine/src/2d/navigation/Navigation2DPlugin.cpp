@@ -1,9 +1,11 @@
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "2d/navigation/Backends2DService.hpp"
 #include "2d/navigation/NavMeshes2DService.hpp"
@@ -82,6 +84,7 @@ void Navigation2DPlugin::readSection(const core::AppConfig& config) {
 void Navigation2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     core::JobSystem& jobs = engine.getJobs();
     meshes.forEach([&jobs](NavMesh2D& mesh) { mesh.update(&jobs); });
+    std::erase_if(rebuilding, [](const std::shared_ptr<NavMesh2D>& mesh) { return mesh->isUpToDate(); });
 }
 
 void Navigation2DPlugin::stop(core::Engine&) {
@@ -90,6 +93,7 @@ void Navigation2DPlugin::stop(core::Engine&) {
     }
 
     meshes.clear();
+    rebuilding.clear();
     crowds.clear();
     backendsService->stop();
 }
@@ -107,6 +111,12 @@ bool Navigation2DPlugin::isMoving() const {
 void Navigation2DPlugin::track(const std::shared_ptr<NavMesh2D>& mesh) {
     if (!meshes.any([&mesh](const NavMesh2D& known) { return &known == mesh.get(); })) {
         meshes.add(mesh);
+    }
+}
+
+void Navigation2DPlugin::keepUntilUpToDate(const std::shared_ptr<NavMesh2D>& mesh) {
+    if (!mesh->isUpToDate() && std::ranges::find(rebuilding, mesh) == rebuilding.end()) {
+        rebuilding.push_back(mesh);
     }
 }
 
