@@ -35,7 +35,7 @@ class LensFlares3D final : public PostEffect3D {
         // The glow around the light and the ghosts that a lens of several glasses scatters along the line.
         [[nodiscard]] static std::vector<Element> defaultElements();
 
-        // Throws `std::invalid_argument` for an intensity or an occlusion radius that is not a finite number of at least 0, no elements or more than `kMaxElements`, or an element whose distance or size is not finite, whose size is not above 0 or whose image is no flat texture.
+        // Throws `std::invalid_argument` for an intensity or an occlusion radius that is not a finite number of at least 0, no elements or more than `kMaxElements`, or an element whose distance, size or color is not finite, whose size is not above 0 or whose image is no flat texture.
         void check() const;
 
         friend bool operator==(const Options&, const Options&) = default;

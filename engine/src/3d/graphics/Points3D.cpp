@@ -12,6 +12,7 @@
 #include "3d/graphics/StrokeBody3D.hpp"
 #include "3d/graphics/StrokeKit3D.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -123,6 +124,7 @@ void Points3D::check(const Options& value) {
     }
 
     value.draw.check();
+    math::ColorCheck::check(value.color, "color", "the points of 3D");
     RenderWorld3D::checkTransform(value.transform);
 }
 
@@ -150,6 +152,7 @@ void Points3D::setTransform(const math::Mat4& value) {
 }
 
 void Points3D::setColor(math::Color value) {
+    math::ColorCheck::check(value, "color", "the points of 3D");
     state->lookChanged = state->lookChanged || (value.a < 1.0F) != (state->options.color.a < 1.0F);
     state->options.color = value;
     state->changed = true;

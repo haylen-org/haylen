@@ -52,7 +52,7 @@ class Anchor3D final : public ui::GuiAnchor {
         float fadeTime = 0.15F;
         float occlusionRadius = 4.0F;
 
-        // Throws `std::invalid_argument` for an offset or a pivot that is not finite, a leader whose width is not a finite number above 0, a scale distance that is not a finite number of 0 or more, scales that are not finite numbers above 0 in order, or a fade time or an occlusion radius that is not a finite number of 0 or more.
+        // Throws `std::invalid_argument` for an offset or a pivot that is not finite, a leader whose width is not a finite number above 0 or whose color is not finite, a scale distance that is not a finite number of 0 or more, scales that are not finite numbers above 0 in order, or a fade time or an occlusion radius that is not a finite number of 0 or more.
         void check() const;
     };
 

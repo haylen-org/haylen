@@ -50,7 +50,7 @@ class XrControllers3D final {
         math::Color activeColor{.r = 0.33F, .g = 0.67F, .b = 1.0F, .a = 1.0F};
         math::Color beamColor{.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.6F};
 
-        // Throws `std::invalid_argument` for a length of the rays that is not finite or not above 0.
+        // Throws `std::invalid_argument` for a length of the rays that is not finite or not above 0, or a color that is not finite.
         void check() const;
     };
 

@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -48,7 +49,7 @@ class Text3D final : public RenderWorld3D::Part {
 
     [[nodiscard]] const Options& getOptions() const noexcept;
 
-    // The setters throw `std::invalid_argument` for a style with an anchor, a rotation, a scale or a pixel snap, which the anchor and the transform of the text take the place of, a path with a billboard that faces the camera or keeps its size on the screen, colors that are out of order, an anchor or a transform that is not finite and what `Billboard3D::check` refuses, and leave the text as it was.
+    // The setters throw `std::invalid_argument` for a style with an anchor, a rotation, a scale or a pixel snap, which the anchor and the transform of the text take the place of, a path with a billboard that faces the camera or keeps its size on the screen, colors that are out of order or not finite, an anchor or a transform that is not finite and what `Billboard3D::check` refuses, and leave the text as it was.
     void setOptions(Options value);
     void setText(std::string value);
     void setTransform(const math::Mat4& value);
@@ -68,6 +69,7 @@ class Text3D final : public RenderWorld3D::Part {
     struct State;
 
     static void check(const Options& value);
+    static void checkColors(const text::Style& style, std::span<const text::ColorRun> runs);
 
     std::unique_ptr<State> state;
 };

@@ -24,6 +24,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -148,6 +149,7 @@ void LensFlares3D::Options::check() const {
             throw std::invalid_argument("Each element of lens flares must have a finite distance and a finite size above 0.");
         }
 
+        math::ColorCheck::check(element.color, "color", "an element of lens flares");
         if (element.image.isValid() && element.image.getType() != gpu::Device::TextureType::Flat) {
             throw std::invalid_argument(std::format("The image of an element of lens flares must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(element.image.getType())));
         }

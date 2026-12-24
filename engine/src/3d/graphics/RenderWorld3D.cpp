@@ -482,6 +482,7 @@ void RenderWorld3D::checkOptions(const InstanceOptions& options) {
 
     checkMaterials(options.materials);
     checkTransform(options.transform);
+    math::ColorCheck::check(options.tint, "tint", "a mesh instance");
     checkCustomData(options.customData);
     Copies3D::checkAttributes(options.attributes);
     Copies3D::checkLightMapPlace(options.lightMapPlace);
@@ -802,6 +803,7 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
     checkThread();
     const std::uint32_t place = placeOf(instance);
+    math::ColorCheck::check(value, "tint", "a mesh instance");
     if (tints[place] == value) {
         return;
     }

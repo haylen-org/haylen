@@ -9,13 +9,26 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
+
+void XrHands3D::Options::check() const {
+    math::ColorCheck::check(color, "color", "the hands of XR");
+    math::ColorCheck::check(activeColor, "activeColor", "the hands of XR");
+}
 
 XrHands3D::XrHands3D(graphics::Device& graphics, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
     if (world == nullptr) {
         throw std::invalid_argument("The hands of XR need a world to draw into.");
     }
+
+    options.check();
+}
+
+void XrHands3D::setOptions(const Options& value) {
+    value.check();
+    options = value;
 }
 
 XrHands3D::~XrHands3D() {

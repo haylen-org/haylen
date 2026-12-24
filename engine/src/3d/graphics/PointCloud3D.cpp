@@ -7,6 +7,7 @@
 #include "3d/graphics/PointCloudBody3D.hpp"
 #include "3d/graphics/PointCloudKit3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -39,6 +40,7 @@ void PointCloud3D::check(const Options& value) {
     }
 
     value.draw.check();
+    math::ColorCheck::check(value.color, "color", "a point cloud");
     RenderWorld3D::checkTransform(value.transform);
 }
 
@@ -61,6 +63,7 @@ void PointCloud3D::setTransform(const math::Mat4& value) {
 }
 
 void PointCloud3D::setColor(math::Color value) {
+    math::ColorCheck::check(value, "color", "a point cloud");
     state->options.color = value;
 }
 

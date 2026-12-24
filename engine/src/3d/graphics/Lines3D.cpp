@@ -14,6 +14,7 @@
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -165,6 +166,7 @@ void Lines3D::check(const Options& value) {
     }
 
     value.draw.check();
+    math::ColorCheck::check(value.color, "color", "the lines of 3D");
     RenderWorld3D::checkTransform(value.transform);
 }
 
@@ -191,6 +193,7 @@ void Lines3D::setTransform(const math::Mat4& value) {
 }
 
 void Lines3D::setColor(math::Color value) {
+    math::ColorCheck::check(value, "color", "the lines of 3D");
     state->lookChanged = state->lookChanged || (value.a < 1.0F) != (state->options.color.a < 1.0F);
     state->options.color = value;
     state->changed = true;

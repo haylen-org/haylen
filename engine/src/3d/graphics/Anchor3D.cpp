@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -21,6 +22,10 @@ void Anchor3D::Options::check() const {
 
     if (leader && !(std::isfinite(leader->width) && leader->width > 0.0F)) {
         throw std::invalid_argument("The width of the leader of a 3D anchor must be a finite number above 0.");
+    }
+
+    if (leader && leader->color) {
+        math::ColorCheck::check(*leader->color, "leader.color", "a 3D anchor");
     }
 
     if (!(std::isfinite(scaleDistance) && scaleDistance >= 0.0F)) {

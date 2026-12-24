@@ -29,6 +29,9 @@ class XrHands3D final {
         std::uint32_t layers = 0xFFFFFFFFU;
         math::Color color{.r = 0.85F, .g = 0.87F, .b = 0.9F, .a = 1.0F};
         math::Color activeColor{.r = 0.33F, .g = 0.67F, .b = 1.0F, .a = 1.0F};
+
+        // Throws `std::invalid_argument` for a color that is not finite.
+        void check() const;
     };
 
     // The radius of a joint whose runtime reports none, in meters.
@@ -37,7 +40,7 @@ class XrHands3D final {
     // The share of the radius of the smaller of its two joints that a bone takes.
     static constexpr float kBoneShare = 0.5F;
 
-    // Throws `std::invalid_argument` without a world.
+    // Throws `std::invalid_argument` without a world, or as `Options::check` does.
     XrHands3D(graphics::Device& device, std::shared_ptr<RenderWorld3D> world, const Options& options);
     ~XrHands3D();
 
@@ -55,10 +58,8 @@ class XrHands3D final {
         return options;
     }
 
-    // Takes the options from the next update on.
-    void setOptions(const Options& value) noexcept {
-        options = value;
-    }
+    // Takes the options from the next update on. Throws as `Options::check` does.
+    void setOptions(const Options& value);
 
   private:
     // The instances of one hand, which stay while the hands stay.

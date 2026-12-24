@@ -50,7 +50,7 @@ class GuiPanel3D final : public RenderWorld3D::Part {
         bool visible = true;
         math::Mat4 transform = math::Mat4::identity();
 
-        // Throws `std::invalid_argument` for a size without area, a curve that closes on itself, units and a resolution that make no image, a longest side that no surface takes, a render order that no material takes and a transform that no instance takes.
+        // Throws `std::invalid_argument` for a size without area, a curve that closes on itself, units and a resolution that make no image, a longest side that no surface takes, a render order that no material takes, a color that is not finite and a transform that no instance takes.
         void check() const;
 
         friend bool operator==(const Options&, const Options&) = default;

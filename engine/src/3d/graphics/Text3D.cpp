@@ -6,6 +6,7 @@
 #include <iterator>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "3d/graphics/BillboardInstance3D.hpp"
@@ -13,6 +14,7 @@
 #include "3d/graphics/TextMesher3D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/Layout.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -160,7 +162,19 @@ void Text3D::check(const Options& value) {
     }
 
     value.billboard.check();
+    math::ColorCheck::check(value.color, "color", "a text of 3D");
+    checkColors(style, value.colors);
     RenderWorld3D::checkTransform(value.transform);
+}
+
+void Text3D::checkColors(const text::Style& style, std::span<const text::ColorRun> runs) {
+    constexpr std::string_view kOwner = "the style of a text of 3D";
+    math::ColorCheck::check(style.color, "color", kOwner);
+    math::ColorCheck::check(style.outlineColor, "outlineColor", kOwner);
+    math::ColorCheck::check(style.shadowColor, "shadowColor", kOwner);
+    for (const text::ColorRun& run : runs) {
+        math::ColorCheck::check(std::span(&run.color, 1), "colors", kOwner);
+    }
 }
 
 void Text3D::setOptions(Options value) {
@@ -180,6 +194,7 @@ void Text3D::setTransform(const math::Mat4& value) {
 }
 
 void Text3D::setColor(math::Color value) {
+    math::ColorCheck::check(value, "color", "a text of 3D");
     const bool faded = value.withAlpha(1.0F) == state->options.color.withAlpha(1.0F);
     state->reshaped = state->reshaped || (state->isContrasting() && !faded);
     state->options.color = value;

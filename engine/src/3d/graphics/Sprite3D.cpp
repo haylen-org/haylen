@@ -10,6 +10,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -134,6 +135,7 @@ void Sprite3D::check(const Options& value) {
     }
 
     value.billboard.check();
+    math::ColorCheck::check(value.color, "color", "a sprite of 3D");
     RenderWorld3D::checkTransform(value.transform);
 }
 
@@ -156,6 +158,7 @@ void Sprite3D::setTransform(const math::Mat4& value) {
 }
 
 void Sprite3D::setColor(math::Color value) {
+    math::ColorCheck::check(value, "color", "a sprite of 3D");
     state->options.color = value;
     state->changed = true;
 }

@@ -425,6 +425,46 @@ TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance))"), "1 false false");
 }
 
+// A channel that is not a number spreads over every pixel that blends with it, so each part of a world refuses such a color as it is set and keeps the one it had.
+TEST_F(RenderWorld3DTest, RefusesColorsThatAreNotFiniteAndKeepsTheOnesBefore) {
+    // clang-format off
+    fixture.runLua(R"(
+        local points = {{0, 0, 0}, {0, 1, 0}}
+        parts = {
+            {world:add({mesh = mesh, materials = {material}}), 'a mesh instance', {'tint'}},
+            {world:addLines({points = points}), 'the lines of 3D', {'color'}},
+            {world:addPoints({points = points}), 'the points of 3D', {'color'}},
+            {world:addPointCloud({data = graphics3d.newPointCloudData({points = points})}), 'a point cloud', {'color'}},
+            {world:addSprite({texture = require('haylen.graphics').newTexture(4, 4)}), 'a sprite of 3D', {'color'}},
+            {world:addText({text = 'Harbor'}), 'a text of 3D', {'color'}},
+            {world:addGuiPanel({}), 'a panel of the world', {'color', 'clearColor'}},
+            {graphics3d.newXrHands(world), 'the hands of XR', {'color', 'activeColor'}},
+            {graphics3d.newXrControllers(world), 'the controllers of XR', {'color', 'activeColor', 'beamColor'}},
+        }
+        broken = m.color(0 / 0, 1, 1, 1)
+        function refuse()
+            local wrong = {}
+            for _, row in ipairs(parts) do
+                for _, name in ipairs(row[3]) do
+                    local before = row[1][name]
+                    local ok, message = pcall(function() row[1][name] = broken end)
+                    local expected = ('The "%s" of %s must be a color of finite numbers.'):format(name, row[2])
+                    if ok or not tostring(message):find(expected, 1, true) or row[1][name] ~= before then
+                        wrong[#wrong + 1] = row[2] .. ' ' .. name .. ' ' .. tostring(message)
+                    end
+                end
+            end
+            return table.concat(wrong, ', ')
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return refuse()"), "");
+    EXPECT_NE(lua("world:addText({text = 'Harbor', style = {outlineColor = broken}})").find("The \"outlineColor\" of the style of a text of 3D must be a color of finite numbers."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newAnchor(graphics3d.newCamera(), m.vec3(0, 0, 0), {leader = {color = broken}})").find("The \"leader.color\" of a 3D anchor must be a color of finite numbers."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newLensFlares({elements = {{distance = 0, size = 0.2, color = broken}}})").find("The \"color\" of an element of lens flares must be a color of finite numbers."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newGizmo({world = world}):addPointHandle({name = 'range', color = broken})").find("The \"color\" of a point handle of a gizmo must be a color of finite numbers."), std::string::npos);
+}
+
 // Seven floats of a position and a rotation place each instance, as 3D physics reads its bodies into a float buffer, so a frame hands every body over in two calls and allocates nothing.
 TEST_F(RenderWorld3DTest, PlacesInstancesFromTheTransformsOfBodiesInFramesThatAllocateNothing) {
     // clang-format off

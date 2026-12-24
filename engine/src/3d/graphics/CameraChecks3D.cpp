@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -12,6 +13,7 @@ std::pair<gpu::Device::PixelFormat, int> CameraChecks3D::checkCamera(const Camer
     camera.checkLogarithmicDepth();
     camera.checkEffects();
     camera.checkBackground();
+    math::ColorCheck::check(camera.clearColor, "clearColor", "a camera");
     Camera3D::checkLodFadeDuration(camera.lodFadeDuration);
     postChain.checkEffects(camera);
     postChain.checkAntialiasing(camera);

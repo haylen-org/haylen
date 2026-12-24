@@ -20,6 +20,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "haylen/xr/Layer.hpp"
 #include "haylen/xr/Session.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -91,6 +92,8 @@ void GuiPanel3D::Options::check() const {
         throw std::invalid_argument(std::format("The render order of a panel of the world must be from {} to {}.", Material3D::kMinRenderOrder, Material3D::kMaxRenderOrder));
     }
 
+    math::ColorCheck::check(clearColor, "clearColor", "a panel of the world");
+    math::ColorCheck::check(color, "color", "a panel of the world");
     RenderWorld3D::checkTransform(transform);
 }
 

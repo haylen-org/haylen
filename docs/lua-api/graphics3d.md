@@ -2392,7 +2392,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `scissor` | `Rect2D` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. It may reach past the edges too. |
 | `layers` | integer | `0xFFFFFFFF` | The layers the camera sees, as bits. |
 | `clear` | string | `'color'` | `'color'`, `'image'`, `'environment'`, `'depth'` or `'none'`, what the view holds before it draws, as the [guide](../3d/cameras.md#what-a-view-clears) explains. A camera that clears to `'image'` without a background image raises `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` when it draws, and one that clears to `'environment'` without an environment of its own or of its world raises `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` |
-| `clearColor` | `Color` | black | The color that `'color'`, `'image'` and `'environment'` clear to. |
+| `clearColor` | `Color` | black | The color that `'color'`, `'image'` and `'environment'` clear to. A color that is not finite raises `The "clearColor" of a camera must be a color of finite numbers.` when the camera draws. |
 | `background` | table | no image, `fit` of `'cover'` and `intensity` of `1` | The background image that `'image'` shows behind the surfaces of the view: `image`, a flat texture, `fit`, `'stretch'`, `'cover'` or `'contain'`, `intensity`, the factor of its light, 0 or more, `transform`, a `Mat3` that takes the texture coordinates of the fitted image to those that it is read at, the identity by default, `depth`, a flat texture of the distances in meters of what the image shows, which the view writes into its depth before its surfaces, and `depthTransform`, a `Mat3` that takes the texture coordinates of the view to those that the depth is read at, the identity by default, `projection`, `'flat'` for an image fitted to the view, or `'equirect360'` and `'equirect180'` for a panorama of the whole turn or of the half turn in front around the view, `'flat'` by default, `layout`, `'mono'`, `'sideBySide'` or `'topAndBottom'`, how a stereo image gives each eye its half, `'mono'` by default, and `rotation`, the turn of a panorama around the up axis in radians, counter-clockwise seen from above, `0` by default, as the [guide](../3d/cameras.md#panoramas-around-the-view) explains. A table takes the defaults for what it leaves out, and `nil` takes them all back. An image of another kind raises `The background image of a camera must be a flat texture, not one of the kind "<kind>".`, a depth of another kind raises `The depth of the background of a camera must be a flat texture, not one of the kind "<kind>".`, an image or a depth in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter) raises `The background image of a camera is filtered, and this device samples the format "<format>" only without filtering. ...` or the same sentence about `The depth of the background of a camera`, another intensity raises `The intensity of the background of a camera must be a finite number of at least 0.`, a transform whose last row is not 0, 0, 1 raises `The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1.`, a rotation that is not a finite number raises `The rotation of the background of a camera must be a finite number of radians.`, and a panorama with a depth raises `A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat.` A camera with logarithmic depth that draws a background with a depth raises `A camera with logarithmic depth takes no depth of its background. Turn its logarithmic depth off, or take the depth of its background away.`, and one with an oblique plane raises `A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The environment of the view, which wins over the environment of the world it draws, as the [environment guide](../3d/environment.md) explains. |
 | `fog` | [`Fog3D`](lighting3d.md#fog3d) or `nil` | `nil` | The fog of the view, which wins over the fog of the world it draws, as the [fog guide](../3d/fog.md#a-fog-of-one-camera) explains. |
@@ -5292,7 +5292,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `mesh` | `Mesh3D` | required | The mesh it draws. |
 | `materials` | list of `Material3D` | required | The material of each submesh slot of the mesh, and the last one for the slots past the list. |
 | `transform` | `Mat4` | identity | Its world matrix. |
-| `tint` | `Color` | white | The color that multiplies its materials. |
+| `tint` | `Color` | white | The color that multiplies its materials. A color that is not finite raises `The "tint" of a mesh instance must be a color of finite numbers.` |
 | `customData` | `Vec4` | zero | Four numbers of the app that the vertex stage of its surface and raw shaders reads, such as a random seed or the damage of a part, which the copies of its batch share unless the batch gives each one its own, as [custom data of instances](../3d/surfaces.md#custom-data-of-instances) explains. |
 | `attributes` | list of `Vec4` | empty | Up to 8 more vectors that its surface and raw shaders read with `haylen_instance_attribute`, as [attributes of instances](../3d/surfaces.md#attributes-of-instances) explains. A longer list raises `A mesh instance takes at most 8 attributes, not <count>.`, and numbers that are not finite raise `The attributes of a mesh instance must hold finite numbers.` The property returns a new list, so a changed one is set again. |
 | `lightMapPlace` | `Vec4` | `Vec4(0, 0, 1, 1)` | The part of the light map of its material that holds its light, the corner and the size of the part in shares of the image, as [one material for many copies](../3d/lightmaps.md#one-material-for-many-copies) explains. A size of 0 says that the image holds no light of the instance, which then takes the ambient light. A size below 0 or a number that is not finite raises `The place of a mesh instance in its light map takes finite numbers and a size of 0 or more.` |
@@ -5400,7 +5400,7 @@ A picture in the world, a texture or a frame of a sprite sheet on a flat quad, w
 | `worldSize` | `Vec2` | | The width and the height of the picture in meters before its transform, or in points of the screen with `screenSize`. |
 | `valid` | boolean | | Whether it is still in its world. |
 
-Two values of one sprite are `==`. A value that a property refuses leaves the sprite as it was. A `frame` of another type raises `The "frame" of a sprite of 3D is a rectangle of its texture or a table with "source", such as a frame of "animation:frameData".`, a source outside the texture raises `The source of the frame of a sprite of 3D must lie inside its texture.`, and the other numbers raise `The offset of the frame of a sprite of 3D must be finite, and its original size and the size of the sprite must be finite numbers of 0 or more.`, `The pivot and the rotation of a sprite of 3D must be finite numbers.`, `The alpha cutoff of a sprite of 3D must be from 0 to 1.` and `The pixels per meter of a sprite or a text of 3D must be a finite number above 0.`.
+Two values of one sprite are `==`. A value that a property refuses leaves the sprite as it was. A `frame` of another type raises `The "frame" of a sprite of 3D is a rectangle of its texture or a table with "source", such as a frame of "animation:frameData".`, a source outside the texture raises `The source of the frame of a sprite of 3D must lie inside its texture.`, and the other numbers raise `The offset of the frame of a sprite of 3D must be finite, and its original size and the size of the sprite must be finite numbers of 0 or more.`, `The pivot and the rotation of a sprite of 3D must be finite numbers.`, `The alpha cutoff of a sprite of 3D must be from 0 to 1.`, `The pixels per meter of a sprite or a text of 3D must be a finite number above 0.` and `The "color" of a sprite of 3D must be a color of finite numbers.`.
 
 ```lua
 local coin = world:addSprite({texture = coins, frame = m.rect2d(0, 0, 64, 64), pixelsPerMeter = 128, billboard = 'spherical'})
@@ -5440,11 +5440,11 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `worldSize` | `Vec2` | | The width and the height of the block of the text in meters before its transform, or in points of the screen with `screenSize`. |
 | `valid` | boolean | | Whether it is still in its world. |
 
-Two values of one text are `==`. A value that a property refuses leaves the text as it was: an anchor that is not finite raises `The anchor of a text of 3D must be finite.`, and a path together with a `billboard` mode or a `screenSize` raises `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.`.
+Two values of one text are `==`. A value that a property refuses leaves the text as it was: an anchor that is not finite raises `The anchor of a text of 3D must be finite.`, a color that is not finite `The "color" of a text of 3D must be a color of finite numbers.`, and a path together with a `billboard` mode or a `screenSize` raises `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.`.
 
 ### text:setStyle(style)
 
-Gives the text the [text style](graphics2d.md#text-style) `style` in place of all of the style it has, with its `colors`. Every length of the style is in pixels. A style with an `anchor`, a `rotation`, a `scale` or a `pixelSnap` raises `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.`.
+Gives the text the [text style](graphics2d.md#text-style) `style` in place of all of the style it has, with its `colors`. Every length of the style is in pixels. A style with an `anchor`, a `rotation`, a `scale` or a `pixelSnap` raises `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.`, and a color of the style that is not finite raises a sentence that names it, such as `The "outlineColor" of the style of a text of 3D must be a color of finite numbers.`.
 
 ```lua
 local score = world:addText({text = '0', style = {size = 48}, transform = m.compose({0, 3, 0})})
@@ -5488,6 +5488,7 @@ Two values of the same lines are `==`. A value that a property refuses leaves th
 - `The dashes of the lines of 3D are at most 8 lengths, or 3 for an odd count, which repeats twice.`
 - `The dashes of the lines of 3D must be finite numbers of 0 or more, at least one of them above 0, and their offset a finite number.`
 - `The dash offset of the lines of 3D must be a finite number.`
+- `The "color" of the lines of 3D must be a color of finite numbers.`
 - `The render order of lines or points of 3D must be from <least> to <most>.`
 
 ```lua
@@ -5556,6 +5557,7 @@ Points in the world that face the camera, which [`world:addPoints`](#worldaddpoi
 Two values of the same points are `==`. A value that a property refuses leaves the points as they were and raises one of these sentences:
 
 - `The size of the points of 3D must be a finite number of 0 or more.`
+- `The "color" of the points of 3D must be a color of finite numbers.`
 - `The rotation of the points of 3D must be a finite number.`
 - `The points of 3D take a flat texture.`
 - `The render order of lines or points of 3D must be from <least> to <most>.`
@@ -5851,6 +5853,7 @@ Two values of the same cloud are `==`. A value that a property refuses leaves th
 
 - `The gap between the points of a point cloud must be a finite number of pixels above 0.`
 - `The size of the points of a point cloud must be a finite number above 0. Leave it out for points as wide as the gaps between them.`
+- `The "color" of a point cloud must be a color of finite numbers.`
 - `The render order of lines or points of 3D must be from <least> to <most>.`
 
 ```lua
@@ -5941,7 +5944,7 @@ A flat or curved panel of the world that shows GUIs, with its size in meters, wh
 | `layer` | boolean | | Whether it shows as a composition layer of XR. |
 | `valid` | boolean | | Whether it is still in its world. |
 
-Two values of one panel are `==`. A value that a property refuses leaves the panel as it was. A size that is not above 0 raises `The size of a panel of the world must be two finite numbers of meters above 0.`, a curve that closes on itself raises `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.`, and the other numbers raise `The units per meter of a panel of the world must be a finite number above 0.`, `The resolution of a panel of the world, the pixels in a unit of the UI, must be a finite number above 0, or 0 for the pixels that the views show.`, `The longest side of the image of a panel of the world must be from 1 to <count> pixels.` and `The render order of a panel of the world must be from <least> to <most>.`.
+Two values of one panel are `==`. A value that a property refuses leaves the panel as it was. A size that is not above 0 raises `The size of a panel of the world must be two finite numbers of meters above 0.`, a curve that closes on itself raises `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.`, and the other numbers raise `The units per meter of a panel of the world must be a finite number above 0.`, `The resolution of a panel of the world, the pixels in a unit of the UI, must be a finite number above 0, or 0 for the pixels that the views show.`, `The longest side of the image of a panel of the world must be from 1 to <count> pixels.`, `The render order of a panel of the world must be from <least> to <most>.` and, for a color that is not finite, a sentence that names it, such as `The "color" of a panel of the world must be a color of finite numbers.`.
 
 ```lua
 local screen = world:addGuiPanel({size = m.vec2(0.8, 0.5), transform = m.compose({0, 1.4, -2})})
@@ -6424,7 +6427,7 @@ An anchor places a GUI of [`haylen.ui`](ui.md) over a point of a 3D world as a c
 | `camera` | `Camera3D` | | The camera that sees the point, which the anchor keeps alive. |
 | `target` | `Vec3`, `Node3D` or `MeshInstance3D` | | What the anchor follows: a fixed point in meters, a node by its world position while it is valid and shows, or a mesh instance by the origin of its transform while its world holds and shows it. A target that is gone or hidden hides the GUI. A point that is not finite raises `The point that a 3D anchor follows must be finite.` |
 | `offset` | `Vec3` | `(0, 0, 0)` | The meters in the world from the target to the point, such as `m.vec3(0, 1.8, 0)` over the head of a character. |
-| `leader` | boolean or table | `nil` | A line from the pivot of the GUI down to the target itself, under the `offset`, with a dot on the target, such as a callout that points at a part of a model. `true` takes the text color of the theme and a width of 1.5 UI units, and a table takes `color`, a `Color`, and `width` in UI units. The line shows while the target lies in front of the camera and the GUI stays by its point, and `false` or `nil` removes it. A width that is not a finite number above 0 raises `The width of the leader of a 3D anchor must be a finite number above 0.` |
+| `leader` | boolean or table | `nil` | A line from the pivot of the GUI down to the target itself, under the `offset`, with a dot on the target, such as a callout that points at a part of a model. `true` takes the text color of the theme and a width of 1.5 UI units, and a table takes `color`, a `Color`, and `width` in UI units. The line shows while the target lies in front of the camera and the GUI stays by its point, and `false` or `nil` removes it. A width that is not a finite number above 0 raises `The width of the leader of a 3D anchor must be a finite number above 0.`, and a color that is not finite raises `The "leader.color" of a 3D anchor must be a color of finite numbers.` |
 | `occlusion` | string | `'none'` | What the GUI does while surfaces cover the point: `'none'` shows it, `'hide'` hides it once more than half of the points around it are covered, and `'fade'` fades it by the share that the view still sees. Occlusion needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. |
 | `clampToScreen` | boolean | `false` | Whether the GUI keeps to the view of the camera within the safe area once its point leaves the view or goes behind the camera, sliding along the edge toward the point. |
 | `arrow` | boolean | `true` | Whether a GUI that keeps to the edge shows an arrow toward its point in the accent color of the theme. |
@@ -6635,7 +6638,7 @@ Adds a [`GizmoPointHandle`](#gizmopointhandle) that drags a point of the world n
 | `anchor` | `Vec3` or `nil` | `nil` | The point that a line runs from to the handle, such as the light whose range it drags. |
 | `constraint` | string | `'view'` | Where the point moves: `'view'` on the plane through it that faces the eye, `'axis'` along `direction` and `'plane'` on the plane through it whose normal is `direction`. |
 | `direction` | `Vec3` | `(0, 1, 0)` | The axis or the normal of the constraint. A direction of length 0 raises `The direction of a point handle of a gizmo cannot have a length of 0.` |
-| `color` | `Color` | the white of the handles of the view | The color of the dot and the line. |
+| `color` | `Color` | the white of the handles of the view | The color of the dot and the line. A color that is not finite raises `The "color" of a point handle of a gizmo must be a color of finite numbers.` |
 | `modes` | list of strings | every mode | The modes of the gizmo that the handle shows in. |
 | `radius` | number | `7` | The radius of the dot in units of the destination. A value that is not a finite number above 0 raises `The radius of a point handle of a gizmo must be a finite number above 0.` |
 
@@ -6962,7 +6965,7 @@ The controllers and the rays of the sources of input of an XR session in a rende
 | `rayLength` | number | `5` | How far a ray reaches, in meters. A value that is not a finite number above 0 raises `The rays of the controllers need a length in meters above 0.` |
 | `rayLayers` | integer | every layer | The layers of the meshes that the rays meet. |
 | `layers` | integer | every layer | The layers of the meshes of the controllers. |
-| `color` | `Color` | `(0.16, 0.17, 0.2, 1)` | The color of the model of Haylen. |
+| `color` | `Color` | `(0.16, 0.17, 0.2, 1)` | The color of the model of Haylen. A color of the controllers that is not finite raises a sentence that names it, such as `The "color" of the controllers of XR must be a color of finite numbers.` |
 | `activeColor` | `Color` | `(0.33, 0.67, 1, 1)` | The color of a control that a finger presses or touches and of the dots. |
 | `beamColor` | `Color` | `(1, 1, 1, 0.6)` | The color of the beams, whose alpha fades them. |
 | `rays` | list of tables | | The rays of the last update, read-only, in the order of the sources of the session, each `{source, ray, hit}`: the number of its source of input, the `Ray3D` in the world up to its length, and what [`world:raycast`](#worldraycastray-options) reports for the first pickable mesh it meets, absent where it meets none. |
@@ -7021,7 +7024,7 @@ The hands that an XR session tracks in a render world, a sphere of the radius of
 | `joints` | boolean | `true` | Whether the joints show. |
 | `bones` | boolean | `true` | Whether the bones show. |
 | `layers` | integer | every layer | The layers of the meshes of the hands. |
-| `color` | `Color` | `(0.85, 0.87, 0.9, 1)` | The color of the hands. |
+| `color` | `Color` | `(0.85, 0.87, 0.9, 1)` | The color of the hands. A color of the hands that is not finite raises a sentence that names it, such as `The "color" of the hands of XR must be a color of finite numbers.` |
 | `activeColor` | `Color` | `(0.33, 0.67, 1, 1)` | The color that the tips of the thumb and the index finger take as the hand pinches. |
 
 ### graphics3d.newXrHands(world, options)
@@ -7065,6 +7068,7 @@ A value that a check refuses raises its sentence:
 - `The intensity and the occlusion radius of lens flares must be finite numbers of at least 0.`
 - `Lens flares take from 1 to 16 elements.`
 - `Each element of lens flares must have a finite distance and a finite size above 0.`
+- `The "color" of an element of lens flares must be a color of finite numbers.`
 - `The image of an element of lens flares must be a flat texture, not one of the kind "<kind>".`
 - `The image of an element of lens flares is filtered, and this device samples the format "<format>" only without filtering. ...`, for a texture that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter).
 
@@ -8000,6 +8004,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The attributes of a mesh pool must hold "position", which every mesh has.` | Raised by [`graphics3d.newMeshPool`](#graphics3dnewmeshpooloptions). |
 | `A mesh pool holds at most 4294967295 vertices and as many indices. Spread its meshes over several pools.` | Raised by [`graphics3d.newMesh`](#graphics3dnewmeshoptions) for a mesh that its pool cannot hold. |
 | `The rays of the controllers need a length in meters above 0.` | Raised by [XrControllers3D](#xrcontrollers3d), as its section explains. |
+| `The "<option>" of the hands of XR must be a color of finite numbers.` | Raised by [XrHands3D](#xrhands3d) for each of its colors. |
+| `The "<option>" of the controllers of XR must be a color of finite numbers.` | Raised by [XrControllers3D](#xrcontrollers3d) for each of its colors. |
 | `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `At most 8 clip planes cut a surface, not <count>.` | Raised by the `clipPlanes` of a [Camera3D](#camera3d) and of a [Material3D](#material3d), as their sections explain. |
 | `A clip plane needs a normal with a length of 1 and a finite distance.` | Raised by the `clipPlanes` of a [Camera3D](#camera3d) and of a [Material3D](#material3d). |
@@ -8015,6 +8021,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A plane of a clip group takes four finite numbers, the x, y and z of a normal that is not zero and the distance of the plane along it.` | Raised by the `planes` of a [`clipGroup3d` component](#the-clip-group-component). |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The "clearColor" of a camera must be a color of finite numbers.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The background image of a camera must be a flat texture, not one of the kind "<kind>".` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The intensity of the background of a camera must be a finite number of at least 0.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1.` | Raised by [Camera3D](#camera3d), as its section explains. |
@@ -8227,6 +8234,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A copy of a batch takes at most 8 attributes, not <count>.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `A mesh instance takes at most 8 attributes, not <count>.` | Raised by `instance.attributes`, `world:add` and `graphics3d.setAttributes`, as [MeshInstance3D](#meshinstance3d) explains. |
 | `The attributes of a mesh instance must hold finite numbers.` | Raised by `instance.attributes`, `world:add` and `graphics3d.setAttributes`, as [MeshInstance3D](#meshinstance3d) explains. |
+| `The "tint" of a mesh instance must be a color of finite numbers.` | Raised by `instance.tint` and `world:add`, as [MeshInstance3D](#meshinstance3d) explains. |
 | `The place of a mesh instance in its light map takes finite numbers and a size of 0 or more.` | Raised by `instance.lightMapPlace`, `world:add`, `world:setBatch` and `graphics3d.setBatch`, as [MeshInstance3D](#meshinstance3d) explains. |
 | `The copies of a batch must hold finite numbers.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `The light is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeLight`, as its section explains. |
@@ -8451,10 +8459,13 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The "frame" of a sprite of 3D is a rectangle of its texture or a table with "source", such as a frame of "animation:frameData".` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The source of the frame of a sprite of 3D must lie inside its texture.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The offset of the frame of a sprite of 3D must be finite, and its original size and the size of the sprite must be finite numbers of 0 or more.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The "color" of a sprite of 3D must be a color of finite numbers.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The pivot and the rotation of a sprite of 3D must be finite numbers.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The alpha cutoff of a sprite of 3D must be from 0 to 1.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The pixels per meter of a sprite or a text of 3D must be a finite number above 0.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
 | `The anchor of a text of 3D must be finite.` | Raised by [Text3D](#text3d), as its section explains. |
+| `The "color" of a text of 3D must be a color of finite numbers.` | Raised by [Text3D](#text3d), as its section explains. |
+| `The "<option>" of the style of a text of 3D must be a color of finite numbers.` | Raised by [Text3D](#text3d) for each color of its style. |
 | `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.` | Raised by [Text3D](#text3d), as its section explains. |
 | `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.` | Raised by [Text3D](#text3d), as its section explains. |
 | `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addText`, as its section explains. |
@@ -8464,6 +8475,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The dashes of the lines of 3D are at most 8 lengths, or 3 for an odd count, which repeats twice.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The dashes of the lines of 3D must be finite numbers of 0 or more, at least one of them above 0, and their offset a finite number.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The dash offset of the lines of 3D must be a finite number.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The "color" of the lines of 3D must be a color of finite numbers.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The render order of lines or points of 3D must be from <least> to <most>.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The positions of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The "colors" of the lines of 3D must be colors of finite numbers.` | Raised by [Lines3D](#lines3d), as its section explains. |
@@ -8475,6 +8487,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The list "<list>" holds <count> entries, which is fewer than the "count" of <count>.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The float buffer of "<list>" holds <count> numbers, where each entry takes <count>. Give a buffer with every entry, and how many of them count as "count" when it holds room for more.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The size of the points of 3D must be a finite number of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The "color" of the points of 3D must be a color of finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The rotation of the points of 3D must be a finite number.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The points of 3D take a flat texture.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The positions of the points of 3D must be finite.` | Raised by [Points3D](#points3d), as its section explains. |
@@ -8516,6 +8529,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A point cloud needs its points in "data", which "graphics3d.newPointCloudData" makes and the clouds of a model hold.` | Raised by `world:addPointCloud`, as its section explains. |
 | `The gap between the points of a point cloud must be a finite number of pixels above 0.` | Raised by [PointCloud3D](#pointcloud3d), as its section explains. |
 | `The size of the points of a point cloud must be a finite number above 0. Leave it out for points as wide as the gaps between them.` | Raised by [PointCloud3D](#pointcloud3d), as its section explains. |
+| `The "color" of a point cloud must be a color of finite numbers.` | Raised by [PointCloud3D](#pointcloud3d), as its section explains. |
 | `A point cloud needs at least one point.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `A point cloud holds at most 134217728 points, and this one has <count>.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The points of a point cloud must be finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
@@ -8532,6 +8546,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The resolution of a panel of the world, the pixels in a unit of the UI, must be a finite number above 0, or 0 for the pixels that the views show.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The longest side of the image of a panel of the world must be from 1 to <count> pixels.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The render order of a panel of the world must be from <least> to <most>.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The "<option>" of a panel of the world must be a color of finite numbers.` | Raised by [GuiPanel3D](#guipanel3d) for its `color` and its `clearColor`. |
 | `A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.` | Raised by `panel:updateLayer`, as its section explains. |
 | `The component is no "guiPanel3d" component.` | Raised by `graphics3d.guiPanel`, as its section explains. |
 | `The captions of a world need the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use them.` | Raised by `world:addCaptions`, as its section explains. |
@@ -8550,6 +8565,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A font of a node needs a component of the type "text3d".` | Raised by `graphics3d.setFont`, as its section explains. |
 | `The point that a 3D anchor follows must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The width of the leader of a 3D anchor must be a finite number above 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The "leader.color" of a 3D anchor must be a color of finite numbers.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The offset and the pivot of a 3D anchor must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The scale distance of a 3D anchor must be a finite number of meters of at least 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The minimum and maximum scales of a 3D anchor must be finite numbers above 0, the minimum no larger than the maximum.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
@@ -8566,6 +8582,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Another handle of the gizmo takes the name "<name>". Give each handle a name of its own.` | Raised by `gizmo:addPointHandle`, as its section explains. |
 | `The direction of a point handle of a gizmo cannot have a length of 0.` | Raised by `gizmo:addPointHandle`, as its section explains. |
 | `The radius of a point handle of a gizmo must be a finite number above 0.` | Raised by `gizmo:addPointHandle`, as its section explains. |
+| `The "color" of a point handle of a gizmo must be a color of finite numbers.` | Raised by `gizmo:addPointHandle`, as its section explains. |
 | `A gizmo handler needs a "name" that no other handle of the gizmo takes.` | Raised by `gizmo:addHandle`, as its section explains. |
 | `The "distance" of the gizmo handle "<name>" must return a number of 0 or more, or nil.` | Raised by `gizmo:addHandle`, as its section explains. |
 | `The "opacity" of the gizmo handle "<name>" must return a number from 0 to 1.` | Raised by `gizmo:addHandle`, as its section explains. |

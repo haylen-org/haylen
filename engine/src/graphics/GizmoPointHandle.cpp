@@ -9,6 +9,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics {
 
@@ -28,6 +29,8 @@ void GizmoPointHandle::Options::check() const {
     if (!(std::isfinite(radius) && radius > 0.0F)) {
         throw std::invalid_argument("The radius of a point handle of a gizmo must be a finite number above 0.");
     }
+
+    math::ColorCheck::check(color, "color", "a point handle of a gizmo");
 }
 
 GizmoPointHandle::GizmoPointHandle(const Options& value) : options(value) {

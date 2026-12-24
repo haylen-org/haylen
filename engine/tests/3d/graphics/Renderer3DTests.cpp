@@ -1380,6 +1380,13 @@ TEST_F(Renderer3DTest, DrawsTheBackgroundImageBetweenMaskedAndBlendedSurfaces) {
     EXPECT_EQ(refusal, "A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.");
 
     refusal.clear();
+    camera.clearColor.r = std::numeric_limits<float>::quiet_NaN();
+    camera.background.image = fixture.engine().getGraphics().createTexture(4, 2, math::Color::white());
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The \"clearColor\" of a camera must be a color of finite numbers.");
+
+    refusal.clear();
+    camera.clearColor = math::Color::black();
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 2, math::Color::white());
     fixture.frames(1);
     EXPECT_TRUE(refusal.empty());

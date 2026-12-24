@@ -11,6 +11,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -18,6 +19,10 @@ void XrControllers3D::Options::check() const {
     if (!std::isfinite(rayLength) || rayLength <= 0.0F) {
         throw std::invalid_argument("The rays of the controllers need a length in meters above 0.");
     }
+
+    math::ColorCheck::check(color, "color", "the controllers of XR");
+    math::ColorCheck::check(activeColor, "activeColor", "the controllers of XR");
+    math::ColorCheck::check(beamColor, "beamColor", "the controllers of XR");
 }
 
 XrControllers3D::XrControllers3D(graphics::Device& graphics, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, const Shaders3D& shaders, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {

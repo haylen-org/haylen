@@ -42,7 +42,7 @@ class GizmoPointHandle final : public GizmoHandle {
         Gizmo::Modes modes{};
         float radius = 7.0F;
 
-        // Throws `std::invalid_argument` for an empty name, a point, an anchor or a direction that is not finite, a direction of length 0, no mode or a radius that is not a finite number above 0.
+        // Throws `std::invalid_argument` for an empty name, a point, an anchor or a direction that is not finite, a direction of length 0, no mode, a radius that is not a finite number above 0 or a color that is not finite.
         void check() const;
     };
 

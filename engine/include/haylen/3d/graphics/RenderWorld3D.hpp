@@ -506,7 +506,7 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     }
     void setOrigin(const math::DVec3& value);
 
-    // Adds an instance. Throws `std::invalid_argument` for an invalid mesh, no material, an invalid material or a transform that is not finite.
+    // Adds an instance. Throws `std::invalid_argument` for an invalid mesh, no material, an invalid material, or a transform or a tint that is not finite.
     MeshInstance3D add(const InstanceOptions& options);
 
     // Throws `std::invalid_argument` for the options that `add` refuses whatever the world holds, before a caller changes an instance that has them.
