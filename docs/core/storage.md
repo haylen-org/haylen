@@ -464,7 +464,7 @@ class Game final : public core::Application {
 
 ### Encoding the files
 
-A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed.
+A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed. A [save slot](#save-slots) whose file `decode` refuses counts as damaged instead, so a read takes its backup, and the log shows the sentence of `decode`.
 
 - An app that starts to use a codec finds the files of before, so the codec puts a mark in front of what it writes and `decode` returns the files without it as they came.
 - The files of an [app group](#app-groups) stay as they are, since other apps read them, and so do the files that a script writes itself through the module `fs`.

@@ -43,7 +43,7 @@ namespace haylen::storage {
 // Plugins and language runtimes keep files and save slots through the contract, and a plugin encodes everything that the storage writes, such as one that encrypts the saves.
 class StorageFilesTest : public ::testing::Test {
   protected:
-    // Turns every bit of a file around behind a mark, and returns the files without the mark as they are.
+    // Turns every bit of a file around behind a mark, returns the files without the mark as they are and refuses a file that somebody changed.
     class Codec final : public core::Plugin, public FileCodecProvider {
       public:
         void define(core::PluginDefinition& definition) override {
@@ -57,6 +57,10 @@ class StorageFilesTest : public ::testing::Test {
         }
 
         void decode(std::string_view, std::span<const std::byte> bytes, HaylenSink output) override {
+            if (std::ranges::equal(bytes, std::as_bytes(std::span(kChanged)))) {
+                throw core::ContractError(HAYLEN_RESULT_FAILED, "Somebody changed the file.");
+            }
+
             const bool marked = bytes.size() >= kMark.size() && std::ranges::equal(bytes.first(kMark.size()), std::as_bytes(std::span(kMark)));
             if (!marked) {
                 write(bytes, output);
@@ -65,6 +69,8 @@ class StorageFilesTest : public ::testing::Test {
 
             write(turn(bytes.subspan(kMark.size())), output);
         }
+
+        static constexpr std::string_view kChanged = "changed";
 
       private:
         static constexpr std::string_view kMark = "turned:";
@@ -163,6 +169,26 @@ TEST_F(StorageFilesTest, ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefo
     std::ofstream(storage.getRoot() / "old.txt", std::ios::binary) << "from before";
     EXPECT_EQ(storage.readText("old.txt"), "from before");
     EXPECT_EQ(fixture.engine().getPackage().readAssetText("storage://notes.txt"), "secret plan");
+}
+
+// A slot whose file somebody changed is a damaged one, so its backup takes its place and the other slots and the next write go on.
+TEST_F(StorageFilesTest, ASlotThatTheCodecRefusesReadsItsBackup) {
+    test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}}, std::make_unique<test::TestApplication>(nullptr, [](core::PluginSet& set) { set.add(std::make_unique<Codec>()); }));
+    fixture.frames(1);
+    SaveSlots& saves = fixture.engine().getService<StoragePlugin>().getSaveSlots();
+    const std::filesystem::path folder = fixture.engine().getStorage().getRoot() / "saves";
+    saves.write("hero", {{"level", 1}});
+    saves.write("hero", {{"level", 2}});
+    std::ofstream(folder / "hero.json", std::ios::binary | std::ios::trunc) << Codec::kChanged;
+    EXPECT_EQ(saves.read("hero"), (core::Json{{"level", 1}}));
+
+    std::ofstream(folder / "hero.backup.json", std::ios::binary | std::ios::trunc) << Codec::kChanged;
+    const std::vector<SaveSlots::Info> listed = saves.list();
+    ASSERT_EQ(listed.size(), 1U);
+    EXPECT_TRUE(listed.front().damaged);
+
+    saves.write("hero", {{"level", 3}});
+    EXPECT_EQ(saves.read("hero"), (core::Json{{"level", 3}}));
 }
 
 TEST_F(StorageFilesTest, AnAddressReadsAFileOfTheStorageAsAnAsset) {

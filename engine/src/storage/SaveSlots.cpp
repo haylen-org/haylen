@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
@@ -97,7 +98,7 @@ SaveSlots::Info SaveSlots::infoOf(std::string_view slot, const core::Json& saved
     return {.slot = std::string(slot), .savedAt = saved.at("savedAt").get<std::int64_t>(), .summary = saved.at("summary"), .version = saved.at("version").get<int>(), .revision = saved.at("revision").get<std::uint64_t>(), .recovered = recovered};
 }
 
-// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read.
+// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read. A file that the codec of the app refuses, such as one that somebody changed, reads as no slot at all, so it counts as damaged like one whose checksum does not hold.
 std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     if (!userStorage.exists(path)) {
         return std::nullopt;
@@ -105,6 +106,9 @@ std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
 
     try {
         return userStorage.readText(path);
+    } catch (const core::ContractError& refusal) {
+        core::Log::warning("The file \"{}\" of a save slot could not be decoded. {}", path, refusal.what());
+        return std::string();
     } catch (const std::runtime_error&) {
         if (userStorage.exists(path)) {
             throw;
