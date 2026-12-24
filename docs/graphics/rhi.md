@@ -132,7 +132,7 @@ The compiler of a driver takes most of the time of a first start, so a device ke
 
 | Device | What it keeps |
 | --- | --- |
-| Vulkan | The data of its `VkPipelineCache`. |
+| Vulkan | The data of its `VkPipelineCache`, where the driver puts pipelines into it. |
 | Direct3D 12 | A library of pipeline states, and the bytecode of the HLSL that it compiled. |
 | Direct3D 11 | The bytecode of the HLSL that it compiled. |
 | OpenGL and OpenGL ES | The binary of each program, where the driver has a format for it. |

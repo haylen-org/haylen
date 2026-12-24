@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <format>
 #include <string>
 #include <utility>
@@ -80,7 +82,18 @@ std::vector<std::byte> PipelineCache::getData() const {
     }
 
     bytes.resize(size);
-    return bytes;
+    return holdsPipelines(bytes) ? bytes : std::vector<std::byte>{};
+}
+
+// Every cache starts with a header that begins with its own size, and a driver that keeps no pipelines, such as lavapipe, hands over that header alone.
+bool PipelineCache::holdsPipelines(std::span<const std::byte> bytes) noexcept {
+    std::uint32_t header = 0;
+    if (bytes.size() < sizeof(header)) {
+        return false;
+    }
+
+    std::memcpy(&header, bytes.data(), sizeof(header));
+    return bytes.size() > header;
 }
 
 void PipelineCache::keep(core::SerialQueue& queue) {

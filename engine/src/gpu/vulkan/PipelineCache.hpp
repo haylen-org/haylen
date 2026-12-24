@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include <volk.h>
@@ -44,6 +45,7 @@ class PipelineCache final {
   private:
     [[nodiscard]] static PipelineFile::Driver describe(const Context& context);
     [[nodiscard]] std::vector<std::byte> getData() const;
+    [[nodiscard]] static bool holdsPipelines(std::span<const std::byte> bytes) noexcept;
     void record(VkResult result, const VkPipelineCreationFeedback& feedback) noexcept;
 
     const Context* context;
