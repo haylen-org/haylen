@@ -141,7 +141,7 @@ class Emitter3DTest : public ::testing::Test {
             {"field", {.speed = {2.0F, 4.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .collision = {.type = EmitterConfig3D::Collision::Type::Field}, .startSize = still, .endSize = still}, [](const ParticleEmitter3D::Particle& particle) {
                 return (particle.position - math::Vec3{0.0F, -1.5F, 0.0F}).getLength() >= 0.95F;
             }},
-            {"walls", {.speed = {4.0F, 8.0F}, .spread = 6.0F, .collision = {.type = EmitterConfig3D::Collision::Type::Bounds, .area = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}}, .startSize = still, .endSize = still}, [](const ParticleEmitter3D::Particle& particle) {
+            {"walls", {.speed = {4.0F, 8.0F}, .spread = 6.2832F, .collision = {.type = EmitterConfig3D::Collision::Type::Bounds, .area = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}}, .startSize = still, .endSize = still}, [](const ParticleEmitter3D::Particle& particle) {
                 return countSides(particle.position) >= 0;
             }},
             {"wrap", {.speed = {4.0F, 8.0F}, .spread = 6.0F, .bounds = math::Box3D{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}, [](const ParticleEmitter3D::Particle& particle) {

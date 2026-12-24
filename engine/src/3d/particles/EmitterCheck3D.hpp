@@ -36,6 +36,9 @@ class EmitterCheck3D final {
     static constexpr std::size_t kMaxTrailLength = 64;
     static constexpr std::size_t kMaxParticleLights = 256;
 
+    // A full turn as a person writes it, which rounds up past `math::Math::kTau`. The particles leave in every direction from there on.
+    static constexpr float kFullTurn = 6.2832F;
+
     // The effects inside a configuration simulate where the emitter does, whatever they name themselves.
     static void check(const EmitterConfig3D& config, EmitterConfig3D::Simulation simulation);
 

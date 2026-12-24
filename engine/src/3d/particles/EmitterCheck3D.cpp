@@ -9,7 +9,6 @@
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/graphics/ParticleKernels.hpp"
-#include "haylen/math/Math.hpp"
 
 namespace haylen::particles3d {
 
@@ -155,7 +154,7 @@ void EmitterCheck3D::checkMotion(const EmitterConfig3D& config) {
         throw std::invalid_argument("The direction of a particle emitter must be a finite vector with a length above 0.");
     }
 
-    if (!(config.spread >= 0.0F && config.spread <= math::Math::kTau)) {
+    if (!(config.spread >= 0.0F && config.spread <= kFullTurn)) {
         throw std::invalid_argument("The spread of a particle emitter must be from 0 to a full turn in radians.");
     }
 
