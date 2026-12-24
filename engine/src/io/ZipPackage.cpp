@@ -45,7 +45,20 @@ zip_stat_t ZipPackage::find(const std::string& entry) const {
         throw std::runtime_error("The package file \"" + archive->getName() + "/" + entry + "\" was not found.");
     }
 
+    if (!holdsItsSize(stat)) {
+        throw std::runtime_error("The package file \"" + archive->getName() + "/" + entry + "\" is damaged, since the archive gives it a size that its bytes never reach. Make the archive again, such as with \"haylen app zip\".");
+    }
+
     return stat;
+}
+
+// A whole read takes the memory of the size before it reads a byte, so a size that the bytes of the entry cannot fill is refused first.
+bool ZipPackage::holdsItsSize(const zip_stat_t& stat) noexcept {
+    if ((stat.valid & ZIP_STAT_COMP_SIZE) == 0 || (stat.valid & ZIP_STAT_COMP_METHOD) == 0) {
+        return false;
+    }
+
+    return stat.comp_method == ZIP_CM_STORE ? stat.size <= stat.comp_size : stat.size / kMostDeflated <= stat.comp_size;
 }
 
 bool ZipPackage::exists(std::string_view path) const {

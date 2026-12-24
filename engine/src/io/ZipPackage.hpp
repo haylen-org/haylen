@@ -2,6 +2,7 @@
 
 #include <zip.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -30,11 +31,15 @@ class ZipPackage final : public Package {
     }
 
   private:
+    // The most bytes that deflate makes of one compressed byte.
+    static constexpr std::uint64_t kMostDeflated = 1032;
+
     void checkEntries() const;
     [[nodiscard]] static bool isNormalized(std::string_view name);
 
     // Finds an entry while the caller holds the lock of the archive.
     [[nodiscard]] zip_stat_t find(const std::string& entry) const;
+    [[nodiscard]] static bool holdsItsSize(const zip_stat_t& stat) noexcept;
 
     std::shared_ptr<ZipArchive> archive;
     std::optional<std::string> location;

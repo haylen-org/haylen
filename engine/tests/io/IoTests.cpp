@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -294,6 +297,55 @@ TEST(PackageOpenTest, ReportsDamagedZipEntries) {
             EXPECT_EQ(std::string(failure.what()), message);
         }
     }
+}
+
+// One changed byte of a level or a script reads without an error unless the reader compares the checksum of the archive.
+TEST(PackageOpenTest, RefusesAZipEntryWhoseBytesChanged) {
+    test::TemporaryDirectory directory;
+    const std::filesystem::path file = directory.getPath() / "app.zip";
+    const std::vector<std::uint8_t> level = test::TestFiles::randomBytes(1000, 3);
+    test::ZipArchives::write(file, {{.name = "content/level.bin", .bytes = level}, {.name = "content/plain.txt", .bytes = test::TestFiles::bytes("Plain text stays readable.")}});
+
+    std::vector<std::uint8_t> bytes = test::TestFiles::read(file);
+    const auto held = std::ranges::search(bytes, std::span(level).subspan(100, 100));
+    ASSERT_FALSE(held.empty()) << "The archive holds bytes that do not compress as they are.";
+    held.front() ^= 1U;
+
+    const std::unique_ptr<Package> package = Package::openZip(std::move(bytes), "changed.zip");
+    try {
+        static_cast<void>(package->readAsset("level.bin"));
+        ADD_FAILURE() << "An entry whose bytes changed must fail.";
+    } catch (const std::runtime_error& failure) {
+        EXPECT_EQ(std::string(failure.what()), "The package file \"changed.zip/content/level.bin\" could not be read.");
+    }
+
+    EXPECT_EQ(package->readAssetText("plain.txt"), "Plain text stays readable.");
+}
+
+// A whole read takes the memory of the size that the archive gives, so an archive of a few bytes must not name a gigabyte.
+TEST(PackageOpenTest, RefusesAZipEntryThatClaimsMoreBytesThanItHolds) {
+    test::TemporaryDirectory directory;
+    const std::filesystem::path file = directory.getPath() / "app.zip";
+    test::ZipArchives::write(file, {{.name = "content/level.txt", .bytes = std::vector<std::uint8_t>(4096, 'a'), .deflate = true}});
+
+    // The record of the entry in the central directory starts with its signature and gives the size at its byte 24.
+    std::vector<std::uint8_t> bytes = test::TestFiles::read(file);
+    constexpr std::array<std::uint8_t, 4> kRecord{'P', 'K', 1, 2};
+    const auto record = std::ranges::search(bytes, kRecord);
+    ASSERT_GT(bytes.end() - record.begin(), 28);
+    constexpr std::array<std::uint8_t, 4> kGigabyte{0, 0, 0, 0x40};
+    std::ranges::copy(kGigabyte, record.begin() + 24);
+
+    const std::unique_ptr<Package> package = Package::openZip(std::move(bytes), "huge.zip");
+    const test::AllocationTracker tracker;
+    try {
+        static_cast<void>(package->readAsset("level.txt"));
+        ADD_FAILURE() << "An entry that claims a gigabyte must fail.";
+    } catch (const std::runtime_error& failure) {
+        EXPECT_EQ(std::string(failure.what()), "The package file \"huge.zip/content/level.txt\" is damaged, since the archive gives it a size that its bytes never reach. Make the archive again, such as with \"haylen app zip\".");
+    }
+
+    EXPECT_LT(tracker.getLargest(), std::size_t{1} << 20);
 }
 
 TEST(PackageOpenTest, ReportsAFolderFileThatShrinksWhileItIsRead) {

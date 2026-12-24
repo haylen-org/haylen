@@ -59,7 +59,19 @@ std::size_t ZipReader::read(std::uint64_t offset, std::span<std::uint8_t> target
     }
 
     position += count;
+    if (position == size) {
+        checkEnd();
+    }
+
     return count;
+}
+
+// The archive keeps a checksum of each entry, which libzip compares only in the read past the last byte, after it read the entry from the start. An entry that holds more bytes than the archive says ends here too.
+void ZipReader::checkEnd() {
+    std::uint8_t past = 0;
+    if (zip_fread(file, &past, 1) != 0) {
+        fail();
+    }
 }
 
 void ZipReader::moveTo(std::uint64_t offset) {
