@@ -567,6 +567,16 @@ TEST_P(GpuMaterial3DTest, GlowsWithTheDiffuseLightThatPassesFromBehind) {
     // clang-format on
 }
 
+// The light that a scattering surface passes on to its other side leaves the light that wanders under it, so both never add up to more than arrives.
+TEST_P(GpuMaterial3DTest, KeepsTheLightThatPassesFromWhatScattersUnderASurface) {
+    constexpr float kShare = 0.7F;
+    // clang-format off
+    expectUnderSun("The wax", {.roughness = 1.0F, .specular = 0.0F, .diffuseTransmission = kShare, .subsurface = 1.0F, .subsurfaceColor = math::Color::white()}, {0.3F, 0.2F, 1.0F}, [](const Reflection& reflection) {
+        return makeGray((1.0F - kShare) * reflection.normalLight);
+    });
+    // clang-format on
+}
+
 // A slab of glass across the view shifts the edge of a white wall behind it by the law of Snell, and its dispersion shifts it less in red and more in blue, by 1 part in 40 of what the index of refraction exceeds 1 for each unit of the dispersion.
 TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
     if (!castsShadows()) {
