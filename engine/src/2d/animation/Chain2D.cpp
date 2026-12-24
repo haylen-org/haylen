@@ -39,13 +39,13 @@ bool Chain2D::reach(math::Vec2 target, const Reach& options) {
         bendTowardPole(target, *options.pole);
     }
 
+    // A point that the pole or `setPoint` moved leaves segments of other lengths, which a pass restores even when the end lies on the target already.
     for (int iteration = 0; iteration < options.iterations; ++iteration) {
+        pullToward(target);
+        pushFromRoot(root);
         if (math::Vec2::distance(points.back(), target) <= options.tolerance) {
             return true;
         }
-
-        pullToward(target);
-        pushFromRoot(root);
     }
 
     return math::Vec2::distance(points.back(), target) <= options.tolerance;

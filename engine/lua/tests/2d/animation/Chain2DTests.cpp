@@ -66,6 +66,20 @@ TEST_F(Chain2DTest, BendsItsJointsTowardThePole) {
     EXPECT_GT(leg.getPoints()[1].y, 10.0F);
 }
 
+TEST_F(Chain2DTest, KeepsItsLengthsWhenItsEndLiesOnTheTargetAlready) {
+    // The joints of a zigzag lie on both sides of the line to its foot, so the pole mirrors one of them alone.
+    haylen::animation2d::Chain2D leg({.lengths = {50.0F, 50.0F, 50.0F}});
+    leg.setPoint(1, {30.0F, 40.0F});
+    leg.setPoint(2, {60.0F, 0.0F});
+    leg.setPoint(3, {90.0F, 40.0F});
+    EXPECT_TRUE(leg.reach({90.0F, 40.0F}, {.pole = haylen::math::Vec2{45.0F, -100.0F}, .iterations = 100}));
+    expectLengths(leg);
+
+    leg.setPoint(1, {200.0F, 0.0F});
+    EXPECT_TRUE(leg.reach({90.0F, 40.0F}, {.iterations = 100}));
+    expectLengths(leg);
+}
+
 TEST_F(Chain2DTest, FollowsAHeadWithinTheBendLimit) {
     haylen::animation2d::Chain2D body({.root = {0.0F, 0.0F}, .lengths = std::vector<float>(12, 10.0F), .angle = haylen::math::Math::kPi, .maxBend = 0.4F});
     for (int step = 0; step < 240; ++step) {
