@@ -67,7 +67,7 @@ int Model3DBinding::createAsync(lua_State* L) {
     std::string name = "model.glb";
     bool barycentrics = false;
     haylen::graphics3d::MeshTools3D::BarycentricOptions edges;
-    ModelData3D::Options options{.contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours), .soundDecoders = engine.findService<haylen::audio::Decoders>()};
+    ModelData3D::Options options{.contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours), .soundDecoders = engine.findService<haylen::audio::Decoders>(), .jobs = &engine.getJobs()};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});

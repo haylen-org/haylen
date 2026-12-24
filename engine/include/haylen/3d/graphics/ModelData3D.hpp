@@ -52,6 +52,10 @@ class Decoders;
 struct SoundGraphSet;
 } // namespace haylen::audio
 
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
 namespace haylen::graphics3d {
 
 class MeshStream3D;
@@ -59,7 +63,7 @@ class MeshStream3D;
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
-    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, the texels along each side of one repeat of the texture coordinates that its procedural graphs paint, the most samples of anisotropic filtering of its textures whose filters are all linear and that have mipmaps, or none for the most that the device takes, and the decoders that read its sounds, or none for a model without them.
+    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, the texels along each side of one repeat of the texture coordinates that its procedural graphs paint, the most samples of anisotropic filtering of its textures whose filters are all linear and that have mipmaps, or none for the most that the device takes, the decoders that read its sounds, or none for a model without them, and the jobs whose workers share the painting of its procedural graphs, or none for the calling thread alone.
     struct Options {
         bool contours = true;
         bool keepData = false;
@@ -68,6 +72,7 @@ class ModelData3D final {
         int proceduralSize = 1024;
         std::optional<int> anisotropy{};
         const audio::Decoders* soundDecoders = nullptr;
+        core::JobSystem* jobs = nullptr;
     };
 
     static constexpr int kMinProceduralSize = 16;

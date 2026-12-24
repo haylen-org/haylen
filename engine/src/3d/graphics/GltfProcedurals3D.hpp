@@ -19,15 +19,20 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
 namespace haylen::graphics3d {
 
 // Paints the procedural graphs of `KHR_texture_procedurals` that the materials of a glTF document read into images. A graph that no image shows, such as one that reads the position of the surface, leaves the texture with the image that the file gives it, and a sentence says why.
 class GltfProcedurals3D final {
   public:
-    // How a painting is made: the texels of each side of one repeat of the texture coordinates, and the longest side that the device samples.
+    // How a painting is made: the texels of each side of one repeat of the texture coordinates, the longest side that the device samples and the jobs whose workers share its rows, or none for the calling thread alone.
     struct Options {
         int size = 0;
         int largestSide = 0;
+        core::JobSystem* jobs = nullptr;
     };
 
     // An image of a graph with the place of its pixels among the texture coordinates of a set: the corner where it starts and its size, both in repeats. A side that repeats covers one repeat.
@@ -79,6 +84,9 @@ class GltfProcedurals3D final {
     static constexpr std::uint64_t kFileWork = std::uint64_t{1} << 33U;
     static constexpr std::uint64_t kLeastWork = 256;
 
+    // The fewest rows of a painting that one job paints.
+    static constexpr std::size_t kRowGrain = 4;
+
     // How many places of a painting tell whether it repeats, and the largest difference of a value that repeats.
     static constexpr std::size_t kProbes = 256;
     static constexpr float kProbeTolerance = 1.0F / 512.0F;
@@ -91,7 +99,7 @@ class GltfProcedurals3D final {
     void addNote(std::string sentence);
     [[nodiscard]] const Area& measureArea(std::size_t material, std::uint32_t set);
     [[nodiscard]] static bool repeats(const Program& program, const Pictures& pictures, const Area& area, math::Vec2 step);
-    [[nodiscard]] static graphics::Image paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace);
+    [[nodiscard]] graphics::Image paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace) const;
     [[nodiscard]] static std::uint8_t encode(float value, bool isColor) noexcept;
 
     const gltf::Document& document;

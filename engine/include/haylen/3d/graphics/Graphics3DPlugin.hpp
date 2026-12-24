@@ -428,7 +428,7 @@ class Graphics3DPlugin final : public core::Plugin {
     };
 
     // The options that a load of a model takes, for an app that keeps the features. The barycentric coordinates split vertices, so an app that leaves the wireframes out keeps the meshes of its models as they are.
-    [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds = nullptr);
+    [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds = nullptr, core::JobSystem* jobs = nullptr);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     // Whether the options of a load stream the textures of the model, whose load then reads its file in ranges.
     [[nodiscard]] static bool readsInRanges(const core::Json& options);

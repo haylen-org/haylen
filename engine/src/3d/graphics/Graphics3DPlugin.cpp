@@ -381,6 +381,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     const audio::Decoders* sounds = engine.findService<audio::Decoders>();
+    core::JobSystem& jobs = engine.getJobs();
     // clang-format off
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
@@ -396,9 +397,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 
             return normalized;
         },
-        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, features = settings.features](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, &jobs, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
-            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds)));
+            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds, &jobs)));
             Model3D::Upload upload(*data, capabilities, request.inMemory);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -408,9 +409,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .streams = [](const core::Json& options) { return readsInRanges(options); },
-        .reload = [this, &engine, &device, &decoders, sounds](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
+        .reload = [this, &engine, &device, &decoders, sounds, &jobs](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds));
+            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds, &jobs));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
             if (prefabs) {
                 prefabs->reload(request.path);
@@ -538,9 +539,9 @@ gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& re
     return reader.finish();
 }
 
-ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds) {
+ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds, core::JobSystem* jobs) {
     const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"");
-    ModelData3D::Options read{.contours = features.has(Features3D::kContours), .soundDecoders = sounds};
+    ModelData3D::Options read{.contours = features.has(Features3D::kContours), .soundDecoders = sounds, .jobs = jobs};
     reader.readInto("keepData", read.keepData);
     reader.readInto("mergeStatic", read.mergeStatic);
     reader.readInto("proceduralSize", read.proceduralSize);

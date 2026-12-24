@@ -40,8 +40,8 @@ class GltfMaterial3D final {
         std::vector<std::string> proceduralNotes{};
     };
 
-    // Paints the procedural graphs of the file with `proceduralSize` texels along each side of a repeat of the texture coordinates. Throws as `ModelData3D::fromGltf` does.
-    [[nodiscard]] static Result read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize);
+    // Paints the procedural graphs of the file with `proceduralSize` texels along each side of a repeat of the texture coordinates, on the workers of the jobs unless they are null. Throws as `ModelData3D::fromGltf` does.
+    [[nodiscard]] static Result read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs);
 
     // Reads the materials without a texture or a map, for the shapes of the model alone, so no image decodes.
     [[nodiscard]] static Result readWithoutImages(const gltf::Document& document);

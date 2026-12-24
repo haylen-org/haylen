@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@
 
 #include "3d/graphics/GltfPixels3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/math/ColorSpace.hpp"
 
 namespace haylen::graphics3d {
@@ -195,32 +197,44 @@ bool GltfProcedurals3D::repeats(const Program& program, const Pictures& pictures
     return true;
 }
 
-graphics::Image GltfProcedurals3D::paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace) {
-    const auto [width, height] = sides;
+// Every row is a run of the program of its own, so the image is the same to the bit however the workers share the rows.
+graphics::Image GltfProcedurals3D::paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace) const {
+    const auto width = static_cast<std::size_t>(sides[0]);
+    const auto height = static_cast<std::size_t>(sides[1]);
     const std::size_t lanes = program.getLanes();
     const bool isColor = colorSpace == graphics::Texture::ColorSpace::Srgb;
-    std::vector<std::uint8_t> pixels;
-    pixels.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
-    std::vector<math::Vec2> points(static_cast<std::size_t>(width));
-    std::vector<Texel> memory;
-    std::vector<Texel> row(points.size());
     const math::Vec2 texel = place.size / math::Vec2{static_cast<float>(width), static_cast<float>(height)};
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            points[static_cast<std::size_t>(x)] = place.corner + texel * math::Vec2{static_cast<float>(x) + 0.5F, static_cast<float>(y) + 0.5F};
-        }
+    std::vector<std::uint8_t> pixels(width * height * 4);
+    // clang-format off
+    const auto paintRows = [&](std::size_t begin, std::size_t end) {
+        std::vector<math::Vec2> points(width);
+        std::vector<Texel> memory;
+        std::vector<Texel> row(width);
+        for (std::size_t y = begin; y < end; ++y) {
+            for (std::size_t x = 0; x < width; ++x) {
+                points[x] = place.corner + texel * math::Vec2{static_cast<float>(x) + 0.5F, static_cast<float>(y) + 0.5F};
+            }
 
-        program.run(points, pictures, memory, row);
-        for (const Texel& value : row) {
-            // One number shows gray, two show red and green, and only a fourth one is an alpha.
-            pixels.push_back(encode(value[0], isColor));
-            pixels.push_back(encode(value[1], isColor));
-            pixels.push_back(lanes == 2 ? std::uint8_t{0} : encode(value[2], isColor));
-            pixels.push_back(lanes == 4 ? encode(value[3], false) : std::uint8_t{255});
+            program.run(points, pictures, memory, row);
+            for (std::size_t x = 0; x < width; ++x) {
+                // One number shows gray, two show red and green, and only a fourth one is an alpha.
+                const Texel& value = row[x];
+                const std::span<std::uint8_t> pixel = std::span(pixels).subspan((y * width + x) * 4, 4);
+                pixel[0] = encode(value[0], isColor);
+                pixel[1] = encode(value[1], isColor);
+                pixel[2] = lanes == 2 ? std::uint8_t{0} : encode(value[2], isColor);
+                pixel[3] = lanes == 4 ? encode(value[3], false) : std::uint8_t{255};
+            }
         }
+    };
+    // clang-format on
+    if (options.jobs != nullptr) {
+        options.jobs->parallelFor(0, height, kRowGrain, paintRows);
+    } else {
+        paintRows(0, height);
     }
 
-    return {width, height, std::move(pixels)};
+    return {sides[0], sides[1], std::move(pixels)};
 }
 
 // A value that is no number shows black.
