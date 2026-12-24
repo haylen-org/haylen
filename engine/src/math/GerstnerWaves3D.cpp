@@ -33,6 +33,7 @@ GerstnerWaves3D::GerstnerWaves3D(std::vector<Wave> list) : waves(std::move(list)
         const float sharpness = wave.amplitude > 0.0F ? wave.steepness / (number * wave.amplitude * count) : 0.0F;
         constants.push_back({.direction = wave.direction.getNormalized(), .number = number, .frequency = std::sqrt(Math::kStandardGravity * number), .sharpness = sharpness});
         maxHeight += wave.amplitude;
+        maxDrift += sharpness * wave.amplitude;
     }
 }
 
@@ -54,14 +55,42 @@ Vec3 GerstnerWaves3D::getDisplacement(Vec2 point, float time) const noexcept {
     return moved;
 }
 
-// The water over the point rested where its displacement along the plane started, which a few passes find for waves that do not fold over.
-GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const noexcept {
+// Each pass takes the step of Newton toward the point, damped by how far the water still is from it, since near a sharp crest a wide stretch of water moves over almost one place and a whole step would overshoot.
+Vec2 GerstnerWaves3D::findRest(Vec2 point, float time) const noexcept {
     Vec2 rest = point;
-    for (int pass = 0; pass < kInversePasses; ++pass) {
-        const Vec3 moved = getDisplacement(rest, time);
-        rest = point - Vec2{moved.x, moved.z};
+    for (int pass = 0; pass < kRestPasses; ++pass) {
+        Vec2 away = rest - point;
+        float alongX = 1.0F;
+        float across = 0.0F;
+        float alongY = 1.0F;
+        for (std::size_t index = 0; index < waves.size(); ++index) {
+            const Constants& wave = constants[index];
+            const float angle = angleOf(index, rest, time);
+            const float drift = wave.sharpness * waves[index].amplitude;
+            const float squeeze = drift * wave.number * Math::sin(angle);
+            away += wave.direction * (drift * Math::cos(angle));
+            alongX -= wave.direction.x * wave.direction.x * squeeze;
+            across -= wave.direction.x * wave.direction.y * squeeze;
+            alongY -= wave.direction.y * wave.direction.y * squeeze;
+        }
+
+        const float distance = std::sqrt(Vec2::dot(away, away));
+        if (distance <= kRestTolerance) {
+            break;
+        }
+
+        const float damping = 0.5F * distance / maxDrift;
+        alongX += damping;
+        alongY += damping;
+        const float determinant = alongX * alongY - across * across;
+        rest -= Vec2{alongY * away.x - across * away.y, alongX * away.y - across * away.x} / determinant;
     }
 
+    return rest;
+}
+
+GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const noexcept {
+    const Vec2 rest = findRest(point, time);
     Sample result;
     Vec3 slope{};
     float lift = 0.0F;

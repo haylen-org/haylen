@@ -54,8 +54,14 @@ TEST_F(GerstnerWaves3DTest, MovesASmoothWaveAtTheSpeedOfDeepWater) {
     EXPECT_NEAR(waves.sample({2.5F, 0.0F}, 0.0F).velocity.y, 0.0F, 1.0e-4F);
 }
 
-// The surface over a point is the water that moved there from where it rests, so the height of a sample matches the displacement of the water under it.
+// The surface over a point is the water that moved there from where it rests, so the height of a sample matches the displacement of the water under it, also beside the crest of a long wave that is close to folding over.
 TEST_F(GerstnerWaves3DTest, FindsTheSurfaceOverAPointOfSharpWaves) {
+    const GerstnerWaves3D swell({{.direction = {1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 1.0F, .steepness = 0.95F}});
+    for (float x = 0.0F; x < 20.0F; x += 0.05F) {
+        const Vec3 moved = swell.getDisplacement({x, 0.0F}, 0.0F);
+        EXPECT_NEAR(swell.sample({x + moved.x, moved.z}, 0.0F).height, moved.y, 1.0e-3F) << x;
+    }
+
     const GerstnerWaves3D waves({{.direction = {1.0F, 0.5F}, .wavelength = 12.0F, .amplitude = 0.6F, .steepness = 0.8F}, {.direction = {-0.3F, 1.0F}, .wavelength = 5.0F, .amplitude = 0.2F, .steepness = 0.7F, .phase = 1.0F}});
     const test::AllocationTracker tracker;
     for (float x = -6.0F; x < 6.0F; x += 0.7F) {

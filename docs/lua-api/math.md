@@ -5132,7 +5132,7 @@ local sea = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 30, amplitude
 
 ### waves:sample(point, time)
 
-Returns the height of the surface over the `Vec2` `point` of the plane at the time, the normal of the surface there and the velocity of the water there, a `Vec3` each, found within a millimeter.
+Returns the height of the surface over the `Vec2` `point` of the plane at the time, the normal of the surface there and the velocity of the water there, a `Vec3` each, found within a millimeter everywhere but at the very tip of a crest of full steepness.
 
 ```lua
 local height, normal, velocity = sea:sample(m.vec2(buoy.x, buoy.z), seconds)
