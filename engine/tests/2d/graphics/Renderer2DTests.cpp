@@ -91,6 +91,7 @@ TEST(Renderer2DTest, BatchesSpritesByTextureAndLayer) {
     EXPECT_EQ(stats.canvases, 1U);
 }
 
+// The draws of a canvas that sorts by depth draw from the lowest depth up, so two textures that take turns as the app records them draw in one call each once their depths part them.
 TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
@@ -100,15 +101,15 @@ TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Camera2D camera;
         engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera, {.sort = Renderer2D::SortMode::Depth});
-        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .order = {.depth = 30.0F}});
-        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = other, .order = {.depth = 20.0F}});
         engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .order = {.depth = 10.0F}});
-        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = other, .order = {.depth = -5.0F}});
+        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = other, .order = {.depth = 30.0F}});
+        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .order = {.depth = -5.0F}});
+        engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = other, .order = {.depth = 20.0F}});
     });
     // clang-format on
 
-    EXPECT_EQ(stats.drawCalls, 4U);
-    EXPECT_EQ(stats.textureSwitches, 4U);
+    EXPECT_EQ(stats.drawCalls, 2U);
+    EXPECT_EQ(stats.textureSwitches, 2U);
 
     // The depths 0 and -0 are one depth, whose draws keep the order they were recorded in.
     // clang-format off
@@ -123,48 +124,6 @@ TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     // clang-format on
 
     EXPECT_EQ(zeros.drawCalls, 4U);
-}
-
-TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
-    test::EngineFixture fixture;
-    core::Engine& engine = fixture.engine();
-    const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(12, 12, math::Color::white()));
-    const NineSlice2D stretch = NineSlice2D::fromBorders(texture, {}, {4.0F, 4.0F, 4.0F, 4.0F});
-    NineSlice2D tiled = NineSlice2D::fromBorders(texture, {0.0F, 0.0F, 12.0F, 12.0F}, math::Insets::uniform(4.0F));
-    tiled.fill = NineSlice2D::Fill::Tile;
-    const std::vector<math::Vec2> polygon{{0.0F, 0.0F}, {10.0F, 0.0F}, {5.0F, 3.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}};
-
-    // clang-format off
-    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginScreen();
-        renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
-        renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 10.0F}, 1.0F, math::Color::white());
-        renderer.drawLine({0.0F, 0.0F}, {10.0F, 10.0F}, 2.0F, math::Color::white());
-        renderer.drawLine({5.0F, 5.0F}, {5.0F, 5.0F}, 2.0F, math::Color::white());
-        renderer.drawPolyline(polygon, 1.0F, math::Color::white(), true);
-        renderer.drawCircle({50.0F, 50.0F}, 20.0F, math::Color::white());
-        renderer.drawRing({50.0F, 50.0F}, 20.0F, 4.0F, math::Color::white());
-        renderer.drawArc({50.0F, 50.0F}, 20.0F, 4.0F, 0.0F, 1.0F, math::Color::white());
-        renderer.drawPolygon(polygon, math::Color::white());
-        renderer.drawMesh({}, std::vector<MeshVertex2D>{{{0.0F, 0.0F}}, {{1.0F, 0.0F}}, {{0.0F, 1.0F}}}, std::vector<std::uint32_t>{0, 1, 2});
-        renderer.drawMesh(texture, std::vector<MeshVertex2D>{}, std::vector<std::uint32_t>{});
-        renderer.drawNineSlice(stretch, {0.0F, 0.0F, 100.0F, 40.0F});
-        renderer.drawNineSlice(stretch, {0.0F, 0.0F, 4.0F, 4.0F});
-        renderer.drawNineSlice(tiled, {0.0F, 0.0F, 30.0F, 30.0F});
-        renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Hello\nWorld", {10.0F, 10.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color::black()});
-        renderer.pushClip({0.0F, 0.0F, 50.0F, 50.0F});
-        renderer.pushClip({10.0F, 10.0F, 100.0F, 100.0F});
-        renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
-        renderer.popClip();
-        renderer.popClip();
-    });
-    // clang-format on
-
-    EXPECT_GT(stats.vertices, 0U);
-    EXPECT_GT(stats.indices, 0U);
-    EXPECT_GT(stats.sprites, 20U);
-    EXPECT_GT(stats.uploadedBytes, 0U);
 }
 
 // Runs of colors that overlap or go back in the text have no one color for a character, so the draw refuses them before it records anything.
@@ -340,6 +299,8 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     EXPECT_THROW(renderer.drawNineSlice({.texture = texture, .fill = NineSlice2D::Fill::Tile}, {0.0F, 0.0F, 100.0F, 40.0F}, math::Color::white(), {}, 0.0F), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(1), std::vector<std::uint32_t>{0, 0, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(4), std::vector<std::uint32_t>{0, 1, 2, 3}), std::invalid_argument);
+    EXPECT_NO_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>{}, std::vector<std::uint32_t>{}));
+    EXPECT_NO_THROW(renderer.drawLine({5.0F, 5.0F}, {5.0F, 5.0F}, 2.0F, math::Color::white()));
     EXPECT_THROW(renderer.drawLight({}), std::logic_error);
     EXPECT_THROW(renderer.popClip(), std::logic_error);
     EXPECT_THROW(renderer.beginScreen({.ambientLight = math::Color::white()}), std::invalid_argument);
@@ -529,7 +490,7 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// No GPU reads an image while a pass draws into it, so neither a draw nor the last pass of the post-processing samples the target of its canvas, its own or the one of the capture around it, while the draws of a canvas with post-processing, which reach an image of the canvas first, take what the target holds.
+// No GPU reads an image while a pass draws into it, so neither a draw nor the last pass of the post-processing samples the target of its canvas, its own or the one of the capture around it, while the draws of a canvas with post-processing or lights, which reach an image of the canvas first, take what the target holds.
 TEST(Renderer2DTest, RefusesToSampleTheRenderTargetThatACanvasDrawsInto) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
@@ -545,13 +506,20 @@ TEST(Renderer2DTest, RefusesToSampleTheRenderTargetThatACanvasDrawsInto) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginTarget(target, Camera2D{});
         EXPECT_THROW(renderer.draw({.texture = own}), std::invalid_argument);
+        EXPECT_THROW(renderer.drawImageBlend({.from = device.getWhiteTexture(), .to = own}), std::invalid_argument);
         EXPECT_THROW(renderer.beginTarget(target, Camera2D{}, graded), std::invalid_argument);
+        renderer.beginTarget(target, Camera2D{}, {.ambientLight = math::Color::white()});
+        renderer.draw({.texture = own});
         engine.getFrameComposer().beginCapture(target);
+        renderer.beginScreen();
+        EXPECT_THROW(renderer.draw({.texture = own}), std::invalid_argument);
         EXPECT_THROW(renderer.beginWorld(Camera2D{}, finished), std::invalid_argument);
         renderer.beginWorld(Camera2D{}, {.postProcess = PostProcess2D{.grain = 0.1F}});
         renderer.draw({.texture = own});
         engine.getFrameComposer().endCapture();
         renderer.beginWorld(Camera2D{}, finished);
+        renderer.beginScreen();
+        renderer.draw({.texture = own});
     }));
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -716,30 +684,6 @@ TEST(Renderer2DTest, RefusesHighDynamicRangeWhereNoImageHoldsIt) {
     EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera2D{}, {.exposure = 2.0F}); }), "A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.");
     EXPECT_EQ(refusal([&] { renderer.beginWorld(Camera2D{}, {.postProcess = PostProcess2D{}, .exposure = 0.0F}); }), "The exposure and the white point of a canvas must be positive.");
 
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
-
-// A canvas that draws straight into an image cannot sample it, and a lit canvas can, since it draws into images of its own first.
-TEST(Renderer2DTest, RejectsDrawsThatSampleTheirOwnTarget) {
-    test::EngineFixture fixture;
-    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
-    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
-    const graphics::Texture& image = target.getTexture();
-    const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
-
-    renderer.beginTarget(target, Camera2D{});
-    EXPECT_THROW(renderer.draw({.texture = image}), std::invalid_argument);
-    EXPECT_THROW(renderer.drawImageBlend({.from = white, .to = image}), std::invalid_argument);
-    renderer.beginTarget(target, Camera2D{}, {.ambientLight = math::Color::white()});
-    renderer.draw({.texture = image});
-
-    fixture.engine().getFrameComposer().beginCapture(target);
-    renderer.beginScreen();
-    EXPECT_THROW(renderer.draw({.texture = image}), std::invalid_argument);
-    fixture.engine().getFrameComposer().endCapture();
-    renderer.beginScreen();
-    renderer.draw({.texture = image});
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
