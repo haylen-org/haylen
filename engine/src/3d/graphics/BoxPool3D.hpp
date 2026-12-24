@@ -26,7 +26,7 @@ template <typename Kind> class BoxPool3D final : public nodes::ComponentPool {
     using Value = typename Kind::Value;
     using Instance = typename Kind::Instance;
 
-    BoxPool3D(const nodes::ComponentType& type, std::shared_ptr<const MeshComponent3D> meshType, nodes3d::NodeTree3D& owner) : ComponentPool(type), meshes(std::move(meshType)), tree(owner) {}
+    BoxPool3D(const nodes::ComponentType& componentType, std::shared_ptr<const MeshComponent3D> meshType, nodes3d::NodeTree3D& owner) : ComponentPool(componentType), meshes(std::move(meshType)), tree(owner) {}
 
     ~BoxPool3D() override {
         releaseAll();

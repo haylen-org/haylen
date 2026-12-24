@@ -224,9 +224,9 @@ int ConversationBinding::on(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
-    haylen::core::Connection connection = state->commanded.connect([function = listener.function, main](std::string_view name, const haylen::core::Json& arguments) {
+    haylen::core::Connection connection = state->commanded.connect([function = listener.function, main](std::string_view command, const haylen::core::Json& arguments) {
         if (function->push(main)) {
-            lua::Stack::push(main, name);
+            lua::Stack::push(main, command);
             lua::JsonConverter::push(main, arguments);
             lua::Runtime::protectedCall(main, 2, 0);
         }

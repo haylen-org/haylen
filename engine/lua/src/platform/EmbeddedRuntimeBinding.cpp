@@ -129,10 +129,10 @@ int EmbeddedRuntimeBinding::onHost(lua_State* L) {
     if (haylen::platform::EmbeddedHostPlugin* host = lua::Runtime::getEngine(L).findService<haylen::platform::EmbeddedHostPlugin>()) {
         lua_State* main = lua::Runtime::getMainThread(L);
         // clang-format off
-        connection = host->messageReceived.connect([function = listener.function, main](std::string_view name, const haylen::core::Json& data) {
+        connection = host->messageReceived.connect([function = listener.function, main](std::string_view message, const haylen::core::Json& data) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
-                    pushMessage(main, name, data);
+                    pushMessage(main, message, data);
                     lua::Runtime::protectedCall(main, 2, 0);
                 }
             });
@@ -314,10 +314,10 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
             });
         }, {.owner = listener.lifetime});
     } else if (event == Event::Message) {
-        connection = runtime.messageReceived.connect([function, main](std::string_view name, const haylen::core::Json& data) {
+        connection = runtime.messageReceived.connect([function, main](std::string_view message, const haylen::core::Json& data) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
-                    pushMessage(main, name, data);
+                    pushMessage(main, message, data);
                     lua::Runtime::protectedCall(main, 2, 0);
                 }
             });
