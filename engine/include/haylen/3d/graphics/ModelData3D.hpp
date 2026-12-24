@@ -12,6 +12,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/gltf/GltfLimits3D.hpp"
 #include "haylen/3d/gltf/GltfNode3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
@@ -60,6 +61,7 @@ class JobSystem;
 namespace haylen::graphics3d {
 
 class MeshStream3D;
+class ModelMeter3D;
 
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
@@ -74,6 +76,9 @@ class ModelData3D final {
         std::optional<int> anisotropy{};
         const audio::Decoders* soundDecoders = nullptr;
         core::JobSystem* jobs = nullptr;
+
+        // The most that the model may make of the file, whose parts share data of it that each of them then holds.
+        gltf::GltfLimits3D limits{};
     };
 
     static constexpr int kMinProceduralSize = 16;
@@ -316,28 +321,28 @@ class ModelData3D final {
 
     // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
     void readShapes(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device);
-    void readNodes(const gltf::GltfDocument3D& document);
+    void readNodes(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
     [[nodiscard]] static bool isSimulated(const gltf::GltfNode3D& node);
     [[nodiscard]] static std::vector<math::Vec4> readLightMapPlaces(const gltf::GltfDocument3D& document, const gltf::GltfNode3D& node);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::GltfDocument3D& document, std::size_t node);
     void readProfileLights(const gltf::GltfDocument3D& document);
     [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::GltfDocument3D& document, std::size_t profile);
-    void readSkins(const gltf::GltfDocument3D& document);
+    void readSkins(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
 
     // Returns the clouds of points of each mesh past the first one, which its mesh holds.
-    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::GltfDocument3D& document);
-    void readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device);
+    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
+    void readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device, ModelMeter3D& meter);
     void countHiddenStrokes(const gltf::GltfDocument3D& document);
 
     // Returns the nodes that draw each mesh.
     [[nodiscard]] std::vector<std::vector<std::size_t>> listUsers() const;
-    void splitSplats(std::span<const std::vector<std::size_t>> users);
-    void splitClouds(std::span<const std::vector<std::size_t>> users, std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds);
+    void splitSplats(std::span<const std::vector<std::size_t>> users, const ModelMeter3D& meter);
+    void splitClouds(std::span<const std::vector<std::size_t>> users, std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds, const ModelMeter3D& meter);
 
     // Adds a mesh at the end of the meshes, which a node of its own under each of the nodes of another mesh draws, named after that node with the end.
-    void addMeshBeside(std::span<const std::size_t> users, Mesh added, std::string_view end);
+    void addMeshBeside(std::span<const std::size_t> users, Mesh added, std::string_view end, const ModelMeter3D& meter);
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::GltfDocument3D& document, std::size_t node, std::size_t level);
-    void readClips(const gltf::GltfDocument3D& document);
+    void readClips(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
     void readScenes(const gltf::GltfDocument3D& document);
     void readBehaviors(const gltf::GltfDocument3D& document);
     static void makeContourNormals(Mesh& mesh, bool contours);

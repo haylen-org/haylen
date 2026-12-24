@@ -30,7 +30,7 @@ class Diagnostics3D final {
     // Throws for a file that the reader refuses for another reason, as `The glTF file "<file>" <predicate>. <advice>`.
     [[noreturn]] void refuse(GltfReadError3D::Problem problem, std::string_view predicate, std::string_view advice) const;
 
-    // Throws for a file that passes a limit of the read, as `The glTF file "<file>" <predicate>, past the limit "<limit>" of <most>. <advice>, or raise "<limit>" in the limits of the read.`
+    // Throws for a file that passes a limit of the read, as `The glTF file "<file>" <predicate>, past the limit "<limit>" of <most>. <advice>, or raise "<limit>" in the limits that it reads with.`
     [[noreturn]] void exceed(std::string_view limit, std::uint64_t most, std::string_view predicate, std::string_view advice = kSplit) const;
 
     // Names an object of the file by its kind and its index, such as `mesh 3`, or one inside another, such as `primitive 1 of mesh 3`.

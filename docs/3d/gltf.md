@@ -114,7 +114,9 @@ The reader treats every byte as hostile. It checks every offset, size and count 
 | `maxFileBytes` | 4 GiB | The images, sounds, light profiles and shaders in files beside the document together. A file that the document names many times counts each time. |
 | `maxObjects` | 2 Mi | The objects of every list of the document together. |
 
-The values of an accessor that several primitives share count once, so a mesh with many materials over one set of vertices costs what it holds. The models that people make stay far below these numbers: of the official sample models of glTF, none decodes 40 MiB of values, reads 50 MiB from files beside it or gives a vertex more than one set of joints. A file past a limit fails with a sentence that names the limit and its value, such as `The glTF file "models/city.glb" gives too many bytes of values in its accessors and its compressed data, past the limit "maxValueBytes" of 4294967296. Split the model into smaller files, or raise "maxValueBytes" in the limits of the read.`
+The values of an accessor that several primitives share count once, so a mesh with many materials over one set of vertices costs what it holds. The models that people make stay far below these numbers: of the official sample models of glTF, none decodes 40 MiB of values, reads 50 MiB from files beside it or gives a vertex more than one set of joints. A file past a limit fails with a sentence that names the limit and its value, such as `The glTF file "models/city.glb" gives too many bytes of values in its accessors and its compressed data, past the limit "maxValueBytes" of 4294967296. Split the model into smaller files, or raise "maxValueBytes" in the limits that it reads with.`
+
+A load of a model counts what the model itself holds against `maxValueBytes` too, on its own. Each primitive and each channel of an animation keeps values of its own, also where the file shares them, so a small file whose parts all share one accessor could otherwise fill the memory.
 
 An app that trusts its files raises a limit for one read, and an app that reads files of other people lowers it:
 
@@ -125,7 +127,17 @@ local scan = gltf.read('models/museum.glb', {maxValueBytes = 8 << 30})
 local picked = gltf.decode('picked.glb', bytes, {maxBufferBytes = 64 << 20, maxValueBytes = 128 << 20})
 ```
 
-In C++, the same names are the fields of the `gltf::GltfLimits3D` that `GltfReader3D::read` takes:
+A load of a [model](models.md#loading-a-model) takes the same table in its option `limits`:
+
+```lua
+local assets = require('haylen.assets')
+
+local museum = assets.load('models/museum.glb', nil, {limits = {maxValueBytes = 8 << 30}})
+```
+
+The reads of `haylen.gltf`, the asset type `model3d` and `graphics3d.newModelAsync` are the ones that take limits. Everything else that reads a glTF file reads it with the defaults of the table above, such as the asset type `splats3d`, `graphics3d.bakeVertexAnimationAsync` and the models of particle effects.
+
+In C++, the same names are the fields of the `gltf::GltfLimits3D` that `GltfReader3D::read` and the `limits` of `ModelData3D::Options` take, and the keys of the object `limits` in the options of a load of `model3d`:
 
 ```cpp
 const gltf::GltfDocument3D scan = gltf::GltfReader3D::read(package, "models/museum.glb", {.maxValueBytes = std::uint64_t{8} << 30U});

@@ -171,7 +171,7 @@ TEST_F(Gltf3DTest, ReadsBytesInMemoryWithinTheirLimits) {
     fixture.runLua("gltf = require('haylen.gltf') async = require('async') bytes = require('haylen.assets').bytes('cube.glb')");
     EXPECT_EQ(fixture.lua("local document = gltf.decode('downloads/cube.glb', bytes) return document.file .. ' ' .. document.scene.nodes[1].name"), "downloads/cube.glb Cube");
     EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxBufferBytes = 16})").find("holds too many bytes in its buffers, past the limit \"maxBufferBytes\" of 16"), std::string::npos);
-    EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxValueBytes = 16})").find("past the limit \"maxValueBytes\" of 16. Split the model into smaller files, or raise \"maxValueBytes\" in the limits of the read."), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxValueBytes = 16})").find("past the limit \"maxValueBytes\" of 16. Split the model into smaller files, or raise \"maxValueBytes\" in the limits that it reads with."), std::string::npos);
     EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.gltf', require('haylen.assets').bytes('cube/cube.gltf'))").find("while bytes in memory read no file beside them"), std::string::npos);
     EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxFiles = 2})").find("Unknown option \"maxFiles\"."), std::string::npos);
     // clang-format off

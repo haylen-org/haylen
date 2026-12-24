@@ -6,6 +6,7 @@
 
 #include "core/OwnedEntries.hpp"
 #include "core/PendingCallbacks.hpp"
+#include "haylen/3d/gltf/GltfLimits3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Models3DProvider.hpp"
@@ -56,6 +57,8 @@ class Models3DService final : public Models3DProvider {
     void release(HaylenHandle model) override;
 
   private:
+    // A limit of 0 keeps the value of `gltf::GltfLimits3D`, and one past what this machine counts is the most that it counts.
+    [[nodiscard]] static gltf::GltfLimits3D toLimits(const Models3DClient::Limits& given);
     void beginDecode(HaylenHandle waiting, varn_dataview* encoded, const Models3DClient::DecodeOptions& options, const core::Lifetime& owner);
     void finish(HaylenHandle callback, const core::Lifetime& owner, const core::Result<std::shared_ptr<const ModelData3D>>& data);
 

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/gltf/LimitOptions3D.hpp"
 #include "3d/graphics/Antialiasings3DService.hpp"
 #include "3d/graphics/BehaviorComponent3D.hpp"
 #include "3d/graphics/BehaviorOperations3DService.hpp"
@@ -428,13 +429,18 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy", "stream"},
+        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy", "stream", "limits"},
+        .guards = {"limits"},
         .normalize = [](const core::Json& options) {
             const ModelData3D::Options read = readModelOptions(options, {});
             const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
             core::Json normalized{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}, {"stream", readsInRanges(options)}};
             if (read.anisotropy) {
                 normalized["anisotropy"] = *read.anisotropy;
+            }
+
+            if (options.contains("limits")) {
+                normalized["limits"] = options["limits"];
             }
 
             return normalized;
@@ -578,10 +584,11 @@ bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
 // A model that streams reads its file in ranges and leaves the images of KTX2, the finer levels of its meshes and the points of its large clouds there.
 gltf::GltfDocument3D Graphics3DPlugin::readDocument(const assets::Manager::Request& request, const gltf::GltfExtensions3D& extensions) {
     const bool streamed = request.reader != nullptr;
-    gltf::GltfReader3D reader = streamed ? gltf::GltfReader3D::open(*request.package, request.path, request.reader, {}, extensions.getSet()) : gltf::GltfReader3D::open(*request.package, request.path, request.bytes, {}, extensions.getSet());
+    const ModelData3D::Options options = readModelOptions(request.options, Features3D{});
+    gltf::GltfReader3D reader = streamed ? gltf::GltfReader3D::open(*request.package, request.path, request.reader, options.limits, extensions.getSet()) : gltf::GltfReader3D::open(*request.package, request.path, request.bytes, options.limits, extensions.getSet());
     request.expect(reader.getExternalFiles());
     if (streamed) {
-        reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData, .points = true});
+        reader.loadResources({.images = true, .meshes = !options.keepData, .points = true});
     } else {
         reader.loadResources();
     }
@@ -591,7 +598,7 @@ gltf::GltfDocument3D Graphics3DPlugin::readDocument(const assets::Manager::Reque
 
 ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features, const audio::Decoders* sounds, core::JobSystem* jobs) {
     const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"");
-    ModelData3D::Options read{.contours = features.has(Features3D::kContours), .soundDecoders = sounds, .jobs = jobs};
+    ModelData3D::Options read{.contours = features.has(Features3D::kContours), .soundDecoders = sounds, .jobs = jobs, .limits = gltf::LimitOptions3D::read(reader)};
     reader.readInto("keepData", read.keepData);
     reader.readInto("mergeStatic", read.mergeStatic);
     reader.readInto("proceduralSize", read.proceduralSize);

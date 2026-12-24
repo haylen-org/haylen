@@ -15,6 +15,7 @@
 
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/ModelSounds3DBinding.hpp"
@@ -141,6 +142,11 @@ int Model3DBinding::createAsync(lua_State* L) {
         fields.read("edgeAngle", edges.edgeAngle);
         fields.read("proceduralSize", options.proceduralSize);
         fields.read("anisotropy", options.anisotropy);
+        if (fields.push("limits")) {
+            lua::Table::requireType(L, "limits", LUA_TTABLE);
+            options.limits = lua::gltf::Gltf3DBinding::readLimits(L, lua_gettop(L), {});
+            lua_pop(L, 1);
+        }
     }
 
     if (barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes)) {
@@ -150,7 +156,7 @@ int Model3DBinding::createAsync(lua_State* L) {
     const lua::Promise promise(engine);
     // clang-format off
     engine.getJobs().run([bytes, name, options, extensions = engine.getService<haylen::gltf::Gltf3DPlugin>().getExtensions().getSet(), capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
-        const haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(*bytes, name, {}, extensions);
+        const haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(*bytes, name, options.limits, extensions);
         return std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, options));
     }, [promise, &engine](haylen::core::Result<std::shared_ptr<ModelData3D>> data) {
         if (promise.isSettled()) {

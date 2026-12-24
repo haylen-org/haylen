@@ -2171,6 +2171,77 @@
           ]
         },
         {
+          "name": "Limits",
+          "documentation": "The most that a glTF file may ask the load to hold, so a file of somebody else never fills the memory. A limit of 0 is the one that the asset type `model3d` has without options.",
+          "fields": [
+            {
+              "name": "maxJsonBytes",
+              "type": "u64",
+              "documentation": "The bytes of the JSON of the file."
+            },
+            {
+              "name": "maxJsonDepth",
+              "type": "u64",
+              "documentation": "How deep the objects and the lists of its JSON nest."
+            },
+            {
+              "name": "maxNodeDepth",
+              "type": "u64",
+              "documentation": "How deep its nodes nest, with the root and the deepest node counted."
+            },
+            {
+              "name": "maxJointSets",
+              "type": "u64",
+              "documentation": "The sets of four joints and weights that the vertices of one primitive hold."
+            },
+            {
+              "name": "maxBufferBytes",
+              "type": "u64",
+              "documentation": "The bytes of its buffers together, and of the values of one accessor."
+            },
+            {
+              "name": "maxValueBytes",
+              "type": "u64",
+              "documentation": "The bytes of the values that the read decodes, and of those that the model then holds."
+            },
+            {
+              "name": "maxDataUriBytes",
+              "type": "u64",
+              "documentation": "The bytes of one `data:` URI."
+            },
+            {
+              "name": "maxImageBytes",
+              "type": "u64",
+              "documentation": "The bytes of one encoded image."
+            },
+            {
+              "name": "maxAudioBytes",
+              "type": "u64",
+              "documentation": "The bytes of one sound."
+            },
+            {
+              "name": "maxLightProfileBytes",
+              "type": "u64",
+              "documentation": "The bytes of one light profile."
+            },
+            {
+              "name": "maxShaderBytes",
+              "type": "u64",
+              "documentation": "The bytes of one shader."
+            },
+            {
+              "name": "maxFileBytes",
+              "type": "u64",
+              "documentation": "The bytes of the files beside the document together."
+            },
+            {
+              "name": "maxObjects",
+              "type": "u64",
+              "documentation": "The objects of every list of the document together, and the nodes of the model."
+            }
+          ]
+        },
+        {
           "name": "DecodeOptions",
           "documentation": "How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.",
           "fields": [
@@ -2188,6 +2259,11 @@
               "name": "mergeStatic",
               "type": "bool",
               "documentation": "Whether the meshes that never move join into fewer, which draws faster and takes away their nodes."
+            },
+            {
+              "name": "limits",
+              "type": "struct<Limits>",
+              "documentation": "The most that the file may ask the load to hold."
             }
           ]
         },

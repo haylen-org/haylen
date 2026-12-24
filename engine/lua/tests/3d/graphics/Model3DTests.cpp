@@ -243,6 +243,27 @@ TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     EXPECT_NE(lua("graphics3d.newModelAsync('', {file = 'x.glb'})").find("Unknown option \"file\"."), std::string::npos);
 }
 
+// Either way of loading a model takes the limits of its file, which only refuse one, so loads that differ in them alone share the model.
+TEST_F(Model3DTest, RefusesAFilePastTheLimitsOfItsLoad) {
+    // clang-format off
+    fixture.runLua(R"(
+        assets.addType({name = 'raw', load = function(bytes) return bytes end})
+        done = false
+        async.spawn(function()
+            local _, failure = graphics3d.newModelAsync(assets.load('character.glb', 'raw').value, {limits = {maxObjects = 3}}):await()
+            result = tostring(failure)
+            done = true
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") == "true"; }));
+    EXPECT_NE(lua("return result").find("past the limit \"maxObjects\" of 3."), std::string::npos);
+
+    EXPECT_NE(lua("assets.load('character.glb', nil, {limits = {maxObjects = 3}})").find("past the limit \"maxObjects\" of 3."), std::string::npos);
+    EXPECT_NE(lua("assets.load('character.glb', nil, {limits = {maxObject = 3}})").find("maxObject"), std::string::npos);
+    EXPECT_EQ(lua("local wide = assets.load('character.glb', nil, {limits = {maxObjects = 100000}}) return tostring(assets.load('character.glb') == wide)"), "true");
+}
+
 // A script reads the vertices of a model that it loaded with the option, on either way of loading it, and a copy that it changes leaves the mesh as it was.
 TEST_F(Model3DTest, ReadsTheDataOfTheMeshesOfAModelThatKeepsIt) {
     // clang-format off

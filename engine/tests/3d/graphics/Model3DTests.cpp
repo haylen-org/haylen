@@ -89,9 +89,9 @@ class Model3DTest : public ::testing::Test {
     }
 
     // The problem of the read error of a file, or nothing for a file that reads.
-    [[nodiscard]] static std::optional<gltf::GltfReadError3D::Problem> problemOf(const test::GltfFiles::File& file) {
+    [[nodiscard]] static std::optional<gltf::GltfReadError3D::Problem> problemOf(const test::GltfFiles::File& file, const ModelData3D::Options& options = {}) {
         try {
-            static_cast<void>(make(file));
+            static_cast<void>(make(file, options));
         } catch (const gltf::GltfReadError3D& error) {
             return error.getProblem();
         }
@@ -479,6 +479,28 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
         app.package().setFile("content/" + name, test::GltfFiles::glb(file));
         EXPECT_TRUE(load(name).getMeshes()[0].isSkinned());
     }
+}
+
+// The parts of a model that share the data of a small file each hold vertices and keyframes of their own, which the limits of the load count, so a hostile file never fills the memory.
+TEST_F(Model3DTest, RefusesAFileWhosePartsShareTheirDataPastTheLimits) {
+    const ModelData3D::Options options{.limits = {.maxValueBytes = 16384}};
+    test::GltfFiles::File primitives = test::GltfFiles::triangle();
+    EXPECT_FALSE(problemOf(primitives, options).has_value());
+    core::Json& parts = primitives.document["meshes"][0]["primitives"];
+    parts = core::Json(500, parts[0]);
+    EXPECT_FALSE(problemOf(primitives).has_value());
+    EXPECT_EQ(problemOf(primitives, options), gltf::GltfReadError3D::Problem::LimitExceeded);
+
+    test::GltfFiles::File animations = test::GltfFiles::triangle();
+    const std::size_t times = test::GltfFiles::addAccessor(animations, std::vector<float>{0.0F, 1.0F}, "SCALAR", 2);
+    const std::size_t places = test::GltfFiles::addAccessor(animations, std::vector<float>(6), "VEC3", 2);
+    animations.document["accessors"][times].update({{"min", {0.0}}, {"max", {1.0}}});
+    const core::Json animation = {{"samplers", {{{"input", times}, {"output", places}}}}, {"channels", {{{"sampler", 0}, {"target", {{"node", 0}, {"path", "translation"}}}}}}};
+    animations.document["animations"] = core::Json(1, animation);
+    EXPECT_FALSE(problemOf(animations, options).has_value());
+    animations.document["animations"] = core::Json(1000, animation);
+    EXPECT_FALSE(problemOf(animations).has_value());
+    EXPECT_EQ(problemOf(animations, options), gltf::GltfReadError3D::Problem::LimitExceeded);
 }
 
 // The primitives of a mesh that share one set of vertices, as the tools that write glTF let them, each keep only the vertices that their triangles draw, and every corner keeps its position, its normal, its influences and its morph targets.

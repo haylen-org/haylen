@@ -14,7 +14,7 @@ void Diagnostics3D::refuse(GltfReadError3D::Problem problem, std::string_view pr
 }
 
 void Diagnostics3D::exceed(std::string_view limit, std::uint64_t most, std::string_view predicate, std::string_view advice) const {
-    refuse(GltfReadError3D::Problem::LimitExceeded, std::format("{}, past the limit \"{}\" of {}", predicate, limit, most), std::format("{}, or raise \"{}\" in the limits of the read.", advice, limit));
+    refuse(GltfReadError3D::Problem::LimitExceeded, std::format("{}, past the limit \"{}\" of {}", predicate, limit, most), std::format("{}, or raise \"{}\" in the limits that it reads with.", advice, limit));
 }
 
 std::string Diagnostics3D::item(std::string_view kind, std::size_t index) {

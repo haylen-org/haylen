@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ff739c6056d6982251b5eac72b1e34c0174b79af69e8853f4d2db63625a31529`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `64b35ea50240aa866de7e74f8e16d31ccec40e72ab1167add52efb1558555891`.
 #pragma once
 
 #include <array>
@@ -92,11 +92,68 @@ class Models3DClient final {
         }
     };
 
+    // The most that a glTF file may ask the load to hold, so a file of somebody else never fills the memory. A limit of 0 is the one that the asset type `model3d` has without options.
+    struct Limits {
+        std::uint64_t maxJsonBytes{};
+        std::uint64_t maxJsonDepth{};
+        std::uint64_t maxNodeDepth{};
+        std::uint64_t maxJointSets{};
+        std::uint64_t maxBufferBytes{};
+        std::uint64_t maxValueBytes{};
+        std::uint64_t maxDataUriBytes{};
+        std::uint64_t maxImageBytes{};
+        std::uint64_t maxAudioBytes{};
+        std::uint64_t maxLightProfileBytes{};
+        std::uint64_t maxShaderBytes{};
+        std::uint64_t maxFileBytes{};
+        std::uint64_t maxObjects{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DModels3DLimits toC(const Limits& value) noexcept {
+            HaylenGraphics3DModels3DLimits result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_LIMITS_TYPE;
+            result.header.next = value.next;
+            result.maxJsonBytes = value.maxJsonBytes;
+            result.maxJsonDepth = value.maxJsonDepth;
+            result.maxNodeDepth = value.maxNodeDepth;
+            result.maxJointSets = value.maxJointSets;
+            result.maxBufferBytes = value.maxBufferBytes;
+            result.maxValueBytes = value.maxValueBytes;
+            result.maxDataUriBytes = value.maxDataUriBytes;
+            result.maxImageBytes = value.maxImageBytes;
+            result.maxAudioBytes = value.maxAudioBytes;
+            result.maxLightProfileBytes = value.maxLightProfileBytes;
+            result.maxShaderBytes = value.maxShaderBytes;
+            result.maxFileBytes = value.maxFileBytes;
+            result.maxObjects = value.maxObjects;
+            return result;
+        }
+        [[nodiscard]] static Limits fromC(const HaylenGraphics3DModels3DLimits& value) noexcept {
+            Limits result;
+            result.maxJsonBytes = value.maxJsonBytes;
+            result.maxJsonDepth = value.maxJsonDepth;
+            result.maxNodeDepth = value.maxNodeDepth;
+            result.maxJointSets = value.maxJointSets;
+            result.maxBufferBytes = value.maxBufferBytes;
+            result.maxValueBytes = value.maxValueBytes;
+            result.maxDataUriBytes = value.maxDataUriBytes;
+            result.maxImageBytes = value.maxImageBytes;
+            result.maxAudioBytes = value.maxAudioBytes;
+            result.maxLightProfileBytes = value.maxLightProfileBytes;
+            result.maxShaderBytes = value.maxShaderBytes;
+            result.maxFileBytes = value.maxFileBytes;
+            result.maxObjects = value.maxObjects;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
     struct DecodeOptions {
         std::string_view name{};
         bool keepData{};
         bool mergeStatic{};
+        Models3DClient::Limits limits{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DModels3DDecodeOptions toC(const DecodeOptions& value) noexcept {
@@ -106,6 +163,7 @@ class Models3DClient final {
             result.name = haylen::core::ContractValues::toC(value.name);
             result.keepData = value.keepData;
             result.mergeStatic = value.mergeStatic;
+            result.limits = Models3DClient::Limits::toC(value.limits);
             return result;
         }
         [[nodiscard]] static DecodeOptions fromC(const HaylenGraphics3DModels3DDecodeOptions& value) noexcept {
@@ -113,6 +171,7 @@ class Models3DClient final {
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.keepData = value.keepData;
             result.mergeStatic = value.mergeStatic;
+            result.limits = Models3DClient::Limits::fromC(value.limits);
             result.next = value.header.next;
             return result;
         }

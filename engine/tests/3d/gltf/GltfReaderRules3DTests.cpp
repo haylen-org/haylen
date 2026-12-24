@@ -294,7 +294,7 @@ TEST_F(GltfReaderRules3DTest, RefusesFilesThatMultiplyWhatTheyHold) {
         const std::optional<Failure> refused = readPackaged(*package, found.name, found.limits);
         ASSERT_TRUE(refused) << found.name;
         EXPECT_EQ(refused->problem, Problem::LimitExceeded) << refused->message;
-        EXPECT_NE(refused->message.find("or raise \"" + std::string(found.limit) + "\" in the limits of the read."), std::string::npos) << refused->message;
+        EXPECT_NE(refused->message.find("or raise \"" + std::string(found.limit) + "\" in the limits that it reads with."), std::string::npos) << refused->message;
     }
 }
 

@@ -162,7 +162,7 @@ print(target.object, target.index, target.property, target.texture)
 
 ### Limits
 
-Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed, its value and how to raise it. The [guide](../3d/gltf.md#limits) shows when to change them.
+Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed, its value and how to raise it. The [guide](../3d/gltf.md#limits) shows when to change them. The option `limits` of a load of the asset type [`model3d`](assets.md#asset-types) and of [`graphics3d.newModelAsync`](graphics3d.md#graphics3dnewmodelasyncbytes-options) takes a table of the same keys.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -171,7 +171,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `maxNodeDepth` | integer | 256 | How deep the nodes nest, with the root and the deepest node counted. |
 | `maxJointSets` | integer | 32 | The sets of joints and weights of the vertices of one primitive, with four joints in each set. |
 | `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
-| `maxValueBytes` | integer | 4294967296 | The bytes of the values that the read decodes and checks. |
+| `maxValueBytes` | integer | 4294967296 | The bytes of the values that the read decodes and checks, and of those that a model then holds. |
 | `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
 | `maxImageBytes` | integer | 268435456 | The bytes of one image. |
 | `maxAudioBytes` | integer | 268435456 | The bytes of one sound of `KHR_audio_emitter`. |

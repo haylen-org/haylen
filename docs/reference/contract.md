@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 457 of the contract.
+The engine follows version 458 of the contract.
 
 ## The context ai
 
@@ -8289,6 +8289,26 @@ The model that `create` makes.
 | `name` | `string` | The name that failures and `file` of the model show, or an empty text for `model`. |
 | `nodes` | `list<struct<Node>>` | The nodes, each after its parent. |
 
+#### The struct `Models3D.Limits` of graphics3d
+
+The most that a glTF file may ask the load to hold, so a file of somebody else never fills the memory. A limit of 0 is the one that the asset type `model3d` has without options.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxJsonBytes` | `u64` | The bytes of the JSON of the file. |
+| `maxJsonDepth` | `u64` | How deep the objects and the lists of its JSON nest. |
+| `maxNodeDepth` | `u64` | How deep its nodes nest, with the root and the deepest node counted. |
+| `maxJointSets` | `u64` | The sets of four joints and weights that the vertices of one primitive hold. |
+| `maxBufferBytes` | `u64` | The bytes of its buffers together, and of the values of one accessor. |
+| `maxValueBytes` | `u64` | The bytes of the values that the read decodes, and of those that the model then holds. |
+| `maxDataUriBytes` | `u64` | The bytes of one `data:` URI. |
+| `maxImageBytes` | `u64` | The bytes of one encoded image. |
+| `maxAudioBytes` | `u64` | The bytes of one sound. |
+| `maxLightProfileBytes` | `u64` | The bytes of one light profile. |
+| `maxShaderBytes` | `u64` | The bytes of one shader. |
+| `maxFileBytes` | `u64` | The bytes of the files beside the document together. |
+| `maxObjects` | `u64` | The objects of every list of the document together, and the nodes of the model. |
+
 #### The struct `Models3D.DecodeOptions` of graphics3d
 
 How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
@@ -8298,6 +8318,7 @@ How `decode` reads a glTF file. A struct of zeros reads it as the asset type `mo
 | `name` | `string` | The name that the failures show, such as the address the file came from, or an empty text. |
 | `keepData` | `bool` | Whether scripts read the vertices of its meshes back, which then stay in memory. |
 | `mergeStatic` | `bool` | Whether the meshes that never move join into fewer, which draws faster and takes away their nodes. |
+| `limits` | `struct<Limits>` | The most that the file may ask the load to hold. |
 
 #### The struct `Models3D.Decoded` of graphics3d
 

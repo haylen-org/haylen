@@ -200,6 +200,8 @@ void Manager::shareKind(Loader& loader, const std::shared_ptr<const Kind>& kind)
         }
     }
 
+    loader.guards.insert(loader.guards.end(), kind->loader.guards.begin(), kind->loader.guards.end());
+
     // clang-format off
     loader.normalize = [kind](const core::Json& given) {
         const std::vector<std::string>& shared = kind->loader.options;
@@ -607,7 +609,7 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
 
 std::optional<std::vector<Manager::Use>> Manager::getDependencies(std::string_view type, std::string_view path, const core::Json& options) const {
     const Request loading = makeRequest(type, path, options);
-    const auto found = cache.find(cacheKey(loading.type, loading.path, loading.options));
+    const auto found = cache.find(assetKey(loading));
     if (found == cache.end() || found->second.asset.expired()) {
         return std::nullopt;
     }
@@ -751,8 +753,19 @@ void Manager::finishRestore(const Restore& restore, const Loaded& made) const {
     }
 }
 
-std::string Manager::cacheKey(std::string_view type, std::string_view path, const core::Json& options) {
-    return std::string(type) + "|" + std::string(path) + "|" + options.dump();
+std::string Manager::loadKey(const Request& request) {
+    return request.type + "|" + request.path + "|" + request.options.dump();
+}
+
+std::string Manager::assetKey(const Request& request) const {
+    const std::shared_ptr<const TypeEntry> source = findType(request.type);
+    return source ? assetKey(request, source->type) : loadKey(request);
+}
+
+std::string Manager::assetKey(const Request& request, const Loader& loader) {
+    core::Json options = request.options;
+    std::ranges::for_each(loader.guards, [&options](const std::string& guard) { options.erase(guard); });
+    return request.type + "|" + request.path + "|" + options.dump();
 }
 
 Manager::Request Manager::makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const {
@@ -823,7 +836,7 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
 
 std::shared_ptr<void> Manager::findResource(std::string_view typeName, std::string_view path, const core::Json& options) const {
     const Request loading = makeRequest(typeName, path, options);
-    return findCached(cacheKey(loading.type, loading.path, loading.options));
+    return findCached(assetKey(loading));
 }
 
 // The manager refuses the options that the type does not name, so a type validates only the values of its own. A null value is a load without options, as a `core::Json` that C++ leaves empty.
@@ -851,7 +864,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     Request loading = makeRequest(typeName, path, options);
     const std::shared_ptr<const TypeEntry> source = getType(loading.type);
     const Loader& assetType = source->type;
-    const std::string key = cacheKey(loading.type, loading.path, loading.options);
+    const std::string key = assetKey(loading, assetType);
     recordUse(key, loading);
     if (std::shared_ptr<void> cached = findCached(key)) {
         return cached;
@@ -933,14 +946,13 @@ void Manager::startLoad(Request request, Waiter waiter) {
         return;
     }
 
-    const std::string key = cacheKey(request.type, request.path, request.options);
-
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
-    if (std::shared_ptr<void> cached = findCached(key)) {
+    if (std::shared_ptr<void> cached = findCached(assetKey(request))) {
         jobs.postToFrame([done = std::move(waiter.done), cached] { done(cached); });
         return;
     }
 
+    const std::string key = loadKey(request);
     if (const auto loading = pending.find(key); loading != pending.end()) {
         loading->second.waiters.push_back(std::move(waiter));
         return;
@@ -1170,12 +1182,12 @@ void Manager::queueUpload(Upload upload) {
     for (const Dependency& dependency : needed) {
         try {
             Request request = makeRequest(dependency.type, dependency.path, dependency.options);
-            const std::string neededKey = cacheKey(request.type, request.path, request.options);
+            const std::string neededKey = loadKey(request);
             if (waitsFor(neededKey, waiting->key)) {
                 throw makeCycleError(request.path);
             }
 
-            waiting->uses.take(neededKey, request);
+            waiting->uses.take(assetKey(request), request);
             pending[waiting->key].needs.push_back(neededKey);
             startLoad(std::move(request), {.done = arrive});
         } catch (const LoadError& failure) {
@@ -1946,7 +1958,8 @@ bool Manager::finalizePending() {
 
         // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object, while an asset from memory or one that restores another stays out of the cache and its events.
         const bool cached = !upload.request->isApart();
-        std::shared_ptr<void> asset = cached ? findCached(upload.key) : nullptr;
+        const std::string key = cached ? assetKey(*upload.request, upload.source->type) : std::string();
+        std::shared_ptr<void> asset = cached ? findCached(key) : nullptr;
         if (!asset && readAgain(upload)) {
             continue;
         }
@@ -1972,7 +1985,7 @@ bool Manager::finalizePending() {
                 if (cached) {
                     upload.uses.files = listCompanions(request);
                     asset = track(std::move(asset), request, upload.source->type);
-                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr});
+                    cache.insert_or_assign(key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr});
                 }
             } catch (const LoadError& failure) {
                 upload.error = failure;

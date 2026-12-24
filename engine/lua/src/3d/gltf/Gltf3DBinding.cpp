@@ -259,19 +259,7 @@ haylen::gltf::GltfLimits3D Gltf3DBinding::readLimits(lua_State* L, int index, Ta
         return limits;
     }
 
-    fields->read("maxJsonBytes", limits.maxJsonBytes);
-    fields->read("maxJsonDepth", limits.maxJsonDepth);
-    fields->read("maxNodeDepth", limits.maxNodeDepth);
-    fields->read("maxJointSets", limits.maxJointSets);
-    fields->read("maxBufferBytes", limits.maxBufferBytes);
-    fields->read("maxValueBytes", limits.maxValueBytes);
-    fields->read("maxDataUriBytes", limits.maxDataUriBytes);
-    fields->read("maxImageBytes", limits.maxImageBytes);
-    fields->read("maxAudioBytes", limits.maxAudioBytes);
-    fields->read("maxLightProfileBytes", limits.maxLightProfileBytes);
-    fields->read("maxShaderBytes", limits.maxShaderBytes);
-    fields->read("maxFileBytes", limits.maxFileBytes);
-    fields->read("maxObjects", limits.maxObjects);
+    limits.visit([&fields](const char* name, auto& value) { fields->read(name, value); });
     return limits;
 }
 

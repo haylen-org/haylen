@@ -111,6 +111,9 @@ class Manager final {
         std::string name;
         std::vector<std::string> extensions{};
         std::vector<std::string> options{};
+
+        // The options among these that only refuse a file and never change what it makes, such as the most bytes that it may hold, so loads that differ in them alone share the asset. A reload reads the file with those of the load that made it.
+        std::vector<std::string> guards{};
         std::function<core::Json(const core::Json&)> normalize{};
         std::function<Decoded(Request&)> decode{};
         std::function<std::shared_ptr<Resource>(Decoded, const Request&)> finalize{};
@@ -441,6 +444,7 @@ class Manager final {
         std::string name;
         std::vector<std::string> extensions{};
         std::vector<std::string> options{};
+        std::vector<std::string> guards{};
         std::function<core::Json(const core::Json&)> normalize{};
         std::function<std::shared_ptr<void>(Request&)> decode;
         std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)> finalize;
@@ -466,6 +470,7 @@ class Manager final {
         loader.name = std::move(type.name);
         loader.extensions = std::move(type.extensions);
         loader.options = std::move(type.options);
+        loader.guards = std::move(type.guards);
         loader.normalize = std::move(type.normalize);
         loader.streams = std::move(type.streams);
         // clang-format off
@@ -801,7 +806,12 @@ class Manager final {
     // Reads the file of a live asset again and changes the asset in place. A failure leaves the asset as it was and adds what the attempt used to its record, so the next change of a file that failed reaches it.
     void reloadInPlace(const std::string& key, const std::shared_ptr<void>& asset, const TypeEntry& source, const std::string& changed);
 
-    [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
+    // Names the asset that a request loads, which the options that only refuse files leave alone.
+    [[nodiscard]] std::string assetKey(const Request& request) const;
+    [[nodiscard]] static std::string assetKey(const Request& request, const Loader& loader);
+
+    // Names a load that runs, which other loads join only with every option alike, so one with narrower limits never fails another.
+    [[nodiscard]] static std::string loadKey(const Request& request);
 
     core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
     std::shared_ptr<TypeEntry> enterLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);

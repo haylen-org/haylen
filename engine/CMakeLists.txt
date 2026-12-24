@@ -1780,6 +1780,7 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::Gltf3DPlugin HEADER haylen/3d/
     src/3d/gltf/FormatNames3D.cpp
     src/3d/gltf/GlbContainer3D.cpp
     src/3d/gltf/Gltf3DPlugin.cpp
+    src/3d/gltf/LimitOptions3D.cpp
     src/3d/gltf/LinkValidator3D.cpp
     src/3d/gltf/MaterialWriter3D.cpp
     src/3d/gltf/GltfMesh3D.cpp
@@ -2035,6 +2036,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelAtlas3D.cpp
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelMerger3D.cpp
+    src/3d/graphics/ModelMeter3D.cpp
     src/3d/graphics/ModelShape3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
     src/3d/graphics/ModelCopies3D.cpp

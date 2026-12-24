@@ -49,7 +49,7 @@ class Model3DBinding final {
     static void requireAnimation(lua_State* L, const haylen::graphics3d::Model3D& model);
 
   private:
-    static constexpr std::array<std::string_view, 7> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy"};
+    static constexpr std::array<std::string_view, 8> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy", "limits"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};
 
     static constexpr std::array<std::string_view, 2> kPartsFields{"name", "nodes"};

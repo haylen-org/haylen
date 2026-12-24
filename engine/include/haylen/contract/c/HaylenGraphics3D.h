@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `72aecccafcc679dd530b0cb650cc52078ac0a4d46ebe102738d9bc579bc75f5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6b02d519495e56c50b41ef177ed7e4fae198a1450270268ab6fdf9161041f315`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -683,12 +683,34 @@ typedef struct HaylenGraphics3DModels3DOptions {
 // The id of the type of `HaylenGraphics3DModels3DOptions`, the hash of `haylen.graphics3d.Models3D.Options`.
 static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_OPTIONS_TYPE = 0x55DDC7D4F7FF9213ULL;
 
+// The most that a glTF file may ask the load to hold, so a file of somebody else never fills the memory. A limit of 0 is the one that the asset type `model3d` has without options.
+typedef struct HaylenGraphics3DModels3DLimits {
+    HaylenStruct header;
+    uint64_t maxJsonBytes;
+    uint64_t maxJsonDepth;
+    uint64_t maxNodeDepth;
+    uint64_t maxJointSets;
+    uint64_t maxBufferBytes;
+    uint64_t maxValueBytes;
+    uint64_t maxDataUriBytes;
+    uint64_t maxImageBytes;
+    uint64_t maxAudioBytes;
+    uint64_t maxLightProfileBytes;
+    uint64_t maxShaderBytes;
+    uint64_t maxFileBytes;
+    uint64_t maxObjects;
+} HaylenGraphics3DModels3DLimits;
+
+// The id of the type of `HaylenGraphics3DModels3DLimits`, the hash of `haylen.graphics3d.Models3D.Limits`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_LIMITS_TYPE = 0xBDA788DFA2A55463ULL;
+
 // How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
 typedef struct HaylenGraphics3DModels3DDecodeOptions {
     HaylenStruct header;
     HaylenString name;
     bool keepData;
     bool mergeStatic;
+    HaylenGraphics3DModels3DLimits limits;
 } HaylenGraphics3DModels3DDecodeOptions;
 
 // The id of the type of `HaylenGraphics3DModels3DDecodeOptions`, the hash of `haylen.graphics3d.Models3D.DecodeOptions`.

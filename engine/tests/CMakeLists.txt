@@ -355,6 +355,7 @@ set(HAYLEN_TEST_SOURCES
   assets/ContractAssetsTests.cpp
   assets/ContractConverterTests.cpp
   assets/ContractKindTests.cpp
+  assets/GuardedLoadTests.cpp
   assets/SharedAssetTests.cpp
   audio/AcousticsTests.cpp
   audio/AnalyzerTests.cpp

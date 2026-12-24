@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace haylen::gltf {
 
@@ -32,6 +34,30 @@ struct GltfLimits3D {
 
     // The objects of every list of the document together.
     std::size_t maxObjects = std::size_t{1} << 21U;
+
+    // Calls a function with the name and the value of every limit, by which the options of Lua and of a load of an asset set them.
+    template <typename Read> constexpr void visit(Read read) {
+        read("maxJsonBytes", maxJsonBytes);
+        read("maxJsonDepth", maxJsonDepth);
+        read("maxNodeDepth", maxNodeDepth);
+        read("maxJointSets", maxJointSets);
+        read("maxBufferBytes", maxBufferBytes);
+        read("maxValueBytes", maxValueBytes);
+        read("maxDataUriBytes", maxDataUriBytes);
+        read("maxImageBytes", maxImageBytes);
+        read("maxAudioBytes", maxAudioBytes);
+        read("maxLightProfileBytes", maxLightProfileBytes);
+        read("maxShaderBytes", maxShaderBytes);
+        read("maxFileBytes", maxFileBytes);
+        read("maxObjects", maxObjects);
+    }
+
+    [[nodiscard]] static constexpr std::array<std::string_view, 13> getNames() {
+        std::array<std::string_view, 13> names{};
+        std::size_t place = 0;
+        GltfLimits3D{}.visit([&names, &place](const char* name, std::uint64_t) { names[place++] = name; });
+        return names;
+    }
 };
 
 } // namespace haylen::gltf

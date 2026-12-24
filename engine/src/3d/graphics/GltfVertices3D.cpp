@@ -72,6 +72,14 @@ MeshData3D GltfVertices3D::read(std::size_t mesh, std::size_t primitive, std::ar
         readSkin(mesh, primitive, jointCount, chosen, part);
     }
 
+    // clang-format off
+    visitAccessors(source, [this](std::size_t accessor) {
+        if (--uses[accessor] == 0) {
+            values.erase(accessor);
+        }
+    });
+    // clang-format on
+
     // A flat primitive whose vertices hold more than four influences gives each corner a vertex of its own first, so its influences follow its corners.
     const bool flat = part.normals.empty();
     if (influences != nullptr) {
@@ -154,7 +162,8 @@ template <typename Value, typename Make> std::vector<Value> GltfVertices3D::read
         result[index] = make(std::span<const float>(numbers).subspan(vertex * components, components));
     }
 
-    if (--uses[accessor] > 0) {
+    // The primitive that reads counts among the uses, and lets go of them once it is whole.
+    if (uses[accessor] > 1) {
         values.insert_or_assign(accessor, std::move(numbers));
     } else if (held != values.end()) {
         values.erase(held);

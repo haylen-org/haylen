@@ -1,12 +1,17 @@
 #include "3d/graphics/Models3DService.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <varn/dataview/DataView.h>
 #include <vector>
@@ -96,6 +101,21 @@ void Models3DService::decode(varn_dataview* encoded, const Models3DClient::Decod
     // clang-format on
 }
 
+gltf::GltfLimits3D Models3DService::toLimits(const Models3DClient::Limits& given) {
+    const std::array<std::uint64_t, 13> values{given.maxJsonBytes, given.maxJsonDepth, given.maxNodeDepth, given.maxJointSets, given.maxBufferBytes, given.maxValueBytes, given.maxDataUriBytes, given.maxImageBytes, given.maxAudioBytes, given.maxLightProfileBytes, given.maxShaderBytes, given.maxFileBytes, given.maxObjects};
+    gltf::GltfLimits3D limits;
+    std::size_t place = 0;
+    // clang-format off
+    limits.visit([&values, &place](const char*, auto& limit) {
+        const std::uint64_t value = values[place++];
+        if (value != 0) {
+            limit = static_cast<std::remove_reference_t<decltype(limit)>>(std::min<std::uint64_t>(value, std::numeric_limits<std::remove_reference_t<decltype(limit)>>::max()));
+        }
+    });
+    // clang-format on
+    return limits;
+}
+
 // The worker holds only the bytes of the file and the options, so the callback stays with the frame thread.
 void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, const Models3DClient::DecodeOptions& options, const core::Lifetime& owner) {
     if (encoded == nullptr) {
@@ -103,12 +123,12 @@ void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
     }
 
     graphics::Device& device = engine->getGraphics();
-    const ModelData3D::Options settings{.contours = !device.leavesOut(Features3D::kContours), .keepData = options.keepData, .mergeStatic = options.mergeStatic, .soundDecoders = engine->findService<audio::Decoders>(), .jobs = &engine->getJobs()};
+    const ModelData3D::Options settings{.contours = !device.leavesOut(Features3D::kContours), .keepData = options.keepData, .mergeStatic = options.mergeStatic, .soundDecoders = engine->findService<audio::Decoders>(), .jobs = &engine->getJobs(), .limits = toLimits(options.limits)};
     const std::string name = options.name.empty() ? "model.glb" : std::string(options.name);
     // clang-format off
     static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), name, settings, extensions = engine->getService<gltf::Gltf3DPlugin>().getExtensions().getSet(), capabilities = device.getGpu().getCapabilities(), &images = engine->getService<graphics::ImageDecoders>()] {
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
-        const gltf::GltfDocument3D document = gltf::GltfReader3D::read(bytes, name, {}, extensions);
+        const gltf::GltfDocument3D document = gltf::GltfReader3D::read(bytes, name, settings.limits, extensions);
         return std::shared_ptr<const ModelData3D>(std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, images, settings)));
     }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::Result<std::shared_ptr<const ModelData3D>>& data) {
         if (!alive.isEnded()) {

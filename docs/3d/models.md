@@ -25,7 +25,7 @@ end
 
 A model loads like every asset, by its path in the content folder, and the extensions `.glb` and `.gltf` pick the type `model3d`. The load reads the file, checks it and decodes its images on the workers of the asset manager, and only the buffers and textures reach the GPU on the frame thread, one texture, material or mesh at a time within the [upload budget](../lua-api/assets.md#assetssetuploadbudgetseconds) of each frame, so a large model reaches the GPU over the frames that follow without a long frame, and its load finishes once the last of them is there. The function `assets.loadAsync` loads it without holding a frame, and the files beside a `.gltf` file come onto the device first, as [content delivery](../content/content.md) brings every asset.
 
-A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`.
+A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`. Both ways of loading take the option `limits`, the most that a file may ask for, which an app that opens files of other people lowers, as the [glTF guide](gltf.md#limits) explains.
 
 An app that makes its meshes itself puts them together as a model with [`graphics3d.newModel`](../lua-api/graphics3d.md#graphics3dnewmodeloptions), a list of nodes with their places, meshes and materials. Such a model goes into trees and prefabs as one of a file does, so one call places all of its parts:
 
@@ -102,9 +102,9 @@ local Showroom = {}
 
 function Showroom.show(tree, bytes)
     async.spawn(function()
-        local chair, failure = graphics3d.newModelAsync(bytes, {name = 'chair.glb'}):await()
+        local chair, message = graphics3d.newModelAsync(bytes, {name = 'chair.glb'}):await()
         if not chair then
-            print(failure.message)
+            print(message)
             return
         end
         chair:instantiate(tree)
@@ -804,4 +804,4 @@ const auto keep = [&engine](haylen::core::Result<std::vector<std::uint8_t>> file
 graphics.encodeModel(engine, std::span(&root, 1), {.images = haylen::graphics3d::ModelExport3D::Images::Jpeg}, keep, getLifetime());
 ```
 
-The function `ModelData3D::fromGltf` builds the data of any `gltf::GltfDocument3D` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic`, `barycentrics`, `proceduralSize`, `anisotropy`, `soundDecoders`, the decoders of the audio that read its sounds, and `jobs`, the job system whose workers share the painting of its procedural graphs, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread. The function `Model3D::fromParts` makes a model of meshes and materials that the code already holds.
+The function `ModelData3D::fromGltf` builds the data of any `gltf::GltfDocument3D` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic`, `barycentrics`, `proceduralSize`, `anisotropy`, `soundDecoders`, the decoders of the audio that read its sounds, `jobs`, the job system whose workers share the painting of its procedural graphs, and `limits`, the [limits](gltf.md#limits) of what the model may make of the document, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread. The function `Model3D::fromParts` makes a model of meshes and materials that the code already holds.
