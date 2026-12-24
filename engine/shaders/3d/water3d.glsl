@@ -298,7 +298,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float foam = pattern.z;
     vec2 ripple = pattern.xy * water_surface.y * (1.0 - water_detail.x);
     vec2 slope = waves.xy + wake.xy;
-    s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y) - side * vec3(slope.x, 0.0, slope.y));
+    s.normal = normalize(f.face_normal + side * vec3(ripple.x - slope.x, 0.0, ripple.y - slope.y));
     if (side > 0.0) {
         s.normal = water3d_facing(s.normal, f.face_normal, f.view_direction);
     }
