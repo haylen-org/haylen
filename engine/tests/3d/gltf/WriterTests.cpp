@@ -461,6 +461,17 @@ TEST_F(WriterTest, WritesADocumentThatAnAppBuilt) {
     EXPECT_TRUE(empty.buffers.empty());
 }
 
+// JSON holds neither a name that is not valid UTF-8 nor a number that is not finite, so the export of a scene with one fails instead of leaving a file that no reader takes.
+TEST_F(WriterTest, RefusesNamesAndNumbersThatJsonCannotHold) {
+    Document document;
+    document.nodes.emplace_back().name = "ship\xFF";
+    EXPECT_THROW(static_cast<void>(Writer::write(document)), std::invalid_argument);
+
+    document.nodes[0].name = "ship";
+    document.nodes[0].translation.x = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_THROW(static_cast<void>(Writer::write(document)), std::invalid_argument);
+}
+
 TEST_F(WriterTest, RefusesABufferViewPastItsBuffer) {
     Document document = read("cube.glb");
     document.bufferViews.at(1).byteLength = document.buffers.at(0).byteLength;

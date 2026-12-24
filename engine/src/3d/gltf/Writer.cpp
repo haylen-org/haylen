@@ -6,6 +6,7 @@
 
 #include "3d/gltf/DocumentWriter.hpp"
 #include "3d/gltf/GlbContainer.hpp"
+#include "haylen/core/JsonValidator.hpp"
 
 namespace haylen::gltf {
 
@@ -16,6 +17,7 @@ std::vector<std::uint8_t> Writer::write(const Document& document) {
 }
 
 std::vector<std::uint8_t> Writer::pack(const core::Json& json, std::span<const std::uint8_t> binary) {
+    core::JsonValidator::requireWritable(json);
     std::string text = json.dump();
     text.append((4 - text.size() % 4) % 4, ' ');
     const std::uint64_t padding = (4 - binary.size() % 4) % 4;

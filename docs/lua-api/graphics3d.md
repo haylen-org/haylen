@@ -3482,6 +3482,8 @@ These calls raise an error:
 | A mesh made without `keepData` | `The mesh of the node "<path>" keeps no triangles in memory, which the export of a model writes. Make the mesh with the option "keepData", or load its model with it.` |
 | `compress = 'draco'` in an app without the plugin | `The value "draco" of the option "compress" needs the plugin "haylen.gltf.draco", which is off by default. Add it to "engine.add" in "haylen.json" to use it.` |
 
+The promise rejects with `A string that is not valid UTF-8 cannot be converted to JSON.` for a node, a clip or a material whose name is not valid UTF-8, and with `A number that is not finite cannot be converted to JSON.` for a value such as a position that holds NaN.
+
 ```lua
 local async = require('async')
 local graphics3d = require('haylen.graphics3d')

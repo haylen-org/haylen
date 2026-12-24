@@ -14,10 +14,10 @@ class Writer final {
   public:
     Writer() = delete;
 
-    // The bytes of the GLB file of a document whose resources are loaded. It leaves out animations without channels, which the format does not take, and never checks the rules of glTF, which the reader does. Throws `std::invalid_argument` for a document whose buffer views reach past their buffers or whose behavior graphs hold an infinite number, and `std::length_error` for a file longer than the format allows.
+    // The bytes of the GLB file of a document whose resources are loaded. It leaves out animations without channels, which the format does not take, and never checks the rules of glTF, which the reader does. Throws `std::invalid_argument` for a document whose buffer views reach past their buffers or that holds a text that is not valid UTF-8 or a number that is not finite, and `std::length_error` for a file longer than the format allows.
     [[nodiscard]] static std::vector<std::uint8_t> write(const Document& document);
 
-    // Packs the JSON of a glTF file and the bytes of its first buffer, which may be none, as a GLB file, with the JSON padded by spaces and the binary chunk by zeros. Throws `std::length_error` for a file longer than the format allows.
+    // Packs the JSON of a glTF file and the bytes of its first buffer, which may be none, as a GLB file, with the JSON padded by spaces and the binary chunk by zeros. Throws `std::invalid_argument` for JSON with a text that is not valid UTF-8 or a number that is not finite, and `std::length_error` for a file longer than the format allows.
     [[nodiscard]] static std::vector<std::uint8_t> pack(const core::Json& json, std::span<const std::uint8_t> binary);
 
   private:
