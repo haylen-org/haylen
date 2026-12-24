@@ -257,12 +257,17 @@ final class HaylenNativeViewHost extends FrameLayout {
 
         int code = event.optInt("code", KeyEvent.KEYCODE_UNKNOWN);
         KeyEvent key = new KeyEvent(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), event.optBoolean("down") ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, code, event.optBoolean("repeat") ? 1 : 0, event.optInt("meta"));
-        if (!key.isPrintingKey()) {
+        boolean types = key.isPrintingKey() || (code == KeyEvent.KEYCODE_SPACE && isEditor(frame.findFocus()));
+        if (!types) {
             frame.dispatchKeyEvent(key);
         }
     }
 
-    // A key that types a character arrives as its text, which goes to the editor that holds the focus in the view.
+    private static boolean isEditor(View focused) {
+        return focused != null && focused.onCheckIsTextEditor();
+    }
+
+    // A key that types a character arrives as its text, which goes to the editor that holds the focus in the view. The space bar types only there, and presses any other control as a key.
     void typed(String text) {
         if (view == null) {
             return;
@@ -274,7 +279,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
 
         View focused = frame.findFocus();
-        if (focused == null || !focused.onCheckIsTextEditor()) {
+        if (!isEditor(focused)) {
             return;
         }
 
