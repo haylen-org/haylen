@@ -28,6 +28,9 @@ class MathBinding final {
     // Returns the generator of the options at index: the `Random` of its `random` field, which stays on the stack so a callback that drops it from the options cannot free it, or `local` seeded with its `seed` field.
     [[nodiscard]] static haylen::math::Random& readGenerator(lua_State* L, int index, haylen::math::Random& local);
 
+    // Returns the octaves of a fractal noise, or throws when they are out of the range that a script may ask for.
+    [[nodiscard]] static int checkOctaves(int octaves);
+
   private:
     static constexpr std::size_t kRandomStateSize = 32;
 
@@ -101,7 +104,6 @@ class MathBinding final {
     [[nodiscard]] static float noiseFractal(haylen::math::Noise2D& self, float x, float y, std::optional<int> octaves, std::optional<float> lacunarity, std::optional<float> gain);
     static int noiseWorley(lua_State* L);
     static int noiseWarp(lua_State* L);
-    [[nodiscard]] static int checkOctaves(int octaves);
 
     // Reads the grid of `sampleGrid` from the options at index 2 with the buffer of `into` when it is given, or the grid of `sampleGridAsync`, whose options take `owner` and `cancel` instead of `into`.
     [[nodiscard]] static haylen::math::Noise2D::Grid readGrid(lua_State* L, bool asynchronous, std::shared_ptr<haylen::core::FloatBuffer>& into);

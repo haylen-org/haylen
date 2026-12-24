@@ -98,7 +98,7 @@ Places points over a region and gives each one a type. It keeps the points out o
 | `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A point takes the weights of the first layer whose range holds its biome value. A point outside every layer is dropped. Layers need a `biome`. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
 
-A map is a function or a noise table. A function receives the point as a `Vec2` and returns a number. A noise table is `{seed = 0, frequency = 0.01, octaves = 4, gain = 0.5}`, with those defaults, and it samples the fractal noise of [`noise:fractal`](math.md#noisefractalx-y-octaves-lacunarity-gain) at the point times `frequency`. Noise goes from -1 to 1, and a density map rescales it to 0 to 1, while a biome keeps it as it is.
+A map is a function or a noise table. A function receives the point as a `Vec2` and returns a number. A noise table is `{seed = 0, frequency = 0.01, octaves = 4, gain = 0.5}`, with those defaults and `octaves` from `1` to `16`, and it samples the fractal noise of [`noise:fractal`](math.md#noisefractalx-y-octaves-lacunarity-gain) at the point times `frequency`. Noise goes from -1 to 1, and a density map rescales it to 0 to 1, while a biome keeps it as it is.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -123,6 +123,7 @@ print(#forest, forest[1].x, forest[1].y, forest[1].type)
 These errors come from wrong options:
 
 - A map of another type raises `The "densityMap" option takes a function or a noise table.`, or the same message that names `biome`.
+- A noise table whose `octaves` are outside `1` to `16` raises `The octaves must be a whole number from 1 to 16.`
 - A density below 0 or not finite, or a spacing that is not positive and finite, raises `Scattering needs a finite density of at least zero and a finite positive spacing.`
 - A region with an edge that is not finite raises `Scattering needs a region whose edges are finite.`
 - A `'poisson'` scatter with a density map and without a finite `maximumSpacing` of at least `spacing` raises `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.`
@@ -970,6 +971,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `Only rectangle, ellipse and polygon objects have an area.` | A Tiled object of another shape was given as a region. |
 | `Unknown Tiled object shape "<shape>".` | The `shape` of an object table is not a shape of Tiled. |
 | `The "densityMap" option takes a function or a noise table.` | A map of a scatter is another type. The same message names `biome`. |
+| `The octaves must be a whole number from 1 to 16.` | The `octaves` of a noise table are out of range. |
 | `Asynchronous scattering takes a noise table for "densityMap" instead of a function.` | A map of `procedural2d.scatterAsync` is a function. The same message names `biome`. |
 | `Scattering needs a finite density of at least zero and a finite positive spacing.` | The `density` or the `spacing` of a scatter is out of range. |
 | `Scattering needs a region whose edges are finite.` | The `region` of a scatter holds a number that is not finite. |

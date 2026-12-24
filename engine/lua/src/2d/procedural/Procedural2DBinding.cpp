@@ -114,6 +114,7 @@ std::function<float(haylen::math::Vec2)> Procedural2DBinding::readNoise(lua_Stat
     fields.read("frequency", frequency);
     fields.read("octaves", octaves);
     fields.read("gain", gain);
+    octaves = math::MathBinding::checkOctaves(octaves);
     // clang-format off
     return [noise = haylen::math::Noise2D(static_cast<std::uint64_t>(seed)), frequency, octaves, gain, normalized](haylen::math::Vec2 point) {
         const float value = noise.fractal(point.x * frequency, point.y * frequency, octaves, 2.0F, gain);
