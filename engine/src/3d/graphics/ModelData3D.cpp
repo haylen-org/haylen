@@ -5,13 +5,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -140,8 +144,9 @@ void ModelData3D::readShapes(const gltf::Document& document, const Options& opti
     const std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> clouds = readMeshes(document);
     readLevels(document, options, device);
     countHiddenStrokes(document);
-    splitSplats();
-    splitClouds(clouds);
+    const std::vector<std::vector<std::size_t>> users = listUsers();
+    splitSplats(users);
+    splitClouds(users, clouds);
     variants = document.variants;
     readScenes(document);
     readClips(document);
@@ -149,13 +154,14 @@ void ModelData3D::readShapes(const gltf::Document& document, const Options& opti
 
 // An animator holds its clips by their names, so an animation without a name, or with the name of an animation before it, takes the name `animation` with its place in the file, such as `animation 2`.
 void ModelData3D::readClips(const gltf::Document& document) {
+    std::set<std::string, std::less<>> names;
     for (std::size_t animation = 0; animation < document.animations.size(); ++animation) {
         animation3d::Clip3D clip = animation3d::Clip3D::fromGltf(document, animation);
-        const bool taken = std::ranges::any_of(clips, [&clip](const std::shared_ptr<const animation3d::Clip3D>& other) { return other->getName() == clip.getName(); });
-        if (clip.getName().empty() || taken) {
+        if (clip.getName().empty() || names.contains(clip.getName())) {
             clip = clip.renamed(std::format("animation {}", animation));
         }
 
+        names.insert(clip.getName());
         clips.push_back(std::make_shared<const animation3d::Clip3D>(std::move(clip)));
         const std::vector<gltf::Animation::Channel>& channels = document.animations[animation].channels;
         for (std::size_t channel = 0; channel < channels.size(); ++channel) {
@@ -365,6 +371,13 @@ lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
 
 // A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh whose bytes stay in the file draws only as a level of a node, whose mesh brings it.
 std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::Document& document) {
+    std::vector<std::size_t> jointCounts(document.meshes.size(), 0);
+    for (const gltf::Node& node : document.nodes) {
+        if (node.mesh && node.skin) {
+            jointCounts[*node.mesh] = std::max(jointCounts[*node.mesh], document.skins[*node.skin].joints.size());
+        }
+    }
+
     std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> others(document.meshes.size());
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
@@ -373,14 +386,7 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
             continue;
         }
 
-        std::size_t jointCount = 0;
-        for (const gltf::Node& node : document.nodes) {
-            if (node.mesh == mesh && node.skin) {
-                jointCount = std::max(jointCount, document.skins[*node.skin].joints.size());
-            }
-        }
-
-        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount, materials);
+        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCounts[mesh], materials);
         skippedPrimitives += read.skippedPrimitives;
         if (!read.clouds.empty()) {
             read.mesh.cloud = read.clouds.front();
@@ -393,8 +399,9 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
     return others;
 }
 
-// A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file.
+// A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file. Nodes with the same levels, such as the trees of a forest, share one mesh.
 void ModelData3D::readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device) {
+    std::map<std::tuple<std::vector<std::size_t>, std::vector<float>, std::size_t>, std::size_t> made;
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const gltf::Node& source = document.nodes[index];
         if (source.lodCoverages.empty()) {
@@ -412,6 +419,12 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
         }
 
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
+        const auto [place, added] = made.try_emplace({levelMeshes, screenSizes, jointCount}, meshes.size());
+        nodes[index].mesh = place->second;
+        if (!added) {
+            continue;
+        }
+
         const std::shared_ptr<const gltf::MeshSource>& stored = document.meshes[levelMeshes.front()].source;
         GltfMesh3D::Result read;
         GltfMesh3D::Levels levels = GltfMesh3D::planLevels(document, index, levelMeshes, screenSizes, jointCount, materials, read);
@@ -421,28 +434,44 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
             read.mesh.stream = std::make_shared<const MeshStream3D>(document, MeshStream3D::Options{.source = stored, .meshes = std::move(levelMeshes), .levels = std::move(levels), .contours = options.contours, .barycentrics = options.barycentrics, .preskins = device != nullptr && MeshDeformation3D::preskins(*device)});
         }
 
-        nodes[index].mesh = meshes.size();
         meshes.push_back(std::move(read.mesh));
     }
 }
 
 // The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines, the points and the clouds of the meshes behind them stay out.
 void ModelData3D::countHiddenStrokes(const gltf::Document& document) {
+    std::vector<bool> hidden(document.meshes.size(), false);
+    for (const gltf::Node& node : document.nodes) {
+        if (node.mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty())) {
+            hidden[*node.mesh] = true;
+        }
+    }
+
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         const bool counted = !document.meshes[mesh].source && !meshes[mesh].lines && !meshes[mesh].points;
-        const bool hidden = std::ranges::any_of(document.nodes, [mesh](const gltf::Node& node) { return node.mesh == mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty()); });
-        if (hidden && !counted) {
+        if (hidden[mesh] && !counted) {
             skippedPrimitives += GltfStrokes3D::count(document, mesh);
         }
 
-        if (hidden && (document.meshes[mesh].source || meshes[mesh].cloud)) {
+        if (hidden[mesh] && (document.meshes[mesh].source || meshes[mesh].cloud)) {
             skippedPrimitives += GltfClouds3D::count(document, mesh);
         }
     }
 }
 
+std::vector<std::vector<std::size_t>> ModelData3D::listUsers() const {
+    std::vector<std::vector<std::size_t>> users(meshes.size());
+    for (std::size_t node = 0; node < nodes.size(); ++node) {
+        if (nodes[node].mesh) {
+            users[*nodes[node].mesh].push_back(node);
+        }
+    }
+
+    return users;
+}
+
 // A mesh with triangles and gaussian splats keeps its triangles, and its cloud moves to a mesh of its own at the end of the meshes, which a node of its own under each node of the mesh draws, named after that node with ` splats`, so every node draws either triangles or a cloud.
-void ModelData3D::splitSplats() {
+void ModelData3D::splitSplats(std::span<const std::vector<std::size_t>> users) {
     const std::size_t meshCount = meshes.size();
     for (std::size_t mesh = 0; mesh < meshCount; ++mesh) {
         if (!meshes[mesh].splats || meshes[mesh].data.submeshes.empty()) {
@@ -451,28 +480,23 @@ void ModelData3D::splitSplats() {
 
         Mesh split{.splats = std::move(meshes[mesh].splats), .name = meshes[mesh].name};
         meshes[mesh].splats.reset();
-        addMeshBeside(mesh, std::move(split), " splats");
+        addMeshBeside(users[mesh], std::move(split), " splats");
     }
 }
 
 // A node draws one cloud of points, so each cloud of a mesh past its first one moves to a mesh of its own, whose nodes take the name of the node of the mesh with ` points` and the place of the cloud, such as `scan points 2`.
-void ModelData3D::splitClouds(std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds) {
+void ModelData3D::splitClouds(std::span<const std::vector<std::size_t>> users, std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds) {
     for (std::size_t mesh = 0; mesh < clouds.size(); ++mesh) {
         for (std::size_t place = 0; place < clouds[mesh].size(); ++place) {
-            addMeshBeside(mesh, {.cloud = clouds[mesh][place], .name = meshes[mesh].name}, std::format(" points {}", place + 2));
+            addMeshBeside(users[mesh], {.cloud = clouds[mesh][place], .name = meshes[mesh].name}, std::format(" points {}", place + 2));
         }
     }
 }
 
-void ModelData3D::addMeshBeside(std::size_t mesh, Mesh added, std::string_view end) {
+void ModelData3D::addMeshBeside(std::span<const std::size_t> users, Mesh added, std::string_view end) {
     const std::size_t place = meshes.size();
     meshes.push_back(std::move(added));
-    const std::size_t nodeCount = nodes.size();
-    for (std::size_t node = 0; node < nodeCount; ++node) {
-        if (nodes[node].mesh != mesh) {
-            continue;
-        }
-
+    for (const std::size_t node : users) {
         Node child{.name = nodes[node].name + std::string(end), .parent = node, .mesh = place};
         nodes[node].children.push_back(nodes.size());
         nodes.push_back(std::move(child));
@@ -496,10 +520,12 @@ std::size_t ModelData3D::findLevelMesh(const gltf::Document& document, std::size
 
 void ModelData3D::readScenes(const gltf::Document& document) {
     scene = document.scene.value_or(0);
+    std::set<std::string, std::less<>> names;
     for (std::size_t index = 0; index < document.scenes.size(); ++index) {
         const gltf::Scene& source = document.scenes[index];
-        const bool taken = std::ranges::any_of(scenes, [&source](const Scene& other) { return other.name == source.name; });
+        const bool taken = names.contains(source.name);
         scenes.push_back({.name = source.name.empty() || taken ? std::format("scene {}", index) : source.name, .roots = source.nodes, .emitters = source.audioEmitters});
+        names.insert(scenes.back().name);
     }
 
     if (!scenes.empty()) {
@@ -525,10 +551,11 @@ void ModelData3D::readBehaviors(const gltf::Document& document) {
         return;
     }
 
+    std::set<std::string, std::less<>> names;
     for (std::size_t index = 0; index < document.behaviors.size(); ++index) {
         const std::string& name = document.behaviors[index].name;
-        const bool taken = std::ranges::find(behaviors, name) != behaviors.end();
-        behaviors.push_back(name.empty() || taken ? std::format("graph {}", index) : name);
+        behaviors.push_back(name.empty() || names.contains(name) ? std::format("graph {}", index) : name);
+        names.insert(behaviors.back());
     }
 
     auto held = std::make_shared<gltf::Document>();

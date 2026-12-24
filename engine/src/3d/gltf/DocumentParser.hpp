@@ -35,10 +35,10 @@ class DocumentParser final {
     [[nodiscard]] static Document parse(const core::Json& root, const Source& source, const Limits& limits, const Diagnostics& diagnostics);
 
   private:
-    // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     // The names of the extensions of a list of the file, which every object that uses one looks up.
     using Names = std::set<std::string, std::less<>>;
 
+    // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
         std::size_t accessors = 0;
         std::size_t animations = 0;

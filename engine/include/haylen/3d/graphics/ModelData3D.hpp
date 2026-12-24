@@ -328,11 +328,14 @@ class ModelData3D final {
     [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void countHiddenStrokes(const gltf::Document& document);
-    void splitSplats();
-    void splitClouds(std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds);
 
-    // Adds a mesh at the end of the meshes, which a node of its own under each node of another mesh draws, named after that node with the end.
-    void addMeshBeside(std::size_t mesh, Mesh added, std::string_view end);
+    // Returns the nodes that draw each mesh.
+    [[nodiscard]] std::vector<std::vector<std::size_t>> listUsers() const;
+    void splitSplats(std::span<const std::vector<std::size_t>> users);
+    void splitClouds(std::span<const std::vector<std::size_t>> users, std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds);
+
+    // Adds a mesh at the end of the meshes, which a node of its own under each of the nodes of another mesh draws, named after that node with the end.
+    void addMeshBeside(std::span<const std::size_t> users, Mesh added, std::string_view end);
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);
