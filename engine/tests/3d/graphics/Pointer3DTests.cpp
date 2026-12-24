@@ -221,6 +221,11 @@ TEST_F(Pointer3DTest, PinchesWithTwoFingers) {
     EXPECT_NEAR(findLast(Kind::Pinch).turn, std::numbers::pi_v<float> / 2.0F, 0.02F);
     EXPECT_EQ(crate.getWorldPosition(), math::Vec3{});
 
+    // Fingers that meet in one point keep the scale, so an app that sizes a node by it never squashes it flat.
+    finger(Type::TouchMoved, 2, {-0.2F, 0.0F, 0.5F});
+    EXPECT_NEAR(findLast(Kind::Pinch).scale, 1.0F, 0.02F);
+    EXPECT_NEAR(findLast(Kind::Pinch).turn, std::numbers::pi_v<float> / 2.0F, 0.02F);
+
     finger(Type::TouchEnded, 2, {-0.2F, 0.4F, 0.5F});
     finger(Type::TouchEnded, 1, {-0.2F, 0.0F, 0.5F});
     const std::vector<Kind> kinds = takeKinds();

@@ -121,7 +121,7 @@ void GestureRecognizer::update(const Input& input, float deltaSeconds) {
 void GestureRecognizer::cancel() noexcept {
     pointers.clear();
     mouse.reset();
-    pinchStart.reset();
+    pinch.reset();
 }
 
 // A pointer that once went farther than a tap moves stays a drag, even when it comes back to where it began.
@@ -172,7 +172,7 @@ void GestureRecognizer::recognizePinch(const Input& input) {
     }
 
     if (fingers.size() != 2) {
-        pinchStart.reset();
+        pinch.reset();
         return;
     }
 
@@ -183,14 +183,29 @@ void GestureRecognizer::recognizePinch(const Input& input) {
     const float spread = between.getLength();
     const float angle = between.getAngle();
     const math::Vec2 center = (lead.position + other.position) * 0.5F;
-    if (!pinchStart) {
-        pinchStart = PinchStart{.spread = spread, .angle = angle, .center = center};
+    const bool apart = spread >= kLeastSpread;
+
+    // A finger that lands in the frame in which another one lifts starts a pinch of its own.
+    if (lead.phase == TouchPhase::Began || other.phase == TouchPhase::Began) {
+        pinch.reset();
     }
 
-    const bool moved = lead.phase == TouchPhase::Moved || other.phase == TouchPhase::Moved;
-    if (moved && pinchStart->spread > 0.0F) {
-        const float rotation = std::remainder(angle - pinchStart->angle, 2.0F * std::numbers::pi_v<float>);
-        gestures.push_back({.type = Gesture::kPinch, .position = center, .delta = center - pinchStart->center, .scale = spread / pinchStart->spread, .rotation = rotation});
+    if (!pinch) {
+        if (!apart) {
+            return;
+        }
+
+        pinch = Pinch{.spread = spread, .angle = angle, .center = center};
+    }
+
+    // Fingers that come too close go on moving the center, and the scale and the rotation wait until they part again.
+    if (apart) {
+        pinch->scale = spread / pinch->spread;
+        pinch->rotation = std::remainder(angle - pinch->angle, 2.0F * std::numbers::pi_v<float>);
+    }
+
+    if (lead.phase == TouchPhase::Moved || other.phase == TouchPhase::Moved) {
+        gestures.push_back({.type = Gesture::kPinch, .position = center, .delta = center - pinch->center, .scale = pinch->scale, .rotation = pinch->rotation});
     }
 }
 

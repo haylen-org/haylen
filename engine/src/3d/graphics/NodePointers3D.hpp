@@ -130,6 +130,9 @@ class NodePointers3D final : public RenderWorld3D::Part {
         std::optional<Press> press{};
     };
 
+    // The least share of the span that a pinch started with that its fingers scale and turn by. Closer ones, such as those that meet in one point, have no span to scale by and no direction to turn from.
+    static constexpr float kLeastSpan = 0.02F;
+
     // Two fingers on one component by the ids of their pointers, on the plane through the place of the second one that faces the person.
     struct Pinch {
         std::uint64_t first = 0;

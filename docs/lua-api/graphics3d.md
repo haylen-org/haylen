@@ -4015,7 +4015,7 @@ Calls the listener with one table for every event of the name and returns a [`Co
 | `clicks` | integer | For a click, how many followed each other quickly, 1 for a single one, and 0 for other events. |
 | `cancelled` | boolean | Whether a release, a drag or a pinch ended without the person letting go, such as by `pointer:cancel()` or a node that went off. |
 | `travel`, `delta` | `Vec3` | The meters that a drag or the middle of a pinch moved since it started and since the last event. |
-| `scale` | number | How far the fingers of a pinch are apart, as a share of where they started, and 1 for other events. |
+| `scale` | number | How far the fingers of a pinch are apart, as a share of where they started, always above 0, and 1 for other events. Fingers that meet in one point keep the last `scale` and `turn`. |
 | `turn` | number | How far the fingers of a pinch turned, in radians, counter-clockwise as the person sees them. |
 | `copy`, `submesh`, `triangle`, `distance`, `normal`, `smoothNormal`, `uv`, `front`, `cap` | as in [`world:raycast`](#worldraycastray-options) | What the ray met of the component, or `nil` where it meets it no more and for a long press, a pinch and the starts and ends of drags. |
 

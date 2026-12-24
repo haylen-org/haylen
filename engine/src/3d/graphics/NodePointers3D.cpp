@@ -535,9 +535,13 @@ void NodePointers3D::pinch(Pinch& fingers, Contact& contact, Events& events) {
 
     const math::Vec3 span = *to - *from;
     const math::Vec3 travel = (*from + *to) * 0.5F - fingers.middle;
-    const float turn = std::atan2(math::Vec3::dot(math::Vec3::cross(fingers.span, span), fingers.normal), math::Vec3::dot(fingers.span, span));
-    fingers.turn += math::Math::wrapAngle(turn - fingers.turn);
-    fingers.scale = span.getLength() / fingers.span.getLength();
+    const float scale = span.getLength() / fingers.span.getLength();
+    if (scale >= kLeastSpan) {
+        const float turn = std::atan2(math::Vec3::dot(math::Vec3::cross(fingers.span, span), fingers.normal), math::Vec3::dot(fingers.span, span));
+        fingers.turn += math::Math::wrapAngle(turn - fingers.turn);
+        fingers.scale = scale;
+    }
+
     fingers.delta = travel - fingers.travel;
     fingers.travel = travel;
     events.push_back({.target = fingers.target, .event = describe(contact, fingers, Kind::Pinch)});

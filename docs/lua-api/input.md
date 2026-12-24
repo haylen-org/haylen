@@ -526,14 +526,14 @@ Returns a list of the gestures recognized in this frame. Each gesture is a table
 | `type` | string | One of `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` or `'pinch'`, or a type that a recognizer of the app or of a plugin names. The gestures of the engine come first. |
 | `x`, `y` | number | Where the gesture happened, in design coordinates. A pinch reports the center between its two fingers. |
 | `dx`, `dy` | number | For a swipe, the movement from where the finger landed to where it lifted. For a pinch, the movement of its center since exactly two fingers touched the screen, which pans a map with two fingers. Other gestures report `0`. |
-| `scale` | number | For a pinch, the spread of the fingers divided by their spread when exactly two fingers touched the screen. A third finger that comes or goes starts it again. Other gestures report `1`. |
+| `scale` | number | For a pinch, the spread of the fingers divided by their spread when exactly two fingers touched the screen, which is always above 0. A third finger that comes or goes starts it again. Other gestures report `1`. |
 | `rotation` | number | For a pinch, how far it turned since exactly two fingers touched the screen, in radians from -π to π. It is positive in the direction that turns the x axis toward the y axis. Other gestures report `0`. |
 
 - A tap fires when a finger lifts quickly without moving far.
 - The second tap of a double tap reports both a `'tap'` and a `'doubleTap'` in the same frame.
 - A long press fires once while the finger is still down, and that finger ends without a tap.
 - A swipe fires when a finger lifts after it moved far enough, quickly enough.
-- A pinch fires in every frame where one of exactly two fingers moves. Fingers of a pinch never end as taps or swipes.
+- A pinch fires in every frame where one of exactly two fingers moves. Fingers of a pinch never end as taps or swipes. Fingers less than 8 design units apart, such as those of a simulator that meet in one point, have no spread and no direction: a pinch begins once they part, and one whose fingers meet keeps its last `scale` and `rotation` while its center moves on.
 - A finger that the system cancels ends without a gesture. So does every finger or mouse press still down when the window loses the focus or the app is suspended.
 
 ```lua

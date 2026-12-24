@@ -217,6 +217,39 @@ TEST_F(GestureTest, TurnsAndMovesAPinchWithItsFingers) {
     EXPECT_EQ(first().delta, haylen::math::Vec2(0.0F, 0.0F));
 }
 
+// The two fingers of a simulator meet in one point, where they have no spread to divide by and no direction to turn from.
+TEST_F(GestureTest, KeepsThePinchOfFingersThatMeet) {
+    touch(haylen::platform::Event::Type::TouchBegan, {{1, {100.0F, 100.0F}}, {2, {100.0F, 200.0F}}});
+    frame();
+    touch(haylen::platform::Event::Type::TouchMoved, {{2, {100.0F, 150.0F}}});
+    frame();
+    touch(haylen::platform::Event::Type::TouchMoved, {{1, {120.0F, 150.0F}}, {2, {120.0F, 150.0F}}});
+    EXPECT_EQ(frame(), Names{"pinch"});
+    EXPECT_FLOAT_EQ(first().scale, 0.5F);
+    EXPECT_FLOAT_EQ(first().rotation, 0.0F);
+    EXPECT_EQ(first().delta, haylen::math::Vec2(20.0F, 0.0F));
+    touch(haylen::platform::Event::Type::TouchEnded, {{1, {120.0F, 150.0F}}, {2, {120.0F, 150.0F}}});
+    frame();
+
+    // Fingers that land in one point pinch from the moment they part.
+    touch(haylen::platform::Event::Type::TouchBegan, {{3, {100.0F, 100.0F}}, {4, {100.0F, 100.0F}}});
+    frame();
+    touch(haylen::platform::Event::Type::TouchMoved, {{4, {150.0F, 100.0F}}});
+    EXPECT_EQ(frame(), Names{"pinch"});
+    EXPECT_FLOAT_EQ(first().scale, 1.0F);
+    touch(haylen::platform::Event::Type::TouchMoved, {{4, {200.0F, 100.0F}}});
+    frame();
+    EXPECT_FLOAT_EQ(first().scale, 2.0F);
+
+    // A finger that takes the place of another one within a frame spreads from where it landed.
+    touch(haylen::platform::Event::Type::TouchEnded, {{4, {200.0F, 100.0F}}});
+    touch(haylen::platform::Event::Type::TouchBegan, {{5, {500.0F, 100.0F}}});
+    frame();
+    touch(haylen::platform::Event::Type::TouchMoved, {{5, {300.0F, 100.0F}}});
+    frame();
+    EXPECT_FLOAT_EQ(first().scale, 0.5F);
+}
+
 TEST_F(GestureTest, TreatsTheMouseAsOneFinger) {
     mouse(haylen::platform::Event::Type::MouseDown, {50.0F, 60.0F});
     frame();
