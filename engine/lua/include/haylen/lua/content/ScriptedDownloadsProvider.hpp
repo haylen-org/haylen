@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e7afaef62bd21b4561ced18959c960175fee8e772313110db0c7ae60c6d3592`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1501612f5873d1acb89d3f049fc5f4bbb32b68573a2ac36cc82b0e9021183ab`.
 #pragma once
 
 #include <cstddef>
@@ -57,7 +57,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
             pushStringList(L, paths);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, finished, &callContentDownloadsFinished);
-            callCompleting(L, "prefetch", 3);
+            callCompleting(L, "prefetch", 3, kContentDownloadsFinishedFailure);
         });
         // clang-format on
     }
@@ -67,7 +67,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         runMethod("check", [&](lua_State* L) {
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, checked, &callContentDownloadsChecked);
-            callCompleting(L, "check", 2);
+            callCompleting(L, "check", 2, kContentDownloadsCheckedFailure);
         });
         // clang-format on
     }
@@ -77,7 +77,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         runMethod("download", [&](lua_State* L) {
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, finished, &callContentDownloadsFinished);
-            callCompleting(L, "download", 2);
+            callCompleting(L, "download", 2, kContentDownloadsFinishedFailure);
         });
         // clang-format on
     }
@@ -103,6 +103,10 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
     }
 
   private:
+    static constexpr FailedAnswer kContentDownloadsCheckedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kContentDownloadsFinishedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
     static void callContentDownloadsChecked(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::content::DownloadsClient::Checked value = readContentDownloadsChecked(L, index, storage);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b4e2ac9c9939f06881c2dce3bc6e409dd3775ac10139da3b80af2574092a2179`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bd6abe1f376bbf3303cc8157f21c10442befae1ef29e9d56cb1434a52092f488`.
 #pragma once
 
 #include <array>
@@ -95,8 +95,8 @@ class VideosClient final {
     // What a video tells, valid while the listener runs.
     struct Event {
         VideosClient::EventKind kind{};
+        std::string_view code{};
         std::string_view message{};
-        bool unsupported{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsVideosEvent toC(const Event& value) noexcept {
@@ -104,15 +104,15 @@ class VideosClient final {
             result.header.type = HAYLEN_GRAPHICS_VIDEOS_EVENT_TYPE;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
-            result.unsupported = value.unsupported;
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenGraphicsVideosEvent& value) noexcept {
             Event result;
             result.kind = static_cast<VideosClient::EventKind>(value.kind);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
-            result.unsupported = value.unsupported;
             result.next = value.header.next;
             return result;
         }

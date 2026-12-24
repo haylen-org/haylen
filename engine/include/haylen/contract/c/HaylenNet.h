@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e1ddae63aaa3647804a471a54aa65173f2d7dfd86b7fddb1c22df8445095ad6`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7b12fad1b89aba15b4f9f0fbda55816f0cda1973895d7233c865ccd242ce743f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -202,6 +202,7 @@ typedef struct HaylenNetMatchmakerFound {
     HaylenStruct header;
     const HaylenNetMatchmakerLobbyInfo* lobbies;
     size_t lobbiesCount;
+    HaylenString code;
     HaylenString message;
 } HaylenNetMatchmakerFound;
 

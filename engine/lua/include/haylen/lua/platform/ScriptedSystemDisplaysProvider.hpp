@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be0841470aba562041e283f16fbb054e45bac051166674d1066c7bbb75486f92`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64b6dd613fb6ecd139b99f85cb825c07ae4b1a409f829e6bc59e47456708d506`.
 #pragma once
 
 #include <array>
@@ -92,7 +92,7 @@ class ScriptedSystemDisplaysProvider final : public haylen::platform::SystemDisp
 
   private:
     static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
-    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .code = nullptr, .message = "message", .data = "missing"};
 
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;

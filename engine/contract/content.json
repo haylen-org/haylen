@@ -844,6 +844,7 @@
         {
           "name": "Finished",
           "documentation": "The end of a download.",
+          "failure": {"code": "code", "message": "message"},
           "fields": [
             {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `networkOffline`, which is empty when it worked."},
             {"name": "message", "type": "string", "documentation": "Empty when it worked, or the sentence that says why it failed."}
@@ -852,6 +853,7 @@
         {
           "name": "Checked",
           "documentation": "The answer of a check of the channel.",
+          "failure": {"code": "code", "message": "message"},
           "fields": [
             {"name": "available", "type": "bool", "documentation": "Whether the channel offers newer content."},
             {"name": "generation", "type": "u64", "documentation": "The generation of the newer content."},

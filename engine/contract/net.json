@@ -990,12 +990,17 @@
         {
           "name": "Found",
           "documentation": "The answer of a search for lobbies, which stays valid while the callback runs.",
-          "failure": {"message": "message"},
+          "failure": {"code": "code", "message": "message"},
           "fields": [
             {
               "name": "lobbies",
               "type": "list<struct<LobbyInfo>>",
               "documentation": "The lobbies that the search found, with room for one more member."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when it worked and stands for `failed` when only the message tells the failure."
             },
             {
               "name": "message",

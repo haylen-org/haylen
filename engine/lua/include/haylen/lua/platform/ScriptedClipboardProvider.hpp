@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f9ad21b5f6f9e1707356cc90fd3cbb4dca04be71cc9dca096c991e688844f05f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e5f51d0d6fa34ca17ab8fe4c20fba344cad15fd95eab1efe5f271175d4d09d10`.
 #pragma once
 
 #include <array>
@@ -67,10 +67,10 @@ class ScriptedClipboardProvider final : public haylen::platform::ClipboardProvid
 
   private:
     static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
-    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .message = "message", .data = "missing"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .code = nullptr, .message = "message", .data = "missing"};
 
     static constexpr std::array<std::string_view, 2> kPlatformClipboardContentsFailureStates{"denied", "unsupported"};
-    static constexpr FailedAnswer kPlatformClipboardContentsFailure{.holder = "answer", .state = "state", .states = kPlatformClipboardContentsFailureStates, .message = "message", .data = "missing"};
+    static constexpr FailedAnswer kPlatformClipboardContentsFailure{.holder = "answer", .state = "state", .states = kPlatformClipboardContentsFailureStates, .code = nullptr, .message = "message", .data = "missing"};
 
     static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;

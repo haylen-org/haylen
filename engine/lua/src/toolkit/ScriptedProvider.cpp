@@ -12,6 +12,7 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -201,6 +202,13 @@ void ScriptedProvider::pushFailedAnswer(lua_State* L, const FailedAnswer& failur
     lua_setfield(L, fields, failure.message);
 
     const bool described = lua_istable(L, reason);
+    if (failure.code != nullptr) {
+        const bool coded = described && lua_getfield(L, reason, "code") == LUA_TSTRING;
+        const std::string_view code = coded ? std::string_view(lua_tostring(L, -1)) : haylen::core::Failure::kFailed;
+        lua_pushlstring(L, code.data(), code.size());
+        lua_setfield(L, fields, failure.code);
+    }
+
     if (failure.state != nullptr) {
         std::string_view state = failure.states.front();
         if (described && lua_getfield(L, reason, "code") == LUA_TSTRING) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f17d454a5c16e86f5a19a3435df25c23320498928062bed11ec92215ba0e959`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f7ea98894c4f47b87f754d220e426b82e4ad7626542039c76f32689a964f62ac`.
 #pragma once
 
 #include <array>
@@ -46,7 +46,7 @@ class ScriptedAuthenticatorProvider final : public haylen::net::AuthenticatorPro
 
   private:
     static constexpr std::array<std::string_view, 2> kNetAuthenticatorSignInFailureStates{"failed", "cancelled"};
-    static constexpr FailedAnswer kNetAuthenticatorSignInFailure{.holder = nullptr, .state = "outcome", .states = kNetAuthenticatorSignInFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kNetAuthenticatorSignInFailure{.holder = nullptr, .state = "outcome", .states = kNetAuthenticatorSignInFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static void callNetAuthenticatorSignIn(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;

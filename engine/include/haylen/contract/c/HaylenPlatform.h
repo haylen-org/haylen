@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a4c5a252ec875512139c26f6f557c951cd7421c7f03b2dd7ccebdbcc045fce4a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `85eb5d19b18a458a9217f188dd1298f7997782de986d8b978b6a9209a36f28f5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1247,6 +1247,7 @@ static const uint64_t HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE = 0xF402889B7119FC
 typedef struct HaylenPlatformNoticesContents {
     HaylenStruct header;
     HaylenString text;
+    HaylenString code;
     HaylenString message;
 } HaylenPlatformNoticesContents;
 

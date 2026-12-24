@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `48f9777be3cd7fc5b3561a9105231429a499d0498d2a1c7789455e4103b9f41d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e79f8927498cd76390f640aa6ca2a10a14b56cc4eb0167a79eb00f66f336fe1f`.
 #pragma once
 
 #include <cstddef>
@@ -30,7 +30,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         runMethod("write", [&](lua_State* L) {
             pushStorageSaveSlotsSave(L, save);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsWritten);
-            callCompleting(L, "write", 2);
+            callCompleting(L, "write", 2, kStorageSaveSlotsWrittenFailure);
         });
         // clang-format on
     }
@@ -41,7 +41,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
             haylen::lua::Stack::push(L, slot);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsLoaded);
-            callCompleting(L, "read", 3);
+            callCompleting(L, "read", 3, kStorageSaveSlotsLoadedFailure);
         });
         // clang-format on
     }
@@ -52,7 +52,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
             haylen::lua::Stack::push(L, slot);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsRemoved);
-            callCompleting(L, "remove", 3);
+            callCompleting(L, "remove", 3, kStorageSaveSlotsRemovedFailure);
         });
         // clang-format on
     }
@@ -62,12 +62,20 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         runMethod("list", [&](lua_State* L) {
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsListing);
-            callCompleting(L, "list", 2);
+            callCompleting(L, "list", 2, kStorageSaveSlotsListingFailure);
         });
         // clang-format on
     }
 
   private:
+    static constexpr FailedAnswer kStorageSaveSlotsListingFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageSaveSlotsLoadedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageSaveSlotsRemovedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageSaveSlotsWrittenFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
     static void callStorageSaveSlotsListing(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::storage::SaveSlotsClient::Listing value = readStorageSaveSlotsListing(L, index, storage);

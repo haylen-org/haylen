@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `916fb5ade5128cfe7f264823cfebf77e9a4dc0d1366144ab1e1b1d48d0732dc3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `205333d9dcb33c7592da84969b22875c5b7ebd476d31b423d1e1f1e34aad4a66`.
 #pragma once
 
 #include <array>
@@ -82,7 +82,7 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
 
   private:
     static constexpr std::array<std::string_view, 2> kXrRuntimeSupportFailureStates{"denied", "unsupported"};
-    static constexpr FailedAnswer kXrRuntimeSupportFailure{.holder = nullptr, .state = "state", .states = kXrRuntimeSupportFailureStates, .message = "reason", .data = nullptr};
+    static constexpr FailedAnswer kXrRuntimeSupportFailure{.holder = nullptr, .state = "state", .states = kXrRuntimeSupportFailureStates, .code = nullptr, .message = "reason", .data = nullptr};
 
     static void callXrRuntimeSupport(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;

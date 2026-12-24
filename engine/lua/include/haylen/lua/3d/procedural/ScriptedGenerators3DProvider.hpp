@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `52ee449be24d185d6d5dca4157afd80213e66518de5818e2cd59fbdeddd02032`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e26544e30bbed11d9cbe38d5a2f7a11bab44a45db2bf5dbe5dc49f3d6bdd353`.
 #pragma once
 
 #include <array>
@@ -158,25 +158,25 @@ class ScriptedGenerators3DProvider final : public haylen::procedural3d::Generato
 
   private:
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DBuiltFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DBuiltFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DBuiltFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DBuiltFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DBuiltFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DCollapsedFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DCollapsedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DCollapsedFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DCollapsedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DCollapsedFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DEditedFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DEditedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DEditedFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DEditedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DEditedFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DErodedFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DErodedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DErodedFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DErodedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DErodedFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DFilledFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DFilledFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DFilledFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DFilledFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DFilledFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DGrownFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DGrownFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DGrownFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DGrownFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DGrownFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static constexpr std::array<std::string_view, 1> kProcedural3dGenerators3DPlannedFailureStates{"failed"};
-    static constexpr FailedAnswer kProcedural3dGenerators3DPlannedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DPlannedFailureStates, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kProcedural3dGenerators3DPlannedFailure{.holder = nullptr, .state = "outcome", .states = kProcedural3dGenerators3DPlannedFailureStates, .code = nullptr, .message = "message", .data = nullptr};
 
     static void callProcedural3dGenerators3DBuilt(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;

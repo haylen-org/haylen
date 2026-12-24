@@ -601,7 +601,7 @@ Searches the lobbies of the matchmaker of the name `matchmaker` that the player 
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the search up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the search up. |
 
-A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with the code `failed` and its sentence.
+A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with its sentence and the code that the matchmaker gave, or `failed`.
 
 ```lua
 local async = require('async')

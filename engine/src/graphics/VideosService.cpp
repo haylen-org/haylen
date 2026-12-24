@@ -9,6 +9,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -130,7 +131,7 @@ void VideosService::hear(const std::shared_ptr<Entry>& entry) {
     // clang-format off
     video.ready.connect([heard] { tell(heard, {.kind = Kind::Ready}); }, {.owner = lifetime});
     video.ended.connect([heard] { tell(heard, {.kind = Kind::Complete}); }, {.owner = lifetime});
-    video.failed.connect([heard, &video](const std::string& reason) { tell(heard, {.kind = Kind::Failed, .message = reason, .unsupported = video.isUnsupported()}); }, {.owner = lifetime});
+    video.failed.connect([heard, &video](const std::string& reason) { tell(heard, {.kind = Kind::Failed, .code = video.isUnsupported() ? std::string_view("unsupported") : core::Failure::kFailed, .message = reason}); }, {.owner = lifetime});
     // clang-format on
 }
 

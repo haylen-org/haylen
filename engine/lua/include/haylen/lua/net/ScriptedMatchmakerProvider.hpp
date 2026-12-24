@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `617e0bf2c3b8462301bc9ca55ea9600ba2cdc401110007d84603ee945cb6c39a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `84fd1307028822acf3749c582ff1e4c658686749dd85c4298d1cb54ece49eed5`.
 #pragma once
 
 #include <cstddef>
@@ -75,7 +75,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
     }
 
   private:
-    static constexpr FailedAnswer kNetMatchmakerFoundFailure{.holder = nullptr, .state = nullptr, .states = {}, .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kNetMatchmakerFoundFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
 
     static void callNetLobbyEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
@@ -137,6 +137,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         const int table = lua_absindex(L, index);
         haylen::net::MatchmakerClient::Found result;
         haylen::lua::ContractValues::readField(L, table, "lobbies", [&] { result.lobbies = readNetMatchmakerLobbyInfoList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

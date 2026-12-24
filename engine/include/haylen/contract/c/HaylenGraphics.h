@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `ec1e78f374f7245bea3574fa9e22229f2e53c9b4dc1ea10bbbd8f07d18d39be3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `054faf81df04447f9234dda52bf0da609291c01996bb766b648c68e24df5f669`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -427,8 +427,8 @@ static const uint64_t HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE = 0x677D05D647F818D7UL
 typedef struct HaylenGraphicsVideosEvent {
     HaylenStruct header;
     uint32_t kind;
+    HaylenString code;
     HaylenString message;
-    bool unsupported;
 } HaylenGraphicsVideosEvent;
 
 // The id of the type of `HaylenGraphicsVideosEvent`, the hash of `haylen.graphics.Videos.Event`.

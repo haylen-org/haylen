@@ -76,6 +76,7 @@
         "answer": {"$ref": "#/$defs/memberName"},
         "state": {"$ref": "#/$defs/memberName"},
         "states": {"type": "array", "items": {"$ref": "#/$defs/memberName"}},
+        "code": {"$ref": "#/$defs/memberName"},
         "message": {"$ref": "#/$defs/memberName"},
         "data": {"$ref": "#/$defs/memberName"}
       }

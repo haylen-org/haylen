@@ -431,11 +431,17 @@
         {
           "name": "Loaded",
           "documentation": "How a load in the background ended.",
+          "failure": {"code": "code", "message": "message"},
           "fields": [
             {
               "name": "asset",
               "type": "handle<Asset>",
               "documentation": "The handle of the asset, which holds it until `release` or the end of the owner of the load, or 0 when the load failed."
+            },
+            {
+              "name": "code",
+              "type": "string",
+              "documentation": "The code of the failure that apps compare, such as `unknownType`, which is empty when it worked."
             },
             {
               "name": "message",

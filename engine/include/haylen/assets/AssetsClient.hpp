@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `c3799f5e677dea2f82f5c87397866103d32ec00363adde1d0ef0a96f135b4c2a`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `273fb6a47893bf0658dc0eda9f2d417279fdde074bb9860cca65cf063e4d2031`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,7 @@ class AssetsClient final {
     // How a load in the background ended.
     struct Loaded {
         HaylenHandle asset{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -28,12 +29,14 @@ class AssetsClient final {
             result.header.type = HAYLEN_ASSETS_ASSETS_LOADED_TYPE;
             result.header.next = value.next;
             result.asset = value.asset;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Loaded fromC(const HaylenAssetsAssetsLoaded& value) noexcept {
             Loaded result;
             result.asset = value.asset;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

@@ -543,6 +543,43 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// An answer that carries the code of its failure takes the one that the promise of the script rejected with, and `failed` for a failure that has only its sentence.
+TEST_F(ScriptedPluginTest, AnswersAFailedCallOfTheContractWithTheCodeOfItsPromise) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"lobbies": {}}})"},
+        {"plugins/lobbies/plugin.json", R"({"contract": 1, "id": "lobbies", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.net.Matchmakers"]}}})"},
+        {"plugins/lobbies/source/plugin.lua", R"(
+            local async = require('async')
+            local Lobbies = {}
+
+            function Lobbies:findLobbies(filter)
+                return async.promise(function()
+                    async.sleep(1):await()
+                    error(filter.failure)
+                end)
+            end
+
+            return {contributes = {['haylen.net.Matchmakers'] = {{name = 'lobbies.Local', matchmaker = Lobbies}}}}
+        )"},
+        {"source/main.lua", R"(
+            local net = require('haylen.net')
+            local failures = {{code = 'offline', message = 'The lobby server is down.'}, {message = 'Nobody answered.'}}
+            answers = {}
+            require('async').spawn(function()
+                for index, failure in ipairs(failures) do
+                    local _, message, reason = net.findLobbiesAsync('lobbies.Local', {filter = {failure = failure}}):await()
+                    answers[index] = reason.code .. ': ' .. message
+                end
+            end)
+        )"},
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "offline: The lobby server is down. | failed: Nobody answered.");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The motions that a table of a script gives belong to their tweens, so each one leaves with its tween while the one of a tween that plays on stays.
 TEST_F(ScriptedPluginTest, LetsGoOfTheObjectsOfItsTablesAsTheyAreReleased) {
     // clang-format off

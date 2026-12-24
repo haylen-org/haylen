@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ed09ef4e4c5703e5645c5bc3856bdb509a38bdee2445cf37bc354654111b651e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `70b34de329f6615c4e76c0b5dbbc58826352d2145587d606e641119aa2779e5b`.
 #pragma once
 
 #include <array>
@@ -84,6 +84,7 @@ class MatchmakerClient final {
     // The answer of a search for lobbies, which stays valid while the callback runs.
     struct Found {
         std::span<const HaylenNetMatchmakerLobbyInfo> lobbies{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -93,12 +94,14 @@ class MatchmakerClient final {
             result.header.next = value.next;
             result.lobbies = value.lobbies.data();
             result.lobbiesCount = value.lobbies.size();
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Found fromC(const HaylenNetMatchmakerFound& value) noexcept {
             Found result;
             result.lobbies = value.lobbiesCount == 0 ? std::span<const HaylenNetMatchmakerLobbyInfo>() : std::span<const HaylenNetMatchmakerLobbyInfo>(value.lobbies, value.lobbiesCount);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

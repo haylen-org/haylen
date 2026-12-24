@@ -70,7 +70,7 @@ A service whose provider a platform may lack, such as the fonts of the system, s
 }
 ```
 
-A struct that answers a call says in the key `failure` how it answers one that failed, by the names of its fields, so the Lua layer turns a promise that rejects into that answer. The key `message` names the text that takes the sentence of the failure, `state` the enum with the state of the call and `states` its values that mean a failure, where the code of the failure picks the state of the same name and the first one stands for every other code. The key `data` names the field that takes the value of the same name from the data of the failure. A struct that holds such an answer in one of its fields names that field in `answer` alone.
+A struct that answers a call says in the key `failure` how it answers one that failed, by the names of its fields, so the Lua layer turns a promise that rejects into that answer. The key `message` names the text that takes the sentence of the failure, `code` the text that takes its code, `state` the enum with the state of the call and `states` its values that mean a failure, where the code of the failure picks the state of the same name and the first one stands for every other code. The key `data` names the field that takes the value of the same name from the data of the failure. A struct that holds such an answer in one of its fields names that field in `answer` alone.
 
 ```json
 {

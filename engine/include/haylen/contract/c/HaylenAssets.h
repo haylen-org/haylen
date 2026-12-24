@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f99ff3ec8046202c22a0d01de44658414a6191308698bbd14bc36af8f1ef7f5e`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f51f04f96a3869addd80e4220db09c4e579ff360fb8add181bf3537e16715149`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -73,6 +73,7 @@ static const uint64_t HAYLEN_ASSETS_ASSET_REQUEST_TYPE = 0xC3416735968DE3D6ULL;
 typedef struct HaylenAssetsAssetsLoaded {
     HaylenStruct header;
     HaylenHandle asset;
+    HaylenString code;
     HaylenString message;
 } HaylenAssetsAssetsLoaded;
 

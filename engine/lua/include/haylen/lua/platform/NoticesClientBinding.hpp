@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0b7fd8f9a1840c6d1c2284a91174aeb3574819ba70a26c58f3c683d7c2c0b153`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `07040faf3830b302b3ed9777afbb480e35b0b9ca2b1db77e0e3c411e897eb692`.
 #pragma once
 
 #include <array>
@@ -44,9 +44,11 @@ class NoticesClientBinding final {
     }
 
     static void pushPlatformNoticesContents(lua_State* L, const haylen::platform::NoticesClient::Contents& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.text);
         lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

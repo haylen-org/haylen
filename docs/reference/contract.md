@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 425 of the contract.
+The engine follows version 426 of the contract.
 
 ## The context ai
 
@@ -1575,6 +1575,7 @@ How a load in the background ended.
 | Field | Type | Description |
 | --- | --- | --- |
 | `asset` | `handle<Asset>` | The handle of the asset, which holds it until `release` or the end of the owner of the load, or 0 when the load failed. |
+| `code` | `string` | The code of the failure that apps compare, such as `unknownType`, which is empty when it worked. |
 | `message` | `string` | The sentence of the failure, or an empty text. |
 
 ## The context audio
@@ -6369,8 +6370,8 @@ What a video tells, valid while the listener runs.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
+| `code` | `string` | The code of the failure that apps compare, `unsupported` for a file that no decoder of the platform or of a plugin reads and `failed` for every other one, or an empty text. |
 | `message` | `string` | Why the video failed, or an empty text. |
-| `unsupported` | `bool` | Whether it failed since no decoder of the platform or of a plugin reads the file. |
 
 #### The struct `Videos.State` of graphics
 
@@ -11090,6 +11091,7 @@ The answer of a search for lobbies, which stays valid while the callback runs.
 | Field | Type | Description |
 | --- | --- | --- |
 | `lobbies` | `list<struct<LobbyInfo>>` | The lobbies that the search found, with room for one more member. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when it worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | The sentence of a search that failed, or an empty text. |
 
 ### `haylen.net.Authenticator`
@@ -18090,6 +18092,7 @@ What a read of a file of the notices found.
 | Field | Type | Description |
 | --- | --- | --- |
 | `text` | `string` | The text of the file in UTF-8, empty when the read failed. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when it worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | The sentence that says why the read failed, or an empty text. |
 
 ### `haylen.platform.SafeArea`

@@ -51,10 +51,11 @@ class ContractAssetsTest : public ::testing::Test {
     // How a load in the background ended, kept past the callback whose text it copies.
     struct Outcome {
         HaylenHandle asset = 0;
+        std::string code;
         std::string message;
 
         [[nodiscard]] static Outcome from(const AssetsClient::Loaded& loaded) {
-            return {.asset = loaded.asset, .message = std::string(loaded.message)};
+            return {.asset = loaded.asset, .code = std::string(loaded.code), .message = std::string(loaded.message)};
         }
     };
 
@@ -150,9 +151,10 @@ TEST_F(ContractAssetsTest, APreloadCallsBackWithTheAssetOrTheFailure) {
     service.preload("c-notes.note", "notes/missing.note", core::Variant(), 0, core::ContractCallback::make<AssetsClient::Loaded>([&missing](const AssetsClient::Loaded& loaded) { missing = Outcome::from(loaded); }));
 
     ASSERT_TRUE(fixture.frameUntil([&note, &missing] { return note.has_value() && missing.has_value(); }));
-    EXPECT_TRUE(note->message.empty());
+    EXPECT_EQ(note->code + note->message, "");
     EXPECT_EQ(getLines(service.getValue(note->asset)), 2);
     EXPECT_EQ(missing->asset, 0U);
+    EXPECT_EQ(missing->code, "missing");
     EXPECT_NE(missing->message.find("notes/missing.note"), std::string::npos);
 }
 

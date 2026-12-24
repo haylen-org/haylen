@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -159,7 +160,7 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
 void LobbyConnection::answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure) {
     auto search = searches.extract(request);
     if (!search.empty()) {
-        report(search.mapped(), MatchmakerClient::Found::toC({.lobbies = lobbies, .message = failure}).header);
+        report(search.mapped(), MatchmakerClient::Found::toC({.lobbies = lobbies, .code = failure.empty() ? std::string_view() : core::Failure::kFailed, .message = failure}).header);
     }
 }
 

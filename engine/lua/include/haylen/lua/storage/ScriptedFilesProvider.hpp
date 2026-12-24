@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b5592bf4c751e0a44c898233822b92c66cf38bba0d88ac9aa1b8f5513546a784`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd10269c014d0257087637a15866b55bdf0bf3f23075634fd6bd6a4bbea6cbb1`.
 #pragma once
 
 #include <cstddef>
@@ -32,7 +32,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
             haylen::lua::Stack::push(L, path);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageFilesContent);
-            callCompleting(L, "read", 3);
+            callCompleting(L, "read", 3, kStorageFilesContentFailure);
         });
         // clang-format on
     }
@@ -44,7 +44,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
             haylen::lua::ContractValues::pushBytes(L, bytes);
             pushStorageFilesWriteOptions(L, options);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageFilesWritten);
-            callCompleting(L, "write", 4);
+            callCompleting(L, "write", 4, kStorageFilesWrittenFailure);
         });
         // clang-format on
     }
@@ -55,7 +55,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
             haylen::lua::Stack::push(L, path);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageFilesRemoved);
-            callCompleting(L, "remove", 3);
+            callCompleting(L, "remove", 3, kStorageFilesRemovedFailure);
         });
         // clang-format on
     }
@@ -66,12 +66,20 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
             haylen::lua::Stack::push(L, folder);
             haylen::lua::ContractValues::pushOwner(L, owner);
             haylen::lua::ContractValues::pushCallback(L, answer, &callStorageFilesListing);
-            callCompleting(L, "list", 3);
+            callCompleting(L, "list", 3, kStorageFilesListingFailure);
         });
         // clang-format on
     }
 
   private:
+    static constexpr FailedAnswer kStorageFilesContentFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageFilesListingFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageFilesRemovedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
+    static constexpr FailedAnswer kStorageFilesWrittenFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
     static void callStorageFilesContent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::storage::FilesClient::Content value = readStorageFilesContent(L, index, storage);

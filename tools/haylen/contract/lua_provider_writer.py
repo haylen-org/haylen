@@ -160,10 +160,10 @@ class LuaProviderWriter:
         lines = []
         if states:
             lines.append(f"    static constexpr std::array<std::string_view, {len(states)}> {name}States{{{', '.join(LuaValues.literal(state) for state in states)}}};")
-        texts = {"holder": holder, "state": failure.get("state"), "message": failure["message"], "data": failure.get("data")}
+        texts = {"holder": holder, "state": failure.get("state"), "code": failure.get("code"), "message": failure["message"], "data": failure.get("data")}
         shown = {key: "nullptr" if text is None else LuaValues.literal(text) for key, text in texts.items()}
         lines.append(
-            f"    static constexpr FailedAnswer {name}{{.holder = {shown['holder']}, .state = {shown['state']}, .states = {name + 'States' if states else '{}'}, .message = {shown['message']}, .data = {shown['data']}}};"
+            f"    static constexpr FailedAnswer {name}{{.holder = {shown['holder']}, .state = {shown['state']}, .states = {name + 'States' if states else '{}'}, .code = {shown['code']}, .message = {shown['message']}, .data = {shown['data']}}};"
         )
         return name, lines
 

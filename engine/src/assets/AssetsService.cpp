@@ -9,6 +9,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Failure.hpp"
 
 namespace haylen::assets {
 
@@ -137,8 +138,11 @@ void AssetsService::deliver(std::uint64_t id, const Load& done, const std::share
     }
 
     AssetsClient::Loaded result;
+    core::Failure failure;
     if (const LoadError* error = done.getError()) {
-        result.message = error->what();
+        failure = error->getFailure();
+        result.code = failure.code;
+        result.message = failure.message;
     } else {
         result.asset = entries.add(makeHeld(asked, done.get()), owner);
     }

@@ -1,11 +1,11 @@
 #include "runtime/NoticesService.hpp"
 
-#include <exception>
 #include <string>
 #include <utility>
 
+#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractCallback.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::platform {
 
@@ -19,15 +19,9 @@ void NoticesService::setFolder(const std::filesystem::path& folder) {
 
 void NoticesService::read(std::string_view file, HaylenCallback contents) {
     const core::ContractCallback held(contents);
-    std::string text;
-    std::string message;
-    try {
-        text = getFiles()->readText(file);
-    } catch (const std::exception& error) {
-        message = core::ExceptionText::describe(error);
-    }
-
-    held.invoke(NoticesClient::Contents::toC({.text = text, .message = message}).header);
+    const auto text = core::Result<std::string>::attempt([&] { return getFiles()->readText(file); });
+    const core::ContractFailure failure = core::ContractFailure::of(text);
+    held.invoke(NoticesClient::Contents::toC({.text = text.isOk() ? std::string_view(text.getValue()) : std::string_view(), .code = failure.code, .message = failure.message}).header);
 }
 
 std::shared_ptr<io::Package> NoticesService::getFiles() {

@@ -28,6 +28,7 @@ class ScriptedProvider {
         // The field with the state of the call and the states of a failure, the first one for every code that names none of them.
         const char* state;
         std::span<const std::string_view> states;
+        const char* code;
         const char* message;
         // The field that takes the value of the same name from the data of the failure.
         const char* data;

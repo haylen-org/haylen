@@ -1234,8 +1234,8 @@
           "documentation": "What a video tells, valid while the listener runs.",
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
-            {"name": "message", "type": "string", "documentation": "Why the video failed, or an empty text."},
-            {"name": "unsupported", "type": "bool", "documentation": "Whether it failed since no decoder of the platform or of a plugin reads the file."}
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, `unsupported` for a file that no decoder of the platform or of a plugin reads and `failed` for every other one, or an empty text."},
+            {"name": "message", "type": "string", "documentation": "Why the video failed, or an empty text."}
           ]
         },
         {

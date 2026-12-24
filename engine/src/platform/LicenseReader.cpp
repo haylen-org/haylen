@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "core/ContractFailure.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -45,13 +46,12 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
         // clang-format off
         run([&] {
             files.read(file, core::ContractCallback::make<NoticesClient::Contents>([self = shared_from_this(), take = std::move(take)](const NoticesClient::Contents& contents) {
-                self->run([&] {
-                    if (!contents.message.empty()) {
-                        throw std::runtime_error(std::string(contents.message));
-                    }
+                if (core::ContractFailure::isGiven(contents.code, contents.message)) {
+                    self->fail(core::ContractFailure::read(contents.code, std::string(contents.message)));
+                    return;
+                }
 
-                    take(contents.text);
-                });
+                self->run([&] { take(contents.text); });
             }));
         });
         // clang-format on

@@ -4122,9 +4122,10 @@
         {
           "name": "Contents",
           "documentation": "What a read of a file of the notices found.",
-          "failure": {"message": "message"},
+          "failure": {"code": "code", "message": "message"},
           "fields": [
             {"name": "text", "type": "string", "documentation": "The text of the file in UTF-8, empty when the read failed."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when it worked and stands for `failed` when only the message tells the failure."},
             {"name": "message", "type": "string", "documentation": "The sentence that says why the read failed, or an empty text."}
           ]
         }
