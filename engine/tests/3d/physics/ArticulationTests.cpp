@@ -431,6 +431,23 @@ TEST_F(Articulation3DTest, FallsOnceTheGroundItSleepsOnLeaves) {
     EXPECT_LT(articulation.getRootTransform().position.y, -2.0F);
 }
 
+// A rollback goes back to a step before the target moved, so the arm drives to the target that it had then.
+TEST_F(Articulation3DTest, RestoresTheTargetsOfItsJoints) {
+    World world({.gravity = {}}, backend);
+    Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {0.5F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.0F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 10.0F, .stiffness = 400.0F}}});
+    arm.setJointTarget(0, 0.5F);
+    World::State state;
+    world.save(state);
+    arm.setJointTarget(0, -0.5F);
+    world.step(kStep);
+    world.restore(state);
+    for (int step = 0; step < 120; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_NEAR(arm.getJointPosition(0), 0.5F, 0.02F);
+}
+
 TEST_F(Articulation3DTest, WakesWhenTheTargetOfAJointMoves) {
     World world({}, backend);
     Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {0.5F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.0F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 10.0F, .stiffness = 400.0F}}});

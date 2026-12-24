@@ -750,14 +750,16 @@ void Articulation3D::placeLinks() {
 }
 
 std::size_t Articulation3D::getStateSize() const noexcept {
-    return dynamics->getPositions().size() + dynamics->getVelocities().size() + kParentStateSize + kSleepStateSize;
+    return dynamics->getPositions().size() + dynamics->getVelocities().size() + dynamics->getTargets().size() + kParentStateSize + kSleepStateSize;
 }
 
 void Articulation3D::writeState(std::vector<float>& values) const {
     const std::span<const float> positions = dynamics->getPositions();
     const std::span<const float> speeds = dynamics->getVelocities();
+    const std::span<const float> targets = std::as_const(*dynamics).getTargets();
     values.insert(values.end(), positions.begin(), positions.end());
     values.insert(values.end(), speeds.begin(), speeds.end());
+    values.insert(values.end(), targets.begin(), targets.end());
     for (const math::Vec3 given : {givenLinear, givenAngular}) {
         values.push_back(given.x);
         values.push_back(given.y);
@@ -773,9 +775,11 @@ void Articulation3D::writeState(std::vector<float>& values) const {
 void Articulation3D::readState(std::span<const float> values) {
     const std::span<float> positions = dynamics->getPositions();
     const std::span<float> speeds = dynamics->getVelocities();
+    const std::span<float> targets = dynamics->getTargets();
     std::ranges::copy(values.first(positions.size()), positions.begin());
     std::ranges::copy(values.subspan(positions.size(), speeds.size()), speeds.begin());
-    const std::span<const float> given = values.subspan(positions.size() + speeds.size(), kParentStateSize);
+    std::ranges::copy(values.subspan(positions.size() + speeds.size(), targets.size()), targets.begin());
+    const std::span<const float> given = values.subspan(positions.size() + speeds.size() + targets.size(), kParentStateSize);
     givenLinear = {given[0], given[1], given[2]};
     givenAngular = {given[3], given[4], given[5]};
     const std::span<const float> sleep = values.last(kSleepStateSize);

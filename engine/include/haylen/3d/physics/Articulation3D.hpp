@@ -204,7 +204,7 @@ class Articulation3D final {
     // Places the links at once where the state puts them, after the app changed it.
     void placeLinks();
 
-    // The state of the tree, its coordinates, its velocities, the velocities that it gave a dynamic parent and then its sleep, which `World::save` keeps and the hash of the world mixes.
+    // The state of the tree, its coordinates, its velocities, the targets of its joints, the velocities that it gave a dynamic parent and then its sleep, which `World::save` keeps. The hash of the world mixes all of it but the targets, which the app sets.
     [[nodiscard]] std::size_t getStateSize() const noexcept;
     void writeState(std::vector<float>& values) const;
     void readState(std::span<const float> values);

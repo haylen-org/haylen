@@ -99,6 +99,9 @@ class ArticulationDynamics3D final {
     [[nodiscard]] std::span<float> getTargets() noexcept {
         return targets;
     }
+    [[nodiscard]] std::span<const float> getTargets() const noexcept {
+        return targets;
+    }
 
     // Places every link and finds the motion of every degree of freedom for the state as it is now. Every call below reads what the last update found.
     void update();
