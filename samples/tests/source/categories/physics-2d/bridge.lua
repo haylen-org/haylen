@@ -86,15 +86,16 @@ end
 
 function Bridge:drop(kind, x, y)
     local options = {shape = Bridge.shapes[kind], position = {x or self.random:range(-400, 400), y or -340}, rotation = self.random:range(-0.3, 0.3)}
+    local load
     if kind == 'crate' then
-        Look.dress(self.world:addBody(options), 'woodCrate')
+        load = Look.dress(self.world:addBody(options), 'woodCrate')
     elseif kind == 'barrel' then
-        Look.dress(self.world:addBody(options), 'darkWood', {spin = true})
+        load = Look.dress(self.world:addBody(options), 'darkWood', {spin = true})
     else
         options.density = 6
-        Look.dress(self.world:addBody(options), 'iron')
+        load = Look.dress(self.world:addBody(options), 'iron')
     end
-    self.loads[#self.loads + 1] = body
+    self.loads[#self.loads + 1] = load
 end
 
 function Bridge:update(dt)

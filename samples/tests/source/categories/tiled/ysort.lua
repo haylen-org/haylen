@@ -96,7 +96,7 @@ function YSort:draw(area)
     renderer:drawLayer('props', camera, {layer = 1, ysort = self.sorting})
     self.hero:draw()
     if self.showFeet then
-        for _, object in ipairs(map:objects('props')) do
+        for _, object in ipairs(self.map:objects('props')) do
             graphics2d.drawShape({object.x - 18, object.y - 2, 36, 4}, {radius = 2, color = '#E6FFC93C', layer = 2})
         end
         graphics2d.drawShape({self.position[1] - 20, self.position[2] - 2.5, 40, 5}, {radius = 2.5, color = '#FF8FE3FF', layer = 2})

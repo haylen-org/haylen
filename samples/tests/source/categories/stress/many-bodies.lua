@@ -251,7 +251,7 @@ function ManyBodies:draw(area)
 
     local chuteWidth, chuteHeight = ManyBodies.chuteSize[1], ManyBodies.chuteSize[2]
     for _, chute in ipairs(ToyBin.chutes) do
-        graphics2d.draw(self.atlas, chute + x, y - ToyBin.height - ToyBin.plank + 12, {source = ManyBodies.chuteSource, width = chuteWidth, height = chuteHeight, pivotX = 0.5, pivotY = 1, layer = 4})
+        graphics2d.draw(self.atlas, place.x + chute, place.y - ToyBin.height - ToyBin.plank + 12, {source = ManyBodies.chuteSource, width = chuteWidth, height = chuteHeight, pivotX = 0.5, pivotY = 1, layer = 4})
     end
     for _, blast in ipairs(self.blasts) do
         local progress = blast.age / ManyBodies.blastTime

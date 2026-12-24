@@ -167,7 +167,7 @@ function Lifecycle:enter()
             if name:match('^object') and value.type ~= 'haylen.Sprite' then
                 return
             end
-            journal:add('Event "' .. name .. '": ' .. describe(meaning, value) .. '.', color)
+            journal:add('Event "' .. name .. '": ' .. Lifecycle.describe(meaning, value) .. '.', color)
         end, {owner = self})
     end
 
