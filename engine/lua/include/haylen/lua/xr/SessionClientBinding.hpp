@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4467e4037e17b138c6521c74d5b44b6e3bd34b874105978663f504f76689a451`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e4b0d9748a3a2dbb7bac6f6d6a5ffd8d18fa67a106a630a1a888289e37ca546a`.
 #pragma once
 
 #include <array>
@@ -557,6 +557,7 @@ class SessionClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.release();
+            haylen::lua::ContractValues::endObject(L, 1);
             return 0;
         });
         // clang-format on

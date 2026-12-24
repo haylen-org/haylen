@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c86be744bd2c84e04c7f4c26cd531a108df3b4ff2b903e1c52cd504dee31a4fe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77acc9e5551dab9379bc8aeaaf97f848834c12600207241712560ba56f84f3a0`.
 #pragma once
 
 #include <array>
@@ -64,7 +64,7 @@ class ComponentTypesClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.nodes.ComponentType", object)) {
             return haylen::nodes::ComponentTypeClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.nodes.ComponentType", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.nodes.ComponentType", "The interface \"haylen.nodes.ComponentType\" stays out of Lua. The values of a component of this interface are objects of a type that a plugin of C or C++ registers with its accessors, while a script adds its own component types with `nodes.addComponentType` of `haylen.nodes`, whose values the engine keeps and whose script runs once for each phase with every node that it ran. Implement it in the engine part of the plugin.");
         return haylen::nodes::ComponentTypeClient();
     }
 

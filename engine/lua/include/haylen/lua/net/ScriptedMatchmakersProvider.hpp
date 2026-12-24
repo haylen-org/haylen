@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac99b9cba3410bf611531938df61c032576c30386a4f57e321bc94d78234dbfe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c2d9b192bef7184b3f4b963b2f922602f27f0c67c3da70a649162e93f763bb8f`.
 #pragma once
 
 #include <lua.hpp>
@@ -83,7 +83,7 @@ class ScriptedMatchmakersProvider final : public haylen::net::MatchmakersProvide
             storage.keepProvider(std::move(provider));
             return haylen::net::MatchmakerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Matchmaker", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Matchmaker");
         return haylen::net::MatchmakerClient();
     }
 

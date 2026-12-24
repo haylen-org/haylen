@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `82e9233d1e6ed049309855fce48c4b1d737e73b4ae9f3f208c8173a5c68c220a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fdba0608e6aaa5e09cd3e6b0bb0698b145a840d012c5e3baa72582992627c6b0`.
 #pragma once
 
 #include <array>
@@ -132,6 +132,7 @@ class NativeViewContentClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::NativeViewContentClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.release();
+            haylen::lua::ContractValues::endObject(L, 1);
             return 0;
         });
         // clang-format on

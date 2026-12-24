@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d392ba6c96fe85dea0393a3fbb270af5e4ba9fc9812d61be62dc7281878f9410`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `139b140e68424af2a76a681c5430622f28d28dc58655259b1e8b932039490dba`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class TracksClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.animation.Track", object)) {
             return haylen::animation::TrackClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.animation.Track", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.animation.Track", "The interface \"haylen.animation.Track\" stays out of Lua. Every animator hands its tracks their values in every update, which a call across the Lua boundary would make a call for each animator and each target of every frame, so scripts name the tracks of plugins in the clips of their characters. Implement it in the engine part of the plugin.");
         return haylen::animation::TrackClient();
     }
 };

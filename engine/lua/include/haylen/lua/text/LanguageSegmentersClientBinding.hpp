@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `635cae8673baa0a63ed295b1879c7f587f2df9c29dd8f96c6ba8cb4a65ab08d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba4fee9267caf1595f1672507c9f9ade44f393db25be76c237f947895fb622e0`.
 #pragma once
 
 #include <array>
@@ -69,7 +69,7 @@ class LanguageSegmentersClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::text::LanguageSegmenterClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.text.LanguageSegmenter", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.text.LanguageSegmenter");
         return haylen::text::LanguageSegmenterClient();
     }
 };

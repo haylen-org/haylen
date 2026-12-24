@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e98a70bbbc1bb35871c33593cbd62913fefa3ab5f36c6574846bf93c702da419`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `293cdbcca85fd7eccba7f4cba24be4d8027e58409963370b3cea708865a9a781`.
 #pragma once
 
 #include <array>
@@ -55,7 +55,7 @@ class InputClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.Sink", object)) {
             return haylen::audio::SinkClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Sink", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Sink", "The interface \"haylen.audio.Sink\" has the function \"write\", which runs on the realtime thread of the audio, while Lua runs only on the frame thread, so scripts cannot implement it. Implement it in the engine part of the plugin.");
         return haylen::audio::SinkClient();
     }
 };

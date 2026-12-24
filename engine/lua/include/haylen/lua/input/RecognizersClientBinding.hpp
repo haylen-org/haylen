@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0ee252bf9e7643be0dc913d78e57a6a3bdc57ca6c54089f4b277c1224f459ea`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee17413e2184b32a9ecc1f9080632e7688f7fcc70036c27f8077e06daacdc78b`.
 #pragma once
 
 #include <array>
@@ -88,7 +88,7 @@ class RecognizersClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::input::RecognizerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.Recognizer", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.Recognizer");
         return haylen::input::RecognizerClient();
     }
 

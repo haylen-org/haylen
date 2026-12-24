@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54eb9a6e69da195ac8c5a3c525c562254c350f62f1d47b61baf9e68d9e9d984f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee56b3a71dcd91320deb475ee9607fbba2f330b737b1678e46208ff6bd5a1978`.
 #pragma once
 
 #include <array>
@@ -70,7 +70,7 @@ class InterpolatorsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::tweens::InterpolatorClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.Interpolator", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.Interpolator");
         return haylen::tweens::InterpolatorClient();
     }
 };

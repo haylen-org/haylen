@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `79a11059f38f12ed8da1d558021e9a0def3deb913c5336078cd6a736e305e552`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `221b349fee3507d4197072f9a842ff989e2b84a64317ce7fb747279afdc9d1f0`.
 #pragma once
 
 #include <array>
@@ -92,7 +92,7 @@ class SettingsSectionsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::storage::SettingsSectionClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.storage.SettingsSection", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.storage.SettingsSection");
         return haylen::storage::SettingsSectionClient();
     }
 };

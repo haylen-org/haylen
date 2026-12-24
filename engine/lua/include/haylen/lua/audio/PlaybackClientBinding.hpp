@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29be4911fa3c9d363191f1836ec6ecbc5cd0ab36382f4ddf93796d16f8048763`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78a2cdde3f4c5a6ee8db844e15faea759f43cca0165e6605ddae2075c2a7d5cf`.
 #pragma once
 
 #include <array>
@@ -89,6 +89,7 @@ class PlaybackClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::audio::PlaybackClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.release();
+            haylen::lua::ContractValues::endObject(L, 1);
             return 0;
         });
         // clang-format on

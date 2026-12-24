@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fbba6d678a4c854ed974def28d9214476dcc54ca61cb9f7dfe70851fa4175004`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e4fa6138f8dc7cd92137339faeea18ff5026b29c30a7cedb5ffdf175a9ecd88`.
 #pragma once
 
 #include <array>
@@ -69,7 +69,7 @@ class WindowsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::debug::WindowClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.Window", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.Window");
         return haylen::debug::WindowClient();
     }
 };

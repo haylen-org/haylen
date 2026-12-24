@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6779473d2d63e299a681d62dd207d53f879980eb8d530cacdf868e5e29095930`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f5fb5a35c14bea174da66896c06ad10883b8f9e325d5cee390012871b1c12266`.
 #pragma once
 
 #include <exception>
@@ -277,7 +277,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.scenes.Scene", object)) {
             return haylen::scenes::SceneClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Scene", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Scene", "Scripts call the objects of the interface \"haylen.scenes.Scene\" and implement none. Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one. Implement it in the engine part of the plugin.");
         return haylen::scenes::SceneClient();
     }
 
@@ -295,7 +295,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.scenes.Transition", object)) {
             return haylen::scenes::TransitionClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Transition", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Transition", "Scripts call the objects of the interface \"haylen.scenes.Transition\" and implement none. Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one. Implement it in the engine part of the plugin.");
         return haylen::scenes::TransitionClient();
     }
 };

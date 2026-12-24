@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `af86ac4ce1a60149f699246b43830ef507720416d75b7d83f95c81af624518e3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7c4c460ca03abf7e5f622b3abc414972c9eb12d8f2f800d7f7740641e221c998`.
 #pragma once
 
 #include <array>
@@ -70,7 +70,7 @@ class NavigationEffectsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::ui::NavigationEffectClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.NavigationEffect", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.NavigationEffect");
         return haylen::ui::NavigationEffectClient();
     }
 };

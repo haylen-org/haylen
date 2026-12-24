@@ -33,10 +33,10 @@ class LuaValues:
         """The folder of the generated classes of a context, relative to the public headers of the Lua layer."""
         return LuaValues.FOLDER if context == "lua" else f"{LuaValues.FOLDER}/{ContractNames.folder(context)}"
 
-    def __init__(self, description: ContractDescription, implementable: set[str], *, lasting: bool = False) -> None:
-        """The storage of a class whose values are `lasting` outlives its calls, so a table that it reads again keeps the provider that it became."""
+    def __init__(self, description: ContractDescription, refusals: dict[str, str], *, lasting: bool = False) -> None:
+        """The `refusals` say why Lua cannot implement each service and interface that they name, and every other one a table of a script implements. The storage of a class whose values are `lasting` outlives its calls, so a table that it reads again keeps the provider that it became."""
         self.description = description
-        self.implementable = implementable
+        self.refusals = refusals
         self.lasting = lasting
         self.helpers: dict[str, list[str]] = {}
         self.uses: set[str] = {"<lua.hpp>", '"haylen/lua/ContractValues.hpp"', '"haylen/lua/Stack.hpp"'}
@@ -69,11 +69,16 @@ class LuaValues:
         if parsed.kind in LuaValues.KEPT:
             return True
         if parsed.kind == "object":
-            return self.entry(context, owner, parsed).qualified() in self.implementable
+            return self.entry(context, owner, parsed).qualified() not in self.refusals
         if parsed.kind == "struct":
             entry = self.entry(context, owner, parsed)
             return any(self.kept(entry.context, entry.owner, LuaValues.parse(field["type"])) for field in entry.data["fields"])
         return False
+
+    @staticmethod
+    def literal(text: str) -> str:
+        escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{escaped}"'
 
     @staticmethod
     def parse(text: str) -> ContractType:
@@ -141,7 +146,7 @@ class LuaValues:
             return f"haylen::lua::ContractValues::read{LuaValues.OWN[parsed.kind]}(L, {index})"
         if parsed.kind == "object":
             name = self.object_helper(context, owner, parsed)
-            kept = f", {storage}" if self.entry(context, owner, parsed).qualified() in self.implementable else ""
+            kept = f", {storage}" if self.kept(context, owner, parsed) else ""
             read = f"read{name}(L, {index}{kept})"
             return f"lua_isnoneornil(L, {index}) ? {self.cpp_type(context, owner, parsed)}() : {read}" if optional else read
         if parsed.kind == "callback":
@@ -296,7 +301,8 @@ class LuaValues:
             return name
         cpp = self.cpp_type(context, owner, parsed)
         qualified = entry.qualified()
-        storage = ", haylen::lua::ContractValues::Storage& storage" if qualified in self.implementable else ""
+        refusal = self.refusals.get(qualified)
+        storage = ", haylen::lua::ContractValues::Storage& storage" if refusal is None else ""
         lines = [
             f"[[nodiscard]] static {cpp} read{name}(lua_State* L, int index{storage}) {{",
             "    HaylenObject object{};",
@@ -304,7 +310,7 @@ class LuaValues:
             f"        return {cpp}(object);",
             "    }",
         ]
-        if qualified in self.implementable:
+        if refusal is None:
             self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
             lines.append("    if (lua_istable(L, index)) {")
             if self.lasting and not self.releases(entry.data):
@@ -320,10 +326,10 @@ class LuaValues:
                 f"        storage.{'keepUntilRelease' if self.lasting and self.releases(entry.data) else 'keepProvider'}(std::move(provider));",
                 f"        return {cpp}(made);",
                 "    }",
-                f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", true);',
+                f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}");',
             ]
         else:
-            lines.append(f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", false);')
+            lines.append(f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}", {LuaValues.literal(refusal)});')
         self.helpers[f"read{name}"] = [*lines, f"    return {cpp}();", "}"]
         return name
 

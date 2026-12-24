@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01c06280b5eaf530434eb463333c0574d9643a410cd4e357b1ce5e4eb47011d8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc01041d1985ae563a7f1c96fcf7c99d0ffae87f18e206825e476096c3873471`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class StageHooksClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::core::StageHookClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.StageHook", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.StageHook");
         return haylen::core::StageHookClient();
     }
 

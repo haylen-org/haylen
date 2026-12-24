@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 318 of the contract.
+The engine follows version 319 of the contract.
 
 ## The context ai
 
@@ -77,7 +77,7 @@ One tick of one node of the kind, which stays valid for the call alone.
 
 An interface. A shape of response curves that a plugin adds by name, such as a curve of steps or of a table of points, which the considerations of utility selectors name next to the shapes of the engine. The selector clamps the input and the result to the range from 0 to 1. The C++ layer calls it through `ai::CurveShapeClient` and implements it through `ai::CurveShapeProvider`.
 
-In Lua: A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations.
+In Lua: scripts call its objects and implement none. A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -548,7 +548,7 @@ What a sound holds.
 
 An interface. Frames of a sound or a file that decode one block after another into 32-bit floats interleaved by channel, in the channels and the sample rate of the sound, which one thread at a time reads. The C++ layer calls it through `audio::SoundStreamClient` and implements it through `audio::SoundStreamProvider`.
 
-In Lua: Streams decode on the threads of the workers, where Lua never runs, and scripts play sounds through `haylen.audio`.
+In Lua: scripts call its objects and implement none. Streams decode on the threads of the workers, where Lua never runs, and scripts play sounds through `haylen.audio`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -1718,7 +1718,7 @@ What a run of a hook receives.
 
 An interface. The process mode that a timer or a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which can change while the timer or the tween lives. The C++ layer calls it through `core::ProcessModeSourceClient` and implements it through `core::ProcessModeSourceProvider`.
 
-In Lua: Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source.
+In Lua: scripts call its objects and implement none. Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -12031,7 +12031,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 An interface. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are. The C++ layer calls it through `scenes::SceneClient` and implements it through `scenes::SceneProvider`.
 
-In Lua: Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one.
+In Lua: scripts call its objects and implement none. Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -12041,7 +12041,7 @@ In Lua: Scripts hand the tables of their scenes to `haylen.scene`, which lends t
 
 An interface. A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are. The C++ layer calls it through `scenes::TransitionClient` and implements it through `scenes::TransitionProvider`.
 
-In Lua: Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one.
+In Lua: scripts call its objects and implement none. Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -12377,7 +12377,7 @@ In Lua: the module `haylen.preferences` reaches it.
 
 An interface. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it. The C++ layer calls it through `storage::SaveBackendClient` and implements it through `storage::SaveBackendProvider`.
 
-In Lua: Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`.
+In Lua: scripts call its objects and implement none. Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -12889,7 +12889,7 @@ How a tween plays its repeats.
 
 An interface. A tween that its maker built whole and that a service of tweens plays, such as a tween of scripts with its tracks, its timeline and its callbacks. The service decides when it advances by its time source, its process mode, the time scale of its tag and the reduced motion of the system. The C++ layer calls it through `tweens::TweenClient` and implements it through `tweens::TweenProvider`.
 
-In Lua: Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one.
+In Lua: scripts call its objects and implement none. Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -12963,7 +12963,7 @@ In Lua: the module `haylen.tween` reaches it.
 
 An interface. The values that a tween writes on one target of a plugin, such as the fields of an object of its own, which `animateTrack` of `haylen.tweens.Tweens` plays with the timing, the easing and the callbacks of a tween. The service releases it once the tween ended. The C++ layer calls it through `tweens::TweenTrackClient` and implements it through `tweens::TweenTrackProvider`.
 
-In Lua: Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track.
+In Lua: scripts call its objects and implement none. Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

@@ -6,7 +6,7 @@
       "name": "Tween",
       "documentation": "A tween that its maker built whole and that a service of tweens plays, such as a tween of scripts with its tracks, its timeline and its callbacks. The service decides when it advances by its time source, its process mode, the time scale of its tag and the reduced motion of the system.",
       "lua": {
-        "reason": "Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one."
+        "called": "Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one."
       },
       "enums": [
         {
@@ -325,7 +325,7 @@
       "name": "TweenTrack",
       "documentation": "The values that a tween writes on one target of a plugin, such as the fields of an object of its own, which `animateTrack` of `haylen.tweens.Tweens` plays with the timing, the easing and the callbacks of a tween. The service releases it once the tween ended.",
       "lua": {
-        "reason": "Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track."
+        "called": "Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track."
       },
       "functions": [
         {

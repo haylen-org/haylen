@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f101f209b6a803cb9a27e4f1673d49f71ab21f04717ab08bfaa796e227dc8a96`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `abed289561ceeeeebfc3f93357823c94402bd857f8189b6d3d5c0de5b118121e`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class BlendNodesClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.animation.BlendNode", object)) {
             return haylen::animation::BlendNodeClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.animation.BlendNode", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.animation.BlendNode", "The interface \"haylen.animation.BlendNode\" stays out of Lua. Every animator that blends asks its blend node in every update, which a call across the Lua boundary would make a call for each animator of every frame, so scripts name the blend nodes of plugins on their animators. Implement it in the engine part of the plugin.");
         return haylen::animation::BlendNodeClient();
     }
 };

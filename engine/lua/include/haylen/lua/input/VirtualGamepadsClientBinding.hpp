@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6fbd728a98a9e86bf8f3d56a0bfa43ba59872d6e1aee6c3dc525c41d9565115`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7586cd0831b206aebf80547b87404936bc6766bf4f839aa911f1287ea903c7b`.
 #pragma once
 
 #include <array>
@@ -122,7 +122,7 @@ class VirtualGamepadsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::input::VirtualGamepadClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.VirtualGamepad", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.VirtualGamepad");
         return haylen::input::VirtualGamepadClient();
     }
 

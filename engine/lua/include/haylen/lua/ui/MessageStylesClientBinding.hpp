@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0075f47cec074a2199d47ffcb72184c0c999078af97b84980b2f4417885f9985`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f98148d04dcfa6aedaf06bd24fc79bd186d56c67d23c107cb4e6e405b97974e`.
 #pragma once
 
 #include <array>
@@ -70,7 +70,7 @@ class MessageStylesClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::ui::MessageStyleClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.MessageStyle", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.MessageStyle");
         return haylen::ui::MessageStyleClient();
     }
 };

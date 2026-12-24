@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c98442c75f39d673abae1808a22392f8f5458e0795148e033f477342055bde04`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e7887f704ebf6c3828325b1715f251db31828b5152330967b7c5a05559322f9`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class ModulesClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.particles3d.Module", object)) {
             return haylen::particles3d::ModuleClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.particles3d.Module", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.particles3d.Module", "The interface \"haylen.particles3d.Module\" stays out of Lua. An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`. Implement it in the engine part of the plugin.");
         return haylen::particles3d::ModuleClient();
     }
 };

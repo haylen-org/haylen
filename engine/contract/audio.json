@@ -29,7 +29,7 @@
     {
       "name": "SoundStream",
       "documentation": "Frames of a sound or a file that decode one block after another into 32-bit floats interleaved by channel, in the channels and the sample rate of the sound, which one thread at a time reads.",
-      "lua": {"reason": "Streams decode on the threads of the workers, where Lua never runs, and scripts play sounds through `haylen.audio`."},
+      "lua": {"called": "Streams decode on the threads of the workers, where Lua never runs, and scripts play sounds through `haylen.audio`."},
       "structs": [
         {
           "name": "Format",

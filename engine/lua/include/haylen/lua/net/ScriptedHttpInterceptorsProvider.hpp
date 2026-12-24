@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0f5c4271db67e72e8f53ea6d0c27492f51483d65e34ff5553b6a2d3ef2e15ec`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0899dd2e9412b52e0e73625c402bee460622328d63ed87313d5ad98bb878b354`.
 #pragma once
 
 #include <lua.hpp>
@@ -83,7 +83,7 @@ class ScriptedHttpInterceptorsProvider final : public haylen::net::HttpIntercept
             storage.keepProvider(std::move(provider));
             return haylen::net::HttpInterceptorClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.HttpInterceptor", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.HttpInterceptor");
         return haylen::net::HttpInterceptorClient();
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67b1334b6e5c063cae4a6217969d57fb927f9b7c124f632be21f0327a1972d9f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `346947e6e48fa500c81fd22d665075f9540f2a23c061db7c0c2bcc5bc4a73f3a`.
 #pragma once
 
 #include <lua.hpp>
@@ -59,7 +59,7 @@ class ScriptedTransportProvider final : public haylen::net::TransportProvider, p
             storage.keepUntilRelease(std::move(provider));
             return haylen::net::PeerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Peer", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Peer");
         return haylen::net::PeerClient();
     }
 

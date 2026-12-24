@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eb632e17178e9d5d38d1efaa4594e1d497f053bc56076afdd74140689b5cd405`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `46fafd4005a83b53d8ada49a0cfa67987aad5f6b0d4098ea714bd6ff610c77d0`.
 #pragma once
 
 #include <array>
@@ -71,7 +71,7 @@ class NativeViewMakersClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::platform::NativeViewMakerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.NativeViewMaker", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.NativeViewMaker");
         return haylen::platform::NativeViewMakerClient();
     }
 };

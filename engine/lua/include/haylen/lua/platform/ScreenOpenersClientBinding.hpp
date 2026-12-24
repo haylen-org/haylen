@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9c61b6a4a028e0d6a5a5e7ad4b67d95e61e09c33f5df123a258fcbd781509be8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c2f28abba8418368821cf5cf1ac36b9ee7f13eedc9d90c9caf137679c65037c1`.
 #pragma once
 
 #include <array>
@@ -86,7 +86,7 @@ class ScreenOpenersClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::platform::ScreenOpenerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.ScreenOpener", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.ScreenOpener");
         return haylen::platform::ScreenOpenerClient();
     }
 };

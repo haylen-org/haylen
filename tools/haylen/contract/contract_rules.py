@@ -1,11 +1,12 @@
 from typing import Any, ClassVar
 
 from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_entry import ContractEntry
 from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -36,6 +37,7 @@ class ContractRules:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
             found += ContractRules.optional_problems(file, document, document["context"])
+            found += self.received_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
             found += self.failure_problems(file, document)
@@ -101,6 +103,35 @@ class ContractRules:
         for value in node.values():
             found += ContractRules.optional_problems(file, value, named)
         return found
+
+    def received_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """A script releases an object that a function answers it, or that a table of the script receives in a call, through the client of its interface, which an interface that stays out of Lua lacks."""
+        found = []
+        for _, holder in self.description.holders(document):
+            reach = holder.get("lua", {})
+            if "reason" in reach:
+                continue
+            functions = holder.get("functions", [])
+            implemented = "called" not in reach and all(function.get("thread") == "frame" for function in functions)
+            for function in functions:
+                received = [function["returns"]] if "returns" in function and function.get("thread") in ("frame", "any") else []
+                received += function["parameters"] if implemented else []
+                for value in received:
+                    for entry in self.objects_of(document["context"], holder["name"], ContractType.parse(value["type"])):
+                        if "reason" in entry.data.get("lua", {}) and any(function["name"] == "release" for function in entry.data["functions"]):
+                            found.append(
+                                f'The file `{file}` hands scripts an object of "{entry.qualified()}" in the function "{holder["name"]}.{function["name"]}", which they have to release, while the interface stays out of Lua. Give the interface the key "called" with the sentence that says why scripts implement none.'
+                            )
+        return found
+
+    def objects_of(self, context: str, owner: str | None, parsed: ContractType | None) -> list[ContractEntry]:
+        """The interfaces whose objects a value holds, itself or in the fields of its struct."""
+        entry = self.description.resolve(context, owner, parsed.argument or "") if parsed is not None and parsed.kind in ("object", "struct") else None
+        if entry is None:
+            return []
+        if entry.category == "interface":
+            return [entry]
+        return [found for field in entry.data["fields"] for found in self.objects_of(entry.context, entry.owner, ContractType.parse(field["type"]))]
 
     def enum_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         found = []

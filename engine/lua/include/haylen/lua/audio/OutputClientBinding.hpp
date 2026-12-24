@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `949fb637fccaf528bd217f60ae548c1649fdf80a1080ec5d58ee797cd7a7f36a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4559ecb51d63a1158b9461d2d6912188678ac5c7472ec7facf3a27a615369edb`.
 #pragma once
 
 #include <array>
@@ -69,7 +69,7 @@ class OutputClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.Mix", object)) {
             return haylen::audio::MixClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Mix", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Mix", "The interface \"haylen.audio.Mix\" has the function \"render\", which runs on the realtime thread of the audio, while Lua runs only on the frame thread, so scripts cannot implement it. Implement it in the engine part of the plugin.");
         return haylen::audio::MixClient();
     }
 

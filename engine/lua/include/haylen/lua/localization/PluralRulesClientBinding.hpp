@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6add1543968941836720f50395a239aae6c1834d1cd5f171569cf275d4538381`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ecdfa9a5285626ccdacbb821d5955b9a0d160425849d0fe61abef9cd3f327975`.
 #pragma once
 
 #include <array>
@@ -70,7 +70,7 @@ class PluralRulesClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::localization::PluralRuleClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.localization.PluralRule", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.localization.PluralRule");
         return haylen::localization::PluralRuleClient();
     }
 };

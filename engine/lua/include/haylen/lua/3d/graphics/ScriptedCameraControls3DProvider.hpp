@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5372e89826c8593d2ae2772df4b13de43c8641c3e330ff91b715f33d16ccae0e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e3ad3607ba2ea279d8a426fbd46e17f168ff767c27174347994402285d6e53d4`.
 #pragma once
 
 #include <lua.hpp>
@@ -65,7 +65,7 @@ class ScriptedCameraControls3DProvider final : public haylen::graphics3d::Camera
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.graphics3d.CameraControl3D", object)) {
             return haylen::graphics3d::CameraControl3DClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.graphics3d.CameraControl3D", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.graphics3d.CameraControl3D", "The interface \"haylen.graphics3d.CameraControl3D\" stays out of Lua. A script that moves a camera by rules of its own sets the camera in its `update`, so no script implements a kind of control, and `graphics3d.newCameraControl` makes the ones of plugins by their names. Implement it in the engine part of the plugin.");
         return haylen::graphics3d::CameraControl3DClient();
     }
 };

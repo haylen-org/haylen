@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c7f7ee8db0258f78bd46422ec5cd54f08c4278860c0099b1a7fa8b99fb07aaf8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f5c5480db07c17056b7625487652d3f78bfb18bbc445244332660cd5920b2e9`.
 #pragma once
 
 #include <array>
@@ -194,7 +194,7 @@ class SnapshotsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::core::SnapshotPartClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.SnapshotPart", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.SnapshotPart");
         return haylen::core::SnapshotPartClient();
     }
 };

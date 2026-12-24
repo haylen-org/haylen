@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a189a62d2306731d025d49705b0782c5280c8aa6a8fe9fca361ac8e6c4ba769b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `33fd0722d7fde650cbc6ff7dd683df034e4fa8f6c000f306003d16e73e029f55`.
 #pragma once
 
 #include <array>
@@ -69,7 +69,7 @@ class GlyphSetsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::input::GlyphSetClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.GlyphSet", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.input.GlyphSet");
         return haylen::input::GlyphSetClient();
     }
 };

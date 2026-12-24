@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e94593c285b6818d80099a6c28a39b558923ccda98f6a21d5e700c721ead75c9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f26a582e5ed2b8618ec14176c1233393ec8cf868cd552e6910c47a9cf37ed9e`.
 #pragma once
 
 #include <cstddef>
@@ -77,7 +77,7 @@ class ScriptedWebSocketsProvider final : public haylen::platform::WebSocketsProv
             storage.keepUntilRelease(std::move(provider));
             return haylen::platform::WebSocketConnectionClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.WebSocketConnection", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.WebSocketConnection");
         return haylen::platform::WebSocketConnectionClient();
     }
 

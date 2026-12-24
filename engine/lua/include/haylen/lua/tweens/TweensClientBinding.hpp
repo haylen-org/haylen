@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f577fedb3752d359697792a7e2e07cb77850018eb38a6c779c0fcca8fe8ebec6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80c9c7156a49961d0fde175e1b929e53cb27403de9fd5b353e85be8acbc0614f`.
 #pragma once
 
 #include <array>
@@ -259,7 +259,7 @@ class TweensClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.core.ProcessModeSource", object)) {
             return haylen::core::ProcessModeSourceClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", "Scripts call the objects of the interface \"haylen.core.ProcessModeSource\" and implement none. Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source. Implement it in the engine part of the plugin.");
         return haylen::core::ProcessModeSourceClient();
     }
 
@@ -268,7 +268,7 @@ class TweensClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.tweens.Tween", object)) {
             return haylen::tweens::TweenClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.Tween", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.Tween", "Scripts call the objects of the interface \"haylen.tweens.Tween\" and implement none. Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one. Implement it in the engine part of the plugin.");
         return haylen::tweens::TweenClient();
     }
 
@@ -277,7 +277,7 @@ class TweensClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.tweens.TweenTrack", object)) {
             return haylen::tweens::TweenTrackClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.TweenTrack", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.TweenTrack", "Scripts call the objects of the interface \"haylen.tweens.TweenTrack\" and implement none. Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track. Implement it in the engine part of the plugin.");
         return haylen::tweens::TweenTrackClient();
     }
 

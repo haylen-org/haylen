@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a6d907e80520c9c4653fe0eb2ee893913015977a27c8e4678729d1701526354`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0c36f80300ced2b6354a657d29ece58ede4c7837dd960512c9fd7ffc612d5d6c`.
 #pragma once
 
 #include <lua.hpp>
@@ -65,7 +65,7 @@ class ScriptedBehaviorNodesProvider final : public haylen::ai::BehaviorNodesProv
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.ai.BehaviorNode", object)) {
             return haylen::ai::BehaviorNodeClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.BehaviorNode", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.BehaviorNode", "The interface \"haylen.ai.BehaviorNode\" stays out of Lua. Scripts write the leaves of their trees as functions of the description, which run in the Lua state, so a kind of node that trees find by name is a part of plugins of native code, which scripts name with `ai.node`. Implement it in the engine part of the plugin.");
         return haylen::ai::BehaviorNodeClient();
     }
 };

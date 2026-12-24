@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `24ca6a85411db724218f7e271a17ec34887b9fed456670f96abe216058a73cb3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a9fac8feca1f1cd1a34a48c2dc48b7612e93005b7575cd690078c7eac9d16478`.
 #pragma once
 
 #include <array>
@@ -73,7 +73,7 @@ class PropertyEditorsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::ui::PropertyEditorClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.PropertyEditor", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.PropertyEditor");
         return haylen::ui::PropertyEditorClient();
     }
 

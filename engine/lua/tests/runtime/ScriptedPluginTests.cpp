@@ -275,7 +275,7 @@ TEST_F(ScriptedPluginTest, WrapsAServiceOfTheContractAndCallsTheProviderInsideIt
     EXPECT_TRUE(preferences.remove("audio.volume"));
 }
 
-// The plugin `layers` hands the sink of the generators to the ones inside it, once through a function of its own, and the callback and the options of every timer, with the source of the process mode that Lua holds no client of, to the timers inside it from a coroutine.
+// The plugin `layers` hands the sink of the generators to the ones inside it, once through a function of its own, and the callback and the options of every timer to the timers inside it from a coroutine.
 TEST_F(ScriptedPluginTest, HandsTheSinksAndTheCallbacksItReceivesToTheProviderInsideIt) {
     // clang-format off
     test::LuaFixture fixture({
@@ -368,6 +368,42 @@ TEST_F(ScriptedPluginTest, GivesNilForAnObjectOnlyWhereItMayBeMissing) {
     EXPECT_NE(fixture.lua("scenes:pushScene(nil, {})").find("bad argument #1 to 'pushScene' (object \"haylen.scenes.Scene\" that the engine handed over expected, got nil)"), std::string::npos);
     EXPECT_NE(fixture.lua("navigation:createTabs({tabs = {{id = 'home'}}})").find("The field \"tabs[1].root\" of \"createTabs\" is invalid: object \"haylen.ui.Screen\" or table that implements it expected, got nil."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.tween').to({x = 0}, 1, {x = 1}, {motion = 'story.none'})").find("A value of \"make\" is invalid: object \"haylen.tweens.Motion\" or table that implements it expected, got nil."), std::string::npos);
+}
+
+// The plugin `watch` reads the mode of the owner of each timer from the source that the engine lends it and hands the source on, which no table of a script takes the place of.
+TEST_F(ScriptedPluginTest, CallsTheObjectsThatScriptsNeverImplement) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"watch": {}}})"},
+        {"plugins/watch/plugin.json", R"({"contract": 1, "id": "watch", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"wraps": ["haylen.timers.Timers"]}}})"},
+        {"plugins/watch/source/plugin.lua", R"(
+            local Watch = {}
+
+            Watch.wraps = {
+                ['haylen.timers.Timers'] = function(inner)
+                    timers = inner
+                    return setmetatable({after = function(_, seconds, fired, options)
+                        mode = options.parent:getProcessMode()
+                        return inner:after(seconds, fired, options)
+                    end}, {__index = function(_, name)
+                        return function(_, ...) return inner[name](inner, ...) end
+                    end})
+                end,
+            }
+
+            return Watch
+        )"},
+        {"source/main.lua", R"(
+            level = {processMode = 'always'}
+            require('haylen').setPaused(true)
+            require('haylen.timer').after(0.01, function() fired = true end, {owner = level})
+        )"},
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(fired)") == "true"; }));
+
+    EXPECT_EQ(fixture.lua("return mode"), "always");
+    EXPECT_NE(fixture.lua("timers:after(1, function() end, {parent = {getProcessMode = function() return 'always' end}})").find("Scripts call the objects of the interface \"haylen.core.ProcessModeSource\" and implement none."), std::string::npos);
 }
 
 // The plugin `curves` adds an easing curve to the registry of the contract from its plugin file, which the plugin owns, so the curve eases while the plugin runs and leaves the registry as the plugin stops.

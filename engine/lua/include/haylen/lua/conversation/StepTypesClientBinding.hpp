@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `65a06cba8120a9eb8cb439846418c1d5ad04f11b6c01f8cad99a46a2c254c824`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f1333e3c4c6f1fe7d0d6f31af37d0f19f19226a311e18e6007eb20e7de54cd8`.
 #pragma once
 
 #include <array>
@@ -70,7 +70,7 @@ class StepTypesClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::conversation::StepTypeClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.conversation.StepType", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.conversation.StepType");
         return haylen::conversation::StepTypeClient();
     }
 };

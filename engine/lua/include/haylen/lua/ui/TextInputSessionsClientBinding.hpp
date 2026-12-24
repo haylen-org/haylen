@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5cb19ca4b085c9375d2dd2489798a14416a58196c0d3aace52f214f86b2e3d96`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa74a7c58fcabade22daed3763c97344a4a629be0348b258b0ccd204c5aeadf5`.
 #pragma once
 
 #include <array>
@@ -111,7 +111,7 @@ class TextInputSessionsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::ui::TextInputSessionClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.TextInputSession", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.TextInputSession");
         return haylen::ui::TextInputSessionClient();
     }
 };

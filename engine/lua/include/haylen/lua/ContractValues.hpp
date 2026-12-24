@@ -186,16 +186,16 @@ class ContractValues final {
     // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given, or `nil` for an absent object, which has no table. An object of an interface that stays out of Lua has no methods there, and a script only hands it on.
     static void pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent = nullptr);
 
-    // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a call lent and that the call no longer holds.
+    // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a script released and for one that a call lent and no longer holds.
     [[nodiscard]] static bool testObject(lua_State* L, int index, const char* metatable, HaylenObject& object);
     // Returns the object that a method of its client calls, and raises an error for a value that is no client of the metatable.
     [[nodiscard]] static HaylenObject checkObject(lua_State* L, int index, const char* metatable);
 
-    // Makes the client at the index unusable, such as the client of the service that a wrapper of a plugin forwards to once the plugin stopped.
+    // Makes the client at the index unusable, such as the client of an object that a script released, or of the service that a wrapper of a plugin forwards to once the plugin stopped.
     static void endObject(lua_State* L, int index);
 
-    // Raises the error of a value that is neither the client of an interface nor a table that implements it, and so never returns.
-    static int refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables);
+    // Raises the error of a value that is neither the client of an interface nor a table that implements it, and so never returns. The refusal is the sentence that says why no table implements the interface, or empty for one that tables implement.
+    static int refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal = {});
 
   private:
     static constexpr const char* kCallbackType = "haylen.ContractCallback";

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64f76c4f9b69463ac9cb4817b1ec9c0c0756f0f7d99ecc47be20c1d1a4c583de`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5aceb21dffb6c097ea4ee18be70f354c485aa5d17a267c5467f8ae1f1c5d2dd4`.
 #pragma once
 
 #include <array>
@@ -46,7 +46,7 @@ class SystemVideoDecodersClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.io.PackageReader", object)) {
             return haylen::io::PackageReaderClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.io.PackageReader", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.io.PackageReader", "The interface \"haylen.io.PackageReader\" stays out of Lua. A reader of a file reads its ranges from any thread, where Lua never runs, and scripts read whole files through `haylen.assets`. Implement it in the engine part of the plugin.");
         return haylen::io::PackageReaderClient();
     }
 };

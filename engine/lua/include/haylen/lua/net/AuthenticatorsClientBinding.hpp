@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fce1ca7703b8cbb52df2f48cc04c1e58d74e51f899a85240a6ba7a18bd282ae7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c97582bd4ba1358617191b41a52f3ff2f89e6ae937dcdc956fdbcafcc34c96ec`.
 #pragma once
 
 #include <array>
@@ -84,7 +84,7 @@ class AuthenticatorsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::net::AuthenticatorClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Authenticator", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Authenticator");
         return haylen::net::AuthenticatorClient();
     }
 };

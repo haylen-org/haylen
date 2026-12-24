@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e05e2d168b894235b3967ec9e6cad472160d257f3b68864f26268daee3a52a7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b15403e847611b7737bf2a263e219f29c9d59873468d14b1865b5ab4cadc08e5`.
 #pragma once
 
 #include <array>
@@ -139,7 +139,7 @@ class StateMachinesClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.ai.MachineState", object)) {
             return haylen::ai::MachineStateClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.MachineState", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.MachineState", "The interface \"haylen.ai.MachineState\" stays out of Lua. Scripts make their state machines with `ai.newStateMachine`, whose states are tables of functions. Implement it in the engine part of the plugin.");
         return haylen::ai::MachineStateClient();
     }
 

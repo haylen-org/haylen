@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2cd9df1e14059ba0cc3962ea1ced4edba1d1a936db07da097b4e1bcc23952abd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3232c4aa69315975a8e94d86572e4ce4e8cbfb6b0a40bcea0802eae246064148`.
 #pragma once
 
 #include <array>
@@ -60,7 +60,7 @@ class ExtensionsClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.gltf.ExtensionReader", object)) {
             return haylen::gltf::ExtensionReaderClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.gltf.ExtensionReader", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.gltf.ExtensionReader", "The interface \"haylen.gltf.ExtensionReader\" stays out of Lua. A reader runs on the threads of the workers that read a file, where Lua never runs, and a script adds a reader of its own with `gltf.addExtension`, which runs on the frame thread. Implement it in the engine part of the plugin.");
         return haylen::gltf::ExtensionReaderClient();
     }
 };

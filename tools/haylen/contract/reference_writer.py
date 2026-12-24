@@ -123,6 +123,8 @@ class ReferenceWriter:
         reach = holder.get("lua", {})
         if "module" in reach:
             lines += ["", f"In Lua: the module `{reach['module']}` reaches it."]
+        if "called" in reach:
+            lines += ["", f"In Lua: scripts call its objects and implement none. {reach['called']}"]
         if "reason" in reach:
             lines += ["", f"In Lua: {reach['reason']}"]
         functions = holder.get("functions", [])

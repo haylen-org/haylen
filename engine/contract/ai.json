@@ -82,7 +82,7 @@
     {
       "name": "CurveShape",
       "documentation": "A shape of response curves that a plugin adds by name, such as a curve of steps or of a table of points, which the considerations of utility selectors name next to the shapes of the engine. The selector clamps the input and the result to the range from 0 to 1.",
-      "lua": {"reason": "A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations."},
+      "lua": {"called": "A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations."},
       "structs": [
         {
           "name": "Curve",

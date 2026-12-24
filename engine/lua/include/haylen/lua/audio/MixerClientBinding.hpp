@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4aea03fd297b71a92f323a8ade0ddde1532c060e9dc97e736125ce5ff5689d36`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e5865ef54d007281293b6b4aeb1fe61f96da7f88ff815f20246ffb64284336b`.
 #pragma once
 
 #include <array>
@@ -1291,7 +1291,7 @@ class MixerClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.Effect", object)) {
             return haylen::audio::EffectClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Effect", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Effect", "The interface \"haylen.audio.Effect\" has the function \"process\", which runs on the realtime thread of the audio, while Lua runs only on the frame thread, so scripts cannot implement it. Implement it in the engine part of the plugin.");
         return haylen::audio::EffectClient();
     }
 
@@ -1384,7 +1384,7 @@ class MixerClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.Sound", object)) {
             return haylen::audio::SoundClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Sound", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Sound", "The interface \"haylen.audio.Sound\" has the function \"getInfo\", which any thread may call, while Lua runs only on the frame thread, so scripts cannot implement it. Implement it in the engine part of the plugin.");
         return haylen::audio::SoundClient();
     }
 
@@ -1393,7 +1393,7 @@ class MixerClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.SoundStream", object)) {
             return haylen::audio::SoundStreamClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.SoundStream", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.SoundStream", "Scripts call the objects of the interface \"haylen.audio.SoundStream\" and implement none. Streams decode on the threads of the workers, where Lua never runs, and scripts play sounds through `haylen.audio`. Implement it in the engine part of the plugin.");
         return haylen::audio::SoundStreamClient();
     }
 
@@ -1450,7 +1450,7 @@ class MixerClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.Spatializer", object)) {
             return haylen::audio::SpatializerClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Spatializer", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Spatializer", "The interface \"haylen.audio.Spatializer\" stays out of Lua. The mixer asks the spatializer for every positional voice in every update, which a call across the Lua boundary for each voice would make the hottest path of the audio, so scripts choose the settings of the built-in one through `haylen.audio`. Implement it in the engine part of the plugin.");
         return haylen::audio::SpatializerClient();
     }
 

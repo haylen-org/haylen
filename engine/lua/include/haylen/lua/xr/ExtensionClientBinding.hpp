@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c9536f737ac1417c009bc3762a048df0ac8c0d29030dc531f2f9803e32f6b87c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0c795eb1b1724eef72ea4b9e29a3e9e8fd198e07fa69c695e9886e37137173fb`.
 #pragma once
 
 #include <array>
@@ -134,7 +134,7 @@ class ExtensionClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::xr::SessionClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Session", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Session");
         return haylen::xr::SessionClient();
     }
 
@@ -150,7 +150,7 @@ class ExtensionClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::xr::TrackingClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Tracking", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Tracking");
         return haylen::xr::TrackingClient();
     }
 };

@@ -263,7 +263,7 @@
       "name": "Scene",
       "documentation": "A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.",
       "lua": {
-        "reason": "Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one."
+        "called": "Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one."
       },
       "functions": [
         {
@@ -279,7 +279,7 @@
       "name": "Transition",
       "documentation": "A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are.",
       "lua": {
-        "reason": "Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one."
+        "called": "Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one."
       },
       "functions": [
         {

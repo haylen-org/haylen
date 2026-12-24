@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `737b726072f1c1772cccc5d6efcefc23a6dd30b0a6b2c38902e8dce407e0584d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e4ce5f155772657271edfb6ff27abfe409ab5d6979dfb2a1274487d6fa094a4b`.
 #pragma once
 
 #include <lua.hpp>
@@ -65,7 +65,7 @@ class ScriptedCurveShapesProvider final : public haylen::ai::CurveShapesProvider
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.ai.CurveShape", object)) {
             return haylen::ai::CurveShapeClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.CurveShape", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ai.CurveShape", "Scripts call the objects of the interface \"haylen.ai.CurveShape\" and implement none. A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations. Implement it in the engine part of the plugin.");
         return haylen::ai::CurveShapeClient();
     }
 };

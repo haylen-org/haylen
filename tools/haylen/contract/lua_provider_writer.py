@@ -12,6 +12,11 @@ class LuaProviderWriter:
     INDEX = "haylen/lua/ScriptedProviders.hpp"
     # What a sentence says of a function of each thread besides the frame thread.
     THREADS: ClassVar[dict[str, str]] = {"any": "any thread may call", "worker": "runs on the threads of the workers", "realtime": "runs on the realtime thread of the audio"}
+    # What a sentence says of who gives a service and an interface in place of Lua.
+    INSTEAD: ClassVar[dict[str, tuple[str, str]]] = {
+        "service": ("a Lua plugin cannot provide it", "Provide it from the engine part of the plugin."),
+        "interface": ("scripts cannot implement it", "Implement it in the engine part of the plugin."),
+    }
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description
@@ -31,20 +36,25 @@ class LuaProviderWriter:
         return holder.get("lua", {}).get("reason")
 
     @staticmethod
-    def implementable(description: ContractDescription) -> set[str]:
-        """The qualified names of the services and interfaces that a Lua table implements."""
-        return {ContractNames.qualified(context, None, holder["name"]) for context, _, holder in LuaProviderWriter.holders(description) if LuaProviderWriter.refusal(context, holder) is None}
+    def refusals(description: ContractDescription) -> dict[str, str]:
+        """The sentences that say why a Lua table cannot implement a service or an interface, by the qualified names of those it cannot."""
+        found = {ContractNames.qualified(context, None, holder["name"]): LuaProviderWriter.refusal(context, category, holder) for context, category, holder in LuaProviderWriter.holders(description)}
+        return {qualified: refusal for qualified, refusal in found.items() if refusal is not None}
 
     @staticmethod
-    def refusal(context: str, holder: dict[str, Any]) -> str | None:
+    def refusal(context: str, category: str, holder: dict[str, Any]) -> str | None:
         """The sentence that says why a Lua table cannot implement the service or interface, or nothing when it can."""
         qualified = ContractNames.qualified(context, None, holder["name"])
         reason = LuaProviderWriter.reason(holder)
+        refused, instead = LuaProviderWriter.INSTEAD[category]
         if reason is not None:
-            return f'The service "{qualified}" stays out of Lua. {reason} Provide it from the engine part of the plugin.'
+            return f'The {category} "{qualified}" stays out of Lua. {reason} {instead}'
+        called = holder.get("lua", {}).get("called")
+        if called is not None:
+            return f'Scripts call the objects of the interface "{qualified}" and implement none. {called} {instead}'
         for function in holder.get("functions", []):
             if function["thread"] != "frame":
-                return f'The service "{qualified}" has the function "{function["name"]}", which {LuaProviderWriter.THREADS[function["thread"]]}, while Lua runs only on the frame thread, so a Lua plugin cannot provide it. Provide it from the engine part of the plugin.'
+                return f'The {category} "{qualified}" has the function "{function["name"]}", which {LuaProviderWriter.THREADS[function["thread"]]}, while Lua runs only on the frame thread, so {refused}. {instead}'
         return None
 
     def files(self) -> dict[str, str]:
@@ -52,22 +62,22 @@ class LuaProviderWriter:
         written = {}
         provided = []
         refused = []
-        implementable = LuaProviderWriter.implementable(self.description)
+        refusals = LuaProviderWriter.refusals(self.description)
         for context, category, holder in LuaProviderWriter.holders(self.description):
             qualified = ContractNames.qualified(context, None, holder["name"])
-            if qualified not in implementable:
+            if qualified in refusals:
                 if category == "service":
-                    refused.append((qualified, LuaProviderWriter.refusal(context, holder) or ""))
+                    refused.append((qualified, refusals[qualified]))
                 continue
-            written[f"{LuaValues.folder(context)}/{ContractNames.scripted(holder['name'])}.hpp"] = self.provider(context, category, holder, implementable)
+            written[f"{LuaValues.folder(context)}/{ContractNames.scripted(holder['name'])}.hpp"] = self.provider(context, category, holder, refusals)
             if category == "service":
                 provided.append((qualified, context, holder["name"]))
         written[LuaProviderWriter.INDEX] = self.index(provided, refused)
         return written
 
-    def provider(self, context: str, category: str, holder: dict[str, Any], implementable: set[str]) -> str:
+    def provider(self, context: str, category: str, holder: dict[str, Any], refusals: dict[str, str]) -> str:
         name = holder["name"]
-        values = LuaValues(self.description, implementable, lasting=True)
+        values = LuaValues(self.description, refusals, lasting=True)
         values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.provider(name)}.hpp"'}
         provider = f"haylen::{context}::{ContractNames.provider(name)}"
         functions = holder.get("functions", [])
@@ -149,9 +159,9 @@ class LuaProviderWriter:
         states = failure.get("states", [])
         lines = []
         if states:
-            lines.append(f"    static constexpr std::array<std::string_view, {len(states)}> {name}States{{{', '.join(LuaProviderWriter.literal(state) for state in states)}}};")
+            lines.append(f"    static constexpr std::array<std::string_view, {len(states)}> {name}States{{{', '.join(LuaValues.literal(state) for state in states)}}};")
         texts = {"holder": holder, "state": failure.get("state"), "message": failure["message"], "data": failure.get("data")}
-        shown = {key: "nullptr" if text is None else LuaProviderWriter.literal(text) for key, text in texts.items()}
+        shown = {key: "nullptr" if text is None else LuaValues.literal(text) for key, text in texts.items()}
         lines.append(
             f"    static constexpr FailedAnswer {name}{{.holder = {shown['holder']}, .state = {shown['state']}, .states = {name + 'States' if states else '{}'}, .message = {shown['message']}, .data = {shown['data']}}};"
         )
@@ -260,14 +270,9 @@ class LuaProviderWriter:
             "  private:",
             f"    static constexpr std::array<std::pair<std::string_view, std::string_view>, {len(refused)}> kRefusals{{{{",
         ]
-        lines += [f"        {{{LuaProviderWriter.literal(qualified)}, {LuaProviderWriter.literal(refusal)}}}," for qualified, refusal in refused]
+        lines += [f"        {{{LuaValues.literal(qualified)}, {LuaValues.literal(refusal)}}}," for qualified, refusal in refused]
         lines += ["    }};", "};", "", "} // namespace haylen::lua"]
         return "\n".join(lines) + "\n"
-
-    @staticmethod
-    def literal(text: str) -> str:
-        escaped = text.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
 
     @staticmethod
     def includes(uses: set[str]) -> list[str]:

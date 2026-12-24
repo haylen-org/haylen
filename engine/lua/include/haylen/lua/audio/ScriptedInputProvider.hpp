@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cf37e835f55bba5864c12935f000cc1d4feb64e2fa01e1ff831babd5912c28b3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85896cfbbf29d16a8ed0772daa9112b637fe3c7c4848860742d0a17a4555fe60`.
 #pragma once
 
 #include <lua.hpp>
@@ -70,7 +70,7 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
             storage.keepUntilRelease(std::move(provider));
             return haylen::audio::RecordingClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Recording", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Recording");
         return haylen::audio::RecordingClient();
     }
 

@@ -435,7 +435,7 @@ bool ContractValues::testObject(lua_State* L, int index, const char* metatable, 
     }
 
     if (data->ended) {
-        throw std::runtime_error(std::format("The object \"{}\" belongs to a call that returned or to a plugin that stopped. Use an object only while what handed it over holds it.", metatable));
+        throw std::runtime_error(std::format("The object \"{}\" was released, or it belongs to a call that returned or to a plugin that stopped. Use an object only while what handed it over holds it.", metatable));
     }
 
     object = data->object;
@@ -455,12 +455,12 @@ void ContractValues::endObject(lua_State* L, int index) {
     endLent(L, index);
 }
 
-int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables) {
-    if (!tables && lua_istable(L, index)) {
-        return ValueCheck::fail(L, index, std::format("scripts cannot implement \"{}\", so it takes an object that the engine handed over, not a table", interfaceName));
+int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal) {
+    if (!refusal.empty() && lua_istable(L, index)) {
+        return ValueCheck::fail(L, index, refusal);
     }
 
-    return ValueCheck::failType(L, index, tables ? std::format("object \"{}\" or table that implements it", interfaceName) : std::format("object \"{}\" that the engine handed over", interfaceName));
+    return ValueCheck::failType(L, index, std::format("object \"{}\" {}", interfaceName, refusal.empty() ? "or table that implements it" : "that the engine handed over"));
 }
 
 void ContractValues::endLent(lua_State* L, int index) {

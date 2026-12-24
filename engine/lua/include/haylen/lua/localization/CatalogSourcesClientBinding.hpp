@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f822f4ff8db081140b77a90903013875ea4158af5cc2bfa232c4ce88779e5cfd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa772286f18b2940b8b928d319c46a6f2b0e92bf6ac7fd6e2c389ecf95cfd04f`.
 #pragma once
 
 #include <array>
@@ -85,7 +85,7 @@ class CatalogSourcesClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::localization::CatalogSourceClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.localization.CatalogSource", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.localization.CatalogSource");
         return haylen::localization::CatalogSourceClient();
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8d3f734cd37db24ea2912d780f13ef456a24cdaf6cfd5a85d571dc1d223c768`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b754e529a5639824437e1840b93c223ebdb32552b215c0d5f6c3b79ee4ef7e29`.
 #pragma once
 
 #include <array>
@@ -60,7 +60,7 @@ class EffectsClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.scenes.EffectFactory", object)) {
             return haylen::scenes::EffectFactoryClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.EffectFactory", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.EffectFactory", "The interface \"haylen.scenes.EffectFactory\" stays out of Lua. Scripts add their effects with `scene.addEffect`, which hands the service a factory that calls the function of the script. Implement it in the engine part of the plugin.");
         return haylen::scenes::EffectFactoryClient();
     }
 };

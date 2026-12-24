@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `486c59a03848dfad8fd92f82a7ea2e982d22153d231006e8c4b13b009b9b994a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f7a7557e919316783278c1a49f2f85edf698d28e22c7a6256a2e10befdea2fa7`.
 #pragma once
 
 #include <array>
@@ -71,7 +71,7 @@ class BehaviorOperations3DClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::graphics3d::BehaviorOperation3DClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.graphics3d.BehaviorOperation3D", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.graphics3d.BehaviorOperation3D");
         return haylen::graphics3d::BehaviorOperation3DClient();
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec4c8dccc533c7fa119f92039ab3d619bc1483ad9d6c32487b0c839264e8eb02`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47f30864558abf60f49ba5f7fd80576dc63993307e022a36fb43b479e502d36e`.
 #pragma once
 
 #include <exception>
@@ -63,7 +63,7 @@ class ScriptedSystemRuntimeProvider final : public haylen::xr::SystemRuntimeProv
             storage.keepProvider(std::move(provider));
             return haylen::xr::RuntimeClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Runtime", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Runtime");
         return haylen::xr::RuntimeClient();
     }
 

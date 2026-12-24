@@ -20,38 +20,38 @@ class LuaClientWriter:
         written = {}
         bindings = []
         contributions = []
-        implementable = LuaProviderWriter.implementable(self.description)
+        refusals = LuaProviderWriter.refusals(self.description)
         for context, category, holder in LuaProviderWriter.holders(self.description):
             if holder.get("source") or LuaProviderWriter.reason(holder) is not None:
                 continue
             name = holder["name"]
-            written[f"{LuaValues.folder(context)}/{name}ClientBinding.hpp"] = self.binding(context, category, holder, implementable)
+            written[f"{LuaValues.folder(context)}/{name}ClientBinding.hpp"] = self.binding(context, category, holder, refusals)
             bindings.append((context, name))
-            contribution = self.contribution(context, holder, implementable)
+            contribution = self.contribution(context, holder, refusals)
             if category == "service" and holder["kind"] == "registry" and contribution is not None:
                 contributions.append((ContractNames.qualified(context, None, name), contribution))
         written[LuaClientWriter.INDEX] = self.index(bindings, contributions)
         return written
 
-    def contribution(self, context: str, holder: dict[str, Any], implementable: set[str]) -> tuple[list[str], int] | None:
+    def contribution(self, context: str, holder: dict[str, Any], refusals: dict[str, str]) -> tuple[list[str], int] | None:
         """The names of the parameters of the `add` of a registry and the place of its owner, which a plugin file fills from the fields of each contribution, or nothing for a registry whose `add` takes no owner, that the frame thread does not call or whose objects no table gives."""
-        values = LuaValues(self.description, implementable)
+        values = LuaValues(self.description, refusals)
         for function in holder.get("functions", []):
             if function["name"] != "add" or function["thread"] not in LuaClientWriter.CALLED:
                 continue
             types = [LuaValues.parse(parameter["type"]) for parameter in function["parameters"]]
             kinds = [parsed.kind for parsed in types]
             objects = [values.entry(context, holder["name"], parsed).qualified() for parsed in types if parsed.kind == "object"]
-            if "owner" not in kinds or any(qualified not in implementable for qualified in objects):
+            if "owner" not in kinds or any(qualified in refusals for qualified in objects):
                 return None
             return [parameter["name"] for parameter in function["parameters"]], kinds.index("owner")
         return None
 
-    def binding(self, context: str, category: str, holder: dict[str, Any], implementable: set[str]) -> str:
+    def binding(self, context: str, category: str, holder: dict[str, Any], refusals: dict[str, str]) -> str:
         name = holder["name"]
         qualified = ContractNames.qualified(context, None, name)
         client = f"haylen::{context}::{ContractNames.client(name)}"
-        values = LuaValues(self.description, implementable)
+        values = LuaValues(self.description, refusals)
         values.uses |= {"<array>", '"haylen/lua/Binding.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.client(name)}.hpp"'}
         called = [function for function in holder.get("functions", []) if function["thread"] in LuaClientWriter.CALLED]
         methods = []
@@ -86,7 +86,7 @@ class LuaClientWriter:
         return "\n".join(lines) + "\n"
 
     def method(self, context: str, owner: str, client: str, qualified: str, function: dict[str, Any], values: LuaValues) -> list[str]:
-        """The Lua function of a function of the client, which reads its arguments after the client, keeps what tables became until the call returns or, for a call that takes an owner, until the owner ends, and pushes its result."""
+        """The Lua function of a function of the client, which reads its arguments after the client, keeps what tables became until the call returns or, for a call that takes an owner, until the owner ends, and pushes its result, while a `release` ends the client."""
         name = function["name"]
         parameters = function["parameters"]
         parsed = [LuaValues.parse(parameter["type"]) for parameter in parameters]
@@ -102,7 +102,10 @@ class LuaClientWriter:
             body.append(f"storage.keepUntilEnd(L, {owners[0]});")
         call = f"client.{name}({', '.join(parameter['name'] for parameter in parameters)})"
         if returned is None:
-            body += [f"{call};", "return 0;"]
+            body.append(f"{call};")
+            if name == "release" and not parameters:
+                body.append("haylen::lua::ContractValues::endObject(L, 1);")
+            body.append("return 0;")
         else:
             body += [f"const auto result = {call};", values.push(context, owner, returned, "result", None), "return 1;"]
         return [

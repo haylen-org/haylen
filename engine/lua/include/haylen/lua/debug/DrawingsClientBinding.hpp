@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `26a5ac9aaefd0233056958f7c381d0b3e9d0255a453d4bd0f962db88171795e8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `43b2f01afb75b81dd7ae5672e96075d58934f49c3329587997dbd7b3606b587b`.
 #pragma once
 
 #include <array>
@@ -153,7 +153,7 @@ class DrawingsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::debug::DebugDrawClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.DebugDraw", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.DebugDraw");
         return haylen::debug::DebugDrawClient();
     }
 
@@ -169,7 +169,7 @@ class DrawingsClientBinding final {
             storage.keepProvider(std::move(provider));
             return haylen::debug::DrawerClient(made);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.Drawer", true);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.debug.Drawer");
         return haylen::debug::DrawerClient();
     }
 };

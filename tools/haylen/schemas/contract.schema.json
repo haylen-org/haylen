@@ -103,7 +103,7 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "documentation": {"$ref": "#/$defs/documentation"},
-        "lua": {"$ref": "#/$defs/lua"},
+        "lua": {"$ref": "#/$defs/interfaceLua"},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
         "functions": {"type": "array", "items": {"$ref": "#/$defs/function"}}
@@ -118,6 +118,18 @@
       "properties": {
         "module": {"type": "string", "pattern": "^haylen(\\.[a-z][A-Za-z0-9]*)?$"},
         "reason": {"$ref": "#/$defs/documentation"}
+      }
+    },
+    "interfaceLua": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "How scripts reach the interface, as an entry says it, or the sentence that says why scripts only call its objects, which the engine hands them, and implement none.",
+      "properties": {
+        "module": {"$ref": "#/$defs/lua/properties/module"},
+        "called": {"$ref": "#/$defs/documentation"},
+        "reason": {"$ref": "#/$defs/lua/properties/reason"}
       }
     },
     "service": {

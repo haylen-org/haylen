@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cdca79015af42622c91b8d97c00cb4aa3c79ab38d498bc621162b3af105919eb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64df29b3e719d97305fc6c0972bc8edd6c4f6adb68443b6302807e26fa6abd00`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,7 @@ class SaveBackendsClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.storage.SaveBackend", object)) {
             return haylen::storage::SaveBackendClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.storage.SaveBackend", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.storage.SaveBackend", "Scripts call the objects of the interface \"haylen.storage.SaveBackend\" and implement none. Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`. Implement it in the engine part of the plugin.");
         return haylen::storage::SaveBackendClient();
     }
 };

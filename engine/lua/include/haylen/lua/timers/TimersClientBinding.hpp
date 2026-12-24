@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c2b1ccd2eb15c0f45fe458c1bb651966f52acf746a37b02596ff1c88697d5424`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab4e941208325a760627b88d09639479c76b6b8c1440feadc91169bad8795bc1`.
 #pragma once
 
 #include <array>
@@ -146,7 +146,7 @@ class TimersClientBinding final {
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.core.ProcessModeSource", object)) {
             return haylen::core::ProcessModeSourceClient(object);
         }
-        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", false);
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", "Scripts call the objects of the interface \"haylen.core.ProcessModeSource\" and implement none. Scripts give a timer or a tween the mode of its owner through the `owner` of its options, and the engine follows the `processMode` of that owner, so no script implements a source. Implement it in the engine part of the plugin.");
         return haylen::core::ProcessModeSourceClient();
     }
 
