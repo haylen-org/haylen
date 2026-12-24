@@ -45,7 +45,7 @@ float ContractStateGraphTarget::getCycleDuration() const {
     return getClient().getPlayback().cycleDuration;
 }
 
-void ContractStateGraphTarget::play(const std::string& clip, float share, const StateGraph::Fade& fade) {
+void ContractStateGraphTarget::play(const std::string& clip, double share, const StateGraph::Fade& fade) {
     getClient().play({.clip = clip, .share = share, .fadeSeconds = fade.seconds, .curve = core::EnumNames<math::Easing::Type>::name(fade.curve), .sync = fade.sync});
 }
 

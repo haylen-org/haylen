@@ -272,13 +272,13 @@ float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
     return gone ? 0.0F : static_cast<float>(animator->getCycleDuration(member));
 }
 
-void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
+void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, double share, const animation::StateGraph::Fade&) {
     if (gone) {
         return;
     }
 
     animator->play(member, clip, true);
-    animator->seek(member, static_cast<double>(share) * animator->getCycleDuration(member));
+    animator->seek(member, share * animator->getCycleDuration(member));
 }
 
 // A sprite of a batch shows one frame at a time, so a player refuses the trees of its graph before it hands any leaves.

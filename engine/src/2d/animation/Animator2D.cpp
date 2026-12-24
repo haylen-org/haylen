@@ -299,20 +299,20 @@ void Animator2D::StateGraphTarget::blend(std::span<const animation::BlendTree::L
 }
 
 // The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.
-void Animator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
+void Animator2D::StateGraphTarget::play(const std::string& clip, double share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(animator.getComponent()).entry;
     if (layer.empty()) {
         entry.crossFade(clip, fade);
         animator.setLoop(animation::Loop::Loop);
-        animator.setTime(share * getCycleDuration());
+        animator.setTime(static_cast<float>(share * static_cast<double>(getCycleDuration())));
         return;
     }
 
     AnimatorComponent2D::Layer& played = entry.getLayer(layer);
     played.settings.loop = animation::Loop::Loop;
     entry.crossFadeLayer(played, clip, fade);
-    played.playback.player->setTime(share * getCycleDuration());
+    played.playback.player->setTime(static_cast<float>(share * static_cast<double>(getCycleDuration())));
 }
 
 } // namespace haylen::animation2d

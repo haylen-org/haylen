@@ -320,7 +320,7 @@ class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::T
     [[nodiscard]] double getTime() const override;
     [[nodiscard]] double getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
-    void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
+    void play(const std::string& clip, double share, const animation::StateGraph::Fade& fade) override;
     void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:

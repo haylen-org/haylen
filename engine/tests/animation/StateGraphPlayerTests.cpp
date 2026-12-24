@@ -24,7 +24,7 @@ class StateGraphPlayerTest : public ::testing::Test {
       public:
         struct Play {
             std::string clip;
-            float share = 0.0F;
+            double share = 0.0;
             StateGraph::Fade fade{};
         };
 
@@ -55,9 +55,9 @@ class StateGraphPlayerTest : public ::testing::Test {
         [[nodiscard]] float getCycleDuration() const override {
             return 1.0F;
         }
-        void play(const std::string& clip, float share, const StateGraph::Fade& fade) override {
+        void play(const std::string& clip, double share, const StateGraph::Fade& fade) override {
             plays.push_back({.clip = clip, .share = share, .fade = fade});
-            time = static_cast<double>(share);
+            time = share;
             elapsed = 0.0;
         }
         void blend(std::span<const BlendTree::Leaf> leaves, float weight) override {
@@ -128,6 +128,23 @@ TEST_F(StateGraphPlayerTest, PicksThePointOfABlendSpaceByDirectionWithHysteresis
     player.setVector("move", {0.0F, 0.0F});
     player.update(0.1F);
     EXPECT_EQ(player.getClip(), "up");
+}
+
+// A sprite that walked in place for months and turns goes on from the same frame of its new direction.
+TEST_F(StateGraphPlayerTest, CarriesTheTimeOfABlendSpaceAfterMonths) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"move": [0, 0]},
+        "states": {"walk": {"by": "move", "points": [{"clip": "right", "at": [1, 0]}, {"clip": "left", "at": [-1, 0]}]}}
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    target->time = 8'388'608.25;
+    player.setVector("move", {-1.0F, 0.0F});
+    player.update(0.0F);
+    EXPECT_EQ(player.getClip(), "left");
+    EXPECT_EQ(target->plays.back().share, 8'388'608.25);
 }
 
 TEST_F(StateGraphPlayerTest, WaitsForTheExitTimeOfAClipThatLoops) {

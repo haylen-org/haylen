@@ -654,7 +654,7 @@ void Animator3D::StateGraphTarget::blend(std::span<const animation::BlendTree::L
 }
 
 // The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.
-void Animator3D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
+void Animator3D::StateGraphTarget::play(const std::string& clip, double share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent3D::Animator& state = AnimatorComponent3D::find(animator.getComponent()).animator;
     if (!state.crossfade(clip, {.seconds = fade.seconds, .curve = fade.curve, .sync = fade.sync})) {
@@ -662,7 +662,7 @@ void Animator3D::StateGraphTarget::play(const std::string& clip, float share, co
     }
 
     animator.setLoop(animation::Loop::Loop);
-    animator.setTime(share * getCycleDuration());
+    animator.setTime(static_cast<float>(share * static_cast<double>(getCycleDuration())));
 }
 
 } // namespace haylen::animation3d

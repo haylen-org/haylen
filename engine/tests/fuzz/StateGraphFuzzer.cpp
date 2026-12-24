@@ -48,9 +48,9 @@ class StateGraphFuzzer final {
         [[nodiscard]] float getCycleDuration() const override {
             return getDuration(playing);
         }
-        void play(const std::string& name, float share, const StateGraph::Fade&) override {
+        void play(const std::string& name, double share, const StateGraph::Fade&) override {
             playing = name;
-            elapsed = static_cast<double>(share * getCycleDuration());
+            elapsed = share * static_cast<double>(getCycleDuration());
         }
         // The leaves that override the pose in an update share the weight of the trees, which is a share of the pose, while each leaf that adds takes a weight of its own.
         void blend(std::span<const BlendTree::Leaf> leaves, float weight) override {

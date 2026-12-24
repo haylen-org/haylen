@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 467 of the contract.
+The engine follows version 468 of the contract.
 
 ## The context ai
 
@@ -471,7 +471,7 @@ The clip that a state plays, with the fade of the transition that led to it.
 | Field | Type | Description |
 | --- | --- | --- |
 | `clip` | `string` | The name of the clip. |
-| `share` | `f32` | The share of one pass that the clip starts at, 0 for its start. The clip plays in a loop from there. |
+| `share` | `f64` | The share of one pass that the clip starts at, 0 for its start. A blend space that changes its point hands on the passes that the time of the target counted too, such as 3.25. The clip plays in a loop from there. |
 | `fadeSeconds` | `f32` | The seconds over which the clip comes in over the clip before, or 0 to play it at once. |
 | `curve` | `string` | The easing curve that the share of the new clip grows along, such as `sineInOut`. |
 | `sync` | `bool` | Whether the clip that fades out keeps step with the new clip, at the same share of one pass. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `0fa17e7cb62d74e412ec2fec0474a10639db4a925f5991f46f568db627014fbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `29d23336946fdb5fc1eba8b6a90a2d89b4c911287f473201bd57093f57719ef5`.
 #pragma once
 
 #include <cstdint>
@@ -47,7 +47,7 @@ class StateGraphTargetClient final {
     // The clip that a state plays, with the fade of the transition that led to it.
     struct Play {
         std::string_view clip{};
-        float share{};
+        double share{};
         float fadeSeconds{};
         std::string_view curve{};
         bool sync{};

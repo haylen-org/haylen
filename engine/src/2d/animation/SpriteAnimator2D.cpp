@@ -232,9 +232,9 @@ float SpriteAnimator2D::StateGraphTarget::getCycleDuration() const {
     return static_cast<float>(animator->getAnimation(animator->getCurrent()).getCycleDuration());
 }
 
-void SpriteAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
+void SpriteAnimator2D::StateGraphTarget::play(const std::string& clip, double share, const animation::StateGraph::Fade&) {
     animator->play(clip, true);
-    animator->seek(static_cast<double>(share) * animator->getAnimation(clip).getCycleDuration());
+    animator->seek(share * animator->getAnimation(clip).getCycleDuration());
 }
 
 // A sprite shows one frame at a time, so a player refuses the trees of its graph before it hands any leaves.

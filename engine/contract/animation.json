@@ -213,7 +213,7 @@
           "documentation": "The clip that a state plays, with the fade of the transition that led to it.",
           "fields": [
             {"name": "clip", "type": "string", "documentation": "The name of the clip."},
-            {"name": "share", "type": "f32", "documentation": "The share of one pass that the clip starts at, 0 for its start. The clip plays in a loop from there."},
+            {"name": "share", "type": "f64", "documentation": "The share of one pass that the clip starts at, 0 for its start. A blend space that changes its point hands on the passes that the time of the target counted too, such as 3.25. The clip plays in a loop from there."},
             {"name": "fadeSeconds", "type": "f32", "documentation": "The seconds over which the clip comes in over the clip before, or 0 to play it at once."},
             {"name": "curve", "type": "string", "documentation": "The easing curve that the share of the new clip grows along, such as `sineInOut`."},
             {"name": "sync", "type": "bool", "documentation": "Whether the clip that fades out keeps step with the new clip, at the same share of one pass."}

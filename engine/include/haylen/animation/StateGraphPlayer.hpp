@@ -50,8 +50,8 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
         // The seconds of one pass of the clip playing, which exit times are shares of.
         [[nodiscard]] virtual float getCycleDuration() const = 0;
 
-        // Plays a clip in a loop from a share of one pass, 0 at its start, crossfading from the clip before as the fade says where the target blends clips.
-        virtual void play(const std::string& clip, float share, const StateGraph::Fade& fade) = 0;
+        // Plays a clip in a loop from a share of one pass, 0 at its start and past 1 for a blend space whose target counts its passes, crossfading from the clip before as the fade says where the target blends clips.
+        virtual void play(const std::string& clip, double share, const StateGraph::Fade& fade) = 0;
 
         // Blends the leaves of the trees of the states that play over the clip that the target plays, which the leaves take the share `weight` of together, from 0 to 1, in every update of the player. The target lets go of the clip it plays once the leaves take the whole weight, and an empty list of no weight ends the blend. Only a target that `canBlend` gets leaves.
         virtual void blend(std::span<const BlendTree::Leaf> leaves, float weight) = 0;
@@ -125,7 +125,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     [[nodiscard]] std::size_t require(std::string_view state) const;
 
     // Plays the clip of the current state from a share of one pass, crossfading as the fade says.
-    void playState(float share, const StateGraph::Fade& with);
+    void playState(double share, const StateGraph::Fade& with);
     void enterState(std::size_t state, const StateGraph::Fade& with);
 
     // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit times measure.
@@ -134,7 +134,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     [[nodiscard]] bool hasPlayed(const StateGraph::Transition& transition) const;
 
     // The share of one pass of the clip of the state that played, which a fade that syncs starts the next clip at.
-    [[nodiscard]] float getShare(const StateGraph::State& state) const;
+    [[nodiscard]] double getShare(const StateGraph::State& state) const;
 
     // The share of the fade that entered the state, along its curve, and the share that the tree of the state shows for it.
     [[nodiscard]] float getFaded() const;

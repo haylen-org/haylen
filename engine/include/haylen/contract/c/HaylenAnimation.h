@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `f23e837db1f177f2f4cf789e14d6ed526ae439114c419ef637fb992c4d4af4f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `f82c2e5804d315fdd179e1a57e26ff6662f8bb19fef21afe7d379870ebbeb13e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -87,7 +87,7 @@ static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAYBACK_TYPE = 0x2A9C
 typedef struct HaylenAnimationStateGraphTargetPlay {
     HaylenStruct header;
     HaylenString clip;
-    float share;
+    double share;
     float fadeSeconds;
     HaylenString curve;
     bool sync;

@@ -77,14 +77,14 @@ void StateGraphPlayer::start() {
         point = graph->pickPoint(initial, values, StateGraph::nearestPoint(initial, facing));
     }
 
-    playState(0.0F, {});
+    playState(0.0, {});
     blendTrees(0.0F);
 }
 
 // The tree that fades out goes on by its path when the new graph still holds it, and a state that keeps its clip goes on playing it, while a changed clip starts at the share of the pass that the clip before reached.
 void StateGraphPlayer::follow(const StateGraph& before) {
     const StateGraph::State& left = before.getStates()[current];
-    const float share = getShare(left);
+    const double share = getShare(left);
     const std::optional<std::string> faded = fadingTree ? std::optional<std::string>(before.getStates()[*fadingTree].name) : std::nullopt;
     bind(&before);
     route.clear();
@@ -200,14 +200,14 @@ float StateGraphPlayer::getCycle(const StateGraph::State& state) const {
     return target->getCycleDuration();
 }
 
-float StateGraphPlayer::getShare(const StateGraph::State& state) const {
+double StateGraphPlayer::getShare(const StateGraph::State& state) const {
     const float cycle = getCycle(state);
     if (!(cycle > 0.0F)) {
-        return 0.0F;
+        return 0.0;
     }
 
     const double played = state.tree ? treeTime : target->getTime();
-    return static_cast<float>(std::fmod(played, static_cast<double>(cycle)) / static_cast<double>(cycle));
+    return std::fmod(played, static_cast<double>(cycle)) / static_cast<double>(cycle);
 }
 
 bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const {
@@ -216,7 +216,7 @@ bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const
 }
 
 // A tree state plays no clip of the target, whose leaves `blendTrees` hands it.
-void StateGraphPlayer::playState(float share, const StateGraph::Fade& with) {
+void StateGraphPlayer::playState(double share, const StateGraph::Fade& with) {
     const StateGraph::State& state = graph->getStates()[current];
     if (state.tree) {
         return;
@@ -234,7 +234,7 @@ void StateGraphPlayer::playState(float share, const StateGraph::Fade& with) {
 
 // A listener or the target may replace the graph, so the names of the change are copies. A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it, and a fade that syncs starts the clip at the share of a pass the clip before reached. The tree of the state left fades out from the share it had, as a tree that fades out under a clip goes on fading out, while a tree that fades out under a tree gives way to the newer one, which takes its share. A tree that still shows when its state enters comes in from the share it has with the times of its one-shots and picks, so a transition that turns back halfway never jumps.
 void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& with) {
-    const float share = with.sync ? getShare(graph->getStates()[current]) : 0.0F;
+    const double share = with.sync ? getShare(graph->getStates()[current]) : 0.0;
     const float faded = getFaded();
     const std::string from = getState();
     const bool leavesTree = graph->getStates()[current].tree.has_value();
@@ -302,7 +302,7 @@ void StateGraphPlayer::update(float deltaSeconds) {
         if (picked != point) {
             const float cycle = target->getCycleDuration();
             point = picked;
-            playState(cycle > 0.0F ? static_cast<float>(target->getTime() / static_cast<double>(cycle)) : 0.0F, {});
+            playState(cycle > 0.0F ? target->getTime() / static_cast<double>(cycle) : 0.0, {});
         }
     }
 
