@@ -332,7 +332,7 @@ const auto cell = Variant::fromMap({
     {"max", Variant::fromNumber(100.0)},
     {"bind", Variant::fromMap({{"value", Variant::fromString("percent")}})},
 });
-editors.add({.property = "volume"}, cell, volume.getClient(), owner);
+const HaylenHandle added = editors.add({.property = "volume"}, cell, volume.getClient(), owner);
 ```
 
 ## Media views

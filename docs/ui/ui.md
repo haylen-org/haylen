@@ -834,7 +834,7 @@ A script adds a theme with [`ui.addTheme`](../lua-api/ui.md#uiaddthemedefinition
 #include "haylen/ui/ThemesClient.hpp"
 
 // The theme starts as a copy of "dark" and takes the image of its panels from the content of the plugin.
-themes.add(R"({
+const HaylenHandle added = themes.add(R"({
     "name": "harbor",
     "colors": {"accent": "#FF2E9E62"},
     "surfaces": {"panel": {"image": "@harbor-kit/images/panel.png", "slice": 24}}
