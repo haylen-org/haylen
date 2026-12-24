@@ -128,9 +128,8 @@ void StateGraphPlayersService::listen(HaylenHandle player, StateGraphPlayersClie
 
     const Client::Event kind = core::ContractEnums::check(event, "event of a state graph player");
     const std::shared_ptr<StateGraphPlayer> played = players.get(player);
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
     // clang-format off
     if (kind == Client::Event::Update) {
         static_cast<void>(played->updating.connect([held](float seconds) {

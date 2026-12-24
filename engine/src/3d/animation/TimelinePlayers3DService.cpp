@@ -114,9 +114,8 @@ void TimelinePlayers3DService::listen(HaylenHandle player, TimelinePlayers3DClie
 
     const Client::Event kind = core::ContractEnums::check(event, "event of a timeline player");
     const std::shared_ptr<TimelinePlayer3D> playing = players.get(player);
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
 
     // The slots belong to the signals of the player, so the player outlives every call of them.
     const TimelinePlayer3D* played = playing.get();

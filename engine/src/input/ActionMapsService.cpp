@@ -246,9 +246,8 @@ void ActionMapsService::listen(HaylenHandle map, ActionEvent event, HaylenCallba
 
     ActionMap& found = require(map);
     const auto kind = core::ContractEnums::convert<ActionEvent>(event, "event of an action map");
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(found.on(kind, [held, map](const ActionMap::Edge& edge) {
         const HaylenInputActionMapsEdge arguments = ActionMapsClient::Edge::toC({.map = map, .event = edge.event, .action = edge.action, .value = edge.value, .vector = edge.vector, .next = nullptr});

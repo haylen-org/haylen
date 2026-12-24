@@ -76,9 +76,8 @@ void EmbeddingService::listen(HaylenCallback listener, const core::EmbeddingClie
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the reports of the player needs a callback.");
     }
 
-    core::LifetimesService& lifetimes = Player::getKernel().getLifetimes();
-    const core::Lifetime owner = lifetimes.toLifetime(options.owner);
-    listeners.push_back({.callback = lifetimes.releaseOnEnd(options.owner, std::move(callback)), .owner = owner});
+    const core::Lifetime owner = Player::getKernel().getLifetimes().toLifetime(options.owner);
+    listeners.push_back({.callback = core::LifetimesService::releaseOnEnd(owner, std::move(callback)), .owner = owner});
 }
 
 std::int32_t EmbeddingService::getExitStatus() noexcept {

@@ -75,7 +75,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a finite number of seconds.");
     }
 
-    const std::shared_ptr<core::ContractCallback> callback = lifetimes->releaseOnEnd(owner, std::move(held));
+    const std::shared_ptr<core::ContractCallback> callback = core::LifetimesService::releaseOnEnd(lifetimes->toLifetime(owner), std::move(held));
 
     // clang-format off
     return [callback, id] {

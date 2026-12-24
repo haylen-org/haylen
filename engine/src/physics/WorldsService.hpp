@@ -208,9 +208,8 @@ template <typename Types> class WorldsService : public Types::Provider {
         }
 
         const std::shared_ptr<World> found = require(world);
-        core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-        const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-        const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
         auto told = std::make_shared<StepLog<Types>>();
         // clang-format off
         found->addStepHook(World::StepPhase::After, [held, told, world, stepped = found.get()](float) {

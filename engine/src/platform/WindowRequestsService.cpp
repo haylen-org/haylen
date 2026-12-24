@@ -113,14 +113,9 @@ Window& WindowRequestsService::requireWindow() const {
 
 // The lifetimes refuse an owner that ended before the window hears the request, so such a request changes nothing.
 HaylenHandle WindowRequestsService::open(HaylenOwner owner) {
-    const HaylenHandle handle = next;
-    core::Connection ending;
-    if (owner != 0) {
-        ending = lifetimes->onEnd(owner, [this, handle] { end(handle); });
-    }
-
-    ++next;
-    entries.push_back({.handle = handle, .request = {}, .owner = std::move(ending)});
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const HaylenHandle handle = next++;
+    entries.push_back({.handle = handle, .request = {}, .owner = lifetime.onEnd([this, handle] { end(handle); })});
     return handle;
 }
 

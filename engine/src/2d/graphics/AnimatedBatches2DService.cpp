@@ -263,9 +263,8 @@ void AnimatedBatches2DService::step(HaylenHandle batch, std::uint32_t ticks) {
 void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, HaylenOwner owner) {
     core::ContractCallback callback(heard);
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
 
     // clang-format off
     static_cast<void>(crowd->getAnimator().completed.connect([held](std::span<const std::size_t> ended) {

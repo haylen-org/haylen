@@ -217,9 +217,8 @@ void SpriteAnimators2DService::listen(HaylenHandle animator, animation2d::Sprite
 
     const Client::Event kind = core::ContractEnums::check(event, "event of a sprite animator");
     const std::shared_ptr<animation2d::SpriteAnimator2D> animated = animators.get(animator);
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
 
     // The slots belong to the signals of the animator, so the animator outlives every call of them.
     const animation2d::SpriteAnimator2D* played = animated.get();

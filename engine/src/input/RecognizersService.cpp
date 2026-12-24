@@ -75,9 +75,8 @@ void RecognizersService::listen(HaylenCallback heard, HaylenOwner owner) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the gestures needs a callback.");
     }
 
-    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(listeners.connect([held](const input::Gesture& gesture) {
         const HaylenInputRecognizersGesture arguments = input::RecognizersClient::Gesture::toC({.type = gesture.type, .position = gesture.position, .delta = gesture.delta, .scale = gesture.scale, .rotation = gesture.rotation});

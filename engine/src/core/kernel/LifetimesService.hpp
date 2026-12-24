@@ -45,14 +45,11 @@ class LifetimesService final : public LifetimesProvider {
     // The number of actions of `addEndAction` that wait for the end of their owners.
     [[nodiscard]] std::size_t getEndActionCount() const noexcept;
 
-    // Returns the lifetime of an owner, which never ends for 0. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
+    // Returns the lifetime of an owner, which never ends for 0 and which a service reads before it changes anything, so a refused call leaves nothing behind. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
     [[nodiscard]] Lifetime toLifetime(HaylenOwner owner) const;
 
-    // Runs the action once the owner ends, unless the connection disconnects before, which leaves nothing behind in the owner. Nothing runs for the owner 0, which never ends. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
-    Connection onEnd(HaylenOwner owner, std::function<void()> action);
-
-    // Holds the callback for a registration, which releases it once the owner ends. When the last copy of the holder goes first, the callback is released and the owner keeps nothing of it. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
-    [[nodiscard]] std::shared_ptr<ContractCallback> releaseOnEnd(HaylenOwner owner, ContractCallback callback);
+    // Holds the callback for a registration, which releases it once the owner ends. When the last copy of the holder goes first, the callback is released and the owner keeps nothing of it.
+    [[nodiscard]] static std::shared_ptr<ContractCallback> releaseOnEnd(const Lifetime& owner, ContractCallback callback);
 
   private:
     // The callback of `releaseOnEnd` with the connection to the end of its owner, which disconnects before the callback is released.

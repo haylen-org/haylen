@@ -308,7 +308,7 @@ core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::C
         return {};
     }
 
-    const std::shared_ptr<core::ContractCallback> callback = lifetimes->releaseOnEnd(options.owner, std::move(ended));
+    const std::shared_ptr<core::ContractCallback> callback = core::LifetimesService::releaseOnEnd(lifetimes->toLifetime(options.owner), std::move(ended));
 
     // clang-format off
     return [callback](const core::SceneManager::Result& result) {

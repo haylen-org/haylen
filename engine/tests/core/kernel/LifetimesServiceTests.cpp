@@ -41,7 +41,7 @@ TEST_F(LifetimesServiceTest, AnEndActionThatDisconnectsLeavesItsOwnerAtOnce) {
     auto token = std::make_shared<int>(0);
     const std::weak_ptr<int> watched = token;
     int calls = 0;
-    Connection connection = lifetimes.onEnd(owner, [token, &calls] { ++calls; });
+    Connection connection = lifetimes.toLifetime(owner).onEnd([token, &calls] { ++calls; });
     token.reset();
     EXPECT_FALSE(watched.expired());
 
@@ -57,13 +57,13 @@ TEST_F(LifetimesServiceTest, ReleasesACallbackOnceWhicheverEndsFirst) {
     int releases = 0;
 
     // A registration that ends before its owner releases its callback at once.
-    std::shared_ptr<ContractCallback> early = lifetimes.releaseOnEnd(owner, makeCallback(releases));
+    std::shared_ptr<ContractCallback> early = LifetimesService::releaseOnEnd(lifetimes.toLifetime(owner), makeCallback(releases));
     EXPECT_TRUE(early->isPresent());
     early.reset();
     EXPECT_EQ(releases, 1);
 
     // The end of the owner releases the callback of a registration that still holds it, and the registration releases nothing more.
-    const std::shared_ptr<ContractCallback> late = lifetimes.releaseOnEnd(owner, makeCallback(releases));
+    const std::shared_ptr<ContractCallback> late = LifetimesService::releaseOnEnd(lifetimes.toLifetime(owner), makeCallback(releases));
     lifetimes.end(owner);
     EXPECT_EQ(releases, 2);
     EXPECT_FALSE(late->isPresent());
@@ -71,7 +71,7 @@ TEST_F(LifetimesServiceTest, ReleasesACallbackOnceWhicheverEndsFirst) {
 
 TEST_F(LifetimesServiceTest, ReleasesACallbackForAnOwnerThatNeverEndsOnlyWithItsHolder) {
     int releases = 0;
-    std::shared_ptr<ContractCallback> held = lifetimes.releaseOnEnd(0, makeCallback(releases));
+    std::shared_ptr<ContractCallback> held = LifetimesService::releaseOnEnd({}, makeCallback(releases));
     EXPECT_EQ(releases, 0);
 
     held.reset();

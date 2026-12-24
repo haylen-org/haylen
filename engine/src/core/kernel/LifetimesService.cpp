@@ -159,11 +159,6 @@ Lifetime LifetimesService::toLifetime(HaylenOwner owner) const {
     return slots[*index].source->getLifetime();
 }
 
-Connection LifetimesService::onEnd(HaylenOwner owner, std::function<void()> action) {
-    const Lifetime lifetime = toLifetime(owner);
-    return lifetime.onEnd(std::move(action));
-}
-
 // The action leaves its slot before its callback runs, so a removal from inside the callback does nothing. The callback is released right after it runs, when the action is removed, or with the service when the process ends before its owner.
 HaylenHandle LifetimesService::addEndAction(HaylenOwner target, HaylenCallback callback) {
     auto held = std::make_shared<ContractCallback>(callback);
@@ -240,11 +235,11 @@ std::size_t LifetimesService::getEndActionCount() const noexcept {
     return actions.size() - vacantActions.size();
 }
 
-std::shared_ptr<ContractCallback> LifetimesService::releaseOnEnd(HaylenOwner owner, ContractCallback callback) {
+std::shared_ptr<ContractCallback> LifetimesService::releaseOnEnd(const Lifetime& owner, ContractCallback callback) {
     auto held = std::make_shared<Held>(std::move(callback));
     std::shared_ptr<ContractCallback> holder(held, &held->callback);
     // clang-format off
-    held->ending = ScopedConnection(onEnd(owner, [weak = std::weak_ptr(holder)] {
+    held->ending = ScopedConnection(owner.onEnd([weak = std::weak_ptr(holder)] {
         if (const std::shared_ptr<ContractCallback> ended = weak.lock()) {
             ended->release();
         }
