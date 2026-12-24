@@ -558,6 +558,8 @@ local environment = lighting3d.newEnvironment({
 })
 ```
 
+An [orthographic](cameras.md) view looks in one direction at every pixel, so its background would be one flat color. It shows the sky as a picture spread over the view instead, while the light, the reflections and the fog of the view follow its parallel rays.
+
 ### A panorama on the ground
 
 A sky is far away on every side, so a car in front of a panorama of a square seems to float: the pavement of the picture turns with the camera and never passes under it. The `ground` of the background lays the lower half of the picture on a flat disc of the world, and the rest of it on a dome over that disc. The car then stands on the pavement, which passes under a camera that drives around it.
