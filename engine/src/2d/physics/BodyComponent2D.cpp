@@ -113,6 +113,7 @@ BodyComponent2D::Pool::~Pool() {
 
 void BodyComponent2D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = nodes2d::Node2D::from(node)});
+    active.push_back(1);
     pending.push_back(entries.size() - 1);
 }
 
@@ -125,6 +126,7 @@ void BodyComponent2D::Pool::remove(std::size_t index) {
     std::erase(pending, index);
     if (index != last) {
         entries[index] = std::move(entries[last]);
+        active[index] = active[last];
         std::ranges::replace(pending, last, index);
         if (entries[index].body) {
             byBody[entries[index].body->getId()] = index;
@@ -132,6 +134,7 @@ void BodyComponent2D::Pool::remove(std::size_t index) {
     }
 
     entries.pop_back();
+    active.pop_back();
 }
 
 // The shape and the filter come from the settings at once, so a write that they refuse goes back before the body builds.
@@ -159,7 +162,7 @@ void BodyComponent2D::Pool::apply(std::size_t index) {
     }
 }
 
-// A tree that changes its world lets go of every body first. The run then builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.
+// A tree that changes its world lets go of every body first. The run then follows the nodes that turned on or off, builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.
 void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World2D> world = worlds->find(tree);
     if (world != attached) {
@@ -172,6 +175,7 @@ void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 
     ++runCount;
+    followActive(batch);
     buildPending(world, batch);
     readGoals(batch);
     placeAwake(*world, batch);
@@ -278,6 +282,46 @@ void BodyComponent2D::Pool::release(Entry& entry) {
     entry.goal.reset();
 }
 
+void BodyComponent2D::Pool::followActive(const Batch& batch) {
+    if (std::ranges::equal(active, batch.active)) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (active[index] == batch.active[index]) {
+            continue;
+        }
+
+        active[index] = batch.active[index];
+        const Entry& entry = entries[index];
+        if (!entry.body || !entry.body->isValid()) {
+            continue;
+        }
+
+        if (active[index] == 0) {
+            rest(entry);
+        } else {
+            resume(entry);
+        }
+    }
+}
+
+// The body stops as it leaves and not as it returns, so a velocity that the app gives it while its node is off moves it once the node turns on.
+void BodyComponent2D::Pool::rest(const Entry& entry) {
+    Body2D body = *entry.body;
+    body.setEnabled(false);
+    if (body.getType() != Body2D::Type::Static) {
+        body.setLinearVelocity({});
+        body.setAngularVelocity(0.0F);
+    }
+}
+
+void BodyComponent2D::Pool::resume(const Entry& entry) {
+    Body2D body = *entry.body;
+    body.setTransform(entry.node.getWorldPosition(), entry.node.getWorldRotation());
+    body.setEnabled(true);
+}
+
 void BodyComponent2D::Pool::forget(std::size_t index) {
     const Entry& entry = entries[index];
     if (!entry.body) {
@@ -303,7 +347,7 @@ void BodyComponent2D::Pool::buildPending(const std::shared_ptr<World2D>& world, 
         entries[index].pending = false;
         try {
             build(index, world);
-        } catch (const std::invalid_argument&) {
+        } catch (...) {
             pending.insert(pending.end(), building.begin() + static_cast<std::ptrdiff_t>(place) + 1, building.end());
             building.clear();
             throw;
@@ -334,22 +378,14 @@ void BodyComponent2D::Pool::build(std::size_t index, const std::shared_ptr<World
     }
 }
 
-// A body whose node turned off keeps none of the velocity that took it toward the node.
 void BodyComponent2D::Pool::readGoals(const Batch& batch) {
     for (const std::uint64_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
+        entry.goal.reset();
         if (batch.active[index] != 0) {
             entry.goal = Body2D::Transform{.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()};
-            continue;
         }
-
-        if (entry.goal && entry.body->isValid()) {
-            entry.body->setLinearVelocity({});
-            entry.body->setAngularVelocity(0.0F);
-        }
-
-        entry.goal.reset();
     }
 }
 
@@ -384,7 +420,7 @@ void BodyComponent2D::Pool::placeAwake(World2D& world, const Batch& batch) {
             continue;
         }
 
-        place(entry, true);
+        static_cast<void>(place(entry, true));
         entry.placedRun = runCount;
         placing.push_back(body.getId());
     }
@@ -395,9 +431,10 @@ void BodyComponent2D::Pool::placeAwake(World2D& world, const Batch& batch) {
             continue;
         }
 
-        Entry& entry = entries[found->second];
-        if (entry.placedRun != runCount && entry.body->isValid()) {
-            place(entry, false);
+        const Entry& entry = entries[found->second];
+        const bool rests = entry.placedRun != runCount && batch.active[found->second] != 0 && entry.body->isValid();
+        if (rests && !place(entry, false)) {
+            placing.push_back(id);
         }
     }
 
@@ -405,12 +442,18 @@ void BodyComponent2D::Pool::placeAwake(World2D& world, const Batch& batch) {
 }
 
 // A world that interpolates blends a body that moves between its last two steps, and a body that rests stands where it is.
-void BodyComponent2D::Pool::place(Entry& entry, bool blend) const {
+bool BodyComponent2D::Pool::place(const Entry& entry, bool blend) const {
     const Body2D& body = *entry.body;
     const bool interpolate = blend && entry.world->isInterpolating() && clock != nullptr;
     const Body2D::Transform shown = interpolate ? entry.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : Body2D::Transform{.position = body.getPosition(), .rotation = body.getRotation()};
-    entry.node.setWorldPosition(shown.position);
-    entry.node.setWorldRotation(shown.rotation);
+    nodes2d::Node2D node = entry.node;
+    if (const nodes2d::Node2D parent = node.getParent(); parent.isValid() && !parent.getWorldTransform().isInvertible()) {
+        return false;
+    }
+
+    node.setWorldPosition(shown.position);
+    node.setWorldRotation(shown.rotation);
+    return true;
 }
 
 // A body without category names takes the first category, and a body without a mask collides with every category.

@@ -87,8 +87,8 @@ TEST_F(BodyComponent2DTest, MovesTheNodesOfItsBodies) {
     EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d")))), std::invalid_argument);
 }
 
-// A display faster than the steps plays several frames between two steps, and the body arrives at its node in each step instead of passing it. A node that turns off leaves its body where it is.
-TEST_F(BodyComponent2DTest, FollowsItsNodeOnAFastDisplayUntilTheNodeTurnsOff) {
+// A display faster than the steps plays several frames between two steps, and the body arrives at its node in each step instead of passing it.
+TEST_F(BodyComponent2DTest, FollowsItsNodeOnAFastDisplay) {
     const nodes::Component lift = addBody({0.0F, 0.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
     nodes2d::Node2D node = nodes2d::Node2D::from(lift.getNode());
     app.frames(1, kStep);
@@ -104,11 +104,64 @@ TEST_F(BodyComponent2DTest, FollowsItsNodeOnAFastDisplayUntilTheNodeTurnsOff) {
             app.frames(1, kStep / 4.0);
         }
     }
+}
 
-    node.setEnabled(false);
-    const float rest = body->getPosition().x;
+// The body of a node that is off leaves the simulation, so nothing moves it or meets it and what rested on it falls, and it starts at rest where its node stands once the node turns on again.
+TEST_F(BodyComponent2DTest, LeavesTheSimulationWhileItsNodeIsOff) {
+    const nodes::Component crate = addBody({0.0F, 0.0F});
+    const nodes::Component lift = addBody({200.0F, 0.0F}, {{"type", "kinematic"}});
+    const nodes::Component shelf = addBody({-600.0F, 200.0F}, {{"type", "static"}});
+    const nodes::Component book = addBody({-600.0F, 168.0F});
+    nodes2d::Node2D shelfNode = nodes2d::Node2D::from(shelf.getNode());
+    nodes2d::Node2D crateNode = nodes2d::Node2D::from(crate.getNode());
+    nodes2d::Node2D liftNode = nodes2d::Node2D::from(lift.getNode());
+    for (int step = 0; step < 10; ++step) {
+        liftNode.setPosition({liftNode.getPosition().x + 10.0F, 0.0F});
+        run(1);
+    }
+
+    EXPECT_NEAR(nodes2d::Node2D::from(book.getNode()).getWorldPosition().y, 168.0F, 1.0F);
+    crateNode.setEnabled(false);
+    liftNode.setEnabled(false);
+    shelfNode.setEnabled(false);
+    app.frames(1, kStep);
+    const std::optional<Body2D> crateBody = physics().findBody(crate);
+    const std::optional<Body2D> liftBody = physics().findBody(lift);
+    ASSERT_TRUE(crateBody.has_value());
+    ASSERT_TRUE(liftBody.has_value());
+    const math::Vec2 crateRest = crateBody->getPosition();
+    const math::Vec2 liftRest = liftBody->getPosition();
     run(30);
-    EXPECT_NEAR(body->getPosition().x, rest, 0.01F);
+    EXPECT_EQ(crateBody->getPosition(), crateRest);
+    EXPECT_EQ(liftBody->getPosition(), liftRest);
+    std::vector<Body2D> found;
+    world->queryPoint(crateRest, found);
+    EXPECT_TRUE(found.empty());
+
+    crateNode.setPosition({-300.0F, 50.0F});
+    crateNode.setEnabled(true);
+    app.frames(1, kStep);
+    EXPECT_NEAR(crateBody->getPosition().x, -300.0F, 1e-3F);
+    EXPECT_NEAR(crateBody->getPosition().y, 50.0F, 1e-3F);
+    EXPECT_EQ(crateBody->getLinearVelocity(), math::Vec2());
+    run(180);
+    EXPECT_NEAR(crateNode.getWorldPosition().y, 284.0F, 1.0F);
+    EXPECT_NEAR(nodes2d::Node2D::from(book.getNode()).getWorldPosition().y, 284.0F, 1.0F);
+}
+
+// A parent scaled to nothing, as an animation that lets a crate appear starts, has no place for its child, whose node takes the place of its body once the parent grows.
+TEST_F(BodyComponent2DTest, PlacesItsNodeOnceItsParentGrowsFromNothing) {
+    nodes2d::Node2D parent = tree->add({.position = {100.0F, 0.0F}});
+    const nodes2d::Node2D child = parent.add({});
+    static_cast<void>(child.addComponent(physics().getBodyType()));
+    run(1);
+    parent.setScale({0.0F, 0.0F});
+    run(240);
+    EXPECT_EQ(app.engine().getError(), nullptr);
+
+    parent.setScale({1.0F, 1.0F});
+    run(1);
+    EXPECT_NEAR(child.getWorldPosition().y, 284.0F, 1.0F);
 }
 
 // An app may destroy the body that a component made, and the node of a kinematic body then moves on alone.
