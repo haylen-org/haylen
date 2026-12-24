@@ -153,30 +153,11 @@ class SurfaceShaders3DTest : public ::testing::Test {
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
-// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, and the trail, which blends, casts into the transmittance map.
-TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
-    const Mesh3D quad = makeQuad();
-    for (const auto& [name, package] : Shaders3D::kSurfaces) {
-        static_cast<void>(world->add({.mesh = quad, .materials = {makeMaterial(name)}}));
-    }
-
-    static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true}));
-    renderWorldEachFrame();
-    ASSERT_NO_THROW(fixture.frames(2));
-
-    int draws = 0;
-    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
-        draws += pass.draws;
-    }
-
-    EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
-}
-
-// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, while the trail, which blends, casts into the transmittance map under every filter.
-TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
+// Every surface shader of the engine draws in a lit view whose lights cast plain shadows or soften them by the size of their source, through the moments of their depths or both at once, so each holds the variants of the views, of the shadow maps and of every filter and its caster writes the moments, while the trail, which blends, casts into the transmittance map under every filter.
+TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderEveryFilterOfItsShadows) {
     using Filter = lighting3d::Light3D::ShadowFilter;
     const Mesh3D quad = makeQuad();
-    const std::array<std::array<Filter, 2>, 4> cases{{{Filter::Pcss, Filter::Pcf}, {Filter::Vsm, Filter::Pcf}, {Filter::Evsm, Filter::Pcf}, {Filter::Pcss, Filter::Vsm}}};
+    const std::array<std::array<Filter, 2>, 5> cases{{{Filter::Pcf, Filter::Pcf}, {Filter::Pcss, Filter::Pcf}, {Filter::Vsm, Filter::Pcf}, {Filter::Evsm, Filter::Pcf}, {Filter::Pcss, Filter::Vsm}}};
     renderWorldEachFrame();
     for (const auto& [sunFilter, spotFilter] : cases) {
         world = std::make_shared<RenderWorld3D>();
@@ -186,7 +167,8 @@ TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
 
         static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true, .shadowFilter = sunFilter}));
         static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 1.0F}, .range = 10.0F, .castsShadows = true, .shadowFilter = spotFilter}));
-        ASSERT_NO_THROW(fixture.frames(2));
+        fixture.frames(2);
+        ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 
         int draws = 0;
         for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {

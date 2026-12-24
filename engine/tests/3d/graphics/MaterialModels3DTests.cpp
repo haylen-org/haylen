@@ -6,6 +6,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -23,6 +25,8 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -154,26 +158,33 @@ TEST_F(MaterialModels3DTest, DrawsEveryModelThroughAVariantOfTheStandardSurface)
 
 // The cheap models and the models without lights read the maps of a material on the texture coordinates and normals of a mesh alone, and hair its strands along those coordinates.
 TEST_F(MaterialModels3DTest, NamesWhatAMeshLacksForItsModel) {
-    MeshData3D triangle;
-    triangle.positions = {{-1.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
-    triangle.indices = {0, 1, 2};
-    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), triangle), .materials = {Material3D::create({.model = Model::Hair})}}));
-    renderEachFrame();
-    fixture.frames(1);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "The strands of a material of the model \"hair\" run along the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates.");
-}
+    struct Case {
+        std::vector<math::Vec2> uv0;
+        Options material;
+        std::string_view sentence;
+    };
+    const std::array<Case, 2> cases{{
+        {
+            .material = {.model = Model::Hair},
+            .sentence = "The strands of a material of the model \"hair\" run along the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates.",
+        },
+        {
+            .uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F}},
+            .material = {.model = Model::Lambert, .mapTexture = layers, .alphaMap = {.layer = 0}},
+            .sentence = "A material of the model \"lambert\" reads its maps, its projection, its stochastic tiling and its normals in the space of the mesh on a mesh with normals, which the mesh it draws lacks. Give the mesh normals, or the material the model \"lit\" or \"unlit\".",
+        },
+    }};
 
-TEST_F(MaterialModels3DTest, NamesTheNormalsThatAMappedCheapModelNeeds) {
-    MeshData3D triangle;
-    triangle.positions = {{-1.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
-    triangle.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F}};
-    triangle.indices = {0, 1, 2};
-    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), triangle), .materials = {Material3D::create({.model = Model::Lambert, .mapTexture = layers, .alphaMap = {.layer = 0}})}}));
     renderEachFrame();
-    fixture.frames(1);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "A material of the model \"lambert\" reads its maps, its projection, its stochastic tiling and its normals in the space of the mesh on a mesh with normals, which the mesh it draws lacks. Give the mesh normals, or the material the model \"lit\" or \"unlit\".");
+    for (const Case& each : cases) {
+        const MeshData3D triangle{.positions = {{-1.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, .uv0 = each.uv0, .indices = {0, 1, 2}};
+        world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), triangle), .materials = {Material3D::create(each.material)}}));
+        fixture.frames(1);
+        ASSERT_NE(fixture.engine().getError(), nullptr);
+        EXPECT_EQ(std::string_view(fixture.engine().getError()->what()), each.sentence);
+        ASSERT_TRUE(fixture.engine().clearError());
+    }
 }
 
 } // namespace haylen::graphics3d

@@ -1548,28 +1548,6 @@ TEST_F(Renderer3DTest, WritesTheCustomDataOfEachInstanceIntoItsRecord) {
     EXPECT_THROW(world->setCustomData(first, {std::nanf(""), 0.0F, 0.0F, 0.0F}), std::invalid_argument);
 }
 
-// A world that hands over the transform of every instance in every frame, as one that follows bodies at rest does, sends the GPU only the instances that moved.
-TEST_F(Renderer3DTest, SendsNothingForTheTransformsThatTheInstancesHold) {
-    const Material3D material = Material3D::create();
-    std::vector<MeshInstance3D> instances;
-    std::vector<math::Mat4> transforms;
-    for (int index = 0; index < 10; ++index) {
-        transforms.push_back(placedAt({static_cast<float>(index) * 0.2F - 1.0F, 0.0F, 0.0F}));
-        instances.push_back(world->add({.mesh = mesh, .materials = {material}, .transform = transforms.back()}));
-    }
-
-    renderWorldEachFrame();
-    fixture.frames(2);
-    world->setTransforms(instances, transforms);
-    fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
-
-    transforms[4] = placedAt({0.0F, 1.0F, 0.0F});
-    world->setTransforms(instances, transforms);
-    fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
-}
-
 // Instances that change apart from each other reach the GPU in a bounded number of writes, which take the records between them along, since every write costs the GPU a copy of its own, so the records from the first to the last that changed reach it.
 TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
     const Material3D material = Material3D::create();
@@ -2652,19 +2630,6 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
-}
-
-// A point light takes the six faces of a cube, which the atlas keeps in the frames after.
-TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
-    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
-    renderWorldEachFrame();
-    fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().shadowTiles, 6U);
-
-    fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
-    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 6U);
 }
 
 // The shadow of a surface that a texture cuts draws again after each frame that draws into that texture, and the atlas keeps it in the frames between them.

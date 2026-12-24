@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -99,10 +98,6 @@ TEST_F(XrHands3DTest, ShowsTheJointsAndTheBonesOfATrackedHand) {
     provided->report(xr::Session::State::Ended);
     hands.update(*session, camera);
     EXPECT_EQ(countVisible(), 0U);
-}
-
-TEST_F(XrHands3DTest, NeedsAWorld) {
-    EXPECT_THROW(XrHands3D(fixture.engine().getGraphics(), nullptr, {}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

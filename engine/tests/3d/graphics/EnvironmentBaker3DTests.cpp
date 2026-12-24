@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <numbers>
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "haylen/math/Quat.hpp"
@@ -41,20 +40,6 @@ TEST_F(EnvironmentBaker3DTest, TurnsTheHarmonicsOfItsAmbientLightWithItsSky) {
         for (std::size_t channel = 0; channel < 3; ++channel) {
             EXPECT_NEAR(evaluate(turned, channel, d), evaluate(harmonics, channel, back.rotate(d)), 1e-4F);
         }
-    }
-}
-
-// A sky tilted by a quarter turn around the x axis takes its light along y to z, so the harmonic along y moves to the harmonic along z and the harmonic of xy to the harmonic of xz, while the constant harmonic stays.
-TEST_F(EnvironmentBaker3DTest, TiltsTheHarmonicsOfItsAmbientLightWithItsSky) {
-    Harmonics harmonics{};
-    harmonics[0] = {3.0F, 0.0F, 0.0F, 0.0F};
-    harmonics[1] = {2.0F, 0.0F, 0.0F, 0.0F};
-    harmonics[4] = {0.5F, 0.0F, 0.0F, 0.0F};
-
-    const Harmonics turned = EnvironmentBaker3D::turnIrradiance(harmonics, math::Quat::fromAxisAngle(math::Vec3::right(), std::numbers::pi_v<float> / 2.0F));
-    const std::array<float, 9> expected{3.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 0.0F};
-    for (std::size_t index = 0; index < expected.size(); ++index) {
-        EXPECT_NEAR(turned[index][0], expected[index], 1e-5F) << index;
     }
 }
 

@@ -301,16 +301,15 @@ TEST_F(MeshTools3DTest, StripBecomesAListThatKeepsTheWinding) {
     EXPECT_EQ(list, (std::vector<std::uint32_t>{0, 1, 2, 2, 1, 3, 2, 3, 4}));
 }
 
-TEST_F(MeshTools3DTest, TheSameSeedSamplesTheSamePoints) {
+TEST_F(MeshTools3DTest, TheSeedPicksThePointsOfItsSamples) {
     const MeshData3D sphere = Primitives3D::sphere({});
     const std::vector<MeshTools3D::Sample> first = MeshTools3D::samplePoints(sphere, {.count = 32, .seed = 7});
     const std::vector<MeshTools3D::Sample> second = MeshTools3D::samplePoints(sphere, {.count = 32, .seed = 7});
+    const std::vector<MeshTools3D::Sample> other = MeshTools3D::samplePoints(sphere, {.count = 32, .seed = 8});
 
     ASSERT_EQ(first.size(), 32U);
-    ASSERT_EQ(second.size(), 32U);
-    for (std::size_t index = 0; index < first.size(); ++index) {
-        EXPECT_EQ(first[index].position, second[index].position);
-    }
+    EXPECT_TRUE(std::ranges::equal(first, second, {}, &MeshTools3D::Sample::position, &MeshTools3D::Sample::position));
+    EXPECT_FALSE(std::ranges::equal(first, other, {}, &MeshTools3D::Sample::position, &MeshTools3D::Sample::position));
 }
 
 TEST_F(MeshTools3DTest, SamplesSpreadByTheAreaAndTheWeights) {
