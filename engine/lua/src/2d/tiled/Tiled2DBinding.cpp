@@ -124,7 +124,7 @@ void Tiled2DBinding::pushObject(lua_State* L, const haylen::tiled::Object2D& obj
     setNumber(L, "rotation", object.rotation);
     setBoolean(L, "visible", object.visible);
     setNumber(L, "opacity", object.opacity);
-    setString(L, "shape", haylen::tiled::Object2D::shapeName(object.shape));
+    setString(L, "shape", haylen::core::EnumNames<haylen::tiled::Object2D::Shape>::name(object.shape));
     setInteger(L, "gid", object.gid);
     setString(L, "template", object.templatePath);
     pushPoints(L, object.points);
@@ -179,7 +179,7 @@ void Tiled2DBinding::pushLayer(lua_State* L, const haylen::tiled::Layer2D& layer
     setInteger(L, "id", layer.id);
     setString(L, "name", layer.name);
     setString(L, "type", layer.type);
-    setString(L, "kind", haylen::tiled::Layer2D::kindName(layer.kind));
+    setString(L, "kind", haylen::core::EnumNames<haylen::tiled::Layer2D::Kind>::name(layer.kind));
     setBoolean(L, "visible", layer.visible);
     setNumber(L, "opacity", layer.opacity);
     setString(L, "blend", haylen::core::EnumNames<haylen::graphics::BlendMode::Type>::name(layer.blend));

@@ -3,7 +3,6 @@
 #include <array>
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "haylen/2d/tiled/Properties2D.hpp"
@@ -69,13 +68,15 @@ struct Object2D {
     Text text{};
     Properties2D properties{};
     std::string templatePath{};
-
-    [[nodiscard]] static std::string_view shapeName(Shape value) noexcept;
 };
 
 } // namespace haylen::tiled
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::tiled::Object2D::Shape> : EnumTable<haylen::tiled::Object2D::Shape> {
+    static constexpr std::array<Entry, 8> kNames{{{"rectangle", Value::Rectangle}, {"ellipse", Value::Ellipse}, {"capsule", Value::Capsule}, {"point", Value::Point}, {"polygon", Value::Polygon}, {"polyline", Value::Polyline}, {"text", Value::Text}, {"tile", Value::Tile}}};
+};
 
 template <> struct EnumNames<haylen::tiled::Object2D::HorizontalAlign> : EnumTable<haylen::tiled::Object2D::HorizontalAlign> {
     static constexpr std::array<Entry, 4> kNames{{{"left", Value::Left}, {"center", Value::Center}, {"right", Value::Right}, {"justify", Value::Justify}}};

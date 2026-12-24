@@ -295,9 +295,6 @@ TEST_F(MapTest, ConvertsCellsForEveryOrientation) {
             }
         }
     }
-
-    EXPECT_EQ(Layer2D::kindName(Layer2D::Kind::Group), "group");
-    EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Polyline), "polyline");
 }
 
 TEST_F(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
@@ -314,7 +311,6 @@ TEST_F(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     EXPECT_EQ(objects[6].opacity, 0.25F);
     EXPECT_EQ(objects[0].opacity, 1.0F);
     EXPECT_EQ(objects[9].shape, Object2D::Shape::Capsule);
-    EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Capsule), "capsule");
 
     // Rows slide right by the horizontal skew and columns slide down by the vertical skew.
     EXPECT_EQ(map.cellToWorld(2, 3), haylen::math::Vec2(56.0F, 56.0F));

@@ -1,13 +1,14 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "haylen/2d/tiled/Object2D.hpp"
 #include "haylen/2d/tiled/Properties2D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -70,8 +71,6 @@ struct Layer2D {
 
     std::vector<Layer2D> layers{};
 
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-
     // Whether a chunk at the cell `x`, `y` of the size `width` by `height` lies within `kMaxChunkReach` of the origin.
     [[nodiscard]] static bool isChunkInReach(std::int64_t x, std::int64_t y, std::int64_t width, std::int64_t height) noexcept;
 
@@ -87,3 +86,11 @@ struct Layer2D {
 };
 
 } // namespace haylen::tiled
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::tiled::Layer2D::Kind> : EnumTable<haylen::tiled::Layer2D::Kind> {
+    static constexpr std::array<Entry, 4> kNames{{{"tile", Value::Tile}, {"object", Value::Object}, {"image", Value::Image}, {"group", Value::Group}}};
+};
+
+} // namespace haylen::core

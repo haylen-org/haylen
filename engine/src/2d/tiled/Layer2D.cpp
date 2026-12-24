@@ -11,21 +11,6 @@ bool Layer2D::isChunkInReach(std::int64_t x, std::int64_t y, std::int64_t width,
     return columns && rows;
 }
 
-std::string_view Layer2D::kindName(Kind value) noexcept {
-    switch (value) {
-    case Kind::Tile:
-        return "tile";
-    case Kind::Object:
-        return "object";
-    case Kind::Image:
-        return "image";
-    case Kind::Group:
-        return "group";
-    }
-
-    return "tile";
-}
-
 std::uint32_t Layer2D::getGid(int column, int row) const noexcept {
     if (!infinite) {
         if (column < 0 || row < 0 || column >= width || row >= height) {

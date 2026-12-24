@@ -53,14 +53,13 @@ haylen::procedural2d::Region2D Procedural2DBinding::readTiledObject(lua_State* L
     fields.read("rotation", object.rotation);
     fields.read("points", object.points);
 
-    for (int kind = 0; kind <= static_cast<int>(haylen::tiled::Object2D::Shape::Tile); ++kind) {
-        if (haylen::tiled::Object2D::shapeName(static_cast<haylen::tiled::Object2D::Shape>(kind)) == shape) {
-            object.shape = static_cast<haylen::tiled::Object2D::Shape>(kind);
-            return haylen::procedural2d::Region2D::fromObject(object);
-        }
+    const std::optional<haylen::tiled::Object2D::Shape> named = haylen::core::EnumNames<haylen::tiled::Object2D::Shape>::fromName(shape);
+    if (!named) {
+        throw std::invalid_argument("Unknown Tiled object shape \"" + shape + "\".");
     }
 
-    throw std::invalid_argument("Unknown Tiled object shape \"" + shape + "\".");
+    object.shape = *named;
+    return haylen::procedural2d::Region2D::fromObject(object);
 }
 
 haylen::procedural2d::Region2D Procedural2DBinding::readRegion(lua_State* L, int index) {
