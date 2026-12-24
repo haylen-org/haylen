@@ -728,7 +728,7 @@ A cell that breaks a rule of this table raises a sentence that names it, as [Err
 
 ### cells:update(viewers, dt)
 
-Loads the cells that came into reach, nearest first, lets the cells go that left the reach of every viewer, and moves the fades and the retries on by `dt` seconds. The value `viewers` is one Vec3 in the world or a list of them, such as one for each player. Call it once in every update. A viewer that is not finite raises `The viewers of the cells of a world must be finite points.`.
+Loads the cells that came into reach, nearest first, lets the cells go that left the reach of every viewer, and moves the fades and the retries on by `dt` seconds. The value `viewers` is one Vec3 in the world or a list of them, such as one for each player. Call it once in every update. A viewer that is not finite raises `The viewers of the cells of a world must be finite points.`. While the `parent` of the cells or a node above it is scaled to nothing, the cells stay as they are.
 
 An empty list of viewers makes every cell leave at once: the loads that run are given up, and the cells that stand start to unload. So a game whose player is gone for a moment, such as between a defeat and the next start, must not pass an empty list, or the whole world around the player loads again. It passes the last place of the player until the player is back.
 

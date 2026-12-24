@@ -298,6 +298,11 @@ void WorldCells3D::update(std::span<const math::Vec3> viewers, float deltaSecond
         throw std::invalid_argument("The cells of a world move on by a finite number of seconds from 0 up.");
     }
 
+    // A node above the cells that is scaled to nothing leaves no place to measure from, so the cells wait as they are until it has a size again.
+    if (!root.getWorldMatrix().isInvertible()) {
+        return;
+    }
+
     // clang-format off
     run([this, viewers, deltaSeconds] {
         localViewers.clear();
