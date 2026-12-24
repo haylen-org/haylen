@@ -417,7 +417,7 @@ class CommandsTest:
         assert (notes["category"], notes["identifier"], puzzle["category"], puzzle["identifier"]) == (None, None, "game", "com.example.puzzle")
         plain = json.loads((tmp_path / "notes" / "haylen.json").read_text(encoding="utf-8"))
         assert "category" not in plain and "identifier" not in plain
-        assert json.loads((tmp_path / "notes" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "app.AppPlugin"
+        assert json.loads((tmp_path / "notes" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "com.haylen.plugins.app.AppPlugin"
         named = json.loads((tmp_path / "puzzle" / "haylen.json").read_text(encoding="utf-8"))
         assert list(named)[:6] == ["name", "identifier", "version", "build", "category", "description"]
         assert json.loads((tmp_path / "puzzle" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "com.example.puzzle.app.AppPlugin"

@@ -62,8 +62,8 @@ class AppScaffold:
             shutil.copy2(source, target)
         # A starter other than the app itself holds no native code of its own.
         if starter is AppStarter.APP:
-            # The Kotlin package of the plugin follows the identifier of the app, apart from the namespace of the app module, which the identifier takes.
-            package = f"{identifier}.{AppScaffold.PLUGIN}" if identifier is not None else AppScaffold.PLUGIN
+            # The Kotlin package of the plugin follows the identifier of the app, apart from the namespace of the app module, which the identifier takes, and without one it is the package that the id of the plugin gives.
+            package = f"{identifier}.{AppScaffold.PLUGIN}" if identifier is not None else None
             PluginScaffold.create(folder / "plugins" / AppScaffold.PLUGIN, AppScaffold.PLUGIN, package)
 
         manifest_path = folder / AppManifest.FILE
