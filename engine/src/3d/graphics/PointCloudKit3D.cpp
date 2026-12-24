@@ -78,7 +78,7 @@ std::size_t PointCloudKit3D::getMostTextures() const noexcept {
 
 void PointCloudKit3D::see(std::shared_ptr<PointCloudBody3D> body, const PointPlanner3D::Sight& sight) {
     const std::uint64_t id = body->getId();
-    seen.push_back({.body = std::move(body), .id = id, .sight = sight});
+    seen.push_back({.body = std::move(body), .id = id, .place = seen.size(), .sight = sight});
 }
 
 bool PointCloudKit3D::isSameView() const noexcept {
@@ -93,7 +93,7 @@ void PointCloudKit3D::update() {
     }
 
     looked = true;
-    std::ranges::sort(seen, {}, &Seen::id);
+    std::ranges::sort(seen, {}, [](const Seen& view) { return std::pair(view.id, view.place); });
     if (!changed && isSameView()) {
         seen.clear();
         return;

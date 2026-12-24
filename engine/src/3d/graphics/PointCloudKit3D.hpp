@@ -85,10 +85,11 @@ class PointCloudKit3D final {
     [[nodiscard]] const Mesh3D& getMesh(std::size_t points);
 
   private:
-    // A view of a cloud, by the number of the cloud, which outlives it.
+    // A view of a cloud, by the number of the cloud, which outlives it, and its place among the views of the frame, since several views may see one cloud.
     struct Seen {
         std::shared_ptr<PointCloudBody3D> body{};
         std::uint64_t id = 0;
+        std::size_t place = 0;
         PointPlanner3D::Sight sight{};
     };
 
