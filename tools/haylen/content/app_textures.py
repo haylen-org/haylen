@@ -24,6 +24,10 @@ class AppTextures:
     OPENEXR_FORMATS = ("none",)
     OPENEXR_PROFILE: Mapping[str, object] = {"mipmaps": True}
 
+    # Why an image of a model stays as it is.
+    LIGHT = "it holds the light of a model, whose dark parts would show the blocks of a compressed texture"
+    PIXELS = "a model reads its pixels for a layer of a material, a video or a procedural texture"
+
     def __init__(self, tool: ModelTool) -> None:
         self.tool = tool
 
@@ -43,15 +47,15 @@ class AppTextures:
         section = app.section("textures")
         logo = app.section("splash").get("logo")
         files = layout.unprepared()
-        lights = AppTextures.lights(files) if section.get("rules") else frozenset()
+        kept = AppTextures.kept(files) if section.get("rules") else {}
         tasks = []
         for path, source in files.items():
             asset = PackageLayout.asset_path(path)
             if asset is None or asset == logo or not AppTextures.takes(path):
                 continue
             profile = AssetProfiles.of_asset(section, asset)
-            if profile is not None and path in lights:
-                tasks.append(AssetTask(path, source, path, {"light": True}, functools.partial(self.keep, source)))
+            if profile is not None and path in kept:
+                tasks.append(AssetTask(path, source, path, {"kept": kept[path]}, functools.partial(self.keep, source, kept[path])))
             elif profile is not None:
                 tasks.append(self.task(path, source, AssetProfiles.formats(profile, layout.platform), profile))
             elif FileSuffix.of(path) == AppTextures.OPENEXR:
@@ -59,16 +63,19 @@ class AppTextures:
         return tasks
 
     @staticmethod
-    def lights(files: Mapping[str, Path]) -> frozenset[str]:
-        """The images that hold the light of the models beside them, which stay as they are, since the blocks of every compressed format show in the dark parts of the light."""
-        models = {path: file for path, file in files.items() if ModelFormats.is_gltf(path) and AppModels.takes(path)}
-        return frozenset(image for path, file in models.items() for image in GltfReferences.lights(GltfReferences.read(file), path))
+    def kept(files: Mapping[str, Path]) -> dict[str, str]:
+        """The images of the models beside them that stay as they are, each with the reason: those that hold light, whose dark parts would show the blocks of a compressed texture, and those whose pixels the engine reads, which only the GPU reads in a compressed texture."""
+        found = {}
+        for path, file in files.items():
+            if ModelFormats.is_gltf(path) and AppModels.takes(path):
+                document = GltfReferences.read(file)
+                found |= dict.fromkeys(GltfReferences.pixels(document, path), AppTextures.PIXELS)
+                found |= dict.fromkeys(GltfReferences.lights(document, path), AppTextures.LIGHT)
+        return found
 
-    def keep(self, source: Path, output: Path) -> None:
+    def keep(self, source: Path, reason: str, output: Path) -> None:
         """Writes no texture, so the package takes the image itself, and says why the rule does not apply."""
-        self.tool.context.terminal.note(
-            f'Kept `{Repository.shown(source)}` as it is, although a rule of "textures" names it, since it holds the light of a model, whose dark parts would show the blocks of a compressed texture.'
-        )
+        self.tool.context.terminal.note(f'Kept `{Repository.shown(source)}` as it is, although a rule of "textures" names it, since {reason}.')
 
     def task(self, path: str, source: Path, formats: tuple[str, ...], profile: Mapping[str, object]) -> AssetTask:
         options = {**profile, "formats": list(formats)}

@@ -18,6 +18,12 @@ class GltfReferences:
     LIGHTMAP = "HAYLEN_lightmap"
     IMAGE_LIGHTS = "EXT_lights_image_based"
     REFLECTION_PROBE = "HAYLEN_reflection_probe"
+    # The extensions of a texture that name its image in another format than PNG and JPEG.
+    IMAGE_FORMATS = ("EXT_texture_webp", "KHR_texture_basisu")
+    # The extensions whose images the engine reads by their pixels: those that add a layer to a material, by the start of their names, the videos of textures and the graphs that paint textures.
+    LAYERS = "KHR_materials_"
+    VIDEO = "KHR_texture_video"
+    PROCEDURALS = "KHR_texture_procedurals"
 
     @staticmethod
     def read(file: Path) -> dict[str, object]:
@@ -56,14 +62,46 @@ class GltfReferences:
         """The package paths of the images beside a glTF file at a package path that hold light, the baked light of its materials and the faces of its image-based lights and of the reflection probes of its nodes."""
         baked = [GltfReferences.extension(material, GltfReferences.LIGHTMAP) for material in GltfReferences.objects(document, "materials")]
         named = [texture.get("index") for light in baked for texture in light.values() if isinstance(texture, dict)]
-        sources = [texture.get("source") for index, texture in enumerate(GltfReferences.objects(document, "textures")) if index in named]
+        sources = GltfReferences.sources(document, named)
         for light in GltfReferences.objects(GltfReferences.extension(document, GltfReferences.IMAGE_LIGHTS), "lights"):
             levels = light.get("specularImages")
             sources += [image for level in levels if isinstance(level, list) for image in level] if isinstance(levels, list) else []
         for node in GltfReferences.objects(document, "nodes"):
             faces = GltfReferences.extension(node, GltfReferences.REFLECTION_PROBE).get("faces")
             sources += faces if isinstance(faces, list) else []
-        return GltfReferences.resolve([image.get("uri") for index, image in enumerate(GltfReferences.objects(document, "images")) if index in sources], path)
+        return GltfReferences.images(document, path, sources)
+
+    @staticmethod
+    def pixels(document: dict[str, object], path: str) -> tuple[str, ...]:
+        """The package paths of the images beside a glTF file at a package path whose pixels the engine reads as the model loads: the maps of the layers of its materials, the images of its textures with a video and those that its procedural graphs read."""
+        named = [index for index, texture in enumerate(GltfReferences.objects(document, "textures")) if GltfReferences.extension(texture, GltfReferences.VIDEO)]
+        named += GltfReferences.values(GltfReferences.extension(document, GltfReferences.PROCEDURALS), "texture")
+        for material in GltfReferences.objects(document, "materials"):
+            extensions = material.get("extensions")
+            for name, layer in extensions.items() if isinstance(extensions, dict) else ():
+                if name.startswith(GltfReferences.LAYERS):
+                    named += GltfReferences.values(layer, "index")
+        return GltfReferences.images(document, path, GltfReferences.sources(document, named))
+
+    @staticmethod
+    def values(part: object, key: str) -> list[object]:
+        """Every value of a key in a part of a glTF document at any depth, without those of the extensions of what it holds."""
+        if isinstance(part, list):
+            return [value for item in part for value in GltfReferences.values(item, key)]
+        if not isinstance(part, dict):
+            return []
+        return [*([part[key]] if key in part else []), *(value for name, item in part.items() if name != "extensions" for value in GltfReferences.values(item, key))]
+
+    @staticmethod
+    def sources(document: dict[str, object], textures: list[object]) -> list[object]:
+        """The places of the images that textures of a glTF document show, those of the extensions of image formats too."""
+        shown = [texture for index, texture in enumerate(GltfReferences.objects(document, "textures")) if index in textures]
+        return [source for texture in shown for source in (texture.get("source"), *(GltfReferences.extension(texture, name).get("source") for name in GltfReferences.IMAGE_FORMATS))]
+
+    @staticmethod
+    def images(document: dict[str, object], path: str, places: list[object]) -> tuple[str, ...]:
+        """The package paths of the images at some places of a glTF document that lie beside its file."""
+        return GltfReferences.resolve([image.get("uri") for index, image in enumerate(GltfReferences.objects(document, "images")) if index in places], path)
 
     @staticmethod
     def extension(item: dict[str, object], name: str) -> dict[str, object]:

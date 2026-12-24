@@ -73,6 +73,21 @@ class AppTexturesTest:
         assert fixture.assets.update(fixture.layout("ios")) == [page, mirror, sky]
         assert fixture.layout("ios").files()[page] != fixture.app / page
 
+    def test_an_image_whose_pixels_a_model_reads_stays_as_it_is(self, tmp_path, monkeypatch):
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {"textures": {"profiles": {"all": {}}, "rules": [{"match": "**", "profile": "all"}]}})
+        document = {
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "extensions": {"KHR_materials_clearcoat": {"clearcoatTexture": {"index": 1}}}}],
+            "textures": [{"source": 0}, {"extensions": {"EXT_texture_webp": {"source": 1}}}, {"source": 2, "extensions": {"KHR_texture_video": {"source": 0}}}, {"source": 3}],
+            "images": [{"uri": "paint.png"}, {"uri": "coat.webp"}, {"uri": "poster.png"}, {"uri": "noise.png"}],
+            "extensions": {"KHR_texture_procedurals": {"procedurals": [{"nodes": [{"inputs": {"file": {"texture": 3}}}]}]}},
+        }
+        fixture.file("models/car.gltf", json.dumps(document).encode())
+        images = {f"content/models/{name}": fixture.file(f"models/{name}") for name in ("coat.webp", "noise.png", "paint.png", "poster.png")}
+        fixture.assets.update(fixture.layout("ios"))
+        files = fixture.layout("ios").files()
+        assert [path for path, source in images.items() if files[path] != source] == ["content/models/paint.png"]
+        assert fixture.tooling.output.getvalue().count("since a model reads its pixels") == 3
+
     def test_a_texture_keeps_the_path_of_its_image_besides_the_suffix_of_openexr(self):
         assert AppTextures.output("content/ui/panel.png") == "content/ui/panel.png"
         assert AppTextures.output("content/skies/studio.exr") == "content/skies/studio.ktx2"
