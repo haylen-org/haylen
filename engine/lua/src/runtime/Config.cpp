@@ -49,7 +49,7 @@ Config Config::fromJson(const haylen::core::Json& section) {
             throw std::invalid_argument("The \"lua.memoryBudget\" value in \"haylen.json\" must be a number of megabytes from 16 to 4096.");
         }
 
-        config.memoryBudget = static_cast<std::size_t>(std::llround(megabytes->get<double>() * 1024.0 * 1024.0));
+        config.memoryBudget = static_cast<std::uint64_t>(std::llround(megabytes->get<double>() * 1024.0 * 1024.0));
     }
 
     if (const auto seed = section.find("hashSeed"); seed != section.end()) {

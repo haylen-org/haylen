@@ -76,7 +76,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     }
 
     if (megabytes) {
-        options.budget.memory = static_cast<std::size_t>(std::llround(*megabytes * 1024.0 * 1024.0));
+        options.budget.memory = static_cast<std::uint64_t>(std::llround(*megabytes * 1024.0 * 1024.0));
     }
 
     const int owner = lua::Owners::pushOwner(L, fields);

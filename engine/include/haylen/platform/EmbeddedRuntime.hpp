@@ -2,7 +2,6 @@
 
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -79,11 +78,11 @@ class EmbeddedRuntime final {
     // The longest side of the surface in pixels.
     static constexpr int kMaxSide = 8192;
 
-    // The bounds of the budget of its Lua, which the section `lua` of `haylen.json` keeps too.
+    // The bounds of the budget of its Lua, which the section `lua` of `haylen.json` keeps too. The most memory passes what an address of 32 bits counts, as on the web, so the bytes of a budget take 64.
     static constexpr std::chrono::milliseconds kMinBudgetTime{100};
     static constexpr std::chrono::milliseconds kMaxBudgetTime{600000};
-    static constexpr std::size_t kMinBudgetMemory = std::size_t{16} * 1024 * 1024;
-    static constexpr std::size_t kMaxBudgetMemory = std::size_t{4096} * 1024 * 1024;
+    static constexpr std::uint64_t kMinBudgetMemory = std::uint64_t{16} * 1024 * 1024;
+    static constexpr std::uint64_t kMaxBudgetMemory = std::uint64_t{4096} * 1024 * 1024;
 
     // Takes the number that names the app among the embedded apps of the app around it. Throws `std::invalid_argument` for options without a package, a size or a density that is not positive and finite, or a surface whose side in pixels passes `kMaxSide` or a budget outside its bounds, and for a bus that the mixer of the app around it does not have.
     EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options options);

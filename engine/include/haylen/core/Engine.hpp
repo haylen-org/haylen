@@ -483,7 +483,7 @@ class Engine final {
     // The bounds of the Lua of an embedded app, which the Lua layer holds the app to in every entry of the host and in the memory of its Lua state, so a loop that never ends or a leak stops that app alone.
     struct Budget {
         std::chrono::milliseconds time{5000};
-        std::size_t memory = std::size_t{256} * 1024 * 1024;
+        std::uint64_t memory = std::uint64_t{256} * 1024 * 1024;
     };
 
     // The app around an embedded app: the composer of its frames, which the frames of the embedded app join, and the function that runs a part of such a frame as work of the embedded app, so its log lines and its objects count as those of that app.

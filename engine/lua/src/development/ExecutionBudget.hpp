@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -35,7 +36,7 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
     // What the budget allows: the time of each entry and the bytes of the Lua state.
     struct Limits {
         std::chrono::milliseconds time{};
-        std::size_t memory = 0;
+        std::uint64_t memory = 0;
     };
 
     // Times a call of the host into the engine from its start to its end under the name of its step. A call inside another one keeps the time of the outer one, and the entry of another budget that runs inside it holds its clock until that entry ends.

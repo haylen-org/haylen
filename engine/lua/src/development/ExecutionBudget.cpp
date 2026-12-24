@@ -91,7 +91,7 @@ void ExecutionBudget::finishApp() noexcept {
     exhausted = false;
     memoryExhausted = false;
     refusal.reset();
-    limits.memory = std::max(limits.memory, used + limits.memory / kStopMemoryShare);
+    limits.memory = std::max<std::uint64_t>(limits.memory, used + limits.memory / kStopMemoryShare);
 
     if (entries > 0) {
         deadline = Clock::now() + limits.time;

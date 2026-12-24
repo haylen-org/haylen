@@ -2,7 +2,6 @@
 
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -36,7 +35,7 @@ struct Config {
     std::chrono::milliseconds executionBudget{5000};
 
     // The bytes that the Lua state of an app in development may hold before the engine cancels the app.
-    std::size_t memoryBudget = std::size_t{1024} * 1024 * 1024;
+    std::uint64_t memoryBudget = std::uint64_t{1024} * 1024 * 1024;
 
     // The seed of the hashes of strings, which sets the order that `pairs` visits string keys in, so every Lua state with the same seed visits them in the same order on every machine. Without one, each Lua state takes a seed of its own.
     std::optional<std::uint32_t> hashSeed;
