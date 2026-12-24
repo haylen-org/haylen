@@ -94,7 +94,7 @@ void NetworkToolsPlugin::startRecordings() {
     // clang-format off
     watch.forEachPeer([this, &watch](const PeerClient& peer) {
         if (!watch.isRecording(peer, PeerWatch::Recorder::Tools)) {
-            watch.startRecording(peer, PeerWatch::kMaxRecording, [this](std::uint32_t player, std::vector<std::byte> bytes) { save(player, std::move(bytes)); }, PeerWatch::Recorder::Tools);
+            watch.startRecording(peer, PeerWatch::kMaxRecording, [this](std::uint32_t player, std::vector<std::byte> bytes) { save(player, std::move(bytes)); }, PeerWatch::Recorder::Tools, getLifetime());
         }
     });
     // clang-format on

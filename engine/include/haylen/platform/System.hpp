@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -119,17 +120,17 @@ class System final {
     // The text on the clipboard for a paste of the person into a field of the UI, or an empty string when it holds no text.
     [[nodiscard]] std::string getClipboard() const;
 
-    // Reads the text on the clipboard for the app and calls back at a later pump with `Granted` and the text, or with `Denied` or `Unsupported` and the sentence that says why. Some platforms ask the person before an app reads it, such as iOS and browsers, and a platform without a clipboard answers `Unsupported`.
-    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback);
+    // Reads the text on the clipboard for the app and calls back at a later pump with `Granted` and the text, or with `Denied` or `Unsupported` and the sentence that says why. Some platforms ask the person before an app reads it, such as iOS and browsers, and a platform without a clipboard answers `Unsupported`. The end of the owner drops the answer.
+    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback, core::Lifetime owner = {});
 
-    // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key.
-    void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
+    // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key. The end of the owner drops the answer, and the text still reaches the clipboard.
+    void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
-    // Reads the licenses of what the app ships, the ones of its plugins included, for a screen that shows its credits, and calls back at a later pump with the whole list in the order of the notices, or with no license and the reason: `HAYLEN_RESULT_UNSUPPORTED` where the platform hands the app no file of its notices, and `HAYLEN_RESULT_FAILED` when a file is missing or did not download.
-    void readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback);
+    // Reads the licenses of what the app ships, the ones of its plugins included, for a screen that shows its credits, and calls back at a later pump with the whole list in the order of the notices, or with no license and the reason: `HAYLEN_RESULT_UNSUPPORTED` where the platform hands the app no file of its notices, and `HAYLEN_RESULT_FAILED` when a file is missing or did not download. The end of the owner drops the answer.
+    void readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback, core::Lifetime owner = {});
 
-    // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window.
-    [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback);
+    // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window. The end of the owner drops the answer.
+    [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback, core::Lifetime owner = {});
 
     // Delivers the answers and the licenses the platform gave since the last pump and publishes the changes of the theme, the battery, the power saving, the thermal state, the time zone and the languages, and returns whether it delivered or published anything. The engine calls it at the start of every frame.
     bool pump();

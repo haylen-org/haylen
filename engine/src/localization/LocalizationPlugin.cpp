@@ -64,7 +64,7 @@ void LocalizationPlugin::start(core::Engine& engine) {
     addConfiguredLanguages();
     loadArrivedLanguages();
     if (!awaited.empty()) {
-        engine.getContent().bringBeforeStart(awaited, [this] { loadArrivedLanguages(); });
+        engine.getContent().bringBeforeStart(awaited, [this] { loadArrivedLanguages(); }, getLifetime());
     }
 }
 

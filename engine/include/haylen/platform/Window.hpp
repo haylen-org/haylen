@@ -128,11 +128,11 @@ class Window {
     [[nodiscard]] virtual float getDpiScale() const noexcept = 0;
     [[nodiscard]] virtual bool isFullscreen() const noexcept = 0;
 
-    // Sets the fullscreen of the app: leaves fullscreen, or covers the display of the window at the mode that the desktop runs in. The callback runs exactly once on the frame thread, during the call or at a later frame, with `Granted` once the window is fullscreen or left it, or `Denied` or `Unsupported` with the sentence that says why, such as a browser that goes fullscreen only shortly after an input of the person. A newer change replaces one that the window has not finished, which answers `Denied`, as does a change that the window closes before. An empty callback means that the caller does not want the answer, which then reaches nobody. While a request of another owner decides fullscreen, the window keeps the value of the request and answers `Denied`, and takes the value of the app once no request lasts.
-    void setFullscreen(bool value, std::function<void(SystemAnswer answer)> callback);
+    // Sets the fullscreen of the app: leaves fullscreen, or covers the display of the window at the mode that the desktop runs in. The callback runs exactly once on the frame thread, during the call or at a later frame, with `Granted` once the window is fullscreen or left it, or `Denied` or `Unsupported` with the sentence that says why, such as a browser that goes fullscreen only shortly after an input of the person. A newer change replaces one that the window has not finished, which answers `Denied`, as does a change that the window closes before. An empty callback means that the caller does not want the answer, which then reaches nobody. The end of the owner drops the answer alone, and the window keeps what it was asked for. While a request of another owner decides fullscreen, the window keeps the value of the request and answers `Denied`, and takes the value of the app once no request lasts.
+    void setFullscreen(bool value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Covers the display with the id, or the display of the window while the id is empty, at the mode that the desktop runs in, or exclusively in a mode of the display, which the display runs in while the window holds it. Desktops move the window to the display first, browsers go fullscreen on the screen where the person let the page see every screen, and the other platforms keep the window on its display in the mode that the system picks. Throws `std::invalid_argument` for a display that is not connected or a mode that the display does not list. It answers like `setFullscreen`, with `Unsupported` where the platform cannot go fullscreen there.
-    void enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback);
+    void enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Adds a request of fullscreen on or off, at the mode that the desktop runs in, which answers like `setFullscreen` once the window applied what the requests combine to.
     core::Connection addFullscreen(bool value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
@@ -152,7 +152,7 @@ class Window {
     [[nodiscard]] bool isMouseRaw() const noexcept;
 
     // Puts the mouse in the mode and answers like `setFullscreen`, while a request that the platform grants after a newer one leaves the mode to the newer one. Every platform grants `Normal`. Desktops grant every mode, and a mode that holds the pointer lets it go while the window has no focus and holds it again once the window gets it back. Browsers hide the pointer over the canvas, lock it only during a click or a key of the person and keep no pointer inside the page, iPads and Mac Catalyst windows hide the pointer and lock it where the system lets the app, such as an app that fills the screen, and phones, TVs and headsets have no pointer that an app controls, so the modes that they cannot keep answer `Unsupported`. The option `raw` asks a locked mouse for the counts of the device without the acceleration of the system, which desktops, Android, iPads and the browsers with the option `unadjustedMovement` of the Pointer Lock API give, and the platforms without it answer `Unsupported`. Throws `std::invalid_argument` as `requireMouseModeOptions` does. While a request of another owner decides the mode, the window answers `Denied` and takes the mode of the app once no request lasts.
-    void setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback);
+    void setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Adds a request of a mouse mode, which answers like `setMouseMode` once the window applied what the requests combine to.
     core::Connection addMouseMode(MouseMode value, MouseModeOptions options, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
@@ -166,7 +166,7 @@ class Window {
     [[nodiscard]] virtual Orientation getOrientation() const = 0;
 
     // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page. Every app starts with the lock of the `orientation` of its `haylen.json`. While a request of another owner decides the lock, the window answers `Denied` and takes the lock of the app once no request lasts.
-    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
+    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Adds a request of an orientation lock, which answers like `lockOrientation` once the window applied what the requests combine to.
     core::Connection addOrientationLock(Orientation value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
@@ -203,7 +203,7 @@ class Window {
 
     // Keeps the screen on and its saver away while the app shows, or leaves them to the settings of the system, and answers like `setFullscreen`, with `Denied` where a browser refuses its wake lock, such as for a page that hides. Game controllers keep neither the idle timer of iOS and tvOS nor the screen saver of desktops from running, so an app that players drive with them or that plays without input keeps the screen on.
     [[nodiscard]] virtual bool isScreenKeptOn() const noexcept = 0;
-    void setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback);
+    void setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Adds a request that keeps the screen on, which answers like `setKeepScreenOn` once the window applied it.
     core::Connection addKeepScreenOn(const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);

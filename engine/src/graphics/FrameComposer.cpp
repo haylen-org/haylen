@@ -368,8 +368,8 @@ void FrameComposer::present(const RenderTarget& target, int surface, math::Vec2 
     state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear, .transparent = transparent});
 }
 
-void FrameComposer::readScreen(Device::ReadCallback done) {
-    state->waitingReads.push_back(std::move(done));
+void FrameComposer::readScreen(Device::ReadCallback done, core::Lifetime owner) {
+    state->waitingReads.push_back(owner.guard(std::move(done)));
 }
 
 bool FrameComposer::isReadingScreen() const noexcept {

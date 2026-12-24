@@ -537,11 +537,7 @@ void WorldCells3D::start(Entry& entry, bool far) {
         ++groupHolders[group];
         entry.holdsGroup = true;
         // clang-format off
-        assets.preload(group, {}, [this, &entry, owner = part.build->getLifetime()](const std::vector<std::string>& failures) {
-            if (owner.isEnded()) {
-                return;
-            }
-
+        assets.preload(group, {}, [this, &entry](const std::vector<std::string>& failures) {
             run([this, &entry, &failures] {
                 if (failures.empty()) {
                     build(entry, false);
@@ -549,7 +545,7 @@ void WorldCells3D::start(Entry& entry, bool far) {
                     fail(entry, false, failures.front());
                 }
             });
-        });
+        }, part.build->getLifetime());
         // clang-format on
     } catch (const std::exception& failure) {
         fail(entry, far, failure.what());

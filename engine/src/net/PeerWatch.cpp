@@ -74,8 +74,8 @@ void PeerWatch::readConnections(std::vector<Connection>& connections) const {
     }
 }
 
-void PeerWatch::startRecording(const PeerClient& peer, std::size_t maxBytes, RecordingEnded ended, Recorder recorder) {
-    requirePeer(peer).startRecording(recorder, maxBytes, std::move(ended));
+void PeerWatch::startRecording(const PeerClient& peer, std::size_t maxBytes, RecordingEnded ended, Recorder recorder, core::Lifetime owner) {
+    requirePeer(peer).startRecording(recorder, maxBytes, owner.guard(std::move(ended)));
 }
 
 std::vector<std::byte> PeerWatch::stopRecording(const PeerClient& peer) {

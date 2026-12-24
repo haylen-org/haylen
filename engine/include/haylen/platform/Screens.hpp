@@ -13,6 +13,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/ScreensClient.hpp"
@@ -42,8 +43,8 @@ class Screens final {
     Screens(const Screens&) = delete;
     Screens& operator=(const Screens&) = delete;
 
-    // Asks the plugin to open its screen and returns the id of the screen. The callback runs once, in `pump`, with the result or with a failure: `busy` while another screen shows or waits, `notActive` in the background, also when the app goes there while the screen waits, `cancelled` or `timeout` when the app gave the screen up, which the timeout does while the screen waits too, and the failures of the platform, such as `cancelled` when the user closed the screen. Throws `std::invalid_argument` for an empty plugin or screen name, parameters that refer to a buffer they lack, or a timeout that is not positive.
-    std::uint64_t open(std::string plugin, std::string screen, Bridge::Payload params, Options options, Callback callback);
+    // Asks the plugin to open its screen and returns the id of the screen. The callback runs once, in `pump`, with the result or with a failure: `busy` while another screen shows or waits, `notActive` in the background, also when the app goes there while the screen waits, `cancelled` or `timeout` when the app gave the screen up, which the timeout does while the screen waits too, and the failures of the platform, such as `cancelled` when the user closed the screen. The end of the owner drops the call, and the screen shows on until it closes. Throws `std::invalid_argument` for an empty plugin or screen name, parameters that refer to a buffer they lack, or a timeout that is not positive.
+    std::uint64_t open(std::string plugin, std::string screen, Bridge::Payload params, Options options, Callback callback, core::Lifetime owner = {});
 
     // Gives up a screen, which fails with the code `cancelled` at the next pump, and asks the platform to dismiss it. The app stays covered until the platform reports the screen gone. Returns `false` when the screen already settled.
     bool cancel(std::uint64_t id);

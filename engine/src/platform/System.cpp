@@ -60,8 +60,8 @@ std::string System::getClipboard() const {
     return std::string(clipboard.getText());
 }
 
-void System::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
-    Callback reply = awaitReply(std::move(callback));
+void System::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback, core::Lifetime owner) {
+    Callback reply = awaitReply(owner.guard(std::move(callback)));
     if (!clipboard.isPresent()) {
         reply({.state = SystemAnswer::State::Unsupported, .message = std::string(ClipboardClient::kAbsent)}, {});
         return;
@@ -70,8 +70,8 @@ void System::readClipboard(std::function<void(SystemAnswer answer, std::string t
     clipboard.readText(ContractClipboard::make(std::move(reply)));
 }
 
-void System::setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback) {
-    std::function<void(SystemAnswer)> reply = awaitAnswer(std::move(callback));
+void System::setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
+    std::function<void(SystemAnswer)> reply = awaitAnswer(std::move(callback), std::move(owner));
     if (!clipboard.isPresent()) {
         reply({.state = SystemAnswer::State::Unsupported, .message = std::string(ClipboardClient::kAbsent)});
         return;
@@ -80,8 +80,8 @@ void System::setClipboard(std::string_view text, std::function<void(SystemAnswer
     clipboard.setText(text, ContractAnswers::make(std::move(reply)));
 }
 
-void System::readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback) {
-    licenses->read(std::move(callback));
+void System::readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback, core::Lifetime owner) {
+    licenses->read(owner.guard(std::move(callback)));
 }
 
 // The platform may answer during the call, and the answer waits for the next pump like any other. A call without a callback, such as a copy of the UI, keeps none.
@@ -101,7 +101,8 @@ System::Callback System::awaitReply(Callback callback) {
     // clang-format on
 }
 
-std::function<void(SystemAnswer)> System::awaitAnswer(std::function<void(SystemAnswer)> callback) {
+std::function<void(SystemAnswer)> System::awaitAnswer(std::function<void(SystemAnswer)> callback, core::Lifetime owner) {
+    callback = owner.guard(std::move(callback));
     // clang-format off
     Callback reply = awaitReply(callback ? Callback([callback = std::move(callback)](SystemAnswer answer, std::string) { callback(std::move(answer)); }) : Callback());
     // clang-format on

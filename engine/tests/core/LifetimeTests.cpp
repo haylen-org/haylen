@@ -4,12 +4,29 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <set>
+#include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
+#include "haylen/content/ContentManager.hpp"
+#include "haylen/content/Error.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/platform/Bridge.hpp"
+#include "haylen/platform/Displays.hpp"
+#include "haylen/platform/Screens.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/Window.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::core {
 
@@ -57,6 +74,8 @@ TEST(LifetimeTest, AGuardedCallbackRunsOnlyWhileTheLifetimeLasts) {
     const std::function<void(int)> unowned = Lifetime().guard(std::function<void(int)>([&calls](int step) { calls += step; }));
     unowned(5);
     EXPECT_EQ(calls, 7);
+
+    EXPECT_FALSE(source.getLifetime().guard(std::function<void(int)>()));
 }
 
 TEST(LifetimeTest, RunsItsEndActionsOnceInTheOrderTheyWereAdded) {
@@ -178,6 +197,44 @@ TEST(LifetimeTest, AnotherThreadSeesTheEnd) {
     source.end();
     reader.join();
     EXPECT_TRUE(seen);
+}
+
+// The calls of the engine that answer later reach the owner that lives and never the one that ended, while what they were asked for still happens.
+TEST(LifetimeTest, EndsTheAnswersOfTheCallsOfTheEngine) {
+    test::EngineFixture fixture;
+    Engine& engine = fixture.engine();
+    engine.getAssets().defineGroup("nothing", {});
+
+    // clang-format off
+    const auto ask = [&engine](const Lifetime& owner, std::set<std::string>& heard) {
+        const auto hear = [&heard](const std::string& call) { return [&heard, call](const platform::SystemAnswer&) { heard.insert(call); }; };
+        engine.getWindow().setKeepScreenOn(true, hear("keepScreenOn"), owner);
+        engine.getWindow().setFullscreen(true, hear("fullscreen"), owner);
+        engine.getDisplays().requestEveryScreen(hear("everyScreen"), owner);
+        engine.getSystem().setClipboard("Island", hear("setClipboard"), owner);
+        engine.getSystem().readClipboard([&heard](const platform::SystemAnswer&, const std::string&) { heard.insert("readClipboard"); }, owner);
+        engine.captureScreen([&heard](const std::optional<graphics::Image>&, const std::string&) { heard.insert("captureScreen"); }, owner);
+        engine.getContent().acquire({}, {}, [&heard](const std::optional<content::Error>&) { heard.insert("acquire"); }, owner);
+        engine.getAssets().preload("nothing", {}, [&heard](const std::vector<std::string>&) { heard.insert("preload"); }, owner);
+        static_cast<void>(engine.getPlatform().call("nobody.answers", {.json = Json::object()}, [&heard](const platform::Bridge::Result&) { heard.insert("call"); }, std::nullopt, owner));
+        static_cast<void>(engine.getScreens().open("nobody", "screen", {.json = Json::object()}, {}, [&heard](const platform::Bridge::Result&) { heard.insert("open"); }, owner));
+    };
+    // clang-format on
+
+    LifetimeSource gone;
+    const Lifetime ended = gone.getLifetime();
+    gone.end();
+    std::set<std::string> silent;
+    ask(ended, silent);
+
+    const LifetimeSource living;
+    std::set<std::string> heard;
+    ask(living.getLifetime(), heard);
+    ASSERT_TRUE(fixture.frameUntil([&heard] { return heard.size() == 10; })) << heard.size();
+    fixture.frames(2);
+
+    EXPECT_TRUE(silent.empty()) << *silent.begin();
+    EXPECT_EQ(engine.getSystem().getClipboard(), "Island");
 }
 
 } // namespace haylen::core

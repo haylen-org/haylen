@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -88,8 +89,8 @@ class Displays final {
         return unlisted;
     }
 
-    // Asks the platform to list every display, which a browser does once the person lets the page see every screen, and calls back on the frame thread with `Granted` once the list can hold them, or with `Denied` or `Unsupported` and the sentence that says why, which `refresh` follows to read the displays that a granted request added. Every other platform lists every display already and answers `Granted`.
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
+    // Asks the platform to list every display, which a browser does once the person lets the page see every screen, and calls back on the frame thread with `Granted` once the list can hold them, or with `Denied` or `Unsupported` and the sentence that says why, which `refresh` follows to read the displays that a granted request added. Every other platform lists every display already and answers `Granted`. The end of the owner drops the answer.
+    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Reads the displays again and publishes what changed, the displays that went away first.
     void refresh();

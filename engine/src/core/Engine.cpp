@@ -1004,8 +1004,8 @@ storage::UserStorage& Engine::getStorage() noexcept {
     return *state->storage;
 }
 
-void Engine::captureScreen(graphics::Device::ReadCallback done) {
-    state->composer->readScreen(std::move(done));
+void Engine::captureScreen(graphics::Device::ReadCallback done, core::Lifetime owner) {
+    state->composer->readScreen(std::move(done), std::move(owner));
 }
 
 JobSystem& Engine::getJobs() noexcept {

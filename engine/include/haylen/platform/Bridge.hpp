@@ -97,8 +97,8 @@ class Bridge final {
     core::Connection registerHandler(std::string method, Handler handler, core::Lifetime owner = {});
     [[nodiscard]] bool hasHandler(std::string_view method) const;
 
-    // A call with a timeout fails with the code `timeout` when no answer arrived in time, and native code hears that it was given up. The caller keeps the views of the parameters alive until the call returns. Throws `std::invalid_argument` for an empty method name, parameters that refer to a buffer they lack, or a token that names no live view.
-    std::uint64_t call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout = std::nullopt);
+    // A call with a timeout fails with the code `timeout` when no answer arrived in time, and native code hears that it was given up. The end of the owner drops the answer. The caller keeps the views of the parameters alive until the call returns. Throws `std::invalid_argument` for an empty method name, parameters that refer to a buffer they lack, or a token that names no live view.
+    std::uint64_t call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout = std::nullopt, core::Lifetime owner = {});
 
     // Calls a method whose answer nobody needs. Nothing waits for it, it never counts as pending, and its answer is dropped.
     void send(std::string_view method, const Payload& params);

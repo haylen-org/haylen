@@ -21,7 +21,7 @@ Screens::~Screens() {
     }
 }
 
-std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payload params, Options options, Callback callback) {
+std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payload params, Options options, Callback callback, core::Lifetime owner) {
     if (plugin.empty() || screen.empty()) {
         throw std::invalid_argument("A screen needs the id of its plugin and its name.");
     }
@@ -31,6 +31,8 @@ std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payl
     if (options.timeout && options.timeout->count() <= 0) {
         throw std::invalid_argument("The timeout of a screen is a positive duration.");
     }
+
+    callback = owner.guard(std::move(callback));
 
     // A screen that cannot open fails at the next pump, like every other answer.
     const std::uint64_t id = relay.takeId();

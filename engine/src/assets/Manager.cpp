@@ -1425,7 +1425,9 @@ std::vector<std::string> Manager::getGroupPaths(std::string_view group) const {
     return paths;
 }
 
-void Manager::preload(std::string_view name, GroupProgress progress, GroupCompletion completion) {
+void Manager::preload(std::string_view name, GroupProgress progress, GroupCompletion completion, core::Lifetime owner) {
+    progress = owner.guard(std::move(progress));
+    completion = owner.guard(std::move(completion));
     const auto found = groups.find(std::string(name));
     if (found == groups.end()) {
         throw std::invalid_argument("The asset group \"" + std::string(name) + "\" is not defined.");

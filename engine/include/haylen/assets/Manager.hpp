@@ -284,7 +284,9 @@ class Manager final {
     // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder.
     void defineGroup(std::string name, std::vector<GroupManifest::Entry> entries);
     void defineGroups(const core::JsonReader& manifest);
-    void preload(std::string_view group, GroupProgress progress = {}, GroupCompletion completion = {});
+
+    // Loads a group and calls back on the frame thread with its progress from 0 to 1 and, once every asset arrived or failed, with the failures. The end of the owner drops both calls, and the group still loads. Throws `std::invalid_argument` for a group that is not defined.
+    void preload(std::string_view group, GroupProgress progress = {}, GroupCompletion completion = {}, core::Lifetime owner = {});
     void unloadGroup(std::string_view group);
     [[nodiscard]] float getGroupProgress(std::string_view group) const;
     [[nodiscard]] bool isGroupLoaded(std::string_view group) const;

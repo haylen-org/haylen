@@ -32,9 +32,9 @@ class Lifetime final {
         return state != nullptr && state->retiring.load(std::memory_order_acquire);
     }
 
-    // Returns a callback that calls the one given only while the lifetime has not ended, which a one-shot completion takes so it never reaches an owner that is gone. A lifetime without an owner returns the callback as it is.
+    // Returns a callback that calls the one given only while the lifetime has not ended, which a one-shot completion takes so it never reaches an owner that is gone. A lifetime without an owner returns the callback as it is, and an empty callback stays empty.
     template <typename... Args> [[nodiscard]] std::function<void(Args...)> guard(std::function<void(Args...)> callback) const {
-        if (!hasOwner()) {
+        if (!hasOwner() || !callback) {
             return callback;
         }
 

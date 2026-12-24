@@ -217,8 +217,8 @@ class DebugPlugin final : public core::Plugin {
         return tracing;
     }
 
-    // Records the next frames of the GPU device into a capture of the capture tool of its graphics API, in the folder `gpu-captures` of the storage of the app under the time it started, and hands the path of its file to the callback, or the reason it failed. The end of the capture also reaches the log and, in development, the development server. Throws like `graphics::Device::captureFrames`.
-    void captureGpu(int frames, graphics::Device::CaptureCallback done);
+    // Records the next frames of the GPU device into a capture of the capture tool of its graphics API, in the folder `gpu-captures` of the storage of the app under the time it started, and hands the path of its file to the callback, or the reason it failed. The end of the capture also reaches the log and, in development, the development server. The end of the lifetime drops the call, and the capture still reaches its file. Throws like `graphics::Device::captureFrames`.
+    void captureGpu(int frames, graphics::Device::CaptureCallback done, core::Lifetime lifetime = {});
 
     // Names a file that a tool writes now, such as a capture, after the time in UTC to the millisecond, so the names sort in the order the files were made.
     [[nodiscard]] static std::string makeCaptureName();

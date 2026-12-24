@@ -19,6 +19,7 @@
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -567,8 +568,8 @@ class Engine final {
     [[nodiscard]] TypeRegistry& getTypes() noexcept;
     [[nodiscard]] FrameQueue& getFrameQueue() noexcept;
 
-    // Captures the next frame the app renders, everything the screen shows of it, into an image that reaches the callback in a later frame, read back as `graphics::Device::readTarget` reads.
-    void captureScreen(graphics::Device::ReadCallback done);
+    // Captures the next frame the app renders, everything the screen shows of it, into an image that reaches the callback in a later frame, read back as `graphics::Device::readTarget` reads. The end of the owner drops the call.
+    void captureScreen(graphics::Device::ReadCallback done, core::Lifetime owner = {});
 
     [[nodiscard]] graphics::Device& getGraphics() noexcept;
 

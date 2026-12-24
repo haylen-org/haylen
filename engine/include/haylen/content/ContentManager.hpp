@@ -145,8 +145,8 @@ class ContentManager final {
     // Ends the downloads and checks that run, so nothing reaches the transport once its provider stops.
     void stop();
 
-    // Brings files that the engine reads before the app starts, by their paths relative to `content`, and calls `ready` on the frame thread once all of them are on the device and readable, before the app starts. It calls `ready` at once when they are on the device already. In a release that holds the start for its required files, the files come down after them behind the update screen, which shows a failure and tries again. Otherwise the start of the app holds for them, and a failure shows the error screen. An error that `ready` throws later shows the error screen like an error of the start. Throws `std::invalid_argument` for a file that does not exist.
-    void bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready);
+    // Brings files that the engine reads before the app starts, by their paths relative to `content`, and calls `ready` on the frame thread once all of them are on the device and readable, before the app starts. It calls `ready` at once when they are on the device already. In a release that holds the start for its required files, the files come down after them behind the update screen, which shows a failure and tries again. Otherwise the start of the app holds for them, and a failure shows the error screen. An error that `ready` throws later shows the error screen like an error of the start. The end of the owner drops the call. Throws `std::invalid_argument` for a file that does not exist.
+    void bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready, core::Lifetime owner = {});
 
     // Reports progress and drives the downloads once per frame.
     void update();
@@ -188,17 +188,17 @@ class ContentManager final {
     // Adds a source of packs, which the manager asks after the sources before it for a pack that an asset needs, before the content server, and returns the connection that removes it. A source whose owner ended leaves the next time a pack is wanted. A source that the connection or its owner removes while it delivers counts as one that does not deliver the pack.
     core::Connection addPackSource(std::shared_ptr<PackSource> source, core::Lifetime owner = {});
 
-    // Brings the assets that the device lacks, by their paths relative to `content`, and calls back once all of them are on the device and readable, for a load that follows: the assets of packs from the sources of packs first, and the rest from the content server. Throws `std::invalid_argument` for an asset that does not exist.
-    void acquire(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done);
+    // Brings the assets that the device lacks, by their paths relative to `content`, and calls back once all of them are on the device and readable, for a load that follows: the assets of packs from the sources of packs first, and the rest from the content server. The end of the owner drops both calls, and the assets still arrive. Throws `std::invalid_argument` for an asset that does not exist.
+    void acquire(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
 
     // Brings the assets that the device lacks like `acquire`, without reading them in where the store keeps them elsewhere, as on the web, so a large prefetch holds no memory for what nothing reads yet.
-    void prefetch(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done);
+    void prefetch(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
 
-    // Asks the channel for newer content. Throws `std::logic_error` in an app without a content server.
-    void check(std::function<void(std::optional<Update>, std::optional<Error>)> done);
+    // Asks the channel for newer content. The end of the owner drops the call, and a found update still reaches `getUpdate`. Throws `std::logic_error` in an app without a content server.
+    void check(std::function<void(std::optional<Update>, std::optional<Error>)> done, core::Lifetime owner = {});
 
-    // Installs the update that the last check found, checking first when none was found, as the content of the next start.
-    void download(ProgressCallback onProgress, Completion done);
+    // Installs the update that the last check found, checking first when none was found, as the content of the next start. The end of the owner drops both calls, and the update still installs.
+    void download(ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
 
     // Starts the app again on the installed update, which a check and a download made ready. Throws `std::logic_error` when no update is ready.
     void apply();

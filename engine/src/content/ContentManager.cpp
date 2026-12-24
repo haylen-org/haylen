@@ -286,7 +286,8 @@ std::optional<Error> ContentManager::checkRoom(std::uint64_t downloadBytes, std:
     return Error(Error::Code::InsufficientStorage, std::format("The content needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
 }
 
-void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready) {
+void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready, core::Lifetime owner) {
+    ready = owner.guard(std::move(ready));
     for (const std::string& path : paths) {
         if (!engine.getPackage().exists(toPackagePath(path))) {
             throw std::invalid_argument("The asset \"" + path + "\" does not exist.");
@@ -307,11 +308,7 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
     // clang-format off
     auto hold = std::make_shared<core::LifetimeSource>();
     engine.getStartHolds().hold({.owner = hold->getLifetime(), .seconds = 0.0, .reason = "the files that the app needs to start"});
-    acquire(paths, {}, [this, owner = lifetime.getLifetime(), hold = std::move(hold), ready = std::move(ready)](std::optional<Error> failure) mutable {
-        if (owner.isEnded()) {
-            return;
-        }
-
+    acquire(paths, {}, [this, hold = std::move(hold), ready = std::move(ready)](std::optional<Error> failure) mutable {
         if (failure) {
             const core::Engine::PhaseScope scope(engine, core::Engine::Phase::Lifecycle);
             engine.reportError(*failure);
@@ -320,7 +317,7 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
 
         static_cast<void>(runStartStep(ready));
         hold.reset();
-    });
+    }, lifetime.getLifetime());
     // clang-format on
 }
 
@@ -591,21 +588,21 @@ void ContentManager::startCheck() {
             return;
         }
 
-        download({}, [this, owner = lifetime.getLifetime()](std::optional<Error> installFailure) {
-            if (!owner.isEnded() && installFailure) {
+        download({}, [this](std::optional<Error> installFailure) {
+            if (installFailure) {
                 checkAgain = true;
             }
-        });
+        }, lifetime.getLifetime());
     });
     // clang-format on
 }
 
-void ContentManager::acquire(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done) {
-    bringAssets(paths, std::move(onProgress), std::move(done), true);
+void ContentManager::acquire(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, core::Lifetime owner) {
+    bringAssets(paths, owner.guard(std::move(onProgress)), owner.guard(std::move(done)), true);
 }
 
-void ContentManager::prefetch(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done) {
-    bringAssets(paths, std::move(onProgress), std::move(done), false);
+void ContentManager::prefetch(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, core::Lifetime owner) {
+    bringAssets(paths, owner.guard(std::move(onProgress)), owner.guard(std::move(done)), false);
 }
 
 void ContentManager::bringAssets(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, bool readIn) {
@@ -820,7 +817,7 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
     // clang-format on
 }
 
-void ContentManager::check(std::function<void(std::optional<Update>, std::optional<Error>)> done) {
+void ContentManager::check(std::function<void(std::optional<Update>, std::optional<Error>)> done, core::Lifetime owner) {
     if (!release) {
         throw std::logic_error("The app plays its folder in development, which has no updates. Build it in the Release configuration to check for updates.");
     }
@@ -836,8 +833,8 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
     status = Status::Checking;
     error.reset();
     // clang-format off
-    updater->check([this, owner = lifetime.getLifetime(), done = std::move(done)](std::optional<UpdateOffer> found, std::optional<Error> failure) {
-        if (owner.isEnded()) {
+    updater->check([this, manager = lifetime.getLifetime(), done = owner.guard(std::move(done))](std::optional<UpdateOffer> found, std::optional<Error> failure) {
+        if (manager.isEnded()) {
             return;
         }
 
@@ -862,7 +859,9 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
     // clang-format on
 }
 
-void ContentManager::download(ProgressCallback onProgress, Completion done) {
+void ContentManager::download(ProgressCallback onProgress, Completion done, core::Lifetime owner) {
+    onProgress = owner.guard(std::move(onProgress));
+    done = owner.guard(std::move(done));
     if (offer) {
         installOffer(std::move(onProgress), std::move(done));
         return;

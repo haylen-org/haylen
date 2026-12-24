@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::core {
@@ -66,8 +67,8 @@ class SceneLoad final : public std::enable_shared_from_this<SceneLoad> {
 
     [[nodiscard]] Deferral defer();
 
-    // Loads an asset preload group through the asset manager and holds the load until the group finished. An asset of the group that fails fails the load.
-    void preload(std::string_view group, PreloadCompletion completion = {});
+    // Loads an asset preload group through the asset manager and holds the load until the group finished. An asset of the group that fails fails the load. The end of the owner drops the completion.
+    void preload(std::string_view group, PreloadCompletion completion = {}, core::Lifetime owner = {});
 
     [[nodiscard]] bool isFinished() const noexcept {
         return pending == 0 && !error && !cancelled;

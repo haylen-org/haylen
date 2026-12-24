@@ -79,7 +79,7 @@ bool Bridge::hasHandler(std::string_view method) const {
     return found != handlers.end() && found->second->isConnected() && !found->second->blocked;
 }
 
-std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout) {
+std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout, core::Lifetime owner) {
     if (method.empty()) {
         throw std::invalid_argument("A platform call needs a method name.");
     }
@@ -87,7 +87,7 @@ std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callb
     core::JsonBytes::validate(params.json, params.buffers.size());
     const std::vector<varn::dataview::DataView> views = varn::dataview::DataViewJson::acquire(params.json);
     const std::uint64_t id = callIds.takeCallId();
-    Pending entry{.callback = std::move(callback), .method = std::string(method), .native = !hasHandler(method)};
+    Pending entry{.callback = owner.guard(std::move(callback)), .method = std::string(method), .native = !hasHandler(method)};
     if (timeout) {
         entry.deadline = std::chrono::steady_clock::now() + *timeout;
     }

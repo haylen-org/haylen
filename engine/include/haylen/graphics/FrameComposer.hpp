@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/debug/StatsSource.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -130,8 +131,8 @@ class FrameComposer final : public debug::StatsSource {
     // Shows a render target in the swapchain of a surface beyond the window, such as an output on another display, once the frame drew, as large as it fits with bars of the clear color around it. A transparent surface takes the premultiplied colors of the target with their alpha, such as an overlay that the platform stacks over a native view, and any other keeps alpha 1.
     void present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear, bool transparent);
 
-    // Reads the visible area of the next frame back as an image, once the GPU finished it.
-    void readScreen(Device::ReadCallback done);
+    // Reads the visible area of the next frame back as an image, once the GPU finished it. The end of the owner drops the call.
+    void readScreen(Device::ReadCallback done, core::Lifetime owner = {});
     [[nodiscard]] bool isReadingScreen() const noexcept;
 
     // Drops the reads of the screen that have not answered, such as when the app stops.

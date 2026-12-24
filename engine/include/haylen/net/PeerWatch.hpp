@@ -79,8 +79,8 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     // Fills the list with the connection of every peer to every player it reaches, in the storage that the list holds.
     void readConnections(std::vector<Connection>& connections) const;
 
-    // Starts recording what a watched peer hears and sends, up to the bytes, past which the recording takes nothing more and the log warns. The players that the peer reaches already join at the start of the recording. When the peer is destroyed before `stopRecording`, the next update hands the recording to `ended`, or drops it without one. Throws `std::invalid_argument` for a peer that the watch does not follow and `std::logic_error` for one that the same recorder records already.
-    void startRecording(const PeerClient& peer, std::size_t maxBytes = kMaxRecording, RecordingEnded ended = {}, Recorder recorder = Recorder::App);
+    // Starts recording what a watched peer hears and sends, up to the bytes, past which the recording takes nothing more and the log warns. The players that the peer reaches already join at the start of the recording. When the peer is destroyed before `stopRecording`, the next update hands the recording to `ended`, or drops it without one or once the owner ended. Throws `std::invalid_argument` for a peer that the watch does not follow and `std::logic_error` for one that the same recorder records already.
+    void startRecording(const PeerClient& peer, std::size_t maxBytes = kMaxRecording, RecordingEnded ended = {}, Recorder recorder = Recorder::App, core::Lifetime owner = {});
 
     // Ends the recording that the app makes of a peer and returns its bytes, which a `MatchReplay` plays. Throws `std::logic_error` for a peer that the app does not record.
     [[nodiscard]] std::vector<std::byte> stopRecording(const PeerClient& peer);

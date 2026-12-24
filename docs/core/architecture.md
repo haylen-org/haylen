@@ -407,7 +407,7 @@ The portable engine holds no host object between it and the platform. It reaches
 | `appVariant` | The product of the app that the process runs, the app itself or the smaller product of a plugin that declares an `appVariant`, such as an App Clip. |
 | `embedded`, `budget`, `outer` | Set only for the engine of an [embedded app](../platform/embedded-apps.md): that another app runs it, the bounds of the time and the memory of its Lua, and the app around it, whose frames it joins. |
 
-Fullscreen, the modes of the mouse and keeping the screen on answer with a `platform::SystemAnswer`, since a browser refuses them without an input of the person, and `platform::System::awaitAnswer` brings the answer to the frame. `Window` takes those calls with an empty callback too, and `ServiceWindow` implements them as the protected `applyFullscreen`, `applyFullscreenTarget`, `applyMouseMode` and `applyKeepScreenOn`, which always receive a callback. The engine reads what changes each frame from the services itself: whether the window takes frames from `haylen.platform.Window`, the safe area and the height of the status bar from `haylen.platform.DeviceScreen` and the limits of a desktop window from `haylen.platform.Desktop`. The development session asks `haylen.platform.Window` for the events of the window and the system while [the debugger](#the-debugger) halts the frame thread, which a web page cannot.
+Fullscreen, the modes of the mouse and keeping the screen on answer with a `platform::SystemAnswer`, since a browser refuses them without an input of the person, and `platform::System::awaitAnswer` brings the answer to the frame. Each of these calls takes the `core::Lifetime` of its owner last, and an owner that ended hears no answer, while the window still changes. `Window` takes those calls with an empty callback too, and `ServiceWindow` implements them as the protected `applyFullscreen`, `applyFullscreenTarget`, `applyMouseMode` and `applyKeepScreenOn`, which always receive a callback. The engine reads what changes each frame from the services itself: whether the window takes frames from `haylen.platform.Window`, the safe area and the height of the status bar from `haylen.platform.DeviceScreen` and the limits of a desktop window from `haylen.platform.Desktop`. The development session asks `haylen.platform.Window` for the events of the window and the system while [the debugger](#the-debugger) halts the frame thread, which a web page cannot.
 
 ### The service window and the player
 
@@ -459,10 +459,10 @@ The function `engine.getSystem()` returns the `haylen::platform::System` of the 
 | `getTimeZone()` | The IANA name of the time zone, empty where the platform does not tell. |
 | `getLanguages()` | The languages that the person prefers, most preferred first, in their canonical form. |
 | `getClipboard()` | The text on the clipboard for a paste of the person into a field of the UI. |
-| `readClipboard(callback)` | Reads the text on the clipboard for the app and calls back on the frame thread, at a later frame, with a `haylen::platform::SystemAnswer` of `haylen/platform/SystemAnswer.hpp` and the text. The state of the answer is `Granted`, or `Denied` or `Unsupported` with the sentence in `message`. |
-| `setClipboard(text, callback)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
+| `readClipboard(callback, owner)` | Reads the text on the clipboard for the app and calls back on the frame thread, at a later frame, with a `haylen::platform::SystemAnswer` of `haylen/platform/SystemAnswer.hpp` and the text. The state of the answer is `Granted`, or `Denied` or `Unsupported` with the sentence in `message`. |
+| `setClipboard(text, callback, owner)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
 
-Each callback may be empty when the caller does not want the answer, which then reaches nobody.
+Each callback may be empty when the caller does not want the answer, which then reaches nobody. The owner is a `core::Lifetime`, which a call may leave out, and an owner that ended hears no answer.
 
 The function `graphics::Device::getAdapterName()` names the GPU on its own.
 

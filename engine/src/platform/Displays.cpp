@@ -46,8 +46,8 @@ const Display& Displays::getWindowDisplay() const noexcept {
     return found != nullptr ? *found : getPrimary();
 }
 
-void Displays::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    system.requestEveryScreen(ContractAnswers::make(std::move(callback)));
+void Displays::requestEveryScreen(std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
+    system.requestEveryScreen(ContractAnswers::make(owner.guard(std::move(callback))));
 }
 
 void Displays::refresh() {

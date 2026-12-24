@@ -740,6 +740,8 @@ if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
 | `cancel()`, `retry()` | Stops what runs, and tries the required content again after a failure while the app waits for it. |
 | `getStatistics()` | Counters for debugging, without any secret, which the Content section of the debug overlay shows. They cover the files and the store, the reads of the content with the shards open, the chunks and bytes decoded with the time they took, and the reads that run. They cover the downloads with their bytes, rate, waiting records and running transfers, and the bytes that an update reuses. A survey on a worker, at most once a second while something reads the counters, adds the shards installed as files, those that the store or the server brings, the chunks that the device lacks and the prefetched ones among them. |
 
+The calls that answer later take the `core::Lifetime` of their owner last. The end of the owner drops their callbacks, while the download, the check or the update goes on for whoever still needs it.
+
 ### What the manager does on its own
 
 When the app starts, the manager looks on a worker thread for required content that the device lacks, while the engine holds the start of the app through `Engine::getStartHolds`. Content that ships with the app is there, so the app starts in the next frames. Content that is not there, as on a web page or on a device that cleared its downloads, downloads from the server first, and the app starts once all of it is verified. The download starts only on a device with room for it and the margin of an install, and otherwise fails with `InsufficientStorage` and the room it needs. When downloaded content cannot come back, the manager plays the content that ships with the app instead.

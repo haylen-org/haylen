@@ -41,26 +41,26 @@ std::function<void(SystemAnswer answer)> Window::answerTo(std::function<void(Sys
     return [](const SystemAnswer&) {};
 }
 
-void Window::setFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
+void Window::setFullscreen(bool value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     app.fullscreen = value;
     appFullscreenTarget.reset();
     if (findNewest(Resource::Fullscreen) != nullptr) {
-        answerTo(std::move(callback))(heldBy(Resource::Fullscreen));
+        answerTo(owner.guard(std::move(callback)))(heldBy(Resource::Fullscreen));
         return;
     }
 
-    applyFullscreen(value, answerTo(std::move(callback)));
+    applyFullscreen(value, answerTo(owner.guard(std::move(callback))));
 }
 
-void Window::enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
+void Window::enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     app.fullscreen = true;
     appFullscreenTarget = value;
     if (findNewest(Resource::Fullscreen) != nullptr) {
-        answerTo(std::move(callback))(heldBy(Resource::Fullscreen));
+        answerTo(owner.guard(std::move(callback)))(heldBy(Resource::Fullscreen));
         return;
     }
 
-    applyFullscreenTarget(value, answerTo(std::move(callback)));
+    applyFullscreenTarget(value, answerTo(owner.guard(std::move(callback))));
 }
 
 core::Connection Window::addFullscreen(bool value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback) {
@@ -85,16 +85,16 @@ bool Window::isMouseRaw() const noexcept {
     return mouseRaw;
 }
 
-void Window::setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) {
+void Window::setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     requireMouseModeOptions(value, options);
     app.mouseMode = value;
     app.mouseOptions = options;
     if (findNewest(Resource::MouseMode) != nullptr) {
-        answerTo(std::move(callback))(heldBy(Resource::MouseMode));
+        answerTo(owner.guard(std::move(callback)))(heldBy(Resource::MouseMode));
         return;
     }
 
-    applyMouse(value, options, answerTo(std::move(callback)));
+    applyMouse(value, options, answerTo(owner.guard(std::move(callback))));
 }
 
 core::Connection Window::addMouseMode(MouseMode value, MouseModeOptions options, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback) {
@@ -135,14 +135,14 @@ core::Connection Window::addCursor(Cursor value, const core::Lifetime& owner) {
     return add(Resource::Cursor, {.cursor = value}, owner, {});
 }
 
-void Window::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+void Window::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     app.orientation = value;
     if (findNewest(Resource::OrientationLock) != nullptr) {
-        answerTo(std::move(callback))(heldBy(Resource::OrientationLock));
+        answerTo(owner.guard(std::move(callback)))(heldBy(Resource::OrientationLock));
         return;
     }
 
-    applyOrientationLock(value, answerTo(std::move(callback)));
+    applyOrientationLock(value, answerTo(owner.guard(std::move(callback))));
 }
 
 core::Connection Window::addOrientationLock(Orientation value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback) {
@@ -166,14 +166,14 @@ core::Connection Window::addStatusBar(StatusBar value, const core::Lifetime& own
 }
 
 // The screen of an app that leaves it to the system stays on while a request keeps it on, which the answer says.
-void Window::setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) {
+void Window::setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     app.keepScreenOn = value;
     if (!value && findNewest(Resource::KeepScreenOn) != nullptr) {
-        answerTo(std::move(callback))(heldBy(Resource::KeepScreenOn));
+        answerTo(owner.guard(std::move(callback)))(heldBy(Resource::KeepScreenOn));
         return;
     }
 
-    applyKeepScreenOn(value, answerTo(std::move(callback)));
+    applyKeepScreenOn(value, answerTo(owner.guard(std::move(callback))));
 }
 
 core::Connection Window::addKeepScreenOn(const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback) {

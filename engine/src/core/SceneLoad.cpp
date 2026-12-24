@@ -76,7 +76,8 @@ SceneLoad::Deferral SceneLoad::defer() {
     return Deferral(weak_from_this());
 }
 
-void SceneLoad::preload(std::string_view group, PreloadCompletion completion) {
+void SceneLoad::preload(std::string_view group, PreloadCompletion completion, core::Lifetime owner) {
+    completion = owner.guard(std::move(completion));
     auto deferral = std::make_shared<Deferral>(defer());
     const std::size_t part = groups.size();
     groups.push_back(0.0F);

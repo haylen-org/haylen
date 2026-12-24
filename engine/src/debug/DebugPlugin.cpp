@@ -699,7 +699,7 @@ core::Json DebugPlugin::describeCommands() const {
     return commands;
 }
 
-void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done) {
+void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done, core::Lifetime lifetime) {
     graphics::Device& graphics = owner->getGraphics();
     const std::filesystem::path folder = owner->getStorage().getRoot() / kGpuCaptureFolder;
     if (graphics.getCaptureSupport().tool != gpu::CaptureTool::None) {
@@ -707,10 +707,10 @@ void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done)
     }
 
     // clang-format off
-    graphics.captureFrames(frames, folder / makeCaptureName(), [this, frames, done = std::move(done)](std::optional<std::filesystem::path> path, const std::string& error) {
+    graphics.captureFrames(frames, folder / makeCaptureName(), [this, frames, done = lifetime.guard(std::move(done))](std::optional<std::filesystem::path> path, const std::string& error) {
         reportCapture(frames, path, error);
         done(std::move(path), error);
-    });
+    }, getLifetime());
     // clang-format on
 }
 

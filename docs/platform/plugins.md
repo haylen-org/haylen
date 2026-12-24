@@ -1035,7 +1035,7 @@ C++ apps and engine plugins open screens through `platform::Screens`, which `eng
 
 | Member | Meaning |
 | --- | --- |
-| `open(plugin, screen, params, options, callback)` | Asks the plugin to open its screen, with a `Bridge::Payload` of parameters and `Screens::Options` with `state`, `opaque` and `timeout`, and returns the id of the screen. A screen that the app asks for while it is inactive in the foreground waits until it is active. The callback receives the `Bridge::Result` of the screen at the start of a frame, `busy` and `notActive` included. |
+| `open(plugin, screen, params, options, callback, owner)` | Asks the plugin to open its screen, with a `Bridge::Payload` of parameters and `Screens::Options` with `state`, `opaque` and `timeout`, and returns the id of the screen. A screen that the app asks for while it is inactive in the foreground waits until it is active. The callback receives the `Bridge::Result` of the screen at the start of a frame, `busy` and `notActive` included. |
 | `cancel(id)` | Gives the screen up, which fails with the code `cancelled` at the next pump, and returns whether it was pending. |
 | `isShowing()` | Whether the screen of a plugin shows, whichever app of the process opened it. |
 
