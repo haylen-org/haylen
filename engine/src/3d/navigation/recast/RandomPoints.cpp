@@ -90,13 +90,13 @@ math::Vec2 RandomPoints::pickInside(const Outline& outline, math::Random& random
 }
 
 std::optional<RandomPoints::Point> RandomPoints::place(const dtNavMeshQuery& query, dtPolyRef polygon, math::Vec2 ground, float height) {
-    Point point{.position = {ground.x, height, ground.y}, .polygon = polygon};
-    float surface = height;
-    if (dtStatusFailed(query.getPolyHeight(polygon, point.position.data(), &surface))) {
+    // Far from the origin a point picked at the edge of the polygon rounds to a place beside it, and the polygon answers its closest point.
+    const std::array<float, 3> picked{ground.x, height, ground.y};
+    Point point{.position = picked, .polygon = polygon};
+    if (dtStatusFailed(query.closestPointOnPoly(polygon, picked.data(), point.position.data(), nullptr))) {
         return std::nullopt;
     }
 
-    point.position[1] = surface;
     return point;
 }
 
