@@ -2779,7 +2779,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 
 | Type | Fields |
 | --- | --- |
-| `'keyDown'`, `'keyUp'` | The field `key` is the key name, or `'unknown'` for a key without one. The field `repeat` is `true` for the repeats of a held key. |
+| `'keyDown'`, `'keyUp'` | The field `key` is the key name, or `'unknown'` for a key without one. The field `repeat` is `true` for the repeats of a held key. While a field of [`input.editText`](#inputedittextoptions) edits, the keys that type into it or edit it bring no such events. |
 | `'character'` | The field `character` is the typed character as a UTF-8 string. |
 | `'mouseDown'`, `'mouseUp'` | The field `button` is the mouse button name, and `x` and `y` are the position of the mouse. |
 | `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `dx` and `dy` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
