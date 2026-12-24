@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
@@ -70,6 +72,23 @@ std::vector<std::string> FeatureViews3D::findDisagreements() {
     return disagreements;
 }
 
+bool FeatureViews3D::rest() {
+    return fixture.frameUntil([this] { return isResting(); }, EngineFixture::kCompileTimeout);
+}
+
+// The rays of the live probes leave until their light settled, and a frame is complete once the probes, the environments and the pipelines that its views wait for are there.
+bool FeatureViews3D::isResting() const {
+    using State = graphics3d::PathTracing3D::State;
+    const graphics3d::Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
+    // clang-format off
+    const bool traces = std::ranges::any_of(cameras, [&renderer](const graphics3d::Camera3D& camera) {
+        const std::optional<graphics3d::PathTracing3D::Progress> progress = renderer.findPathTracing(camera);
+        return progress && progress->state != State::Done && progress->state != State::Unsupported;
+    });
+    // clang-format on
+    return !traces && renderer.getStats().lightProbeRays == 0 && fixture.engine().isFrameComplete();
+}
+
 void FeatureViews3D::compare(const std::string& name, const Support& support, const Reduced& reduced, std::vector<std::string>& disagreements) {
     if (support.state == Support::State::Supported) {
         const auto found = std::ranges::find(reduced, name, &Reduced::value_type::first);
@@ -127,7 +146,7 @@ void FeatureViews3D::addCameras() {
     cameras.push_back(features);
 
     graphics3d::Camera3D traced = camera;
-    traced.pathTracing = graphics3d::PathTracing3D{};
+    traced.pathTracing = graphics3d::PathTracing3D{.samples = kPathSamples};
     cameras.push_back(traced);
 
     graphics3d::Camera3D effects = camera;

@@ -21,7 +21,7 @@ namespace haylen::gpu {
 // Draws an app through the device of the plugin `c-tally`, which is written in C and passes every call on to the null device under it.
 class ContractDeviceTest : public ::testing::Test {
   protected:
-    // What the null device recorded of a frame, one line for each pass, draw and barrier, and what the plugin counted in that frame.
+    // What the null device recorded of a frame, one line for each pass, draw, write of a buffer and barrier, and what the plugin counted in that frame.
     struct Frame {
         std::vector<std::string> lines;
         std::size_t passes = 0;
@@ -29,7 +29,7 @@ class ContractDeviceTest : public ::testing::Test {
         std::uint32_t countedCommits = 0;
     };
 
-    // Plays the views of every feature of 3D and returns the last frame.
+    // Plays the views of every feature of 3D until they rest, since the frames before that depend on when the workers finish, and returns the next frame.
     [[nodiscard]] static Frame play(const std::vector<core::AppPlugins::Entry>& plugins) {
         test::EngineFixture fixture({}, nullptr, {.appPlugins = plugins});
         if (!fixture.readShaders3D()) {
@@ -38,11 +38,13 @@ class ContractDeviceTest : public ::testing::Test {
         }
 
         fixture.device().getGpu().setRecordingDraws(true);
+        fixture.device().getGpu().setRecordingWrites(true);
         test::FeatureViews3D views(fixture);
         for (const std::string& disagreement : views.findDisagreements()) {
             ADD_FAILURE() << disagreement;
         }
 
+        EXPECT_TRUE(views.rest()) << "The views never came to rest.";
         EXPECT_EQ(fixture.engine().getError(), nullptr);
         const HaylenObject tally = fixture.engine().findObject(core::Names::intern(TEST_TALLY_SERVICE));
         const auto* const counts = static_cast<const TestTallyTable*>(tally.table);
@@ -76,6 +78,10 @@ class ContractDeviceTest : public ::testing::Test {
             }
 
             frame.lines.push_back(std::move(line));
+        }
+
+        for (const NullDevice::WrittenBuffer& write : device.getLastBufferWrites()) {
+            frame.lines.push_back(std::format("Write of {} bytes into a buffer", write.bytes.size()));
         }
 
         for (const NullDevice::BarrierRecord& barrier : record.barriers) {

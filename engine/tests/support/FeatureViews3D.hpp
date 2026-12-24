@@ -28,6 +28,9 @@ class FeatureViews3D final {
     // Draws the views for a few frames and returns a sentence for each feature, effect and antialiasing whose state the views contradict.
     [[nodiscard]] std::vector<std::string> findDisagreements();
 
+    // Plays frames until every view came to rest: the image of the paths holds its samples, the light of the live probes settled and no view waits for a worker, so every later frame draws the same. Returns false when that took longer than a device may take to compile the programs.
+    [[nodiscard]] bool rest();
+
   private:
     using Support = graphics3d::Capabilities3D::Support;
 
@@ -37,11 +40,15 @@ class FeatureViews3D final {
     static constexpr int kSize = 64;
     static constexpr int kFrames = 3;
 
+    // The samples of the image of the paths, few enough to come to rest in a few frames.
+    static constexpr int kPathSamples = 2;
+
     void addSurfaces();
     void addLights();
     void addCameras();
     void addSplats();
     void render(core::Engine& engine) const;
+    [[nodiscard]] bool isResting() const;
 
     // Compares the state of one feature with what the views drew with less, whose reason is that of the feature that it builds on where that one does not run at all.
     static void compare(const std::string& name, const Support& support, const Reduced& reduced, std::vector<std::string>& disagreements);
