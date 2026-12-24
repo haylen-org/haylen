@@ -78,14 +78,18 @@ class PluginHarness final {
         started = true;
     }
 
-    // Runs the hooks that the plugin adds to a stage, in the order of its definition, as one frame that lasts `delta` seconds.
+    // Runs the hooks that the plugin adds to a stage, in the order of its definition, as one frame that lasts `delta` seconds. Only the hooks of `haylen.stage.fixedUpdate` and of the stages that the plugin adds inside it receive a fixed step, of `delta` seconds too, as in an engine.
     void run(std::string_view stage, double delta = 1.0 / 60.0) {
+        if (!started) {
+            throw std::runtime_error(describe() + " has not started, so it runs no stage. Call \"start\" first.");
+        }
+
         HaylenStageContext context{};
         context.header.type = HAYLEN_STAGE_CONTEXT_TYPE;
         context.stage = internName(stage);
         context.frame = frame;
         context.delta = delta;
-        context.step = delta;
+        context.step = isFixed(stage) ? delta : 0.0;
 
         bool hooked = false;
         for (std::size_t index = 0; index < definition.stageCount; ++index) {
@@ -194,6 +198,23 @@ class PluginHarness final {
             }
         }
         return nullptr;
+    }
+
+    // Tells whether a stage is the one of the fixed steps or a stage that the plugin adds inside it.
+    [[nodiscard]] bool isFixed(std::string_view stage) const {
+        const std::span declared(definition.declaredStages, definition.declaredStageCount);
+        for (std::size_t depth = 0; depth <= declared.size(); ++depth) {
+            if (stage == "haylen.stage.fixedUpdate") {
+                return true;
+            }
+
+            const auto found = std::ranges::find_if(declared, [stage](const HaylenStageDeclaration& declaration) { return view(declaration.stage) == stage; });
+            if (found == declared.end()) {
+                return false;
+            }
+            stage = view(found->parent);
+        }
+        return false;
     }
 
     // Refuses a launch that would run nothing or that no process would run.

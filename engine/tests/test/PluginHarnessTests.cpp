@@ -118,6 +118,43 @@ class PluginHarnessTest : public testing::Test {
         }
     };
 
+    // A plugin that adds a stage of its own inside the fixed steps and notes the step that each of its hooks receives.
+    class StepPlugin final {
+      public:
+        static inline std::vector<double> steps;
+
+        static HaylenResult entry(const HaylenKernel*, HaylenPluginDefinition* definition) {
+            declared = {.stage = text("stepper.push"), .parent = text("haylen.stage.fixedUpdate"), .before = {}, .after = {}};
+            constexpr std::array<std::string_view, 3> kStages{"haylen.stage.fixedUpdate", "stepper.push", "haylen.stage.update"};
+            for (std::size_t index = 0; index < hooks.size(); ++index) {
+                hooks.at(index) = {.stage = text(kStages.at(index)), .before = {}, .after = {}, .run = &StepPlugin::note};
+            }
+
+            steps.clear();
+            *definition = {};
+            definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+            definition->id = text("stepper");
+            definition->declaredStages = &declared;
+            definition->declaredStageCount = 1;
+            definition->stages = hooks.data();
+            definition->stageCount = hooks.size();
+            return HAYLEN_RESULT_OK;
+        }
+
+      private:
+        static inline HaylenStageDeclaration declared{};
+        static inline std::array<HaylenStageHook, 3> hooks{};
+
+        static HaylenString text(std::string_view value) {
+            return {value.data(), value.size()};
+        }
+
+        static HaylenResult note(void*, const HaylenStageContext* context, HaylenError*) {
+            steps.push_back(context->step);
+            return HAYLEN_RESULT_OK;
+        }
+    };
+
     void SetUp() override {
         Plugin::failingFrame = std::numeric_limits<std::uint64_t>::max();
         log.answers.write = [this](const core::LogClient::Record& record) { messages.emplace_back(record.message); };
@@ -151,6 +188,7 @@ TEST_F(PluginHarnessTest, StartsAPluginWithTheObjectsOfItsServicesAndRunsItsHook
 // A required service without an object and a hook that fails end the test with the sentence that names the service or that the plugin wrote.
 TEST_F(PluginHarnessTest, ReportsAMissingServiceAndTheSentenceOfAFailure) {
     PluginHarness missing(&Plugin::entry);
+    EXPECT_EQ(failureOf([&missing] { missing.run("haylen.stage.update"); }), "The plugin \"counter\" has not started, so it runs no stage. Call \"start\" first.");
     EXPECT_EQ(failureOf([&missing] { missing.start(); }), "The plugin \"counter\" requires the service \"haylen.core.Log\", which the test provides no object of. Hand it one with \"provide\".");
 
     Plugin::failingFrame = 1;
@@ -159,6 +197,16 @@ TEST_F(PluginHarnessTest, ReportsAMissingServiceAndTheSentenceOfAFailure) {
     harness.start();
     harness.run("haylen.stage.update");
     EXPECT_EQ(failureOf([&harness] { harness.run("haylen.stage.update"); }), "The plugin \"counter\" failed in \"haylen.stage.update\" with the code -10: The counter lost its count.");
+}
+
+// Only the fixed steps carry a step, so a plugin that reads it in another stage shows in its tests what it does in an app.
+TEST_F(PluginHarnessTest, GivesTheStepOfTheFixedStepsToTheirStagesAlone) {
+    PluginHarness harness(&StepPlugin::entry);
+    harness.start();
+    harness.run("haylen.stage.fixedUpdate", 0.02);
+    harness.run("stepper.push", 0.02);
+    harness.run("haylen.stage.update", 0.02);
+    EXPECT_EQ(StepPlugin::steps, (std::vector<double>{0.02, 0.02, 0.0}));
 }
 
 // A plugin of the process launches as in a process, its part of the process first and once, then the phases in their order and then the part of the engine.

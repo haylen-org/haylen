@@ -790,12 +790,15 @@ The address decides which permission a phone needs. A server with a public addre
 
 ## The tests of a plugin
 
-The engine part of a plugin is tested on its own, without an engine, a window or a device, through the test kit `haylen::test` that every SDK installs. The [fakes](contract.md#the-fakes-of-the-test-kit) of the kit stand in for the services that the part requires, and `test::PluginHarness` runs the part the way an engine runs it: it calls the entry of the part, hands every requirement and every wrapped service the object that the test provides, starts the part, runs the hooks of a stage as frames, finds the services that the part provides and stops it when the test ends. A failure of the part, a required service that the test provides no object of and a stage or a launch phase that the part adds no hook to throw with a sentence that names them. The desktop SDK also carries GoogleTest with its main function in its library `haylen-test`, which `haylen::test` links, so a plugin downloads nothing to test its part.
+The engine part of a plugin is tested on its own, without an engine, a window or a device, through the test kit `haylen::test` that every SDK installs. The [fakes](contract.md#the-fakes-of-the-test-kit) of the kit stand in for the services that the part requires, and `test::PluginHarness` runs the part the way an engine runs it: it calls the entry of the part, hands every requirement and every wrapped service the object that the test provides, starts the part, runs the hooks of a stage as frames, finds the services that the part provides and stops it when the test ends. A failure of the part, a stage that runs before the part started, a required service that the test provides no object of and a stage or a launch phase that the part adds no hook to throw with a sentence that names them. The desktop SDK also carries GoogleTest with its main function in its library `haylen-test`, which `haylen::test` links, so a plugin downloads nothing to test its part.
 
 The folder `tests` of a plugin holds the CMake project of its tests, which adds the CMake project of its engine part and builds the executable `haylen-plugin-<id>-tests`, as `haylen plugin new` writes it. The command `haylen plugin test <plugin>` builds it against the desktop SDK of this machine in its Release configuration and runs it, with the results printed as the tests run:
 
 ```cpp
 #include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
 
 #include "haylen/test/FakeCoreLog.hpp"
 #include "haylen/test/PluginHarness.hpp"
@@ -813,11 +816,13 @@ TEST(MapsEngineTest, WritesToTheLogInTheFirstFrame) {
     harness.provide(HAYLEN_CORE_LOG_SERVICE, log.getObject());
     harness.start();
     harness.run("haylen.stage.update");
-    EXPECT_EQ(lines.size(), 1);
+    EXPECT_EQ(lines.size(), 1U);
 }
 
 } // namespace maps_plugin
 ```
+
+The second argument of `run` is the length of the frame in seconds, a sixtieth of a second without it, which the hooks read as `delta`. As in an engine, `step` holds the seconds of the fixed step in `haylen.stage.fixedUpdate`, where the harness gives it the same length, and 0 in the other stages.
 
 A plugin of the process scope runs hooks in the [launch phases](../core/plugins.md#launch-phases), before the first engine. The function `launch` of the harness starts the part of the process and runs every phase up to the one it names, each once, as a process does. A `start` after it starts only the part of the engine:
 
@@ -830,7 +835,7 @@ TEST(MapsProcessTest, TellsTheLogBeforeTheFirstEngine) {
     haylen::test::PluginHarness harness(&haylen_plugin_maps_process);
     harness.provide(HAYLEN_CORE_LOG_SERVICE, log.getObject());
     harness.launch("haylen.launch.early");
-    EXPECT_EQ(lines.size(), 1);
+    EXPECT_EQ(lines.size(), 1U);
 }
 ```
 
