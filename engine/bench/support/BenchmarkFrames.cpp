@@ -40,10 +40,9 @@ class BenchmarkFrames::DrawingScene final : public core::Scene {
 BenchmarkFrames::BenchmarkFrames(core::Engine& measured, BenchmarkGpu& device) noexcept : engine(measured), gpu(device) {}
 
 void BenchmarkFrames::measure(std::string_view name, Draw draw) {
-    engine.getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
-
-    for (int frame = 0; frame < kWarmupFrames; ++frame) {
-        engine.frame(kFrameSeconds);
+    if (!warmUp(std::move(draw))) {
+        BenchmarkTable::printValue(name, engine.getError() != nullptr ? "Failed, the app stopped with the error above." : "Failed, no whole frame drew in time.");
+        return;
     }
 
     // The counters of the frame composer add up every renderer, so the rows of 2D and 3D read the same columns.
@@ -85,16 +84,33 @@ void BenchmarkFrames::measure(std::string_view name, Draw draw) {
     BenchmarkTable::addRow(name, gpu.getFrameTimes(), columns);
 }
 
+// A view that still waits for its shaders or its pipelines draws nothing, so the warm frames count from the first whole one.
+bool BenchmarkFrames::warmUp(Draw draw) {
+    engine.getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
+    const auto started = std::chrono::steady_clock::now();
+    int warm = 0;
+    while (warm < kWarmupFrames) {
+        engine.frame(kFrameSeconds);
+        if (engine.getError() != nullptr || std::chrono::steady_clock::now() - started > kStartTimeout) {
+            return false;
+        }
+
+        warm = engine.isFrameComplete() ? warm + 1 : 0;
+    }
+
+    return true;
+}
+
 std::optional<BenchmarkFrames::PassTimes> BenchmarkFrames::measurePass(std::string_view label, Draw draw) {
     graphics::Device& graphics = engine.getGraphics();
     if (!graphics.getGpu().getCapabilities().passTiming) {
         return std::nullopt;
     }
 
-    engine.getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
     graphics.setPassTiming(true);
-    for (int frame = 0; frame < kWarmupFrames; ++frame) {
-        engine.frame(kFrameSeconds);
+    if (!warmUp(std::move(draw))) {
+        graphics.setPassTiming(false);
+        return std::nullopt;
     }
 
     // The device hands the times of a frame over a few frames later, so a frame counts once, by its number.

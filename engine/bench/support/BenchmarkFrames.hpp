@@ -26,7 +26,7 @@ class BenchmarkFrames final {
 
     BenchmarkFrames(core::Engine& measured, BenchmarkGpu& device) noexcept;
 
-    // Draws the frames that warm the subject up and then those that the row times, or says in place of the row that the app stopped with an error.
+    // Draws whole frames that warm the subject up and then those that the row times, or says in place of the row that the app stopped with an error or drew no whole frame in time.
     void measure(std::string_view name, Draw draw);
 
     // The milliseconds that the GPU took for the passes of one label in a frame and for every pass of that frame, each the median of the frames.
@@ -35,7 +35,7 @@ class BenchmarkFrames final {
         double frame = 0.0;
     };
 
-    // Draws the frames of a subject and returns the times that the GPU took for its passes of the label, or nothing on a device that does not measure passes.
+    // Draws the frames of a subject and returns the times that the GPU took for its passes of the label, or nothing on a device that does not measure passes and for a subject that drew no whole frame in time.
     [[nodiscard]] std::optional<PassTimes> measurePass(std::string_view label, Draw draw);
 
     // Starts the app of the benchmark again and returns the milliseconds until its first whole frame, whose scene draws what the function makes for the new engine, or nothing when the app stopped with an error or drew no whole frame in time. The engine of before the call is gone.
@@ -43,6 +43,9 @@ class BenchmarkFrames final {
 
   private:
     class DrawingScene;
+
+    // Draws a subject until the frames that warm it up were whole, one after the other, and returns false when the app stopped with an error or drew no such frames in time.
+    [[nodiscard]] bool warmUp(Draw draw);
 
     static constexpr int kWarmupFrames = 30;
     static constexpr int kFrames = 300;
