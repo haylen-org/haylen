@@ -137,6 +137,19 @@ TEST_F(EmbeddedTest, EndsTheAppWithItsOwner) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(other.start, other))"), "The embedded app was destroyed, so it runs no more. Make another one.");
 }
 
+// The frames of an app run by themselves, so the collector ends it only together with its owner.
+TEST_F(EmbeddedTest, KeepsRunningAnAppThatNoScriptHolds) {
+    runApp("local embedded = require('haylen.embedded') embedded.on('message', function(name) embedded.send(name, {count = 1}) end)");
+    // clang-format off
+    fixture.runLua("runtime:destroy() owner = {} function open(name, holder) "
+                   "local app = embedded.newRuntime([[" + directory.getPath().generic_string() + "]], {owner = holder}) "
+                   "app:on('message', function(answer) heard[#heard + 1] = answer end) app:start() app:send(name, {}) end "
+                   "open('owned', owner) open('free') collectgarbage() collectgarbage()");
+    // clang-format on
+    ASSERT_TRUE(heardSomething(2));
+    EXPECT_EQ(fixture.lua("table.sort(heard) return table.concat(heard, ' ')"), "free owned");
+}
+
 TEST_F(EmbeddedTest, ShowsTheAppInAView) {
     runApp("require('haylen.embedded').on('message', function() require('haylen.window').setTitle('Racer') end)");
     fixture.runLua("runtime:on('window', function(requests) heard[#heard + 1] = 'window ' .. requests.title .. ' ' .. requests.cursor .. ' ' .. tostring(requests.fullscreen) end) "

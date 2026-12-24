@@ -44,14 +44,12 @@ namespace haylen::lua::platform {
 using haylen::platform::EmbeddedRuntime;
 
 void EmbeddedRuntimeBinding::Release::disconnect() {
-    if (const std::shared_ptr<EmbeddedRuntime> alive = runtime.lock()) {
-        alive->destroy();
+    if (!runtime->isDestroyed()) {
+        runtime->destroy();
     }
-
-    runtime.reset();
 }
 
-// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, console, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and its owner destroys it when it ends.
+// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, console, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and lives until it is destroyed or its owner ends, or the scripts of the app without one, whether or not a script holds it.
 int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     const std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     EmbeddedRuntime::Options options;
@@ -90,10 +88,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     options.package = haylen::io::Package::open(path);
     std::shared_ptr<EmbeddedRuntime> runtime = engine.getService<haylen::platform::EmbeddedRuntimesPlugin>().create(std::move(options));
-    if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<Release>(runtime));
-    }
-
+    lua::Owners::add(L, owner, std::make_shared<Release>(runtime));
     lua::Userdata::emplace<EmbeddedRuntime>(L, std::move(runtime));
     lua::Owners::hold(L, owner);
     return 1;

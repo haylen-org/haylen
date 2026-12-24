@@ -47,13 +47,13 @@ class EmbeddedRuntimeBinding final {
     static void install(lua_State* L);
 
   private:
-    // Destroys the embedded app when its owner ends.
+    // Holds the embedded app, whose frames run by themselves, and destroys it when its owner ends.
     class Release final : public haylen::core::Connection::Link {
       public:
-        explicit Release(std::weak_ptr<haylen::platform::EmbeddedRuntime> target) : runtime(std::move(target)) {}
+        explicit Release(std::shared_ptr<haylen::platform::EmbeddedRuntime> target) : runtime(std::move(target)) {}
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return !runtime.expired();
+            return !runtime->isDestroyed();
         }
         void setBlocked(bool) override {}
         [[nodiscard]] bool isBlocked() const noexcept override {
@@ -61,7 +61,7 @@ class EmbeddedRuntimeBinding final {
         }
 
       private:
-        std::weak_ptr<haylen::platform::EmbeddedRuntime> runtime;
+        std::shared_ptr<haylen::platform::EmbeddedRuntime> runtime;
     };
 
     static constexpr std::array<std::string_view, 12> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "console", "owner"};

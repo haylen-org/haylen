@@ -24,7 +24,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 | `bus` | string | `'master'` | The bus of the mixer of [`haylen.audio`](audio.md) that the sound of the app plays through. |
 | `developmentServer` | string | `''` | The address of a development server, starting with `ws://` or `wss://`, which gives the app a development session of its own with hot reload and the Lua debugger, as the [embedded apps guide](../platform/embedded-apps.md#development-and-plugins) explains. |
 | `console` | boolean | the console of the app around it | Whether the [developer console](debug.md#console) of the app runs the lines of [`runtime:runCommandAsync`](#runtimeruncommandasyncline-options). Without the option it does while the console of the app around it takes lines, in development runs and with `debug.console` of its `haylen.json`. |
-| `owner` | table or userdata | the default owner | The owner that destroys the app when it ends. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | The owner that destroys the app when it ends. Without one the app lasts until [`runtime:destroy`](#runtimedestroy) or until the app around it stops, whether or not Lua still holds it. |
 
 ```lua
 local embedded = require('haylen.embedded')
