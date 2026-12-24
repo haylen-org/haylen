@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 382 of the contract.
+The engine follows version 383 of the contract.
 
 ## The context ai
 
@@ -8380,7 +8380,7 @@ The cost of walking each of the 64 areas of a mesh and the areas that a search n
 | Field | Type | Description |
 | --- | --- | --- |
 | `costs` | `list<f32>` | The 64 costs, one for each area, which multiply the length of a step through it. |
-| `excludedAreas` | `u64` | The areas that a search never enters, one bit for each area. |
+| `excludedAreas` | `u64` | The areas that a search never enters besides area 0, which no search enters, one bit for each area. |
 
 #### The struct `Link2D` of navigation2d
 
@@ -8820,7 +8820,7 @@ The cost of walking each of the 64 areas of a mesh and the areas that a search n
 | Field | Type | Description |
 | --- | --- | --- |
 | `costs` | `list<f32>` | The 64 costs, one for each area, which multiply the length of a step through it. |
-| `excludedAreas` | `u64` | The areas that a search never enters, one bit for each area. |
+| `excludedAreas` | `u64` | The areas that a search never enters besides area 0, which no search enters, one bit for each area. |
 
 #### The struct `Link3D` of navigation3d
 

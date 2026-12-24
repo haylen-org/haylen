@@ -19,7 +19,7 @@
       "documentation": "The cost of walking each of the 64 areas of a mesh and the areas that a search never enters.",
       "fields": [
         {"name": "costs", "type": "list<f32>", "documentation": "The 64 costs, one for each area, which multiply the length of a step through it."},
-        {"name": "excludedAreas", "type": "u64", "documentation": "The areas that a search never enters, one bit for each area."}
+        {"name": "excludedAreas", "type": "u64", "documentation": "The areas that a search never enters besides area 0, which no search enters, one bit for each area."}
       ]
     },
     {

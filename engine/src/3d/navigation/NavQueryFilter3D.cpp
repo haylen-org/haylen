@@ -10,12 +10,9 @@ NavQueryFilter3D::NavQueryFilter3D() noexcept {
     costs.fill(1.0F);
 }
 
-NavQueryFilter3D::NavQueryFilter3D(std::span<const float> areaCosts, std::uint64_t excluded) : excludedAreas(excluded) {
+NavQueryFilter3D::NavQueryFilter3D(std::span<const float> areaCosts, std::uint64_t excluded) : excludedAreas(excluded | 1U) {
     if (areaCosts.size() != kAreaCount) {
         throw std::invalid_argument("A query filter takes the costs of 64 areas, not " + std::to_string(areaCosts.size()) + ".");
-    }
-    if ((excluded & 1U) == 0) {
-        throw std::invalid_argument("A query filter excludes area 0, which is never walked.");
     }
 
     for (std::size_t area = 0; area < kAreaCount; ++area) {
