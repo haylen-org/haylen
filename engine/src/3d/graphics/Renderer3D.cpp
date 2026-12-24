@@ -13,7 +13,6 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -41,7 +40,6 @@
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/FogGrid3D.hpp"
 #include "3d/graphics/ImpostorBakes3D.hpp"
-#include "3d/graphics/InstanceAssembly3D.hpp"
 #include "3d/graphics/InstanceAttributes3D.hpp"
 #include "3d/graphics/InstanceCulling3D.hpp"
 #include "3d/graphics/InstanceRecord3D.hpp"
@@ -98,6 +96,7 @@
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
+#include "3d/graphics/WorldRecords3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
 #include "haylen/3d/graphics/Afterimage3D.hpp"
@@ -1037,15 +1036,6 @@ struct Renderer3D::State {
     // The texture slots of the textures of a lit material after its base color texture: metallic and roughness, normal, occlusion and emissive.
     static constexpr int kSurfaceTextures = 4;
 
-    // The world buffers start with room for this many instances and double when a world outgrows them.
-    static constexpr std::size_t kInitialCapacity = 64;
-
-    // The identity of a place of a world buffer that no instance took yet.
-    static constexpr std::uint64_t kNoIdentity = ~0ULL;
-
-    // The most writes that the records of a buffer take in a frame, since every write costs the GPU a copy of its own. Changed records closer than the share of the buffer that this bound leaves between two writes join one write with the records between them.
-    static constexpr std::size_t kRecordWrites = 16;
-
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
     State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
@@ -1120,8 +1110,6 @@ struct Renderer3D::State {
     // Tells the live grids that take their light from captures what changed in their worlds.
     void followCapturedWorlds();
     [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock3D& block) noexcept;
-    [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
-    [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
     [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
     [[nodiscard]] static float packSource(float radius) noexcept;
@@ -1177,9 +1165,6 @@ struct Renderer3D::State {
     [[nodiscard]] bool holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows);
     [[nodiscard]] bool drawsCamera(const Camera3D& camera);
     void holdLights(ViewState3D& view, std::size_t taken) const;
-
-    // The buffer of a world, or null for a world that no view drew yet.
-    [[nodiscard]] WorldBuffer3D* findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept;
     void prepareComing();
     void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
 
@@ -1235,7 +1220,6 @@ struct Renderer3D::State {
     void renderView(ViewState3D& view);
     void renderPreparation(ViewState3D& view);
     void forgetImages();
-    void claimBuffer(ViewState3D& view);
     void chooseSceneDepths();
     void prepareTarget(ViewState3D& view);
     void measureSurfaces(ViewState3D& view);
@@ -1365,12 +1349,8 @@ struct Renderer3D::State {
     [[nodiscard]] static bool isPooled(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool casters);
     [[nodiscard]] static bool sharesPool(const DrawItem3D& draw, const DrawItem3D& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers);
     [[nodiscard]] static std::uint32_t getMaterialId(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
-    void writeArguments(RecordStream3D& stream);
     [[nodiscard]] static bool sharesDraw(const DrawItem3D& draw, const DrawItem3D& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
-    void writeStream(RecordStream3D& stream, const WorldBuffer3D& buffer);
-    void writeStreamIndices(RecordStream3D& stream);
     static void addShells(DrawItem3D& draw, std::span<const DrawItem3D> members, RecordStream3D& stream, const RenderWorld3D::Instances& instances);
-    void writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(ViewState3D& view) const;
     void writeFog(ViewState3D& view, std::size_t globals) const;
@@ -1431,19 +1411,6 @@ struct Renderer3D::State {
     void prepareShadowLayers();
     void noteShadows();
     [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
-    void writeInstances(WorldBuffer3D& buffer, RenderWorld3D& world);
-    static void followOrigin(WorldBuffer3D& buffer, const RenderWorld3D& world);
-    void writeAllInstances(WorldBuffer3D& buffer, const RenderWorld3D& world);
-    void writeLinks(WorldBuffer3D& buffer, const RenderWorld3D& world);
-    template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
-    void collectChangedRecords(WorldBuffer3D& buffer, const RenderWorld3D& world);
-    void assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
-    [[nodiscard]] static std::uint32_t getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static std::vector<std::uint32_t> findReordered(const WorldBuffer3D& buffer, const RenderWorld3D& world);
-    [[nodiscard]] std::span<const std::uint32_t> assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place);
-    [[nodiscard]] bool writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
-    [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
-    void reserveIndices(std::size_t count);
     void preskinCasters();
     void drawShadows(ViewState3D& view);
     void drawCascades(const ViewState3D& leader);
@@ -1665,6 +1632,7 @@ struct Renderer3D::State {
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     RendererState3D shared;
+    WorldRecords3D worldRecords;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
     bool computesClusters = false;
@@ -1694,10 +1662,6 @@ struct Renderer3D::State {
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
-
-    // The indices from 0 up that the draws of single instances and of batches read on the modern tier.
-    graphics::Buffer instanceIndices;
-    std::size_t indexCapacity = 0;
 
     // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the texels on a side that the shadow maps took last, the atlas of the moments of the variance filters, with the images of each side of a tile that their blur passes through, the two images that the pyramids of the soft shadows take turns in with the tiles that build theirs, and the transmittance map over it.
     ShadowPlanner3D planner;
@@ -1799,20 +1763,16 @@ struct Renderer3D::State {
 
     // Whether the app showed its first complete frame.
     bool appShown = false;
-    std::vector<std::uint32_t> changedRecords;
 
     // The meshes whose motion a view followed in this frame and in the frame before.
     std::vector<Mesh3D> followedMeshes;
     std::vector<Mesh3D> followedBefore;
-    std::vector<std::uint8_t> recordMarks;
     std::vector<std::uint64_t> cellDigests;
     std::vector<std::uint8_t> cellMoves;
 
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
-    std::vector<std::uint32_t> copyRecords;
     std::vector<std::uint32_t> copiesOfRecords;
-    std::uint64_t recordRevision = 0;
 
     // The uniform blocks that the program of each pipeline of a surface shader declares, by the pipeline, since a compiler leaves out a block that a variant never reads.
     std::unordered_map<std::uint64_t, ProgramBlocks> programBlocks;
@@ -1884,7 +1844,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -2205,7 +2165,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
             bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = stream.caps.buffer.getGpuBuffer();
         }
 
-        bindings.vertexBuffers[records] = (modern ? instanceIndices : stream.caps.buffer).getGpuBuffer();
+        bindings.vertexBuffers[records] = (modern ? worldRecords.getInstanceIndices() : stream.caps.buffer).getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(draw.cap * (modern ? RecordStream3D::kInstanceIndexSize : kInstanceRecordSize));
         return 1;
     }
@@ -2314,7 +2274,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
         return static_cast<int>(draw.copies);
     }
 
-    bindings.vertexBuffers[slot] = instanceIndices.getGpuBuffer();
+    bindings.vertexBuffers[slot] = worldRecords.getInstanceIndices().getGpuBuffer();
     if (!instances.batches[draw.place].batched) {
         bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
         bindings.vertexOffsets[slot] = static_cast<int>(draw.place * RecordStream3D::kInstanceIndexSize);
@@ -2357,10 +2317,10 @@ void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer3D& buffer
         }
     }
 
-    reserveIndices(stream.records.size());
+    worldRecords.reserveIndices(stream.records.size());
     if (!stream.buffer.isValid() || stream.capacity < stream.records.size()) {
         stream.capacity = std::max(stream.records.size(), stream.capacity * 2);
-        stream.buffer = shared.device.createBuffer(stream.capacity * kInstanceRecordSize, getRecordOptions("haylen-caps3d"));
+        stream.buffer = shared.device.createBuffer(stream.capacity * kInstanceRecordSize, worldRecords.getRecordOptions("haylen-caps3d"));
         stream.writtenRecords.clear();
     }
 
@@ -2827,19 +2787,6 @@ void Renderer3D::State::foldCaustics(std::uint64_t& digest, const RenderWorld3D&
     }
 }
 
-// The identity of an instance or of a copy of its batch stays the same while it lives and takes one of the bytes from 1 to 254 of the G-buffer, far from those of the instances and copies next to it, while the shaders that write no identity leave 255.
-float Renderer3D::State::getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept {
-    constexpr std::uint64_t kIdentities = 254;
-    const std::uint64_t turned = std::uint64_t{slot} * 97U + std::uint64_t{copy} * 61U;
-    return static_cast<float>(turned % kIdentities + 1U) / 255.0F;
-}
-
-// The slot of the handle of the instance at the place and the generation of that slot, which change when another instance takes the place.
-std::uint64_t Renderer3D::State::getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
-    const std::uint32_t slot = instances.slots[place];
-    return (static_cast<std::uint64_t>(instances.generations[slot]) << 32U) | slot;
-}
-
 // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
 void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const {
     const Material3D::Options& options = material.getOptions();
@@ -3048,23 +2995,6 @@ void Renderer3D::State::loadLtcTable() {
     }
 
     shared.linearSampler = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
-}
-
-// A world takes the buffer it had in earlier frames, or a new one.
-void Renderer3D::State::claimBuffer(ViewState3D& view) {
-    if (WorldBuffer3D* const kept = findBuffer(view.world)) {
-        kept->drawn = true;
-        view.buffer = static_cast<std::size_t>(kept - shared.buffers.data());
-        return;
-    }
-
-    view.buffer = shared.buffers.size();
-    shared.buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
-}
-
-WorldBuffer3D* Renderer3D::State::findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept {
-    const auto found = std::ranges::find_if(shared.buffers, [&world](const WorldBuffer3D& buffer) { return !buffer.world.owner_before(world) && !world.owner_before(buffer.world); });
-    return found != shared.buffers.end() ? &*found : nullptr;
 }
 
 // The first view on the screen that draws a world draws the depth that something asked the world for, or its first view without one there, such as the first eye of a headset, so the depth stays with one camera while the app keeps its views.
@@ -7213,478 +7143,13 @@ void Renderer3D::State::prepareShadowSampler() {
     shadowSampler = shared.device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
 }
 
-// A buffer without room for the world, or new to it, takes the record of every instance, and the others take the instances that changed, whose world matrix of the frame before is the one their record held. The instances that moved in the frame before take their own matrix as that of the frame before, so they show no motion while they hold still. The batches of the places that changed or moved write their copies the same way. The records of the deformed instances and of those with attributes take their links again when the images of the world laid their blocks out again.
-void Renderer3D::State::writeInstances(WorldBuffer3D& buffer, RenderWorld3D& world) {
-    const bool placesChanged = !world.getChanged().empty();
-    buffer.changed = world.hasChanged();
-    buffer.tracedChanged = buffer.scene && buffer.scene->isTouched(world);
-    buffer.batches.resize(world.size());
-    if (!buffer.buffer.isValid() || buffer.capacity < world.size()) {
-        buffer.capacity = std::max({kInitialCapacity, world.size(), buffer.capacity * 2});
-        buffer.buffer = shared.device.createBuffer(buffer.capacity * kInstanceRecordSize, getRecordOptions("haylen-instances3d"));
-        reserveIndices(buffer.capacity);
-        writeAllInstances(buffer, world);
-        world.clearChanged();
-        buffer.changed = true;
-        return;
-    }
-
-    followOrigin(buffer, world);
-    const RenderWorld3D::Instances instances = world.getInstances();
-    buffer.transforms.resize(world.size());
-    buffer.identities.resize(world.size(), kNoIdentity);
-    buffer.records.resize(world.size());
-    buffer.tints.resize(world.size());
-    buffer.moving.clear();
-    const bool linksMoved = buffer.deformations.hasMoved() || buffer.attributes.hasMoved();
-    const std::vector<std::uint32_t> reordered = findReordered(buffer, world);
-    if (!buffer.moved.empty() || placesChanged || linksMoved || !reordered.empty()) {
-        ++recordRevision;
-        buffer.revision = recordRevision;
-    }
-
-    // An instance new to its place, or one that teleported, starts without motion.
-    for (const std::uint32_t place : world.getChanged()) {
-        if (place >= world.size()) {
-            continue;
-        }
-
-        const std::uint64_t identity = getIdentity(instances, place);
-        if (buffer.identities[place] != identity || instances.teleported[place] != 0) {
-            buffer.identities[place] = identity;
-            buffer.transforms[place] = instances.transforms[place];
-            buffer.batches[place].transforms.clear();
-        }
-    }
-
-    collectChangedRecords(buffer, world);
-    for (const std::uint32_t place : reordered) {
-        if (std::ranges::find(changedRecords, place) == changedRecords.end()) {
-            changedRecords.push_back(place);
-        }
-    }
-
-    assembleRecords(buffer, instances);
-    for (const std::uint32_t place : changedRecords) {
-        const bool batchMoves = writeBatch(buffer, instances, place);
-        if (buffer.transforms[place] != instances.transforms[place] || batchMoves) {
-            buffer.transforms[place] = instances.transforms[place];
-            buffer.moving.push_back(place);
-        }
-    }
-
-    if (linksMoved) {
-        writeLinks(buffer, world);
-    }
-
-    writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records);
-    std::swap(buffer.moved, buffer.moving);
-    world.clearChanged();
-}
-
-// The generation of the blocks that order the records of a batch, and 0 for one whose records follow the app.
-std::uint32_t Renderer3D::State::getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    return instances.drawsBlocks(place) ? instances.batches[place].blocks.getGeneration() : 0U;
-}
-
-// The blocks of a batch may take a new order while its copies stand still, and a material changes without its world, so the batches whose blocks changed and those whose surfaces started or stopped to blend take their records again.
-std::vector<std::uint32_t> Renderer3D::State::findReordered(const WorldBuffer3D& buffer, const RenderWorld3D& world) {
-    const RenderWorld3D::Instances instances = world.getInstances();
-    std::vector<std::uint32_t> places;
-    for (const std::uint32_t place : world.getBlocked()) {
-        if (buffer.batches[place].blocks != getBlocksGeneration(instances, place)) {
-            places.push_back(place);
-        }
-    }
-
-    return places;
-}
-
-// The world matrices of the frame before move with the origin of the world, so an instance that stands still in the world shows no motion.
-void Renderer3D::State::followOrigin(WorldBuffer3D& buffer, const RenderWorld3D& world) {
-    const math::DVec3 offset = world.getOrigin() - buffer.origin;
-    buffer.origin = world.getOrigin();
-    if (offset == math::DVec3{}) {
-        return;
-    }
-
-    for (math::Mat4& transform : buffer.transforms) {
-        transform = offset.rebase(transform);
-    }
-
-    for (WorldBuffer3D::BatchBuffer& batch : buffer.batches) {
-        for (math::Mat4& transform : batch.transforms) {
-            transform = offset.rebase(transform);
-        }
-    }
-}
-
-// The places whose records the frame writes, those of the instances that moved in the frame before and of those that changed, each of them once, so a batch that moves in every frame keeps the matrices of the frame before.
-void Renderer3D::State::collectChangedRecords(WorldBuffer3D& buffer, const RenderWorld3D& world) {
-    changedRecords.clear();
-    recordMarks.resize(std::max(recordMarks.size(), world.size()));
-    for (const std::span<const std::uint32_t> places : {std::span<const std::uint32_t>(buffer.moved), world.getChanged()}) {
-        for (const std::uint32_t place : places) {
-            if (place < world.size() && recordMarks[place] == 0) {
-                recordMarks[place] = 1;
-                changedRecords.push_back(place);
-            }
-        }
-    }
-
-    for (const std::uint32_t place : changedRecords) {
-        recordMarks[place] = 0;
-    }
-}
-
-// Assembles the records of the places of `changedRecords`, whose world matrices of the frame before are those that the buffer holds.
-void Renderer3D::State::assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances) {
-    for (const std::uint32_t place : changedRecords) {
-        const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
-        InstanceRecord3D& record = buffer.records[place];
-        record.deform = static_cast<float>(buffer.deformations.getDirectory(place));
-        record.firstAttribute = static_cast<float>(attributes.first);
-        record.attributeCount = attributes.getRecordCount();
-        record.identity = getRecordIdentity(instances.slots[place], 0);
-        buffer.tints.set(place, instances.tints[place]);
-    }
-
-    InstanceAssembly3D::writeInstances({.places = changedRecords, .transforms = instances.transforms, .previous = buffer.transforms, .tints = buffer.tints.getLinear(), .customData = instances.customData}, buffer.records);
-}
-
-// The records of an instance and of the copies of its batch take the links that the images of the world give them now, and keep the matrices they hold, so the motion of the frame stays.
-void Renderer3D::State::writeLinks(WorldBuffer3D& buffer, const RenderWorld3D& world) {
-    for (const std::span<const std::uint32_t> places : {world.getDeformed(), world.getAttributed()}) {
-        for (const std::uint32_t place : places) {
-            const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
-            const auto firstAttribute = static_cast<float>(buffer.attributes.getRange(place).first);
-            InstanceRecord3D& record = buffer.records[place];
-            if (record.deform != directory || record.firstAttribute != firstAttribute) {
-                record.deform = directory;
-                record.firstAttribute = firstAttribute;
-                changedRecords.push_back(place);
-            }
-
-            WorldBuffer3D::BatchBuffer& batch = buffer.batches[place];
-            const float shift = firstAttribute - batch.firstAttribute;
-            if (batch.records.empty() || (batch.records.front().deform == directory && shift == 0.0F)) {
-                continue;
-            }
-
-            for (InstanceRecord3D& copy : batch.records) {
-                copy.deform = directory;
-                copy.firstAttribute += shift;
-            }
-
-            batch.firstAttribute = firstAttribute;
-            const std::span<const InstanceRecord3D> written = batch.records;
-            shared.device.writeBuffer(batch.buffer, 0, std::as_bytes(written));
-            shared.stats.uploadedBytes += written.size_bytes();
-        }
-    }
-}
-
-void Renderer3D::State::writeAllInstances(WorldBuffer3D& buffer, const RenderWorld3D& world) {
-    if (world.size() == 0) {
-        return;
-    }
-
-    const RenderWorld3D::Instances instances = world.getInstances();
-    buffer.origin = world.getOrigin();
-    buffer.transforms.assign(instances.transforms.begin(), instances.transforms.end());
-    buffer.identities.resize(world.size());
-    for (std::size_t place = 0; place < world.size(); ++place) {
-        buffer.identities[place] = getIdentity(instances, place);
-    }
-
-    buffer.moved.clear();
-    buffer.records.resize(world.size());
-    buffer.tints.resize(world.size());
-    ++recordRevision;
-    buffer.revision = recordRevision;
-    changedRecords.resize(world.size());
-    std::iota(changedRecords.begin(), changedRecords.end(), 0U);
-    assembleRecords(buffer, instances);
-
-    const std::span<const InstanceRecord3D> written = buffer.records;
-    shared.device.writeBuffer(buffer.buffer, 0, std::as_bytes(written));
-    shared.stats.uploadedBytes += written.size_bytes();
-    for (std::uint32_t place = 0; place < world.size(); ++place) {
-        buffer.batches[place].transforms.clear();
-        static_cast<void>(writeBatch(buffer, instances, place));
-    }
-}
-
-// The records of the instances lie in a storage buffer on the modern tier, which the draws read by the indices of their vertex streams, and in a vertex buffer that steps once for each instance on the portable tier.
-graphics::Buffer::Options Renderer3D::State::getRecordOptions(std::string_view label) const noexcept {
-    const bool storage = shared.deviceSupport.getTier() == Tier3D::Modern;
-    return {.usage = {.vertex = !storage, .storage = storage}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label, .announcesLoss = false};
-}
-
-// The vertex buffer of the indices 0, 1, 2 and on, which a draw of one instance reads at the offset of its place and a draw of a batch from its start, holds as many as the largest world or batch of the modern tier.
-void Renderer3D::State::reserveIndices(std::size_t count) {
-    if (shared.deviceSupport.getTier() != Tier3D::Modern || indexCapacity >= count) {
-        return;
-    }
-
-    indexCapacity = std::max({kInitialCapacity, count, indexCapacity * 2});
-    std::vector<std::uint32_t> indices(indexCapacity);
-    std::iota(indices.begin(), indices.end(), 0U);
-    instanceIndices = shared.device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true, .storage = shared.deviceSupport.cullsCopies()}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
-}
-
-// A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record. On the modern tier it holds the places of the runs alone, the indices of their records in the storage buffer of the world, which it takes again only when the places change.
-void Renderer3D::State::writeStream(RecordStream3D& stream, const WorldBuffer3D& buffer) {
-    if (stream.runPlaces.empty()) {
-        return;
-    }
-
-    if (shared.deviceSupport.getTier() == Tier3D::Modern) {
-        writeStreamIndices(stream);
-        return;
-    }
-
-    const bool samePlaces = stream.buffer.isValid() && stream.places == stream.runPlaces && stream.writtenBatchRuns == stream.batchRuns;
-    if (samePlaces && stream.revision == buffer.revision) {
-        return;
-    }
-
-    const std::size_t count = stream.runPlaces.size();
-    if (!stream.buffer.isValid() || stream.capacity < count) {
-        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = shared.device.createBuffer(stream.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
-    }
-
-    stream.records.resize(count);
-    stream.revision = buffer.revision;
-    changedRecords.clear();
-    auto run = stream.batchRuns.begin();
-    for (std::size_t index = 0; index < count; ++index) {
-        while (run != stream.batchRuns.end() && index >= std::size_t{run->first} + run->count) {
-            ++run;
-        }
-
-        const bool batched = run != stream.batchRuns.end() && index >= run->first;
-        const InstanceRecord3D& record = (batched ? buffer.batches[run->place].records : buffer.records)[stream.runPlaces[index]];
-        if (samePlaces && stream.records[index] == record) {
-            continue;
-        }
-
-        stream.records[index] = record;
-        changedRecords.push_back(static_cast<std::uint32_t>(index));
-    }
-
-    writeRecords<InstanceRecord3D>(stream.buffer, stream.records);
-    stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
-    stream.writtenBatchRuns.assign(stream.batchRuns.begin(), stream.batchRuns.end());
-}
-
-void Renderer3D::State::writeStreamIndices(RecordStream3D& stream) {
-    if (stream.buffer.isValid() && stream.places == stream.runPlaces) {
-        return;
-    }
-
-    const std::size_t count = stream.runPlaces.size();
-    if (!stream.buffer.isValid() || stream.capacity < count) {
-        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = shared.device.createBuffer(stream.capacity * RecordStream3D::kInstanceIndexSize, {.usage = {.vertex = true, .storage = shared.deviceSupport.cullsCopies()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
-    }
-
-    const std::span<const std::byte> written = std::as_bytes(std::span(stream.runPlaces));
-    shared.device.writeBuffer(stream.buffer, 0, written);
-    shared.stats.uploadedBytes += written.size_bytes();
-    stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
-}
-
-// The arguments of the joined draws reach their buffer again only when one of them changes.
-void Renderer3D::State::writeArguments(RecordStream3D& stream) {
-    if (stream.arguments.empty() || (stream.argumentsBuffer.isValid() && stream.writtenArguments == stream.arguments)) {
-        return;
-    }
-
-    const std::size_t count = stream.arguments.size();
-    if (!stream.argumentsBuffer.isValid() || stream.argumentsCapacity < count) {
-        stream.argumentsCapacity = std::max({kInitialCapacity, count, stream.argumentsCapacity * 2});
-        stream.argumentsBuffer = shared.device.createBuffer(stream.argumentsCapacity * sizeof(RecordStream3D::DrawArguments), {.usage = {.indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-arguments3d", .announcesLoss = false});
-    }
-
-    const std::span<const std::byte> written = std::as_bytes(std::span(stream.arguments));
-    shared.device.writeBuffer(stream.argumentsBuffer, 0, written);
-    shared.stats.uploadedBytes += written.size_bytes();
-    stream.writtenArguments.assign(stream.arguments.begin(), stream.arguments.end());
-}
-
-// The modern tier takes the entries of the shells once they change, and the portable one the records that differ from the ones its buffer holds, gathered from the records of the world and of its batches.
-void Renderer3D::State::writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances) {
-    if (stream.entries.empty()) {
-        return;
-    }
-
-    const bool modern = shared.deviceSupport.getTier() == Tier3D::Modern;
-    const std::size_t count = stream.entries.size();
-    const std::size_t size = modern ? RecordStream3D::kInstanceIndexSize : sizeof(RecordStream3D::ShellRecord);
-    if (!stream.buffer.isValid() || stream.capacity < count) {
-        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = shared.device.createBuffer(stream.capacity * size, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shells3d", .announcesLoss = false});
-        stream.writtenEntries.clear();
-        stream.records.clear();
-    }
-
-    if (modern) {
-        if (stream.writtenEntries != stream.entries) {
-            const std::span<const std::byte> written = std::as_bytes(std::span(stream.entries));
-            shared.device.writeBuffer(stream.buffer, 0, written);
-            shared.stats.uploadedBytes += written.size_bytes();
-            stream.writtenEntries.assign(stream.entries.begin(), stream.entries.end());
-        }
-
-        return;
-    }
-
-    const std::size_t written = stream.records.size();
-    stream.records.resize(count);
-    changedRecords.clear();
-    for (std::size_t index = 0; index < count; ++index) {
-        const std::uint32_t place = stream.places[index];
-        const std::uint32_t entry = stream.entries[index];
-        const std::uint32_t kept = entry & ((1U << RecordStream3D::kShellPlaceBits) - 1U);
-        const InstanceRecord3D& record = instances.batches[place].batched ? buffer.batches[place].records[kept] : buffer.records[kept];
-        const float shell = static_cast<float>(entry >> RecordStream3D::kShellPlaceBits) / static_cast<float>(RecordStream3D::kLastShell);
-        RecordStream3D::ShellRecord& target = stream.records[index];
-        if (index < written && target.record == record && target.shell == shell) {
-            continue;
-        }
-
-        target = {.record = record, .shell = shell};
-        changedRecords.push_back(static_cast<std::uint32_t>(index));
-    }
-
-    writeRecords<RecordStream3D::ShellRecord>(stream.buffer, stream.records);
-}
-
-// Writes the records at the indices of `changedRecords` in spans of the records next to each other, and joins two spans whose gap is narrower than the share of the records that `kRecordWrites` leaves, so the writes of a frame stay bounded however the changed records scatter.
-template <typename Record> void Renderer3D::State::writeRecords(const graphics::Buffer& buffer, std::span<const Record> records) {
-    std::ranges::sort(changedRecords);
-    const std::size_t gap = records.size() / kRecordWrites;
-    std::size_t index = 0;
-    while (index < changedRecords.size()) {
-        const std::size_t first = changedRecords[index];
-        std::size_t last = first;
-        while (index < changedRecords.size() && changedRecords[index] <= last + gap + 1) {
-            last = std::max<std::size_t>(last, changedRecords[index]);
-            ++index;
-        }
-
-        const std::span<const Record> written = records.subspan(first, last - first + 1);
-        shared.device.writeBuffer(buffer, first * sizeof(Record), std::as_bytes(written));
-        shared.stats.uploadedBytes += written.size_bytes();
-    }
-}
-
-// Gives each copy that shows its record, the mirrored ones after the others, in the order of the blocks or in that of the app.
-std::span<const std::uint32_t> Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    const RenderWorld3D::Batch& batch = instances.batches[place];
-    copyRecords.assign(batch.copies.transforms.size(), InstanceAssembly3D::Copies::kHidden);
-    if (instances.drawsBlocks(place)) {
-        for (const CopyBlocks3D::Block& block : batch.blocks.getBlocks()) {
-            std::uint32_t record = instances.getFirstRecord(place, block);
-            for (const std::uint32_t copy : batch.blocks.getOrder().subspan(block.first, block.count)) {
-                copyRecords[copy] = record++;
-            }
-        }
-
-        return copyRecords;
-    }
-
-    const bool turned = instances.isMirrored(place);
-    std::uint32_t straight = 0;
-    std::uint32_t mirrored = instances.getCopyCount(place, false);
-    for (std::size_t copy = 0; copy < copyRecords.size(); ++copy) {
-        if (batch.copies.isVisible(copy)) {
-            const bool flips = batch.mirrored != 0 && batch.copies.transforms[copy].getLinear().getDeterminant() < 0.0F;
-            copyRecords[copy] = flips != turned ? mirrored++ : straight++;
-        }
-    }
-
-    return copyRecords;
-}
-
-// Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. A place without a batch keeps no buffer.
-bool Renderer3D::State::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    WorldBuffer3D::BatchBuffer& kept = buffer.batches[place];
-    const RenderWorld3D::Batch& batch = instances.batches[place];
-    if (!batch.batched) {
-        if (kept.buffer.isValid()) {
-            kept = {};
-        }
-
-        return false;
-    }
-
-    if (batch.written) {
-        kept = {.buffer = batch.written->records, .written = true};
-        reserveIndices(batch.written->count);
-        return false;
-    }
-
-    if (kept.written) {
-        kept = {};
-    }
-
-    const std::uint64_t identity = getIdentity(instances, place);
-    const Copies3D& copies = batch.copies;
-    const std::size_t count = copies.transforms.size();
-    if (kept.identity != identity || kept.transforms.size() != count) {
-        kept.identity = identity;
-        kept.transforms.clear();
-    }
-
-    kept.records.resize(batch.shown);
-    if (batch.shown == 0) {
-        kept.transforms.clear();
-        return false;
-    }
-
-    if (!kept.buffer.isValid() || kept.capacity < count) {
-        kept.capacity = std::max({std::size_t{16}, count, kept.capacity * 2});
-        kept.buffer = shared.device.createBuffer(kept.capacity * kInstanceRecordSize, getRecordOptions("haylen-batch3d"));
-        reserveIndices(kept.capacity);
-    }
-
-    const bool fresh = kept.transforms.empty();
-    kept.transforms.resize(count);
-    kept.tints.assign(copies.tints);
-    const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
-    const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
-    kept.firstAttribute = static_cast<float>(attributes.first);
-    kept.blocks = getBlocksGeneration(instances, place);
-    const std::span<const std::uint32_t> recordsOfCopies = assignRecords(instances, place);
-    for (std::size_t copy = 0; copy < count; ++copy) {
-        if (!copies.isVisible(copy)) {
-            continue;
-        }
-
-        InstanceRecord3D& record = kept.records[recordsOfCopies[copy]];
-        record.deform = directory;
-        record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * attributes.step);
-        record.attributeCount = attributes.getRecordCount();
-        record.identity = getRecordIdentity(instances.slots[place], copy);
-    }
-
-    const bool moves = InstanceAssembly3D::writeCopies({.model = instances.transforms[place], .tint = buffer.tints.getLinear()[place], .instanceData = instances.customData[place], .transforms = copies.transforms, .tints = kept.tints.getLinear(), .customData = copies.customData, .records = recordsOfCopies, .placed = kept.transforms, .fresh = fresh}, kept.records);
-    const std::span<const InstanceRecord3D> written = kept.records;
-    shared.device.writeBuffer(kept.buffer, 0, std::as_bytes(written));
-    shared.stats.uploadedBytes += written.size_bytes();
-    return moves;
-}
-
 // The tasks take the storage buffers of their records and their places once the frame wrote them.
 void Renderer3D::State::writeCulling(ViewState3D& view) {
     RecordStream3D& stream = view.stream;
     const WorldBuffer3D& buffer = shared.buffers[view.buffer];
     for (InstanceCulling3D::Task& task : stream.culling.getTasks()) {
         task.records = task.batched ? buffer.batches[task.place].buffer.getGpuBuffer() : buffer.buffer.getGpuBuffer();
-        task.places = task.batched && !task.listed ? instanceIndices.getGpuBuffer() : stream.buffer.getGpuBuffer();
+        task.places = task.batched && !task.listed ? worldRecords.getInstanceIndices().getGpuBuffer() : stream.buffer.getGpuBuffer();
     }
 
     const bool halves = shared.depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
@@ -13081,7 +12546,7 @@ bool Renderer3D::State::preparesWhole(const PreparationJob& job) noexcept {
 }
 
 void Renderer3D::State::keepReady(const PreparationJob& job, const ViewState3D& view) {
-    WorldBuffer3D* const buffer = findBuffer(job.source);
+    WorldBuffer3D* const buffer = worldRecords.findBuffer(job.source);
     if (buffer != nullptr) {
         buffer->sights.insert(view.cameraKey);
         buffer->sights.insert(view.lightsKey);
@@ -13111,7 +12576,7 @@ void Renderer3D::State::keepReady(const PreparationJob& job, const ViewState3D& 
 bool Renderer3D::State::holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
     const std::uint64_t key = CameraPrograms3D::getKey(camera);
     const bool changes = shows && shared.pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey;
-    const WorldBuffer3D* const buffer = changes ? findBuffer(world) : nullptr;
+    const WorldBuffer3D* const buffer = changes ? worldRecords.findBuffer(world) : nullptr;
     if (buffer != nullptr && !buffer->sights.contains(key)) {
         view.heldCamera = camera;
         CameraPrograms3D::keep(view.heldCamera, view.camera);
@@ -13298,7 +12763,7 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
     }
 
     const std::shared_ptr<RenderWorld3D> source = job.source.lock();
-    WorldBuffer3D* const buffer = findBuffer(job.source);
+    WorldBuffer3D* const buffer = worldRecords.findBuffer(job.source);
     if (job.arrival != 0 && source) {
         if (prepared.isOk() && preparesWhole(job)) {
             job.world = gatherPrograms(*source, std::nullopt);
@@ -14118,7 +13583,7 @@ void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<con
     const bool culled = instances.culled[place] != 0;
     const math::Sphere3D sphere = view.world->getMeshSphere(place);
     const std::uint32_t first = DrawItem3D::getFirstCopy(draw, instances);
-    const std::span<const std::uint32_t> recordsOfCopies = assignRecords(instances, place);
+    const std::span<const std::uint32_t> recordsOfCopies = worldRecords.assignRecords(instances, place);
     copiesOfRecords.resize(batch.shown);
     for (std::uint32_t copy = 0; copy < recordsOfCopies.size(); ++copy) {
         if (batch.copies.isVisible(copy)) {
@@ -15127,7 +14592,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         ViewState3D& view = current.shared.views[index];
-        current.claimBuffer(view);
+        current.worldRecords.claimBuffer(view);
         current.prepareLightCulling(view);
     }
 
@@ -15326,7 +14791,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         buffer.previousTime = buffer.timed ? buffer.time : world->getTime();
         buffer.time = world->getTime();
         buffer.timed = true;
-        current.writeInstances(buffer, *world);
+        current.worldRecords.writeInstances(buffer, *world);
     }
 
     current.updateScenes();
@@ -15334,9 +14799,9 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         ViewState3D& view = current.shared.views[index];
         const WorldBuffer3D& buffer = current.shared.buffers[view.buffer];
-        current.writeStream(view.stream, buffer);
-        current.writeArguments(view.stream);
-        current.writeShells(view.stream.shells, buffer, view.world->getInstances());
+        current.worldRecords.writeStream(view.stream, buffer);
+        current.worldRecords.writeArguments(view.stream);
+        current.worldRecords.writeShells(view.stream.shells, buffer, view.world->getInstances());
         if (view.leader == index) {
             current.writeCaps(view, buffer);
         }
@@ -15345,10 +14810,10 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     }
 
     for (WorldBuffer3D& buffer : current.shared.buffers) {
-        current.writeStream(buffer.shadowStream, buffer);
-        current.writeArguments(buffer.shadowStream);
+        current.worldRecords.writeStream(buffer.shadowStream, buffer);
+        current.worldRecords.writeArguments(buffer.shadowStream);
         if (!buffer.shadowStream.shells.entries.empty()) {
-            current.writeShells(buffer.shadowStream.shells, buffer, buffer.world.lock()->getInstances());
+            current.worldRecords.writeShells(buffer.shadowStream.shells, buffer, buffer.world.lock()->getInstances());
         }
     }
 
@@ -15686,7 +15151,7 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::sh
         return view.tracer && view.capture == 0 && view.drawnFrame == state->shared.frame && view.identity.world.lock() == world && view.givenCamera == camera;
     });
     // clang-format on
-    const WorldBuffer3D* const buffer = state->findBuffer(world);
+    const WorldBuffer3D* const buffer = state->worldRecords.findBuffer(world);
     const bool current = found != state->shared.views.end() && buffer != nullptr && found->tracer->isCurrent(*world, camera, buffer->scene.get());
     return current ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
 }
