@@ -48,6 +48,7 @@
 #include "platform/EnginePlatform.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "platform/LaunchStack.hpp"
+#include "platform/PageShaders.hpp"
 #include "platform/PluginManifest.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemStateService.hpp"
@@ -578,6 +579,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
 // The app that shows a failure to load runs with the plugins of the engine alone.
 void Player::failLoad(App& app, const std::exception& error) {
     core::Log::error("The app could not be loaded: {}", error.what());
+    app.failed = true;
     app.application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + error.what());
     app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns));
 }
@@ -822,7 +824,15 @@ void Player::launch() {
         }
 
         // The packages of 3D join the package here alone, so what a restart keeps holds the files of the app and nothing else, and files that a page wrote since the last start count.
-        std::shared_ptr<io::Package> mounted = app.playing ? launches.mountShaders(std::move(app.package)) : std::move(app.package);
+        const gpu::Api api = openedDevice->getApi();
+        std::shared_ptr<io::Package> mounted = app.package;
+        if (app.playing && !app.failed) {
+            mounted = launches.mountShaders(std::move(app.package), api);
+        } else if (!app.playing) {
+            // The page of a web editor waits for its first project here, whose shaders of 3D then need not wait for their index.
+            PageShaders::prepare(api);
+        }
+
         engine = std::make_unique<core::Engine>(getEngineSetup(), std::move(openedDevice), std::move(mounted), std::move(app.config), std::move(app.application), std::move(*app.plugins));
         played = false;
         frameHeld = false;

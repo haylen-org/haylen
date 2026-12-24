@@ -1505,6 +1505,18 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/unavailable/ExecutableFolder.cpp)
 endif()
 
+# The page of a browser downloads the shader packages of 3D that the SDK keeps, which every other system reads from a folder.
+if(HAYLEN_SYSTEM_API STREQUAL "web")
+  list(APPEND HAYLEN_ENGINE_SOURCES
+    src/platform/web/PageShaderFiles.cpp
+    src/platform/web/PageShaderPackage.cpp
+    src/platform/web/PageShaderReader.cpp
+    src/platform/web/PageShaders.cpp
+  )
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/unavailable/PageShaders.cpp)
+endif()
+
 # Native libraries load at run time through the dynamic linker of the system where the platform allows `dynamicLibraries`, and only the libraries linked into the app load elsewhere.
 if("dynamicLibraries" IN_LIST HAYLEN_CAPABILITIES AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows|web)$")
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
