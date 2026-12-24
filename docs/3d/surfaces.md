@@ -858,7 +858,7 @@ clear:set('water_color', {0.05, 0.3, 0.4, 1})
 clear:set('water_transmission', {0.9, 1, 2, 0})
 ```
 
-At the shore the water is almost invisible, so wet sand keeps its color. The deeper the bed lies, the more the water takes on its own color. Once the view crosses the thickness, 1 meter here, the water shows its full color, and deeper water looks the same. Give a pool a small thickness and a lagoon with a wide clear edge a larger one. Water whose first number is 0 lets no light through, at the shore neither.
+At the shore the water is almost invisible, so wet sand keeps its color. The deeper the bed lies, the more the water takes on its own color. Once the view crosses the thickness, 1 meter here, the water shows its full color, and deeper water looks the same. Give a pool a small thickness and a lagoon with a wide clear edge a larger one. Water whose first number is 0 lets no light through, at the shore neither. Add the mesh with `castsShadows = false`, since the shadow of clear water tints its whole bed in the color of the water, at the shore too.
 
 #### The sea of a wind
 
