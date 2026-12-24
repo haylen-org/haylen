@@ -915,12 +915,9 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheAdaptiveQuality) {
     fixture.frames(1);
     const std::pair<int, int> area = lens->size;
 
+    getGpu().measureFrames(0.1);
     getRenderer().setQuality({.adaptive = Quality3D::Adaptive{.budget = 0.010F, .minimumScale = 0.5F, .shadows = false, .probes = false}});
-    fixture.frames(1);
-    for (std::uint64_t frame = 1; frame <= 3; ++frame) {
-        getRenderer().setGpuTime(gpu::Device::GpuFrameTime{.seconds = 0.1, .frame = frame}, 1.0 / 60.0);
-    }
-    fixture.frames(1);
+    fixture.frames(5);
     EXPECT_NEAR(lens->size.first, area.first / 2, 1);
 
     // The scale of the camera and the one of the frame multiply, while a fixed height and a camera that opts out keep the size that they ask for.
