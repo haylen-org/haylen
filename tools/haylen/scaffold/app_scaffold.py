@@ -9,6 +9,7 @@ from haylen.core.repository import Repository
 from haylen.model.app_category import AppCategory
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.java_package import JavaPackage
 from haylen.scaffold.plugin_scaffold import PluginScaffold
 
 
@@ -46,7 +47,7 @@ class AppScaffold:
             raise InvalidOptionError(
                 f'The identifier "{identifier}" is not a reverse domain identifier such as "com.example.game", whose parts start with a letter and hold letters, digits and underscores.'
             )
-        word = PluginScaffold.reserved_word(identifier) if identifier is not None else None
+        word = JavaPackage.reserved_word(identifier) if identifier is not None else None
         if word is not None:
             raise InvalidOptionError(f'The identifier "{identifier}" is also the Java package of the app on Android, and Java reserves the word "{word}". Name another identifier with "--identifier".')
         for relative, source in AppScaffold.files(kind).items():

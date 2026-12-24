@@ -14,6 +14,7 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.java_package import JavaPackage
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.engine_part_list import EnginePartList
@@ -132,6 +133,12 @@ class AndroidProject:
         if AndroidProject.APPLICATION_ID.fullmatch(app.identifier) is None:
             raise UnsupportedTargetError(
                 f'The identifier "{app.identifier}" of `{app.origin}` is no application id of Android, whose parts take letters, digits and underscores and start with a letter. Use an identifier such as "com.example.game".',
+                origin=app.origin,
+            )
+        word = JavaPackage.reserved_word(app.identifier)
+        if word is not None:
+            raise UnsupportedTargetError(
+                f'The identifier "{app.identifier}" is also the Java package of the app on Android, and Java reserves the word "{word}". Name another in "identifier" of `{app.origin}`.',
                 origin=app.origin,
             )
 

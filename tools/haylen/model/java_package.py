@@ -1,0 +1,65 @@
+class JavaPackage:
+    """The names of the packages of Android modules, whose parts are never a word that Java reserves, since Gradle writes Java sources into the package of each module."""
+
+    RESERVED = frozenset(
+        {
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "extends",
+            "false",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "native",
+            "new",
+            "null",
+            "package",
+            "private",
+            "protected",
+            "public",
+            "return",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "transient",
+            "true",
+            "try",
+            "void",
+            "volatile",
+            "while",
+        }
+    )
+
+    @staticmethod
+    def reserved_word(package: str) -> str | None:
+        """The first part of a package that Java reserves, or nothing for a package that Java compiles."""
+        return next((part for part in package.split(".") if part in JavaPackage.RESERVED), None)

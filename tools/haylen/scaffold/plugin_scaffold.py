@@ -4,6 +4,7 @@ from pathlib import Path
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
+from haylen.model.java_package import JavaPackage
 from haylen.model.plugin_manifest import PluginManifest
 
 
@@ -15,64 +16,6 @@ class PluginScaffold:
     IGNORED = frozenset({".DS_Store"})
     # The words that Kotlin reserves and Java does not, which a Kotlin source writes between backticks in the name of a package, such as `in` for an identifier under the domain of India.
     KOTLIN_WORDS = frozenset({"as", "fun", "in", "is", "object", "typealias", "typeof", "val", "var", "when"})
-    # The words that Java reserves, which no part of the package of an Android module may be, since Gradle writes Java sources into that package.
-    JAVA_WORDS = frozenset(
-        {
-            "abstract",
-            "assert",
-            "boolean",
-            "break",
-            "byte",
-            "case",
-            "catch",
-            "char",
-            "class",
-            "const",
-            "continue",
-            "default",
-            "do",
-            "double",
-            "else",
-            "enum",
-            "extends",
-            "false",
-            "final",
-            "finally",
-            "float",
-            "for",
-            "goto",
-            "if",
-            "implements",
-            "import",
-            "instanceof",
-            "int",
-            "interface",
-            "long",
-            "native",
-            "new",
-            "null",
-            "package",
-            "private",
-            "protected",
-            "public",
-            "return",
-            "short",
-            "static",
-            "strictfp",
-            "super",
-            "switch",
-            "synchronized",
-            "this",
-            "throw",
-            "throws",
-            "transient",
-            "true",
-            "try",
-            "void",
-            "volatile",
-            "while",
-        }
-    )
     PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*")
 
     @staticmethod
@@ -98,11 +41,6 @@ class PluginScaffold:
         return {**tokens, "{{KOTLIN_PACKAGE}}": ".".join(f"`{part}`" if part in PluginScaffold.KOTLIN_WORDS else part for part in parts)}
 
     @staticmethod
-    def reserved_word(package: str) -> str | None:
-        """The first part of a package that Java reserves, or nothing for a package that Java and Kotlin compile."""
-        return next((part for part in package.split(".") if part in PluginScaffold.JAVA_WORDS), None)
-
-    @staticmethod
     def substitute(text: str, tokens: dict[str, str]) -> str:
         for token, value in tokens.items():
             text = text.replace(token, value)
@@ -114,7 +52,7 @@ class PluginScaffold:
             raise InvalidOptionError(
                 f'The package "{package}" is not a Kotlin package such as "com.example.scanner", whose parts start with a letter and hold letters, digits and underscores. Name another with "--package".'
             )
-        word = PluginScaffold.reserved_word(package)
+        word = JavaPackage.reserved_word(package)
         if word is not None:
             raise InvalidOptionError(
                 f'The Android part of the plugin "{identifier}" cannot compile in the package "{package}", because Java reserves the word "{word}". Name another package with "--package", such as "com.example.{word}plugin".'

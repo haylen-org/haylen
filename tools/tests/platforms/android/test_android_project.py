@@ -463,9 +463,10 @@ class AndroidProjectTest:
         assert "#80405060" in (resources / "values-night" / "haylen_splash.xml").read_text(encoding="utf-8")
         assert (resources / "drawable" / "haylen_splash_logo.png").read_bytes() == b"png"
 
-    def test_an_identifier_that_android_refuses_stops_the_preparation(self, tmp_path):
+    @pytest.mark.parametrize(("identifier", "reason"), [("com.my-studio.game", "is no application id of Android"), ("com.example.new", 'Java reserves the word "new"')])
+    def test_an_identifier_that_android_refuses_stops_the_preparation(self, tmp_path, identifier, reason):
         fixture = AndroidFixture(tmp_path)
-        app = fixture.app({"identifier": "com.my-studio.game"})
+        app = fixture.app({"identifier": identifier})
 
-        with pytest.raises(UnsupportedTargetError, match="is no application id of Android"):
+        with pytest.raises(UnsupportedTargetError, match=reason):
             fixture.prepare(fixture.resolve(app))
