@@ -773,8 +773,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.clearcoat_roughness = layer_clearcoat.y * read_map(kLayerClearcoatRoughness, f, vec4(1.0)).g;
     s.clearcoat_normal = f.face_normal;
     if (has_map(kLayerClearcoatNormal)) {
+        vec4 first = map_rows[kLayerClearcoatNormal * 2];
+        vec4 second = map_rows[kLayerClearcoatNormal * 2 + 1];
         vec3 coat_normal = read_map(kLayerClearcoatNormal, f, vec4(0.5, 0.5, 1.0, 1.0)).rgb * 2.0 - 1.0;
-        s.clearcoat_normal = haylen_map_normal(f, vec3(coat_normal.xy * layer_clearcoat.z, coat_normal.z));
+        HaylenFragment frame = f;
+        frame.uv = mesh_coordinates(second, f);
+        s.clearcoat_normal = haylen_map_normal(frame, untilt_normal(first, second, coat_normal, layer_clearcoat.z));
     }
     s.sheen_color = layer_sheen.rgb * haylen_decode_srgb(read_map(kLayerSheenColor, f, vec4(1.0)).rgb);
     s.sheen_roughness = layer_sheen.w * read_map(kLayerSheenRoughness, f, vec4(1.0)).a;
