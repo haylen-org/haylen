@@ -1,11 +1,13 @@
 // The water between the camera and what a view shows under it, which `Underwater3D` lays over the light of the view: it takes the light away along the part of each ray that lies in the water and scatters the light of the sky and the suns toward the eye. A lens that is half under water sees each side of the line where the waves cross it.
 @include haylen/3d/post3d.glsl
+@include haylen/3d/tone3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/waves3d.glsl
 
 @fs underwater3d_fs
 @include_block haylen_post3d_fragment
 @include_block haylen_post3d_depth
+@include_block haylen_expand3d
 @include_block haylen_media3d
 
 // The numbers of the waves, as the water surface shader of `water3d.glsl` takes them from `Water3D`.
@@ -98,7 +100,7 @@ vec4 haylen_post(HaylenPost p) {
     vec3 through = exp(-extinction * crossed);
 
     bool compressed = haylen_post_view_info.w > 0.5;
-    vec3 light = compressed ? p.color.rgb / max(1.0 - p.color.rgb, vec3(1e-3)) : p.color.rgb;
+    vec3 light = compressed ? haylen_expand_light(p.color.rgb) : p.color.rgb;
     light = light * through + scattered * haylen_post_view_info.y;
     light = compressed ? light / (1.0 + light) : light;
     float covered = 1.0 - dot(through, vec3(1.0 / 3.0));
