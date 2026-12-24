@@ -90,6 +90,37 @@ TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
 }
 
+// Turning a node off rests every component under it, also when a listener that hears of it raises an error.
+TEST(NodeComponentTest, RestsTheComponentsOfANodeThatGoesOffWhenAListenerFails) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        nodes.addComponentType({name = 'counter', dimensions = {2}, phases = {'update'}, run = function(list) running = #list end})
+        tree = require('haylen.nodes2d').tree(nodes.newWorld())
+        level = tree:add({name = 'level', children = {{name = 'enemy', components = {counter = {}}}}})
+        tree:add({components = {counter = {}}})
+        level:on('enabledChanged', function() error('Busy.') end)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local ended = pcall(function() level.enabled = false end) return running .. ' ' .. tostring(ended)"), "2 false");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return running"), "1");
+
+    // The same holds for a node that rests because it moves under one that is off.
+    // clang-format off
+    fixture.runLua(R"(
+        mover = tree:add({components = {counter = {}}})
+        mover:on('parentChanged', function() error('Busy.') end)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local ended = pcall(function() mover:reparent(level) end) return running .. ' ' .. tostring(ended)"), "2 false");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return running"), "1");
+}
+
 // A property of a type of Lua tells tools its range, its unit and the texts it takes, and refuses any other text everywhere.
 TEST(NodeComponentTest, DescribesThePropertiesOfTypesOfLua) {
     test::LuaFixture fixture;

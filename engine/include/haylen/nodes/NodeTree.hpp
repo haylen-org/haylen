@@ -493,8 +493,11 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Emits the signal with the node, stopping at a slot that throws, or calling every slot when a list takes the failures.
     static void tell(core::Signal<const Node&>& signal, const Node& node, core::FailureList* failures);
 
-    // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are on themselves under nodes that are.
-    void announceEnabled(std::uint32_t index);
+    // Rests or runs the components of the nodes of the subtree that the hierarchy turned on or off, which are the nodes that are on themselves under nodes that are, and adds the nodes to `announcing`.
+    void turnSubtree(std::uint32_t index);
+
+    // Tells the nodes that `turnSubtree` added from the given place on.
+    void announceEnabled(std::size_t base);
 
     // Finds the subtrees that hold changes, each from the highest node that changed, and clears the marks of their nodes.
     void collectRanges();

@@ -425,7 +425,14 @@ void NodeTree::setParent(std::uint32_t index, std::int32_t parent, bool keepWorl
     const Node node = handle(static_cast<std::int32_t>(index));
     const std::uint64_t left = previous == kNone ? 0 : handle(previous).getKey();
     const std::uint64_t joined = parent == kNone ? 0 : handle(parent).getKey();
-    const bool nowEnabled = isEnabledAt(static_cast<std::int32_t>(index));
+
+    // The components rest or run with the node before the first listener, which may throw.
+    const std::size_t base = announcing.size();
+    const StackScope<Node> scope(announcing, base);
+    if (wasEnabled != isEnabledAt(static_cast<std::int32_t>(index))) {
+        turnSubtree(index);
+    }
+
     parentChanged.emit(node);
     notify(node.getKey(), NodeEvent::ParentChanged, node);
     if (previous != kNone) {
@@ -436,9 +443,7 @@ void NodeTree::setParent(std::uint32_t index, std::int32_t parent, bool keepWorl
         notify(joined, NodeEvent::ChildAdded, node);
     }
 
-    if (wasEnabled != nowEnabled && node.isValid()) {
-        announceEnabled(index);
-    }
+    announceEnabled(base);
 }
 
 void NodeTree::setEnabled(std::uint32_t index, bool value) {
@@ -450,7 +455,10 @@ void NodeTree::setEnabled(std::uint32_t index, bool value) {
     enabled[index] = value ? 1 : 0;
     markChanged(index);
     if (above) {
-        announceEnabled(index);
+        const std::size_t base = announcing.size();
+        const StackScope<Node> scope(announcing, base);
+        turnSubtree(index);
+        announceEnabled(base);
     }
 }
 
@@ -464,23 +472,26 @@ bool NodeTree::isEnabledAt(std::int32_t index) const noexcept {
     return true;
 }
 
-// The nodes that change are gathered before any listener runs, so a listener that changes the tree never disturbs the walk, and a node that went before its turn is skipped.
-void NodeTree::announceEnabled(std::uint32_t index) {
-    const std::size_t base = announcing.size();
-    const StackScope<Node> scope(announcing, base);
+// The nodes are gathered before any listener runs, so a listener that changes the tree never disturbs the walk.
+void NodeTree::turnSubtree(std::uint32_t index) {
+    const bool active = isEnabledAt(static_cast<std::int32_t>(index));
     walk.clear();
     walk.push_back(static_cast<std::int32_t>(index));
     while (!walk.empty()) {
         const std::int32_t node = walk.back();
         walk.pop_back();
         announcing.push_back(handle(node));
+        components.setActive(announcing.back(), active);
         for (std::int32_t child = links[static_cast<std::size_t>(node)].lastChild; child != kNone; child = links[static_cast<std::size_t>(child)].previous) {
             if (enabled[static_cast<std::size_t>(child)] != 0) {
                 walk.push_back(child);
             }
         }
     }
+}
 
+// A node that went before its turn is skipped.
+void NodeTree::announceEnabled(std::size_t base) {
     const std::size_t end = announcing.size();
     for (std::size_t place = base; place < end; ++place) {
         const Node node = announcing[place];
@@ -488,7 +499,6 @@ void NodeTree::announceEnabled(std::uint32_t index) {
             continue;
         }
 
-        components.setActive(node, isEnabledAt(static_cast<std::int32_t>(node.index)));
         enabledChanged.emit(node);
         notify(node.getKey(), NodeEvent::EnabledChanged, node);
     }
