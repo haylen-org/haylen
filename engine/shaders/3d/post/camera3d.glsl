@@ -288,7 +288,7 @@ void main() {
 
 @fs dof3d_fill_fs
 @include_block haylen_stereo3d
-// The settings of the gather. A small disc of 8 lookups around each pixel, a share of the blur that reaches it, joins the points that the gather leaves of a bright light into an even disc.
+// The settings of the gather. A small disc of 8 lookups around each pixel, a share of the blur that reaches it, joins the points that the gather leaves of a bright light into an even disc, with a ring of 8 more inside it where that disc is wider than 2 pixels, whose points lie farther apart.
 layout(binding=0) uniform dof3d_fill_params {
     vec4 settings;
 };
@@ -306,14 +306,17 @@ void main() {
     vec4 back = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
     vec4 front = textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
     float reach = back.a * kFill;
-    for (int index = 0; index < 8; ++index) {
-        float angle = 0.78539816 * (float(index) + 0.5);
-        vec2 place = (gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * reach * dof3d_shape(angle, settings.w)) * settings.xy;
+    int count = reach > 2.0 ? 16 : 8;
+    for (int index = 0; index < count; ++index) {
+        bool inside = index >= 8;
+        float angle = 0.78539816 * (float(index) + (inside ? 0.0 : 0.5));
+        float away = reach * (inside ? 0.55 : 1.0) * dof3d_shape(angle, settings.w);
+        vec2 place = (gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * away) * settings.xy;
         back += textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(place), 0.0);
         front += textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(place), 0.0);
     }
-    frag_back = back / 9.0;
-    frag_front = front / 9.0;
+    frag_back = back / float(count + 1);
+    frag_front = front / float(count + 1);
 }
 @end
 
