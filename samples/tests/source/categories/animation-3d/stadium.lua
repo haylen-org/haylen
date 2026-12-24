@@ -16,8 +16,9 @@ local Stadium = haylen.class('Stadium3D', Stage3D)
 Stadium.yaw = math.rad(-18)
 Stadium.pitch = math.rad(30)
 
--- How many characters stand in each row and how many rows there are for each count of the stepper.
-Stadium.counts = {{id = '100', text = '100', side = 10}, {id = '900', text = '900', side = 30}, {id = '4096', text = '4096', side = 64}}
+-- The counts of the stepper, and how many characters stand in each row and how many rows there are for each of them.
+Stadium.counts = {{id = '100', text = '100'}, {id = '900', text = '900'}, {id = '4096', text = '4096'}}
+Stadium.sides = {['100'] = 10, ['900'] = 30, ['4096'] = 64}
 Stadium.clips = {{id = 'wave', text = 'Wave'}, {id = 'idle', text = 'Idle'}, {id = 'walk', text = 'March'}, {id = 'mixed', text = 'Mixed'}}
 Stadium.timings = {{id = 'ripple', text = 'A wave from a point'}, {id = 'own', text = 'Each its own'}, {id = 'step', text = 'In step'}}
 
@@ -49,9 +50,9 @@ function Stadium:enter()
     self.people = {}
     self.baking = true
 
-    local largest = Stadium.counts[#Stadium.counts].side
+    local largest = Stadium.sides['4096']
     self:ground({size = m.vec2(largest * Stadium.room + 3, largest * Stadium.rowRoom + 3), center = m.vec2(0, 0)})
-    self:look({bounds = Stadium.boundsOf(self:side())})
+    self:look({bounds = Stadium.boundsOf(Stadium.sides[self.count])})
     self:frame({
         hint = 'Every character plays a clip of its own from one texture of baked frames, at the time that its custom data gives, so the whole crowd draws in a few calls and costs the CPU nothing while it plays. Tap the crowd to start a wave there.',
         act = 'Start a wave there',
@@ -83,14 +84,6 @@ function Stadium:bake()
     end, {owner = self})
 end
 
-function Stadium:side()
-    for _, item in ipairs(Stadium.counts) do
-        if item.id == self.count then
-            return item.side
-        end
-    end
-end
-
 -- The box around a square crowd with that many characters in each row, which the camera frames.
 function Stadium.boundsOf(side)
     local x, z = side * Stadium.room / 2, side * Stadium.rowRoom / 2
@@ -111,7 +104,7 @@ function Stadium:placePeople()
     end
     self.people = {}
 
-    local side = self:side()
+    local side = Stadium.sides[self.count]
     for index = 0, side * side - 1 do
         local column, row = index % side, index // side
         local place = m.vec3((column - (side - 1) / 2) * Stadium.room, 0, (row - (side - 1) / 2) * Stadium.rowRoom)
@@ -144,7 +137,7 @@ end
 
 function Stadium:setCount(count)
     self.count = count
-    self:look({bounds = Stadium.boundsOf(self:side())})
+    self:look({bounds = Stadium.boundsOf(Stadium.sides[self.count])})
     if self.animation then
         self:placePeople()
     end
