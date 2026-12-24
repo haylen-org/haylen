@@ -13,7 +13,10 @@
 #include <utility>
 
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/input/ActionEvent.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -23,7 +26,9 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "input/InputBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::input {
 
@@ -229,6 +234,45 @@ int ActionMapBinding::stop(lua_State*, haylen::input::ActionMap& map, int) {
     return 0;
 }
 
+// Hears the actions of the map with `on('pressed' or 'released', listener, {owner})`, in the input stage of the frame that they go down or up in. Whether the owner hears one is decided as it happens, so a scene hears it only while it takes input.
+int ActionMapBinding::on(lua_State* L) {
+    haylen::input::ActionMap& map = lua::Userdata::check<haylen::input::ActionMap>(L, 1);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<haylen::input::ActionEvent> event = haylen::core::EnumNames<haylen::input::ActionEvent>::fromName(name);
+    if (!event) {
+        throw std::runtime_error(std::format("The action map has no event \"{}\". Its events are \"pressed\" and \"released\".", name));
+    }
+
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    std::shared_ptr<const lua::WeakReference> owner = listener.owner != 0 ? std::make_shared<const lua::WeakReference>(L, listener.owner) : nullptr;
+    lua_State* main = lua::Runtime::getMainThread(L);
+
+    // clang-format off
+    haylen::core::Connection connection = map.on(*event, [function = listener.function, owner = std::move(owner), main](const haylen::input::ActionMap::Edge& edge) {
+        deliver(*function, owner.get(), main, edge);
+    }, listener.lifetime);
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+void ActionMapBinding::deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::input::ActionMap::Edge& edge) {
+    if (!InputBinding::isHearing(owner, L) || !function.push(L)) {
+        return;
+    }
+
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, edge.action);
+    lua_setfield(L, -2, "action");
+    lua::Stack::push(L, edge.value);
+    lua_setfield(L, -2, "value");
+    lua::Stack::push(L, edge.vector.x);
+    lua_setfield(L, -2, "x");
+    lua::Stack::push(L, edge.vector.y);
+    lua_setfield(L, -2, "y");
+    lua::Runtime::protectedCall(L, 1, 0);
+}
+
 // Creates a map with `newActionMap({keyboard, mouse, gamepad, virtual, virtualPrefix, actions})`, which reads every device by default and loads the document or file of `actions` when it is given.
 int ActionMapBinding::newActionMap(lua_State* L) {
     haylen::input::ActionMap::Devices devices;
@@ -331,7 +375,7 @@ int ActionMapBinding::setDirections(lua_State* L) {
 }
 
 void ActionMapBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::input::ActionMap>(L).function("load", &onMap<&load>).function("save", &onMap<&save>).function("names", &onMap<&names>).function("define", &onMap<&define>).function("remove", &onMap<&remove>).function("clear", &onMap<&clear>).function("definition", &onMap<&definition>).function("down", &onMap<&readFlag<&haylen::input::ActionMap::isDown>>).function("pressed", &onMap<&readFlag<&haylen::input::ActionMap::isPressed>>).function("released", &onMap<&readFlag<&haylen::input::ActionMap::isReleased>>).function("value", &onMap<&value>).function("vector", &onMap<&vector>).function("stepDown", &onMap<&readFlag<&haylen::input::ActionMap::isStepDown>>).function("stepPressed", &onMap<&readFlag<&haylen::input::ActionMap::isStepPressed>>).function("stepReleased", &onMap<&readFlag<&haylen::input::ActionMap::isStepReleased>>).function("consumePress", &onMap<&consumePress>).function("stepButtons", &onMap<&stepButtons>).function("setContext", &onMap<&setContext>).function("removeContext", &onMap<&removeContext>).function("contexts", &onMap<&contexts>).function("play", &onMap<&play>).function("stop", &onMap<&stop>).property("devices", &lua::Binding::native<&devices>, &lua::Binding::native<&setDevices>).property("pressThreshold", &lua::Binding::native<&pressThreshold>, &lua::Binding::native<&assignPressThreshold>).property("facing", &lua::Binding::native<&facing>, &lua::Binding::native<&setFacing>).property("frozen", &lua::Binding::native<&frozen>, &lua::Binding::native<&setFrozen>).property("directions", &lua::Binding::native<&directions>, &lua::Binding::native<&setDirections>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::input::ActionMap>>).install();
+    lua::ClassBuilder<haylen::input::ActionMap>(L).function("load", &onMap<&load>).function("save", &onMap<&save>).function("names", &onMap<&names>).function("define", &onMap<&define>).function("remove", &onMap<&remove>).function("clear", &onMap<&clear>).function("definition", &onMap<&definition>).function("down", &onMap<&readFlag<&haylen::input::ActionMap::isDown>>).function("pressed", &onMap<&readFlag<&haylen::input::ActionMap::isPressed>>).function("released", &onMap<&readFlag<&haylen::input::ActionMap::isReleased>>).function("value", &onMap<&value>).function("vector", &onMap<&vector>).function("stepDown", &onMap<&readFlag<&haylen::input::ActionMap::isStepDown>>).function("stepPressed", &onMap<&readFlag<&haylen::input::ActionMap::isStepPressed>>).function("stepReleased", &onMap<&readFlag<&haylen::input::ActionMap::isStepReleased>>).function("consumePress", &onMap<&consumePress>).function("stepButtons", &onMap<&stepButtons>).function("setContext", &onMap<&setContext>).function("removeContext", &onMap<&removeContext>).function("contexts", &onMap<&contexts>).function("on", &lua::Binding::native<&on>).function("play", &onMap<&play>).function("stop", &onMap<&stop>).property("devices", &lua::Binding::native<&devices>, &lua::Binding::native<&setDevices>).property("pressThreshold", &lua::Binding::native<&pressThreshold>, &lua::Binding::native<&assignPressThreshold>).property("facing", &lua::Binding::native<&facing>, &lua::Binding::native<&setFacing>).property("frozen", &lua::Binding::native<&frozen>, &lua::Binding::native<&setFrozen>).property("directions", &lua::Binding::native<&directions>, &lua::Binding::native<&setDirections>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::input::ActionMap>>).install();
 }
 
 void ActionMapBinding::addFunctions(lua_State* L) {

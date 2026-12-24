@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -10,6 +11,7 @@
 #include <tuple>
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/input/ControlPath.hpp"
@@ -1115,6 +1117,54 @@ void ActionMap::update(const Input& input, const VirtualInput& virtualInput, boo
             }
         }
     }
+
+    collectEdges();
+}
+
+core::Connection ActionMap::on(ActionEvent event, Listener listener, core::Lifetime owner) {
+    core::Signal<const Edge&>& signal = event == ActionEvent::Pressed ? pressed : released;
+    return signal.connect(std::move(listener), {.owner = std::move(owner)});
+}
+
+void ActionMap::collectEdges() {
+    edgeCount = 0;
+    if (pressed.empty() && released.empty()) {
+        return;
+    }
+
+    for (const State& state : actions) {
+        if (!state.pressed && !state.released) {
+            continue;
+        }
+
+        if (edgeCount == edges.size()) {
+            edges.emplace_back();
+        }
+
+        Edge& edge = edges[edgeCount];
+        edge.event = state.pressed ? ActionEvent::Pressed : ActionEvent::Released;
+        edge.action = state.action.name;
+        edge.value = state.value;
+        edge.vector = state.vector;
+        ++edgeCount;
+    }
+}
+
+std::vector<std::exception_ptr> ActionMap::notify() {
+    core::FailureList failures;
+    const std::size_t count = std::exchange(edgeCount, 0);
+    for (std::size_t index = 0; index < count; ++index) {
+        const Edge& edge = edges[index];
+        core::Signal<const Edge&>& signal = edge.event == ActionEvent::Pressed ? pressed : released;
+        failures.add(signal.emitCollecting(edge));
+    }
+
+    return failures.take();
+}
+
+void ActionMap::removeListeners() noexcept {
+    pressed.clear();
+    released.clear();
 }
 
 // The lists of the action read in the order of `Action::getLists`, each binding with its flag of `State::shadowed`.

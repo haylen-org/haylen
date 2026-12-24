@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,10 @@ class ActionMaps final {
 
     void setCapture(const ActionMap::Capture& value) noexcept;
     void update(const Input& input, const VirtualInput& virtualInput, bool blocked);
+    // Tells the listeners of every map what the last update changed, which the input plugin does once every map updated, and returns the failure of each listener that failed.
+    [[nodiscard]] std::vector<std::exception_ptr> notify();
+    // Drops the listeners of every map, which the engine does before its plugins go, so nothing that the scripts of the app added outlives their runtime.
+    void removeListeners() noexcept;
     void beginStep(float stepSeconds) noexcept;
 
   private:

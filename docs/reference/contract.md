@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 332 of the contract.
+The engine follows version 333 of the contract.
 
 ## The context ai
 
@@ -5344,6 +5344,15 @@ The kind of an input of the player that a filter receives.
 | `touchEnded` | A finger left the screen. |
 | `touchCancelled` | The system took a finger away from the app. |
 | `rotary` | The crown or the bezel of a watch turned. |
+
+#### The enum `ActionEvent` of input
+
+What a listener of an action map hears of an action.
+
+| Value | Description |
+| --- | --- |
+| `pressed` | The action went down in this frame. |
+| `released` | The action went up in this frame. |
 
 #### The enum `TouchPhase` of input
 

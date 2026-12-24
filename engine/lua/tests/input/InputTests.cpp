@@ -729,6 +729,47 @@ TEST_F(InputTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
     EXPECT_EQ(fixture.engine().getService<haylen::input::ActionMaps>().size(), before - 1);
 }
 
+// The listeners run once the map read its bindings, so one may change the map, and an action that loses its context or the focus of the window while it is down tells its release.
+TEST_F(InputTest, AMapTellsThePressesAndTheReleasesOfItsActions) {
+    // clang-format off
+    lua(R"(
+        heard = {}
+        input.loadActions({
+            contexts = {{name = 'car'}},
+            actions = {
+                {name = 'brake', type = 'button', bindings = {'key:space'}, context = 'car'},
+                {name = 'steer', type = 'vector', left = {'key:a'}, right = {'key:d'}, up = {'key:w'}, down = {'key:s'}},
+                {name = 'leave', type = 'button', bindings = {'key:e'}},
+            },
+        })
+        local function note(kind)
+            return function(edge) heard[#heard + 1] = string.format('%s %s %d %d %d', kind, edge.action, edge.value, edge.x, edge.y) end
+        end
+        input.actions():on('pressed', note('pressed'))
+        input.actions():on('released', note('released'))
+        input.actions():on('pressed', function(edge)
+            if edge.action == 'leave' then
+                input.setContext('car', {enabled = false})
+                input.removeAction('leave')
+            end
+        end)
+    )");
+    // clang-format on
+    haylen::core::Engine& engine = fixture.engine();
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::Space));
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::A));
+    fixture.frames(2);
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::E));
+    fixture.frames(2);
+    EXPECT_EQ(lua("return table.concat(heard, ', ')"), "pressed brake 1 0 0, pressed steer 1 -1 0, pressed leave 1 0 0, released brake 0 0 0");
+
+    lua("heard = {}");
+    engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(heard, ', ')"), "released steer 0 0 0");
+    EXPECT_NE(lua("input.actions():on('held', print)").find("The action map has no event \"held\". Its events are \"pressed\" and \"released\"."), std::string::npos);
+}
+
 // The mapping added last that names a gamepad by the USB ids of its maker and product gives it its labels, before the labels that its system reports, until the mapping is removed.
 TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
     fixture.device().setGamepad(0, {.connected = true, .name = "Arcade Stick", .labels = haylen::input::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});

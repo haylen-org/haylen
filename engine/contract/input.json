@@ -90,6 +90,20 @@
       ]
     },
     {
+      "name": "ActionEvent",
+      "documentation": "What a listener of an action map hears of an action.",
+      "values": [
+        {
+          "name": "pressed",
+          "documentation": "The action went down in this frame."
+        },
+        {
+          "name": "released",
+          "documentation": "The action went up in this frame."
+        }
+      ]
+    },
+    {
       "name": "TouchPhase",
       "documentation": "Where a finger is in its touch.",
       "values": [

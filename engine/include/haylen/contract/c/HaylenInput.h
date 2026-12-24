@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `73044ea8370f8a7db0b2e136c35115c4410e795e9b52bff26be8d1b05f2fa09c`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d8b5fe250df5133335cb7e06a0f9b603e3ea6855b86248a7e87829194fbe0432`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -16,6 +16,9 @@ enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT
 
 // The kind of an input of the player that a filter receives.
 enum HaylenInputEventType { HAYLEN_INPUT_EVENT_TYPE_KEY_DOWN = 0, HAYLEN_INPUT_EVENT_TYPE_KEY_UP = 1, HAYLEN_INPUT_EVENT_TYPE_CHARACTER = 2, HAYLEN_INPUT_EVENT_TYPE_MOUSE_DOWN = 3, HAYLEN_INPUT_EVENT_TYPE_MOUSE_UP = 4, HAYLEN_INPUT_EVENT_TYPE_MOUSE_MOVE = 5, HAYLEN_INPUT_EVENT_TYPE_MOUSE_SCROLL = 6, HAYLEN_INPUT_EVENT_TYPE_MOUSE_ENTER = 7, HAYLEN_INPUT_EVENT_TYPE_MOUSE_LEAVE = 8, HAYLEN_INPUT_EVENT_TYPE_TOUCH_BEGAN = 9, HAYLEN_INPUT_EVENT_TYPE_TOUCH_MOVED = 10, HAYLEN_INPUT_EVENT_TYPE_TOUCH_ENDED = 11, HAYLEN_INPUT_EVENT_TYPE_TOUCH_CANCELLED = 12, HAYLEN_INPUT_EVENT_TYPE_ROTARY = 13 };
+
+// What a listener of an action map hears of an action.
+enum HaylenInputActionEvent { HAYLEN_INPUT_ACTION_EVENT_PRESSED = 0, HAYLEN_INPUT_ACTION_EVENT_RELEASED = 1 };
 
 // Where a finger is in its touch.
 enum HaylenInputTouchPhase { HAYLEN_INPUT_TOUCH_PHASE_BEGAN = 0, HAYLEN_INPUT_TOUCH_PHASE_MOVED = 1, HAYLEN_INPUT_TOUCH_PHASE_STATIONARY = 2, HAYLEN_INPUT_TOUCH_PHASE_ENDED = 3, HAYLEN_INPUT_TOUCH_PHASE_CANCELLED = 4 };

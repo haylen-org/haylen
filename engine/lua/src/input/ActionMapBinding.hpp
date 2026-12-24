@@ -7,10 +7,12 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
 namespace haylen::lua {
+class WeakReference;
 
 template <> struct Type<haylen::input::ActionMap> {
     static constexpr const char* kName = "haylen.ActionMap";
@@ -69,6 +71,9 @@ class ActionMapBinding final {
     static int play(lua_State* L, haylen::input::ActionMap& map, int first);
     static int stop(lua_State* L, haylen::input::ActionMap& map, int first);
 
+    static void deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::input::ActionMap::Edge& edge);
+
+    static int on(lua_State* L);
     static int newActionMap(lua_State* L);
     static int actions(lua_State* L);
     static int devices(lua_State* L);

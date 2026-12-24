@@ -2221,6 +2221,49 @@ scene.push({
 })
 ```
 
+### map:on(event, listener, options)
+
+Calls `listener(edge)` for every action of the map that goes down or up in a frame, and returns a [`Connection`](signal.md#connection). The event `'pressed'` tells the actions that `map:pressed` returns `true` for in the frame, and `'released'` those of `map:released`. The default map is `input.actions()`, so `input.actions():on('pressed', ...)` hears the actions that the functions of the module read. The table `edge` holds what the action read in that frame.
+
+| Field | Description |
+| --- | --- |
+| `action` | The name of the action. |
+| `value` | The value of the action, as `map:value` returns it, whose sign tells the side of an axis. A release reads what is left of it, `0` for a button. |
+| `x`, `y` | The vector of the action, as `map:vector` returns it, `0` for a button and an axis. |
+
+The table `options` is optional and takes one key.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner of the listener, whose end ends it, as [owners](events.md#owners) describe. |
+
+The listeners run at the start of the frame, once every action map updated and before the scenes update, in the order of the actions of the map. So a listener may define actions, turn a context off or load another document. The owner decides when the listener hears, as with [`input.on`](#inputontype-fn-options): a scene hears its actions only while it is the top scene and takes input.
+
+- An action that is down while its context turns off, while the input of a scene change is blocked or while the window loses the focus goes up in the next update, which `'released'` tells like any other release. A scene that another scene covers meanwhile hears no release, so it lets go of what it held in its `pause` hook.
+- An action that is replaced or removed while it is down tells no release.
+- A press that a [filter](#inputaddfilterfn-options) or the UI takes is no event.
+- [Sequences](#sequences) and the actions that a [recording plays](#mapplayplayback-options) press in fixed steps alone, so read them with `map:stepPressed` or `map:consumePress`.
+
+Another event raises `The action map has no event "<event>". Its events are "pressed" and "released".`.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        input.actions():on('pressed', function(edge)
+            if edge.action == 'menu' then
+                print('Opens the menu.')
+            elseif edge.action == 'navigate' then
+                print('Moves by ' .. edge.x .. ', ' .. edge.y .. '.')
+            end
+        end, {owner = self})
+        input.actions():on('released', function(edge) print('Let go of ' .. edge.action .. '.') end, {owner = self})
+    end,
+})
+```
+
 ### map:value(action)
 
 Returns the value of the action of the map, as [`input.value`](#inputvalueaction) does.
@@ -2819,6 +2862,7 @@ scene.push({
 | `The "enabled" of the context "<name>" must be true or false.` | The `enabled` of a context is no boolean. |
 | `The context name "<name>" is used by more than one context.` | Two contexts of a document have the same name. |
 | `The context "<name>" still holds the action "<action>". Remove its actions first.` | The function `input.removeContext` or the method `map:removeContext` named a context that an action joins. |
+| `The action map has no event "<event>". Its events are "pressed" and "released".` | The method `map:on` names an event that an action map lacks. |
 | `The "gamepad" of an action map must be an index from 1 to 8, or false for none.` | The `gamepad` of `input.newActionMap` or of `map.devices` is not a gamepad index or `false`. |
 | `The list of the buttons of a step holds action names, and entry <n> is not one.` | The list of `map:stepButtons` holds something other than a string. |
 | `at most 32 actions fit in the buttons of a step` | The list of `map:stepButtons` is longer than 32. It comes inside a bad argument error. |

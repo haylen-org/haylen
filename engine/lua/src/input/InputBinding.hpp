@@ -38,6 +38,9 @@ class InputBinding final {
     // Pushes an event as a table with positions converted to design coordinates, or in the points of the display that a plugin provides for an event of that display, whose id the field `display` names.
     static void pushEvent(lua_State* L, const haylen::platform::Event& event);
 
+    // Whether the owner of a listener hears the input of the player now, a scene while it is on top and takes input and any other owner while its process mode runs. A null owner hears it while the game is not paused, and an owner that was collected hears nothing.
+    [[nodiscard]] static bool isHearing(const lua::WeakReference* owner, lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 16> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "selectionBackward", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing", "rowMoves"};
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
@@ -66,7 +69,6 @@ class InputBinding final {
     [[nodiscard]] static haylen::math::Vec2 toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position);
     [[nodiscard]] static haylen::math::Vec2 toEventDelta(lua_State* L, const haylen::platform::Event& event);
     [[nodiscard]] static haylen::platform::Event::Type readInputType(lua_State* L, int index);
-    [[nodiscard]] static bool isHearing(const lua::WeakReference* owner, lua_State* L);
     static void deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
     [[nodiscard]] static bool filter(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
     [[nodiscard]] static std::string findGlyph(const lua::Owners::Function& function, lua_State* L, const haylen::input::GlyphSets::Request& request);

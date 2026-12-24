@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
+
 namespace haylen::input {
 
 ActionMaps::ActionMaps() : defaultMap(std::make_shared<ActionMap>()) {}
@@ -34,6 +36,29 @@ void ActionMaps::update(const Input& input, const VirtualInput& virtualInput, bo
     for (std::size_t index = 0; index < count; ++index) {
         if (const std::shared_ptr<ActionMap> live = created[index].lock()) {
             live->update(input, virtualInput, blocked);
+        }
+    }
+}
+
+// A listener may create a map, which has nothing to tell yet, and may let go of one, which tells its listeners nothing more.
+std::vector<std::exception_ptr> ActionMaps::notify() {
+    core::FailureList failures;
+    failures.add(defaultMap->notify());
+    const std::size_t count = created.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        if (const std::shared_ptr<ActionMap> live = created[index].lock()) {
+            failures.add(live->notify());
+        }
+    }
+
+    return failures.take();
+}
+
+void ActionMaps::removeListeners() noexcept {
+    defaultMap->removeListeners();
+    for (const std::weak_ptr<ActionMap>& map : created) {
+        if (const std::shared_ptr<ActionMap> live = map.lock()) {
+            live->removeListeners();
         }
     }
 }

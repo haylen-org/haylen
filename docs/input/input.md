@@ -198,6 +198,27 @@ scene.push({
 })
 ```
 
+### Hearing actions
+
+Gameplay asks for its actions in every frame, which reads well next to the movement that they drive. A menu, a tutorial or a prompt cares for the moment alone, so it listens instead. The method [`map:on(event, listener, {owner})`](../lua-api/input.md#maponevent-listener-options) calls a function for every action of a map that goes down, `'pressed'`, or up, `'released'`, with the name of the action and what it read. The default map is `input.actions()`.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        input.actions():on('pressed', function(edge)
+            if edge.action == 'attack' then
+                print('The tutorial goes on.')
+            end
+        end, {owner = self})
+    end,
+})
+```
+
+The listeners run once every map updated, before the scenes update, so a listener may change the maps, such as turning on the context of a car as the player enters it. An action that is down when its context turns off, or when the window loses the focus, goes up, and the listeners hear that release as any other. A press that the UI takes is no event. Sequences and played recordings press in fixed steps alone, so a game reads those with `consumePress` or `stepPressed`.
+
 ### Triggers and contexts
 
 One key often does more than one thing. A tap of `E` opens a door and holding it drops the item in hand, or `Control` and `S` together save while `S` alone walks back. A trigger says how the bindings of a button action press it: as they go down, as they let go, after a hold, on a quick tap, on a double tap, only together with other actions, a chord, or after a sequence of other actions on fixed steps. So the code reads `input.pressed('drop')` and never counts seconds itself. The reference lists every [trigger](../lua-api/input.md#triggers) with its keys.
@@ -1324,7 +1345,7 @@ return player
 C++ code reaches the same input through these classes. The plugin `haylen.input` owns them and provides each one as a service, which `engine.getService<T>()` finds, as it provides `haylen::input::GamepadMotion`, `haylen::input::PointerEmulation` and `haylen::input::AppTextField`:
 
 - The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getService<haylen::input::Input>()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
-- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action`, `ActionMap::Binding` and `ActionMap::Trigger`, and its contexts with `setContext` and `removeContext`, which take an `ActionMap::Context`.
+- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action`, `ActionMap::Binding` and `ActionMap::Trigger`, and its contexts with `setContext` and `removeContext`, which take an `ActionMap::Context`. Its `on(event, listener, owner)` calls the listener with an `ActionMap::Edge` for each action that goes down or up, until the `core::Lifetime` ends.
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.

@@ -115,6 +115,7 @@ void InputPlugin::stop(core::Engine&) {
     gamepads.stopRumbles();
     gamepads.clear();
     input.removeAll();
+    actions.removeListeners();
     gamepadMotion.clear();
     if (settings) {
         settings->remove();
@@ -160,7 +161,7 @@ void InputPlugin::endFrame() {
     input.endFrame();
 }
 
-// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices and the sources of actions of plugins, the action map and the gestures update after it, before the users hear of the gamepads that left or came back. Whatever is held asks an app that redraws on change for the frame.
+// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices and the sources of actions of plugins, the action maps, whose listeners then hear their presses and releases, and the gestures update after it, before the users hear of the gamepads that left or came back. Whatever is held asks an app that redraws on change for the frame.
 void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContext&) {
     deliverInput(owner);
     readGamepads(owner);
@@ -172,6 +173,7 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     const auto delta = static_cast<float>(owner.getClock().getUnscaledDelta());
     input.advance(delta);
     actions.update(input, virtualInput, blocked);
+    report(owner, actions.notify());
     input.getRecognizers().update(input);
     report(owner, input.getRecognizers().takeFailures());
 

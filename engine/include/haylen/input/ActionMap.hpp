@@ -4,6 +4,8 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -13,9 +15,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/RingBuffer.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/input/ActionEvent.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadAxis.hpp"
 #include "haylen/input/GamepadButton.hpp"
@@ -218,8 +224,26 @@ class ActionMap final {
         [[nodiscard]] bool operator==(const Directions&) const = default;
     };
 
+    // An action that went down or up in an update, with what it read then, so an axis tells its side and a vector its direction as it is pressed, while a release reads what is left under the press threshold.
+    struct Edge {
+        ActionEvent event = ActionEvent::Pressed;
+        std::string action;
+        float value = 0.0F;
+        math::Vec2 vector{};
+    };
+
+    using Listener = std::function<void(const Edge& edge)>;
+
     void load(const core::Json& document);
     [[nodiscard]] core::Json save() const;
+
+    // Calls the listener for every action that goes down in a frame, as `isPressed` tells it, or up, as `isReleased` does, in the order of the actions, until the owner ends. The listeners run once every action map updated, so a listener may change this map and any other. An action whose context turns off, or whose input is blocked or let go as the app loses the focus, goes up in the next update and tells its release, while an action that is replaced or removed while it is down tells none. A press that a filter or the UI took is no event, and the sequences and the actions that a recording plays press in fixed steps alone, which `isStepPressed` tells.
+    core::Connection on(ActionEvent event, Listener listener, core::Lifetime owner);
+
+    // Tells the listeners what the last update changed and returns the failure of each one that failed, which `ActionMaps` does after it updated every map.
+    [[nodiscard]] std::vector<std::exception_ptr> notify();
+    // Drops every listener.
+    void removeListeners() noexcept;
 
     // Throws `std::invalid_argument` for directions without both names or with the same action twice.
     void setDirections(std::optional<Directions> value);
@@ -348,6 +372,8 @@ class ActionMap final {
         std::vector<std::uint8_t> shadowed{};
     };
 
+    // Keeps the actions that went down or up in this update for `notify`, in storage that the next update reuses.
+    void collectEdges();
     void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
     [[nodiscard]] bool applyTrigger(State& state, bool bound, const Input& input) const;
     void trackStepEdges(State& state, bool blocked) noexcept;
@@ -390,6 +416,10 @@ class ActionMap final {
     void holdCaptured(const Input& input) noexcept;
 
     std::vector<State> actions;
+    core::Signal<const Edge&> pressed;
+    core::Signal<const Edge&> released;
+    std::vector<Edge> edges;
+    std::size_t edgeCount = 0;
     std::vector<Context> contexts;
     std::optional<Directions> directions;
     std::size_t backAction = kNoAction;
