@@ -232,7 +232,7 @@ class Device final {
     // Creates a storage texture of the type, the size and the format of the shape, which brings no levels, flat, an array or a volume, with every mip level down to one pixel when `mipmaps` is `true`, which dispatches of compute programs write one mip level at a time through their storage images and draws and dispatches sample like any texture. Its pixels hold no value until a dispatch writes them. Throws `std::invalid_argument` on a device without compute programs, for a type that is no flat texture, array or volume, a size that the device lacks, levels, or a format that the device does not write from compute programs or does not filter as the options ask, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] Texture createStorageTexture(const TextureData& shape, Texture::Options options = {});
 
-    // Creates a view of a range of the mip levels and layers of a texture, which samples as a texture of the type of the view, with the sampling of its texture, and keeps its texture alive. Throws `std::invalid_argument` on a device without views, for a type that the texture has no view of, a range that the texture does not hold, or a texture that is a view, that streams its levels or that holds the state of a simulation.
+    // Creates a view of a range of the mip levels and layers of a texture, which samples as a texture of the type of the view, with the sampling of its texture, and keeps its texture alive. Once the texture takes another image, such as a file that changed in development or a video of another size, the view shows the part of its range that the new image holds, and an image that holds none of it is refused. Throws `std::invalid_argument` on a device without views, for a type that the texture has no view of, a range that the texture does not hold, or a texture that is a view, that streams its levels or that holds the state of a simulation.
     [[nodiscard]] Texture createView(const Texture& texture, const TextureView& view);
 
     // Creates a dynamic texture of one channel of half floats, such as the signed distance field of a glyph atlas, which every GPU filters without the steps of a byte. Its `updateTexture` takes the bytes of the halves.
@@ -559,7 +559,9 @@ class Device final {
     void takeImage(const std::shared_ptr<TextureResource>& texture, TextureResource& made);
 
     // Makes the views of a texture again over the image that took the place of its own. A view of levels or layers that the new image lacks keeps showing nothing.
+    void requireViews(const TextureResource& resource, int mipLevels, int layers) const;
     void renewViews(const TextureResource& resource);
+    [[nodiscard]] static gpu::Device::ViewDesc getShownRange(const gpu::Device::ViewDesc& asked, const TextureResource& texture) noexcept;
 
     // Runs the release of a frame that the device refuses, which the frame then no longer holds.
     static void releaseFrame(gpu::Device::ExternalFrame& frame);

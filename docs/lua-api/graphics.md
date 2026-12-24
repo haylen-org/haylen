@@ -620,7 +620,7 @@ atlas:update(red, {region = {64, 0, 32, 32}})
 
 ### texture:view(options)
 
-Returns a `Texture` that shows a range of the mip levels and layers of the texture, which a material samples as a texture of the kind of the view, such as one face of a cube through an array, or the levels of a texture from a smaller one while a pass draws into a larger one. The view takes the sampling options of its texture, the size of its first mip level, and keeps its texture alive. The table `options` is optional:
+Returns a `Texture` that shows a range of the mip levels and layers of the texture, which a material samples as a texture of the kind of the view, such as one face of a cube through an array, or the levels of a texture from a smaller one while a pass draws into a larger one. The view takes the sampling options of its texture, the size of its first mip level, and keeps its texture alive. When the texture takes another image, such as a file that changed in development or a video of another size, the view shows the part of its range that the new image holds. An image that holds nothing of the range is refused with the error `The view of the texture "<name>" from its mip level <level> shows nothing of the new image, which has <count> mip levels, counted from 0. Let go of the view first, or bring an image with more mip levels.`, and the texture keeps the image that it has. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

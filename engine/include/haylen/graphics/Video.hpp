@@ -255,7 +255,7 @@ class Video final {
     State state = State::Loading;
     double time = 0.0;
 
-    // The time of the frame that shows.
+    // The time of the frame that shows, or the time that the video moved to while its picture is still to come.
     double shownTime = 0.0;
 
     // Whether a jump waits for its picture, the followed time that waits for that jump, and the time followed last, with whether a decoder with a clock of its own runs to follow it in this frame, which a frame without a followed time lacks.

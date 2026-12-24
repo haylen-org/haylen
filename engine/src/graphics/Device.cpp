@@ -721,7 +721,8 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     const std::shared_ptr<TextureResource>& viewed = texture.getResource();
     const bool volume = view.type == gpu::Device::TextureType::Volume;
     auto resource = std::make_shared<TextureResource>();
-    resource->image = state->makeView({.image = viewed->image.get(), .type = view.type, .baseMipLevel = view.mipLevel, .mipLevels = view.mipLevels, .baseLayer = view.layer, .layers = volume ? viewed->layers : view.layers, .label = "haylen-texture-view"});
+    resource->asked = {.type = view.type, .baseMipLevel = view.mipLevel, .mipLevels = view.mipLevels, .baseLayer = view.layer, .layers = view.layers, .label = "haylen-texture-view"};
+    resource->image = state->makeView(getShownRange(resource->asked, *viewed));
     resource->sampler = viewed->sampler;
     resource->width = std::max(1, viewed->width >> view.mipLevel);
     resource->height = std::max(1, viewed->height >> view.mipLevel);
@@ -734,7 +735,6 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->label = viewed->label;
     resource->baseMipLevel = view.mipLevel;
     resource->viewed = viewed;
-    resource->baseLayer = view.layer;
     state->views.add(resource);
     return Texture(std::move(resource));
 }
@@ -1105,6 +1105,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     int mipLevels = 1;
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
     GpuObject<gpu::Device::Image> created = resource->dynamic ? state->createStagedImage(shape, resource->options.mipmaps.value_or(false), mipLevels) : state->createTextureImage(image, resource->options, bytes, mipLevels);
+    requireViews(*resource, mipLevels, 1);
     StreamedTexture::end(*resource);
     resource->image = std::move(created);
     resource->content.reset();
@@ -1167,13 +1168,16 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
     GpuObject<gpu::Device::Image> imported = state->own(gpu.importFrame(std::move(frame)));
     const bool kept = resource->frame && resource->width == width && resource->height == height && resource->format == format;
     if (!kept) {
+        requireViews(*resource, 1, 1);
         resource->image = state->makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-stream-frame"});
         state->setFormat(*resource, format);
         resource->width = width;
         resource->height = height;
         resource->mipLevels = 1;
         resource->frame = true;
+        resource->emptied = false;
         resource->tracked.setBytes(DeviceState::getImageBytes(width, height, format));
+        renewViews(*resource);
     }
 
     TextureUploads::discard(*resource, 0);
@@ -1242,6 +1246,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
         throw UnsupportedError(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
     }
 
+    requireViews(*resource, replacement->mipLevels, replacement->layers);
     StreamedTexture::move(*replacement, resource);
     takeImage(resource, *replacement);
 }
@@ -1266,23 +1271,52 @@ void Device::takeImage(const std::shared_ptr<TextureResource>& texture, TextureR
     renewViews(resource);
 }
 
-void Device::renewViews(const TextureResource& resource) {
+// The image of a texture destroys its views as it goes, so an image that holds nothing of the range of a view is refused before it takes the place of the one that the texture has.
+void Device::requireViews(const TextureResource& resource, int mipLevels, int layers) const {
     // clang-format off
-    state->views.forEach([&](TextureResource& view) {
-        const bool fits = view.baseMipLevel + view.mipLevels <= resource.mipLevels && (resource.type == gpu::Device::TextureType::Volume || view.baseLayer + view.layers <= resource.layers);
-        if (view.viewed.get() != &resource || !fits) {
+    state->views.forEach([&](const TextureResource& view) {
+        if (view.viewed.get() != &resource) {
             return;
         }
 
-        const bool volume = resource.type == gpu::Device::TextureType::Volume;
-        const int layers = volume ? resource.layers : view.layers;
-        view.image = state->makeView({.image = resource.image.get(), .type = view.type, .baseMipLevel = view.baseMipLevel, .mipLevels = view.mipLevels, .baseLayer = view.baseLayer, .layers = layers, .label = "haylen-texture-view"});
-        view.width = std::max(1, resource.width >> view.baseMipLevel);
-        view.height = std::max(1, resource.height >> view.baseMipLevel);
-        view.layers = volume ? std::max(1, resource.layers >> view.baseMipLevel) : view.layers;
+        if (view.asked.baseMipLevel >= mipLevels) {
+            throw std::invalid_argument(std::format("The view of the texture \"{}\" from its mip level {} shows nothing of the new image, which has {} mip levels, counted from 0. Let go of the view first, or bring an image with more mip levels.", resource.label, view.asked.baseMipLevel, mipLevels));
+        }
+
+        if (view.asked.baseLayer >= layers) {
+            throw std::invalid_argument(std::format("The view of the texture \"{}\" from its layer {} shows nothing of the new image, which has {} layers, counted from 0. Let go of the view first, or bring an image with more layers.", resource.label, view.asked.baseLayer, layers));
+        }
+    });
+    // clang-format on
+}
+
+void Device::renewViews(const TextureResource& resource) {
+    // clang-format off
+    state->views.forEach([&](TextureResource& view) {
+        if (view.viewed.get() != &resource) {
+            return;
+        }
+
+        const gpu::Device::ViewDesc shown = getShownRange(view.asked, resource);
+        const bool volume = shown.type == gpu::Device::TextureType::Volume;
+        view.image = state->makeView(shown);
+        view.width = std::max(1, resource.width >> shown.baseMipLevel);
+        view.height = std::max(1, resource.height >> shown.baseMipLevel);
+        view.layers = volume ? std::max(1, resource.layers >> shown.baseMipLevel) : shown.layers;
+        view.mipLevels = shown.mipLevels;
         state->setFormat(view, resource.format);
     });
     // clang-format on
+}
+
+// The part of the range of a view that the image of its texture holds, and every slice of a volume.
+gpu::Device::ViewDesc Device::getShownRange(const gpu::Device::ViewDesc& asked, const TextureResource& texture) noexcept {
+    const bool volume = asked.type == gpu::Device::TextureType::Volume;
+    gpu::Device::ViewDesc shown = asked;
+    shown.image = texture.image.get();
+    shown.mipLevels = std::min(asked.mipLevels, texture.mipLevels - asked.baseMipLevel);
+    shown.layers = volume ? texture.layers : std::min(asked.layers, texture.layers - asked.baseLayer);
+    return shown;
 }
 
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {

@@ -201,7 +201,9 @@ class TextureResource final {
     bool simulated = false;
     bool blocks = false;
     int baseMipLevel = 0;
-    int baseLayer = 0;
+
+    // The range that a view was made with, of which it shows what the image of its texture holds.
+    gpu::Device::ViewDesc asked{};
     std::uint64_t revision = 0;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;

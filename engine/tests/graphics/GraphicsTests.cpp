@@ -296,6 +296,45 @@ TEST(DeviceTest, MakesTexturesWithMipmaps) {
     EXPECT_EQ(device.createDynamicTexture(graphics::Image(4, 4), {.mipmaps = true}).getMipLevels(), 3);
 }
 
+// The image that a texture gives up takes its views along, so a view that stayed on it would end the next frame that reads it.
+TEST(DeviceTest, ViewsFollowTheImageOfTheirTexture) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture picture = device.createTexture(graphics::Image(8, 8), {.mipmaps = true});
+    const graphics::Texture whole = device.createView(picture, {.mipLevels = 4});
+    const graphics::Texture video = device.createDynamicTexture(graphics::Image(2, 2));
+    const graphics::Texture shown = device.createView(video, {});
+
+    device.replaceTexture(picture, graphics::Image(4, 4));
+    device.replaceTexture(video, {.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 6, .height = 2, .release = []() {}});
+    device.collectGarbage();
+    EXPECT_EQ(whole.getMipLevels(), 3);
+    EXPECT_EQ(shown.getWidth(), 6);
+
+    int reads = 0;
+    for (const graphics::Texture& view : {whole, shown}) {
+        // clang-format off
+        device.readTexture(view, {}, [&reads](const core::Result<graphics::Image>& read) {
+            EXPECT_TRUE(read.isOk());
+            ++reads;
+        });
+        // clang-format on
+    }
+
+    EXPECT_TRUE(fixture.frameUntil([&reads] { return reads == 2; }));
+
+    device.setTextureLabel(picture, "textures/ship.png");
+    const graphics::Texture small = device.createView(picture, {.mipLevel = 2});
+    try {
+        device.replaceTexture(picture, graphics::Image(2, 2));
+        ADD_FAILURE() << "The new image holds nothing of the view.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The view of the texture \"textures/ship.png\" from its mip level 2 shows nothing of the new image, which has 2 mip levels, counted from 0. Let go of the view first, or bring an image with more mip levels.");
+    }
+
+    EXPECT_EQ(picture.getWidth(), 4);
+}
+
 // Plugins of every language read the device through `haylen.gpu.Device`, which answers what the device of the engine answers, and the headless device has no capture tool.
 TEST(DeviceTest, AnswersThroughTheServiceOfTheContract) {
     test::EngineFixture fixture;
