@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
@@ -25,12 +26,12 @@ class BodyParts2D final {
     // Returns a part in the space of its body or in the world, in world units.
     [[nodiscard]] static physics2d::Simulation2D::Part readPart(b2ShapeId part, physics2d::Simulation2D::Space space, float scale);
 
-    // Destroys every part and builds the parts of the shape of the body again, which give the body the mass of their density and area.
+    // Replaces every part by the parts of the shape of the body, which give the body the mass of their density and area. A shape that does not build throws `std::invalid_argument` and leaves the parts and the mass as they were.
     void build();
     void buildChild(const CollisionShape2D::Child& child, std::uint32_t index);
 
-    // Destroys the parts of one child, or every part for nothing.
-    void destroy(std::optional<std::uint32_t> child);
+    // Destroys the parts of one child.
+    void destroy(std::uint32_t child);
 
     // Moves the parts of the children after a removed one down by one index.
     void renumber(std::uint32_t removed);
@@ -45,6 +46,8 @@ class BodyParts2D final {
     static constexpr int kMinimumTurnSteps = 16;
     static constexpr int kMaximumTurnSteps = 96;
 
+    void buildParts();
+    void destroyParts(std::span<const b2ShapeId> parts);
     void buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const Material2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child);
     void applyOneWay(b2ShapeId part, const Material2D& material, float rotation);
     void buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts);

@@ -693,15 +693,15 @@ void Simulation2D::setDroppingThrough(BodyId id, float seconds) {
 }
 
 // Box2D makes a part a sensor only when it creates it, so a new sensor flag builds the parts again as a new shape does, and the settings of the parts it has change in place.
-// The same shape and density built again keep the mass of the body, which may be one set by hand.
+// The same shape and density built again keep the mass of the body, which may be one set by hand. A shape that does not build leaves the parts, the mass and the contacts of the body as they were.
 void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
-    ++shapeChanges;
     BodyShape& record = bodyShapes.at(id);
     const bool rebuild = record.shape != value.shape || record.sensor != value.sensor;
     const bool keepsMass = record.shape == value.shape && record.material.density == value.material.density && b2Body_GetType(b2LoadBodyId(id)) == b2_dynamicBody;
     const Body2D::MassData mass = getMassData(id);
     BodyShape previous = std::exchange(record, value);
     if (!rebuild) {
+        ++shapeChanges;
         BodyParts2D(*this, id).update();
         return;
     }
@@ -710,10 +710,10 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
         BodyParts2D(*this, id).build();
     } catch (...) {
         record = std::move(previous);
-        BodyParts2D(*this, id).build();
         throw;
     }
 
+    ++shapeChanges;
     if (keepsMass) {
         setMassData(id, mass);
     }

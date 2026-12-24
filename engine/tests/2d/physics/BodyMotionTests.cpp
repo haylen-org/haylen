@@ -99,6 +99,21 @@ TEST_F(BodyMotion2DTest, KeepsAMassSetByHandUntilTheDensityOrTheShapeChanges) {
     EXPECT_NEAR(crate.getCenterOfMass().x, 0.0F, 1e-3F);
 }
 
+TEST_F(BodyMotion2DTest, KeepsItsShapeAndItsMassWhenANewShapeIsRefused) {
+    Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 60.0F}})});
+    crate.setMass(7.0F);
+    World2D::State state;
+    world.save(state);
+
+    // A segment shorter than the linear slop has no length for the solver.
+    EXPECT_THROW(crate.setShape(CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {0.01F, 0.0F}})), std::invalid_argument);
+    EXPECT_NEAR(crate.getMass(), 7.0F, 1e-4F);
+    std::vector<Body2D> found;
+    world.queryPoint({25.0F, 25.0F}, found);
+    EXPECT_EQ(found, std::vector{crate});
+    EXPECT_NO_THROW(world.restore(state));
+}
+
 TEST_F(BodyMotion2DTest, RollingResistanceStopsBalls) {
     floor(100.0F);
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});

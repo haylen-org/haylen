@@ -77,9 +77,23 @@ physics2d::Simulation2D::Part BodyParts2D::readPart(b2ShapeId part, physics2d::S
     return read;
 }
 
+// The new parts stand beside the old ones until all of them are made, so a shape that does not build changes nothing.
 void BodyParts2D::build() {
-    destroy(std::nullopt);
+    const std::vector<b2ShapeId> replaced = read(id);
+    try {
+        buildParts();
+    } catch (...) {
+        std::vector<b2ShapeId> made = read(id);
+        std::erase_if(made, [&replaced](b2ShapeId part) { return std::ranges::any_of(replaced, [part](b2ShapeId old) { return B2_ID_EQUALS(old, part); }); });
+        destroyParts(made);
+        throw;
+    }
 
+    destroyParts(replaced);
+    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+}
+
+void BodyParts2D::buildParts() {
     const physics2d::Simulation2D::BodyShape& record = simulation.bodyShapes.at(id);
     if (record.shape && record.shape->getKind() == CollisionShape2D::Kind::Compound) {
         const std::vector<CollisionShape2D::Child>& children = std::get<CollisionShape2D::Compound>(record.shape->getGeometry()).children;
@@ -89,8 +103,6 @@ void BodyParts2D::build() {
     } else if (record.shape) {
         buildPart(*record.shape, {}, 0.0F, record.material, record.filter, record.sensor, std::nullopt);
     }
-
-    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
 }
 
 void BodyParts2D::buildChild(const CollisionShape2D::Child& child, std::uint32_t index) {
@@ -229,14 +241,16 @@ void BodyParts2D::buildChain(const CollisionShape2D::Chain& chain, math::Vec2 po
     }
 }
 
-// A chain goes as a whole once any of its segments is named.
-void BodyParts2D::destroy(std::optional<std::uint32_t> child) {
-    std::vector<b2ChainId> chains;
-    for (const b2ShapeId part : read(id)) {
-        if (child && Converter2D::toChild(part) != child) {
-            continue;
-        }
+void BodyParts2D::destroy(std::uint32_t child) {
+    std::vector<b2ShapeId> parts = read(id);
+    std::erase_if(parts, [child](b2ShapeId part) { return Converter2D::toChild(part) != child; });
+    destroyParts(parts);
+}
 
+// A chain goes as a whole once any of its segments is named.
+void BodyParts2D::destroyParts(std::span<const b2ShapeId> parts) {
+    std::vector<b2ChainId> chains;
+    for (const b2ShapeId part : parts) {
         simulation.oneWayShapes.erase(b2StoreShapeId(part));
         if (b2Shape_GetType(part) != b2_chainSegmentShape) {
             b2DestroyShape(part, false);
