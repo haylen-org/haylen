@@ -64,6 +64,9 @@ class DeviceSupport3D final {
     // Whether a view draws its depth as the distances that compute programs read.
     [[nodiscard]] bool drawsSceneDepth() const noexcept;
 
+    // Whether compute programs cull the copies of the draws of many copies. They write the places they keep and the arguments of the draws, and read the records and the places of a draw.
+    [[nodiscard]] bool cullsCopies() const noexcept;
+
     // Whether a view draws its light into images of the format.
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
 

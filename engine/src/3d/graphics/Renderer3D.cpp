@@ -1341,7 +1341,6 @@ struct Renderer3D::State {
     [[nodiscard]] bool isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
     [[nodiscard]] math::Sphere3D getDrawnBounds(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
     void classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
-    [[nodiscard]] static bool cullsCopies(const gpu::Device::Capabilities& capabilities) noexcept;
     [[nodiscard]] bool hidesCopies(const ViewState3D& view) const noexcept;
     void collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     void askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
@@ -1684,7 +1683,7 @@ struct Renderer3D::State {
     bool bendsCasters = false;
     static constexpr std::string_view kPreskinProgram = "preskin3d";
 
-    // The compute programs that cull the copies of the draws of many copies, on a device that `cullsCopies` names, in the order of `CullingProgram`, and the surfaces that hide copies: the most that a view draws, the smallest share of the narrower side of the view that one covers and the most indices it draws, past which its draw costs more than it saves.
+    // The compute programs that cull the copies of the draws of many copies, on a device whose `DeviceSupport3D::cullsCopies` says so, in the order of `CullingProgram`, and the surfaces that hide copies: the most that a view draws, the smallest share of the narrower side of the view that one covers and the most indices it draws, past which its draw costs more than it saves.
     std::vector<graphics::ComputeProgram> cullingPrograms;
     static constexpr std::array<std::string_view, 4> kCullingPrograms{"culling3d_frustum", "culling3d_occlusion", "culling3d_first_level", "culling3d_level"};
     static constexpr std::size_t kMaxOccluders = 64;
@@ -3033,7 +3032,7 @@ void Renderer3D::State::loadShaders() {
         preskinProgram.emplace(shared.device, std::move(shader), kPreskinProgram);
     }
 
-    if (shared.deviceSupport.getTier() == Tier3D::Modern && cullsCopies(shared.device.getGpu().getCapabilities())) {
+    if (shared.deviceSupport.cullsCopies()) {
         graphics::Shader shader = shared.shaders.get("culling3d");
         shader.prepare(shared.device);
         for (const std::string_view name : kCullingPrograms) {
@@ -5247,11 +5246,6 @@ void Renderer3D::State::classify(ViewState3D& view, const RenderWorld3D::Instanc
     // clang-format on
 }
 
-// The programs that cull copies write the places they keep and the arguments of the draws, and read the records and the places of a draw.
-bool Renderer3D::State::cullsCopies(const gpu::Device::Capabilities& capabilities) noexcept {
-    return capabilities.compute && capabilities.indirectBuffers && capabilities.maxComputeStorageBuffers >= 4;
-}
-
 // The surfaces of a view hide its copies on a device whose compute programs read the depth pyramid beside the other buffers. The views of a group camera share their draws and each sees past the occluders from its own eye, so they test the frustum of the group alone.
 bool Renderer3D::State::hidesCopies(const ViewState3D& view) const noexcept {
     const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();
@@ -7438,7 +7432,7 @@ void Renderer3D::State::reserveIndices(std::size_t count) {
     indexCapacity = std::max({kInitialCapacity, count, indexCapacity * 2});
     std::vector<std::uint32_t> indices(indexCapacity);
     std::iota(indices.begin(), indices.end(), 0U);
-    instanceIndices = shared.device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true, .storage = !cullingPrograms.empty()}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
+    instanceIndices = shared.device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true, .storage = shared.deviceSupport.cullsCopies()}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
 }
 
 // A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record. On the modern tier it holds the places of the runs alone, the indices of their records in the storage buffer of the world, which it takes again only when the places change.
@@ -7495,7 +7489,7 @@ void Renderer3D::State::writeStreamIndices(RecordStream3D& stream) {
     const std::size_t count = stream.runPlaces.size();
     if (!stream.buffer.isValid() || stream.capacity < count) {
         stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = shared.device.createBuffer(stream.capacity * RecordStream3D::kInstanceIndexSize, {.usage = {.vertex = true, .storage = !cullingPrograms.empty()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
+        stream.buffer = shared.device.createBuffer(stream.capacity * RecordStream3D::kInstanceIndexSize, {.usage = {.vertex = true, .storage = shared.deviceSupport.cullsCopies()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
     }
 
     const std::span<const std::byte> written = std::as_bytes(std::span(stream.runPlaces));
