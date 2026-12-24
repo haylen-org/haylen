@@ -17,7 +17,10 @@ namespace haylen::graphics2d {
 NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2D& tree) {
     tree.update();
     gatherColumns(tree, renderer.isCanvasLit());
-    const math::Rect2D view = renderer.getCanvasBounds();
+
+    // A light reaches past the clip that a draw stays in, so the lights of the tree take the whole canvas.
+    const math::Rect2D canvas = renderer.getCanvasBounds();
+    const math::Rect2D view = renderer.getDrawBounds();
     const std::span<const std::uint32_t> order = tree.getOrder();
     const std::span<const std::uint32_t> ends = tree.getSubtreeEnds();
     Result result;
@@ -33,7 +36,7 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
         }
 
         ++place;
-        drawLit(renderer, index, world, view, result);
+        drawLit(renderer, index, world, canvas, result);
 
         // A node holds at most one drawable, so the first column that holds the node is the one.
         DrawablePool2D* pool = nullptr;

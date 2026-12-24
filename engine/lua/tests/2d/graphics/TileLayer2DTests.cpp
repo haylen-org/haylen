@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -13,6 +15,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Transform2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/FrameRenderer.hpp"
@@ -123,6 +128,36 @@ TEST_F(TileLayer2DTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     const test::AllocationTracker tracker;
     fixture.frames(5);
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A layer drawn small shows more of its chunks, one moved by a transform shows the chunks that the transform brings into the view, and a clip leaves out the chunks outside it.
+TEST_F(TileLayer2DTest, DrawsTheChunksThatATransformAndAClipShow) {
+    haylen::graphics2d::TileLayer2D layer = makeLayer(1);
+    layer.setCells(0, 0, 2000, std::vector<float>(2000, 1.0F));
+    haylen::graphics2d::Camera2D camera;
+    camera.anchor = haylen::graphics2d::Camera2D::Anchor::TopLeft;
+    float width = 0.0F;
+    // clang-format off
+    const auto draw = [&](const haylen::math::Transform2D& transform, const haylen::math::Rect2D& clip) {
+        return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(camera);
+            width = renderer.getCanvasBounds().width;
+            renderer.pushTransform(transform);
+            renderer.pushClip(clip);
+            layer.draw(renderer);
+        }).sprites;
+    };
+    // clang-format on
+    const haylen::math::Rect2D open{-1.0e6F, -1.0e6F, 2.0e6F, 2.0e6F};
+    const std::size_t plain = draw({}, open);
+    EXPECT_EQ(plain, static_cast<std::size_t>(std::ceil(width / 16.0F)));
+    EXPECT_EQ(draw(haylen::math::Transform2D::scaling({0.25F, 0.25F}), open), static_cast<std::size_t>(std::ceil(width / 4.0F)));
+
+    // The widest frame reaches 16 units past its cell, so the chunk left of the view draws too.
+    EXPECT_EQ(draw(haylen::math::Transform2D::translation({-16000.0F, 0.0F}), open), plain + 1U);
+    EXPECT_EQ(draw({}, {0.0F, 0.0F, 64.0F, 16.0F}), 4U);
+    EXPECT_EQ(draw(haylen::math::Transform2D::scaling({0.0F, 0.0F}), open), 0U);
 }
 
 // The frame 3 stands 32 units tall on its cell of 16, so its top shows while its chunk still lies below the view.

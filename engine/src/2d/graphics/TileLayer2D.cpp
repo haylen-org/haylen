@@ -228,7 +228,7 @@ void TileLayer2D::draw(Renderer2D& renderer, const DrawOrder2D& order, math::Vec
     }
 
     // A frame may reach past its cell, such as a tall tree that stands on it, so the area of the cells to draw grows from the view by that reach.
-    const math::Rect2D view = renderer.getCanvasBounds().translated(-offset);
+    const math::Rect2D view = renderer.getDrawBounds().translated(-offset);
     const math::Rect2D area = math::Rect2D::fromMinMax(view.getMin() - (reach.getMax() - options.cellSize), view.getMax() - reach.getMin());
     for (const std::uint64_t key : drawOrder) {
         if (!boundsOf(key).intersects(area)) {

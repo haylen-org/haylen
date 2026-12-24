@@ -35,13 +35,13 @@ haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::checkDrawn(lua_
     return renderer;
 }
 
-// Parallax follows the point the camera shows, and culling uses the area the active canvas shows, which covers a render target canvas too.
+// Parallax follows the point the camera shows, and culling uses the area where the active canvas shows the map, which covers a render target canvas and a transform around the draw too.
 haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(lua_State* L, int index) {
     if (lua_isnoneornil(L, index)) {
         return {};
     }
 
-    return {.center = lua::Userdata::check<haylen::graphics2d::Camera2D>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().getCanvasBounds()};
+    return {.center = lua::Userdata::check<haylen::graphics2d::Camera2D>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().getDrawBounds()};
 }
 
 // Reads the options of the order of a draw with `x`, `y` and `ysort`, where `x` and `y` place the map origin in the world.

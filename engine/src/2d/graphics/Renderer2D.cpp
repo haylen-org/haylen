@@ -1863,6 +1863,22 @@ math::Rect2D Renderer2D::getCanvasBounds() const noexcept {
     return state->canvasOpen ? state->canvases.back().getWorldBounds() : math::Rect2D{};
 }
 
+// The clips lie in the coordinates of the canvas, so the transform turns what is left of the canvas inside them into the coordinates of the draws.
+math::Rect2D Renderer2D::getDrawBounds() const noexcept {
+    math::Rect2D shown = getCanvasBounds();
+    if (!state->clipStack.empty()) {
+        shown = shown.intersection(state->clips[state->clipStack.back() - 1U]);
+    }
+
+    if (shown.isEmpty() || !state->transformShows) {
+        return {};
+    }
+
+    const math::Transform2D inverse = state->transform.getInverse();
+    const std::array<math::Vec2, 4> corners{inverse.apply(shown.getMin()), inverse.apply({shown.getRight(), shown.y}), inverse.apply(shown.getMax()), inverse.apply({shown.x, shown.getBottom()})};
+    return math::Geometry2D::bounds(corners);
+}
+
 float Renderer2D::getCanvasUnitSize() const {
     const Canvas2D& canvas = state->getCanvas();
     return 1.0F / std::sqrt(std::fabs(canvas.view.getDeterminant()));

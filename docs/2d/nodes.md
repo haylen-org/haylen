@@ -137,7 +137,7 @@ Call `tree:draw()` in the render of your scene.
 
 Nodes draw in tree order: parents before their children, and siblings in the order you added them. A node that comes later draws on top of the nodes before it, unless their layers say otherwise.
 
-The draw leaves out every node whose bounds lie outside the area the canvas shows. This is called culling. The draw returns how many components it drew and how many it left out. Particles are never left out, since they can fly far from their node.
+The draw leaves out every node whose bounds lie outside [the area that the draw may show](../lua-api/graphics2d.md#graphics2ddrawbounds), through the clips and transforms around it. This is called culling. The draw returns how many components it drew and how many it left out. Particles are never left out, since they can fly far from their node.
 
 The components of a tree rest while the game is paused unless its `processMode` says otherwise, as the [3D nodes guide](../3d/nodes.md#components) explains. To raise a whole tree above other draws, wrap its draw in [`graphics2d.pushLayerOffset`](../lua-api/graphics2d.md#graphics2dpushlayeroffsetoffset).
 

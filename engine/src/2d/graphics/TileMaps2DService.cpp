@@ -65,7 +65,7 @@ TileMapRenderer2D& TileMaps2DService::get(HaylenHandle drawing) const {
 TileMapRenderer2D::View TileMaps2DService::getView() const {
     const math::Rect2D shown = renderer.getCanvasBounds();
     const bool still = renderer.getCanvasKind() == Renderer2D::CanvasKind::Screen;
-    return {.center = still ? math::Vec2{} : shown.getCenter(), .visible = shown};
+    return {.center = still ? math::Vec2{} : shown.getCenter(), .visible = renderer.getDrawBounds()};
 }
 
 } // namespace haylen::graphics2d

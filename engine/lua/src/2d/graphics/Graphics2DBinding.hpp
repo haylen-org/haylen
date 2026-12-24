@@ -146,6 +146,7 @@ class Graphics2DBinding final {
     static int setDebugView(lua_State* L);
     static int drawn(lua_State* L);
     static int canvasBounds(lua_State* L);
+    static int drawBounds(lua_State* L);
     static int canvasUnitSize(lua_State* L);
     static int canvasLit(lua_State* L);
     static int canvasKind(lua_State* L);

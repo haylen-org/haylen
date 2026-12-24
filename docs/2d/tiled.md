@@ -106,7 +106,7 @@ A [`TileMapRenderer2D`](../lua-api/graphics2d.md#tilemaprenderer2d) of `haylen.g
 
 Draw layer by layer to put the sprites of your game between map layers.
 
-The `camera` gives the position for parallax. Culling, which skips what the view cannot show, uses the area that the active canvas shows. The `options` take a [draw order](../lua-api/graphics2d.md#draw-order), and each layer replaces the `blend` with its own blend mode. The options `x` and `y` place the origin of the map in the world, so the maps of a world share one camera.
+The `camera` gives the position for parallax. Culling, which skips what the view cannot show, uses [the area that the draw may show](../lua-api/graphics2d.md#graphics2ddrawbounds) in the active canvas. The `options` take a [draw order](../lua-api/graphics2d.md#draw-order), and each layer replaces the `blend` with its own blend mode. The options `x` and `y` place the origin of the map in the world, so the maps of a world share one camera.
 
 ### How a map draws fast
 

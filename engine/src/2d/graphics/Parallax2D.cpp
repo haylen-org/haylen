@@ -52,7 +52,7 @@ void Parallax2D::draw(Renderer2D& renderer, const Camera2D& camera, const DrawOr
         throw std::invalid_argument("A parallax layer needs a finite position and scroll.");
     }
 
-    const math::Rect2D visible = renderer.getCanvasBounds();
+    const math::Rect2D visible = renderer.getDrawBounds();
     const float left = repeatX ? firstCopy(visible.getLeft(), originX, step.x) : static_cast<float>(originX);
     const float top = repeatY ? firstCopy(visible.getTop(), originY, step.y) : static_cast<float>(originY);
     const double columns = repeatX ? std::ceil(static_cast<double>(visible.getRight() - left) / step.x) : 1.0;

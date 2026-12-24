@@ -437,6 +437,9 @@ class Renderer2D final : public graphics::FrameSource {
     [[nodiscard]] DebugView2D getDebugView() const noexcept;
     [[nodiscard]] math::Rect2D getCanvasBounds() const noexcept;
 
+    // Returns the area that the next draw may show, in the coordinates of that draw: what the canvas shows inside the open clip, seen through the transforms pushed on the canvas. A draw outside it shows nothing, so tile layers, maps, node trees and parallax layers leave out what lies outside. It is empty without an open canvas and under a transform that shows nothing.
+    [[nodiscard]] math::Rect2D getDrawBounds() const noexcept;
+
     // Returns the length in canvas coordinates of one unit of the destination, a design unit on the screen or a pixel of a render target, so outlines keep their thickness at any zoom. It needs an active canvas.
     [[nodiscard]] float getCanvasUnitSize() const;
 

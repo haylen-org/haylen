@@ -341,7 +341,7 @@ Computes the world state of every node whose local state changed, and of its des
 
 ### tree:draw()
 
-Draws every visible node into the open canvas, parents before their children, through the component of the group `drawable2d` of each node, and leaves out the nodes whose bounds lie outside its view. It returns how many components it drew and how many it left out. Wrap it in [`graphics2d.pushLayerOffset`](graphics2d.md#graphics2dpushlayeroffsetoffset) to raise the whole tree above other draws.
+Draws every visible node into the open canvas, parents before their children, through the component of the group `drawable2d` of each node, and leaves out the nodes whose bounds lie outside [the area that the draw may show](graphics2d.md#graphics2ddrawbounds). It returns how many components it drew and how many it left out. Wrap it in [`graphics2d.pushLayerOffset`](graphics2d.md#graphics2dpushlayeroffsetoffset) to raise the whole tree above other draws.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

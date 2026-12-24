@@ -28,6 +28,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -97,6 +98,29 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     EXPECT_EQ(result.culled, 10U - inside);
     EXPECT_EQ(stats.sprites, inside);
     EXPECT_EQ(stats.drawCalls, 1U);
+}
+
+// A tree drawn small shows the nodes that the transform around it brings into the view.
+TEST_F(NodeDrawer2DTest, DrawsTheNodesThatATransformBringsIntoTheView) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    for (int index = 0; index < 10; ++index) {
+        static_cast<void>(add(tree->add({.position = {static_cast<float>(index) * 400.0F, 0.0F}}), "sprite2d", {{"texture", "units/tank.png"}}));
+    }
+
+    Camera2D camera;
+    camera.anchor = Camera2D::Anchor::TopLeft;
+    NodeDrawer2D::Result result;
+    // clang-format off
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+        Renderer2D& renderer = fixture.engine().getService<Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.pushTransform(math::Transform2D::scaling({0.1F, 0.1F}));
+        result = getGraphics().drawTree(*tree);
+    }));
+    // clang-format on
+    EXPECT_EQ(result.drawn, 10U);
+    EXPECT_EQ(result.culled, 0U);
 }
 
 // A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.

@@ -429,11 +429,15 @@ TEST_F(Graphics2DTest, DrawsShapesTextMeshesAndLights) {
         graphics2d.beginTarget(target, graphics2d.newCamera(), {clear = '#00000000'})
         graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFF')
         bounds = graphics2d.canvasBounds()
+        graphics2d.pushClip({0, 0, 8, 8})
+        graphics2d.pushTransform(require('haylen.math').transform2d({0, 0}, 0, {0.5, 0.5}))
+        shown = graphics2d.drawBounds()
     )";
     // clang-format on
     EXPECT_EQ(render(body), "nil");
     EXPECT_EQ(lua("local s = graphics2d.stats() return s.canvases .. ' ' .. s.lights .. ' ' .. tostring(s.drawCalls > 0 and s.vertices > 0 and s.passes >= 3)"), "3 2 true");
     EXPECT_EQ(lua("return bounds.width"), "32.0");
+    EXPECT_EQ(lua("return shown.x .. ' ' .. shown.width .. ' ' .. graphics2d.drawBounds().width"), "0.0 16.0 0.0");
 
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawMesh(hero, {{x = 0, y = 0}}, {0})").find("mesh indices start at 1"), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popClip()").find("The \"popClip\" call has no matching \"pushClip\""), std::string::npos);

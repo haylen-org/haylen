@@ -16,6 +16,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.beginScreen(options)`](#graphics2dbeginscreenoptions) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.beginTarget(target, camera, options)`](#graphics2dbegintargettarget-camera-options) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.canvasBounds()`](#graphics2dcanvasbounds) | The area that the open canvas shows | [Canvases](#canvases) |
+| [`graphics2d.drawBounds()`](#graphics2ddrawbounds) | The area that the next draw may show | [Canvases](#canvases) |
 | [`graphics2d.canvasUnitSize()`](#graphics2dcanvasunitsize) | The length of a unit of the destination | [Canvases](#canvases) |
 | [`graphics2d.canvasLit()`](#graphics2dcanvaslit) | Whether the open canvas is lit | [Canvases](#canvases) |
 | [`graphics2d.canvasKind()`](#graphics2dcanvaskind) | The kind of the open canvas | [Canvases](#canvases) |
@@ -358,6 +359,33 @@ scene.push({
         graphics2d.beginWorld(camera)
         local bounds = graphics2d.canvasBounds()
         graphics2d.drawRectOutline(bounds, 8, '#FFFF0000')
+    end,
+})
+```
+
+#### graphics2d.drawBounds()
+
+Returns a `Rect2D` with the area that the next draw may show, in the coordinates of that draw: what the open canvas shows inside the clip of [`graphics2d.pushClip`](#graphics2dpushcliprect-radius), seen through the transforms of [`graphics2d.pushTransform`](#graphics2dpushtransformtransform). What lies outside it shows nothing, so an app that draws a large world leaves it out. Tile layers, Tiled maps, node trees and repeated parallax layers do so by themselves. It is empty at 0, 0 without an open canvas, inside a clip that lies outside the canvas and under a transform that shows nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local stars = {{x = 40, y = 20}, {x = 5000, y = 900}, {x = -9000, y = 300}}
+
+scene.push({
+    render = function()
+        graphics2d.beginWorld(camera)
+        graphics2d.pushTransform(m.transform2d({0, 0}, 0, {0.25, 0.25}))
+        local area = graphics2d.drawBounds()
+        for _, star in ipairs(stars) do
+            if area:contains(star) then
+                graphics2d.drawCircle(star.x, star.y, 4, '#FFFFFFFF')
+            end
+        end
+        graphics2d.popTransform()
     end,
 })
 ```
@@ -3109,7 +3137,7 @@ scene.push({
 
 ### parallax:draw(camera, order)
 
-Draws the layer in the open canvas, moved by how `camera` sees it, with the repeated axes covering the whole area that the canvas shows, a render target canvas included. The table `order` is an optional [draw order](#draw-order).
+Draws the layer in the open canvas, moved by how `camera` sees it, with the repeated axes covering the whole [area that the draw may show](#graphics2ddrawbounds), in a render target canvas and under a transform too. The table `order` is an optional [draw order](#draw-order).
 
 A layer without a texture raises `A parallax layer needs a texture to draw.`, and a repeated copy without a size raises `A parallax layer needs a positive size to repeat.`. A position or scroll that is not finite raises `A parallax layer needs a finite position and scroll.`. Copies so small that more than 65536 of them would fill the area raise `A parallax layer would draw more than 65536 copies to fill the view. Give it a larger size or repeat size.`.
 
@@ -3701,7 +3729,7 @@ print(batch:bake():texture() == graphics.whiteTexture())
 
 ## TileLayer2D
 
-A `TileLayer2D` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside the area the open canvas shows. Chunks draw row by row from the top. Maps made in the Tiled editor draw through a [`TileMapRenderer2D`](#tilemaprenderer2d) instead, which adds orientations, animated tiles and objects.
+A `TileLayer2D` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside [the area it may show](#graphics2ddrawbounds). Chunks draw row by row from the top. Maps made in the Tiled editor draw through a [`TileMapRenderer2D`](#tilemaprenderer2d) instead, which adds orientations, animated tiles and objects.
 
 ### graphics2d.newTileLayer(textures, options)
 
@@ -3894,7 +3922,7 @@ scene.push({
 
 The methods `renderer:draw` and `renderer:drawLayer` follow these rules:
 
-- **Tile layers** bake into static batches, in regions of 32 by 32 cells, the first time they draw. When a camera is given, only the regions inside the area that the active canvas shows are drawn. That is the visible area around the camera on a world canvas, and the size of the target around it on a render target canvas. An edit of the map, such as `map:setTile`, bakes only the regions of the cells it changed again, on the next draw, and a layer that joins or leaves the map joins or leaves the drawing. Animated tiles are drawn every frame, with the frame that matches the time of the renderer.
+- **Tile layers** bake into static batches, in regions of 32 by 32 cells, the first time they draw. When a camera is given, only the regions inside [the area that the draw may show](#graphics2ddrawbounds) are drawn. That is the visible area around the camera on a world canvas, and the size of the target around it on a render target canvas, through the clips and transforms pushed around the draw. An edit of the map, such as `map:setTile`, bakes only the regions of the cells it changed again, on the next draw, and a layer that joins or leaves the map joins or leaves the drawing. Animated tiles are drawn every frame, with the frame that matches the time of the renderer.
 - **Object layers** draw their visible tile objects and text objects. Other shapes are data for the app and for collision. Objects sort by their y position, unless the draw order of the layer is `index`. Tile objects are placed by the object alignment of their tileset, which is bottom-left by default, or bottom-center on isometric maps.
 - **Text objects** use the default font of the engine, with their size, color, wrapping, alignment, rotation, opacity, bold, italic, underline and strikeout. Their font family names a font that the renderer does not hold, and their kerning stays on.
 - **Image layers** draw their image at the offset of the layer. A layer that repeats on an axis covers the visible area of the camera, so it needs a camera. Without one, drawing raises `Repeated image layers need the visible area of the view.`. Images so small in the view that more than 65536 copies would fill it raise `The image layer "<name>" would draw more than 65536 copies to fill the view. Give it a larger image or show a smaller part of the map.`.
@@ -3907,7 +3935,7 @@ The methods `renderer:draw` and `renderer:drawLayer` follow these rules:
 
 Draws every visible layer of the map, in map order, into the active canvas, as the [drawing rules](#drawing-rules) describe.
 
-The argument `camera` is optional. With it, parallax layers follow its position, and culling and repeated images use the area that the active canvas shows. Without it, nothing is culled, and parallax layers shift as if the camera stood at the world origin.
+The argument `camera` is optional. With it, parallax layers follow its position, and culling and repeated images use [the area that the draw may show](#graphics2ddrawbounds). Without it, nothing is culled, and parallax layers shift as if the camera stood at the world origin.
 
 The table `options` is optional. It takes the [draw order](#draw-order) keys `layer`, `depth`, `sortOffset`, `visibility` and `blend` where each layer replaces `blend` with its own blend mode. It also takes `x` and `y`, the world position of the origin of the map, 0 by default, and `ysort`, which draws tile and object layers sorted by the y they stand on. Another key raises `Unknown option "<key>".`.
 
