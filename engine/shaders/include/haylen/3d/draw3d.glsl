@@ -236,6 +236,19 @@ vec3 haylen_draw_view_direction(vec3 world_position) {
     return normalize(haylen_draw_eye - world_position);
 }
 
+// Where the ray of the view that sees a point of the world starts: the place of the camera, or the place on the plane of a camera of parallel rays that lies straight in front of the point.
+vec3 haylen_draw_ray_start(vec3 world_position) {
+    if (haylen_draw_facing.w > 0.5) {
+        return world_position - haylen_draw_facing.xyz * dot(world_position - haylen_draw_eye, haylen_draw_facing.xyz);
+    }
+    return haylen_draw_eye;
+}
+
+// The meters from the camera of the view to a point of the world along the ray that sees it.
+float haylen_draw_distance(vec3 world_position) {
+    return distance(haylen_draw_ray_start(world_position), world_position);
+}
+
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.
 const float kHaylenMomentsExponent = 5.54;
 

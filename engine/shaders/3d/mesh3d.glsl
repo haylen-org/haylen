@@ -637,7 +637,7 @@ vec3 display_color(HaylenFragment f, HaylenSurface s) {
         return s.normal * 0.5 + 0.5;
     }
     if (shown == kDisplayDepth || shown == kDisplayDistance) {
-        float away = shown == kDisplayDepth ? f.view_depth : distance(haylen_draw_eye, f.world_position);
+        float away = shown == kDisplayDepth ? f.view_depth : haylen_draw_distance(f.world_position);
         return vec3(1.0 - clamp((away - model_numbers.y) * model_numbers.z, 0.0, 1.0));
     }
     return s.base_color;
@@ -694,7 +694,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.base_color = result.rgb;
     s.alpha = result.a;
     if (volume.w > 0.5) {
-        s.alpha *= 1.0 - clamp((distance(haylen_draw_eye, f.world_position) - volume.y) * volume.z, 0.0, 1.0);
+        s.alpha *= 1.0 - clamp((haylen_draw_distance(f.world_position) - volume.y) * volume.z, 0.0, 1.0);
     }
     s.metallic = surface.x;
     s.roughness = surface.y;

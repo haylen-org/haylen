@@ -39,7 +39,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.roughness = 1.0;
     s.alpha = wire_color.a * line;
     if (wire_fade.y != 0.0) {
-        s.alpha *= clamp(1.0 - (length(haylen_draw_eye - f.world_position) - wire_fade.x) * wire_fade.y, 0.0, 1.0);
+        s.alpha *= clamp(1.0 - (haylen_draw_distance(f.world_position) - wire_fade.x) * wire_fade.y, 0.0, 1.0);
     }
 }
 @end
