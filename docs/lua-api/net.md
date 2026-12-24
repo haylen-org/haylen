@@ -511,7 +511,7 @@ local types = {
 }
 
 local server = net.newStateReplicator({types = types, authority = true})
-local client = net.newStateReplicator({types = types, localPlayer = peer.localPlayer})
+local client = net.newStateReplicator({types = types, localPlayer = 2})
 ```
 
 ### net.newPeer(transport, role, options)
@@ -564,18 +564,25 @@ Searches the lobbies of the matchmaker of the name `matchmaker` that the player 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `filter` | table | none | A map of the values that the data of every lobby found holds under the same keys. Without it, the search finds every lobby. |
-| `owner` | table or userdata | none | An object, such as a scene, whose end gives the search up. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the search up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the search up. |
 
 A search that is given up rejects with the code `cancelled`, and a search that the matchmaker could not run rejects with the code `failed` and its sentence.
 
 ```lua
+local async = require('async')
 local net = require('haylen.net')
 
-local found, message = net.findLobbiesAsync('store-network.Lobbies', {filter = {mode = 'duel'}, owner = self}):await()
-for _, info in ipairs(found or {}) do
-    print(info.lobby .. ' holds ' .. info.members .. ' of ' .. info.maxMembers .. ' players.')
-end
+async.spawn(function()
+    local found, message = net.findLobbiesAsync('store-network.Lobbies', {filter = {mode = 'duel'}}):await()
+    if not found then
+        print(message)
+        return
+    end
+    for _, info in ipairs(found) do
+        print(info.lobby .. ' holds ' .. info.members .. ' of ' .. info.maxMembers .. ' players.')
+    end
+end)
 ```
 
 ### net.newLobbyServer(options)
@@ -611,22 +618,28 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 | `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
 | `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
 | `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
-| `owner` | table or userdata | The app | An object, such as a scene, whose end closes the connection. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
 
 ```lua
 local net = require('haylen.net')
 
-local socket = net.connectWebSocket('wss://play.example.com')
-net.connectLobbies('my-game.Lobbies', {peer = socket:addPeer(), playerName = 'Ana', owner = self})
-self.lobby = net.hostLobby('my-game.Lobbies', {maxMembers = 4, data = {mode = 'race'}})
+local scene = {}
+
+function scene:enter()
+    local socket = net.connectWebSocket('wss://play.example.com')
+    net.connectLobbies('my-game.Lobbies', {peer = socket:addPeer(), playerName = 'Ana', owner = self})
+    self.lobby = net.hostLobby('my-game.Lobbies', {maxMembers = 4, data = {mode = 'race'}})
+end
 
 function scene:update(dt)
     if not self.peer and self.lobby.state == 'entered' then
         self.peer = net.newPeer('my-game.Lobbies', 'member', {lobby = self.lobby.id})
     end
 end
+
+return scene
 ```
 
 ### net.signInAsync(authenticator, options)
@@ -636,20 +649,25 @@ Signs the player in with the authenticator that a plugin added under the name `a
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `parameters` | table | none | A map that goes to the authenticator as it is, whose keys it documents, such as whether it signs in without showing anything. |
-| `owner` | table or userdata | none | An object, such as a scene, whose end gives the sign-in up. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the sign-in up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the sign-in up. |
 
 When the player turns the sign-in down, the promise rejects with the code `cancelled` and `The player turned the sign-in down.`, which never reaches the error screen. A sign-in that fails rejects with the code `failed` and the sentence of the authenticator, and one that is given up rejects with the code `cancelled`.
 
 ```lua
+local async = require('async')
 local net = require('haylen.net')
 
-local account, message, failure = net.signInAsync('store-network.Account', {parameters = {silent = true}, owner = self}):await()
-if account then
-    print('Welcome, ' .. account.name .. '.')
-elseif failure.code == 'cancelled' then
-    print('Playing as a guest.')
-end
+async.spawn(function()
+    local account, message, failure = net.signInAsync('store-network.Account', {parameters = {silent = true}}):await()
+    if account then
+        print('Welcome, ' .. account.name .. '.')
+    elseif failure.code == 'cancelled' then
+        print('Playing as a guest.')
+    else
+        print(message)
+    end
+end)
 ```
 
 ### net.signOut(authenticator)
@@ -698,7 +716,8 @@ Signs a connect token with the secret key of a backend and returns it as a strin
 ```lua
 local net = require('haylen.net')
 
-local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backendSecretKey)
+local backend = net.tokenKeys()
+local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backend.secretKey)
 local session = net.newUdpSession({host = 'eu-1.example.com', port = 7400, token = token})
 ```
 
@@ -709,6 +728,8 @@ Returns the claims `{server, expiresAt, data}` of a token whose signature the pu
 ```lua
 local net = require('haylen.net')
 
+local backend = net.tokenKeys()
+local token = net.connectToken({server = 'eu-1', expiresIn = 30}, backend.secretKey)
 local claims = net.verifyConnectToken(token, backend.publicKey)
 if claims then
     print(claims.server .. ' until ' .. claims.expiresAt)
@@ -717,7 +738,7 @@ end
 
 ### Reconnection
 
-A socket opened with the option `reconnect` connects again on its own when the connection drops or an attempt fails, until the app closes it. It waits before every attempt. The first attempt waits `initialDelay`, and every further attempt waits `multiplier` times longer, up to `maxDelay`. Then `jitter` shortens each wait at random by up to that fraction, so many players who lost the same server do not all retry at the same moment. A connection that opens starts the count over. After `maxAttempts` failed attempts in a row the socket gives up and reports `close` with the code of the last failure, and `0` never gives up. Reconnection works the same way on native builds and in the browser.
+A socket opened with the option `reconnect` connects again on its own when the connection drops or an attempt fails, until the app closes it. It waits before every attempt. The first attempt waits `initialDelay`, and every further attempt waits `multiplier` times longer, up to `maxDelay`. Then `jitter` shortens each wait at random by up to that fraction, so many players who lost the same server do not all retry at the same moment. A connection that opens starts the count over. After `maxAttempts` failed attempts in a row the socket gives up and reports `closed` with the code of the last failure, and `0` never gives up. Reconnection works the same way on native builds and in the browser.
 
 | Reconnect key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -727,7 +748,7 @@ A socket opened with the option `reconnect` connects again on its own when the c
 | `jitter` | number | `0.5` | A fraction from `0` to `1` that shortens each wait at random. |
 | `maxAttempts` | integer | `0` | Failed attempts in a row before the socket closes, where `0` never gives up. |
 
-While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `connected` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `open`.
+While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `connected` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `connected`.
 
 ```lua
 local net = require('haylen.net')
@@ -753,7 +774,7 @@ end)
 
 ## WebSocket
 
-A `WebSocket`, named `haylen.WebSocket` in messages, is the socket that [`net.connectWebSocket`](#netconnectwebsocketurl-options) returns. It reports what happens through the [events](#events) that `socket:on` listens to. The engine keeps it alive until it closes, so an app may keep only its listeners. After its `close` event it drops its listeners and reports nothing more. The [networking guide](../network/networking.md#how-a-socket-lives) explains its threads and what happens when the app restarts. Reading a member that it does not have raises `The type "haylen.WebSocket" has no member "<name>".`.
+A `WebSocket`, named `haylen.WebSocket` in messages, is the socket that [`net.connectWebSocket`](#netconnectwebsocketurl-options) returns. It reports what happens through the [events](#events) that `socket:on` listens to. The engine keeps it alive until it closes, so an app may keep only its listeners. After its `closed` event it drops its listeners and reports nothing more. The [networking guide](../network/networking.md#how-a-socket-lives) explains its threads and what happens when the app restarts. Reading a member that it does not have raises `The type "haylen.WebSocket" has no member "<name>".`.
 
 ### socket:on(event, listener, options)
 
@@ -819,15 +840,19 @@ local timer = require('haylen.timer')
 -- Pings every 5 seconds and gives up on a connection that left three pings in a row unanswered.
 local socket = net.connectWebSocket('wss://game.example.com/match')
 local unanswered = 0
+local heartbeat
 socket:on('connected', function()
-    timer.every(5, function()
+    heartbeat = timer.every(5, function()
         if unanswered == 3 then
             socket:close(4000, 'No answer.')
             return
         end
         unanswered = unanswered + 1
         socket:ping('heartbeat')
-    end, {owner = socket})
+    end)
+end)
+socket:on('disconnected', function()
+    heartbeat:cancel()
 end)
 socket:on('pong', function(payload)
     unanswered = 0
@@ -863,6 +888,7 @@ local net = require('haylen.net')
 
 local socket = net.connectWebSocket('ws://192.168.1.20:7400')
 local client = socket:addPeer()
+local scene = {}
 
 function scene:update(dt)
     for _, event in ipairs(client:receive()) do
@@ -871,6 +897,8 @@ function scene:update(dt)
         end
     end
 end
+
+return scene
 ```
 
 ### Properties
@@ -1286,6 +1314,7 @@ local net = require('haylen.net')
 
 local server = net.newWebSocketServer({port = 7400})
 local host = server:addPeer()
+local scene = {}
 
 function scene:update(dt)
     for _, event in ipairs(host:receive()) do
@@ -1294,6 +1323,8 @@ function scene:update(dt)
         end
     end
 end
+
+return scene
 ```
 
 ### Properties
@@ -1337,7 +1368,7 @@ A `WebRtcSession`, named `haylen.WebRtcSession` in messages, is the session that
 Adds the peer of the player of this app with its ID `player` above `0` and returns it. The `role` is `'server'`, `'client'` or `'member'`. A session holds one peer. A client connects to its server alone, while a server and members connect to any number of players.
 
 ```lua
-local peer = session:addPeer('member', lobby.localId)
+local peer = session:addPeer('member', 1)
 ```
 
 ### session:connect(player)
@@ -1345,9 +1376,10 @@ local peer = session:addPeer('member', lobby.localId)
 Starts the connection to the player with the ID `player`, whose signals then reach [`session:receive`](#sessionreceive). One of the two players connects, and the other answers the first signal it gets. The peer hears the player join once every channel of the connection opened.
 
 ```lua
-for _, member in ipairs(lobby.members) do
-    if member.id > lobby.localId then
-        session:connect(member.id)
+-- Of two players, the one with the smaller ID connects.
+for _, player in ipairs({1, 2, 3}) do
+    if player > peer.localPlayer then
+        session:connect(player)
     end
 end
 ```
@@ -1370,7 +1402,7 @@ Returns the list of what the session asks of the app since the last call, in ord
 | Kind | Meaning |
 | --- | --- |
 | `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
-| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why and the `code` of the failure, which is `'failed'`. The app may connect again. |
+| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why, such as an address of `iceServers` that names no server, and the `code` of the failure, which is `'failed'`. The app may connect again. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
@@ -1522,7 +1554,7 @@ A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the 
 Adds the client peer of the player of this app with its ID `player`, above `0` and other than the one of the server, opens the session and returns the peer. A session holds one peer. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte. Over the fallback, the welcome of the WebSocket server names the IDs of the player and of the server instead, which `peer.localPlayer` reports once the peer joined, and the channel `'unreliable'` delivers every message once and in order.
 
 ```lua
-local peer = session:addPeer(lobby.localId)
+local peer = session:addPeer(2)
 ```
 
 ### session:receive()
@@ -1554,6 +1586,7 @@ local net = require('haylen.net')
 
 local server = net.newWebTransportServer({port = 4433, certificate = 'development'})
 local host = server:addPeer()
+local scene = {}
 
 function scene:update(dt)
     for _, event in ipairs(host:receive()) do
@@ -1562,6 +1595,8 @@ function scene:update(dt)
         end
     end
 end
+
+return scene
 ```
 
 ### server:receive()
@@ -1607,6 +1642,7 @@ Binds the socket and returns the peer of the session. The peer of a server serve
 ```lua
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local peer = session:addPeer()
+local scene = {}
 
 function scene:update(dt)
     for _, event in ipairs(peer:receive()) do
@@ -1615,6 +1651,8 @@ function scene:update(dt)
         end
     end
 end
+
+return scene
 ```
 
 ### session:receive()
@@ -2497,7 +2535,7 @@ end
 
 | Code | Cause |
 | --- | --- |
-| `badData` | The other side sent bytes that break the form of its protocol, or that no session of players or state replicator of the same types sends. |
+| `badData` | The other side sent bytes that break the form of its protocol, or that no session of players or state replicator of the same types sends, or the bytes of `net.newReplay` are no recording. |
 | `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP client that acknowledged nothing for a while. The same call works later. |
 | `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
@@ -2514,7 +2552,7 @@ end
 | `tokenUsed` | A player joined with the connect token before. |
 | `tooLarge` | The bytes are more than one message, one datagram, one ping or one close reason carries, or a message of the server passed `maxMessageSize`. |
 | `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections or ping frames. |
-| `versionMismatch` | The server of a UDP session speaks another version of its protocol. |
+| `versionMismatch` | The server of a UDP session speaks another version of its protocol, or another version of Haylen made the recording of `net.newReplay`. |
 
 A plugin that provides a transport, a matchmaker or an authenticator may add codes of its own, which start with its id, such as `store-network.banned`. An argument of another type, such as a number where a table goes, is a mistake in the code and raises the plain error of Lua, `bad argument #<n> to '<function>'`.
 
@@ -2524,12 +2562,18 @@ These messages are raised by the functions and methods. Each one has the code `i
 | --- | --- |
 | `The WebSocket address "<url>" must start with "ws://" or "wss://".` | The address of `net.connectWebSocket` has another scheme. |
 | `The WebSocket address holds a space, a line break or another control character. Write it percent-encoded, such as "%20" for a space.` | The address of `net.connectWebSocket` holds text that was not encoded. |
+| `The WebSocket address "<url>" names no host.` | The address of `net.connectWebSocket` has nothing between its scheme and its path. |
+| `The WebSocket address "<url>" has the port "<port>", and a port is a number from 1 to 65535.` | The port of the address is something else. |
+| `The WebSocket address "<url>" has a fragment, which a WebSocket cannot carry.` | The address holds a `#`. |
+| `The WebSocket address "<url>" names a user, which a WebSocket cannot carry.` | The address holds a user or a password before an `@`. |
+| `The WebSocket address "<url>" opens a bracket around its host and never closes it.` | The IPv6 address of the host has no `]`. |
+| `The WebSocket address "<url>" has text after the bracket of its host.` | Something else than a port follows the `]` of the host. |
 | `The WebSocket subprotocol "<name>" is not a token, which is one or more visible ASCII characters other than ( ) < > @ , ; : \ " / [ ] ? = { }.` | A name of the option `protocols` is empty or holds a space, a line break, a separator or a character outside ASCII. |
 | `The WebSocket subprotocol "<name>" is listed twice.` | The option `protocols` names a subprotocol twice. |
 | `A WebSocket needs a maximum message size between 1 and 2147483647 bytes.` | The option `maxMessageSize` is `0` or above `2147483647`. |
 | `A WebSocket needs a connect timeout above 0 and at most 3600 seconds.` | The option `connectTimeout` is not above `0` and at most `3600`. |
 | `WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.` | A key of `reconnect` is out of its range or is not a finite number. |
-| `An owner must be a table or a userdata, not <type>.` | The option `owner` of `net.connectWebSocket` is another type. |
+| `An owner must be a table or a userdata, not <type>.` | The option `owner` of a function or a method is another type. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
 | `The WebSocket has no event "<event>". Its events are "connected", "message", "pong", "disconnected", "reconnecting", "closed" and "error".` | The method `socket:on` names another event. |
 | `The WebSocket to "<url>" is not open.` | The methods `send`, `sendBinary` or `ping` ran while the socket was not open. |
@@ -2619,6 +2663,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
 | `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect`, or the method `session:tokenData` of a UDP session, name a player that the peer does not reach. |
 | `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
+| `The connection holds <count> pieces of messages that wait for the other side to acknowledge them, so it takes the <count> pieces of this message only once the other side acknowledged more.` | The method `peer:send` of a UDP session or of a direct session sent more on the reliable channels than the network carries, with the code `busy`. Send it again in a later frame. |
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
 | `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
 | `A WebSocket server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebSocketServer` is out of its range. |
