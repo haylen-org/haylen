@@ -1252,12 +1252,12 @@ ui.mount(ui.scroll{height = 400, scrollbar = true, ui.column(lines)})
 
 Every area that scrolls follows the device that moves it:
 
-- A trackpad, and the other precise devices of macOS and the web, move the content by the points of the screen they move, at once. So the content follows the fingers.
+- A trackpad, and the other precise devices of macOS, Android and the web, move the content by the points of the screen they move, at once. So the content follows the fingers.
 - Each step of a mouse wheel moves the content by the theme metric `scrollLine`, 64 UI units by default, gliding there. Shift turns a mouse wheel sideways.
 - Each step of the crown or the bezel of a watch moves the content by `scrollLine` too, forward for a clockwise turn, in the innermost vertical area at the center of the window, as the [input guide](../input/input.md#rotary-input) explains.
 - The option `scrollSpeed` of the `input` section of `haylen.json`, 1 by default, multiplies every scroll before the UI and the app see it. The function `input.setScrollSpeed()` changes it while the app runs, which suits a setting of the player. A theme or a `style` changes `scrollLine` for its areas.
 
-The trackpads and the mouse of macOS report the phases of their gestures. So a `scroll` and a `collection` move under them the way a finger moves them on a touch screen. The content follows the fingers and stretches past an end, with a resistance that grows the farther it goes. Once the fingers leave, the content flings on with the speed it had and bounces at an end, or springs back at once when it lies past one. The momentum that macOS adds after the fingers leave moves nothing there, and fingers that touch the trackpad again stop the fling. The areas without a motion of their own follow that momentum instead: the `textArea`, the body of a `dialog` and the popups. The precise devices of the web report no phases, so they move the content within its range and never stretch it.
+The trackpads and the mouse of macOS report the phases of their gestures, and so does the two-finger swipe of a touchpad on Android 14 and later. So a `scroll` and a `collection` move under them the way a finger moves them on a touch screen. The content follows the fingers and stretches past an end, with a resistance that grows the farther it goes. Once the fingers leave, the content flings on with the speed it had and bounces at an end, or springs back at once when it lies past one. The momentum that macOS adds after the fingers leave moves nothing there, and fingers that touch the trackpad again stop the fling. The areas without a motion of their own follow that momentum instead: the `textArea`, the body of a `dialog` and the popups. The precise devices of the web report no phases, so they move the content within its range and never stretch it.
 
 Each gesture moves one area:
 
