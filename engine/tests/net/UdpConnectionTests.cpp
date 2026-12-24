@@ -97,7 +97,8 @@ class UdpConnectionTest : public ::testing::Test {
             return true;
         });
         // clang-format on
-        std::ranges::sort(link.due, {}, &Link::Flight::arrival);
+        // The packets of one step arrive at the same time, and a network without jitter keeps their order.
+        std::ranges::stable_sort(link.due, {}, &Link::Flight::arrival);
         for (const Link::Flight& flight : link.due) {
             connection.read(flight.bytes, now, [&received](Peer::Channel channel, std::span<const std::byte> data) { received.push_back({.channel = channel, .data = textOf(data)}); });
         }
