@@ -2768,7 +2768,7 @@ print(batch.size) -- 8
 
 ## Character2D
 
-A `Character2D`, named `haylen.Character2D` in messages, is a kinematic character. The method `world:addCharacter` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a character makes a better hero than a dynamic body.
+A `Character2D`, named `haylen.Character2D` in messages, is a kinematic character. The method `world:addCharacter` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a character makes a better hero than a dynamic body. Two values of the same character compare equal with `==`.
 
 ### world:addCharacter(options)
 
@@ -3149,7 +3149,7 @@ print(rope.segmentLength, rope.valid) -- 20.0 true
 
 ## Ragdoll2D
 
-A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from the side. The function `world:addRagdoll` makes one.
+A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from the side. The function `world:addRagdoll` makes one. Two values of the same ragdoll compare equal with `==`.
 
 ### world:addRagdoll(options)
 
@@ -3219,6 +3219,20 @@ for name, body in pairs(doll:bodies()) do
 end
 ```
 
+### ragdoll:joint(part)
+
+Returns the [`Joint2D`](#joint2d) that holds one part to the part above it, such as the shoulder for `upperArmLeft`, or `nil` for the `chest`, which holds the others. The parts are those of [`ragdoll:body`](#ragdollbodypart), and another name raises the same error.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local doll = world:addRagdoll()
+doll:joint('head').breakForce = 5000 -- A hard hit breaks this joint.
+```
+
 ### ragdoll:joints()
 
 Returns the list of the joints of the figure.
@@ -3267,7 +3281,7 @@ print(doll.mass, doll.valid)
 
 ## Vehicle2D
 
-A `Vehicle2D`, named `haylen.Vehicle2D` in messages, is a car seen from the side. The function `world:addVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip.
+A `Vehicle2D`, named `haylen.Vehicle2D` in messages, is a car seen from the side. The function `world:addVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip. Two values of the same vehicle compare equal with `==`.
 
 ### world:addVehicle(options)
 
@@ -3395,7 +3409,7 @@ print(vehicle.forward, vehicle.drive, vehicle.onGround, vehicle.body.mass)
 
 ## TopDownVehicle2D
 
-A `TopDownVehicle2D`, named `haylen.TopDownVehicle2D` in messages, is a car seen from above. The function `world:addTopDownVehicle` makes one.
+A `TopDownVehicle2D`, named `haylen.TopDownVehicle2D` in messages, is a car seen from above. The function `world:addTopDownVehicle` makes one. Two values of the same vehicle compare equal with `==`.
 
 ### world:addTopDownVehicle(options)
 
@@ -4681,7 +4695,7 @@ Invalid input raises Lua errors with these messages.
 | `The physics joint was destroyed.` | A destroyed joint was used. |
 | `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.` | The function `world:addRope()` or `world:addBridge()` got bad options. |
 | `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.` | The function `world:addRagdoll()` got bad options. |
-| `unknown ragdoll part` | The method `ragdoll:body()` got an unknown part name. It comes inside a bad argument error. |
+| `unknown ragdoll part` | The method `ragdoll:body()` or `ragdoll:joint()` got an unknown part name. It comes inside a bad argument error. |
 | `The controls of a vehicle must be finite numbers.` | The property `forward`, `right` or `brake` of a vehicle got a value that is not finite. |
 | `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.` | The function `world:addVehicle()` got bad options. |
 | `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a hand brake grip and high speed lock from 0 to 1.` | The function `world:addTopDownVehicle()` got bad options. |

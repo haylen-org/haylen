@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -25,7 +26,7 @@ void TileCollision2DBinding::OwnerLink::disconnect() {
         return;
     }
 
-    locked->object->destroy();
+    locked->helper->destroy();
     const int base = lua_gettop(state);
     lua::Owners::pushWeakTable(state, kCollisions, "v");
     if (lua_rawgetp(state, -1, locked.get()) == LUA_TUSERDATA) {
@@ -46,7 +47,7 @@ int TileCollision2DBinding::addTileCollision(lua_State* L) {
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 2);
     const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOptionFields}));
 
-    auto collision = std::make_shared<Scripted>(world, map);
+    auto collision = std::make_shared<Scripted>(world, std::make_shared<haylen::physics2d::TileCollision2D>(*world, map));
     lua::Userdata::emplace<Scripted>(L, collision);
     OwnerBinding<haylen::physics2d::TileCollision2D>::keep(L);
     if (owner != 0) {

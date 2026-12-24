@@ -36,13 +36,15 @@ class Backends2DService;
 class Bodies2DService;
 class Characters2DService;
 class Joints2DService;
+class Ragdolls2DService;
 class Shapes2DService;
+class Vehicles2DService;
 class Worlds2DService;
 } // namespace haylen::physics2d
 
 namespace haylen::physics2d {
 
-// Holds the backends of 2D physics, to which the built-in plugin `haylen.physics2d.box2d` adds `box2d`, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world, whose key `backend` chooses the backend of new worlds by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, or through the service `haylen.physics2d.Backends2D` of the plugin contract, which this plugin provides with `haylen.physics2d.Shapes2D`, which lends the shapes of bodies to the backends of plugins, and `haylen.physics2d.Worlds2D`, which hands plugins the worlds it makes with their step hooks and helpers, while `haylen.physics2d.Bodies2D`, `haylen.physics2d.Joints2D` and `haylen.physics2d.Characters2D` hand them what the worlds hold. It keeps the physics world of each `nodes::World` that asks for one, and registers the `body2d` component type of 2D nodes, which builds in the physics world of the world of its tree. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 2D physics, to which the built-in plugin `haylen.physics2d.box2d` adds `box2d`, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world, whose key `backend` chooses the backend of new worlds by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, or through the service `haylen.physics2d.Backends2D` of the plugin contract, which this plugin provides with `haylen.physics2d.Shapes2D`, which lends the shapes of bodies to the backends of plugins, and `haylen.physics2d.Worlds2D`, which hands plugins the worlds it makes with their step hooks and helpers, while `haylen.physics2d.Bodies2D`, `haylen.physics2d.Joints2D`, `haylen.physics2d.Vehicles2D`, `haylen.physics2d.Ragdolls2D` and `haylen.physics2d.Characters2D` hand them what the worlds hold. It keeps the physics world of each `nodes::World` that asks for one, and registers the `body2d` component type of 2D nodes, which builds in the physics world of the world of its tree. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
@@ -115,6 +117,8 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::unique_ptr<Worlds2DService> worldsService;
     std::unique_ptr<Bodies2DService> bodiesService;
     std::unique_ptr<Joints2DService> jointsService;
+    std::unique_ptr<Vehicles2DService> vehiclesService;
+    std::unique_ptr<Ragdolls2DService> ragdollsService;
     std::unique_ptr<Characters2DService> charactersService;
     std::unique_ptr<Backends2DService> backendsService;
     WorldSettings2D defaults;

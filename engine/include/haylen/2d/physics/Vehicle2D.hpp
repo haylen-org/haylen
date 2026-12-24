@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -15,14 +16,17 @@
 #include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
 class World2D;
 
-// A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, so it must go before its world.
-class Vehicle2D final : public WorldHelper2D {
+// A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, and the end of its world destroys it.
+class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_this<Vehicle2D> {
   public:
     enum class Drive : std::uint8_t {
         Rear,
@@ -53,6 +57,8 @@ class Vehicle2D final : public WorldHelper2D {
         CollisionFilter2D filter{.group = -2};
         bool bullet = false;
     };
+
+    static void describe(core::TypeBuilder<Vehicle2D>& type);
 
     // Throws `std::invalid_argument` for a chassis or wheel without size, a negative suspension travel, a group that is not negative, an acceleration, top speed or brake that is not positive, an anti-roll outside 0 to 1 or an invalid material, and then leaves no bodies behind.
     Vehicle2D(World2D& owner, const Options& settings);
@@ -93,6 +99,17 @@ class Vehicle2D final : public WorldHelper2D {
     }
     [[nodiscard]] bool isValid() const noexcept;
 
+    // The lifetime of the vehicle, which ends as it is destroyed, for what follows it without owning it.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // The world of the vehicle, which an ended vehicle may have outlived.
+    [[nodiscard]] World2D& getWorld() const noexcept {
+        return world;
+    }
+
+    // Takes the bodies of the vehicle out of the world. Destroying a destroyed vehicle does nothing.
     void destroy();
 
     void saveState(std::vector<std::byte>& bytes) const override;
@@ -104,6 +121,7 @@ class Vehicle2D final : public WorldHelper2D {
     static constexpr std::string_view kStateKind = "vehicle2d";
 
     void build();
+    void destroyBodies();
     [[nodiscard]] bool isDriven(std::size_t wheel) const noexcept;
     // Sets the motors from the throttle and the brake.
     void applyControls();
@@ -122,6 +140,8 @@ class Vehicle2D final : public WorldHelper2D {
     float driveTorque = 0.0F;
     float brakeTorque = 0.0F;
     core::Connection hook;
+    core::Connection ending;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::physics2d

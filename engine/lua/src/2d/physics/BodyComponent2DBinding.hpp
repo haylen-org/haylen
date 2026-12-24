@@ -17,21 +17,21 @@ class BodyComponent2DBinding final {
     // Keeps the physics world object at the index for the bodies of the components that build in its world.
     static void addWorld(lua_State* L, int index);
 
-    // Pushes a body or a joint, or nil once it is gone or while Lua holds no object of its physics world.
+    // Pushes a body, a joint or a ragdoll, or nil once it is gone or while Lua holds no object of its physics world.
     template <typename Handle> static void pushHandle(lua_State* L, const Handle& handle) {
         if (!handle.isValid()) {
             lua_pushnil(L);
             return;
         }
 
-        lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-        if (lua_rawgetp(L, -1, handle.getWorld()) != LUA_TNIL) {
+        if (pushWorldObject(L, handle.getWorld())) {
             Physics2DBinding::push(L, -1, handle);
-            lua_replace(L, -2);
+            lua_remove(L, -2);
         }
-
-        lua_replace(L, -2);
     }
+
+    // Pushes the object of the physics world, or nil while Lua holds none, and returns whether it holds one.
+    static bool pushWorldObject(lua_State* L, const haylen::physics2d::World2D* world);
 
   private:
     // The physics world objects of the state, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.

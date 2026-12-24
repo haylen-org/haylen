@@ -11,6 +11,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -36,6 +37,9 @@ class Ragdoll2D final {
 
     static constexpr std::size_t kPartCount = 11;
 
+    // The one part without a parent part, whose body names the ragdoll to plugins.
+    static constexpr Part kRootPart = Part::Chest;
+
     // The position is the center of the hips and `height` runs from the top of the head to the feet. Stiffness from 0 to 1 is how much every joint resists bending: a joint of stiffness 1 holds the limb below it straight out against standard gravity, whatever the size of the figure and the scale of the world, and 0 leaves the figure limp.
     struct Options {
         math::Vec2 position{};
@@ -46,6 +50,8 @@ class Ragdoll2D final {
         CollisionFilter2D filter{.group = -1};
         math::Vec2 linearVelocity{};
     };
+
+    static void describe(core::TypeBuilder<Ragdoll2D>& type);
 
     // Throws `std::invalid_argument` when the height is not positive, the group is not negative, the stiffness is outside 0 to 1 or the material is invalid, and then leaves no bodies behind.
     [[nodiscard]] static Ragdoll2D create(World2D& world, const Options& options);
@@ -59,8 +65,22 @@ class Ragdoll2D final {
     [[nodiscard]] const std::vector<Joint2D>& getJoints() const noexcept {
         return joints;
     }
+    // The joint that holds a part to its parent part, or nothing for the root part.
+    [[nodiscard]] std::optional<Joint2D> getJoint(Part part) const;
     [[nodiscard]] float getMass() const;
+
+    // Whether every part lives, which the app may destroy alone, such as an arm that comes off.
     [[nodiscard]] bool isValid() const noexcept;
+
+    // The world of the ragdoll, or null for one that `create` did not make.
+    [[nodiscard]] World2D* getWorld() const noexcept {
+        return getBody(kRootPart).getWorld();
+    }
+
+    // Two ragdolls are equal when they hold the same bodies.
+    friend bool operator==(const Ragdoll2D& left, const Ragdoll2D& right) noexcept {
+        return left.bodies == right.bodies;
+    }
 
     void destroy();
 

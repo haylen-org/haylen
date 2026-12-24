@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c8b4add965e8a1ac9c9c1327bd8a13520b94a0964c696ccaf6e70c9e8188e1d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e3dcd721a1d6fac9796d2d42c5f294cbfa8963a6bb382c6dd573d2fb13facafa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -621,6 +621,15 @@ typedef struct HaylenPhysics2DBodies2DPushOptions {
 // The id of the type of `HaylenPhysics2DBodies2DPushOptions`, the hash of `haylen.physics2d.Bodies2D.PushOptions`.
 static const uint64_t HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE = 0x5A0B304D9B667CFFULL;
 
+// A character of a world.
+typedef struct HaylenPhysics2DCharacters2DCharacterEntry {
+    HaylenStruct header;
+    HaylenHandle character;
+} HaylenPhysics2DCharacters2DCharacterEntry;
+
+// The id of the type of `HaylenPhysics2DCharacters2DCharacterEntry`, the hash of `haylen.physics2d.Characters2D.CharacterEntry`.
+static const uint64_t HAYLEN_PHYSICS2D_CHARACTERS2D_CHARACTER_ENTRY_TYPE = 0xDCC9C395B5877FA6ULL;
+
 // A new joint, in which every field but the type and the first body may stay zero. The points and the axis are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
 typedef struct HaylenPhysics2DJoints2DOptions {
     HaylenStruct header;
@@ -665,6 +674,53 @@ typedef struct HaylenPhysics2DJoints2DJointOfWorld {
 
 // The id of the type of `HaylenPhysics2DJoints2DJointOfWorld`, the hash of `haylen.physics2d.Joints2D.JointOfWorld`.
 static const uint64_t HAYLEN_PHYSICS2D_JOINTS2D_JOINT_OF_WORLD_TYPE = 0xD39F429E58E84EB3ULL;
+
+// The parts of a ragdoll.
+enum HaylenPhysics2DRagdolls2DPart { HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_HEAD = 0, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_CHEST = 1, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_HIPS = 2, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_UPPER_ARM_LEFT = 3, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_LOWER_ARM_LEFT = 4, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_UPPER_ARM_RIGHT = 5, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_LOWER_ARM_RIGHT = 6, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_UPPER_LEG_LEFT = 7, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_LOWER_LEG_LEFT = 8, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_UPPER_LEG_RIGHT = 9, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_LOWER_LEG_RIGHT = 10 };
+
+// A new ragdoll, whose every option counts as it is.
+typedef struct HaylenPhysics2DRagdolls2DOptions {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float height;
+    float density;
+    float friction;
+    float stiffness;
+    HaylenPhysics2DSimulation2DFilter filter;
+    HaylenVec2 linearVelocity;
+} HaylenPhysics2DRagdolls2DOptions;
+
+// The id of the type of `HaylenPhysics2DRagdolls2DOptions`, the hash of `haylen.physics2d.Ragdolls2D.Options`.
+static const uint64_t HAYLEN_PHYSICS2D_RAGDOLLS2D_OPTIONS_TYPE = 0xF515A7FFBF951253ULL;
+
+// A part of a ragdoll.
+typedef struct HaylenPhysics2DRagdolls2DPartState {
+    HaylenStruct header;
+    HaylenHandle body;
+    HaylenHandle joint;
+} HaylenPhysics2DRagdolls2DPartState;
+
+// The id of the type of `HaylenPhysics2DRagdolls2DPartState`, the hash of `haylen.physics2d.Ragdolls2D.PartState`.
+static const uint64_t HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_STATE_TYPE = 0x5FBDA89D3F43FECFULL;
+
+// A ragdoll of a world.
+typedef struct HaylenPhysics2DRagdolls2DRagdollEntry {
+    HaylenStruct header;
+    HaylenHandle ragdoll;
+} HaylenPhysics2DRagdolls2DRagdollEntry;
+
+// The id of the type of `HaylenPhysics2DRagdolls2DRagdollEntry`, the hash of `haylen.physics2d.Ragdolls2D.RagdollEntry`.
+static const uint64_t HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_ENTRY_TYPE = 0x941D14E626D1280AULL;
+
+// A ragdoll with its world.
+typedef struct HaylenPhysics2DRagdolls2DRagdollOfWorld {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle ragdoll;
+} HaylenPhysics2DRagdolls2DRagdollOfWorld;
+
+// The id of the type of `HaylenPhysics2DRagdolls2DRagdollOfWorld`, the hash of `haylen.physics2d.Ragdolls2D.RagdollOfWorld`.
+static const uint64_t HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_OF_WORLD_TYPE = 0xACC9036B979CF1A9ULL;
 
 // The kind of a shape.
 enum HaylenPhysics2DShapes2DShapeKind { HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_CIRCLE = 0, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_BOX = 1, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_CAPSULE = 2, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_SEGMENT = 3, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_POLYGON = 4, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_CHAIN = 5, HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_COMPOUND = 6 };
@@ -731,6 +787,129 @@ typedef struct HaylenPhysics2DShapes2DOptions {
 
 // The id of the type of `HaylenPhysics2DShapes2DOptions`, the hash of `haylen.physics2d.Shapes2D.Options`.
 static const uint64_t HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE = 0xCA0E1BF571B90FF9ULL;
+
+// Where a vehicle is seen from.
+enum HaylenPhysics2DVehicles2DKind { HAYLEN_PHYSICS2D_VEHICLES2D_KIND_SIDE = 0, HAYLEN_PHYSICS2D_VEHICLES2D_KIND_TOP_DOWN = 1 };
+
+// The axles that the engine turns.
+enum HaylenPhysics2DVehicles2DDrive { HAYLEN_PHYSICS2D_VEHICLES2D_DRIVE_REAR = 0, HAYLEN_PHYSICS2D_VEHICLES2D_DRIVE_FRONT = 1, HAYLEN_PHYSICS2D_VEHICLES2D_DRIVE_ALL = 2 };
+
+// A new vehicle seen from the side, whose every option counts as it is. The wheels are places in the space of the chassis.
+typedef struct HaylenPhysics2DVehicles2DOptions {
+    HaylenStruct header;
+    HaylenVec2 position;
+    HaylenVec2 chassisSize;
+    float wheelRadius;
+    HaylenVec2 rearWheel;
+    HaylenVec2 frontWheel;
+    float density;
+    float wheelDensity;
+    float wheelFriction;
+    float suspensionFrequency;
+    float suspensionDamping;
+    float suspensionTravel;
+    float acceleration;
+    float topSpeed;
+    float brakeAcceleration;
+    bool hasCenterOfMass;
+    HaylenVec2 centerOfMass;
+    float airControl;
+    float antiRoll;
+    uint32_t drive;
+    HaylenPhysics2DSimulation2DFilter filter;
+    bool bullet;
+} HaylenPhysics2DVehicles2DOptions;
+
+// The id of the type of `HaylenPhysics2DVehicles2DOptions`, the hash of `haylen.physics2d.Vehicles2D.Options`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_OPTIONS_TYPE = 0x4F37BE53E4867F66ULL;
+
+// A new vehicle seen from above, whose every option counts as it is. It faces its positive x axis.
+typedef struct HaylenPhysics2DVehicles2DTopDownOptions {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 size;
+    float density;
+    float friction;
+    float restitution;
+    float frontAxle;
+    float rearAxle;
+    float acceleration;
+    float reverseAcceleration;
+    float topSpeed;
+    float reverseSpeed;
+    float brakeAcceleration;
+    float grip;
+    float handBrakeGrip;
+    float maxSteerAngle;
+    float steeringSpeed;
+    float highSpeedLock;
+    float rollingDrag;
+    float angularDamping;
+    uint32_t drive;
+    HaylenPhysics2DSimulation2DFilter filter;
+    bool bullet;
+} HaylenPhysics2DVehicles2DTopDownOptions;
+
+// The id of the type of `HaylenPhysics2DVehicles2DTopDownOptions`, the hash of `haylen.physics2d.Vehicles2D.TopDownOptions`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_TOP_DOWN_OPTIONS_TYPE = 0x069BD8D268E957ABULL;
+
+// What the driver does, whose values outside their range are clamped. Each kind of vehicle reads its own fields and leaves the others.
+typedef struct HaylenPhysics2DVehicles2DInput {
+    HaylenStruct header;
+    float forward;
+    float right;
+    float brake;
+    bool handBrake;
+} HaylenPhysics2DVehicles2DInput;
+
+// The id of the type of `HaylenPhysics2DVehicles2DInput`, the hash of `haylen.physics2d.Vehicles2D.Input`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_INPUT_TYPE = 0x0F9751F1B43DEF2CULL;
+
+// How a vehicle moves. Each kind of vehicle fills its own fields and leaves the others at 0 and `false`.
+typedef struct HaylenPhysics2DVehicles2DState {
+    HaylenStruct header;
+    float speed;
+    bool onGround;
+    float steeringAngle;
+    float slip;
+    bool drifting;
+} HaylenPhysics2DVehicles2DState;
+
+// The id of the type of `HaylenPhysics2DVehicles2DState`, the hash of `haylen.physics2d.Vehicles2D.State`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_STATE_TYPE = 0x57B19665853F899DULL;
+
+// The wheels of a vehicle seen from the side.
+typedef struct HaylenPhysics2DVehicles2DWheels {
+    HaylenStruct header;
+    HaylenHandle rearWheel;
+    HaylenHandle frontWheel;
+    HaylenHandle rearJoint;
+    HaylenHandle frontJoint;
+} HaylenPhysics2DVehicles2DWheels;
+
+// The id of the type of `HaylenPhysics2DVehicles2DWheels`, the hash of `haylen.physics2d.Vehicles2D.Wheels`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_WHEELS_TYPE = 0x5D386D9742F27DACULL;
+
+// A vehicle of a world.
+typedef struct HaylenPhysics2DVehicles2DVehicleEntry {
+    HaylenStruct header;
+    HaylenHandle vehicle;
+    uint32_t kind;
+} HaylenPhysics2DVehicles2DVehicleEntry;
+
+// The id of the type of `HaylenPhysics2DVehicles2DVehicleEntry`, the hash of `haylen.physics2d.Vehicles2D.VehicleEntry`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_ENTRY_TYPE = 0x8909CB32C2C1A78CULL;
+
+// A vehicle with its world.
+typedef struct HaylenPhysics2DVehicles2DVehicleOfWorld {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle vehicle;
+} HaylenPhysics2DVehicles2DVehicleOfWorld;
+
+// The id of the type of `HaylenPhysics2DVehicles2DVehicleOfWorld`, the hash of `haylen.physics2d.Vehicles2D.VehicleOfWorld`.
+static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_OF_WORLD_TYPE = 0x9919DB9FD51C941FULL;
 
 // When a hook runs in a step.
 enum HaylenPhysics2DWorlds2DStepPhase { HAYLEN_PHYSICS2D_WORLDS2D_STEP_PHASE_BEFORE = 0, HAYLEN_PHYSICS2D_WORLDS2D_STEP_PHASE_AFTER = 1 };
@@ -1017,7 +1196,7 @@ typedef struct HaylenPhysics2DBackend2DTable {
     HaylenResult (*createSimulation)(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics2DBackend2DTable;
 
-// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D` and `Characters2D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
+// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D`, `Characters2D`, `Vehicles2D` and `Ragdolls2D` on the world: it casts rays, moves and pushes bodies, drives joints and vehicles and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 typedef struct HaylenPhysics2DStepHook2DTable {
     // Runs at the phase of the step.
     HaylenResult (*run)(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error);
@@ -1098,14 +1277,18 @@ typedef struct HaylenPhysics2DBodies2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DCharacters2DTable`.
 static const char HAYLEN_PHYSICS2D_CHARACTERS2D_SERVICE[] = "haylen.physics2d.Characters2D";
 
-// Characters that walk through the 2D worlds: upright capsules that move by the displacements that a plugin asks for and slide along what they hit. A character stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. Its state joins the saved states and the state hash of its world.
+// The characters that walk through the 2D worlds, which plugins make and move, whoever made them: a plugin, a script or C++. A character is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. Its state joins the saved states and the state hash of its world.
 typedef struct HaylenPhysics2DCharacters2DTable {
     // Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.
     void (*getDefaultOptions)(void* self, HaylenPhysics2DSimulation2DCharacterOptions* result);
     // Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts.
     HaylenResult (*create)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenHandle* result, HaylenError* error);
-    // Takes a character and its body out of the world.
+    // Takes a character and its body out of the world, also one that a script made.
     HaylenResult (*release)(void* self, HaylenHandle character, HaylenError* error);
+    // Writes every character of a world into the sink, whoever made it, in the order they were made. A character has one handle for as long as it lives.
+    HaylenResult (*listCharacters)(void* self, HaylenHandle world, HaylenSink characters, HaylenError* error);
+    // Returns the character that a body moves with, such as the body that a ray hit.
+    HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
     // Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.
     HaylenResult (*move)(void* self, HaylenHandle character, HaylenVec2 delta, HaylenVec2* result, HaylenError* error);
     // Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling.
@@ -1122,6 +1305,10 @@ typedef struct HaylenPhysics2DCharacters2DTable {
     HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);
     // Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor.
     HaylenResult (*configure)(void* self, HaylenHandle character, const HaylenPhysics2DCharacterMotion2DOptions* options, HaylenError* error);
+    // Returns a character as an object of the registered type `Character2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle character, HaylenInstance* result, HaylenError* error);
+    // Returns the character that a script or another plugin hands over as an object of the registered type `Character2D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error);
 } HaylenPhysics2DCharacters2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DJoints2DTable`.
@@ -1173,6 +1360,31 @@ typedef struct HaylenPhysics2DJoints2DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics2DJoints2DJointOfWorld* result, HaylenError* error);
 } HaylenPhysics2DJoints2DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DRagdolls2DTable`.
+static const char HAYLEN_PHYSICS2D_RAGDOLLS2D_SERVICE[] = "haylen.physics2d.Ragdolls2D";
+
+// The ragdolls of the 2D worlds, human figures seen from the side made of eleven capsules that hinges hold together, which plugins add and take apart, whoever made them: a plugin, a script or C++. A ragdoll is known by its world and the body of its root part, the chest, so it stays known while it loses an arm or a leg. Its bodies and its joints are those of `Bodies2D` and `Joints2D`. One that was removed or lost its chest fails with `stale`.
+typedef struct HaylenPhysics2DRagdolls2DTable {
+    // Returns the options that a ragdoll of a script has by default, which a plugin changes before `add`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics2DRagdolls2DOptions* result);
+    // Adds a ragdoll to a world. The errors of its values are those of the ragdolls of scripts, such as a stiffness outside 0 to 1.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DRagdolls2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Takes the bodies and the joints of a ragdoll out of the world, also of one that a script added.
+    HaylenResult (*remove)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenError* error);
+    // Writes every ragdoll of a world into the sink, whoever made it, in the order they were made.
+    HaylenResult (*listRagdolls)(void* self, HaylenHandle world, HaylenSink ragdolls, HaylenError* error);
+    // Returns the ragdoll that a body is a part of, such as the body of the arm that a ray hit.
+    HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
+    // Returns a part of a ragdoll.
+    HaylenResult (*getPart)(void* self, HaylenHandle world, HaylenHandle ragdoll, uint32_t part, HaylenPhysics2DRagdolls2DPartState* result, HaylenError* error);
+    // Returns the mass of the parts of a ragdoll that live.
+    HaylenResult (*getMass)(void* self, HaylenHandle world, HaylenHandle ragdoll, float* result, HaylenError* error);
+    // Returns a ragdoll as an object of the registered type `Ragdoll2D`, whose every property `haylen.core.Types` reads and which reaches a script as a [`Ragdoll2D`](../lua-api/physics2d.md#ragdoll2d). The object is valid until the next call of this function. A script receives the ragdoll once it holds its world, which `physics2d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenInstance* result, HaylenError* error);
+    // Returns the ragdoll that a script or another plugin hands over as an object of the registered type `Ragdoll2D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics2DRagdolls2DRagdollOfWorld* result, HaylenError* error);
+} HaylenPhysics2DRagdolls2DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DShapes2DTable`.
 static const char HAYLEN_PHYSICS2D_SHAPES2D_SERVICE[] = "haylen.physics2d.Shapes2D";
 
@@ -1192,10 +1404,43 @@ typedef struct HaylenPhysics2DShapes2DTable {
     HaylenResult (*getChild)(void* self, HaylenHandle shape, uint32_t index, HaylenPhysics2DShapes2DChild* result, HaylenError* error);
 } HaylenPhysics2DShapes2DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DVehicles2DTable`.
+static const char HAYLEN_PHYSICS2D_VEHICLES2D_SERVICE[] = "haylen.physics2d.Vehicles2D";
+
+// The vehicles of the 2D worlds, cars seen from the side on springs and cars seen from above on tires that grip and drift, which plugins add and drive, whoever made them: a plugin, a script or C++. A vehicle is known by its world and the body of its chassis, which `Bodies2D` moves. One that was removed, or that lost its chassis or a wheel, fails with `stale`. A function that the kind of a vehicle lacks fails with `invalid`.
+typedef struct HaylenPhysics2DVehicles2DTable {
+    // Returns the options that a vehicle seen from the side has by default in a script, which a plugin changes before `add`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics2DVehicles2DOptions* result);
+    // Returns the options that a vehicle seen from above has by default in a script, which a plugin changes before `addTopDown`.
+    void (*getDefaultTopDownOptions)(void* self, HaylenPhysics2DVehicles2DTopDownOptions* result);
+    // Adds a vehicle seen from the side to a world. The errors of its values are those of the vehicles of scripts, such as a group that is not negative.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DVehicles2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Adds a vehicle seen from above to a world, which has no gravity. The errors of its values are those of the vehicles of scripts, such as a front axle behind the rear one.
+    HaylenResult (*addTopDown)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DVehicles2DTopDownOptions* options, HaylenHandle* result, HaylenError* error);
+    // Takes a vehicle and its bodies out of the world, also one that a script added.
+    HaylenResult (*remove)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenError* error);
+    // Writes every vehicle of a world into the sink, whoever made it: those seen from the side first, and those of each kind in the order they were made.
+    HaylenResult (*listVehicles)(void* self, HaylenHandle world, HaylenSink vehicles, HaylenError* error);
+    // Tells where a vehicle is seen from.
+    HaylenResult (*getKind)(void* self, HaylenHandle world, HaylenHandle vehicle, uint32_t* result, HaylenError* error);
+    // Returns what the driver of a vehicle does, where the fields of the other kind of vehicle hold 0 and `false`.
+    HaylenResult (*getInput)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenPhysics2DVehicles2DInput* result, HaylenError* error);
+    // Drives a vehicle until the next input. A value that is not finite fails with `invalid`.
+    HaylenResult (*setInput)(void* self, HaylenHandle world, HaylenHandle vehicle, const HaylenPhysics2DVehicles2DInput* input, HaylenError* error);
+    // Returns how a vehicle moves, such as for the sound of its engine or the smoke of its tires.
+    HaylenResult (*getState)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenPhysics2DVehicles2DState* result, HaylenError* error);
+    // Returns the wheels of a vehicle seen from the side, such as to draw them. A vehicle seen from above has no wheels of its own and fails with `invalid`.
+    HaylenResult (*getWheels)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenPhysics2DVehicles2DWheels* result, HaylenError* error);
+    // Returns a vehicle as an object of the registered type `Vehicle2D` or `TopDownVehicle2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Vehicle2D`](../lua-api/physics2d.md#vehicle2d) or a [`TopDownVehicle2D`](../lua-api/physics2d.md#topdownvehicle2d). The object is valid while the vehicle lives. A script receives the vehicle once it holds its world, which `physics2d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenInstance* result, HaylenError* error);
+    // Returns the vehicle that a script or another plugin hands over as an object of the registered type `Vehicle2D` or `TopDownVehicle2D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics2DVehicles2DVehicleOfWorld* result, HaylenError* error);
+} HaylenPhysics2DVehicles2DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DWorlds2DTable`.
 static const char HAYLEN_PHYSICS2D_WORLDS2D_SERVICE[] = "haylen.physics2d.Worlds2D";
 
-// The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D` and of `Characters2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
+// The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D`, of `Characters2D`, of `Vehicles2D` and of `Ragdolls2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 typedef struct HaylenPhysics2DWorlds2DTable {
     // Writes the worlds that live into the sink.
     void (*listWorlds)(void* self, HaylenSink worlds);

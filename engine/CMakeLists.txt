@@ -1644,6 +1644,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/RayDebugDraw2D.cpp
     src/2d/physics/Rope2D.cpp
     src/2d/physics/Senses2D.cpp
+    src/2d/physics/Ragdolls2DService.cpp
     src/2d/physics/Shapes2DService.cpp
     src/2d/physics/Sight2D.cpp
     src/2d/physics/Terrain2D.cpp
@@ -1658,6 +1659,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/WorldQueries2D.cpp
     src/2d/physics/WorldSettings2D.cpp
     src/2d/physics/WorldSlots2D.cpp
+    src/2d/physics/Vehicles2DService.cpp
     src/2d/physics/Worlds2DService.cpp
 )
 haylen_add_plugin(haylen.physics2d.box2d CLASS haylen::physics2d::box2d::Box2DPlugin HEADER haylen/2d/physics/box2d/Box2DPlugin.hpp NEEDS haylen.physics2d LIBRARIES box2d::box2d SOURCES

@@ -7,8 +7,6 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Material2D.hpp"
-#include "haylen/contract/HaylenContract.h"
-#include "haylen/lua/RegisteredObjects.hpp"
 
 struct lua_State;
 
@@ -28,12 +26,6 @@ class BodyBinding final {
     [[nodiscard]] static haylen::physics2d::Body2D::MotionLocks readLocks(lua_State* L, int index);
 
   private:
-    [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
-    [[nodiscard]] static HaylenInstance readObject(lua_State* L, int index);
-    static void pushObject(lua_State* L, const void* object);
-
-    static constexpr lua::RegisteredObjects::Access kAccess{.find = &findObject, .read = &readObject, .push = &pushObject};
-
     [[nodiscard]] static haylen::physics2d::Body2D& check(lua_State* L);
 
     // Pushes the data table of the world that owns the body at index 1 and the key of the body.
@@ -125,7 +117,6 @@ class BodyBinding final {
     static int occluders(lua_State* L);
     static int destroy(lua_State* L);
     static int moveToWorld(lua_State* L);
-    static int equal(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

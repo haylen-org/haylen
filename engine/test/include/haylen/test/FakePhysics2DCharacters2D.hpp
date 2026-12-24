@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c72727a43cdd80e47cd23718bbc642d51678b7f8f5b3eda0825e09334ca8dfb0`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `92bbea148e149a2cb2b915a3ac6344a15308974f1de9372c5749b4dc7dbfbf38`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,8 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         std::function<haylen::physics2d::Simulation2DClient::CharacterOptions()> getDefaultOptions;
         std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Simulation2DClient::CharacterOptions& options)> create;
         std::function<void(HaylenHandle character)> release;
+        std::function<void(HaylenHandle world, HaylenSink characters)> listCharacters;
+        std::function<HaylenHandle(HaylenHandle world, HaylenHandle body)> findOfBody;
         std::function<haylen::math::Vec2(HaylenHandle character, haylen::math::Vec2 delta)> move;
         std::function<haylen::math::Vec2(HaylenHandle character, haylen::math::Vec2 velocity)> clip;
         std::function<void(HaylenHandle character, float seconds)> dropThrough;
@@ -24,6 +26,8 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         std::function<haylen::physics2d::CharacterMotion2DClient::Ground(HaylenHandle character)> getGround;
         std::function<HaylenHandle(HaylenHandle character)> getBody;
         std::function<void(HaylenHandle character, const haylen::physics2d::CharacterMotion2DClient::Options& options)> configure;
+        std::function<HaylenInstance(HaylenHandle character)> getInstance;
+        std::function<HaylenHandle(HaylenInstance instance)> fromInstance;
     };
 
     Answers answers;
@@ -50,6 +54,21 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         if (answers.release) {
             answers.release(character);
         }
+    }
+
+    void listCharacters(HaylenHandle world, HaylenSink characters) override {
+        calls.emplace_back("listCharacters");
+        if (answers.listCharacters) {
+            answers.listCharacters(world, characters);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) override {
+        calls.emplace_back("findOfBody");
+        if (answers.findOfBody) {
+            return answers.findOfBody(world, body);
+        }
+        return {};
     }
 
     [[nodiscard]] haylen::math::Vec2 move(HaylenHandle character, haylen::math::Vec2 delta) override {
@@ -111,6 +130,22 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         if (answers.configure) {
             answers.configure(character, options);
         }
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle character) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(character);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance) override {
+        calls.emplace_back("fromInstance");
+        if (answers.fromInstance) {
+            return answers.fromInstance(instance);
+        }
+        return {};
     }
 };
 

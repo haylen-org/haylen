@@ -1342,9 +1342,9 @@ static HaylenResult windBlow(WindState* state, uint64_t tree, uint64_t node, Hay
 }
 ```
 
-A step hook and a listener run inside a step on the frame thread, and both may call every function of these services and of [`Joints2D` and `Characters2D`](#joints-and-characters-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+A step hook and a listener run inside a step on the frame thread, and both may call every function of these services, of [`Joints2D` and `Characters2D`](#joints-and-characters-from-plugins) and of [`Vehicles2D` and `Ragdolls2D`](#vehicles-and-ragdolls-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
 
-The 2D physics plugin registers `Body2D` and `Joint2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives a body. So the object of a body or a joint travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
+The 2D physics plugin registers `Body2D`, `Joint2D`, `Character2D`, `Vehicle2D`, `TopDownVehicle2D` and `Ragdoll2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives them. So the object of a body, a joint or a car travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
 
 A world that a script makes again with `physics2d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
 
@@ -1385,6 +1385,72 @@ static HaylenResult lampHang(LampState* state, HaylenHandle world, HaylenHandle 
 ```
 
 The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` and changes what it needs. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it.
+
+The characters that the scripts and the C++ code of the app made are the same to a plugin. The function `listCharacters` writes every character of a world, `findOfBody` finds the one whose body a ray hit, and `fromInstance` takes the one that a script hands over, as an object of the registered type `Character2D`, which `getInstance` returns for any character. A character has one handle for as long as it lives, however a plugin reached it.
+
+### Vehicles and ragdolls from plugins
+
+The service `haylen.physics2d.Vehicles2D` adds and drives [vehicles](../lua-api/physics2d.md#vehicle2d), those seen from the side and those [seen from above](../lua-api/physics2d.md#topdownvehicle2d). A vehicle is known by its world and the body of its chassis, so everything that `Bodies2D` does to a body works on the car too. A plugin reaches every vehicle of a world the same way, whether a plugin, a script or C++ made it.
+
+| What a plugin wants | Functions of `Vehicles2D` |
+| --- | --- |
+| Add a car | `getDefaultOptions` and `add` for one seen from the side, `getDefaultTopDownOptions` and `addTopDown` for one seen from above |
+| Take a vehicle out | `remove`, the end of its owner or the end of its world |
+| Find the vehicles of the app | `listVehicles`, and `getKind` for where one is seen from |
+| Drive | `setInput` and `getInput`, whose fields `forward` and `brake` drive both kinds, and `right` and `handBrake` those seen from above |
+| Read how a vehicle moves | `getState`, such as the speed for the sound of the engine or the slip for the smoke of the tires, and `getWheels` for the wheels of a car seen from the side |
+| Hand a vehicle to a script and take one from it | `getInstance` and `fromInstance`, with the registered types `Vehicle2D` and `TopDownVehicle2D` |
+
+Every option of a vehicle counts as it is, so a plugin takes the default options and changes what differs. This function of a plugin in C stops the car that a ray hit, such as one that ran over a spike strip:
+
+```c
+static HaylenResult spikeStop(const HaylenObject* service, HaylenHandle world, HaylenHandle car, HaylenError* error) {
+    const HaylenPhysics2DVehicles2DTable* vehicles = (const HaylenPhysics2DVehicles2DTable*)service->table;
+    HaylenPhysics2DVehicles2DInput input;
+    const HaylenResult result = vehicles->getInput(service->self, world, car, &input, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    input.forward = 0.0F;
+    input.brake = 1.0F;
+    return vehicles->setInput(service->self, world, car, &input, error);
+}
+```
+
+The service `haylen.physics2d.Ragdolls2D` adds and reaches [ragdolls](../lua-api/physics2d.md#ragdoll2d). A ragdoll is known by its world and the body of its chest, the one part that no other part holds, and it lives as long as its chest does.
+
+| What a plugin wants | Functions of `Ragdolls2D` |
+| --- | --- |
+| Add a ragdoll | `getDefaultOptions` and `add` |
+| Take a ragdoll out | `remove`, the end of its owner or the end of its world |
+| Find the ragdolls of the app | `listRagdolls` for those of a world and `findOfBody` for the one that a body belongs to |
+| Reach the parts | `getPart`, with the body of a part and the joint that holds it, which are 0 once they are gone, and `getMass` for the mass of the parts that are left |
+| Hand a ragdoll to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Ragdoll2D` |
+
+So a plugin that knows only the body of the arm that its ray hit takes the head off a wooden puppet:
+
+```c
+static HaylenResult puppetLoseHead(const HaylenObject* figures, const HaylenObject* links, HaylenHandle world, HaylenHandle arm, HaylenError* error) {
+    const HaylenPhysics2DRagdolls2DTable* ragdolls = (const HaylenPhysics2DRagdolls2DTable*)figures->table;
+    const HaylenPhysics2DJoints2DTable* joints = (const HaylenPhysics2DJoints2DTable*)links->table;
+    HaylenPhysics2DRagdolls2DPartState head;
+    HaylenHandle figure = 0;
+    HaylenResult result = ragdolls->findOfBody(figures->self, world, arm, &figure, error);
+    if (result != HAYLEN_RESULT_OK || figure == 0) {
+        return result;
+    }
+
+    result = ragdolls->getPart(figures->self, world, figure, HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_HEAD, &head, error);
+    if (result != HAYLEN_RESULT_OK || head.joint == 0) {
+        return result;
+    }
+
+    return joints->remove(links->self, world, head.joint, error);
+}
+```
+
+A script receives a vehicle, a character or a ragdoll once it holds the world object of it, from `physics2d.world`, and `nil` before that. It also receives `nil` for a ragdoll that lost a part, which a plugin still reaches. The C++ code of an app hands its vehicles and characters to scripts too when it made them with `std::make_shared`.
 
 ### One-way rules
 

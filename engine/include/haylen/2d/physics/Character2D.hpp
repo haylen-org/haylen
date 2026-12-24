@@ -12,14 +12,18 @@
 #include "haylen/2d/physics/CharacterMotion2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
 class World2D;
 
-// A kinematic character of a 2D world: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The capsule that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character owns that body and must go before its world.
-class Character2D final : public WorldHelper2D {
+// A kinematic character of a 2D world: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The capsule that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character owns that body, and the end of its world destroys it.
+class Character2D final : public WorldHelper2D, public std::enable_shared_from_this<Character2D> {
   public:
     // The position is the center of the character and the height runs from its feet to the top of its head. The slope is the steepest angle in radians it stands on and walks up, and the floor distance how far below its feet it sticks to the floor while it does not move up. The strength, in world units, is the most force it pushes the dynamic bodies it walks into with.
     struct Options {
@@ -32,6 +36,8 @@ class Character2D final : public WorldHelper2D {
         float strength = 20000.0F;
         CollisionFilter2D filter{};
     };
+
+    static void describe(core::TypeBuilder<Character2D>& type);
 
     // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope that is negative or not below half pi radians, or a negative step height, floor distance or strength.
     Character2D(World2D& owner, const Options& settings);
@@ -73,6 +79,17 @@ class Character2D final : public WorldHelper2D {
     [[nodiscard]] bool isValid() const noexcept {
         return body.isValid();
     }
+
+    // The lifetime of the character, which ends as it is destroyed, for what follows it without owning it.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // The world of the character, which an ended character may have outlived.
+    [[nodiscard]] World2D& getWorld() const noexcept {
+        return world;
+    }
+
     // Destroys the body that follows the character, after which the character no longer moves.
     void destroy();
 
@@ -105,6 +122,8 @@ class Character2D final : public WorldHelper2D {
     bool grounded = false;
     bool onWall = false;
     bool onCeiling = false;
+    core::Connection ending;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::physics2d

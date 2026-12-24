@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
+#include "2d/physics/HandleObjects2D.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Rope2D.hpp"
@@ -147,16 +148,34 @@ int AssemblyBinding::addRagdoll(lua_State* L) {
     return 1;
 }
 
+haylen::physics2d::Ragdoll2D::Part AssemblyBinding::readPart(lua_State* L) {
+    const std::optional<haylen::physics2d::Ragdoll2D::Part> part = haylen::core::EnumNames<haylen::physics2d::Ragdoll2D::Part>::fromName(lua::Stack::read<std::string_view>(L, 2));
+    if (!part) {
+        luaL_argerror(L, 2, "unknown ragdoll part");
+    }
+
+    return *part;
+}
+
 int AssemblyBinding::ragdollBody(lua_State* L) {
     const haylen::physics2d::Ragdoll2D& ragdoll = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L, 1).handle;
-    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const std::optional<haylen::physics2d::Ragdoll2D::Part> part = haylen::core::EnumNames<haylen::physics2d::Ragdoll2D::Part>::fromName(name);
-    if (!part) {
-        return luaL_argerror(L, 2, "unknown ragdoll part");
+    const haylen::physics2d::Body2D body = ragdoll.getBody(readPart(L));
+    pushWorld(L);
+    Physics2DBinding::push(L, -1, body);
+    return 1;
+}
+
+// Returns the joint that holds a part to its parent part, or nil for the chest, which holds the others.
+int AssemblyBinding::ragdollJoint(lua_State* L) {
+    const haylen::physics2d::Ragdoll2D& ragdoll = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L, 1).handle;
+    const std::optional<haylen::physics2d::Joint2D> joint = ragdoll.getJoint(readPart(L));
+    if (!joint) {
+        lua_pushnil(L);
+        return 1;
     }
 
     pushWorld(L);
-    Physics2DBinding::push(L, -1, ragdoll.getBody(*part));
+    Physics2DBinding::push(L, -1, *joint);
     return 1;
 }
 
@@ -198,7 +217,8 @@ int AssemblyBinding::ragdollMass(lua_State* L) {
 
 void AssemblyBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Rope2D>>(L).function("bodies", &lua::Binding::native<&ropeBodies>).function("joints", &lua::Binding::native<&ropeJoints>).function("segments", &lua::Binding::native<&ropeSegments>).function("points", &lua::Binding::native<&ropePoints>).function("destroy", &lua::Binding::native<&ropeDestroy>).property("valid", &lua::Binding::native<&ropeValid>).property("segmentLength", &lua::Binding::native<&ropeSegmentLength>).install();
-    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L).function("body", &lua::Binding::native<&ragdollBody>).function("bodies", &lua::Binding::native<&ragdollBodies>).function("joints", &lua::Binding::native<&ragdollJoints>).function("destroy", &lua::Binding::native<&ragdollDestroy>).property("valid", &lua::Binding::native<&ragdollValid>).property("mass", &lua::Binding::native<&ragdollMass>).install();
+    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L).function("body", &lua::Binding::native<&ragdollBody>).function("bodies", &lua::Binding::native<&ragdollBodies>).function("joint", &lua::Binding::native<&ragdollJoint>).function("joints", &lua::Binding::native<&ragdollJoints>).function("destroy", &lua::Binding::native<&ragdollDestroy>).property("valid", &lua::Binding::native<&ragdollValid>).property("mass", &lua::Binding::native<&ragdollMass>).meta("__eq", &lua::Binding::native<&HandleObjects2D<haylen::physics2d::Ragdoll2D>::equal>).install();
+    HandleObjects2D<haylen::physics2d::Ragdoll2D>::add(L);
 }
 
 } // namespace haylen::lua::physics2d

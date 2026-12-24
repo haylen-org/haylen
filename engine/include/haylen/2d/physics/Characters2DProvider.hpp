@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2482df4e3145ee4b6ce5f1c1ab218f23b78b3331bde3d2094bfa8134dc4731eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `3daf19784d3647e433dd1afdde03f10686997eaf97afe5d0333b6a5abf736a46`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,8 @@ class Characters2DProvider {
     [[nodiscard]] virtual Simulation2DClient::CharacterOptions getDefaultOptions() noexcept = 0;
     [[nodiscard]] virtual HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) = 0;
     virtual void release(HaylenHandle character) = 0;
+    virtual void listCharacters(HaylenHandle world, HaylenSink characters) = 0;
+    [[nodiscard]] virtual HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 move(HaylenHandle character, haylen::math::Vec2 delta) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 clip(HaylenHandle character, haylen::math::Vec2 velocity) = 0;
     virtual void dropThrough(HaylenHandle character, float seconds) = 0;
@@ -54,6 +56,8 @@ class Characters2DProvider {
     [[nodiscard]] virtual CharacterMotion2DClient::Ground getGround(HaylenHandle character) = 0;
     [[nodiscard]] virtual HaylenHandle getBody(HaylenHandle character) = 0;
     virtual void configure(HaylenHandle character, const CharacterMotion2DClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle character) = 0;
+    [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance) = 0;
 
   protected:
     Characters2DProvider() = default;
@@ -74,6 +78,14 @@ class Characters2DProvider {
 
     static HaylenResult releaseEntry(void* self, HaylenHandle character, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "release", {}}, [&] { static_cast<Characters2DProvider*>(self)->release(character); });
+    }
+
+    static HaylenResult listCharactersEntry(void* self, HaylenHandle world, HaylenSink characters, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "listCharacters", {}}, [&] { static_cast<Characters2DProvider*>(self)->listCharacters(world, characters); });
+    }
+
+    static HaylenResult findOfBodyEntry(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "findOfBody", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->findOfBody(world, body); });
     }
 
     static HaylenResult moveEntry(void* self, HaylenHandle character, HaylenVec2 delta, HaylenVec2* result, HaylenError* error) noexcept {
@@ -113,8 +125,16 @@ class Characters2DProvider {
         // clang-format on
     }
 
+    static HaylenResult getInstanceEntry(void* self, HaylenHandle character, HaylenInstance* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getInstance", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->getInstance(character); });
+    }
+
+    static HaylenResult fromInstanceEntry(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "fromInstance", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->fromInstance(instance); });
+    }
+
     [[nodiscard]] static const HaylenPhysics2DCharacters2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DCharacters2DTable table{.getDefaultOptions = &Characters2DProvider::getDefaultOptionsEntry, .create = &Characters2DProvider::createEntry, .release = &Characters2DProvider::releaseEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry};
+        static constexpr HaylenPhysics2DCharacters2DTable table{.getDefaultOptions = &Characters2DProvider::getDefaultOptionsEntry, .create = &Characters2DProvider::createEntry, .release = &Characters2DProvider::releaseEntry, .listCharacters = &Characters2DProvider::listCharactersEntry, .findOfBody = &Characters2DProvider::findOfBodyEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry, .getInstance = &Characters2DProvider::getInstanceEntry, .fromInstance = &Characters2DProvider::fromInstanceEntry};
         return table;
     }
 };

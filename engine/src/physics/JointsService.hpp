@@ -1,22 +1,19 @@
 #pragma once
 
-#include <algorithm>
-#include <cstddef>
 #include <format>
 #include <memory>
 #include <optional>
-#include <vector>
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "physics/BodiesService.hpp"
+#include "physics/OwnedHandles.hpp"
 #include "physics/WorldCalls.hpp"
 #include "physics/WorldsService.hpp"
 
@@ -39,7 +36,6 @@ template <typename Types> class JointsService : public Types::JointsProvider {
 
     // Forgets the joints, which go with their worlds, once the plugin stops.
     void stop() noexcept {
-        std::ranges::for_each(owned, [](Owned& known) { known.ending.disconnect(); });
         owned.clear();
         handed.reset();
         engine = nullptr;
@@ -53,7 +49,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         const std::optional<Body> second = options.second != 0 ? std::optional<Body>(bodies.require(world, options.second)) : std::nullopt;
         const Joint added = WorldCalls::run([&] { return holder->addJoint(type, first, second, toOptions(*holder, options)); });
         if (owner != 0) {
-            keep(added, lifetime);
+            owned.keep(added, lifetime);
         }
 
         return added.getId();
@@ -151,38 +147,10 @@ template <typename Types> class JointsService : public Types::JointsProvider {
     }
 
   private:
-    struct Owned {
-        Joint joint;
-        core::Connection ending;
-    };
-
-    // The fewest joints of owners that make the service look for those that are gone.
-    static constexpr std::size_t kMinRoom = 64;
-
-    // Removes the joint when its owner ends. A joint that went first leaves its end action behind, so the list drops those of the joints that are gone each time it grew to twice the ones that lived.
-    void keep(const Joint& added, const core::Lifetime& lifetime) {
-        if (owned.size() >= room) {
-            // clang-format off
-            std::erase_if(owned, [](Owned& known) {
-                if (known.joint.isValid()) {
-                    return false;
-                }
-
-                known.ending.disconnect();
-                return true;
-            });
-            // clang-format on
-            room = std::max(kMinRoom, owned.size() * 2);
-        }
-
-        owned.push_back({.joint = added, .ending = lifetime.onEnd([joint = added]() mutable { joint.destroy(); })});
-    }
-
     WorldsService<Types>& worlds;
     BodiesService<Types>& bodies;
     core::Engine* engine = nullptr;
-    std::vector<Owned> owned;
-    std::size_t room = kMinRoom;
+    OwnedHandles<Joint> owned;
 
     // The joint that `getInstance` handed out last, which its object reads until the next one.
     std::optional<Joint> handed;

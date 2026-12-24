@@ -104,6 +104,7 @@ void World2D::destroy() noexcept {
     jointBreaks.clear();
     destroyedBodies.clear();
     chainTies.clear();
+    ragdolls.clear();
     motions.clear();
     listeners.clear();
     contactRules = {};
@@ -242,6 +243,11 @@ core::Connection World2D::addDestroyHook(std::function<void()> hook, core::Lifet
     checkLive();
     destroyHooksWait = true;
     return destroyHooks.connect(std::move(hook), {.once = true, .owner = std::move(owner)});
+}
+
+void World2D::addRagdoll(const Ragdoll2D& ragdoll) {
+    std::erase_if(ragdolls, [](const Ragdoll2D& known) { return !known.getBody(Ragdoll2D::kRootPart).isValid(); });
+    ragdolls.push_back(ragdoll);
 }
 
 void World2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> chain) {

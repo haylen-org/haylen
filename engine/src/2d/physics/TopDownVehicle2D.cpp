@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include "2d/physics/ValueValidator2D.hpp"
@@ -9,6 +10,21 @@
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
+
+void TopDownVehicle2D::describe(core::TypeBuilder<TopDownVehicle2D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    const core::TypeDescriptor::Flags driven{.serialize = true, .animate = true, .inspect = true};
+    type.name("TopDownVehicle2D");
+    type.validity<&TopDownVehicle2D::isValid>();
+    type.property<&TopDownVehicle2D::getForward, &TopDownVehicle2D::setForward>("forward", {.flags = driven});
+    type.property<&TopDownVehicle2D::getRight, &TopDownVehicle2D::setRight>("right", {.flags = driven});
+    type.property<&TopDownVehicle2D::getBrake, &TopDownVehicle2D::setBrake>("brake", {.flags = driven});
+    type.property<&TopDownVehicle2D::isHandBrake, &TopDownVehicle2D::setHandBrake>("handBrake", {.flags = {.serialize = true, .inspect = true}});
+    type.property<&TopDownVehicle2D::getSteeringAngle>("steeringAngle", {.flags = shown, .unit = "radians"});
+    type.property<&TopDownVehicle2D::getSpeed>("speed", {.flags = shown, .unit = "units per second"});
+    type.property<&TopDownVehicle2D::getSlip>("slip", {.flags = shown, .unit = "units per second"});
+    type.property<&TopDownVehicle2D::isDrifting>("drifting", {.flags = shown});
+}
 
 TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.size.x > 0.0F && options.size.y > 0.0F && options.frontAxle > options.rearAxle;
@@ -20,12 +36,12 @@ TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : wo
 
     body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    ending = world.addDestroyHook([this] { destroy(); });
     world.addHelper(*this);
+    world.topDownVehicles.push_back(this);
 }
 
 TopDownVehicle2D::~TopDownVehicle2D() {
-    world.removeHelper(*this);
-    hook.disconnect();
     destroy();
 }
 
@@ -109,7 +125,18 @@ void TopDownVehicle2D::update(float deltaSeconds) {
 }
 
 void TopDownVehicle2D::destroy() {
+    if (lifetime.isEnded()) {
+        return;
+    }
+
+    // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
+    const std::shared_ptr<TopDownVehicle2D> held = weak_from_this().lock();
+    std::erase(world.topDownVehicles, this);
+    world.removeHelper(*this);
+    ending.disconnect();
+    hook.disconnect();
     body.destroy();
+    lifetime.end();
 }
 
 void TopDownVehicle2D::saveState(std::vector<std::byte>& bytes) const {

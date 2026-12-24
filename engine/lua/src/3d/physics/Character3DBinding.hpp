@@ -5,15 +5,15 @@
 #include <array>
 #include <string_view>
 
-#include "3d/physics/SharedHelper3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/lua/Type.hpp"
+#include "physics/SharedHelper.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics3d::SharedHelper3D<haylen::physics3d::Character3D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Character3D>> {
     static constexpr const char* kName = "haylen.Character3D";
-    using Storage = lua::physics3d::SharedHelper3D<haylen::physics3d::Character3D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Character3D>;
 };
 
 } // namespace haylen::lua
@@ -29,7 +29,7 @@ class Character3DBinding final {
     static int addCharacter(lua_State* L);
 
   private:
-    using ScriptedCharacter = SharedHelper3D<haylen::physics3d::Character3D>;
+    using ScriptedCharacter = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Character3D>;
     using Options = haylen::physics3d::Character3D::Options;
 
     static constexpr std::array<std::string_view, 17> kCharacterFields{"shape", "position", "rotation", "up", "maxSlopeAngle", "stepHeight", "floorDistance", "mass", "strength", "padding", "recoverySpeed", "predictiveDistance", "gravity", "category", "mask", "innerShape", "enabled"};

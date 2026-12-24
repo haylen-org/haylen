@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -15,12 +16,13 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "physics/SharedHelper.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField2D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::ForceField2D>> {
     static constexpr const char* kName = "haylen.ForceField2D";
-    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField2D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::ForceField2D>;
 };
 
 } // namespace haylen::lua
@@ -55,7 +57,7 @@ int ForceFieldBinding::addForceField(lua_State* L) {
     fields.read("flow", options.flow);
     fields.read("enabled", options.enabled);
     options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, world, options);
+    lua::Userdata::emplace<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::ForceField2D>>(L, world, std::make_shared<haylen::physics2d::ForceField2D>(*world, options));
     OwnerBinding<haylen::physics2d::ForceField2D>::keep(L);
     return 1;
 }
@@ -176,7 +178,7 @@ int ForceFieldBinding::getBodyCount(lua_State* L) {
 }
 
 void ForceFieldBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::ForceField2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::ForceField2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::ForceField2D>::isValid>).property("kind", &lua::Binding::native<&getKind>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("direction", &lua::Binding::native<&getDirection>, &lua::Binding::native<&setDirection>).property("flow", &lua::Binding::native<&getFlow>, &lua::Binding::native<&setFlow>).property("density", &lua::Binding::native<&getDensity>, &lua::Binding::native<&setDensity>).property("linearDrag", &lua::Binding::native<&getLinearDrag>, &lua::Binding::native<&setLinearDrag>).property("angularDrag", &lua::Binding::native<&getAngularDrag>, &lua::Binding::native<&setAngularDrag>).property("airDrag", &lua::Binding::native<&getAirDrag>, &lua::Binding::native<&setAirDrag>).property("lift", &lua::Binding::native<&getLift>, &lua::Binding::native<&setLift>).property("bounds", &lua::Binding::native<&getBounds>).property("bodyCount", &lua::Binding::native<&getBodyCount>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::ForceField2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::ForceField2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::ForceField2D>::isValid>).property("kind", &lua::Binding::native<&getKind>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("direction", &lua::Binding::native<&getDirection>, &lua::Binding::native<&setDirection>).property("flow", &lua::Binding::native<&getFlow>, &lua::Binding::native<&setFlow>).property("density", &lua::Binding::native<&getDensity>, &lua::Binding::native<&setDensity>).property("linearDrag", &lua::Binding::native<&getLinearDrag>, &lua::Binding::native<&setLinearDrag>).property("angularDrag", &lua::Binding::native<&getAngularDrag>, &lua::Binding::native<&setAngularDrag>).property("airDrag", &lua::Binding::native<&getAirDrag>, &lua::Binding::native<&setAirDrag>).property("lift", &lua::Binding::native<&getLift>, &lua::Binding::native<&setLift>).property("bounds", &lua::Binding::native<&getBounds>).property("bodyCount", &lua::Binding::native<&getBodyCount>).install();
 }
 
 } // namespace haylen::lua::physics2d

@@ -9,9 +9,9 @@
 #include "3d/animation/SkeletonModifier3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
-#include "3d/physics/HelperObjects3D.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/Vehicle3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -19,6 +19,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "physics/HelperObjects.hpp"
 #include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
@@ -224,7 +225,7 @@ int Ragdoll3DBinding::setMotorStrength(lua_State* L) {
 
 int Ragdoll3DBinding::isValid(lua_State* L) {
     const ScriptedRagdoll& scripted = lua::Userdata::check<ScriptedRagdoll>(L, 1);
-    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper->isValid());
+    lua::Stack::push(L, scripted.isValid());
     return 1;
 }
 
@@ -237,7 +238,7 @@ int Ragdoll3DBinding::destroy(lua_State* L) {
 
 void Ragdoll3DBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedRagdoll>>).install();
-    HelperObjects3D<haylen::physics3d::Ragdoll3D>::add(L);
+    lua::physics::HelperObjects<haylen::physics3d::World, haylen::physics3d::Ragdoll3D, Vehicle3DBinding>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

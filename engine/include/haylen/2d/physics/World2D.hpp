@@ -19,6 +19,7 @@
 #include "haylen/2d/physics/ContactRules2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
@@ -47,7 +48,10 @@ class DebugDrawClient;
 
 namespace haylen::physics2d {
 
+class Character2D;
 class QueryJobs2D;
+class TopDownVehicle2D;
+class Vehicle2D;
 class WorldQueries2D;
 
 // A 2D physics world in world units, which the simulation of its backend steps. The world checks every value before it reaches the simulation. Events collected during `step` stay available until the next step.
@@ -286,10 +290,16 @@ class World2D final {
   private:
     friend class Body2D;
     friend class Character2D;
+    friend class Characters2DService;
     friend class Fluid2D;
     friend class ForceField2D;
     friend class Joint2D;
+    friend class Ragdoll2D;
+    friend class Ragdolls2DService;
     friend class Rope2D;
+    friend class TopDownVehicle2D;
+    friend class Vehicle2D;
+    friend class Vehicles2DService;
     friend class WorldQueries2D;
 
     static constexpr const char* kContactHertzMessage = "A physics world needs a positive contact stiffness.";
@@ -364,6 +374,9 @@ class World2D final {
     [[nodiscard]] ContactEvent2D toContactEvent(const Simulation2D::Contact& contact) const noexcept;
     [[nodiscard]] SensorEvent2D toSensorEvent(const Simulation2D::Contact& contact) const noexcept;
 
+    // Lists a new ragdoll and forgets those that lost the body of their root part.
+    void addRagdoll(const Ragdoll2D& ragdoll);
+
     void tieToChain(const Joint2D& joint, std::span<const Joint2D> chain);
     void releaseBrokenChains();
     void collectJointBreaks();
@@ -407,6 +420,12 @@ class World2D final {
 
     // The helpers in the order they were added, which saves, restores and hashes keep.
     std::vector<WorldHelper2D*> helpers;
+
+    // The vehicles, the characters and the ragdolls that plugins reach, in the order they were made.
+    std::vector<Vehicle2D*> vehicles;
+    std::vector<TopDownVehicle2D*> topDownVehicles;
+    std::vector<Character2D*> characters;
+    std::vector<Ragdoll2D> ragdolls;
 
     // The batches of rays that the workers cast in the background.
     std::vector<std::shared_ptr<QueryJobs2D>> pendingReads;

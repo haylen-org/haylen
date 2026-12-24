@@ -2,8 +2,15 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
+#include "haylen/2d/physics/Characters2DClient.hpp"
+#include "haylen/2d/physics/Ragdolls2DClient.hpp"
+#include "haylen/2d/physics/Vehicles2DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TiledMaps.hpp"
@@ -398,6 +405,57 @@ TEST(Physics2DTest, RollsTheHelpersOfAWorldBackWithItsBodies) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return tostring(restored == 0) .. ' ' .. tostring(car.forward == 1) .. ' ' .. tostring(world:stateHash() == ahead)"), "true true true");
+}
+
+// The car, the character and the ragdoll of a script are those that a plugin drives, and what a plugin adds reaches the script as the same object however often it is handed over.
+TEST(Physics2DTest, SharesItsVehiclesCharactersAndRagdollsWithPlugins) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld(), {gravity = {0, 0}})
+        car = world:addTopDownVehicle({position = {0, 0}})
+        hero = world:addCharacter({position = {500, 0}})
+        doll = world:addRagdoll({position = {1000, 0}})
+    )");
+    // clang-format on
+
+    lua_State* state = fixture.lua();
+    // clang-format off
+    const auto read = [state](const char* name) {
+        lua_getglobal(state, name);
+        const std::optional<HaylenInstance> given = RegisteredObjects::read(state, -1);
+        lua_pop(state, 1);
+        return given.value_or(HaylenInstance{});
+    };
+    const auto push = [state](const char* name, HaylenInstance object) {
+        RegisteredObjects::push(state, object);
+        lua_setglobal(state, name);
+    };
+    // clang-format on
+
+    const auto vehicles = fixture.engine().getClient<haylen::physics2d::Vehicles2DClient>();
+    const auto ragdolls = fixture.engine().getClient<haylen::physics2d::Ragdolls2DClient>();
+    const auto characters = fixture.engine().getClient<haylen::physics2d::Characters2DClient>();
+    const haylen::physics2d::Vehicles2DClient::VehicleOfWorld known = vehicles.fromInstance(read("car"));
+    vehicles.setInput(known.world, known.vehicle, {.forward = 0.5F, .handBrake = true});
+    static_cast<void>(characters.move(characters.fromInstance(read("hero")), {30.0F, 0.0F}));
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %.0f', car.forward, tostring(car.handBrake), hero.position.x)"), "0.5 true 530");
+    const haylen::physics2d::Ragdolls2DClient::RagdollOfWorld figure = ragdolls.fromInstance(read("doll"));
+    push("same", ragdolls.getInstance(figure.world, figure.ragdoll));
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(same == doll), tostring(doll:joint('head') ~= nil), tostring(doll:joint('chest')))"), "true true nil");
+
+    const auto lifetimes = fixture.engine().getClient<haylen::core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    haylen::physics2d::Vehicles2DClient::TopDownOptions options = vehicles.getDefaultTopDownOptions();
+    options.position = {0.0F, 500.0F};
+    const HaylenHandle added = vehicles.addTopDown(known.world, owner, options);
+    push("first", vehicles.getInstance(known.world, added));
+    push("second", vehicles.getInstance(known.world, added));
+    EXPECT_EQ(fixture.lua("first.right = 1 return string.format('%s %s %.0f', tostring(first == second), tostring(first == car), first.body.position.y)"), "true false 500");
+    EXPECT_FLOAT_EQ(vehicles.getInput(known.world, added).right, 1.0F);
+    lifetimes.end(owner);
+    EXPECT_EQ(fixture.lua("return string.format('%s %s', tostring(first.valid), tostring(car.valid))"), "false true");
 }
 
 } // namespace haylen::lua::physics2d

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 404 of the contract.
+The engine follows version 405 of the contract.
 
 ## The context ai
 
@@ -11830,7 +11830,7 @@ In Lua: A backend simulates on the threads of the steps and the queries of its w
 
 ### `haylen.physics2d.StepHook2D`
 
-An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D` and `Characters2D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D`, `Characters2D`, `Vehicles2D` and `Ragdolls2D` on the world: it casts rays, moves and pushes bodies, drives joints and vehicles and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics2d`, which takes a function.
 
@@ -11932,15 +11932,17 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 
 ### `haylen.physics2d.Characters2D`
 
-A singleton service. Characters that walk through the 2D worlds: upright capsules that move by the displacements that a plugin asks for and slide along what they hit. A character stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. Its state joins the saved states and the state hash of its world. The C++ layer calls it through `physics2d::Characters2DClient` and implements it through `physics2d::Characters2DProvider`.
+A singleton service. The characters that walk through the 2D worlds, which plugins make and move, whoever made them: a plugin, a script or C++. A character is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. Its state joins the saved states and the state hash of its world. The C++ layer calls it through `physics2d::Characters2DClient` and implements it through `physics2d::Characters2DProvider`.
 
-In Lua: Scripts make their characters with `world:addCharacter`.
+In Lua: Scripts make their characters with `world:addCharacter` and reach them through the `Character2D` objects of `haylen.physics2d`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDefaultOptions()` | `struct<Simulation2D.CharacterOptions>` | `frame` | None | Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`. |
 | `create(world: handle<Worlds2D.World>, owner: owner, options: struct<Simulation2D.CharacterOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts. |
-| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world. |
+| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world, also one that a script made. |
+| `listCharacters(world: handle<Worlds2D.World>, characters: sink<CharacterEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every character of a world into the sink, whoever made it, in the order they were made. A character has one handle for as long as it lives. |
+| `findOfBody(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `handle<Character>` | `frame` | `invalid`, `stale` | Returns the character that a body moves with, such as the body that a ray hit. |
 | `move(character: handle<Character>, delta: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move. |
 | `clip(character: handle<Character>, velocity: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling. |
 | `dropThrough(character: handle<Character>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Lets a character fall through every one-way platform for a time, and through a platform that it is still inside after that until it leaves it. |
@@ -11949,6 +11951,16 @@ In Lua: Scripts make their characters with `world:addCharacter`.
 | `getGround(character: handle<Character>)` | `struct<CharacterMotion2D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. |
 | `getBody(character: handle<Character>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale` | Returns the kinematic body that follows a character, which the queries that look around the character ignore. |
 | `configure(character: handle<Character>, options: struct<CharacterMotion2D.Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor. |
+| `getInstance(character: handle<Character>)` | `instance` | `frame` | `invalid`, `stale` | Returns a character as an object of the registered type `Character2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `handle<Character>` | `frame` | `invalid`, `stale` | Returns the character that a script or another plugin hands over as an object of the registered type `Character2D`. |
+
+#### The struct `Characters2D.CharacterEntry` of physics2d
+
+A character of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `character` | `handle<Character>` | The character. |
 
 ### `haylen.physics2d.Joints2D`
 
@@ -12021,6 +12033,82 @@ A joint with its world.
 | --- | --- | --- |
 | `world` | `handle<Worlds2D.World>` | The world. |
 | `joint` | `handle<Simulation2D.Joint>` | The joint. |
+
+### `haylen.physics2d.Ragdolls2D`
+
+A singleton service. The ragdolls of the 2D worlds, human figures seen from the side made of eleven capsules that hinges hold together, which plugins add and take apart, whoever made them: a plugin, a script or C++. A ragdoll is known by its world and the body of its root part, the chest, so it stays known while it loses an arm or a leg. Its bodies and its joints are those of `Bodies2D` and `Joints2D`. One that was removed or lost its chest fails with `stale`. The C++ layer calls it through `physics2d::Ragdolls2DClient` and implements it through `physics2d::Ragdolls2DProvider`.
+
+In Lua: Scripts add ragdolls with `world:addRagdoll` and reach them through the `Ragdoll2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a ragdoll of a script has by default, which a plugin changes before `add`. |
+| `add(world: handle<Worlds2D.World>, owner: owner, options: struct<Options>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a ragdoll to a world. The errors of its values are those of the ragdolls of scripts, such as a stiffness outside 0 to 1. |
+| `remove(world: handle<Worlds2D.World>, ragdoll: handle<Simulation2D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Takes the bodies and the joints of a ragdoll out of the world, also of one that a script added. |
+| `listRagdolls(world: handle<Worlds2D.World>, ragdolls: sink<RagdollEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every ragdoll of a world into the sink, whoever made it, in the order they were made. |
+| `findOfBody(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale` | Returns the ragdoll that a body is a part of, such as the body of the arm that a ray hit. |
+| `getPart(world: handle<Worlds2D.World>, ragdoll: handle<Simulation2D.Body>, part: enum<Part>)` | `struct<PartState>` | `frame` | `invalid`, `stale`, `unsupported` | Returns a part of a ragdoll. |
+| `getMass(world: handle<Worlds2D.World>, ragdoll: handle<Simulation2D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns the mass of the parts of a ragdoll that live. |
+| `getInstance(world: handle<Worlds2D.World>, ragdoll: handle<Simulation2D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a ragdoll as an object of the registered type `Ragdoll2D`, whose every property `haylen.core.Types` reads and which reaches a script as a [`Ragdoll2D`](../lua-api/physics2d.md#ragdoll2d). The object is valid until the next call of this function. A script receives the ragdoll once it holds its world, which `physics2d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<RagdollOfWorld>` | `frame` | `invalid`, `stale` | Returns the ragdoll that a script or another plugin hands over as an object of the registered type `Ragdoll2D`. |
+
+#### The enum `Ragdolls2D.Part` of physics2d
+
+The parts of a ragdoll.
+
+| Value | Description |
+| --- | --- |
+| `head` | The head. |
+| `chest` | The chest, which is the root part. |
+| `hips` | The hips. |
+| `upperArmLeft` | The left upper arm. |
+| `lowerArmLeft` | The left lower arm. |
+| `upperArmRight` | The right upper arm. |
+| `lowerArmRight` | The right lower arm. |
+| `upperLegLeft` | The left upper leg. |
+| `lowerLegLeft` | The left lower leg. |
+| `upperLegRight` | The right upper leg. |
+| `lowerLegRight` | The right lower leg. |
+
+#### The struct `Ragdolls2D.Options` of physics2d
+
+A new ragdoll, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The center of the hips. |
+| `height` | `f32` | The height from the top of the head to the feet. |
+| `density` | `f32` | The density of the parts. |
+| `friction` | `f32` | The friction of the parts. |
+| `stiffness` | `f32` | How much the joints resist bending, from 0, limp, to 1, which holds a limb straight out against gravity. |
+| `filter` | `struct<Simulation2D.Filter>` | What the parts touch, whose group must be negative, so they never touch each other. |
+| `linearVelocity` | `vec2` | The velocity that every part starts with, in units per second. |
+
+#### The struct `Ragdolls2D.PartState` of physics2d
+
+A part of a ragdoll.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Simulation2D.Body>` | Its body, or 0 for a part that is gone. |
+| `joint` | `handle<Simulation2D.Joint>` | The joint to its parent part, or 0 for the root part and for a joint that broke or is gone. |
+
+#### The struct `Ragdolls2D.RagdollEntry` of physics2d
+
+A ragdoll of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ragdoll` | `handle<Simulation2D.Body>` | The body of the root part of the ragdoll. |
+
+#### The struct `Ragdolls2D.RagdollOfWorld` of physics2d
+
+A ragdoll with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds2D.World>` | The world. |
+| `ragdoll` | `handle<Simulation2D.Body>` | The body of the root part of the ragdoll. |
 
 ### `haylen.physics2d.Shapes2D`
 
@@ -12115,9 +12203,160 @@ A new shape, of which its kind reads the fields that it has.
 | `loop` | `bool` | Whether a chain joins its last point to the first. |
 | `children` | `list<struct<Child>>` | The children of a compound, each a shape that `create` made with its own place. |
 
+### `haylen.physics2d.Vehicles2D`
+
+A singleton service. The vehicles of the 2D worlds, cars seen from the side on springs and cars seen from above on tires that grip and drift, which plugins add and drive, whoever made them: a plugin, a script or C++. A vehicle is known by its world and the body of its chassis, which `Bodies2D` moves. One that was removed, or that lost its chassis or a wheel, fails with `stale`. A function that the kind of a vehicle lacks fails with `invalid`. The C++ layer calls it through `physics2d::Vehicles2DClient` and implements it through `physics2d::Vehicles2DProvider`.
+
+In Lua: Scripts add vehicles with `world:addVehicle` and `world:addTopDownVehicle` and reach them through the `Vehicle2D` and `TopDownVehicle2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a vehicle seen from the side has by default in a script, which a plugin changes before `add`. |
+| `getDefaultTopDownOptions()` | `struct<TopDownOptions>` | `frame` | None | Returns the options that a vehicle seen from above has by default in a script, which a plugin changes before `addTopDown`. |
+| `add(world: handle<Worlds2D.World>, owner: owner, options: struct<Options>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a vehicle seen from the side to a world. The errors of its values are those of the vehicles of scripts, such as a group that is not negative. |
+| `addTopDown(world: handle<Worlds2D.World>, owner: owner, options: struct<TopDownOptions>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a vehicle seen from above to a world, which has no gravity. The errors of its values are those of the vehicles of scripts, such as a front axle behind the rear one. |
+| `remove(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Takes a vehicle and its bodies out of the world, also one that a script added. |
+| `listVehicles(world: handle<Worlds2D.World>, vehicles: sink<VehicleEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every vehicle of a world into the sink, whoever made it: those seen from the side first, and those of each kind in the order they were made. |
+| `getKind(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | `enum<Kind>` | `frame` | `invalid`, `stale` | Tells where a vehicle is seen from. |
+| `getInput(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | `struct<Input>` | `frame` | `invalid`, `stale` | Returns what the driver of a vehicle does, where the fields of the other kind of vehicle hold 0 and `false`. |
+| `setInput(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>, input: struct<Input>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Drives a vehicle until the next input. A value that is not finite fails with `invalid`. |
+| `getState(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | `struct<State>` | `frame` | `invalid`, `stale` | Returns how a vehicle moves, such as for the sound of its engine or the smoke of its tires. |
+| `getWheels(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | `struct<Wheels>` | `frame` | `invalid`, `stale` | Returns the wheels of a vehicle seen from the side, such as to draw them. A vehicle seen from above has no wheels of its own and fails with `invalid`. |
+| `getInstance(world: handle<Worlds2D.World>, vehicle: handle<Simulation2D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a vehicle as an object of the registered type `Vehicle2D` or `TopDownVehicle2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Vehicle2D`](../lua-api/physics2d.md#vehicle2d) or a [`TopDownVehicle2D`](../lua-api/physics2d.md#topdownvehicle2d). The object is valid while the vehicle lives. A script receives the vehicle once it holds its world, which `physics2d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<VehicleOfWorld>` | `frame` | `invalid`, `stale` | Returns the vehicle that a script or another plugin hands over as an object of the registered type `Vehicle2D` or `TopDownVehicle2D`. |
+
+#### The enum `Vehicles2D.Kind` of physics2d
+
+Where a vehicle is seen from.
+
+| Value | Description |
+| --- | --- |
+| `side` | The side, on two wheels with springs. |
+| `topDown` | Above, in a world without gravity. |
+
+#### The enum `Vehicles2D.Drive` of physics2d
+
+The axles that the engine turns.
+
+| Value | Description |
+| --- | --- |
+| `rear` | The rear one. |
+| `front` | The front one. |
+| `all` | Both. |
+
+#### The struct `Vehicles2D.Options` of physics2d
+
+A new vehicle seen from the side, whose every option counts as it is. The wheels are places in the space of the chassis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The center of the chassis. |
+| `chassisSize` | `vec2` | The width and the height of the chassis. |
+| `wheelRadius` | `f32` | The radius of the wheels. |
+| `rearWheel` | `vec2` | Where the rear wheel stands. |
+| `frontWheel` | `vec2` | Where the front wheel stands. |
+| `density` | `f32` | The density of the chassis. |
+| `wheelDensity` | `f32` | The density of the wheels. |
+| `wheelFriction` | `f32` | The friction of the wheels. |
+| `suspensionFrequency` | `f32` | The frequency of the springs in hertz. |
+| `suspensionDamping` | `f32` | The damping ratio of the springs. |
+| `suspensionTravel` | `f32` | How far a wheel moves up and down from where it stands. |
+| `acceleration` | `f32` | The acceleration of a full throttle, in units per second squared. |
+| `topSpeed` | `f32` | The top speed at the rim of the wheels, in units per second. |
+| `brakeAcceleration` | `f32` | How much a full brake slows the vehicle down, in units per second squared. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set, or the center of mass sits at the height of the axles. |
+| `centerOfMass` | `vec2` | The center of mass in the space of the chassis. |
+| `airControl` | `f32` | How fast a full throttle turns the vehicle in the air, in radians per second squared. |
+| `antiRoll` | `f32` | How much the springs of the two axles hold the chassis level together, from 0 to 1. |
+| `drive` | `enum<Drive>` | The axles that the engine turns. |
+| `filter` | `struct<Simulation2D.Filter>` | What the chassis and the wheels touch, whose group must be negative, so they never touch each other. |
+| `bullet` | `bool` | Whether the parts never pass through other moving bodies, however fast. |
+
+#### The struct `Vehicles2D.TopDownOptions` of physics2d
+
+A new vehicle seen from above, whose every option counts as it is. It faces its positive x axis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The center of the vehicle. |
+| `rotation` | `f32` | The rotation in radians. |
+| `size` | `vec2` | The length and the width. |
+| `density` | `f32` | The density of the chassis. |
+| `friction` | `f32` | The friction of the chassis. |
+| `restitution` | `f32` | The restitution of the chassis. |
+| `frontAxle` | `f32` | How far ahead of the center the front axle stands. |
+| `rearAxle` | `f32` | How far ahead of the center the rear axle stands, below 0 for behind it. |
+| `acceleration` | `f32` | The acceleration of a full throttle, in units per second squared. |
+| `reverseAcceleration` | `f32` | The acceleration of a full reverse, in units per second squared. |
+| `topSpeed` | `f32` | The top speed in units per second. |
+| `reverseSpeed` | `f32` | The top speed in reverse, in units per second. |
+| `brakeAcceleration` | `f32` | How much a full brake slows the vehicle down, in units per second squared. |
+| `grip` | `f32` | The sideways acceleration that the tires hold before they slide, in units per second squared. |
+| `handBrakeGrip` | `f32` | The share of the grip that the hand brake leaves the rear tires, from 0 to 1. |
+| `maxSteerAngle` | `f32` | The steering lock in radians. |
+| `steeringSpeed` | `f32` | How fast the front tires turn toward the steering of the driver, in radians per second. |
+| `highSpeedLock` | `f32` | The share of the lock that is left at the top speed, from 0 to 1. |
+| `rollingDrag` | `f32` | The share of its speed that the vehicle loses each second. |
+| `angularDamping` | `f32` | How much the turn of the chassis slows down. |
+| `drive` | `enum<Drive>` | The axles that the engine turns. |
+| `filter` | `struct<Simulation2D.Filter>` | What the chassis touches. |
+| `bullet` | `bool` | Whether the vehicle never passes through other moving bodies, however fast. |
+
+#### The struct `Vehicles2D.Input` of physics2d
+
+What the driver does, whose values outside their range are clamped. Each kind of vehicle reads its own fields and leaves the others.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `forward` | `f32` | The throttle from -1, full reverse, to 1. |
+| `right` | `f32` | The steering of a vehicle seen from above, from -1, left, to 1, right. |
+| `brake` | `f32` | The brake from 0 to 1. |
+| `handBrake` | `bool` | Whether the hand brake of a vehicle seen from above is on. |
+
+#### The struct `Vehicles2D.State` of physics2d
+
+How a vehicle moves. Each kind of vehicle fills its own fields and leaves the others at 0 and `false`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `speed` | `f32` | The speed along the vehicle in units per second, above 0 forward. |
+| `onGround` | `bool` | Whether a wheel of a vehicle seen from the side touches the ground. |
+| `steeringAngle` | `f32` | The angle that the front tires of a vehicle seen from above turn now, in radians. |
+| `slip` | `f32` | The sideways speed of the rear axle of a vehicle seen from above, which grows while it drifts. |
+| `drifting` | `bool` | Whether a tire of a vehicle seen from above slid in the last step. |
+
+#### The struct `Vehicles2D.Wheels` of physics2d
+
+The wheels of a vehicle seen from the side.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rearWheel` | `handle<Simulation2D.Body>` | The body of the rear wheel. |
+| `frontWheel` | `handle<Simulation2D.Body>` | The body of the front wheel. |
+| `rearJoint` | `handle<Simulation2D.Joint>` | The wheel joint of the rear wheel, whose spring is its suspension, or 0 once it was removed. |
+| `frontJoint` | `handle<Simulation2D.Joint>` | The wheel joint of the front wheel, or 0 once it was removed. |
+
+#### The struct `Vehicles2D.VehicleEntry` of physics2d
+
+A vehicle of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vehicle` | `handle<Simulation2D.Body>` | The chassis of the vehicle. |
+| `kind` | `enum<Kind>` | Where it is seen from. |
+
+#### The struct `Vehicles2D.VehicleOfWorld` of physics2d
+
+A vehicle with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds2D.World>` | The world. |
+| `vehicle` | `handle<Simulation2D.Body>` | The chassis of the vehicle. |
+
 ### `haylen.physics2d.Worlds2D`
 
-A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D` and of `Characters2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
+A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D`, of `Characters2D`, of `Vehicles2D` and of `Ragdolls2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
 
 In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with `world:addStepHook` and keep their states through `haylen.snapshots`.
 

@@ -38,6 +38,12 @@ const std::array<Ragdoll2D::Link, Ragdoll2D::kPartCount - 1> Ragdoll2D::kLinks{{
     {Part::UpperLegRight, Part::LowerLegRight, 0.255F, 0.0F, 2.4F},
 }};
 
+void Ragdoll2D::describe(core::TypeBuilder<Ragdoll2D>& type) {
+    type.name("Ragdoll2D");
+    type.validity<&Ragdoll2D::isValid>();
+    type.property<&Ragdoll2D::getMass>("mass", {.flags = {.inspect = true}, .unit = "kilograms"});
+}
+
 Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
     if (options.height <= 0.0F || options.filter.group >= 0 || !(options.stiffness >= 0.0F && options.stiffness <= 1.0F)) {
         throw std::invalid_argument("A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.");
@@ -52,6 +58,7 @@ Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
         throw;
     }
 
+    world.addRagdoll(ragdoll);
     return ragdoll;
 }
 
@@ -88,6 +95,17 @@ float Ragdoll2D::measureLimb(Part part, float at, float& mass) const {
     }
 
     return reach;
+}
+
+// The joints stand in the order of the links that made them.
+std::optional<Joint2D> Ragdoll2D::getJoint(Part part) const {
+    for (std::size_t link = 0; link < joints.size(); ++link) {
+        if (kLinks[link].child == part) {
+            return joints[link];
+        }
+    }
+
+    return std::nullopt;
 }
 
 float Ragdoll2D::getMass() const {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include "2d/physics/ValueValidator2D.hpp"
@@ -12,6 +13,17 @@
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
+
+void Vehicle2D::describe(core::TypeBuilder<Vehicle2D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    const core::TypeDescriptor::Flags driven{.serialize = true, .animate = true, .inspect = true};
+    type.name("Vehicle2D");
+    type.validity<&Vehicle2D::isValid>();
+    type.property<&Vehicle2D::getForward, &Vehicle2D::setForward>("forward", {.flags = driven});
+    type.property<&Vehicle2D::getBrake, &Vehicle2D::setBrake>("brake", {.flags = driven});
+    type.property<&Vehicle2D::isOnGround>("onGround", {.flags = shown});
+    type.property<&Vehicle2D::getSpeed>("speed", {.flags = shown, .unit = "units per second"});
+}
 
 Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.chassisSize.x > 0.0F && options.chassisSize.y > 0.0F && options.wheelRadius > 0.0F;
@@ -24,17 +36,17 @@ Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), op
     try {
         build();
     } catch (...) {
-        destroy();
+        destroyBodies();
         throw;
     }
 
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    ending = world.addDestroyHook([this] { destroy(); });
     world.addHelper(*this);
+    world.vehicles.push_back(this);
 }
 
 Vehicle2D::~Vehicle2D() {
-    world.removeHelper(*this);
-    hook.disconnect();
     destroy();
 }
 
@@ -154,6 +166,21 @@ bool Vehicle2D::isValid() const noexcept {
 }
 
 void Vehicle2D::destroy() {
+    if (lifetime.isEnded()) {
+        return;
+    }
+
+    // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
+    const std::shared_ptr<Vehicle2D> held = weak_from_this().lock();
+    std::erase(world.vehicles, this);
+    world.removeHelper(*this);
+    ending.disconnect();
+    hook.disconnect();
+    destroyBodies();
+    lifetime.end();
+}
+
+void Vehicle2D::destroyBodies() {
     body.destroy();
 
     for (Body2D& wheel : wheels) {

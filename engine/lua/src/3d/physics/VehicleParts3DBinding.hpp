@@ -11,7 +11,6 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/SharedHelper3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
@@ -22,6 +21,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "physics/SharedHelper.hpp"
 #include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
@@ -99,7 +99,7 @@ class VehicleParts3DBinding final {
 
     // Returns the vehicle of the object at index 1, and raises an error once it or its world was destroyed.
     template <typename Vehicle> [[nodiscard]] static Vehicle& check(lua_State* L) {
-        SharedHelper3D<Vehicle>& scripted = lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1);
+        lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1);
         if (scripted.world->isDestroyed()) {
             throw std::runtime_error("The 3D physics world of the vehicle was destroyed.");
         }
@@ -124,15 +124,15 @@ class VehicleParts3DBinding final {
     }
 
     template <typename Vehicle> static int destroy(lua_State* L) {
-        lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1).helper->destroy();
+        lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1).helper->destroy();
         lua_getiuservalue(L, 1, 1);
         lua::KeptObjects::release(L, -1, 1);
         return 0;
     }
 
     template <typename Vehicle> static int isValid(lua_State* L) {
-        const SharedHelper3D<Vehicle>& scripted = lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1);
-        lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper->isValid());
+        const lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1);
+        lua::Stack::push(L, scripted.isValid());
         return 1;
     }
 

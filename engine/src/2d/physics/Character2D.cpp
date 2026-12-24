@@ -1,7 +1,9 @@
 #include "haylen/2d/physics/Character2D.hpp"
 
 #include <cmath>
+#include <memory>
 #include <stdexcept>
+#include <vector>
 
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
@@ -9,6 +11,17 @@
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
+
+void Character2D::describe(core::TypeBuilder<Character2D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    type.name("Character2D");
+    type.validity<&Character2D::isValid>();
+    type.property<&Character2D::getPosition, &Character2D::setPosition>("position", {.flags = kept});
+    type.property<&Character2D::isOnGround>("onGround", {.flags = shown});
+    type.property<&Character2D::isOnWall>("onWall", {.flags = shown});
+    type.property<&Character2D::isOnCeiling>("onCeiling", {.flags = shown});
+}
 
 // The capsule that collides runs from the top of the character down to the step height above its feet, and its body follows the motion that the simulation makes for it.
 Character2D::Character2D(World2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position) {
@@ -35,7 +48,9 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
     }
 
     applyState(motion->setPosition(position));
+    ending = world.addDestroyHook([this] { destroy(); });
     world.addHelper(*this);
+    world.characters.push_back(this);
 }
 
 Character2D::~Character2D() {
@@ -43,9 +58,18 @@ Character2D::~Character2D() {
 }
 
 void Character2D::destroy() {
+    if (lifetime.isEnded()) {
+        return;
+    }
+
+    // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
+    const std::shared_ptr<Character2D> held = weak_from_this().lock();
+    std::erase(world.characters, this);
     world.removeHelper(*this);
+    ending.disconnect();
     body.destroy();
     motion.reset();
+    lifetime.end();
 }
 
 CharacterMotion2D& Character2D::changeMotion() {

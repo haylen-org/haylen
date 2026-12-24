@@ -3,13 +3,15 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 
-#include "2d/physics/ScriptedOwner.hpp"
+#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "physics/SharedHelper.hpp"
 #include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics2d {
@@ -17,6 +19,8 @@ namespace haylen::lua::physics2d {
 // What every helper that `world:addX` makes in a 2D world shares: the world keeps it until its `destroy`, the end of the body it depends on or the end of the world.
 template <typename Owner> class OwnerBinding final {
   public:
+    using Scripted = lua::physics::SharedHelper<haylen::physics2d::World2D, Owner>;
+
     // Ties the new helper at the top of the stack to the world object at index 1, which keeps it, until the body with the id ends for a helper that depends on one.
     static void keep(lua_State* L, std::optional<std::uint64_t> body = std::nullopt) {
         lua_pushvalue(L, 1);
@@ -26,21 +30,21 @@ template <typename Owner> class OwnerBinding final {
 
     // Returns the helper at index 1, and raises `The <name> was destroyed.` once it ended.
     [[nodiscard]] static Owner& check(lua_State* L, const char* name) {
-        ScriptedOwner<Owner>& scripted = lua::Userdata::check<ScriptedOwner<Owner>>(L, 1);
+        Scripted& scripted = lua::Userdata::check<Scripted>(L, 1);
         if (!scripted.isValid()) {
             throw std::runtime_error("The " + std::string(name) + " was destroyed.");
         }
 
-        return *scripted.object;
+        return *scripted.helper;
     }
 
     // Ends the helper at once, and its world lets go of it. Ending an ended helper does nothing.
     static int destroy(lua_State* L) {
-        std::optional<Owner>& object = lua::Userdata::check<ScriptedOwner<Owner>>(L, 1).object;
-        if constexpr (requires { object->destroy(); }) {
-            object->destroy();
+        std::shared_ptr<Owner>& helper = lua::Userdata::check<Scripted>(L, 1).helper;
+        if constexpr (requires { helper->destroy(); }) {
+            helper->destroy();
         } else {
-            object.reset();
+            helper.reset();
         }
 
         lua_getiuservalue(L, 1, 1);
@@ -49,7 +53,7 @@ template <typename Owner> class OwnerBinding final {
     }
 
     static int isValid(lua_State* L) {
-        lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<Owner>>(L, 1).isValid());
+        lua::Stack::push(L, lua::Userdata::check<Scripted>(L, 1).isValid());
         return 1;
     }
 };

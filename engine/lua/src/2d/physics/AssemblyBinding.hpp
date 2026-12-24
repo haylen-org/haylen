@@ -3,6 +3,8 @@
 #include <array>
 #include <string_view>
 
+#include "haylen/2d/physics/Ragdoll2D.hpp"
+
 struct lua_State;
 
 namespace haylen::lua::physics2d {
@@ -32,7 +34,10 @@ class AssemblyBinding final {
     static int ropeValid(lua_State* L);
     static int ropeSegmentLength(lua_State* L);
 
+    // Reads the name of the part at index 2, and raises `unknown ragdoll part` for another one.
+    [[nodiscard]] static haylen::physics2d::Ragdoll2D::Part readPart(lua_State* L);
     static int ragdollBody(lua_State* L);
+    static int ragdollJoint(lua_State* L);
     static int ragdollBodies(lua_State* L);
     static int ragdollJoints(lua_State* L);
     static int ragdollDestroy(lua_State* L);

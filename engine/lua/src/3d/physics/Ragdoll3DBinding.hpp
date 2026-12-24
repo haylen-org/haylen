@@ -6,16 +6,16 @@
 #include <cstddef>
 #include <string_view>
 
-#include "3d/physics/SharedHelper3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 #include "haylen/lua/Type.hpp"
+#include "physics/SharedHelper.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics3d::SharedHelper3D<haylen::physics3d::Ragdoll3D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Ragdoll3D>> {
     static constexpr const char* kName = "haylen.Ragdoll3D";
-    using Storage = lua::physics3d::SharedHelper3D<haylen::physics3d::Ragdoll3D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Ragdoll3D>;
 };
 
 } // namespace haylen::lua
@@ -31,7 +31,7 @@ class Ragdoll3DBinding final {
     static int addRagdoll(lua_State* L);
 
   private:
-    using ScriptedRagdoll = SharedHelper3D<haylen::physics3d::Ragdoll3D>;
+    using ScriptedRagdoll = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::Ragdoll3D>;
     using Ragdoll = haylen::physics3d::Ragdoll3D;
 
     static constexpr std::array<std::string_view, 12> kOptionFields{"skeleton", "parts", "position", "rotation", "motorFrequency", "motorDamping", "maxMotorTorque", "linearDamping", "angularDamping", "category", "mask", "group"};

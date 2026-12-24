@@ -12,8 +12,10 @@
 #include "2d/physics/BodyComponent2D.hpp"
 #include "2d/physics/Characters2DService.hpp"
 #include "2d/physics/Joints2DService.hpp"
+#include "2d/physics/Ragdolls2DService.hpp"
 #include "2d/physics/Shapes2DService.hpp"
 #include "2d/physics/TreeWorlds2D.hpp"
+#include "2d/physics/Vehicles2DService.hpp"
 #include "2d/physics/WorldPart2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -21,10 +23,16 @@
 #include "haylen/2d/physics/Backends2DClient.hpp"
 #include "haylen/2d/physics/Bodies2DClient.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/Characters2DClient.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Joints2DClient.hpp"
+#include "haylen/2d/physics/Ragdoll2D.hpp"
+#include "haylen/2d/physics/Ragdolls2DClient.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
+#include "haylen/2d/physics/TopDownVehicle2D.hpp"
+#include "haylen/2d/physics/Vehicle2D.hpp"
+#include "haylen/2d/physics/Vehicles2DClient.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -45,7 +53,7 @@
 
 namespace haylen::physics2d {
 
-Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), jointsService(std::make_unique<Joints2DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters2DService>(*worldsService)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
+Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), jointsService(std::make_unique<Joints2DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles2DService>(*worldsService)), ragdollsService(std::make_unique<Ragdolls2DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters2DService>(*worldsService, *bodiesService)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
 
 Physics2DPlugin::~Physics2DPlugin() = default;
 
@@ -57,7 +65,9 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Bodies2DClient::kName, bodiesService->getObject());
     definition.provide(Characters2DClient::kName, charactersService->getObject());
     definition.provide(Joints2DClient::kName, jointsService->getObject());
+    definition.provide(Ragdolls2DClient::kName, ragdollsService->getObject());
     definition.provide(Shapes2DClient::kName, shapes->getObject());
+    definition.provide(Vehicles2DClient::kName, vehiclesService->getObject());
     definition.provide(Worlds2DClient::kName, worldsService->getObject());
     definition.readSection(kSection);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
@@ -73,6 +83,8 @@ void Physics2DPlugin::start(core::Engine& engine) {
     worldsService->start(engine, lifetimes);
     bodiesService->start(engine);
     jointsService->start(engine);
+    vehiclesService->start(engine);
+    ragdollsService->start(engine);
     charactersService->start(engine);
     backendsService->start(lifetimes, *jobs);
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
@@ -93,6 +105,10 @@ void Physics2DPlugin::start(core::Engine& engine) {
 
     engine.getTypes().add<Body2D>();
     engine.getTypes().add<Joint2D>();
+    engine.getTypes().add<Character2D>();
+    engine.getTypes().add<Vehicle2D>();
+    engine.getTypes().add<TopDownVehicle2D>();
+    engine.getTypes().add<Ragdoll2D>();
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     body = std::make_shared<BodyComponent2D>(engine.getTypes(), treeWorlds, categories);
@@ -114,6 +130,8 @@ void Physics2DPlugin::stop(core::Engine&) {
 
     backendsService->stop();
     charactersService->stop();
+    ragdollsService->stop();
+    vehiclesService->stop();
     jointsService->stop();
     bodiesService->stop();
     worldsService->stop();

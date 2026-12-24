@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <memory>
 #include <optional>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
@@ -13,12 +14,13 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "physics/SharedHelper.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Grabber2D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Grabber2D>> {
     static constexpr const char* kName = "haylen.Grabber2D";
-    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Grabber2D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Grabber2D>;
 };
 
 } // namespace haylen::lua
@@ -47,7 +49,7 @@ int GrabberBinding::addGrabber(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Grabber2D>>(L, world, options);
+    lua::Userdata::emplace<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Grabber2D>>(L, world, std::make_shared<haylen::physics2d::Grabber2D>(*world, options));
     OwnerBinding<haylen::physics2d::Grabber2D>::keep(L);
     return 1;
 }
@@ -148,7 +150,7 @@ int GrabberBinding::setDampingRatio(lua_State* L) {
 }
 
 void GrabberBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Grabber2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Grabber2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Grabber2D>::isValid>).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("target", &lua::Binding::native<&getTarget>).property("handle", &lua::Binding::native<&getHandle>).property("force", &lua::Binding::native<&getForce>).property("pickRadius", &lua::Binding::native<&getPickRadius>, &lua::Binding::native<&setPickRadius>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("hertz", &lua::Binding::native<&getHertz>, &lua::Binding::native<&setHertz>).property("dampingRatio", &lua::Binding::native<&getDampingRatio>, &lua::Binding::native<&setDampingRatio>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Grabber2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Grabber2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Grabber2D>::isValid>).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("target", &lua::Binding::native<&getTarget>).property("handle", &lua::Binding::native<&getHandle>).property("force", &lua::Binding::native<&getForce>).property("pickRadius", &lua::Binding::native<&getPickRadius>, &lua::Binding::native<&setPickRadius>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("hertz", &lua::Binding::native<&getHertz>, &lua::Binding::native<&setHertz>).property("dampingRatio", &lua::Binding::native<&getDampingRatio>, &lua::Binding::native<&setDampingRatio>).install();
 }
 
 } // namespace haylen::lua::physics2d

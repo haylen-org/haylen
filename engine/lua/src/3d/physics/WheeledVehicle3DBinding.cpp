@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "3d/physics/HelperObjects3D.hpp"
+#include "3d/physics/Vehicle3DBinding.hpp"
 #include "3d/physics/VehicleParts3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -11,6 +11,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "physics/HelperObjects.hpp"
 #include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
@@ -131,7 +132,7 @@ void WheeledVehicle3DBinding::install(lua_State* L) {
     using Input = Vehicle::Input;
     using Parts = VehicleParts3DBinding;
     lua::ClassBuilder<ScriptedVehicle>(L).function("wheel", &lua::Binding::native<&Parts::wheel<Vehicle>>).function("destroy", &lua::Binding::native<&Parts::destroy<Vehicle>>).property("valid", &Parts::isValid<Vehicle>).property("forward", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::forward>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::forward>>).property("right", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::right>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::right>>).property("brake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::brake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::brake>>).property("handBrake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::handBrake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::handBrake>>).property("steering", &lua::Binding::native<&getSteering>).property("rpm", &lua::Binding::native<&Parts::getRPM<Vehicle>>).property("gear", &lua::Binding::native<&Parts::getGear<Vehicle>>, &lua::Binding::native<&Parts::setGear<Vehicle>>).property("wheelCount", &lua::Binding::native<&Parts::getWheelCount<Vehicle>>).property("body", &lua::Binding::native<&Parts::getBody<Vehicle>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedVehicle>>).install();
-    HelperObjects3D<haylen::physics3d::WheeledVehicle3D>::add(L);
+    lua::physics::HelperObjects<haylen::physics3d::World, haylen::physics3d::WheeledVehicle3D, Vehicle3DBinding>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

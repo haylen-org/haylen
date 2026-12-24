@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <memory>
 #include <optional>
 #include <span>
 
@@ -19,12 +20,13 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "physics/SharedHelper.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Fluid2D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Fluid2D>> {
     static constexpr const char* kName = "haylen.Fluid2D";
-    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Fluid2D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Fluid2D>;
 };
 
 } // namespace haylen::lua
@@ -55,7 +57,7 @@ int FluidBinding::addFluid(lua_State* L) {
         options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, world, options);
+    lua::Userdata::emplace<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Fluid2D>>(L, world, std::make_shared<haylen::physics2d::Fluid2D>(*world, options));
     OwnerBinding<haylen::physics2d::Fluid2D>::keep(L);
     return 1;
 }
@@ -177,7 +179,7 @@ int FluidBinding::stepMilliseconds(lua_State* L) {
 }
 
 void FluidBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
 }
 
 } // namespace haylen::lua::physics2d

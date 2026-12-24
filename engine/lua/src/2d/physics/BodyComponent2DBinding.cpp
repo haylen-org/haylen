@@ -44,6 +44,13 @@ void BodyComponent2DBinding::addWorld(lua_State* L, int index) {
     lua_pop(L, 1);
 }
 
+bool BodyComponent2DBinding::pushWorldObject(lua_State* L, const haylen::physics2d::World2D* world) {
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    const bool held = lua_rawgetp(L, -1, world) != LUA_TNIL;
+    lua_remove(L, -2);
+    return held;
+}
+
 // Returns the body of a body component with `body(component)`, or nil while the body waits for a physics world or for its node to turn on, or while Lua holds no object of its physics world.
 int BodyComponent2DBinding::componentBody(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);

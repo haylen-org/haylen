@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <variant>
 
 #include "2d/physics/ContractTypes2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
@@ -22,6 +23,10 @@
 #include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StepHook2DClient.hpp"
+#include "haylen/2d/physics/TopDownVehicle2D.hpp"
+#include "haylen/2d/physics/Vehicle2D.hpp"
+#include "haylen/2d/physics/Vehicles2DClient.hpp"
+#include "haylen/2d/physics/Vehicles2DProvider.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/2d/physics/Worlds2DProvider.hpp"
@@ -30,7 +35,7 @@
 
 namespace haylen::physics2d {
 
-// The types of 2D that the providers of the worlds, the bodies, the joints and the characters take, with the conversions that differ between the dimensions.
+// The types of 2D that the providers of the worlds, the bodies, the joints, the vehicles and the characters take, with the conversions that differ between the dimensions.
 struct ServiceTypes2D {
     using Provider = Worlds2DProvider;
     using Client = Worlds2DClient;
@@ -38,11 +43,14 @@ struct ServiceTypes2D {
     using BodiesClient = Bodies2DClient;
     using JointsProvider = Joints2DProvider;
     using JointsClient = Joints2DClient;
+    using VehiclesProvider = Vehicles2DProvider;
+    using VehiclesClient = Vehicles2DClient;
     using SimulationClient = Simulation2DClient;
     using Convert = ContractTypes2D;
     using World = World2D;
     using Body = Body2D;
     using Joint = Joint2D;
+    using Vehicle = std::variant<Vehicle2D*, TopDownVehicle2D*>;
     using Node = nodes2d::Node2D;
     using Shape = CollisionShape2D;
     using RayBatch = RayBatch2D;

@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "WalkerPlugin.h"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/Characters2DClient.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
@@ -14,6 +16,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
@@ -74,6 +77,27 @@ TEST_F(ContractCharacters2DTest, APluginWalksACharacterToAWallAndTakesItAway) {
     walker().leave(walkerObject.self);
     EXPECT_EQ(world->getBodyCount(), bodies);
     EXPECT_EQ(walker().getPlace(walkerObject.self, &place, &grounded, nullptr), HAYLEN_RESULT_STALE);
+}
+
+// A character of the C++ code of the app is the same to a plugin: the list of its world, the search by its body and the object of the app name one handle, and the plugin moves it and takes it away.
+TEST_F(ContractCharacters2DTest, APluginReachesTheCharacterOfTheApp) {
+    const auto hero = std::make_shared<Character2D>(*world, Character2D::Options{.position = {0.0F, 200.0F}});
+    const auto characters = app.engine().getClient<Characters2DClient>();
+    const HaylenHandle asked = app.engine().getClient<Worlds2DClient>().getOfTree(tree);
+    std::vector<HaylenHandle> found;
+    // clang-format off
+    const HaylenSink sink{.write = [](void* list, const void* item) { static_cast<std::vector<HaylenHandle>*>(list)->push_back(static_cast<const HaylenPhysics2DCharacters2DCharacterEntry*>(item)->character); }, .user = &found};
+    // clang-format on
+    characters.listCharacters(asked, sink);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(characters.fromInstance({.type = app.engine().getTypes().get<Character2D>().getId(), .pointer = hero.get()}), found.front());
+    EXPECT_EQ(characters.findOfBody(asked, hero->getBody().getId()), found.front());
+
+    static_cast<void>(characters.move(found.front(), {30.0F, 0.0F}));
+    EXPECT_NEAR(hero->getPosition().x, 30.0F, 0.1F);
+    characters.release(found.front());
+    EXPECT_FALSE(hero->isValid());
+    EXPECT_EQ(world->getBodyCount(), 1U);
 }
 
 // A character goes with its world, so a plugin that still holds its handle gets a failure instead of the memory that the world left.
