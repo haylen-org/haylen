@@ -51,7 +51,7 @@ Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint`, `drawViews` and `hasPendingSteps`.
-Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'nodesWorld', 'shiftOrigin', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'nodesWorld', 'shiftOrigin', 'rayAt', 'hasDrawn', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -281,6 +281,12 @@ function Stage3D.changePost(camera, changes)
     camera.post = post
 end
 
+-- Tells whether a view of this test drew, from the first update after the frame that drew it. A test that checks what a view leaves behind, such as the levels it drew or what a ray meets, waits for it, since the statistics count the views of the last frame, which in the first update of a test are those of the scene before it.
+function Stage3D:hasDrawn()
+    self.stageDrawn = self.stageDrawn or (self.stageRendered and graphics3d.stats().views > 0) or false
+    return self.stageDrawn
+end
+
 -- The render world of the pane of the index.
 function Stage3D:renderWorld(pane)
     return self.orbit.panes[pane or 1].world
@@ -423,6 +429,7 @@ end
 -- Draws the worlds through the cameras, then the bands over the panes, the handles, the aim cursor and what the test draws over them in the coordinates of the screen, clipped to the play area, so a handle near its edge never draws over the frame around it.
 function Stage3D:render()
     self:drawViews()
+    self.stageRendered = self.stage ~= nil
     if not self.area then
         return
     end

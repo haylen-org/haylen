@@ -13,14 +13,14 @@ local ProceduralTextures = haylen.class('ProceduralTextures', Stage3D)
 ProceduralTextures.file = 'models-3d/boards.glb'
 ProceduralTextures.boards = {'Marble', 'Terrazzo', 'Tiles'}
 ProceduralTextures.sizes = {{id = '32', text = '32'}, {id = '128', text = '128'}, {id = '512', text = '512'}, {id = '1024', text = '1024'}, {id = '2048', text = '2048'}}
-ProceduralTextures.size = 512
+ProceduralTextures.size = 1024
 ProceduralTextures.yaw = math.rad(18)
 ProceduralTextures.pitch = math.rad(14)
 
 ProceduralTextures.claim = 'Every graph of the file paints a texture of the size that the load asks for'
 
 ProceduralTextures.code = [[
-local model = assets.loadAsync('models-3d/boards.glb', 'model3d', {proceduralSize = 512, owner = self}):await()
+local model = assets.loadAsync('models-3d/boards.glb', 'model3d', {proceduralSize = 1024, owner = self}):await()
 model:instantiate(tree)]]
 
 function ProceduralTextures:enter()
