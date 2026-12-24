@@ -93,11 +93,20 @@ std::uint8_t NavMesh2D::getArea(std::string_view name) const {
     throw std::invalid_argument("The navigation mesh has no area \"" + std::string(name) + "\". Name it in the geometry that the mesh builds from.");
 }
 
+void NavMesh2D::requirePoint(math::Vec2 point) {
+    if (!point.isFinite()) {
+        throw std::invalid_argument("The points of a query of a navigation mesh must be finite numbers.");
+    }
+}
+
 std::optional<NavMesh2D::Location> NavMesh2D::findNearest(math::Vec2 point, const QueryOptions& options) const {
+    requirePoint(point);
     return backend->findNearest(point, options);
 }
 
 NavMesh2D::Path NavMesh2D::findPath(math::Vec2 start, math::Vec2 goal, const QueryOptions& options) const {
+    requirePoint(start);
+    requirePoint(goal);
     if (!std::isfinite(options.radius) || options.radius < 0.0F) {
         throw std::invalid_argument("The radius of a path search must be a finite number of at least zero.");
     }
@@ -109,14 +118,19 @@ NavMesh2D::Path NavMesh2D::findPath(math::Vec2 start, math::Vec2 goal, const Que
 }
 
 std::optional<NavRayHit2D> NavMesh2D::raycast(math::Vec2 start, math::Vec2 end, const QueryOptions& options) const {
+    requirePoint(start);
+    requirePoint(end);
     return backend->raycast(start, end, options);
 }
 
 std::optional<NavMesh2D::Location> NavMesh2D::moveAlongSurface(math::Vec2 start, math::Vec2 end, const QueryOptions& options) const {
+    requirePoint(start);
+    requirePoint(end);
     return backend->moveAlongSurface(start, end, options);
 }
 
 std::optional<NavMesh2D::WallHit> NavMesh2D::findDistanceToWall(math::Vec2 point, float radius, const QueryOptions& options) const {
+    requirePoint(point);
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a search for walls must be a finite number above zero.");
     }
@@ -129,6 +143,7 @@ std::optional<NavMesh2D::Location> NavMesh2D::findRandomPoint(math::Random& rand
 }
 
 std::optional<NavMesh2D::Location> NavMesh2D::findRandomPointAround(math::Vec2 center, float radius, math::Random& random, const QueryOptions& options) const {
+    requirePoint(center);
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a random point around a center must be a finite number above zero.");
     }

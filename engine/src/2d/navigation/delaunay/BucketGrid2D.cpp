@@ -14,11 +14,11 @@ void BucketGrid2D::clear() noexcept {
 }
 
 int BucketGrid2D::clampColumn(float x) const noexcept {
-    return std::clamp(static_cast<int>(std::floor((x - origin.x) / cellSize)), 0, columns - 1);
+    return static_cast<int>(std::clamp(std::floor((x - origin.x) / cellSize), 0.0F, static_cast<float>(columns - 1)));
 }
 
 int BucketGrid2D::clampRow(float y) const noexcept {
-    return std::clamp(static_cast<int>(std::floor((y - origin.y) / cellSize)), 0, rows - 1);
+    return static_cast<int>(std::clamp(std::floor((y - origin.y) / cellSize), 0.0F, static_cast<float>(rows - 1)));
 }
 
 BucketGrid2D::Range BucketGrid2D::getRange(const math::Rect2D& area) const noexcept {

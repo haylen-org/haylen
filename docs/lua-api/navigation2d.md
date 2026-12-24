@@ -1865,6 +1865,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The position and the rotation of an obstacle must be finite numbers.` | An obstacle stands at a point or a turn that is not finite. |
 | `The area of a rebuild must touch the bounds that the navigation mesh was built for.` | The rectangle of `mesh:rebuildAsync` lies outside the mesh. |
 | `The option "searchExtents" of a query of a navigation mesh must be a vector of finite numbers of at least zero.` | The `searchExtents` of a query is negative or not finite. |
+| `The points of a query of a navigation mesh must be finite numbers.` | A point of a query of a mesh, such as the goal of `mesh:findPath`, is not finite. |
 | `The radius of a path search must be a finite number of at least zero.` | The `radius` of a query is negative or not finite. |
 | `A path search keeps at least 1 polygon and 2 points.` | The `maxPolygons` or `maxPoints` of a query is too small. |
 | `The radius of a search for walls must be a finite number above zero.` | The radius of `mesh:findDistanceToWall` is zero or less. |

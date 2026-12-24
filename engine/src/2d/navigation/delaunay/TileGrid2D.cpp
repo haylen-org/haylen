@@ -41,10 +41,10 @@ TileGrid2D::Range TileGrid2D::getRange(const math::Rect2D& area) const noexcept 
     }
 
     return {
-        .minX = std::clamp(static_cast<int>(std::floor(min.x)), 0, columns - 1),
-        .minY = std::clamp(static_cast<int>(std::floor(min.y)), 0, rows - 1),
-        .maxX = std::clamp(static_cast<int>(std::floor(max.x)), 0, columns - 1),
-        .maxY = std::clamp(static_cast<int>(std::floor(max.y)), 0, rows - 1),
+        .minX = static_cast<int>(std::clamp(std::floor(min.x), 0.0F, static_cast<float>(columns - 1))),
+        .minY = static_cast<int>(std::clamp(std::floor(min.y), 0.0F, static_cast<float>(rows - 1))),
+        .maxX = static_cast<int>(std::clamp(std::floor(max.x), 0.0F, static_cast<float>(columns - 1))),
+        .maxY = static_cast<int>(std::clamp(std::floor(max.y), 0.0F, static_cast<float>(rows - 1))),
     };
 }
 

@@ -168,6 +168,7 @@ class NavMesh2D final {
   private:
     // Throws `std::invalid_argument` for settings out of their range and geometry without polygons.
     static void requireBake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    static void requirePoint(math::Vec2 point);
     static void requireObstacle(const NavObstacle2D& obstacle);
 
     std::unique_ptr<NavMeshBackend2D> backend;
