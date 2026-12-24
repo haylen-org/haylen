@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `4a528983c3588bb59695176497b444c8b3e7c223725e59faa979831615e5e43a`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `917b2c62e10977fb293a8f22eaa1c1571bb3c415c0950290fc1525a077e10676`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,7 +19,7 @@ typedef struct HaylenSpatial2DIndexes2DOptions {
     uint32_t structure;
     float margin;
     float cellSize;
-    HaylenRect area;
+    HaylenRect bounds;
     uint32_t maxEntries;
     uint32_t maxDepth;
 } HaylenSpatial2DIndexes2DOptions;

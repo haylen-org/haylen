@@ -26,7 +26,7 @@ class Indexes2DServiceTest : public ::testing::Test {
     }
 
     [[nodiscard]] static Indexes2DClient::Options optionsOf(Indexes2DClient::Structure structure) {
-        return {.structure = structure, .margin = 1.0F, .cellSize = 16.0F, .area = {-100.0F, -100.0F, 200.0F, 200.0F}, .maxEntries = 4, .maxDepth = 6, .next = nullptr};
+        return {.structure = structure, .margin = 1.0F, .cellSize = 16.0F, .bounds = {-100.0F, -100.0F, 200.0F, 200.0F}, .maxEntries = 4, .maxDepth = 6, .next = nullptr};
     }
 
     // The ids that a query writes, joined by commas.

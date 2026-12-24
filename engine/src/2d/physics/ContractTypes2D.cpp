@@ -87,11 +87,11 @@ WorldStats2D ContractTypes2D::fromContract(const Simulation2DClient::Stats& valu
     };
 }
 
-Simulation2DClient::Transform ContractTypes2D::toContract(const Body2D::Transform& value) noexcept {
+Simulation2DClient::BodyTransform ContractTypes2D::toContract(const Body2D::Transform& value) noexcept {
     return {.position = value.position, .rotation = value.rotation};
 }
 
-Body2D::Transform ContractTypes2D::fromContract(const Simulation2DClient::Transform& value) noexcept {
+Body2D::Transform ContractTypes2D::fromContract(const Simulation2DClient::BodyTransform& value) noexcept {
     return {.position = value.position, .rotation = value.rotation};
 }
 
@@ -112,11 +112,11 @@ Body2D::MotionLocks ContractTypes2D::fromContract(const Simulation2DClient::Moti
 }
 
 Simulation2DClient::MassData ContractTypes2D::toContract(const Body2D::MassData& value) noexcept {
-    return {.mass = value.mass, .center = value.center, .inertia = value.inertia};
+    return {.mass = value.mass, .centerOfMass = value.center, .inertia = value.inertia};
 }
 
 Body2D::MassData ContractTypes2D::fromContract(const Simulation2DClient::MassData& value) noexcept {
-    return {.mass = value.mass, .center = value.center, .inertia = value.inertia};
+    return {.mass = value.mass, .center = value.centerOfMass, .inertia = value.inertia};
 }
 
 // A material without a one-way direction crosses with a zero one, which no one-way material holds.

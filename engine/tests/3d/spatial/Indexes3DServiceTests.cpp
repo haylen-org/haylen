@@ -29,7 +29,7 @@ class Indexes3DServiceTest : public ::testing::Test {
 
     [[nodiscard]] static Indexes3DClient::Options optionsOf(Indexes3DClient::Structure structure) {
         const math::Box3D region{.min = {-100.0F, -100.0F, -100.0F}, .max = {100.0F, 100.0F, 100.0F}};
-        return {.structure = structure, .margin = 0.1F, .cellSize = 4.0F, .region = region, .maxEntries = 4, .maxDepth = 6, .looseness = 1.0F, .next = nullptr};
+        return {.structure = structure, .margin = 0.1F, .cellSize = 4.0F, .bounds = region, .maxEntries = 4, .maxDepth = 6, .looseness = 1.0F, .next = nullptr};
     }
 
     // The ids that a query writes, joined by commas.

@@ -83,7 +83,7 @@ void Shapes2DService::release(HaylenHandle shape) {
     const std::scoped_lock lock(mutex);
     static_cast<void>(findLocked(shape));
     if (!entries.find(shape)->made) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The engine lent the shape {}, so it ends the loan itself. Release only the shapes that \"create\" made.", shape));
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The engine lent the shape {}, so it ends the loan itself. Release only the shapes that \"create\" made.", shape));
     }
 
     endLoanLocked(shape);

@@ -82,8 +82,8 @@ class ContractTypes2D final {
     [[nodiscard]] static WorldSettings2D fromContract(const Simulation2DClient::Settings& value) noexcept;
     [[nodiscard]] static Simulation2DClient::Stats toContract(const WorldStats2D& value) noexcept;
     [[nodiscard]] static WorldStats2D fromContract(const Simulation2DClient::Stats& value) noexcept;
-    [[nodiscard]] static Simulation2DClient::Transform toContract(const Body2D::Transform& value) noexcept;
-    [[nodiscard]] static Body2D::Transform fromContract(const Simulation2DClient::Transform& value) noexcept;
+    [[nodiscard]] static Simulation2DClient::BodyTransform toContract(const Body2D::Transform& value) noexcept;
+    [[nodiscard]] static Body2D::Transform fromContract(const Simulation2DClient::BodyTransform& value) noexcept;
     [[nodiscard]] static Simulation2DClient::Events toContract(const Body2D::Events& value) noexcept;
     [[nodiscard]] static Body2D::Events fromContract(const Simulation2DClient::Events& value) noexcept;
     [[nodiscard]] static Simulation2DClient::MotionLocks toContract(const Body2D::MotionLocks& value) noexcept;

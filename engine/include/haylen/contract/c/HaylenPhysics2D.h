@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e3dcd721a1d6fac9796d2d42c5f294cbfa8963a6bb382c6dd573d2fb13facafa`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c9c9b0e22dd7119b85f26b9018d6034b51acc08fb22abd81b9cea4097c435b01`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -178,14 +178,14 @@ typedef struct HaylenPhysics2DSimulation2DStats {
 static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_STATS_TYPE = 0x19BAD962587DAE8DULL;
 
 // Where a body stands.
-typedef struct HaylenPhysics2DSimulation2DTransform {
+typedef struct HaylenPhysics2DSimulation2DBodyTransform {
     HaylenStruct header;
     HaylenVec2 position;
     float rotation;
-} HaylenPhysics2DSimulation2DTransform;
+} HaylenPhysics2DSimulation2DBodyTransform;
 
-// The id of the type of `HaylenPhysics2DSimulation2DTransform`, the hash of `haylen.physics2d.Simulation2D.Transform`.
-static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE = 0xBEDEB03CA887404EULL;
+// The id of the type of `HaylenPhysics2DSimulation2DBodyTransform`, the hash of `haylen.physics2d.Simulation2D.BodyTransform`.
+static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE = 0xC87514E5DEA68FB2ULL;
 
 // The events that the parts of a body report after each step.
 typedef struct HaylenPhysics2DSimulation2DEvents {
@@ -213,7 +213,7 @@ static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_MOTION_LOCKS_TYPE = 0x00E983
 typedef struct HaylenPhysics2DSimulation2DMassData {
     HaylenStruct header;
     float mass;
-    HaylenVec2 center;
+    HaylenVec2 centerOfMass;
     float inertia;
 } HaylenPhysics2DSimulation2DMassData;
 
@@ -291,7 +291,7 @@ typedef struct HaylenPhysics2DSimulation2DPush {
     uint32_t kind;
     HaylenVec2 value;
     HaylenVec2 point;
-    bool atPoint;
+    bool hasPoint;
     bool wake;
 } HaylenPhysics2DSimulation2DPush;
 
@@ -347,7 +347,7 @@ static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_BREAK_TYPE = 0xA272ED1099AFB
 typedef struct HaylenPhysics2DSimulation2DMove {
     HaylenStruct header;
     HaylenHandle body;
-    HaylenPhysics2DSimulation2DTransform transform;
+    HaylenPhysics2DSimulation2DBodyTransform transform;
 } HaylenPhysics2DSimulation2DMove;
 
 // The id of the type of `HaylenPhysics2DSimulation2DMove`, the hash of `haylen.physics2d.Simulation2D.Move`.
@@ -526,7 +526,7 @@ static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_HIT_TYPE = 0x63BA069796EC972
 typedef struct HaylenPhysics2DSimulation2DShapeCast {
     HaylenStruct header;
     HaylenHandle shape;
-    HaylenPhysics2DSimulation2DTransform start;
+    HaylenPhysics2DSimulation2DBodyTransform start;
     HaylenVec2 motion;
 } HaylenPhysics2DSimulation2DShapeCast;
 
@@ -613,7 +613,7 @@ static const uint64_t HAYLEN_PHYSICS2D_BODIES2D_MASS_TYPE = 0x76CF41B7A5310F13UL
 // How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
 typedef struct HaylenPhysics2DBodies2DPushOptions {
     HaylenStruct header;
-    bool atPoint;
+    bool hasPoint;
     HaylenVec2 point;
     bool keepsAsleep;
 } HaylenPhysics2DBodies2DPushOptions;
@@ -1047,13 +1047,13 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Returns how a body moves.
     uint32_t (*getBodyType)(void* self, HaylenHandle body);
     // Changes how a body moves.
-    void (*setBodyType)(void* self, HaylenHandle body, uint32_t type);
+    void (*setBodyType)(void* self, HaylenHandle body, uint32_t value);
     // Returns where a body stands.
-    void (*getBodyTransform)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DTransform* result);
+    void (*getBodyTransform)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DBodyTransform* result);
     // Moves a body at once.
-    HaylenResult (*setBodyTransform)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* transform, HaylenError* error);
+    HaylenResult (*setBodyTransform)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* value, HaylenError* error);
     // Gives a body the velocities that bring it to the target in the time.
-    HaylenResult (*moveBody)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* target, float seconds, HaylenError* error);
+    HaylenResult (*moveBody)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* target, float seconds, HaylenError* error);
     // Returns a vector of a body.
     HaylenVec2 (*getBodyVector)(void* self, HaylenHandle body, uint32_t which);
     // Sets the velocity of the center of mass of a body.
@@ -1073,11 +1073,11 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Returns the motions that a body never makes.
     void (*getMotionLocks)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DMotionLocks* result);
     // Sets the motions that a body never makes.
-    HaylenResult (*setMotionLocks)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMotionLocks* locks, HaylenError* error);
+    HaylenResult (*setMotionLocks)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMotionLocks* value, HaylenError* error);
     // Returns the mass of a body.
     void (*getMassData)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DMassData* result);
     // Sets the mass of a body.
-    HaylenResult (*setMassData)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMassData* mass, HaylenError* error);
+    HaylenResult (*setMassData)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMassData* value, HaylenError* error);
     // Takes the mass, the center of mass and the inertia of a body from its parts again.
     void (*resetMass)(void* self, HaylenHandle body);
     // Returns the velocity of a point of a body.
@@ -1147,15 +1147,15 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Returns the spring of the constraint of a joint.
     void (*getConstraintSpring)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DSpring* result);
     // Sets the spring of the constraint of a joint and wakes its bodies.
-    HaylenResult (*setConstraintSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* spring, HaylenError* error);
+    HaylenResult (*setConstraintSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* value, HaylenError* error);
     // Returns the spring of a joint.
     void (*getJointSpring)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DSpring* result);
     // Sets the spring of a joint and wakes its bodies.
-    HaylenResult (*setJointSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* spring, HaylenError* error);
+    HaylenResult (*setJointSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* value, HaylenError* error);
     // Returns the motor of a joint.
     void (*getJointMotor)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DMotor* result);
     // Sets the motor of a joint and wakes its bodies.
-    HaylenResult (*setJointMotor)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DMotor* motor, HaylenError* error);
+    HaylenResult (*setJointMotor)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DMotor* value, HaylenError* error);
     // Sets the limits of a joint, turns them on and wakes its bodies.
     void (*setJointLimits)(void* self, HaylenHandle joint, float lower, float upper);
     // Makes the motion of a character around its kinematic body of options that the character checked.
@@ -1169,7 +1169,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Writes every hit of a shape that moves into the sink in no order.
     HaylenResult (*castShapeAll)(void* self, const HaylenPhysics2DSimulation2DShapeCast* cast, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found.
-    HaylenResult (*overlapShape)(void* self, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    HaylenResult (*overlapShape)(void* self, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part that holds the point into the sink, each once.
     HaylenResult (*queryPoint)(void* self, HaylenVec2 point, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part that overlaps the circle into the sink, each once.
@@ -1237,11 +1237,11 @@ typedef struct HaylenPhysics2DBodies2DTable {
     // Returns the node whose component `body2d` built a body, such as the body that a ray hit.
     HaylenResult (*findNode)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics2DBodies2DNodeOfBody* result, HaylenError* error);
     // Returns where a body stands.
-    HaylenResult (*getTransform)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics2DSimulation2DTransform* result, HaylenError* error);
+    HaylenResult (*getTransform)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics2DSimulation2DBodyTransform* result, HaylenError* error);
     // Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`.
-    HaylenResult (*setTransform)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* transform, HaylenError* error);
+    HaylenResult (*setTransform)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* transform, HaylenError* error);
     // Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it.
-    HaylenResult (*moveTo)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* transform, float seconds, HaylenError* error);
+    HaylenResult (*moveTo)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* transform, float seconds, HaylenError* error);
     // Returns the velocity of the center of mass of a body.
     HaylenResult (*getLinearVelocity)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec2* result, HaylenError* error);
     // Changes the velocity of the center of mass of a body.
@@ -1461,13 +1461,13 @@ typedef struct HaylenPhysics2DWorlds2DTable {
     // Casts many rays in one call on the workers of the engine and writes the closest hit of each one, so thousands of rays cost a fraction of separate calls. The views hold floats of 32 bits, as the batches of rays of scripts do. It takes at most 1048576 rays.
     HaylenResult (*raycastBatch)(void* self, HaylenHandle world, varn_dataview* rays, const HaylenPhysics2DSimulation2DQueryFilter* filter, varn_dataview* hits, varn_dataview* bodies, HaylenError* error);
     // Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing.
-    HaylenResult (*castShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error);
+    HaylenResult (*castShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error);
     // Returns any hit of a shape that moves, which stops at the first one that it finds.
-    HaylenResult (*castShapeAny)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error);
+    HaylenResult (*castShapeAny)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error);
     // Writes every hit of a shape that moves into the sink, sorted from its start.
-    HaylenResult (*castShapeAll)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error);
+    HaylenResult (*castShapeAll)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the bodies that a shape overlaps where it stands into the sink, each once.
-    HaylenResult (*overlapShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    HaylenResult (*overlapShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies that hold a point into the sink, each once.
     HaylenResult (*queryPoint)(void* self, HaylenHandle world, HaylenVec2 point, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies that overlap a circle into the sink, each once.

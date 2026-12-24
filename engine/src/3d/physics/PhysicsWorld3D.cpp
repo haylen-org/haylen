@@ -1017,7 +1017,7 @@ void PhysicsWorld3D::overlapShape(const CollisionShape3D& shape, const Body3D::T
 void PhysicsWorld3D::queryPoint(math::Vec3 point, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
     const Simulation3D& simulated = getSimulation();
     QueryValidator3D::checkPoint("point", point);
-    simulated.collidePoint(point, resolveFilter(filter), queryBodies);
+    simulated.queryPoint(point, resolveFilter(filter), queryBodies);
     takeBodies(bodies);
 }
 
@@ -1027,9 +1027,9 @@ void PhysicsWorld3D::querySphere(const math::Sphere3D& sphere, std::vector<Body3
     QueryValidator3D::checkSphere(sphere);
     const Simulation3D::QueryFilter resolved = resolveFilter(filter);
     if (sphere.radius > 0.0F) {
-        simulated.collideSphere(sphere, resolved, queryBodies);
+        simulated.querySphere(sphere, resolved, queryBodies);
     } else {
-        simulated.collidePoint(sphere.center, resolved, queryBodies);
+        simulated.queryPoint(sphere.center, resolved, queryBodies);
     }
 
     takeBodies(bodies);
@@ -1038,7 +1038,7 @@ void PhysicsWorld3D::querySphere(const math::Sphere3D& sphere, std::vector<Body3
 void PhysicsWorld3D::queryBox(const math::Box3D& box, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
     const Simulation3D& simulated = getSimulation();
     QueryValidator3D::checkBox(box);
-    simulated.overlapBounds(box, resolveFilter(filter), queryBodies);
+    simulated.queryBox(box, resolveFilter(filter), queryBodies);
     takeBodies(bodies);
 }
 

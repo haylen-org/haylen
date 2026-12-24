@@ -1175,16 +1175,16 @@ void Simulation3D::collideContacts(const physics3d::CollisionShape3D& shape, con
     queries.collideContacts(CollisionShape3D::of(shape), transform, filter, hits);
 }
 
-void Simulation3D::collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
-    queries.collidePoint(point, filter, bodies);
+void Simulation3D::queryPoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.queryPoint(point, filter, bodies);
 }
 
-void Simulation3D::collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
-    queries.collideSphere(sphere, filter, bodies);
+void Simulation3D::querySphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.querySphere(sphere, filter, bodies);
 }
 
-void Simulation3D::overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
-    queries.overlapBounds(box, filter, bodies);
+void Simulation3D::queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.queryBox(box, filter, bodies);
 }
 
 Simulation3D::JointId Simulation3D::addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) {

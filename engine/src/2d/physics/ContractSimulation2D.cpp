@@ -223,7 +223,7 @@ math::Vec2 ContractSimulation2D::getVelocityAt(BodyId id, math::Vec2 point) cons
 }
 
 void ContractSimulation2D::pushBody(BodyId id, Push which, math::Vec2 value, std::optional<math::Vec2> point, bool wake) {
-    const Simulation2DClient::Push push{.kind = ContractTypes2D::toEnum<Simulation2DClient::PushKind>(which), .value = value, .point = point.value_or(math::Vec2{}), .atPoint = point.has_value(), .wake = wake};
+    const Simulation2DClient::Push push{.kind = ContractTypes2D::toEnum<Simulation2DClient::PushKind>(which), .value = value, .point = point.value_or(math::Vec2{}), .hasPoint = point.has_value(), .wake = wake};
     client.pushBody(id, push);
 }
 

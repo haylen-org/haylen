@@ -15,7 +15,7 @@
 namespace haylen::animation2d {
 
 void SpriteAtlas2D::describe(core::TypeBuilder<SpriteAtlas2D>& type) {
-    type.name("SpriteAtlas");
+    type.name("SpriteAtlas2D");
 }
 
 math::Rect2D SpriteAtlas2D::readRect(const Document& value) {

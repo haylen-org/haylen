@@ -58,7 +58,7 @@ struct ServiceTypes2D {
     using EngineHit = RaycastHit2D;
     using Vector = math::Vec2;
     using Turn = float;
-    using Place = Simulation2DClient::Transform;
+    using Place = Simulation2DClient::BodyTransform;
     using Ray = Simulation2DClient::Ray;
     using QueryFilter = Simulation2DClient::QueryFilter;
     using BodyEntry = Simulation2DClient::BodyEntry;

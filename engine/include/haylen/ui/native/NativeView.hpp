@@ -67,14 +67,14 @@ class NativeView final : public Component {
     };
 
     // The plugin sent an event of the view, with the kind that the plugin names it by, such as `moved`, and its JSON as text, since the event of every node already carries the name `nativeEvent`.
-    struct PluginEvent {
+    struct Event {
         static constexpr std::string_view kName = "nativeEvent";
 
         std::string kind;
         std::string data;
 
-        static void describe(core::TypeBuilder<PluginEvent>& type) {
-            type.name("NativeViewEvent").category(core::TypeDescriptor::Category::Event).field<&PluginEvent::kind>("kind").field<&PluginEvent::data>("data");
+        static void describe(core::TypeBuilder<Event>& type) {
+            type.name("NativeViewEvent").category(core::TypeDescriptor::Category::Event).field<&Event::kind>("kind").field<&Event::data>("data");
         }
     };
 

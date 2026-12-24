@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8b383dcc94951f3ad254588eca863ec3c95bbba5f1cafa8192991101093704ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ea699e84f2ec22a72175e19f437f94f09853855802267e68446bc5dfe7bd5c75`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1083,7 +1083,7 @@ static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_MASS_TYPE = 0x4920D4BA0492D9FDUL
 // How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
 typedef struct HaylenPhysics3DBodies3DPushOptions {
     HaylenStruct header;
-    bool atPoint;
+    bool hasPoint;
     HaylenVec3 point;
     bool keepsAsleep;
 } HaylenPhysics3DBodies3DPushOptions;
@@ -1673,7 +1673,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Removes a child of the own copy of a mutable compound of a body.
     void (*removeChild)(void* self, HaylenHandle body, uint64_t index);
     // Moves a child of the own copy of a mutable compound of a body.
-    HaylenResult (*setChildTransform)(void* self, HaylenHandle body, uint64_t index, const HaylenPhysics3DBodyTransform3D* transform, HaylenError* error);
+    HaylenResult (*setChildTransform)(void* self, HaylenHandle body, uint64_t index, const HaylenPhysics3DBodyTransform3D* value, HaylenError* error);
     // Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it.
     HaylenResult (*addJoint)(void* self, const HaylenPhysics3DSimulation3DJointOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a joint, with the gears and the racks and pinions that follow it.
@@ -1795,11 +1795,11 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place.
     HaylenResult (*collideContacts)(void* self, const HaylenPhysics3DSimulation3DPlacedShape* placed, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the bodies whose shape holds the point into the sink, each once.
-    HaylenResult (*collidePoint)(void* self, HaylenVec3 point, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    HaylenResult (*queryPoint)(void* self, HaylenVec3 point, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies whose shape overlaps the sphere into the sink, each once.
-    HaylenResult (*collideSphere)(void* self, const HaylenPhysics3DSimulation3DSphere* sphere, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    HaylenResult (*querySphere)(void* self, const HaylenPhysics3DSimulation3DSphere* sphere, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers.
-    HaylenResult (*overlapBounds)(void* self, HaylenBox3D box, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    HaylenResult (*queryBox)(void* self, HaylenBox3D box, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Ends the simulation with its bodies, joints and soft bodies, which the world calls once.
     void (*release)(void* self);
 } HaylenPhysics3DSimulation3DTable;

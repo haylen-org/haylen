@@ -136,9 +136,9 @@ class Simulation3D final : public physics3d::Simulation3D {
     void castShapeAll(const physics3d::CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideShape(const physics3d::CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideContacts(const physics3d::CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
-    void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
-    void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
-    void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void queryPoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void querySphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
 
     [[nodiscard]] JointId addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) override;
     void destroyJoint(JointId id) override;

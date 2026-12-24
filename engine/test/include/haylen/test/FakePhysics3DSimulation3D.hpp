@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `925d4038245852c58bfb2af64c473e36a3fa0eccb035f9b8d52af4bc283773ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5e7a37990f246d12dc1ad34d4f1319dcef546f55feec857ead917f0ffc1d7b89`.
 #pragma once
 
 #include <functional>
@@ -70,7 +70,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<std::uint64_t(HaylenHandle body)> getChildCount;
         std::function<std::uint64_t(HaylenHandle body, const haylen::physics3d::ShapeChild3D& child)> addChild;
         std::function<void(HaylenHandle body, std::uint64_t index)> removeChild;
-        std::function<void(HaylenHandle body, std::uint64_t index, const haylen::physics3d::BodyTransform3D& transform)> setChildTransform;
+        std::function<void(HaylenHandle body, std::uint64_t index, const haylen::physics3d::BodyTransform3D& value)> setChildTransform;
         std::function<HaylenHandle(const haylen::physics3d::Simulation3DClient::JointOptions& options)> addJoint;
         std::function<void(HaylenHandle joint)> destroyJoint;
         std::function<bool(HaylenHandle joint)> isJointValid;
@@ -131,9 +131,9 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<void(const haylen::physics3d::Simulation3DClient::ShapeCast& cast, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> castShapeAll;
         std::function<void(const haylen::physics3d::Simulation3DClient::PlacedShape& placed, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> collideShape;
         std::function<void(const haylen::physics3d::Simulation3DClient::PlacedShape& placed, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> collideContacts;
-        std::function<void(haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> collidePoint;
-        std::function<void(const haylen::physics3d::Simulation3DClient::Sphere& sphere, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> collideSphere;
-        std::function<void(haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> overlapBounds;
+        std::function<void(haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> queryPoint;
+        std::function<void(const haylen::physics3d::Simulation3DClient::Sphere& sphere, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> querySphere;
+        std::function<void(haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> queryBox;
         std::function<void()> release;
     };
 
@@ -566,10 +566,10 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         }
     }
 
-    void setChildTransform(HaylenHandle body, std::uint64_t index, const haylen::physics3d::BodyTransform3D& transform) override {
+    void setChildTransform(HaylenHandle body, std::uint64_t index, const haylen::physics3d::BodyTransform3D& value) override {
         calls.emplace_back("setChildTransform");
         if (answers.setChildTransform) {
-            answers.setChildTransform(body, index, transform);
+            answers.setChildTransform(body, index, value);
         }
     }
 
@@ -1021,24 +1021,24 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         }
     }
 
-    void collidePoint(haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
-        calls.emplace_back("collidePoint");
-        if (answers.collidePoint) {
-            answers.collidePoint(point, filter, bodies);
+    void queryPoint(haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("queryPoint");
+        if (answers.queryPoint) {
+            answers.queryPoint(point, filter, bodies);
         }
     }
 
-    void collideSphere(const haylen::physics3d::Simulation3DClient::Sphere& sphere, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
-        calls.emplace_back("collideSphere");
-        if (answers.collideSphere) {
-            answers.collideSphere(sphere, filter, bodies);
+    void querySphere(const haylen::physics3d::Simulation3DClient::Sphere& sphere, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("querySphere");
+        if (answers.querySphere) {
+            answers.querySphere(sphere, filter, bodies);
         }
     }
 
-    void overlapBounds(haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
-        calls.emplace_back("overlapBounds");
-        if (answers.overlapBounds) {
-            answers.overlapBounds(box, filter, bodies);
+    void queryBox(haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("queryBox");
+        if (answers.queryBox) {
+            answers.queryBox(box, filter, bodies);
         }
     }
 

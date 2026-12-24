@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ef231f7b20a89d99da18057eec58f5f33f8dddb8c40e4e5bac78257cce3cc292`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `80524dacf764406f17fb7558b4b43a81ab98fa10225a890e989a1b6ad6b4622a`.
 #pragma once
 
 #include <functional>
@@ -33,10 +33,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<bool(HaylenHandle body)> isBodyValid;
         std::function<std::uint64_t(HaylenHandle body)> getBodySlot;
         std::function<haylen::physics2d::Simulation2DClient::BodyType(HaylenHandle body)> getBodyType;
-        std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyType type)> setBodyType;
-        std::function<haylen::physics2d::Simulation2DClient::Transform(HaylenHandle body)> getBodyTransform;
-        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform)> setBodyTransform;
-        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& target, float seconds)> moveBody;
+        std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyType value)> setBodyType;
+        std::function<haylen::physics2d::Simulation2DClient::BodyTransform(HaylenHandle body)> getBodyTransform;
+        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& value)> setBodyTransform;
+        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& target, float seconds)> moveBody;
         std::function<haylen::math::Vec2(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyVector which)> getBodyVector;
         std::function<void(HaylenHandle body, haylen::math::Vec2 value)> setBodyLinearVelocity;
         std::function<float(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyValue which)> getBodyValue;
@@ -46,9 +46,9 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<void(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyFlag which)> disableBodyFlag;
         std::function<bool(HaylenHandle body)> hasFastRotation;
         std::function<haylen::physics2d::Simulation2DClient::MotionLocks(HaylenHandle body)> getMotionLocks;
-        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MotionLocks& locks)> setMotionLocks;
+        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MotionLocks& value)> setMotionLocks;
         std::function<haylen::physics2d::Simulation2DClient::MassData(HaylenHandle body)> getMassData;
-        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MassData& mass)> setMassData;
+        std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MassData& value)> setMassData;
         std::function<void(HaylenHandle body)> resetMass;
         std::function<haylen::math::Vec2(HaylenHandle body, haylen::math::Vec2 point)> getVelocityAt;
         std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::Push& push)> pushBody;
@@ -83,18 +83,18 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<void(HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointVector which, haylen::math::Vec2 value)> setJointVector;
         std::function<haylen::physics2d::Simulation2DClient::Load(HaylenHandle joint)> getJointLoad;
         std::function<haylen::physics2d::Simulation2DClient::Spring(HaylenHandle joint)> getConstraintSpring;
-        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& spring)> setConstraintSpring;
+        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& value)> setConstraintSpring;
         std::function<haylen::physics2d::Simulation2DClient::Spring(HaylenHandle joint)> getJointSpring;
-        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& spring)> setJointSpring;
+        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& value)> setJointSpring;
         std::function<haylen::physics2d::Simulation2DClient::Motor(HaylenHandle joint)> getJointMotor;
-        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Motor& motor)> setJointMotor;
+        std::function<void(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Motor& value)> setJointMotor;
         std::function<void(HaylenHandle joint, float lower, float upper)> setJointLimits;
         std::function<haylen::physics2d::CharacterMotion2DClient(HaylenHandle body, const haylen::physics2d::Simulation2DClient::CharacterOptions& options)> createCharacter;
         std::function<haylen::physics2d::Simulation2DClient::Hit(const haylen::physics2d::Simulation2DClient::Ray& ray, haylen::physics2d::Simulation2DClient::Collect collect, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castRay;
         std::function<void(const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> castRayAll;
         std::function<haylen::physics2d::Simulation2DClient::Hit(const haylen::physics2d::Simulation2DClient::ShapeCast& cast, haylen::physics2d::Simulation2DClient::Collect collect, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castShape;
         std::function<void(const haylen::physics2d::Simulation2DClient::ShapeCast& cast, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> castShapeAll;
-        std::function<void(HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> overlapShape;
+        std::function<void(HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> overlapShape;
         std::function<void(haylen::math::Vec2 point, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryPoint;
         std::function<void(const haylen::physics2d::Simulation2DClient::Circle& circle, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryCircle;
         std::function<void(haylen::math::Rect2D area, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryRect;
@@ -258,14 +258,14 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setBodyType(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyType type) noexcept override {
+    void setBodyType(HaylenHandle body, haylen::physics2d::Simulation2DClient::BodyType value) noexcept override {
         calls.emplace_back("setBodyType");
         if (answers.setBodyType) {
-            answers.setBodyType(body, type);
+            answers.setBodyType(body, value);
         }
     }
 
-    [[nodiscard]] haylen::physics2d::Simulation2DClient::Transform getBodyTransform(HaylenHandle body) noexcept override {
+    [[nodiscard]] haylen::physics2d::Simulation2DClient::BodyTransform getBodyTransform(HaylenHandle body) noexcept override {
         calls.emplace_back("getBodyTransform");
         if (answers.getBodyTransform) {
             return answers.getBodyTransform(body);
@@ -273,14 +273,14 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setBodyTransform(HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform) override {
+    void setBodyTransform(HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& value) override {
         calls.emplace_back("setBodyTransform");
         if (answers.setBodyTransform) {
-            answers.setBodyTransform(body, transform);
+            answers.setBodyTransform(body, value);
         }
     }
 
-    void moveBody(HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& target, float seconds) override {
+    void moveBody(HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& target, float seconds) override {
         calls.emplace_back("moveBody");
         if (answers.moveBody) {
             answers.moveBody(body, target, seconds);
@@ -355,10 +355,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setMotionLocks(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MotionLocks& locks) override {
+    void setMotionLocks(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MotionLocks& value) override {
         calls.emplace_back("setMotionLocks");
         if (answers.setMotionLocks) {
-            answers.setMotionLocks(body, locks);
+            answers.setMotionLocks(body, value);
         }
     }
 
@@ -370,10 +370,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setMassData(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MassData& mass) override {
+    void setMassData(HaylenHandle body, const haylen::physics2d::Simulation2DClient::MassData& value) override {
         calls.emplace_back("setMassData");
         if (answers.setMassData) {
-            answers.setMassData(body, mass);
+            answers.setMassData(body, value);
         }
     }
 
@@ -632,10 +632,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setConstraintSpring(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& spring) override {
+    void setConstraintSpring(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& value) override {
         calls.emplace_back("setConstraintSpring");
         if (answers.setConstraintSpring) {
-            answers.setConstraintSpring(joint, spring);
+            answers.setConstraintSpring(joint, value);
         }
     }
 
@@ -647,10 +647,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setJointSpring(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& spring) override {
+    void setJointSpring(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Spring& value) override {
         calls.emplace_back("setJointSpring");
         if (answers.setJointSpring) {
-            answers.setJointSpring(joint, spring);
+            answers.setJointSpring(joint, value);
         }
     }
 
@@ -662,10 +662,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void setJointMotor(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Motor& motor) override {
+    void setJointMotor(HaylenHandle joint, const haylen::physics2d::Simulation2DClient::Motor& value) override {
         calls.emplace_back("setJointMotor");
         if (answers.setJointMotor) {
-            answers.setJointMotor(joint, motor);
+            answers.setJointMotor(joint, value);
         }
     }
 
@@ -714,7 +714,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         }
     }
 
-    void overlapShape(HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override {
+    void overlapShape(HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override {
         calls.emplace_back("overlapShape");
         if (answers.overlapShape) {
             answers.overlapShape(shape, transform, filter, bodies);

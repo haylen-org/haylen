@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c481571b683b8c36213de7cae7b91639ac902bc558336b0b14ee750bf84afff1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c404eb39bb1bfa6bdd83649d96edb7d2ae0e42733e17396547b0c3bda5fa171b`.
 #pragma once
 
 #include <functional>
@@ -15,9 +15,9 @@ class FakePhysics2DBodies2D final : public haylen::physics2d::Bodies2DProvider {
     struct Answers {
         std::function<haylen::physics2d::Bodies2DClient::BodyOfNode(std::uint64_t tree, std::uint64_t node)> findOfNode;
         std::function<haylen::physics2d::Bodies2DClient::NodeOfBody(HaylenHandle world, HaylenHandle body)> findNode;
-        std::function<haylen::physics2d::Simulation2DClient::Transform(HaylenHandle world, HaylenHandle body)> getTransform;
-        std::function<void(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform)> setTransform;
-        std::function<void(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform, float seconds)> moveTo;
+        std::function<haylen::physics2d::Simulation2DClient::BodyTransform(HaylenHandle world, HaylenHandle body)> getTransform;
+        std::function<void(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& transform)> setTransform;
+        std::function<void(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, float seconds)> moveTo;
         std::function<haylen::math::Vec2(HaylenHandle world, HaylenHandle body)> getLinearVelocity;
         std::function<void(HaylenHandle world, HaylenHandle body, haylen::math::Vec2 velocity)> setLinearVelocity;
         std::function<float(HaylenHandle world, HaylenHandle body)> getAngularVelocity;
@@ -54,7 +54,7 @@ class FakePhysics2DBodies2D final : public haylen::physics2d::Bodies2DProvider {
         return {};
     }
 
-    [[nodiscard]] haylen::physics2d::Simulation2DClient::Transform getTransform(HaylenHandle world, HaylenHandle body) override {
+    [[nodiscard]] haylen::physics2d::Simulation2DClient::BodyTransform getTransform(HaylenHandle world, HaylenHandle body) override {
         calls.emplace_back("getTransform");
         if (answers.getTransform) {
             return answers.getTransform(world, body);
@@ -62,14 +62,14 @@ class FakePhysics2DBodies2D final : public haylen::physics2d::Bodies2DProvider {
         return {};
     }
 
-    void setTransform(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform) override {
+    void setTransform(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& transform) override {
         calls.emplace_back("setTransform");
         if (answers.setTransform) {
             answers.setTransform(world, body, transform);
         }
     }
 
-    void moveTo(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::Transform& transform, float seconds) override {
+    void moveTo(HaylenHandle world, HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, float seconds) override {
         calls.emplace_back("moveTo");
         if (answers.moveTo) {
             answers.moveTo(world, body, transform, seconds);

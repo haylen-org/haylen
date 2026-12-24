@@ -150,9 +150,9 @@ class ContractSimulation3D final : public Simulation3D {
     void castShapeAll(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideShape(const CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideContacts(const CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
-    void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& found) const override;
-    void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& found) const override;
-    void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& found) const override;
+    void queryPoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& found) const override;
+    void querySphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& found) const override;
+    void queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& found) const override;
 
   private:
     // The shape that a body took, with the children of its own copy of a mutable compound and the shape that reports that copy, which a change of the children drops.

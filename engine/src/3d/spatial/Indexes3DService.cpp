@@ -172,7 +172,7 @@ std::variant<AabbTree3D, HashGrid3D, KdTree3D, Octree3D> Indexes3DService::make(
         case Indexes3DClient::Structure::KdTree:
             return KdTree3D();
         case Indexes3DClient::Structure::Octree:
-            return Octree3D(options.region, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth), .looseness = options.looseness});
+            return Octree3D(options.bounds, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth), .looseness = options.looseness});
         }
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

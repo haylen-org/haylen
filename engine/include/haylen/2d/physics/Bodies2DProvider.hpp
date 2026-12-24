@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `8c8ec17d3ae696e51f120b3a3ec63a73e401bd9dd99f7af0329095485814db8f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1e2e96261a9dbcfd52f429927967fd5e3b8b75e6fdaa07ed89e399459ac21061`.
 #pragma once
 
 #include <cstdint>
@@ -45,9 +45,9 @@ class Bodies2DProvider {
 
     [[nodiscard]] virtual Bodies2DClient::BodyOfNode findOfNode(std::uint64_t tree, std::uint64_t node) = 0;
     [[nodiscard]] virtual Bodies2DClient::NodeOfBody findNode(HaylenHandle world, HaylenHandle body) = 0;
-    [[nodiscard]] virtual Simulation2DClient::Transform getTransform(HaylenHandle world, HaylenHandle body) = 0;
-    virtual void setTransform(HaylenHandle world, HaylenHandle body, const Simulation2DClient::Transform& transform) = 0;
-    virtual void moveTo(HaylenHandle world, HaylenHandle body, const Simulation2DClient::Transform& transform, float seconds) = 0;
+    [[nodiscard]] virtual Simulation2DClient::BodyTransform getTransform(HaylenHandle world, HaylenHandle body) = 0;
+    virtual void setTransform(HaylenHandle world, HaylenHandle body, const Simulation2DClient::BodyTransform& transform) = 0;
+    virtual void moveTo(HaylenHandle world, HaylenHandle body, const Simulation2DClient::BodyTransform& transform, float seconds) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 getLinearVelocity(HaylenHandle world, HaylenHandle body) = 0;
     virtual void setLinearVelocity(HaylenHandle world, HaylenHandle body, haylen::math::Vec2 velocity) = 0;
     [[nodiscard]] virtual float getAngularVelocity(HaylenHandle world, HaylenHandle body) = 0;
@@ -76,24 +76,24 @@ class Bodies2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "findNode", {}}, [&] { *result = Bodies2DClient::NodeOfBody::toC(static_cast<Bodies2DProvider*>(self)->findNode(world, body)); });
     }
 
-    static HaylenResult getTransformEntry(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics2DSimulation2DTransform* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "getTransform", {}}, [&] { *result = Simulation2DClient::Transform::toC(static_cast<Bodies2DProvider*>(self)->getTransform(world, body)); });
+    static HaylenResult getTransformEntry(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics2DSimulation2DBodyTransform* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "getTransform", {}}, [&] { *result = Simulation2DClient::BodyTransform::toC(static_cast<Bodies2DProvider*>(self)->getTransform(world, body)); });
     }
 
-    static HaylenResult setTransformEntry(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* transform, HaylenError* error) noexcept {
+    static HaylenResult setTransformEntry(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* transform, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "setTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "setTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<Bodies2DProvider*>(self)->getKnownChains(), Bodies2DClient::kName, "setTransform");
-            static_cast<Bodies2DProvider*>(self)->setTransform(world, body, Simulation2DClient::Transform::fromC(*transform));
+            static_cast<Bodies2DProvider*>(self)->setTransform(world, body, Simulation2DClient::BodyTransform::fromC(*transform));
         });
         // clang-format on
     }
 
-    static HaylenResult moveToEntry(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DTransform* transform, float seconds, HaylenError* error) noexcept {
+    static HaylenResult moveToEntry(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyTransform* transform, float seconds, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "moveTo", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies2DClient::kName, "moveTo", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<Bodies2DProvider*>(self)->getKnownChains(), Bodies2DClient::kName, "moveTo");
-            static_cast<Bodies2DProvider*>(self)->moveTo(world, body, Simulation2DClient::Transform::fromC(*transform), seconds);
+            static_cast<Bodies2DProvider*>(self)->moveTo(world, body, Simulation2DClient::BodyTransform::fromC(*transform), seconds);
         });
         // clang-format on
     }

@@ -164,7 +164,7 @@ std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree2D> Indexes2DService::mak
         case Indexes2DClient::Structure::KdTree:
             return KdTree2D();
         case Indexes2DClient::Structure::QuadTree:
-            return QuadTree2D(options.area, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth)});
+            return QuadTree2D(options.bounds, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth)});
         }
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

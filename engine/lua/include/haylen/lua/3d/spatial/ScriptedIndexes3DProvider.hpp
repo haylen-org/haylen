@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5582c48a5938895c47737ef68caa9af2f8e6d9a5b1e94cdac8bd057ab6ea3d53`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `907e63e6bb6ab613d622c7b47263daaae4f899a24ce9caa4cce7d829be733da3`.
 #pragma once
 
 #include <cstddef>
@@ -221,8 +221,8 @@ class ScriptedIndexes3DProvider final : public haylen::spatial3d::Indexes3DProvi
         lua_setfield(L, -2, "margin");
         haylen::lua::Stack::push(L, value.cellSize);
         lua_setfield(L, -2, "cellSize");
-        haylen::lua::Stack::push(L, value.region);
-        lua_setfield(L, -2, "region");
+        haylen::lua::Stack::push(L, value.bounds);
+        lua_setfield(L, -2, "bounds");
         haylen::lua::Stack::push(L, value.maxEntries);
         lua_setfield(L, -2, "maxEntries");
         haylen::lua::Stack::push(L, value.maxDepth);

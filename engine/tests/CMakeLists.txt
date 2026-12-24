@@ -872,7 +872,7 @@ set(HAYLEN_TEST_SOURCES
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
   xr/RigTests.cpp
-  xr/SessionButtonTests.cpp
+  xr/XrButtonTests.cpp
   xr/XrRoomServiceTests.cpp
   xr/XrSessionsServiceTests.cpp
   xr/XrTests.cpp

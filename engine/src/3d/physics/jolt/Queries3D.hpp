@@ -28,9 +28,9 @@ class Queries3D final {
     void castShapeAll(const JPH::Shape& shape, const Body3D::Transform& start, math::Vec3 motion, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::Hit>& hits) const;
     void collideShape(const JPH::Shape& shape, const Body3D::Transform& transform, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::Hit>& hits) const;
     void collideContacts(const JPH::Shape& shape, const Body3D::Transform& transform, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::Hit>& hits) const;
-    void collidePoint(math::Vec3 point, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
-    void collideSphere(const math::Sphere3D& sphere, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
-    void overlapBounds(const math::Box3D& box, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
+    void queryPoint(math::Vec3 point, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
+    void querySphere(const math::Sphere3D& sphere, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
+    void queryBox(const math::Box3D& box, const Simulation3D::QueryFilter& filter, std::vector<Simulation3D::BodyId>& bodies) const;
 
     // Turns the hit of a ray or a shape on a body into the hit of the engine, with the normal of the surface and the part of a compound that it hit.
     [[nodiscard]] Simulation3D::Hit makeHit(const JPH::RRayCast& ray, const JPH::RayCastResult& result) const;

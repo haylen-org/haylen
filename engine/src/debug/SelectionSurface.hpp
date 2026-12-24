@@ -21,7 +21,7 @@ namespace haylen::debug {
 class SelectionSurface final : public ui::Component {
   public:
     // The kind that the debug plugin registers in the UI of a development run, which the GUI of the pick names.
-    static constexpr std::string_view kKind = "debugSelection";
+    static constexpr std::string_view kKind = "debugSelectionSurface";
 
     // What the surface paints: lines through points, filled polygons and discs, with their points in one list, so a frame that hands the same marks allocates nothing.
     class Marks final {
@@ -62,7 +62,7 @@ class SelectionSurface final : public ui::Component {
     };
 
     static void describe(ui::KindBuilder<SelectionSurface>& builder) {
-        builder.name("DebugSelection");
+        builder.name("DebugSelectionSurface");
     }
 
     // Shows the marks from the next frame, and records the paint again only when they changed.

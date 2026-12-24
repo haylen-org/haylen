@@ -79,7 +79,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     [[nodiscard]] std::uint64_t getChildCount(HaylenHandle body) noexcept override;
     [[nodiscard]] std::uint64_t addChild(HaylenHandle body, const ShapeChild3D& child) override;
     void removeChild(HaylenHandle body, std::uint64_t index) noexcept override;
-    void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& transform) override;
+    void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& value) override;
     [[nodiscard]] HaylenHandle addJoint(const Simulation3DClient::JointOptions& options) override;
     void destroyJoint(HaylenHandle joint) noexcept override;
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override;
@@ -140,9 +140,9 @@ class LentSimulation3D final : public Simulation3DProvider {
     void castShapeAll(const Simulation3DClient::ShapeCast& cast, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) override;
     void collideShape(const Simulation3DClient::PlacedShape& placed, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) override;
     void collideContacts(const Simulation3DClient::PlacedShape& placed, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) override;
-    void collidePoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
-    void collideSphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
-    void overlapBounds(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
+    void queryPoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
+    void querySphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
+    void queryBox(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
     void release() noexcept override;
 
   private:

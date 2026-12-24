@@ -39,7 +39,7 @@ void NativeView::describe(KindBuilder<NativeView>& builder) {
     builder.choice<&NativeView::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.event<Ready>();
     builder.event<Failed>();
-    builder.event<PluginEvent>();
+    builder.event<Event>();
 }
 
 Component::CommonProperties NativeView::makeDefaults() {
@@ -301,7 +301,7 @@ void NativeView::deliverNotices(Context& context) {
         case Kind::PreferredSize:
             break;
         case Kind::Plugin:
-            context.emit(*this, PluginEvent{.kind = notice.name, .data = notice.data});
+            context.emit(*this, Event{.kind = notice.name, .data = notice.data});
             break;
         }
     });

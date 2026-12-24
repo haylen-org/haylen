@@ -1331,7 +1331,7 @@
         },
         {
           "name": "getInstance",
-          "documentation": "Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.",
+          "documentation": "Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.",
           "thread": "frame",
           "errors": [
             "stale"
@@ -1350,7 +1350,7 @@
         },
         {
           "name": "fromInstance",
-          "documentation": "Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "documentation": "Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
           "thread": "frame",
           "errors": [
             "invalid",

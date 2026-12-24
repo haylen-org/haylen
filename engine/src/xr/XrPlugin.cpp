@@ -16,7 +16,7 @@
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/SessionsClient.hpp"
 #include "haylen/xr/SystemRuntimeClient.hpp"
-#include "xr/SessionButton.hpp"
+#include "xr/XrButton.hpp"
 
 namespace haylen::xr {
 
@@ -55,7 +55,7 @@ void XrPlugin::start(core::Engine& engine) {
 
     // The button that enters XR joins the UI of an app that keeps the UI.
     if (ui::Ui* ui = engine.findService<ui::Ui>()) {
-        button = ui->getComponents().add<SessionButton>(std::string(SessionButton::kKind), [this] { return std::make_unique<SessionButton>(xr); }, getLifetime());
+        button = ui->getComponents().add<XrButton>(std::string(XrButton::kKind), [this] { return std::make_unique<XrButton>(xr); }, getLifetime());
     }
 }
 

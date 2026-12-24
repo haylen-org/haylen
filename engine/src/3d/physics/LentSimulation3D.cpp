@@ -276,8 +276,8 @@ void LentSimulation3D::removeChild(HaylenHandle body, std::uint64_t index) noexc
     simulation->removeChild(body, static_cast<std::size_t>(index));
 }
 
-void LentSimulation3D::setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& transform) {
-    simulation->setChildTransform(body, static_cast<std::size_t>(index), ContractTypes3D::fromContract(transform));
+void LentSimulation3D::setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& value) {
+    simulation->setChildTransform(body, static_cast<std::size_t>(index), ContractTypes3D::fromContract(value));
 }
 
 HaylenHandle LentSimulation3D::addJoint(const Simulation3DClient::JointOptions& options) {
@@ -553,21 +553,21 @@ void LentSimulation3D::collideContacts(const Simulation3DClient::PlacedShape& pl
     writeHits(hits, found);
 }
 
-void LentSimulation3D::collidePoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
+void LentSimulation3D::queryPoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
     thread_local std::vector<Simulation3D::BodyId> found;
-    simulation->collidePoint(point, ContractTypes3D::fromContract(filter), found);
+    simulation->queryPoint(point, ContractTypes3D::fromContract(filter), found);
     writeBodies(bodies, found);
 }
 
-void LentSimulation3D::collideSphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
+void LentSimulation3D::querySphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
     thread_local std::vector<Simulation3D::BodyId> found;
-    simulation->collideSphere({.center = sphere.center, .radius = sphere.radius}, ContractTypes3D::fromContract(filter), found);
+    simulation->querySphere({.center = sphere.center, .radius = sphere.radius}, ContractTypes3D::fromContract(filter), found);
     writeBodies(bodies, found);
 }
 
-void LentSimulation3D::overlapBounds(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
+void LentSimulation3D::queryBox(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
     thread_local std::vector<Simulation3D::BodyId> found;
-    simulation->overlapBounds(box, ContractTypes3D::fromContract(filter), found);
+    simulation->queryBox(box, ContractTypes3D::fromContract(filter), found);
     writeBodies(bodies, found);
 }
 

@@ -17,7 +17,7 @@
 namespace haylen::xr {
 
 // The button that enters XR, over a runtime that a test drives.
-class SessionButtonTest : public ::testing::Test, public test::UiFixture {
+class XrButtonTest : public ::testing::Test, public test::UiFixture {
   protected:
     static constexpr const char* kButton = R"({"kind": "xrButton", "id": "enter", "width": 200, "height": 48})";
 
@@ -46,7 +46,7 @@ class SessionButtonTest : public ::testing::Test, public test::UiFixture {
 };
 
 // A press asks for the session in the call that handles it, the label then says how to leave, and a press asks the runtime to end the session.
-TEST_F(SessionButtonTest, EntersAndLeavesXr) {
+TEST_F(XrButtonTest, EntersAndLeavesXr) {
     connect();
     runtime.grant(Session::Mode::ImmersiveVr);
     const auto gui = mount(kButton);
@@ -73,7 +73,7 @@ TEST_F(SessionButtonTest, EntersAndLeavesXr) {
 }
 
 // The label follows a session that the app opened and closed by itself, and the app names every text of the button.
-TEST_F(SessionButtonTest, FollowsTheSessionsOfTheApp) {
+TEST_F(XrButtonTest, FollowsTheSessionsOfTheApp) {
     connect();
     runtime.grant(Session::Mode::ImmersiveAr);
     const auto gui = mount(R"({"kind": "xrButton", "id": "enter", "mode": "immersiveAr", "text": "Look around", "exitText": "Back to the room", "width": 300, "height": 48})");
@@ -94,7 +94,7 @@ TEST_F(SessionButtonTest, FollowsTheSessionsOfTheApp) {
 }
 
 // Without a runtime that runs the mode the button says so and turns off, and it asks again when it shows again.
-TEST_F(SessionButtonTest, TurnsOffWhereNoRuntimeRunsItsMode) {
+TEST_F(XrButtonTest, TurnsOffWhereNoRuntimeRunsItsMode) {
     const auto gui = mount(kButton);
     frames(3);
     EXPECT_TRUE(isDrawn("VR is not available"));
@@ -113,7 +113,7 @@ TEST_F(SessionButtonTest, TurnsOffWhereNoRuntimeRunsItsMode) {
 }
 
 // A session that the runtime does not open reaches the app as an event with the reason, and the button takes the next press.
-TEST_F(SessionButtonTest, TellsWhyASessionDidNotOpen) {
+TEST_F(XrButtonTest, TellsWhyASessionDidNotOpen) {
     connect();
     runtime.grant(Session::Mode::ImmersiveVr);
     runtime.failOpening("The headset sleeps.");

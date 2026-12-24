@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `8316d907c5eca323bbcd069f55f9e17af0d38f1af5dd3e36b64fe06654db3b80`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `a30d943d7657f72781a611ca38b842374cfa74748308e182c80949fdaa498df0`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,7 @@ class Indexes3DClient final {
         Indexes3DClient::Structure structure{};
         float margin{};
         float cellSize{};
-        haylen::math::Box3D region{};
+        haylen::math::Box3D bounds{};
         std::uint32_t maxEntries{};
         std::uint32_t maxDepth{};
         float looseness{};
@@ -52,7 +52,7 @@ class Indexes3DClient final {
             result.structure = static_cast<std::uint32_t>(value.structure);
             result.margin = value.margin;
             result.cellSize = value.cellSize;
-            result.region = haylen::core::ContractValues::toC(value.region);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.maxEntries = value.maxEntries;
             result.maxDepth = value.maxDepth;
             result.looseness = value.looseness;
@@ -63,7 +63,7 @@ class Indexes3DClient final {
             result.structure = static_cast<Indexes3DClient::Structure>(value.structure);
             result.margin = value.margin;
             result.cellSize = value.cellSize;
-            result.region = haylen::core::ContractValues::fromC(value.region);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.maxEntries = value.maxEntries;
             result.maxDepth = value.maxDepth;
             result.looseness = value.looseness;

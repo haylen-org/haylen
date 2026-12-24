@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28af83ee26fb3081a81edfc401c1ab6f21c0aeef52dabf11e76484cc3a40686a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `024937c97e1efaa6a8512020f377491a4eed4716b4fc28d30988c61f809c97d1`.
 #pragma once
 
 #include <functional>
@@ -23,10 +23,10 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> raycastAny;
         std::function<void(HaylenHandle world, const haylen::physics2d::Simulation2DClient::Ray& ray, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> raycastAll;
         std::function<void(HaylenHandle world, varn_dataview* rays, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, varn_dataview* hits, varn_dataview* bodies)> raycastBatch;
-        std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castShape;
-        std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castShapeAny;
-        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> castShapeAll;
-        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> overlapShape;
+        std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castShape;
+        std::function<haylen::physics2d::Worlds2DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter)> castShapeAny;
+        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits)> castShapeAll;
+        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> overlapShape;
         std::function<void(HaylenHandle world, haylen::math::Vec2 point, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryPoint;
         std::function<void(HaylenHandle world, haylen::math::Vec2 center, float radius, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryCircle;
         std::function<void(HaylenHandle world, haylen::math::Rect2D area, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies)> queryRect;
@@ -109,7 +109,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         }
     }
 
-    [[nodiscard]] haylen::physics2d::Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter) override {
+    [[nodiscard]] haylen::physics2d::Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter) override {
         calls.emplace_back("castShape");
         if (answers.castShape) {
             return answers.castShape(world, shape, start, motion, filter);
@@ -117,7 +117,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         return {};
     }
 
-    [[nodiscard]] haylen::physics2d::Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter) override {
+    [[nodiscard]] haylen::physics2d::Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter) override {
         calls.emplace_back("castShapeAny");
         if (answers.castShapeAny) {
             return answers.castShapeAny(world, shape, start, motion, filter);
@@ -125,14 +125,14 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         return {};
     }
 
-    void castShapeAll(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits) override {
+    void castShapeAll(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink hits) override {
         calls.emplace_back("castShapeAll");
         if (answers.castShapeAll) {
             answers.castShapeAll(world, shape, start, motion, filter, hits);
         }
     }
 
-    void overlapShape(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::Transform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override {
+    void overlapShape(HaylenHandle world, HaylenHandle shape, const haylen::physics2d::Simulation2DClient::BodyTransform& transform, const haylen::physics2d::Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override {
         calls.emplace_back("overlapShape");
         if (answers.overlapShape) {
             answers.overlapShape(world, shape, transform, filter, bodies);

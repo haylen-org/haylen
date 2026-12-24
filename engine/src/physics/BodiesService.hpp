@@ -161,7 +161,7 @@ template <typename Types> class BodiesService : public Types::BodiesProvider {
     }
 
     [[nodiscard]] static std::optional<Vector> getPoint(const PushOptions& options) noexcept {
-        return options.atPoint ? std::optional<Vector>(options.point) : std::nullopt;
+        return options.hasPoint ? std::optional<Vector>(options.point) : std::nullopt;
     }
 
     WorldsService<Types>& worlds;

@@ -363,9 +363,9 @@ class Simulation3D {
     virtual void collideContacts(const CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
 
     // The queries of a point and a sphere fill `bodies` with the bodies whose shape holds the point or overlaps the sphere, each once, and the query of a box with the bodies whose bounds overlap the box, which the broad phase alone answers.
-    virtual void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
-    virtual void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
-    virtual void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void queryPoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void querySphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
 };
 
 } // namespace haylen::physics3d

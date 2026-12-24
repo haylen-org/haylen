@@ -635,19 +635,19 @@ void ContractSimulation3D::collideContacts(const CollisionShape3D& shape, const 
     client.collideContacts(placed, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::Hit>(hits));
 }
 
-void ContractSimulation3D::collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& found) const {
+void ContractSimulation3D::queryPoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& found) const {
     found.clear();
-    client.collidePoint(point, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
+    client.queryPoint(point, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
 }
 
-void ContractSimulation3D::collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& found) const {
+void ContractSimulation3D::querySphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& found) const {
     found.clear();
-    client.collideSphere({.center = sphere.center, .radius = sphere.radius}, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
+    client.querySphere({.center = sphere.center, .radius = sphere.radius}, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
 }
 
-void ContractSimulation3D::overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& found) const {
+void ContractSimulation3D::queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& found) const {
     found.clear();
-    client.overlapBounds(box, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
+    client.queryBox(box, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::BodyEntry>(found));
 }
 
 // The view is made again only when the floats grow, since it lends their storage.

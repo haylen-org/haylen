@@ -863,7 +863,7 @@
           ]
         },
         {
-          "name": "Transform",
+          "name": "BodyTransform",
           "documentation": "Where a body stands.",
           "fields": [
             {
@@ -930,7 +930,7 @@
               "documentation": "The mass in kilograms."
             },
             {
-              "name": "center",
+              "name": "centerOfMass",
               "type": "vec2",
               "documentation": "The center of mass in the space of the body."
             },
@@ -1147,10 +1147,10 @@
             {
               "name": "point",
               "type": "vec2",
-              "documentation": "The point in the world that the push acts at, which `atPoint` turns on."
+              "documentation": "The point in the world that the push acts at, which `hasPoint` turns on."
             },
             {
-              "name": "atPoint",
+              "name": "hasPoint",
               "type": "bool",
               "documentation": "Whether the push acts at the point instead of the center of mass."
             },
@@ -1261,7 +1261,7 @@
             },
             {
               "name": "transform",
-              "type": "struct<Transform>",
+              "type": "struct<BodyTransform>",
               "documentation": "The transform it ended at."
             }
           ]
@@ -1660,7 +1660,7 @@
             },
             {
               "name": "start",
-              "type": "struct<Transform>",
+              "type": "struct<BodyTransform>",
               "documentation": "Where the shape starts."
             },
             {
@@ -2053,7 +2053,7 @@
               "documentation": "The body."
             },
             {
-              "name": "type",
+              "name": "value",
               "type": "enum<BodyType>",
               "documentation": "The type."
             }
@@ -2072,7 +2072,7 @@
             }
           ],
           "returns": {
-            "type": "struct<Transform>",
+            "type": "struct<BodyTransform>",
             "documentation": "The transform."
           }
         },
@@ -2090,8 +2090,8 @@
               "documentation": "The body."
             },
             {
-              "name": "transform",
-              "type": "struct<Transform>",
+              "name": "value",
+              "type": "struct<BodyTransform>",
               "documentation": "The transform."
             }
           ]
@@ -2111,7 +2111,7 @@
             },
             {
               "name": "target",
-              "type": "struct<Transform>",
+              "type": "struct<BodyTransform>",
               "documentation": "The target."
             },
             {
@@ -2312,7 +2312,7 @@
               "documentation": "The body."
             },
             {
-              "name": "locks",
+              "name": "value",
               "type": "struct<MotionLocks>",
               "documentation": "The locks."
             }
@@ -2349,7 +2349,7 @@
               "documentation": "The body."
             },
             {
-              "name": "mass",
+              "name": "value",
               "type": "struct<MassData>",
               "documentation": "The mass."
             }
@@ -3028,7 +3028,7 @@
               "documentation": "The joint."
             },
             {
-              "name": "spring",
+              "name": "value",
               "type": "struct<Spring>",
               "documentation": "The spring."
             }
@@ -3065,7 +3065,7 @@
               "documentation": "The joint."
             },
             {
-              "name": "spring",
+              "name": "value",
               "type": "struct<Spring>",
               "documentation": "The spring."
             }
@@ -3102,7 +3102,7 @@
               "documentation": "The joint."
             },
             {
-              "name": "motor",
+              "name": "value",
               "type": "struct<Motor>",
               "documentation": "The motor."
             }
@@ -3279,7 +3279,7 @@
             },
             {
               "name": "transform",
-              "type": "struct<Transform>",
+              "type": "struct<BodyTransform>",
               "documentation": "Where the shape stands."
             },
             {
@@ -3746,7 +3746,7 @@
           "documentation": "How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.",
           "fields": [
             {
-              "name": "atPoint",
+              "name": "hasPoint",
               "type": "bool",
               "documentation": "Whether the push acts at `point`, so it also turns a body that it meets off its center of mass."
             },
@@ -3836,7 +3836,7 @@
             }
           ],
           "returns": {
-            "type": "struct<Simulation2D.Transform>",
+            "type": "struct<Simulation2D.BodyTransform>",
             "documentation": "The transform."
           }
         },
@@ -3862,7 +3862,7 @@
             },
             {
               "name": "transform",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "The transform."
             }
           ]
@@ -3889,7 +3889,7 @@
             },
             {
               "name": "transform",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "The transform."
             },
             {
@@ -5938,8 +5938,7 @@
           "documentation": "Lets go of a shape that `create` made, which the compounds that hold it keep.",
           "thread": "frame",
           "errors": [
-            "stale",
-            "invalid"
+            "stale"
           ],
           "parameters": [
             {
@@ -7167,7 +7166,7 @@
             },
             {
               "name": "start",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "Where the shape starts."
             },
             {
@@ -7208,7 +7207,7 @@
             },
             {
               "name": "start",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "Where the shape starts."
             },
             {
@@ -7249,7 +7248,7 @@
             },
             {
               "name": "start",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "Where the shape starts."
             },
             {
@@ -7291,7 +7290,7 @@
             },
             {
               "name": "transform",
-              "type": "struct<Simulation2D.Transform>",
+              "type": "struct<Simulation2D.BodyTransform>",
               "documentation": "Where the shape stands."
             },
             {

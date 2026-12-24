@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28fbe6c32bdf13fceb4d0cc4e04130638435b1486d7724f9511dde6eb70c5f59`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `15ede26848727fad9f81d187e45a1677975dceaa9501ad0a25c2a845fac3f25f`.
 #pragma once
 
 #include <array>
@@ -244,21 +244,21 @@ class Simulation2DClient final {
     };
 
     // Where a body stands.
-    struct Transform {
+    struct BodyTransform {
         haylen::math::Vec2 position{};
         float rotation{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenPhysics2DSimulation2DTransform toC(const Transform& value) noexcept {
-            HaylenPhysics2DSimulation2DTransform result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE;
+        [[nodiscard]] static HaylenPhysics2DSimulation2DBodyTransform toC(const BodyTransform& value) noexcept {
+            HaylenPhysics2DSimulation2DBodyTransform result{};
+            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = value.rotation;
             return result;
         }
-        [[nodiscard]] static Transform fromC(const HaylenPhysics2DSimulation2DTransform& value) noexcept {
-            Transform result;
+        [[nodiscard]] static BodyTransform fromC(const HaylenPhysics2DSimulation2DBodyTransform& value) noexcept {
+            BodyTransform result;
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.rotation = value.rotation;
             result.next = value.header.next;
@@ -321,7 +321,7 @@ class Simulation2DClient final {
     // The mass of a body.
     struct MassData {
         float mass{};
-        haylen::math::Vec2 center{};
+        haylen::math::Vec2 centerOfMass{};
         float inertia{};
         const HaylenStruct* next = nullptr;
 
@@ -330,14 +330,14 @@ class Simulation2DClient final {
             result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MASS_DATA_TYPE;
             result.header.next = value.next;
             result.mass = value.mass;
-            result.center = haylen::core::ContractValues::toC(value.center);
+            result.centerOfMass = haylen::core::ContractValues::toC(value.centerOfMass);
             result.inertia = value.inertia;
             return result;
         }
         [[nodiscard]] static MassData fromC(const HaylenPhysics2DSimulation2DMassData& value) noexcept {
             MassData result;
             result.mass = value.mass;
-            result.center = haylen::core::ContractValues::fromC(value.center);
+            result.centerOfMass = haylen::core::ContractValues::fromC(value.centerOfMass);
             result.inertia = value.inertia;
             result.next = value.header.next;
             return result;
@@ -516,7 +516,7 @@ class Simulation2DClient final {
         Simulation2DClient::PushKind kind{};
         haylen::math::Vec2 value{};
         haylen::math::Vec2 point{};
-        bool atPoint{};
+        bool hasPoint{};
         bool wake{};
         const HaylenStruct* next = nullptr;
 
@@ -527,7 +527,7 @@ class Simulation2DClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.value = haylen::core::ContractValues::toC(value.value);
             result.point = haylen::core::ContractValues::toC(value.point);
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.wake = value.wake;
             return result;
         }
@@ -536,7 +536,7 @@ class Simulation2DClient final {
             result.kind = static_cast<Simulation2DClient::PushKind>(value.kind);
             result.value = haylen::core::ContractValues::fromC(value.value);
             result.point = haylen::core::ContractValues::fromC(value.point);
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.wake = value.wake;
             result.next = value.header.next;
             return result;
@@ -653,7 +653,7 @@ class Simulation2DClient final {
     // A body that the last step moved.
     struct Move {
         HaylenHandle body{};
-        Simulation2DClient::Transform transform{};
+        Simulation2DClient::BodyTransform transform{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMove toC(const Move& value) noexcept {
@@ -661,13 +661,13 @@ class Simulation2DClient final {
             result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MOVE_TYPE;
             result.header.next = value.next;
             result.body = value.body;
-            result.transform = Simulation2DClient::Transform::toC(value.transform);
+            result.transform = Simulation2DClient::BodyTransform::toC(value.transform);
             return result;
         }
         [[nodiscard]] static Move fromC(const HaylenPhysics2DSimulation2DMove& value) noexcept {
             Move result;
             result.body = value.body;
-            result.transform = Simulation2DClient::Transform::fromC(value.transform);
+            result.transform = Simulation2DClient::BodyTransform::fromC(value.transform);
             result.next = value.header.next;
             return result;
         }
@@ -1084,7 +1084,7 @@ class Simulation2DClient final {
     // A shape that moves from where it starts.
     struct ShapeCast {
         HaylenHandle shape{};
-        Simulation2DClient::Transform start{};
+        Simulation2DClient::BodyTransform start{};
         haylen::math::Vec2 motion{};
         const HaylenStruct* next = nullptr;
 
@@ -1093,14 +1093,14 @@ class Simulation2DClient final {
             result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SHAPE_CAST_TYPE;
             result.header.next = value.next;
             result.shape = value.shape;
-            result.start = Simulation2DClient::Transform::toC(value.start);
+            result.start = Simulation2DClient::BodyTransform::toC(value.start);
             result.motion = haylen::core::ContractValues::toC(value.motion);
             return result;
         }
         [[nodiscard]] static ShapeCast fromC(const HaylenPhysics2DSimulation2DShapeCast& value) noexcept {
             ShapeCast result;
             result.shape = value.shape;
-            result.start = Simulation2DClient::Transform::fromC(value.start);
+            result.start = Simulation2DClient::BodyTransform::fromC(value.start);
             result.motion = haylen::core::ContractValues::fromC(value.motion);
             result.next = value.header.next;
             return result;
@@ -1321,25 +1321,25 @@ class Simulation2DClient final {
         return static_cast<Simulation2DClient::BodyType>(table->getBodyType(self, body));
     }
 
-    void setBodyType(HaylenHandle body, Simulation2DClient::BodyType type) const noexcept {
-        table->setBodyType(self, body, static_cast<std::uint32_t>(type));
+    void setBodyType(HaylenHandle body, Simulation2DClient::BodyType value) const noexcept {
+        table->setBodyType(self, body, static_cast<std::uint32_t>(value));
     }
 
-    [[nodiscard]] Simulation2DClient::Transform getBodyTransform(HaylenHandle body) const noexcept {
-        HaylenPhysics2DSimulation2DTransform result{};
+    [[nodiscard]] Simulation2DClient::BodyTransform getBodyTransform(HaylenHandle body) const noexcept {
+        HaylenPhysics2DSimulation2DBodyTransform result{};
         table->getBodyTransform(self, body, &result);
-        return Simulation2DClient::Transform::fromC(result);
+        return Simulation2DClient::BodyTransform::fromC(result);
     }
 
-    void setBodyTransform(HaylenHandle body, const Simulation2DClient::Transform& transform) const {
-        const HaylenPhysics2DSimulation2DTransform transformValue = Simulation2DClient::Transform::toC(transform);
+    void setBodyTransform(HaylenHandle body, const Simulation2DClient::BodyTransform& value) const {
+        const HaylenPhysics2DSimulation2DBodyTransform valueValue = Simulation2DClient::BodyTransform::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setBodyTransform(self, body, &transformValue, failure.getError());
+        const HaylenResult code = table->setBodyTransform(self, body, &valueValue, failure.getError());
         failure.check(code, kName, "setBodyTransform");
     }
 
-    void moveBody(HaylenHandle body, const Simulation2DClient::Transform& target, float seconds) const {
-        const HaylenPhysics2DSimulation2DTransform targetValue = Simulation2DClient::Transform::toC(target);
+    void moveBody(HaylenHandle body, const Simulation2DClient::BodyTransform& target, float seconds) const {
+        const HaylenPhysics2DSimulation2DBodyTransform targetValue = Simulation2DClient::BodyTransform::toC(target);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->moveBody(self, body, &targetValue, seconds, failure.getError());
         failure.check(code, kName, "moveBody");
@@ -1383,10 +1383,10 @@ class Simulation2DClient final {
         return Simulation2DClient::MotionLocks::fromC(result);
     }
 
-    void setMotionLocks(HaylenHandle body, const Simulation2DClient::MotionLocks& locks) const {
-        const HaylenPhysics2DSimulation2DMotionLocks locksValue = Simulation2DClient::MotionLocks::toC(locks);
+    void setMotionLocks(HaylenHandle body, const Simulation2DClient::MotionLocks& value) const {
+        const HaylenPhysics2DSimulation2DMotionLocks valueValue = Simulation2DClient::MotionLocks::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setMotionLocks(self, body, &locksValue, failure.getError());
+        const HaylenResult code = table->setMotionLocks(self, body, &valueValue, failure.getError());
         failure.check(code, kName, "setMotionLocks");
     }
 
@@ -1396,10 +1396,10 @@ class Simulation2DClient final {
         return Simulation2DClient::MassData::fromC(result);
     }
 
-    void setMassData(HaylenHandle body, const Simulation2DClient::MassData& mass) const {
-        const HaylenPhysics2DSimulation2DMassData massValue = Simulation2DClient::MassData::toC(mass);
+    void setMassData(HaylenHandle body, const Simulation2DClient::MassData& value) const {
+        const HaylenPhysics2DSimulation2DMassData valueValue = Simulation2DClient::MassData::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setMassData(self, body, &massValue, failure.getError());
+        const HaylenResult code = table->setMassData(self, body, &valueValue, failure.getError());
         failure.check(code, kName, "setMassData");
     }
 
@@ -1566,10 +1566,10 @@ class Simulation2DClient final {
         return Simulation2DClient::Spring::fromC(result);
     }
 
-    void setConstraintSpring(HaylenHandle joint, const Simulation2DClient::Spring& spring) const {
-        const HaylenPhysics2DSimulation2DSpring springValue = Simulation2DClient::Spring::toC(spring);
+    void setConstraintSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) const {
+        const HaylenPhysics2DSimulation2DSpring valueValue = Simulation2DClient::Spring::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setConstraintSpring(self, joint, &springValue, failure.getError());
+        const HaylenResult code = table->setConstraintSpring(self, joint, &valueValue, failure.getError());
         failure.check(code, kName, "setConstraintSpring");
     }
 
@@ -1579,10 +1579,10 @@ class Simulation2DClient final {
         return Simulation2DClient::Spring::fromC(result);
     }
 
-    void setJointSpring(HaylenHandle joint, const Simulation2DClient::Spring& spring) const {
-        const HaylenPhysics2DSimulation2DSpring springValue = Simulation2DClient::Spring::toC(spring);
+    void setJointSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) const {
+        const HaylenPhysics2DSimulation2DSpring valueValue = Simulation2DClient::Spring::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setJointSpring(self, joint, &springValue, failure.getError());
+        const HaylenResult code = table->setJointSpring(self, joint, &valueValue, failure.getError());
         failure.check(code, kName, "setJointSpring");
     }
 
@@ -1592,10 +1592,10 @@ class Simulation2DClient final {
         return Simulation2DClient::Motor::fromC(result);
     }
 
-    void setJointMotor(HaylenHandle joint, const Simulation2DClient::Motor& motor) const {
-        const HaylenPhysics2DSimulation2DMotor motorValue = Simulation2DClient::Motor::toC(motor);
+    void setJointMotor(HaylenHandle joint, const Simulation2DClient::Motor& value) const {
+        const HaylenPhysics2DSimulation2DMotor valueValue = Simulation2DClient::Motor::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setJointMotor(self, joint, &motorValue, failure.getError());
+        const HaylenResult code = table->setJointMotor(self, joint, &valueValue, failure.getError());
         failure.check(code, kName, "setJointMotor");
     }
 
@@ -1649,8 +1649,8 @@ class Simulation2DClient final {
         failure.check(code, kName, "castShapeAll");
     }
 
-    void overlapShape(HaylenHandle shape, const Simulation2DClient::Transform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) const {
-        const HaylenPhysics2DSimulation2DTransform transformValue = Simulation2DClient::Transform::toC(transform);
+    void overlapShape(HaylenHandle shape, const Simulation2DClient::BodyTransform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) const {
+        const HaylenPhysics2DSimulation2DBodyTransform transformValue = Simulation2DClient::BodyTransform::toC(transform);
         const HaylenPhysics2DSimulation2DQueryFilter filterValue = Simulation2DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->overlapShape(self, shape, &transformValue, &filterValue, bodies, failure.getError());

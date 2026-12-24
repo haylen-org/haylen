@@ -1472,7 +1472,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/Rig.cpp
   src/xr/RuntimeImages.cpp
   src/xr/Session.cpp
-  src/xr/SessionButton.cpp
+  src/xr/XrButton.cpp
   src/xr/SessionsService.cpp
   src/xr/SimulatorRuntime.cpp
   src/xr/SimulatorSession.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2793d96d6b30dd36a59b5f86b95a45e969dd8b40c4c296bfad9db1c75b71a1c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `008e9fc84fbddbde12ea41dfde66d4c037ba60dd10318012a91bb86f5434b313`.
 #pragma once
 
 #include <array>
@@ -1698,10 +1698,10 @@ class Simulation3DClient final {
         table->removeChild(self, body, index);
     }
 
-    void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& transform) const {
-        const HaylenPhysics3DBodyTransform3D transformValue = BodyTransform3D::toC(transform);
+    void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& value) const {
+        const HaylenPhysics3DBodyTransform3D valueValue = BodyTransform3D::toC(value);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setChildTransform(self, body, index, &transformValue, failure.getError());
+        const HaylenResult code = table->setChildTransform(self, body, index, &valueValue, failure.getError());
         failure.check(code, kName, "setChildTransform");
     }
 
@@ -2037,26 +2037,26 @@ class Simulation3DClient final {
         failure.check(code, kName, "collideContacts");
     }
 
-    void collidePoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+    void queryPoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->collidePoint(self, haylen::core::ContractValues::toC(point), &filterValue, bodies, failure.getError());
-        failure.check(code, kName, "collidePoint");
+        const HaylenResult code = table->queryPoint(self, haylen::core::ContractValues::toC(point), &filterValue, bodies, failure.getError());
+        failure.check(code, kName, "queryPoint");
     }
 
-    void collideSphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+    void querySphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
         const HaylenPhysics3DSimulation3DSphere sphereValue = Simulation3DClient::Sphere::toC(sphere);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->collideSphere(self, &sphereValue, &filterValue, bodies, failure.getError());
-        failure.check(code, kName, "collideSphere");
+        const HaylenResult code = table->querySphere(self, &sphereValue, &filterValue, bodies, failure.getError());
+        failure.check(code, kName, "querySphere");
     }
 
-    void overlapBounds(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+    void queryBox(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->overlapBounds(self, haylen::core::ContractValues::toC(box), &filterValue, bodies, failure.getError());
-        failure.check(code, kName, "overlapBounds");
+        const HaylenResult code = table->queryBox(self, haylen::core::ContractValues::toC(box), &filterValue, bodies, failure.getError());
+        failure.check(code, kName, "queryBox");
     }
 
     void release() const noexcept {

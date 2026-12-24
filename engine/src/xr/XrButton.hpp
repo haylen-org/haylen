@@ -25,7 +25,7 @@
 namespace haylen::xr {
 
 // The button that takes the person into XR and out of it. It asks the runtimes whether they run its mode, and says so and turns itself off where none does. A press asks for the session at once, inside the gesture of the person that a browser wants, and while a session of its mode is open, a press closes it. The session belongs to the app and not to the button, so it goes on once the GUI of the button leaves. The XR plugin adds the kind `xrButton` to the UI with it.
-class SessionButton final : public ui::ButtonBase {
+class XrButton final : public ui::ButtonBase {
   public:
     static constexpr std::string_view kKind = "xrButton";
 
@@ -55,9 +55,9 @@ class SessionButton final : public ui::ButtonBase {
         }
     };
 
-    explicit SessionButton(Xr& service) : xr(service) {}
+    explicit XrButton(Xr& service) : xr(service) {}
 
-    static void describe(ui::KindBuilder<SessionButton>& builder);
+    static void describe(ui::KindBuilder<XrButton>& builder);
 
   protected:
     void render(ui::Context& context, const math::Rect2D& bounds) override;

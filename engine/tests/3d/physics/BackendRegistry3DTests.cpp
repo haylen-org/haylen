@@ -331,13 +331,13 @@ class BackendRegistry3DTest : public ::testing::Test {
             void collideContacts(const CollisionShape3D&, const Body3D::Transform&, const QueryFilter&, std::vector<Hit>& hits) const override {
                 hits.clear();
             }
-            void collidePoint(math::Vec3, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+            void queryPoint(math::Vec3, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
-            void collideSphere(const math::Sphere3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+            void querySphere(const math::Sphere3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
-            void overlapBounds(const math::Box3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+            void queryBox(const math::Box3D&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }
             [[nodiscard]] CollisionFilter3D getBodyFilter(BodyId) const override {

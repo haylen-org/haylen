@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8d90146fcb3964ffdddc286f4036d73e0dc3a19d24cec1e744a3bcf745ec3e2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `487e0a6d783b60b3446aff4397de0965e0b197b50387e90b6a1bf4daa33c839b`.
 #pragma once
 
 #include <cstdint>
@@ -90,7 +90,7 @@ class Bodies3DClient final {
 
     // How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
     struct PushOptions {
-        bool atPoint{};
+        bool hasPoint{};
         haylen::math::Vec3 point{};
         bool keepsAsleep{};
         const HaylenStruct* next = nullptr;
@@ -99,14 +99,14 @@ class Bodies3DClient final {
             HaylenPhysics3DBodies3DPushOptions result{};
             result.header.type = HAYLEN_PHYSICS3D_BODIES3D_PUSH_OPTIONS_TYPE;
             result.header.next = value.next;
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.keepsAsleep = value.keepsAsleep;
             return result;
         }
         [[nodiscard]] static PushOptions fromC(const HaylenPhysics3DBodies3DPushOptions& value) noexcept {
             PushOptions result;
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.keepsAsleep = value.keepsAsleep;
             result.next = value.header.next;

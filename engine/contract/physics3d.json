@@ -4532,7 +4532,7 @@
               "documentation": "The index of the child."
             },
             {
-              "name": "transform",
+              "name": "value",
               "type": "struct<BodyTransform3D>",
               "documentation": "Where it stands in the compound."
             }
@@ -5706,7 +5706,7 @@
           ]
         },
         {
-          "name": "collidePoint",
+          "name": "queryPoint",
           "documentation": "Writes the bodies whose shape holds the point into the sink, each once.",
           "thread": "any",
           "errors": [
@@ -5731,7 +5731,7 @@
           ]
         },
         {
-          "name": "collideSphere",
+          "name": "querySphere",
           "documentation": "Writes the bodies whose shape overlaps the sphere into the sink, each once.",
           "thread": "any",
           "errors": [
@@ -5756,7 +5756,7 @@
           ]
         },
         {
-          "name": "overlapBounds",
+          "name": "queryBox",
           "documentation": "Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers.",
           "thread": "any",
           "errors": [
@@ -6408,7 +6408,7 @@
           "documentation": "How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.",
           "fields": [
             {
-              "name": "atPoint",
+              "name": "hasPoint",
               "type": "bool",
               "documentation": "Whether the push acts at `point`, so it also turns a body that it meets off its center of mass."
             },

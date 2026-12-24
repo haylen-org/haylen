@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f48acb97443510e6fe30742e91892326f5fbc158bc68168864a023ecea6a874d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7eb0c57bd1985282e95d40385790a284cc7ba992b5c97379f04d0d3281f0b935`.
 #pragma once
 
 #include <cstdint>
@@ -56,10 +56,10 @@ class Worlds2DProvider {
     [[nodiscard]] virtual Worlds2DClient::Hit raycastAny(HaylenHandle world, const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter) = 0;
     virtual void raycastAll(HaylenHandle world, const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
     virtual void raycastBatch(HaylenHandle world, varn_dataview* rays, const Simulation2DClient::QueryFilter& filter, varn_dataview* hits, varn_dataview* bodies) = 0;
-    [[nodiscard]] virtual Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) = 0;
-    [[nodiscard]] virtual Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) = 0;
-    virtual void castShapeAll(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
-    virtual void overlapShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
+    [[nodiscard]] virtual Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) = 0;
+    [[nodiscard]] virtual Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) = 0;
+    virtual void castShapeAll(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
+    virtual void overlapShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void queryPoint(HaylenHandle world, haylen::math::Vec2 point, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void queryCircle(HaylenHandle world, haylen::math::Vec2 center, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void queryRect(HaylenHandle world, haylen::math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
@@ -134,42 +134,42 @@ class Worlds2DProvider {
         // clang-format on
     }
 
-    static HaylenResult castShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error) noexcept {
+    static HaylenResult castShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShape", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShape", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShape");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShape");
-            *result = Worlds2DClient::Hit::toC(static_cast<Worlds2DProvider*>(self)->castShape(world, shape, Simulation2DClient::Transform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter)));
+            *result = Worlds2DClient::Hit::toC(static_cast<Worlds2DProvider*>(self)->castShape(world, shape, Simulation2DClient::BodyTransform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter)));
         });
         // clang-format on
     }
 
-    static HaylenResult castShapeAnyEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error) noexcept {
+    static HaylenResult castShapeAnyEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DWorlds2DHit* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShapeAny", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShapeAny", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShapeAny");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShapeAny");
-            *result = Worlds2DClient::Hit::toC(static_cast<Worlds2DProvider*>(self)->castShapeAny(world, shape, Simulation2DClient::Transform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter)));
+            *result = Worlds2DClient::Hit::toC(static_cast<Worlds2DProvider*>(self)->castShapeAny(world, shape, Simulation2DClient::BodyTransform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter)));
         });
         // clang-format on
     }
 
-    static HaylenResult castShapeAllEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error) noexcept {
+    static HaylenResult castShapeAllEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* start, HaylenVec2 motion, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShapeAll", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "castShapeAll", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShapeAll");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "castShapeAll");
-            static_cast<Worlds2DProvider*>(self)->castShapeAll(world, shape, Simulation2DClient::Transform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter), hits);
+            static_cast<Worlds2DProvider*>(self)->castShapeAll(world, shape, Simulation2DClient::BodyTransform::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation2DClient::QueryFilter::fromC(*filter), hits);
         });
         // clang-format on
     }
 
-    static HaylenResult overlapShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
+    static HaylenResult overlapShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "overlapShape", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.Transform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "overlapShape", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE, "haylen.physics2d.Simulation2D.BodyTransform"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE, "haylen.physics2d.Simulation2D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "overlapShape");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds2DProvider*>(self)->getKnownChains(), Worlds2DClient::kName, "overlapShape");
-            static_cast<Worlds2DProvider*>(self)->overlapShape(world, shape, Simulation2DClient::Transform::fromC(*transform), Simulation2DClient::QueryFilter::fromC(*filter), bodies);
+            static_cast<Worlds2DProvider*>(self)->overlapShape(world, shape, Simulation2DClient::BodyTransform::fromC(*transform), Simulation2DClient::QueryFilter::fromC(*filter), bodies);
         });
         // clang-format on
     }

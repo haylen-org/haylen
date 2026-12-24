@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `8e66b22e24a4c0e5c23805cf71a2fb12ea6ff420297ddcf27ea5a20341f40f11`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `66d8bf7daf620e4798f8f808ba8594bebec05410dd651aeb7d88fb8c2329ca6b`.
 #pragma once
 
 #include <array>
@@ -32,7 +32,7 @@ class Indexes2DClient final {
         Indexes2DClient::Structure structure{};
         float margin{};
         float cellSize{};
-        haylen::math::Rect2D area{};
+        haylen::math::Rect2D bounds{};
         std::uint32_t maxEntries{};
         std::uint32_t maxDepth{};
         const HaylenStruct* next = nullptr;
@@ -44,7 +44,7 @@ class Indexes2DClient final {
             result.structure = static_cast<std::uint32_t>(value.structure);
             result.margin = value.margin;
             result.cellSize = value.cellSize;
-            result.area = haylen::core::ContractValues::toC(value.area);
+            result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.maxEntries = value.maxEntries;
             result.maxDepth = value.maxDepth;
             return result;
@@ -54,7 +54,7 @@ class Indexes2DClient final {
             result.structure = static_cast<Indexes2DClient::Structure>(value.structure);
             result.margin = value.margin;
             result.cellSize = value.cellSize;
-            result.area = haylen::core::ContractValues::fromC(value.area);
+            result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.maxEntries = value.maxEntries;
             result.maxDepth = value.maxDepth;
             result.next = value.header.next;

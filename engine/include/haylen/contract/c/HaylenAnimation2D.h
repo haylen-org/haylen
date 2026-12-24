@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `f7445a402d969186a24c63f74ec58b37d6fd664cb226fa1feb29a37a2f050021`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `c6c20f31218373fe8f015a9f5a4d847d571b323520f95b156fa0b9db53a51c4d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -337,9 +337,9 @@ static const char HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_SERVICE[] = "haylen.animat
 typedef struct HaylenAnimation2DSpriteAtlases2DTable {
     // Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAtlases2DOptions* options, HaylenHandle* result, HaylenError* error);
-    // Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.
+    // Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle atlas, HaylenInstance* result, HaylenError* error);
-    // Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    // Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets an atlas go, whose texture returns once no skeleton, animation or script holds it.
     HaylenResult (*release)(void* self, HaylenHandle atlas, HaylenError* error);

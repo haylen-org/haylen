@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6db7be49e545d2ee876e1c76817b6d37fcc243b0b6a085f2f109d6e2853f5f7a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3152abf3ebcf43dc105310fdebcb6ccac115931980dee3ccbc067243b7358162`.
 #pragma once
 
 #include <array>
@@ -286,7 +286,7 @@ class Indexes2DClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "structure", [&] { result.structure = haylen::lua::Stack::read<haylen::spatial2d::Indexes2DClient::Structure>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "margin", [&] { result.margin = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "cellSize", [&] { result.cellSize = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "area", [&] { result.area = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxEntries", [&] { result.maxEntries = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxDepth", [&] { result.maxDepth = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;

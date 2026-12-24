@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 454 of the contract.
+The engine follows version 455 of the contract.
 
 ## The context ai
 
@@ -803,8 +803,8 @@ In Lua: Scripts pack atlases with `animation2d.newAtlasBuilder` of `haylen.anima
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time. |
-| `getInstance(atlas: handle<SpriteAtlas2D>)` | `instance` | `frame` | `stale` | Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is. |
-| `fromInstance(instance: instance, owner: owner)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale` | Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `getInstance(atlas: handle<SpriteAtlas2D>)` | `instance` | `frame` | `stale` | Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale` | Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
 | `release(atlas: handle<SpriteAtlas2D>)` | Nothing | `frame` | `stale` | Lets an atlas go, whose texture returns once no skeleton, animation or script holds it. |
 
 #### The struct `SpriteAtlases2D.Box` of animation2d
@@ -12542,10 +12542,10 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
 | `getBodySlot(body: handle<Body>)` | `u64` | `any` | None | Returns the place of a body below the count of bodies that the simulation ever held at once, which the world keeps data of each body at. |
 | `getBodyType(body: handle<Body>)` | `enum<BodyType>` | `any` | None | Returns how a body moves. |
-| `setBodyType(body: handle<Body>, type: enum<BodyType>)` | Nothing | `any` | None | Changes how a body moves. |
-| `getBodyTransform(body: handle<Body>)` | `struct<Transform>` | `any` | None | Returns where a body stands. |
-| `setBodyTransform(body: handle<Body>, transform: struct<Transform>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
-| `moveBody(body: handle<Body>, target: struct<Transform>, seconds: f32)` | Nothing | `any` | `unsupported` | Gives a body the velocities that bring it to the target in the time. |
+| `setBodyType(body: handle<Body>, value: enum<BodyType>)` | Nothing | `any` | None | Changes how a body moves. |
+| `getBodyTransform(body: handle<Body>)` | `struct<BodyTransform>` | `any` | None | Returns where a body stands. |
+| `setBodyTransform(body: handle<Body>, value: struct<BodyTransform>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
+| `moveBody(body: handle<Body>, target: struct<BodyTransform>, seconds: f32)` | Nothing | `any` | `unsupported` | Gives a body the velocities that bring it to the target in the time. |
 | `getBodyVector(body: handle<Body>, which: enum<BodyVector>)` | `vec2` | `any` | None | Returns a vector of a body. |
 | `setBodyLinearVelocity(body: handle<Body>, value: vec2)` | Nothing | `any` | None | Sets the velocity of the center of mass of a body. |
 | `getBodyValue(body: handle<Body>, which: enum<BodyValue>)` | `f32` | `any` | None | Returns a number of a body. |
@@ -12555,9 +12555,9 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
 | `hasFastRotation(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body was made with fast rotation, which only `addBody` sets. |
 | `getMotionLocks(body: handle<Body>)` | `struct<MotionLocks>` | `any` | None | Returns the motions that a body never makes. |
-| `setMotionLocks(body: handle<Body>, locks: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Sets the motions that a body never makes. |
+| `setMotionLocks(body: handle<Body>, value: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Sets the motions that a body never makes. |
 | `getMassData(body: handle<Body>)` | `struct<MassData>` | `any` | None | Returns the mass of a body. |
-| `setMassData(body: handle<Body>, mass: struct<MassData>)` | Nothing | `any` | `unsupported` | Sets the mass of a body. |
+| `setMassData(body: handle<Body>, value: struct<MassData>)` | Nothing | `any` | `unsupported` | Sets the mass of a body. |
 | `resetMass(body: handle<Body>)` | Nothing | `any` | None | Takes the mass, the center of mass and the inertia of a body from its parts again. |
 | `getVelocityAt(body: handle<Body>, point: vec2)` | `vec2` | `any` | None | Returns the velocity of a point of a body. |
 | `pushBody(body: handle<Body>, push: struct<Push>)` | Nothing | `any` | `unsupported` | Applies a force or an impulse to a body. |
@@ -12592,18 +12592,18 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setJointVector(joint: handle<Joint>, which: enum<JointVector>, value: vec2)` | Nothing | `any` | None | Sets a point or a vector of a joint and wakes its bodies. |
 | `getJointLoad(joint: handle<Joint>)` | `struct<Load>` | `any` | None | Returns the load that a joint holds. |
 | `getConstraintSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of the constraint of a joint. |
-| `setConstraintSpring(joint: handle<Joint>, spring: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of the constraint of a joint and wakes its bodies. |
+| `setConstraintSpring(joint: handle<Joint>, value: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of the constraint of a joint and wakes its bodies. |
 | `getJointSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of a joint. |
-| `setJointSpring(joint: handle<Joint>, spring: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of a joint and wakes its bodies. |
+| `setJointSpring(joint: handle<Joint>, value: struct<Spring>)` | Nothing | `any` | `unsupported` | Sets the spring of a joint and wakes its bodies. |
 | `getJointMotor(joint: handle<Joint>)` | `struct<Motor>` | `any` | None | Returns the motor of a joint. |
-| `setJointMotor(joint: handle<Joint>, motor: struct<Motor>)` | Nothing | `any` | `unsupported` | Sets the motor of a joint and wakes its bodies. |
+| `setJointMotor(joint: handle<Joint>, value: struct<Motor>)` | Nothing | `any` | `unsupported` | Sets the motor of a joint and wakes its bodies. |
 | `setJointLimits(joint: handle<Joint>, lower: f32, upper: f32)` | Nothing | `any` | None | Sets the limits of a joint, turns them on and wakes its bodies. |
 | `createCharacter(body: handle<Body>, options: struct<CharacterOptions>)` | `object<CharacterMotion2D>` | `any` | `invalid`, `unsupported` | Makes the motion of a character around its kinematic body of options that the character checked. |
 | `castRay(ray: struct<Ray>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a ray, or any hit, where a ray never hits a part it starts inside. |
 | `castRayAll(ray: struct<Ray>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a ray into the sink in no order. |
 | `castShape(cast: struct<ShapeCast>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a shape that moves, or any hit, where a shape hits what it overlaps where it starts at the distance 0 with a zero normal. |
 | `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a shape that moves into the sink in no order. |
-| `overlapShape(shape: handle<Shape>, transform: struct<Transform>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found. |
+| `overlapShape(shape: handle<Shape>, transform: struct<BodyTransform>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found. |
 | `queryPoint(point: vec2, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part that holds the point into the sink, each once. |
 | `queryCircle(circle: struct<Circle>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part that overlaps the circle into the sink, each once. |
 | `queryRect(area: rect, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies with a part whose bounds overlap the rectangle into the sink, each once. |
@@ -12802,7 +12802,7 @@ What a world holds and how long its last step took.
 | `sleepMilliseconds` | `f32` | The time of the sleep of the last step. |
 | `hookMilliseconds` | `f32` | The time of the step hooks of the last step, which the world measures. |
 
-#### The struct `Simulation2D.Transform` of physics2d
+#### The struct `Simulation2D.BodyTransform` of physics2d
 
 Where a body stands.
 
@@ -12838,7 +12838,7 @@ The mass of a body.
 | Field | Type | Description |
 | --- | --- | --- |
 | `mass` | `f32` | The mass in kilograms. |
-| `center` | `vec2` | The center of mass in the space of the body. |
+| `centerOfMass` | `vec2` | The center of mass in the space of the body. |
 | `inertia` | `f32` | The rotational inertia around the center of mass. |
 
 #### The struct `Simulation2D.Material` of physics2d
@@ -12910,8 +12910,8 @@ A force or an impulse on a body.
 | --- | --- | --- |
 | `kind` | `enum<PushKind>` | Whether the push is a force or an impulse. |
 | `value` | `vec2` | The force or the impulse. |
-| `point` | `vec2` | The point in the world that the push acts at, which `atPoint` turns on. |
-| `atPoint` | `bool` | Whether the push acts at the point instead of the center of mass. |
+| `point` | `vec2` | The point in the world that the push acts at, which `hasPoint` turns on. |
+| `hasPoint` | `bool` | Whether the push acts at the point instead of the center of mass. |
 | `wake` | `bool` | Whether the push wakes the body, since a push that does not wake acts only on an awake body. |
 
 #### The struct `Simulation2D.Turn` of physics2d
@@ -12962,7 +12962,7 @@ A body that the last step moved.
 | Field | Type | Description |
 | --- | --- | --- |
 | `body` | `handle<Body>` | The body. |
-| `transform` | `struct<Transform>` | The transform it ended at. |
+| `transform` | `struct<BodyTransform>` | The transform it ended at. |
 
 #### The struct `Simulation2D.BodyEntry` of physics2d
 
@@ -13123,7 +13123,7 @@ A shape that moves from where it starts.
 | Field | Type | Description |
 | --- | --- | --- |
 | `shape` | `handle<Shape>` | The shape in `Shapes2D`. |
-| `start` | `struct<Transform>` | Where the shape starts. |
+| `start` | `struct<BodyTransform>` | Where the shape starts. |
 | `motion` | `vec2` | How far the shape moves. |
 
 #### The struct `Simulation2D.Circle` of physics2d
@@ -13224,9 +13224,9 @@ In Lua: Scripts reach the bodies through the `Body2D` objects of `haylen.physics
 | --- | --- | --- | --- | --- |
 | `findOfNode(tree: u64, node: u64)` | `struct<BodyOfNode>` | `frame` | `notFound`, `invalid`, `stale` | Returns the body that the component `body2d` of a node built. The component builds its body at the next frame after it was added, so a node that is new has none yet. |
 | `findNode(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<NodeOfBody>` | `frame` | `invalid`, `stale` | Returns the node whose component `body2d` built a body, such as the body that a ray hit. |
-| `getTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<Simulation2D.Transform>` | `frame` | `invalid`, `stale` | Returns where a body stands. |
-| `setTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.Transform>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`. |
-| `moveTo(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.Transform>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it. |
+| `getTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<Simulation2D.BodyTransform>` | `frame` | `invalid`, `stale` | Returns where a body stands. |
+| `setTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.BodyTransform>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`. |
+| `moveTo(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.BodyTransform>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it. |
 | `getLinearVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `vec2` | `frame` | `invalid`, `stale` | Returns the velocity of the center of mass of a body. |
 | `setLinearVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, velocity: vec2)` | Nothing | `frame` | `invalid`, `stale` | Changes the velocity of the center of mass of a body. |
 | `getAngularVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns how fast a body turns. |
@@ -13277,7 +13277,7 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `atPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
+| `hasPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
 | `point` | `vec2` | The point in the world. |
 | `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
 
@@ -13470,7 +13470,7 @@ In Lua: Backends read shapes on the threads of the steps and queries of their wo
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<Shape>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a shape. The errors of its values are those of the shapes of scripts, such as a polygon whose sides cross. |
-| `release(shape: handle<Shape>)` | Nothing | `frame` | `stale`, `invalid` | Lets go of a shape that `create` made, which the compounds that hold it keep. |
+| `release(shape: handle<Shape>)` | Nothing | `frame` | `stale` | Lets go of a shape that `create` made, which the compounds that hold it keep. |
 | `getShape(shape: handle<Shape>)` | `struct<Shape>` | `any` | `stale` | Returns the geometry of a shape. |
 | `readPoints(shape: handle<Shape>, points: sink<Point>)` | Nothing | `any` | `stale` | Writes the points of a polygon or a chain into the sink. |
 | `readPiece(shape: handle<Shape>, piece: u32, points: sink<Point>)` | Nothing | `any` | `stale`, `invalid` | Writes the corners of one convex piece of a polygon into the sink, at most 8 of them. |
@@ -13722,10 +13722,10 @@ In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with
 | `raycastAny(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight. |
 | `raycastAll(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
 | `raycastBatch(world: handle<World>, rays: view, filter: struct<Simulation2D.QueryFilter>, hits: view, bodies: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Casts many rays in one call on the workers of the engine and writes the closest hit of each one, so thousands of rays cost a fraction of separate calls. The views hold floats of 32 bits, as the batches of rays of scripts do. It takes at most 1048576 rays. |
-| `castShape(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing. |
-| `castShapeAny(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a shape that moves, which stops at the first one that it finds. |
-| `castShapeAll(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
-| `overlapShape(world: handle<World>, shape: handle<Shapes2D.Shape>, transform: struct<Simulation2D.Transform>, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once. |
+| `castShape(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.BodyTransform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing. |
+| `castShapeAny(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.BodyTransform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a shape that moves, which stops at the first one that it finds. |
+| `castShapeAll(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.BodyTransform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
+| `overlapShape(world: handle<World>, shape: handle<Shapes2D.Shape>, transform: struct<Simulation2D.BodyTransform>, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once. |
 | `queryPoint(world: handle<World>, point: vec2, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that hold a point into the sink, each once. |
 | `queryCircle(world: handle<World>, center: vec2, radius: f32, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that overlap a circle into the sink, each once. |
 | `queryRect(world: handle<World>, area: rect, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies whose bounds overlap a rectangle into the sink, each once, which costs the least and may find a body whose shape stays outside. |
@@ -14365,7 +14365,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. |
 | `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. |
 | `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | None | Removes a child of the own copy of a mutable compound of a body. |
-| `setChildTransform(body: handle<Body>, index: u64, transform: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. |
+| `setChildTransform(body: handle<Body>, index: u64, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. |
 | `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. |
 | `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. |
 | `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. |
@@ -14426,9 +14426,9 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
 | `collideShape(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap. |
 | `collideContacts(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place. |
-| `collidePoint(point: vec3, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape holds the point into the sink, each once. |
-| `collideSphere(sphere: struct<Sphere>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape overlaps the sphere into the sink, each once. |
-| `overlapBounds(box: box3d, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers. |
+| `queryPoint(point: vec3, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape holds the point into the sink, each once. |
+| `querySphere(sphere: struct<Sphere>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape overlaps the sphere into the sink, each once. |
+| `queryBox(box: box3d, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers. |
 | `release()` | Nothing | `any` | None | Ends the simulation with its bodies, joints and soft bodies, which the world calls once. |
 
 #### The enum `Simulation3D.BodyType` of physics3d
@@ -15338,7 +15338,7 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `atPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
+| `hasPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
 | `point` | `vec3` | The point in the world. |
 | `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
 
@@ -20039,7 +20039,7 @@ How an index is made.
 | `structure` | `enum<Structure>` | The structure of the index. |
 | `margin` | `f32` | The margin that enlarges the box of each entry of a dynamic tree on every side, in units of the world. |
 | `cellSize` | `f32` | The edge of every square cell of a spatial hash, in units of the world. |
-| `area` | `rect` | The area of a quadtree, which its root quadrant covers. |
+| `bounds` | `rect` | The bounds of a quadtree, which its root quadrant covers. |
 | `maxEntries` | `u32` | The entries that a quadrant of a quadtree holds before it splits, at least 1. |
 | `maxDepth` | `u32` | The levels of quadrants below the root of a quadtree, from 0 to 16. |
 
@@ -20130,7 +20130,7 @@ How an index is made.
 | `structure` | `enum<Structure>` | The structure of the index. |
 | `margin` | `f32` | The margin that enlarges the box of each entry of a dynamic tree on every side, in meters. |
 | `cellSize` | `f32` | The edge of every cubic cell of a spatial hash, in meters. |
-| `region` | `box3d` | The region of an octree, which its root node covers, with a volume. |
+| `bounds` | `box3d` | The bounds of an octree, which its root node covers, with a volume. |
 | `maxEntries` | `u32` | The entries that a node of an octree holds before it splits, at least 1. |
 | `maxDepth` | `u32` | The levels of nodes below the root of an octree, from 0 to 16. |
 | `looseness` | `f32` | How far each node of an octree reaches past its cell, in halves of the size of the cell on every side, from 0 to 4. |

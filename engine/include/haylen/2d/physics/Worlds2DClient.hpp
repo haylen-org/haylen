@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `90eae8c06ac13ac5d1202694c98e7fcae755173a30d457faa5da448a7c154e3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b8922684c003348dcf1a7f0f40bc6c2ee6e47eb1e72c57d4e49d7b8b24bed859`.
 #pragma once
 
 #include <array>
@@ -252,8 +252,8 @@ class Worlds2DClient final {
         failure.check(code, kName, "raycastBatch");
     }
 
-    [[nodiscard]] Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) const {
-        const HaylenPhysics2DSimulation2DTransform startValue = Simulation2DClient::Transform::toC(start);
+    [[nodiscard]] Worlds2DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) const {
+        const HaylenPhysics2DSimulation2DBodyTransform startValue = Simulation2DClient::BodyTransform::toC(start);
         const HaylenPhysics2DSimulation2DQueryFilter filterValue = Simulation2DClient::QueryFilter::toC(filter);
         HaylenPhysics2DWorlds2DHit result{};
         haylen::core::ContractGuard::Collector failure;
@@ -262,8 +262,8 @@ class Worlds2DClient final {
         return Worlds2DClient::Hit::fromC(result);
     }
 
-    [[nodiscard]] Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) const {
-        const HaylenPhysics2DSimulation2DTransform startValue = Simulation2DClient::Transform::toC(start);
+    [[nodiscard]] Worlds2DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter) const {
+        const HaylenPhysics2DSimulation2DBodyTransform startValue = Simulation2DClient::BodyTransform::toC(start);
         const HaylenPhysics2DSimulation2DQueryFilter filterValue = Simulation2DClient::QueryFilter::toC(filter);
         HaylenPhysics2DWorlds2DHit result{};
         haylen::core::ContractGuard::Collector failure;
@@ -272,16 +272,16 @@ class Worlds2DClient final {
         return Worlds2DClient::Hit::fromC(result);
     }
 
-    void castShapeAll(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) const {
-        const HaylenPhysics2DSimulation2DTransform startValue = Simulation2DClient::Transform::toC(start);
+    void castShapeAll(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& start, haylen::math::Vec2 motion, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) const {
+        const HaylenPhysics2DSimulation2DBodyTransform startValue = Simulation2DClient::BodyTransform::toC(start);
         const HaylenPhysics2DSimulation2DQueryFilter filterValue = Simulation2DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->castShapeAll(self, world, shape, &startValue, haylen::core::ContractValues::toC(motion), &filterValue, hits, failure.getError());
         failure.check(code, kName, "castShapeAll");
     }
 
-    void overlapShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::Transform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) const {
-        const HaylenPhysics2DSimulation2DTransform transformValue = Simulation2DClient::Transform::toC(transform);
+    void overlapShape(HaylenHandle world, HaylenHandle shape, const Simulation2DClient::BodyTransform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) const {
+        const HaylenPhysics2DSimulation2DBodyTransform transformValue = Simulation2DClient::BodyTransform::toC(transform);
         const HaylenPhysics2DSimulation2DQueryFilter filterValue = Simulation2DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->overlapShape(self, world, shape, &transformValue, &filterValue, bodies, failure.getError());

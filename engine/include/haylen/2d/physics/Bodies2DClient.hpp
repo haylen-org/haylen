@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `9acea6d568b9b1dad8f34a42ea2440b03cbe7623366f1435119441037ecffa79`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b7c643d414df68309f50f15ad6e06e73ba5e49cdf0e13bcbbac62a193dfc7bdb`.
 #pragma once
 
 #include <cstdint>
@@ -90,7 +90,7 @@ class Bodies2DClient final {
 
     // How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
     struct PushOptions {
-        bool atPoint{};
+        bool hasPoint{};
         haylen::math::Vec2 point{};
         bool keepsAsleep{};
         const HaylenStruct* next = nullptr;
@@ -99,14 +99,14 @@ class Bodies2DClient final {
             HaylenPhysics2DBodies2DPushOptions result{};
             result.header.type = HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE;
             result.header.next = value.next;
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.keepsAsleep = value.keepsAsleep;
             return result;
         }
         [[nodiscard]] static PushOptions fromC(const HaylenPhysics2DBodies2DPushOptions& value) noexcept {
             PushOptions result;
-            result.atPoint = value.atPoint;
+            result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.keepsAsleep = value.keepsAsleep;
             result.next = value.header.next;
@@ -142,23 +142,23 @@ class Bodies2DClient final {
         return Bodies2DClient::NodeOfBody::fromC(result);
     }
 
-    [[nodiscard]] Simulation2DClient::Transform getTransform(HaylenHandle world, HaylenHandle body) const {
-        HaylenPhysics2DSimulation2DTransform result{};
+    [[nodiscard]] Simulation2DClient::BodyTransform getTransform(HaylenHandle world, HaylenHandle body) const {
+        HaylenPhysics2DSimulation2DBodyTransform result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getTransform(self, world, body, &result, failure.getError());
         failure.check(code, kName, "getTransform");
-        return Simulation2DClient::Transform::fromC(result);
+        return Simulation2DClient::BodyTransform::fromC(result);
     }
 
-    void setTransform(HaylenHandle world, HaylenHandle body, const Simulation2DClient::Transform& transform) const {
-        const HaylenPhysics2DSimulation2DTransform transformValue = Simulation2DClient::Transform::toC(transform);
+    void setTransform(HaylenHandle world, HaylenHandle body, const Simulation2DClient::BodyTransform& transform) const {
+        const HaylenPhysics2DSimulation2DBodyTransform transformValue = Simulation2DClient::BodyTransform::toC(transform);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setTransform(self, world, body, &transformValue, failure.getError());
         failure.check(code, kName, "setTransform");
     }
 
-    void moveTo(HaylenHandle world, HaylenHandle body, const Simulation2DClient::Transform& transform, float seconds) const {
-        const HaylenPhysics2DSimulation2DTransform transformValue = Simulation2DClient::Transform::toC(transform);
+    void moveTo(HaylenHandle world, HaylenHandle body, const Simulation2DClient::BodyTransform& transform, float seconds) const {
+        const HaylenPhysics2DSimulation2DBodyTransform transformValue = Simulation2DClient::BodyTransform::toC(transform);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->moveTo(self, world, body, &transformValue, seconds, failure.getError());
         failure.check(code, kName, "moveTo");

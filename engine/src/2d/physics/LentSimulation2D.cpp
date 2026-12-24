@@ -121,19 +121,19 @@ Simulation2DClient::BodyType LentSimulation2D::getBodyType(HaylenHandle body) no
     return ContractTypes2D::toEnum<Simulation2DClient::BodyType>(simulation->getBodyType(body));
 }
 
-void LentSimulation2D::setBodyType(HaylenHandle body, Simulation2DClient::BodyType type) noexcept {
-    simulation->setBodyType(body, ContractTypes2D::toEnum<Body2D::Type>(type));
+void LentSimulation2D::setBodyType(HaylenHandle body, Simulation2DClient::BodyType value) noexcept {
+    simulation->setBodyType(body, ContractTypes2D::toEnum<Body2D::Type>(value));
 }
 
-Simulation2DClient::Transform LentSimulation2D::getBodyTransform(HaylenHandle body) noexcept {
+Simulation2DClient::BodyTransform LentSimulation2D::getBodyTransform(HaylenHandle body) noexcept {
     return ContractTypes2D::toContract(simulation->getBodyTransform(body));
 }
 
-void LentSimulation2D::setBodyTransform(HaylenHandle body, const Simulation2DClient::Transform& transform) {
-    simulation->setBodyTransform(body, ContractTypes2D::fromContract(transform));
+void LentSimulation2D::setBodyTransform(HaylenHandle body, const Simulation2DClient::BodyTransform& value) {
+    simulation->setBodyTransform(body, ContractTypes2D::fromContract(value));
 }
 
-void LentSimulation2D::moveBody(HaylenHandle body, const Simulation2DClient::Transform& target, float seconds) {
+void LentSimulation2D::moveBody(HaylenHandle body, const Simulation2DClient::BodyTransform& target, float seconds) {
     simulation->moveBody(body, ContractTypes2D::fromContract(target), seconds);
 }
 
@@ -173,16 +173,16 @@ Simulation2DClient::MotionLocks LentSimulation2D::getMotionLocks(HaylenHandle bo
     return ContractTypes2D::toContract(simulation->getMotionLocks(body));
 }
 
-void LentSimulation2D::setMotionLocks(HaylenHandle body, const Simulation2DClient::MotionLocks& locks) {
-    simulation->setMotionLocks(body, ContractTypes2D::fromContract(locks));
+void LentSimulation2D::setMotionLocks(HaylenHandle body, const Simulation2DClient::MotionLocks& value) {
+    simulation->setMotionLocks(body, ContractTypes2D::fromContract(value));
 }
 
 Simulation2DClient::MassData LentSimulation2D::getMassData(HaylenHandle body) noexcept {
     return ContractTypes2D::toContract(simulation->getMassData(body));
 }
 
-void LentSimulation2D::setMassData(HaylenHandle body, const Simulation2DClient::MassData& mass) {
-    simulation->setMassData(body, ContractTypes2D::fromContract(mass));
+void LentSimulation2D::setMassData(HaylenHandle body, const Simulation2DClient::MassData& value) {
+    simulation->setMassData(body, ContractTypes2D::fromContract(value));
 }
 
 void LentSimulation2D::resetMass(HaylenHandle body) noexcept {
@@ -194,7 +194,7 @@ math::Vec2 LentSimulation2D::getVelocityAt(HaylenHandle body, math::Vec2 point) 
 }
 
 void LentSimulation2D::pushBody(HaylenHandle body, const Simulation2DClient::Push& push) {
-    const std::optional<math::Vec2> point = push.atPoint ? std::optional<math::Vec2>(push.point) : std::nullopt;
+    const std::optional<math::Vec2> point = push.hasPoint ? std::optional<math::Vec2>(push.point) : std::nullopt;
     simulation->pushBody(body, ContractTypes2D::toEnum<Simulation2D::Push>(push.kind), push.value, point, push.wake);
 }
 
@@ -347,24 +347,24 @@ Simulation2DClient::Spring LentSimulation2D::getConstraintSpring(HaylenHandle jo
     return ContractTypes2D::toContract(simulation->getConstraintSpring(joint));
 }
 
-void LentSimulation2D::setConstraintSpring(HaylenHandle joint, const Simulation2DClient::Spring& spring) {
-    simulation->setConstraintSpring(joint, ContractTypes2D::fromContract(spring));
+void LentSimulation2D::setConstraintSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) {
+    simulation->setConstraintSpring(joint, ContractTypes2D::fromContract(value));
 }
 
 Simulation2DClient::Spring LentSimulation2D::getJointSpring(HaylenHandle joint) noexcept {
     return ContractTypes2D::toContract(simulation->getJointSpring(joint));
 }
 
-void LentSimulation2D::setJointSpring(HaylenHandle joint, const Simulation2DClient::Spring& spring) {
-    simulation->setJointSpring(joint, ContractTypes2D::fromContract(spring));
+void LentSimulation2D::setJointSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) {
+    simulation->setJointSpring(joint, ContractTypes2D::fromContract(value));
 }
 
 Simulation2DClient::Motor LentSimulation2D::getJointMotor(HaylenHandle joint) noexcept {
     return ContractTypes2D::toContract(simulation->getJointMotor(joint));
 }
 
-void LentSimulation2D::setJointMotor(HaylenHandle joint, const Simulation2DClient::Motor& motor) {
-    simulation->setJointMotor(joint, ContractTypes2D::fromContract(motor));
+void LentSimulation2D::setJointMotor(HaylenHandle joint, const Simulation2DClient::Motor& value) {
+    simulation->setJointMotor(joint, ContractTypes2D::fromContract(value));
 }
 
 void LentSimulation2D::setJointLimits(HaylenHandle joint, float lower, float upper) noexcept {
@@ -401,7 +401,7 @@ void LentSimulation2D::castShapeAll(const Simulation2DClient::ShapeCast& cast, c
     writeHits(sink, hits);
 }
 
-void LentSimulation2D::overlapShape(HaylenHandle shape, const Simulation2DClient::Transform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink sink) {
+void LentSimulation2D::overlapShape(HaylenHandle shape, const Simulation2DClient::BodyTransform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink sink) {
     const std::shared_ptr<const CollisionShape2D> received = shapes.find(shape);
     simulation->overlapShape(*received, ContractTypes2D::fromContract(transform), ContractTypes2D::fromContract(filter), bodies);
     writeBodies(sink);

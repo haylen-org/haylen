@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `633801631ce0b8624adb41af0bf9eda8ee7d11cff393f5c61b01af579fd05c69`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `316340f0d686e4515c624b90db41246aea60a362484f666d21c4145b1b897e3f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -22,7 +22,7 @@ typedef struct HaylenSpatial3DIndexes3DOptions {
     uint32_t structure;
     float margin;
     float cellSize;
-    HaylenBox3D region;
+    HaylenBox3D bounds;
     uint32_t maxEntries;
     uint32_t maxDepth;
     float looseness;
