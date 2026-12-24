@@ -4487,7 +4487,7 @@ print(world:contains(crate)) -- true
 
 ### world:addSprite(options)
 
-Adds a [`Sprite3D`](#sprite3d) and returns it. The table `options` takes every property of a sprite, and `texture` is required. An unknown key raises `Unknown option "<key>".`, and a value that no sprite takes raises one of the errors of [Sprite3D](#sprite3d).
+Adds a [`Sprite3D`](#sprite3d) and returns it. The table `options` takes every property of a sprite besides `clipGroup` and the read-only ones, and `texture` is required. An unknown key raises `Unknown option "<key>".`, and a value that no sprite takes raises one of the errors of [Sprite3D](#sprite3d).
 
 ```lua
 local pine = world:addSprite({texture = assets.texture('trees/pine.png'), pivot = m.vec2(0.5, 1), billboard = 'cylindrical', transform = m.compose({4, 0, -3})})
@@ -4495,7 +4495,7 @@ local pine = world:addSprite({texture = assets.texture('trees/pine.png'), pivot 
 
 ### world:addText(options)
 
-Adds a [`Text3D`](#text3d) and returns it. The table `options` takes every property of a text and `style`, its [text style](graphics2d.md#text-style). An unknown key raises `Unknown option "<key>".`, a value that no text takes raises one of the errors of [Text3D](#text3d), and an app without the plugin `haylen.text` raises `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.`.
+Adds a [`Text3D`](#text3d) and returns it. The table `options` takes every property of a text besides `clipGroup` and the read-only ones, and `style`, its [text style](graphics2d.md#text-style). An unknown key raises `Unknown option "<key>".`, a value that no text takes raises one of the errors of [Text3D](#text3d), and an app without the plugin `haylen.text` raises `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.`.
 
 ```lua
 local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE9A8'}, transform = m.compose({0, 2.3, 0})})
@@ -4503,7 +4503,7 @@ local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE
 
 ### world:addLines(options)
 
-Adds [`Lines3D`](#lines3d) and returns them. The table `options` takes every property of lines besides the read-only ones, the options of [`lines:setData`](#linessetdatadata) and `data`, other `Lines3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `lines:setData` raises `Lines with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no lines take raises one of the errors of [Lines3D](#lines3d).
+Adds [`Lines3D`](#lines3d) and returns them. The table `options` takes every property of lines besides `clipGroup` and the read-only ones, the options of [`lines:setData`](#linessetdatadata) and `data`, other `Lines3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `lines:setData` raises `Lines with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no lines take raises one of the errors of [Lines3D](#lines3d).
 
 ```lua
 local orbit = world:addLines({points = circle, closed = true, width = 1.5, dashes = {6, 4}})
@@ -4512,7 +4512,7 @@ local farther = world:addLines({data = orbit, width = 1.5, transform = m.compose
 
 ### world:addPoints(options)
 
-Adds [`Points3D`](#points3d) and returns them. The table `options` takes every property of points besides the read-only ones, the options of [`points:setData`](#pointssetdatadata) and `data`, other `Points3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `points:setData` raises `Points with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no points take raises one of the errors of [Points3D](#points3d).
+Adds [`Points3D`](#points3d) and returns them. The table `options` takes every property of points besides `clipGroup` and the read-only ones, the options of [`points:setData`](#pointssetdatadata) and `data`, other `Points3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `data` together with any option of `points:setData` raises `Points with "data" share everything about the points of others, so they take no "<option>" of their own.`, and a value that no points take raises one of the errors of [Points3D](#points3d).
 
 ```lua
 local stars = world:addPoints({points = positions, sizes = sizes, color = {r = 1, g = 0.95, b = 0.8, a = 1}})
@@ -4520,7 +4520,7 @@ local stars = world:addPoints({points = positions, sizes = sizes, color = {r = 1
 
 ### world:addGuiPanel(options)
 
-Adds a [`GuiPanel3D`](#guipanel3d) and returns it. The table `options` is optional and takes every property of a panel and `owner`, whose end closes the surface of the panel, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no panel takes raises one of the errors of [GuiPanel3D](#guipanel3d), and an app without the plugin `haylen.ui` raises `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.`.
+Adds a [`GuiPanel3D`](#guipanel3d) and returns it. The table `options` is optional and takes every property of a panel besides `clipGroup` and the read-only ones, and `owner`, whose end closes the surface of the panel, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no panel takes raises one of the errors of [GuiPanel3D](#guipanel3d), and an app without the plugin `haylen.ui` raises `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.`.
 
 ```lua
 local menu = world:addGuiPanel({size = m.vec2(1.2, 0.8), curveRadius = 1.5, transform = m.compose({0, 1.5, -1.5}), owner = self})
