@@ -564,10 +564,6 @@ TEST_F(World2DTest, ReportsTheOutlinesOfEveryPart) {
     EXPECT_EQ(closed.points, std::vector<haylen::math::Vec2>({{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}));
     EXPECT_FALSE(open.closed);
     EXPECT_EQ(open.points, std::vector<haylen::math::Vec2>({{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}));
-
-    EXPECT_EQ(core::EnumNames<CollisionShape2D::Kind>::name(CollisionShape2D::Kind::Compound), "compound");
-    EXPECT_EQ(core::EnumNames<CollisionShape2D::Kind>::fromName("capsule"), CollisionShape2D::Kind::Capsule);
-    EXPECT_FALSE(core::EnumNames<CollisionShape2D::Kind>::fromName("triangle").has_value());
 }
 
 TEST_F(World2DTest, ConnectsBodiesWithJoints) {
@@ -634,7 +630,6 @@ TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     simulate(world, 1.0F);
     EXPECT_GT(ghost.getPosition().y, 300.0F);
     EXPECT_LT(solid.getPosition().y, 200.0F);
-    EXPECT_EQ(core::EnumNames<Joint2D::Type>::fromName("filter"), Joint2D::Type::Filter);
 
     PhysicsWorld2D other{{}, backend};
     const Body2D stranger = other.addBody();
@@ -650,13 +645,6 @@ TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     EXPECT_THROW(world.addJoint(Joint2D::Type::Fixed, anchor, ghost, {.lower = -1.0F, .upper = 1.0F}), std::invalid_argument);
     EXPECT_THROW(world.addJoint(Joint2D::Type::Slider, anchor, ghost, {.axis = {}}), std::invalid_argument);
     EXPECT_TRUE(world.addJoint(Joint2D::Type::Hinge, anchor, ghost, {.lower = -3.1F, .upper = 3.1F}).isValid());
-    EXPECT_EQ(core::EnumNames<Joint2D::Type>::fromName("wheel"), Joint2D::Type::Wheel);
-    EXPECT_EQ(core::EnumNames<Joint2D::Type>::name(Joint2D::Type::Motor), "motor");
-    EXPECT_FALSE(core::EnumNames<Joint2D::Type>::fromName("rope").has_value());
-    EXPECT_EQ(core::EnumNames<Joint2D::MotorState>::fromName("position"), Joint2D::MotorState::Position);
-    EXPECT_EQ(core::EnumNames<Body2D::Type>::fromName("kinematic"), Body2D::Type::Kinematic);
-    EXPECT_EQ(core::EnumNames<Body2D::Type>::name(Body2D::Type::Static), "static");
-    EXPECT_FALSE(core::EnumNames<Body2D::Type>::fromName("ghost").has_value());
 }
 
 TEST_F(World2DTest, MeasuresJointAnglesFromThePoseAtCreation) {

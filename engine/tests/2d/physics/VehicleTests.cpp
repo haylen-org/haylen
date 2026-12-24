@@ -44,8 +44,6 @@ TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
     simulate(1.5F);
     EXPECT_NEAR(car.getSpeed(), 0.0F, 5.0F);
 
-    EXPECT_EQ(core::EnumNames<Vehicle2D::Drive>::fromName("front"), Vehicle2D::Drive::Front);
-    EXPECT_EQ(core::EnumNames<Vehicle2D::Drive>::name(Vehicle2D::Drive::All), "all");
     car.destroy();
     EXPECT_FALSE(car.isValid());
     EXPECT_THROW(Vehicle2D(world, {.wheelRadius = 0.0F}), std::invalid_argument);

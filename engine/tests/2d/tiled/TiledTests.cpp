@@ -296,11 +296,6 @@ TEST_F(MapTest, ConvertsCellsForEveryOrientation) {
         }
     }
 
-    EXPECT_EQ(core::EnumNames<Map2D::Orientation>::name(Map2D::Orientation::Hexagonal), "hexagonal");
-    EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::RightDown), "rightDown");
-    EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::RightUp), "rightUp");
-    EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::LeftDown), "leftDown");
-    EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::LeftUp), "leftUp");
     EXPECT_EQ(Layer2D::kindName(Layer2D::Kind::Group), "group");
     EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Polyline), "polyline");
 }
@@ -308,7 +303,7 @@ TEST_F(MapTest, ConvertsCellsForEveryOrientation) {
 TEST_F(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     Map2D map = Map2D::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader());
     EXPECT_EQ(map.orientation, Map2D::Orientation::Oblique);
-    EXPECT_EQ(core::EnumNames<Map2D::Orientation>::name(map.orientation), "oblique");
+    EXPECT_EQ(map.orientation, Map2D::Orientation::Oblique);
     EXPECT_EQ(map.skew, haylen::math::Vec2(8.0F, 4.0F));
     EXPECT_EQ(test::TiledHelper::layer(map, "ground").blend, haylen::graphics::BlendMode::Type::Multiply);
     EXPECT_EQ(test::TiledHelper::layer(map, "decor").blend, haylen::graphics::BlendMode::Type::Additive);

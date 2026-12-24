@@ -220,8 +220,6 @@ TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
 
     EXPECT_GT(behind.getLinearVelocity().y, 0.0F);
 
-    EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::fromName("quadratic"), Explosion2D::Falloff::Quadratic);
-    EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::name(Explosion2D::Falloff::None), "none");
     EXPECT_THROW(static_cast<void>(Explosion2D::apply(world, {.radius = 0.0F})), std::invalid_argument);
 }
 

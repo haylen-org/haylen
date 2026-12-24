@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/Failure.hpp"
 
 namespace haylen::physics2d {
 
@@ -54,16 +56,6 @@ class PhysicsWorldState2DTest : public ::testing::Test {
         std::vector<Body2D> crates;
         Body2D hero;
     };
-
-    template <typename Call> static std::string refusal(Call call) {
-        try {
-            call();
-        } catch (const std::invalid_argument& error) {
-            return error.what();
-        }
-
-        return {};
-    }
 
     box2d::Backend2D backend;
 };
@@ -159,34 +151,33 @@ TEST_F(PhysicsWorldState2DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
     EXPECT_EQ(second.crates.back().getPosition(), first.crates.back().getPosition());
 }
 
-TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {
-    Scene scene(backend);
-    PhysicsWorld2D::State state;
-    scene.world.save(state);
-    static_cast<void>(scene.world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {500.0F, 0.0F}}));
-    scene.run(5);
-    const std::uint64_t now = scene.world.computeStateHash();
+TEST_F(PhysicsWorldState2DTest, RefusesAStateThatDoesNotFitAndStaysAsItWas) {
+    static constexpr std::string_view kOtherWorld = "The state of the 2D physics world was saved from a world that holds other bodies, shapes or joints, or whose bodies changed their materials, filters, sensor flags or events since the save. Restore it into a world that holds the same ones, made in the same order.";
+    struct Case {
+        std::string_view name{};
+        void (*change)(Scene& scene, PhysicsWorld2D::State& state) = nullptr;
+        std::string_view sentence{};
+    };
 
-    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 2D physics world was saved from a world that holds other bodies, shapes or joints, or whose bodies changed their materials, filters, sensor flags or events since the save. Restore it into a world that holds the same ones, made in the same order.");
-    EXPECT_EQ(scene.world.computeStateHash(), now);
-}
+    // clang-format off
+    static constexpr std::array<Case, 3> kCases{{
+        {"a body more", [](Scene& scene, PhysicsWorld2D::State&) { static_cast<void>(scene.world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {500.0F, 0.0F}})); }, kOtherWorld},
+        {"another material", [](Scene& scene, PhysicsWorld2D::State&) { scene.crates.front().setMaterial({.friction = 0.1F}); }, kOtherWorld},
+        {"a state that no world saved", [](Scene&, PhysicsWorld2D::State& state) { state = PhysicsWorld2D::State{}; }, "No 2D physics world saved into this state. Save it with \"save\" before restoring it."},
+    }};
+    // clang-format on
+    for (const Case& refused : kCases) {
+        SCOPED_TRACE(refused.name);
+        Scene scene(backend);
+        PhysicsWorld2D::State state;
+        scene.world.save(state);
+        refused.change(scene, state);
+        scene.run(5);
+        const std::uint64_t now = scene.world.computeStateHash();
 
-TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfABodyWhoseMaterialChangedSince) {
-    Scene scene(backend);
-    PhysicsWorld2D::State state;
-    scene.world.save(state);
-    scene.crates.front().setMaterial({.friction = 0.1F});
-
-    EXPECT_FALSE(refusal([&] { scene.world.restore(state); }).empty());
-}
-
-TEST_F(PhysicsWorldState2DTest, RefusesAStateThatNoWorldSavedAndStaysAsItWas) {
-    Scene scene(backend);
-    scene.run(10);
-    const std::uint64_t now = scene.world.computeStateHash();
-
-    EXPECT_EQ(refusal([&] { scene.world.restore(PhysicsWorld2D::State{}); }), "No 2D physics world saved into this state. Save it with \"save\" before restoring it.");
-    EXPECT_EQ(scene.world.computeStateHash(), now);
+        EXPECT_EQ(test::Failure::describe([&] { scene.world.restore(state); }), refused.sentence);
+        EXPECT_EQ(scene.world.computeStateHash(), now);
+    }
 }
 
 TEST_F(PhysicsWorldState2DTest, EndsSavesAndRestoresOnceDestroyed) {

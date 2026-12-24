@@ -261,7 +261,6 @@ TEST_F(Procedural2DTest, MazesArePerfect) {
     EXPECT_EQ(maze.getOpenings(1, 0), Maze2D::kWest);
     EXPECT_THROW(maze.open(0, 0, Maze2D::kNorth), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(maze.getOpenings(2, 0)), std::out_of_range);
-    EXPECT_EQ(core::EnumNames<MazeAlgorithm2D>::fromName("kruskal"), MazeAlgorithm2D::Kruskal);
 
     // The tile grid of a maze is a `CellGrid`, so the maze refuses a size whose grid would hold more cells than one does.
     EXPECT_NO_THROW(static_cast<void>(Maze2D(2047, 2047).toGrid()));

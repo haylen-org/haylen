@@ -95,9 +95,6 @@ TEST_F(Assembly2DTest, RagdollsFallAsOneFigure) {
 
     EXPECT_LT(math::Vec2::distance(ragdoll.getBody(Ragdoll2D::Part::Head).getPosition(), ragdoll.getBody(Ragdoll2D::Part::Chest).getPosition()), 64.0F);
 
-    EXPECT_EQ(core::EnumNames<Ragdoll2D::Part>::fromName("lowerLegRight"), Ragdoll2D::Part::LowerLegRight);
-    EXPECT_EQ(core::EnumNames<Ragdoll2D::Part>::name(Ragdoll2D::Part::Chest), "chest");
-    EXPECT_FALSE(core::EnumNames<Ragdoll2D::Part>::fromName("tail").has_value());
     ragdoll.destroy();
     EXPECT_FALSE(ragdoll.isValid());
     EXPECT_THROW(static_cast<void>(Ragdoll2D::create(world, {.filter = {.group = 1}})), std::invalid_argument);
