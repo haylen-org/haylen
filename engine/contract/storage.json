@@ -1,7 +1,7 @@
 {
   "context": "storage",
   "documentation": "The files that the app keeps for the person, which the built-in plugin `haylen.storage` provides: the preferences of the app, the sections of the settings that subsystems and plugins keep in them, and the resume state, which brings the app back where it was after the system ended it in the background.",
-  "luaModules": ["haylen.storage"],
+  "luaModules": ["haylen.preferences", "haylen.storage"],
   "interfaces": [
     {
       "name": "SettingsSection",

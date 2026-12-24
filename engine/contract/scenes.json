@@ -1,6 +1,7 @@
 {
   "context": "scenes",
   "documentation": "The scenes of the engine, which the built-in plugin `haylen.scenes` provides: the stack of the screens of the app, such as a menu or a level, which changes through one pipeline that loads the next scene, plays the transition and enters it, and the types of scenes that plugins add by name. The scenes on top hear the stages of the frame with the hooks named after them.",
+  "luaModules": ["haylen.scene"],
   "enums": [
     {
       "name": "Outcome",

@@ -1,6 +1,7 @@
 {
   "context": "localization",
   "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, the plural rules that plugins add for languages, and the formatter of numbers, dates and lists that each platform provides from its system.",
+  "luaModules": ["haylen.localization"],
   "interfaces": [
     {
       "name": "CatalogSource",

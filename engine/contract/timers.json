@@ -1,6 +1,7 @@
 {
   "context": "timers",
   "documentation": "The timers of the engine, which the built-in plugin `haylen.timers` provides: callbacks that run on the frame thread once a delay passed or at every interval, on scaled or real time, by the process mode that decides how each one behaves while the game is paused.",
+  "luaModules": ["haylen.timer"],
   "services": [
     {
       "name": "Timers",

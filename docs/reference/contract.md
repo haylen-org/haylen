@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 340 of the contract.
+The engine follows version 341 of the contract.
 
 ## The context ai
 
@@ -6026,6 +6026,8 @@ In Lua: A file system reads the files of its scheme from any thread, where Lua n
 ## The context localization
 
 The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, the plural rules that plugins add for languages, and the formatter of numbers, dates and lists that each platform provides from its system.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.localization`.
 
 ### `haylen.localization.CatalogSource`
 
@@ -13310,6 +13312,8 @@ In Lua: Booleans run on the workers of the task pool, where Lua never runs, and 
 
 The scenes of the engine, which the built-in plugin `haylen.scenes` provides: the stack of the screens of the app, such as a menu or a level, which changes through one pipeline that loads the next scene, plays the transition and enters it, and the types of scenes that plugins add by name. The scenes on top hear the stages of the frame with the hooks named after them.
 
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.scene`.
+
 #### The enum `Outcome` of scenes
 
 How a change of the stack ended.
@@ -13688,7 +13692,7 @@ An entry near a point.
 
 The files that the app keeps for the person, which the built-in plugin `haylen.storage` provides: the preferences of the app, the sections of the settings that subsystems and plugins keep in them, and the resume state, which brings the app back where it was after the system ended it in the background.
 
-The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.storage`.
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.preferences`, `haylen.storage`.
 
 ### `haylen.storage.SettingsSection`
 
@@ -14220,6 +14224,8 @@ An object of an object layer, with its template merged in.
 
 The timers of the engine, which the built-in plugin `haylen.timers` provides: callbacks that run on the frame thread once a delay passed or at every interval, on scaled or real time, by the process mode that decides how each one behaves while the game is paused.
 
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.timer`.
+
 ### `haylen.timers.Timers`
 
 A singleton service. The timers of one engine, which fire in the stage `haylen.stage.update` before the plugins and the scenes update. The C++ layer calls it through `timers::TimersClient` and implements it through `timers::TimersProvider`.
@@ -14260,6 +14266,8 @@ How a timer runs.
 ## The context tweens
 
 The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.tween`.
 
 #### The enum `LoopMode` of tweens
 

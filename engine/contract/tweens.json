@@ -1,6 +1,7 @@
 {
   "context": "tweens",
   "documentation": "The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.",
+  "luaModules": ["haylen.tween"],
   "interfaces": [
     {
       "name": "Tween",
