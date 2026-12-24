@@ -172,7 +172,7 @@ TEST_F(WebRtcConnectionsTest, NamesTheServerWhoseAddressItCannotRead) {
 TEST_F(WebRtcConnectionsTest, FailsTheConnectionOfASignalThatItCannotRead) {
     const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(harness.getConnections().getClient(), {});
     const Peer peer = session->addPeer(Peer::Role::Member, 1);
-    session->signal(2, R"({"description":{"type":"offer"}})");
+    session->signal(2, R"({"attempt":7,"description":{"type":"offer"}})");
 
     const auto [kind, text] = waitForEvent(*session);
     EXPECT_EQ(kind, WebRtcSession::EventKind::Failed);

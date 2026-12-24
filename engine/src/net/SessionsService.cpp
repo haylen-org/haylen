@@ -281,6 +281,7 @@ SessionClient SessionsService::openWebSocket(const SessionsClient::WebSocketOpti
 SessionClient SessionsService::openWebRtc(const SessionsClient::WebRtcOptions& options) {
     checkRole(options.role, true);
     WebRtcSession::Options settings{.iceServers = ContractArguments::readIceServers(options.iceServers), .localAddresses = options.localAddresses};
+    ContractArguments::set(settings.signalTimeout, options.signalTimeout);
     return hold(ContractArguments::checked([&] { return std::make_unique<Signalled>(*this, plugin.createWebRtcSession(settings), options.role, options.player); }));
 }
 
@@ -289,6 +290,7 @@ SessionClient SessionsService::openDirect(const SessionsClient::DirectOptions& o
     DirectSession::Options settings{.stunServers = ContractArguments::readTexts(options.stunServers), .localAddresses = options.localAddresses};
     ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
     ContractArguments::set(settings.timeout, options.timeout);
+    ContractArguments::set(settings.signalTimeout, options.signalTimeout);
     ContractArguments::set(settings.maxPacketsPerSecond, options.maxPacketsPerSecond);
     return hold(ContractArguments::checked([&] { return std::make_unique<Signalled>(*this, plugin.createDirectSession(std::move(settings)), options.role, options.player); }));
 }

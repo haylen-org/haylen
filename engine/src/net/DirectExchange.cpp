@@ -416,8 +416,8 @@ bool DirectExchange::expire(std::uint32_t player, Link& link, double time) {
         return true;
     }
 
-    if (!link.probingAt && time - *link.startedAt > kSignalTime) {
-        giveUp(player, Failure::Code::Timeout, std::format("The player {} answered no signal of its direct connection within {} seconds.", player, kSignalTime));
+    if (!link.probingAt && time - *link.startedAt > options.signalTimeout) {
+        giveUp(player, Failure::Code::Timeout, std::format("The player {} answered no signal of its direct connection within {} seconds.", player, options.signalTimeout));
         return true;
     }
 

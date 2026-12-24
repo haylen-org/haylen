@@ -2,29 +2,48 @@
 
 #include <algorithm>
 
+#include "haylen/core/JsonReader.hpp"
 #include "net/NetworkAddress.hpp"
 
 namespace haylen::net {
 
-std::optional<std::string> WebRtcSignal::hideOwnAddresses(std::string_view text) {
-    return apply(text, &WebRtcSignal::hideOwn);
-}
-
-std::optional<std::string> WebRtcSignal::refusePrivateAddresses(std::string_view text) {
-    return apply(text, &WebRtcSignal::refusePrivate);
-}
-
-// A signal in another form reaches the connection too, which fails with its own sentence.
-std::optional<std::string> WebRtcSignal::apply(std::string_view text, Rule rule) {
+// A signal of a platform in another form reaches the connection of the other player too, which fails with its own sentence.
+std::optional<std::string> WebRtcSignal::write(std::string_view text, std::uint32_t attempt, bool localAddresses) {
     core::Json signal = core::Json::parse(text, nullptr, false);
     if (!signal.is_object()) {
-        return core::Json::object().dump();
+        signal = core::Json::object();
     }
 
+    if (!localAddresses && !apply(signal, &WebRtcSignal::hideOwn)) {
+        return std::nullopt;
+    }
+
+    signal[kAttempt] = attempt;
+    return signal.dump();
+}
+
+WebRtcSignal::Received WebRtcSignal::read(std::string_view text, bool localAddresses) {
+    static constexpr std::string_view kSubject = "signal of a WebRTC connection";
+    core::Json signal = core::JsonReader::parseSubject(text, kSubject);
+    const core::JsonReader root = core::JsonReader::fromSubject(signal, std::string(kSubject));
+    root.requireObject();
+
+    Received received{.attempt = root.at(kAttempt).readWhole<std::uint32_t>()};
+    signal.erase(kAttempt);
+    const auto description = signal.find("description");
+    received.offers = description != signal.end() && description->is_object() && description->value("type", core::Json()) == "offer";
+    if (localAddresses || apply(signal, &WebRtcSignal::refusePrivate)) {
+        received.text = signal.dump();
+    }
+
+    return received;
+}
+
+bool WebRtcSignal::apply(core::Json& signal, Rule rule) {
     if (std::string* const candidate = findText(signal, "candidate", "candidate"); candidate != nullptr) {
         const std::optional<std::string> kept = rule(*candidate);
         if (!kept) {
-            return std::nullopt;
+            return false;
         }
 
         *candidate = *kept;
@@ -34,7 +53,7 @@ std::optional<std::string> WebRtcSignal::apply(std::string_view text, Rule rule)
         *description = applyToLines(*description, rule);
     }
 
-    return signal.dump();
+    return true;
 }
 
 // A browser turns a value that is no text into one, which nothing checked, so such a value leaves the signal.

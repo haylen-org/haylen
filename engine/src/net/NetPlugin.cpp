@@ -452,6 +452,12 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         }
     }
 
+    for (const std::weak_ptr<WebRtcSession>& session : webRtcSessions) {
+        if (const std::shared_ptr<WebRtcSession> held = session.lock()) {
+            held->update(now);
+        }
+    }
+
     delivered = updateLobbies(now, failures) || delivered;
     failures.attempt([&] { watch->update(now); });
     if (delivered || watch->hasWaiting() || hasSessionEvents()) {

@@ -222,6 +222,7 @@ Makes a session of direct connections over UDP between the player of this native
 | `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, so two players of one house reach each other. Whoever receives the signals learns them. |
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`. The largest unreliable message is this size or `4400` bytes, whichever is smaller. Every player of a session needs the same one. |
 | `timeout` | number | `5` | The seconds without a packet of the other player after which a connection ends, above `0`. |
+| `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
 | `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other player in a second, above `0`, with a burst of one second. It drops the rest. |
 
 ```lua
@@ -307,6 +308,7 @@ Makes a session of WebRTC connections between the player of this app and other p
 | --- | --- | --- | --- |
 | `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
 | `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, and whether the session connects to such addresses of another player, so two players of one network reach each other. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
+| `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
 
 ```lua
 local net = require('haylen.net')
@@ -1380,7 +1382,7 @@ A connection that fails arrives from `session:receive` as `failed` with one of t
 | Code | When |
 | --- | --- |
 | `failed` | The networks of the two players let no packet through, or the app cannot open a UDP socket. A server that both reach can carry their messages. |
-| `timeout` | The other player answered no signal. |
+| `timeout` | The other player answered no signal within `signalTimeout` seconds. |
 | `badData` | A signal of the other player is broken. |
 
 ```lua
@@ -1407,7 +1409,7 @@ local peer = session:addPeer('member', 1)
 
 ### session:connect(player)
 
-Starts the connection to the player with the ID `player`, whose signals then reach [`session:receive`](#sessionreceive). One of the two players connects, and the other answers the first signal it gets. The peer hears the player join once every channel of the connection opened.
+Starts the connection to the player with the ID `player`, whose signals then reach [`session:receive`](#sessionreceive). One of the two players connects, and the other answers the first signal it gets. The peer hears the player join once every channel of the connection opened. A player that the session connects to already raises `The player 1 connects to the player 2 already.`, until that connection ended.
 
 ```lua
 -- Of two players, the one with the smaller ID connects.
@@ -1420,7 +1422,7 @@ end
 
 ### session:signal(player, text)
 
-Hands the session a signal that the player with the ID `player` sent, as the app received it. The first signal of a player that the peer does not connect to yet starts a connection that answers it.
+Hands the session a signal that the player with the ID `player` sent, as the app received it. The first signal of a player that the peer does not connect to yet starts a connection that answers it. Hand over every signal of a player once and in order. A signal of an attempt that ended and one that arrives after the peer closed change nothing, so the app never sorts them out.
 
 ```lua
 socket:on('message', function(text)
@@ -1436,7 +1438,15 @@ Returns the list of what the session asks of the app since the last call, in ord
 | Kind | Meaning |
 | --- | --- |
 | `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
-| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why, such as an address of `iceServers` that names no server, and the `code` of the failure, which is `'failed'`. The app may connect again. |
+| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why, such as an address of `iceServers` that names no server, and the `code` of the failure, as below. The app may connect again. |
+
+| Code | When |
+| --- | --- |
+| `failed` | The networks of the two players let no way open, or the platform refused the connection. A TURN server in `iceServers` carries the messages where no direct way opens. |
+| `timeout` | The other player answered no signal within `signalTimeout` seconds. |
+| `badData` | A signal of the other player is broken. |
+
+Each connection that does not open tells one failure. The [network architecture guide](../network/architecture.md#a-connection-that-does-not-open) shows how an app tries again or gives up.
 
 ```lua
 for _, item in ipairs(session:receive()) do

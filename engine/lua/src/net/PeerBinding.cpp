@@ -92,12 +92,13 @@ int PeerBinding::getTime(lua_State* L) {
     return 1;
 }
 
-// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}, localAddresses = flag})`.
+// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}, localAddresses = flag, signalTimeout = seconds})`.
 int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSessionOptions})) {
         options.iceServers = readIceServers(L, *fields);
         fields->read("localAddresses", options.localAddresses);
+        fields->read("signalTimeout", options.signalTimeout);
     }
 
     lua::Userdata::emplace<haylen::net::WebRtcSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebRtcSession(options));
@@ -136,7 +137,7 @@ haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, i
     return server;
 }
 
-// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, maxPacketsPerSecond = count})`.
+// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, signalTimeout = seconds, maxPacketsPerSecond = count})`.
 int PeerBinding::newDirectSession(lua_State* L) {
     haylen::net::DirectSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kDirectOptions})) {
@@ -144,6 +145,7 @@ int PeerBinding::newDirectSession(lua_State* L) {
         fields->read("localAddresses", options.localAddresses);
         fields->read("maxMessageSize", options.maxMessageSize);
         fields->read("timeout", options.timeout);
+        fields->read("signalTimeout", options.signalTimeout);
         fields->read("maxPacketsPerSecond", options.maxPacketsPerSecond);
     }
 

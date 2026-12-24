@@ -328,6 +328,34 @@ haylen::net::Peer peer = session->addPeer(haylen::net::Peer::Role::Member, 1);
 session->connect(2);
 ```
 
+### A connection that does not open
+
+The other player may have closed the game, or the networks may let nothing through. A WebRTC session and a direct session end such a connection by themselves and tell it once, as an item of `receive` with the kind `failed`. Its code is `timeout` when the other player answered no signal within `signalTimeout` seconds, 15 by default, and `failed` when no way opened. The app then does one of these:
+
+- It tries again with `connect`. Every attempt has a number that its signals carry, so a late signal of an earlier attempt disturbs no later one. Both players may try again at the same time, and one connection comes out of it.
+- It gives up and does nothing. The session forgot the player, and it still answers when that player connects later.
+
+```lua
+local tries = {}
+
+local function readSession(session, socket)
+    for _, item in ipairs(session:receive()) do
+        if item.kind == 'signal' then
+            socket:send(json.encode({to = item.player, signal = item.text}))
+        elseif (tries[item.player] or 0) < 2 then
+            tries[item.player] = (tries[item.player] or 0) + 1
+            session:connect(item.player)
+        else
+            print('Player ' .. item.player .. ' is out of reach: ' .. item.text)
+        end
+    end
+end
+```
+
+A player who joined and then left tries again the same way, with `connect` once the peer told that the player left.
+
+### The connections of each platform
+
 The session connects through the service `haylen.platform.PeerConnections` of the plugin contract. The runtime of the web provides it with the `RTCPeerConnection` of the page, which also serves the worker that runs the engine in the Worker mode. The other platforms get it from the optional plugin `haylen.net.webrtc` of the engine, which runs the data channels with libdatachannel over the OpenSSL that Varn builds. An app that opens no WebRTC session removes the plugin in the `engine` section of `haylen.json`, so its binary holds none of that library, and a port that provides the service itself removes it too. The events of every connection reach the engine at the next frame, also in an app that redraws on change. The round trip of `stats` is the one that the browser or the library measures, and its loss is `0`, since the reliable channels send again what was lost.
 
 Both sides follow the same rules, with a few limits to know:

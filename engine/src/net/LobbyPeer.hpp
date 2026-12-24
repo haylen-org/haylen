@@ -28,7 +28,7 @@ class LobbyPlace;
 class LobbyPeer final : public PeerProvider {
   public:
     // The sessions open the direct connections over UDP and over WebRTC, and each one is null where the platform or the options of the connection lack it.
-    LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> webRtc);
+    LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> browser);
     ~LobbyPeer() override;
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override;
@@ -170,6 +170,8 @@ class LobbyPeer final : public PeerProvider {
     std::uint32_t station = 0;
 
     // The ways in the order that two players who both offer them take: UDP reaches the other player without the handshakes of WebRTC, which a page of a browser alone needs.
+    // The session over WebRTC among the ways, which the peer moves on, while the network plugin moves the sessions over UDP on.
+    std::shared_ptr<WebRtcSession> webRtc;
     std::array<Way, 2> ways;
     std::map<std::uint32_t, Link> links;
     PeerEvents events;

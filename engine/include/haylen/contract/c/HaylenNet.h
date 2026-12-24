@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d64fad0537d5d15da42fb3ef132048264d94319bab45d5fb8033821cb1c861e2`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `bbed3f94220eff7b15b30b0d6fc0a0e81622fce89f8340741fc2a3269d104972`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -374,6 +374,7 @@ typedef struct HaylenNetSessionsWebRtcOptions {
     const HaylenNetSessionsIceServer* iceServers;
     size_t iceServersCount;
     bool localAddresses;
+    double signalTimeout;
 } HaylenNetSessionsWebRtcOptions;
 
 // The id of the type of `HaylenNetSessionsWebRtcOptions`, the hash of `haylen.net.Sessions.WebRtcOptions`.
@@ -389,6 +390,7 @@ typedef struct HaylenNetSessionsDirectOptions {
     bool localAddresses;
     uint64_t maxMessageSize;
     double timeout;
+    double signalTimeout;
     double maxPacketsPerSecond;
 } HaylenNetSessionsDirectOptions;
 

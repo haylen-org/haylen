@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 435 of the contract.
+The engine follows version 436 of the contract.
 
 ## The context ai
 
@@ -11518,6 +11518,7 @@ A session over the data channels of WebRTC, whose players reach each other direc
 | `player` | `u32` | The ID of the local player, above 0 and unique in the session. |
 | `iceServers` | `list<struct<IceServer>>` | The servers that find or carry the way between two players. |
 | `localAddresses` | `bool` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other. |
+| `signalTimeout` | `f64` | The seconds that a connection waits for the signal of the other player before it fails with the code `timeout`, 15 for 0. |
 
 #### The struct `Sessions.DirectOptions` of net
 
@@ -11531,6 +11532,7 @@ A session over UDP whose players reach each other directly once the caller carri
 | `localAddresses` | `bool` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other. |
 | `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels, 262144 for 0. |
 | `timeout` | `f64` | The seconds of silence after which a connection ends, 5 for 0. |
+| `signalTimeout` | `f64` | The seconds that a connection waits for the signal of the other player before it fails with the code `timeout`, 15 for 0. |
 | `maxPacketsPerSecond` | `f64` | The packets that each connection takes in a second, 2000 for 0. |
 
 #### The struct `Sessions.WebTransportOptions` of net

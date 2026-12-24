@@ -39,10 +39,10 @@ class SignalledSession {
     // Adds the peer of the local player with its ID above 0, which a session holds one of. A client connects to its server alone, while a server and members connect to any number of players. Throws `std::invalid_argument` for the ID 0 and `std::logic_error` for a second peer.
     [[nodiscard]] virtual Peer addPeer(Peer::Role role, std::uint32_t player) = 0;
 
-    // Starts the connection to the player, whose signals then reach `receive`. Throws `std::invalid_argument` for a player that the peer cannot connect to, such as one it connects to already.
+    // Starts the connection to the player, whose signals then reach `receive`. A connection that does not open in time fails with the code `Timeout` while the other player answered no signal, and the player connects again after a failure. Throws `std::invalid_argument` for a player that the peer cannot connect to, such as one it connects to already.
     virtual void connect(std::uint32_t player) = 0;
 
-    // Hands the connection to the player a signal that the player sent. The first signal of a player that the peer does not connect to yet starts a connection that answers it.
+    // Hands the connection to the player a signal that the player sent. The first signal of a player that the peer does not connect to yet starts a connection that answers it, a player who starts again takes the place of its connection before, and a signal of an attempt that ended or one that arrives after the peer left changes nothing.
     virtual void signal(std::uint32_t player, std::string_view text) = 0;
 
     // Hands every event that the session has for the app since the last call to the visitor, in their order. The text of an event stays valid while the visitor runs.

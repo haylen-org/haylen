@@ -1491,7 +1491,8 @@
             {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role."},
             {"name": "player", "type": "u32", "documentation": "The ID of the local player, above 0 and unique in the session."},
             {"name": "iceServers", "type": "list<struct<IceServer>>", "documentation": "The servers that find or carry the way between two players."},
-            {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."}
+            {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."},
+            {"name": "signalTimeout", "type": "f64", "documentation": "The seconds that a connection waits for the signal of the other player before it fails with the code `timeout`, 15 for 0."}
           ]
         },
         {
@@ -1504,6 +1505,7 @@
             {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."},
             {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels, 262144 for 0."},
             {"name": "timeout", "type": "f64", "documentation": "The seconds of silence after which a connection ends, 5 for 0."},
+            {"name": "signalTimeout", "type": "f64", "documentation": "The seconds that a connection waits for the signal of the other player before it fails with the code `timeout`, 15 for 0."},
             {"name": "maxPacketsPerSecond", "type": "f64", "documentation": "The packets that each connection takes in a second, 2000 for 0."}
           ]
         },

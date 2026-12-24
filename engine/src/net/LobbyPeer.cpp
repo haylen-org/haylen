@@ -19,7 +19,7 @@
 
 namespace haylen::net {
 
-LobbyPeer::LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> webRtc) : connection(std::move(owner)), place(&value), placeNumber(value.getNumber()), player(value.getMember()), role(peerRole), ways{Way{.bit = LobbyProtocol::kUdpWay, .session = std::move(udp), .peer = std::nullopt}, Way{.bit = LobbyProtocol::kWebRtcWay, .session = std::move(webRtc), .peer = std::nullopt}} {}
+LobbyPeer::LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> browser) : connection(std::move(owner)), place(&value), placeNumber(value.getNumber()), player(value.getMember()), role(peerRole), webRtc(std::move(browser)), ways{Way{.bit = LobbyProtocol::kUdpWay, .session = std::move(udp), .peer = std::nullopt}, Way{.bit = LobbyProtocol::kWebRtcWay, .session = webRtc, .peer = std::nullopt}} {}
 
 LobbyPeer::~LobbyPeer() = default;
 
@@ -301,6 +301,10 @@ void LobbyPeer::confirm(Stream& stream, std::uint64_t arrived) {
 
 void LobbyPeer::update(double now) {
     updatedAt = now;
+    if (webRtc) {
+        webRtc->update(now);
+    }
+
     for (Way& way : ways) {
         if (way.peer) {
             listen(way);

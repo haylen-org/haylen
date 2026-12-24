@@ -82,6 +82,10 @@ std::shared_ptr<DirectSession> DirectSession::create(core::JobSystem& jobSystem,
         throw std::invalid_argument("A direct session needs a timeout of more than 0 seconds.");
     }
 
+    if (!std::isfinite(options.signalTimeout) || options.signalTimeout <= 0.0) {
+        throw std::invalid_argument("A direct session needs a wait for signals of more than 0 seconds.");
+    }
+
     if (!std::isfinite(options.maxPacketsPerSecond) || options.maxPacketsPerSecond <= 0.0) {
         throw std::invalid_argument("A direct session needs a rate of packets above 0 per second.");
     }
@@ -91,7 +95,7 @@ std::shared_ptr<DirectSession> DirectSession::create(core::JobSystem& jobSystem,
 
 DirectSession::DirectSession(core::JobSystem& jobSystem, Options settings, std::vector<Server> stunServers) : jobs(&jobSystem), options(std::move(settings)), servers(std::move(stunServers)) {
     static_assert(kMaxUnreliableSize == UdpConnection::kMaxUnreliableSize);
-    exchange = std::make_unique<DirectExchange>(DirectExchange::Options{.maxMessageSize = options.maxMessageSize, .timeout = options.timeout, .maxPacketsPerSecond = options.maxPacketsPerSecond, .localAddresses = options.localAddresses});
+    exchange = std::make_unique<DirectExchange>(DirectExchange::Options{.maxMessageSize = options.maxMessageSize, .timeout = options.timeout, .signalTimeout = options.signalTimeout, .maxPacketsPerSecond = options.maxPacketsPerSecond, .localAddresses = options.localAddresses});
 }
 
 DirectSession::~DirectSession() = default;
@@ -217,6 +221,10 @@ void DirectSession::connect(std::uint32_t player) {
 }
 
 void DirectSession::signal(std::uint32_t player, std::string_view text) {
+    if (added && !provider) {
+        return;
+    }
+
     checkOpen();
     if (!exchange->knows(player)) {
         checkConnection(role, localPlayer, player, false, exchange->size());

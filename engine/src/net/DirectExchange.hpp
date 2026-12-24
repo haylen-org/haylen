@@ -33,10 +33,11 @@ class DirectExchange final {
     using Output = core::FunctionRef<void(const NetworkEndpoint&, std::span<const std::byte>)>;
     using Notify = core::FunctionRef<void(const SignalledSession::Event&)>;
 
-    // The most bytes of a message, the seconds without a packet that end a connection, the packets of each player that a connection reads per second and whether the players reach each other through the addresses of their own networks.
+    // The most bytes of a message, the seconds without a packet that end a connection, the seconds that a player waits for the signal of the other one, the packets of each player that a connection reads per second and whether the players reach each other through the addresses of their own networks.
     struct Options {
         std::uint64_t maxMessageSize = 0;
         double timeout = 0.0;
+        double signalTimeout = 0.0;
         double maxPacketsPerSecond = 0.0;
         bool localAddresses = false;
     };
@@ -45,8 +46,7 @@ class DirectExchange final {
     static constexpr std::size_t kMaxServers = 4;
     static constexpr std::size_t kMaxAddresses = 8;
 
-    // The seconds that a player waits for the signal of the other one, and that the probes look for a path.
-    static constexpr double kSignalTime = 15.0;
+    // The seconds that the probes look for a path.
     static constexpr double kProbeTime = 5.0;
 
     explicit DirectExchange(const Options& settings) noexcept : options(settings) {}

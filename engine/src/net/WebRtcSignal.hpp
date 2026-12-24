@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,11 +14,18 @@ namespace haylen::net {
 // The signals of a WebRTC connection without the addresses that a player keeps to its own network: the JSON with the description of the session, whose lines may name ways to a player, or with one such way, a candidate.
 class WebRtcSignal final {
   public:
-    // The signal of this player without the addresses of its own device, or nothing for a candidate with such an address. The random name that a browser gives such an address says nothing about the network, so it stays.
-    [[nodiscard]] static std::optional<std::string> hideOwnAddresses(std::string_view text);
+    // What another player signalled: the attempt that the signal belongs to, whether it offers a connection, and the text for the connection, which is nothing for a candidate that the session refuses.
+    struct Received {
+        std::uint32_t attempt = 0;
+        bool offers = false;
+        std::optional<std::string> text{};
+    };
 
-    // The signal of another player without the ways that lead into a private network, or nothing for a candidate that is one, so nobody makes this app send packets to a device of the home of its player.
-    [[nodiscard]] static std::optional<std::string> refusePrivateAddresses(std::string_view text);
+    // Writes what a connection of this player signals with the number of its attempt. Without `localAddresses` it leaves out the addresses of the device, and returns nothing for a candidate with such an address. The random name that a browser gives such an address says nothing about the network, so it stays.
+    [[nodiscard]] static std::optional<std::string> write(std::string_view text, std::uint32_t attempt, bool localAddresses);
+
+    // Reads the signal of another player. Without `localAddresses` it leaves out the ways that lead into a private network, so nobody makes this app send packets to a device of the home of its player. Throws `std::invalid_argument` for a text that is no object with the number of an attempt.
+    [[nodiscard]] static Received read(std::string_view text, bool localAddresses);
 
   private:
     // Rewrites one candidate, or answers nothing for one that leaves the signal.
@@ -32,6 +40,8 @@ class WebRtcSignal final {
     static constexpr std::size_t kBehindPort = 11;
     static constexpr std::size_t kWords = 12;
 
+    static constexpr const char* kAttempt = "attempt";
+
     // What stands in front of the words of a candidate, and in front of that in a line of a description.
     static constexpr std::string_view kPrefix = "candidate:";
     static constexpr std::string_view kLinePrefix = "a=";
@@ -40,7 +50,8 @@ class WebRtcSignal final {
     static constexpr std::string_view kBrowserSuffix = ".local";
     static constexpr std::size_t kBrowserNameSize = 36;
 
-    [[nodiscard]] static std::optional<std::string> apply(std::string_view text, Rule rule);
+    // Rewrites the candidates of a signal, and returns false for a signal whose one candidate left it.
+    [[nodiscard]] static bool apply(core::Json& signal, Rule rule);
     [[nodiscard]] static std::string* findText(core::Json& signal, const char* part, const char* field);
     [[nodiscard]] static std::string applyToLines(std::string_view description, Rule rule);
     [[nodiscard]] static std::optional<std::string> hideOwn(std::string_view candidate);

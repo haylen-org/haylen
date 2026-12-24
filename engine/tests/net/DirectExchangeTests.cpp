@@ -55,7 +55,7 @@ class DirectExchangeTest : public ::testing::Test {
     // Starts the player with nothing of an earlier start, as an app that opened again.
     void start(std::uint32_t id) {
         Player& player = get(id);
-        player.exchange = std::make_unique<DirectExchange>(DirectExchange::Options{.maxMessageSize = 1024, .timeout = 5.0, .maxPacketsPerSecond = 2000.0, .localAddresses = player.localAddresses});
+        player.exchange = std::make_unique<DirectExchange>(DirectExchange::Options{.maxMessageSize = 1024, .timeout = 5.0, .signalTimeout = 15.0, .maxPacketsPerSecond = 2000.0, .localAddresses = player.localAddresses});
         player.exchange->setPlayer(id);
         player.exchange->setServers({network.getServer(player.host)});
         player.exchange->setLocalEndpoints({network.getInner(player.host)});

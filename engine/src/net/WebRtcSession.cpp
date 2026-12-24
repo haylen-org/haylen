@@ -1,5 +1,7 @@
 #include "haylen/net/WebRtcSession.hpp"
 
+#include <cmath>
+#include <cstdint>
 #include <format>
 #include <functional>
 #include <optional>
@@ -7,10 +9,13 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Crypto.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/PeerEvents.hpp"
@@ -24,10 +29,14 @@ std::shared_ptr<WebRtcSession> WebRtcSession::create(platform::PeerConnectionsCl
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(platform::PeerConnectionsClient::kAbsent));
     }
 
-    return std::shared_ptr<WebRtcSession>(new WebRtcSession(service, writeConfiguration(options), options.localAddresses));
+    if (!std::isfinite(options.signalTimeout) || options.signalTimeout <= 0.0) {
+        throw std::invalid_argument("A WebRTC session needs a wait for signals of more than 0 seconds.");
+    }
+
+    return std::shared_ptr<WebRtcSession>(new WebRtcSession(service, writeConfiguration(options), options));
 }
 
-WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json, bool namesLocalAddresses) : service(value), configuration(std::move(json)), localAddresses(namesLocalAddresses), events(std::make_unique<PeerEvents>()) {}
+WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json, const Options& settings) : service(value), configuration(std::move(json)), localAddresses(settings.localAddresses), signalTimeout(settings.signalTimeout), events(std::make_unique<PeerEvents>()) {}
 
 WebRtcSession::~WebRtcSession() = default;
 
@@ -75,41 +84,127 @@ Peer WebRtcSession::addPeer(Peer::Role value, std::uint32_t player) {
 }
 
 void WebRtcSession::connect(std::uint32_t player) {
-    Link& link = open(player);
+    offer(player);
+}
+
+// The number is random, so a player whose app started again never offers an attempt that the other side knows.
+void WebRtcSession::offer(std::uint32_t player) {
+    const std::vector<std::uint8_t> number = core::Crypto::randomBytes(sizeof(std::uint32_t));
+    Link& link = open(player, core::ByteReader(std::as_bytes(std::span(number))).readInteger<std::uint32_t>());
+    link.offered = true;
     try {
         link.connection.offer();
     } catch (...) {
-        link.connection.release();
-        links.erase(player);
+        drop(player);
         throw;
     }
 }
 
-void WebRtcSession::signal(std::uint32_t player, std::string_view text) {
-    releaseClosed();
-    std::optional<std::string> allowed;
-    if (!localAddresses) {
-        allowed = WebRtcSignal::refusePrivateAddresses(text);
-        if (!allowed) {
-            return;
-        }
-
-        text = *allowed;
-    }
-
-    if (const auto found = links.find(player); found != links.end()) {
-        found->second.connection.signal(text);
-        return;
-    }
-
-    Link& link = open(player);
+void WebRtcSession::answer(std::uint32_t player, std::uint32_t attempt, std::string_view text) {
+    Link& link = open(player, attempt);
+    link.answered = true;
     try {
         link.connection.signal(text);
     } catch (...) {
-        link.connection.release();
-        links.erase(player);
+        drop(player);
         throw;
     }
+}
+
+// The two sides may connect at once, lose a connection at different moments or start again while an old signal is on its way. An offer of another attempt takes the place of the connection that this side has, and a signal of an attempt that ended changes nothing.
+void WebRtcSession::signal(std::uint32_t player, std::string_view text) {
+    if (added && !provider) {
+        return;
+    }
+
+    releaseClosed();
+    const auto found = links.find(player);
+    if (found == links.end()) {
+        checkConnection(role, localPlayer, player, false, links.size());
+    }
+
+    WebRtcSignal::Received received;
+    try {
+        received = WebRtcSignal::read(text, localAddresses);
+    } catch (const std::invalid_argument& error) {
+        giveUp(player, Failure::Code::BadData, std::format("The player {} sent a signal that breaks the form of a WebRTC connection. {}", player, error.what()));
+        return;
+    }
+
+    if (!received.text) {
+        return;
+    }
+
+    if (found != links.end() && found->second.attempt == received.attempt) {
+        found->second.answered = true;
+        found->second.connection.signal(*received.text);
+        return;
+    }
+
+    if (!received.offers) {
+        return;
+    }
+
+    // Of two players who offer at once, the one with the lower ID offers again and the other one answers, also when the first offer of the lower one never arrived.
+    const bool both = found != links.end() && found->second.offered && !found->second.answered;
+    drop(player);
+    if (both && localPlayer < player) {
+        offer(player);
+        return;
+    }
+
+    answer(player, received.attempt, *received.text);
+}
+
+// A connection that failed by itself told the app so already and closes on its own.
+void WebRtcSession::update(double now) {
+    for (auto entry = links.begin(); entry != links.end();) {
+        const std::uint32_t player = entry->first;
+        Link& link = entry->second;
+        ++entry;
+        if (link.joined || link.failed || link.closed) {
+            continue;
+        }
+
+        if (!link.startedAt) {
+            link.startedAt = now;
+        }
+
+        if (!link.answered) {
+            if (now - *link.startedAt > signalTimeout) {
+                giveUp(player, Failure::Code::Timeout, std::format("The player {} answered no signal of its WebRTC connection within {} seconds.", player, signalTimeout));
+            }
+
+            continue;
+        }
+
+        if (!link.answeredAt) {
+            link.answeredAt = now;
+        }
+
+        if (now - *link.answeredAt > kOpenTime) {
+            giveUp(player, Failure::Code::Failed, std::format("The WebRTC connection to the player {} did not open within {} seconds. A TURN server carries the messages where the networks between two players let no direct way open.", player, kOpenTime));
+        }
+    }
+}
+
+void WebRtcSession::drop(std::uint32_t player) {
+    const auto found = links.find(player);
+    if (found == links.end()) {
+        return;
+    }
+
+    if (found->second.joined && !found->second.closed) {
+        events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
+    }
+
+    found->second.connection.release();
+    links.erase(found);
+}
+
+void WebRtcSession::giveUp(std::uint32_t player, Failure::Code code, const std::string& reason) {
+    drop(player);
+    notices.add({.kind = EventKind::Failed, .player = player, .code = code}, std::as_bytes(std::span(reason)));
 }
 
 // Hands the visitor a copy of the events, so events that arrive while it runs wait for the next reading.
@@ -118,7 +213,7 @@ void WebRtcSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     notices.swap();
     for (const Entry& entry : notices.reading) {
         const std::span<const std::byte> data = notices.getData(entry);
-        visitor(Event{.kind = entry.kind, .player = entry.player, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size())});
+        visitor(Event{.kind = entry.kind, .player = entry.player, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), .code = entry.code});
     }
 }
 
@@ -176,7 +271,7 @@ Peer::Channel WebRtcSession::toPeer(platform::PeerConnectionClient::Channel chan
 }
 
 // A peer that left connects no more.
-WebRtcSession::Link& WebRtcSession::open(std::uint32_t player) {
+WebRtcSession::Link& WebRtcSession::open(std::uint32_t player, std::uint32_t attempt) {
     if (!provider) {
         throw std::logic_error(added ? "The peer of this WebRTC session left the session, so the session connects no more." : "Add the peer of this WebRTC session with \"addPeer\" before it connects.");
     }
@@ -184,6 +279,7 @@ WebRtcSession::Link& WebRtcSession::open(std::uint32_t player) {
     releaseClosed();
     checkConnection(role, localPlayer, player, links.contains(player), links.size());
     Link& link = links[player];
+    link.attempt = attempt;
     // clang-format off
     std::function<void(const platform::PeerConnectionsClient::Event&)> report = [this, player](const platform::PeerConnectionsClient::Event& event) {
         hear(player, event);
@@ -219,7 +315,7 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
     const std::span<const std::byte> text = std::as_bytes(std::span(event.text.data(), event.text.size()));
     switch (event.kind) {
     case platform::PeerConnectionsClient::EventKind::Signal:
-        if (const std::optional<std::string> told = localAddresses ? std::string(event.text) : WebRtcSignal::hideOwnAddresses(event.text)) {
+        if (const std::optional<std::string> told = WebRtcSignal::write(event.text, link.attempt, localAddresses)) {
             notices.add({.kind = EventKind::Signal, .player = player}, std::as_bytes(std::span(*told)));
         }
 
@@ -236,6 +332,7 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
         link.roundTrip = event.roundTrip;
         return;
     case platform::PeerConnectionsClient::EventKind::Failed:
+        link.failed = true;
         notices.add({.kind = EventKind::Failed, .player = player}, text);
         return;
     case platform::PeerConnectionsClient::EventKind::Closed:
@@ -286,10 +383,8 @@ Peer::Stats WebRtcSession::getStats(std::uint32_t player) {
 
 // The player hears the connection close, and this side hears the player leave at once.
 void WebRtcSession::disconnect(std::uint32_t player) {
-    Link& link = getJoinedLink(player);
-    link.connection.release();
-    links.erase(player);
-    events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
+    static_cast<void>(getJoinedLink(player));
+    drop(player);
 }
 
 // Every player that the peer reaches hears its connection close, and destroying the provider ends the peer, which makes no call after that.

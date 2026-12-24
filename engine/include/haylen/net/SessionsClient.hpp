@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0d033dec2748253ac6255a702a3c07a3c55c40a4f7a9dc1de91817625b114f04`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9513f3c1d4f460efce0bf0cc0e6b5522caee87993bb92f8cba7c70aaa975aa5b`.
 #pragma once
 
 #include <cstddef>
@@ -155,6 +155,7 @@ class SessionsClient final {
         std::uint32_t player{};
         std::span<const HaylenNetSessionsIceServer> iceServers{};
         bool localAddresses{};
+        double signalTimeout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSessionsWebRtcOptions toC(const WebRtcOptions& value) noexcept {
@@ -166,6 +167,7 @@ class SessionsClient final {
             result.iceServers = value.iceServers.data();
             result.iceServersCount = value.iceServers.size();
             result.localAddresses = value.localAddresses;
+            result.signalTimeout = value.signalTimeout;
             return result;
         }
         [[nodiscard]] static WebRtcOptions fromC(const HaylenNetSessionsWebRtcOptions& value) noexcept {
@@ -174,6 +176,7 @@ class SessionsClient final {
             result.player = value.player;
             result.iceServers = value.iceServersCount == 0 ? std::span<const HaylenNetSessionsIceServer>() : std::span<const HaylenNetSessionsIceServer>(value.iceServers, value.iceServersCount);
             result.localAddresses = value.localAddresses;
+            result.signalTimeout = value.signalTimeout;
             result.next = value.header.next;
             return result;
         }
@@ -187,6 +190,7 @@ class SessionsClient final {
         bool localAddresses{};
         std::uint64_t maxMessageSize{};
         double timeout{};
+        double signalTimeout{};
         double maxPacketsPerSecond{};
         const HaylenStruct* next = nullptr;
 
@@ -201,6 +205,7 @@ class SessionsClient final {
             result.localAddresses = value.localAddresses;
             result.maxMessageSize = value.maxMessageSize;
             result.timeout = value.timeout;
+            result.signalTimeout = value.signalTimeout;
             result.maxPacketsPerSecond = value.maxPacketsPerSecond;
             return result;
         }
@@ -212,6 +217,7 @@ class SessionsClient final {
             result.localAddresses = value.localAddresses;
             result.maxMessageSize = value.maxMessageSize;
             result.timeout = value.timeout;
+            result.signalTimeout = value.signalTimeout;
             result.maxPacketsPerSecond = value.maxPacketsPerSecond;
             result.next = value.header.next;
             return result;

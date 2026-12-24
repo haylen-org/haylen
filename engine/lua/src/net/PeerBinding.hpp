@@ -122,8 +122,8 @@ class PeerBinding final {
 
     static constexpr std::array<std::string_view, 7> kNetworkOptions{"latency", "jitter", "loss", "bandwidth", "maxReliableSize", "maxUnreliableSize", "seed"};
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
-    static constexpr std::array<std::string_view, 2> kSessionOptions{"iceServers", "localAddresses"};
-    static constexpr std::array<std::string_view, 5> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "maxPacketsPerSecond"};
+    static constexpr std::array<std::string_view, 3> kSessionOptions{"iceServers", "localAddresses", "signalTimeout"};
+    static constexpr std::array<std::string_view, 6> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
     static constexpr std::array<std::string_view, 5> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl", "keepAlive"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};

@@ -30,17 +30,18 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
         std::string credential{};
     };
 
-    // The servers of the session and whether its signals name the addresses of the player inside its own network and take those of the other players, so two players of one network reach each other. A page of a browser hides its own behind random names.
+    // The servers of the session and whether its signals name the addresses of the player inside its own network and take those of the other players, so two players of one network reach each other. A page of a browser hides its own behind random names. A connection waits `signalTimeout` seconds for the answer of the other player.
     struct Options {
         std::vector<IceServer> iceServers{};
         bool localAddresses = false;
+        double signalTimeout = 15.0;
     };
 
     // The largest message of the reliable channels, which every browser carries, and of the unreliable channel, which fits in one packet of a network.
     static constexpr std::uint64_t kMaxReliableSize = 262144;
     static constexpr std::uint64_t kMaxUnreliableSize = 1200;
 
-    // Throws `core::ContractError` with `unsupported` on a platform without the service, and `std::invalid_argument` for a server without addresses.
+    // Throws `core::ContractError` with `unsupported` on a platform without the service, and `std::invalid_argument` for a server without addresses or a wait that is not above 0.
     [[nodiscard]] static std::shared_ptr<WebRtcSession> create(platform::PeerConnectionsClient service, const Options& options);
 
     ~WebRtcSession() override;
@@ -53,6 +54,9 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
 
     [[nodiscard]] bool hasEvents() const noexcept override;
 
+    // Ends the connections that did not open in time, with the seconds of a steady clock. The network plugin calls it in every frame of an app in the foreground.
+    void update(double now);
+
     // Lets go of every connection at once, which the owner of the service does before the service ends, such as an engine that stops. The peer reaches no player after.
     void detach() noexcept;
 
@@ -63,6 +67,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
     struct Entry {
         EventKind kind = EventKind::Signal;
         std::uint32_t player = 0;
+        Failure::Code code = Failure::Code::Failed;
         std::size_t offset = 0;
         std::size_t size = 0;
     };
@@ -82,24 +87,37 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
         [[nodiscard]] std::span<const std::byte> getData(const Entry& entry) const noexcept;
     };
 
-    // The connection to one player. A connection that closed stays until the next call of the session or the peer, since it reported its end from inside its own call.
+    // The seconds that a connection looks for a way once both players signalled, which gives the browser and the library time to find out by themselves that none opens.
+    static constexpr double kOpenTime = 30.0;
+
+    // The connection to one player. The player who offers it picks the number of its attempt, which every signal of both sides carries, so a signal of an attempt that ended reaches no later one. A connection that closed stays until the next call of the session or the peer, since it reported its end from inside its own call.
     struct Link {
         platform::PeerConnectionClient connection;
+        std::uint32_t attempt = 0;
+        bool offered = false;
+        bool answered = false;
+        std::optional<double> startedAt{};
+        std::optional<double> answeredAt{};
         bool joined = false;
+        bool failed = false;
         bool closed = false;
         double roundTrip = 0.0;
         std::uint64_t sentBytes = 0;
         std::uint64_t receivedBytes = 0;
     };
 
-    WebRtcSession(platform::PeerConnectionsClient value, std::string json, bool namesLocalAddresses);
+    WebRtcSession(platform::PeerConnectionsClient value, std::string json, const Options& settings);
 
     [[nodiscard]] static std::string writeConfiguration(const Options& options);
     [[nodiscard]] static std::uint64_t getMaxMessageSize(Peer::Channel channel) noexcept;
     [[nodiscard]] static platform::PeerConnectionClient::Channel toConnection(Peer::Channel channel) noexcept;
     [[nodiscard]] static Peer::Channel toPeer(platform::PeerConnectionClient::Channel channel) noexcept;
 
-    [[nodiscard]] Link& open(std::uint32_t player);
+    [[nodiscard]] Link& open(std::uint32_t player, std::uint32_t attempt);
+    void offer(std::uint32_t player);
+    void answer(std::uint32_t player, std::uint32_t attempt, std::string_view text);
+    void drop(std::uint32_t player);
+    void giveUp(std::uint32_t player, Failure::Code code, const std::string& reason);
     [[nodiscard]] Link& getJoinedLink(std::uint32_t player);
     void hear(std::uint32_t player, const platform::PeerConnectionsClient::Event& event);
     void releaseClosed();
@@ -113,6 +131,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
     platform::PeerConnectionsClient service;
     std::string configuration;
     bool localAddresses = false;
+    double signalTimeout = 0.0;
     Peer::Role role = Peer::Role::Member;
     std::uint32_t localPlayer = 0;
     bool added = false;

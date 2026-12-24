@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `112974616069d13fb4ca0c24f560ccb0dfac1d698c492fe4f3e10ed7dd9668de`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f474e8a51a4a891bc6b312fef3b5301bf0dbb60d368b85168158a71cf216421`.
 #pragma once
 
 #include <array>
@@ -130,6 +130,7 @@ class SessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "localAddresses", [&] { result.localAddresses = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxMessageSize", [&] { result.maxMessageSize = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "timeout", [&] { result.timeout = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "signalTimeout", [&] { result.signalTimeout = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxPacketsPerSecond", [&] { result.maxPacketsPerSecond = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
@@ -187,6 +188,7 @@ class SessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "player", [&] { result.player = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "iceServers", [&] { result.iceServers = readNetSessionsIceServerList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "localAddresses", [&] { result.localAddresses = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "signalTimeout", [&] { result.signalTimeout = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 

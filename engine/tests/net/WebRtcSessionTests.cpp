@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,10 +13,12 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
 #include "haylen/test/FakePlatformPeerConnection.hpp"
 #include "haylen/test/FakePlatformPeerConnections.hpp"
+#include "net/PairedPeerConnections.hpp"
 
 namespace haylen::net {
 
@@ -44,6 +47,24 @@ class WebRtcSessionTest : public ::testing::Test {
         session.receive([&events](const WebRtcSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
         return events;
     }
+
+    // The text of a signal of the attempt.
+    [[nodiscard]] static std::string writeSignal(std::string_view text, std::uint32_t attempt) {
+        core::Json signal = core::Json::parse(text);
+        signal["attempt"] = attempt;
+        return signal.dump();
+    }
+
+    // Lets the connection signal an offer and returns the number of the attempt that the session tells with it.
+    [[nodiscard]] std::uint32_t tellOffer(WebRtcSession& session) const {
+        report(platform::PeerConnectionsClient::EventKind::Signal, kOffer);
+        const std::vector<std::pair<WebRtcSession::EventKind, std::string>> told = readEvents(session);
+        return told.size() == 1 ? core::Json::parse(told.front().second).at("attempt").get<std::uint32_t>() : 0;
+    }
+
+    static constexpr std::string_view kOffer = R"({"description":{"sdp":"v=0","type":"offer"}})";
+    static constexpr std::string_view kAnswer = R"({"description":{"sdp":"v=0","type":"answer"}})";
+    static constexpr std::string_view kCandidate = R"({"candidate":{"candidate":""}})";
 
     test::FakePlatformPeerConnection connection;
     test::FakePlatformPeerConnections connections;
@@ -90,12 +111,81 @@ TEST_F(WebRtcSessionTest, HandsTheAppTheFailureOfAConnectionAndConnectsAgainAfte
     EXPECT_NO_THROW(session->connect(1));
 }
 
+// A player who closed the game never answers, and an app that hears of it may try again or give up.
+TEST_F(WebRtcSessionTest, FailsAConnectionThatNobodyAnswersOnce) {
+    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {.signalTimeout = 2.0});
+    const Peer peer = session->addPeer(Peer::Role::Member, 1);
+    std::vector<Failure::Code> codes;
+    const auto read = [&codes](const WebRtcSession::Event& event) { codes.push_back(event.code); };
+    session->connect(2);
+    session->update(10.0);
+    session->update(12.0);
+    session->receive(read);
+    EXPECT_TRUE(codes.empty());
+
+    session->update(12.1);
+    session->update(20.0);
+    session->receive(read);
+    EXPECT_EQ(codes, std::vector<Failure::Code>{Failure::Code::Timeout});
+
+    // A connection that failed by itself tells no second failure while it closes.
+    session->connect(2);
+    session->update(30.0);
+    report(platform::PeerConnectionsClient::EventKind::Failed, "No way to the other player.");
+    session->update(60.0);
+    session->receive(read);
+    EXPECT_EQ(codes, (std::vector<Failure::Code>{Failure::Code::Timeout, Failure::Code::Failed}));
+}
+
+TEST_F(WebRtcSessionTest, KeepsTheSignalsOfAnAttemptThatEndedFromTheNextOne) {
+    std::vector<std::string> taken;
+    connection.answers.signal = [&taken](std::string_view text) { taken.emplace_back(text); };
+    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {});
+    const Peer peer = session->addPeer(Peer::Role::Member, 1);
+    session->signal(2, writeSignal(kCandidate, 5));
+    EXPECT_NO_THROW(session->connect(2)) << "A late candidate opened a connection.";
+
+    const std::uint32_t attempt = tellOffer(*session);
+    session->signal(2, writeSignal(kAnswer, attempt + 1));
+    EXPECT_TRUE(taken.empty());
+    session->signal(2, writeSignal(kAnswer, attempt));
+    EXPECT_EQ(taken, std::vector<std::string>{std::string(kAnswer)});
+
+    // The player whose app started again offers a new attempt, which takes the place of the connection that the other side still holds.
+    report(platform::PeerConnectionsClient::EventKind::Opened);
+    session->signal(2, writeSignal(kOffer, attempt + 1));
+    EXPECT_EQ(taken.back(), kOffer);
+    std::vector<Peer::EventKind> heard;
+    peer.receive([&heard](const Peer::Event& event) { heard.push_back(event.kind); });
+    EXPECT_EQ(heard, (std::vector<Peer::EventKind>{Peer::EventKind::Joined, Peer::EventKind::Left}));
+}
+
+// Two players who connect at the same moment end with one connection, whose offer comes from the player with the lower ID.
+TEST_F(WebRtcSessionTest, MakesOneConnectionOfTwoPlayersWhoConnectAtOnce) {
+    PairedPeerConnections pairs;
+    const std::shared_ptr<WebRtcSession> first = WebRtcSession::create(pairs.getClient(), {});
+    const std::shared_ptr<WebRtcSession> second = WebRtcSession::create(pairs.getClient(), {});
+    const Peer firstPeer = first->addPeer(Peer::Role::Member, 1);
+    const Peer secondPeer = second->addPeer(Peer::Role::Member, 2);
+    first->connect(2);
+    second->connect(1);
+    for (int step = 0; step < 8; ++step) {
+        pairs.step();
+        first->receive([&second](const WebRtcSession::Event& event) { second->signal(1, event.text); });
+        second->receive([&first](const WebRtcSession::Event& event) { first->signal(2, event.text); });
+    }
+
+    EXPECT_TRUE(first->reaches(2));
+    EXPECT_TRUE(second->reaches(1));
+}
+
 TEST_F(WebRtcSessionTest, KeepsTheAddressesOfEachNetworkInsideItUnlessTheAppSharesThem) {
     std::vector<std::string> taken;
     connection.answers.signal = [&taken](std::string_view text) { taken.emplace_back(text); };
     const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {});
     const Peer peer = session->addPeer(Peer::Role::Member, 1);
     session->connect(2);
+    const std::uint32_t attempt = tellOffer(*session);
 
     struct Case {
         std::string_view signal;
@@ -119,9 +209,9 @@ TEST_F(WebRtcSessionTest, KeepsTheAddressesOfEachNetworkInsideItUnlessTheAppShar
         report(platform::PeerConnectionsClient::EventKind::Signal, item.signal);
         const std::vector<std::pair<WebRtcSession::EventKind, std::string>> told = readEvents(*session);
         ASSERT_EQ(told.size(), item.told.empty() ? 0U : 1U);
-        EXPECT_EQ(told.empty() ? kNone : std::string_view(told.front().second), item.told);
+        EXPECT_EQ(told.empty() ? std::string() : told.front().second, item.told.empty() ? std::string() : writeSignal(item.told, attempt));
 
-        session->signal(2, item.signal);
+        session->signal(2, writeSignal(item.signal, attempt));
         ASSERT_EQ(taken.size(), item.taken.empty() ? 0U : 1U);
         EXPECT_EQ(taken.empty() ? kNone : std::string_view(taken.front()), item.taken);
     }
@@ -133,7 +223,7 @@ TEST_F(WebRtcSessionTest, ConnectsAClientToItsServerAlone) {
     session->connect(1);
     EXPECT_THROW(session->connect(1), std::invalid_argument);
     EXPECT_THROW(session->connect(3), std::invalid_argument);
-    EXPECT_THROW(session->signal(3, "offer 9"), std::invalid_argument);
+    EXPECT_THROW(session->signal(3, writeSignal(kOffer, 9)), std::invalid_argument);
     EXPECT_THROW(session->connect(2), std::invalid_argument);
 }
 
