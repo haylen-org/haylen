@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -17,8 +18,8 @@ namespace haylen::storage {
 
 // The receiver owns the file system from here on and ends it with `release`.
 io::PackageClient StorageFileSystem::lend(const UserStorage& storage) {
-    auto* lent = new StorageFileSystem(storage);
-    return lent->getClient();
+    std::unique_ptr<StorageFileSystem> lent(new StorageFileSystem(storage));
+    return lent.release()->getClient();
 }
 
 void StorageFileSystem::release() noexcept {
