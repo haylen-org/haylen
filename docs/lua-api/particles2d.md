@@ -927,3 +927,4 @@ dissolve:burst(400)
 | `This call needs a component of the type "particles2d".` | Raised by [Particles of nodes](#particles-of-nodes), as its section explains. |
 | `An image shape needs at least one pixel whose alpha reaches the threshold.` | Raised by [ImageShape](#imageshape), as its section explains. |
 | `The source of an image shape must lie inside the image.` | Raised by [ImageShape](#imageshape), as its section explains. |
+| `A sub-emitter cannot take as its overrides an options table that holds it.` | The `overrides` of a [sub-emitter](#sub-emitters) hold the table that the sub-emitter belongs to. |

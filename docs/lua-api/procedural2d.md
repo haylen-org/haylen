@@ -74,7 +74,7 @@ A region is an area to place things in. Every function that takes a region accep
 | `{polygon = shape}` | A polygon, given like the shapes of [`m.polygon`](math.md#polygon-operations). Its outlines are united first, and holes stay holes. |
 | A table of a Tiled object from [`haylen.tiled`](tiled.md), such as one that `map:objects` returns | The area of a rectangle, ellipse or polygon object in map pixels, with its rotation. |
 
-A circle or ring table accepts only `center`, `radius` and `innerRadius`, and another key raises `Unknown option "<key>".`. An inner radius below 0 or above the radius raises `A ring needs an inner radius between zero and its outer radius.`. A polygon without area raises `A polygon region needs an outline with an area.`. A Tiled object of another shape, such as a point or a polyline, raises `Only rectangle, ellipse and polygon objects have an area.`, and an unknown shape name raises `Unknown Tiled object shape "<shape>".`.
+A circle or ring table accepts only `center`, `radius` and `innerRadius`, and another key raises `Unknown option "<key>".`. An inner radius below 0 or above the radius raises `A ring needs an inner radius between zero and its outer radius.`. A polygon without area raises `A polygon needs an outline with an area.`. A Tiled object of another shape, such as a point or a polyline, raises `Only rectangle, ellipse and polygon objects have an area.`, and an unknown shape name raises `Unknown Tiled object shape "<shape>".`.
 
 ### Scattering
 

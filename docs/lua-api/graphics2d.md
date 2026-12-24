@@ -4999,7 +4999,7 @@ A `Material` shades draws with a custom shader and holds values for the uniforms
 
 ### graphics2d.newMaterial(shader, uniforms)
 
-Returns a new `Material` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the programs of the shader library raises `The shader "<name>" has no "sprite" program. Compile it from a source that includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
+Returns a new `Material` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the variants that the draws of a material ask for raises `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -5344,7 +5344,7 @@ These messages come from the functions and methods of the module, besides the er
 | `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.` | The function `graphics2d.drawOccluder` ran in another canvas. |
 | `A material needs a shader.` | The function `graphics2d.newMaterial` got no shader. |
 | `A post-processing material needs a shader.` | An entry of the `materials` of a post-process has no shader. |
-| `The shader "<name>" has no "sprite" program. Compile it from a source that includes "haylen/material.glsl".` | The shader of a material lacks the programs of the shader library. |
+| `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".` | The shader of a material lacks the variants of the shader library. |
 | `The shader "<name>" has no uniform named "<key>".` | The methods `material:set` or `material:get` named another uniform. |
 | `The shader "<name>" was compiled with another version of the shader library. Run the app with "haylen app run", which compiles its shaders again.` | A draw first used a shader compiled with another library. |
 | `The camera zoom must be a number.` | A zoom of a camera is not a number. |
@@ -5382,3 +5382,5 @@ These messages come from the functions and methods of the module, besides the er
 | `Repeated image layers need the visible area of the view.` | A repeating image layer of a map was drawn without a camera. |
 | `A tile layer uses the tile "<id>", which no tileset of the map holds.` | A `TileMapRenderer2D` met a cell whose gid no tileset holds. |
 | `A tile object uses the tile "<id>", which no tileset of the map holds.` | A `TileMapRenderer2D` met a tile object whose tile no tileset holds. |
+| `The filter function "dropShadow" takes a table, such as {y = 4, blur = 8, color = '#66000000'}.` | The `dropShadow` of a [filter](#filters) is not a table. |
+| `The colors of a gradient are a list of colors.` | The `colors` of a gradient are not a list. |

@@ -342,7 +342,7 @@ scene.push({
 
 Destroys the world at once with all its bodies, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it before the app gives the same world a new physics world, such as a level that starts over, since [`physics2d.world`](#physics2dworldworld-options) makes a new one only once the old one is destroyed. Destroying a world twice does nothing.
 
-After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.`, `The physics world of the shape was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, ends with it, so its `valid` is `false` and its other members raise that it was destroyed. Making a helper for the world raises `The physics world was destroyed.`.
+After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, ends with it, so its `valid` is `false` and its other members raise that it was destroyed. Making a helper for the world raises `The physics world was destroyed.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -4469,13 +4469,12 @@ local tiled = require('haylen.tiled')
 local world, map, renderer, camera
 
 scene.push({
-    enter = function(self)
+    load = function(self)
         world = physics2d.world(scene.world(self))
         map = tiled.newMap(assets.load('maps/level.tmj'))
         renderer = graphics2d.newTileMapRenderer(map)
         camera = graphics2d.newCamera()
-    end,
-    load = function(self)
+
         self.walls = world:addTileCollision(map, {owner = self})
         local bodies = self.walls:bodies()
         print(#bodies, bodies[1].type)
