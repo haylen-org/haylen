@@ -207,6 +207,9 @@ class ContentContractTest : public ::testing::Test {
         std::optional<Transport::Start> start;
         std::vector<std::uint8_t> bytes;
         std::optional<core::Result<void, Error>> completion;
+
+        // The callbacks of the download hold a share of it for as long as the transport keeps them.
+        std::shared_ptr<int> shared = std::make_shared<int>(0);
     };
 
     [[nodiscard]] std::shared_ptr<Transport::Transfer> fetch(Transport& transport, Report& report, bool refusesBytes = false) {
@@ -220,7 +223,7 @@ class ContentContractTest : public ::testing::Test {
 
                 report.bytes.insert(report.bytes.end(), bytes.begin(), bytes.end());
             },
-            .onComplete = [&report](core::Result<void, Error> result) { report.completion = std::move(result); },
+            .onComplete = [&report, shared = report.shared](core::Result<void, Error> result) { report.completion = std::move(result); },
         }, lifetime.getLifetime());
         // clang-format on
     }
@@ -274,12 +277,14 @@ TEST_F(ContentContractTest, ADownloadEndsWithItsOwnerAndTheRestWithTheTransport)
         EXPECT_EQ(provider.cancels, 1);
         EXPECT_FALSE(transfer->isActive());
         EXPECT_TRUE(fixture.frameUntil([&provider] { return provider.releases == 1; }));
+        EXPECT_EQ(report.shared.use_count(), 1) << "The callbacks of a download that ended leave although the caller keeps the transfer.";
 
         lifetime.restart();
         static_cast<void>(fetch(transport, report));
     }
 
     EXPECT_EQ(provider.releases, 2);
+    EXPECT_EQ(report.shared.use_count(), 1);
     EXPECT_FALSE(report.completion.has_value()) << "A download that its owner or its transport ended reports nothing.";
 }
 

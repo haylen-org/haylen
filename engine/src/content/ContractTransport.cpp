@@ -152,8 +152,10 @@ void ContractTransport::releaseLater(const std::shared_ptr<Download>& download) 
     // clang-format on
 }
 
+// The callbacks of a caller may hold the transfer that holds the download, so they leave here, once none of them runs any more, or a download that never completed would keep itself and what they hold.
 void ContractTransport::release(Download& download) noexcept {
     download.ending.disconnect();
+    download.callbacks = {};
     if (const TransferClient transfer = std::exchange(download.transfer, {}); transfer.isPresent()) {
         transfer.release();
     }
