@@ -29,14 +29,18 @@ template <typename T> class LiveObjects final {
         return false;
     }
 
-    // Visits every object that still lives, from a snapshot that the next visit reuses, so a visit that adds objects never disturbs the walk.
+    // Visits every object that still lives, from a snapshot whose memory the next visit reuses, so a visit that adds objects or visits them again never disturbs the walk.
     template <typename Visit> void forEach(Visit visit) {
-        snapshot.assign(objects.begin(), objects.end());
-        for (const std::weak_ptr<T>& known : snapshot) {
+        std::vector<std::weak_ptr<T>> visited = std::exchange(snapshot, {});
+        visited.assign(objects.begin(), objects.end());
+        for (const std::weak_ptr<T>& known : visited) {
             if (const std::shared_ptr<T> object = known.lock()) {
                 visit(*object);
             }
         }
+
+        visited.clear();
+        snapshot = std::move(visited);
     }
 
     // The objects that still live, for a caller that hands them on.
