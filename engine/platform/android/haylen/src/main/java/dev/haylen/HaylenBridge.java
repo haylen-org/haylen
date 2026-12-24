@@ -171,7 +171,7 @@ final class HaylenBridge {
     // Called from the native frame thread for every call that no C++ handler answers, with the byte buffers of its parameters and the handles of its views, to which it takes references of its own before it returns. The parameters are parsed on the thread of the handler, so the frame thread only hands the call over. A call of an app that started before its plugins, such as for a background task after they stopped, waits until they started.
     static void dispatch(long call, byte[] methodBytes, byte[] paramsBytes, byte[][] buffers, long[] views) {
         String method = new String(methodBytes, StandardCharsets.UTF_8);
-        PendingReply reply = new PendingReply(call, HaylenPayload.share(views));
+        PendingReply reply = new PendingReply(call, method, HaylenPayload.share(views));
         state().pending.put(call, reply);
         HaylenPlugins.runOnceStarted(() -> run(method, paramsBytes, buffers, reply));
     }
@@ -323,13 +323,15 @@ final class HaylenBridge {
     // A call answers once: later answers, and answers after a cancel, are dropped. The views of its parameters belong to the call until its handler answers, even after a cancel, so a handler keeps one longer with `retain`.
     private static final class PendingReply implements HaylenReply {
         private final long call;
+        private final String method;
         private final List<Runnable> cancelListeners = new ArrayList<>();
         private boolean settled;
         private boolean cancelled;
         final List<VarnDataView> views;
 
-        PendingReply(long call, List<VarnDataView> views) {
+        PendingReply(long call, String method, List<VarnDataView> views) {
             this.call = call;
+            this.method = method;
             this.views = views;
         }
 
@@ -344,7 +346,7 @@ final class HaylenBridge {
                 HaylenPayload payload = HaylenPayload.encode(value);
                 nativeResolve(call, true, payload.json, payload.buffers);
             } catch (JSONException error) {
-                nativeResolve(call, false, encodeFailure("The native handler returned a value that is not JSON: " + reason(error), null, null), HaylenPayload.NO_BUFFERS);
+                nativeResolve(call, false, encodeFailure("The native handler for \"" + method + "\" returned a value that is not JSON: " + reason(error), null, null), HaylenPayload.NO_BUFFERS);
             }
 
             closeViews();
