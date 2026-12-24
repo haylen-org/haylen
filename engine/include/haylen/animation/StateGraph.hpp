@@ -164,15 +164,17 @@ class StateGraph final {
     // Replaces the description with `fresh`, as the reload of a changed `.animgraph` file does, once every player of the graph checked that its target plays `fresh`, and then moves each player to it, as `StateGraphPlayer` says. Throws the error of the first player that refuses `fresh`, which leaves the graph and its players as they were.
     void replace(StateGraph fresh);
 
-    // Connects a slot to `replace`, which hears the description that comes before anything changes and throws to refuse it, or the description that went once the graph holds the new one, until its owner ends.
+    // Connects a slot to `replace`, which hears the description that comes before anything changes and throws to refuse it, the description that went once the graph holds the new one, or that every player follows the new one, until its owner ends.
     core::Connection onChecking(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options = {}) const;
     core::Connection onReplaced(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options = {}) const;
+    core::Connection onFollowed(core::Signal<>::Slot slot, core::Signal<>::Options options = {}) const;
 
   private:
     // The slots of the players of the graph, which a replaced description leaves with the graph.
     struct Listeners {
         core::Signal<const StateGraph&> checking;
         core::Signal<const StateGraph&> replaced;
+        core::Signal<> followed;
     };
 
     // The margin of `pickPoint`, as a share of the angle between the current point and the point nearest it, so a vector turns an eighth of the way past the middle between two points of four before the point changes.

@@ -103,6 +103,9 @@ class StateGraphPlayer final {
     // Moves the player from the graph that `StateGraph::replace` replaced to the graph that took its place, as the class says.
     void follow(const StateGraph& before);
 
+    // Tells the state that `follow` entered once every player follows the graph.
+    void reportFollowed();
+
     // Sets the values of the parameters, the playbacks of the trees and the room of the leaves for the graph, keeping the values of the parameters that `before` names with the same kind.
     void bind(const StateGraph* before);
 
@@ -167,6 +170,9 @@ class StateGraphPlayer final {
     // The transitions of a way that `travel` follows, and the next one to take.
     std::vector<std::size_t> route;
     std::size_t routeStep = 0;
+
+    // The state left by a replaced graph without it, until `reportFollowed` tells it.
+    std::optional<std::string> leftState;
 
     // The owner of the slots that follow the replacements of the graph.
     core::LifetimeSource following;

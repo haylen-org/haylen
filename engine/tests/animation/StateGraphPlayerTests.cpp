@@ -411,4 +411,24 @@ TEST_F(StateGraphPlayerTest, FollowsAReplacedGraphFromTheStateItPlays) {
     EXPECT_EQ(player.getState(), "stand");
 }
 
+// The first player hears its new state while a replacement goes on, and its listener moves the other one.
+TEST_F(StateGraphPlayerTest, MovesEveryPlayerBeforeItReportsTheStatesOfAReplacedGraph) {
+    const auto graph = std::make_shared<StateGraph>(describe(R"({"initial": "idle", "states": {"rest": {"clip": "rest"}, "idle": {"clip": "idle"}}})"));
+    StateGraphPlayer first(graph, std::make_shared<RecordingTarget>());
+    StateGraphPlayer second(graph, std::make_shared<RecordingTarget>());
+    std::vector<std::string> changes;
+    // clang-format off
+    const core::Connection moving = first.stateChanged.connect([&](std::string_view, std::string_view) {
+        changes.push_back(second.getState());
+        second.update(0.1F);
+    });
+    const core::Connection listening = second.stateChanged.connect([&](std::string_view from, std::string_view to) {
+        changes.push_back(std::string(from) + ">" + std::string(to));
+    });
+    // clang-format on
+
+    graph->replace(describe(R"({"initial": "stand", "states": {"stand": {"clip": "stand"}}})"));
+    EXPECT_EQ(changes, (std::vector<std::string>{"stand", "idle>stand"}));
+}
+
 } // namespace haylen::animation

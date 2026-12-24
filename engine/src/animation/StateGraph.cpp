@@ -1,6 +1,7 @@
 #include "haylen/animation/StateGraph.hpp"
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FailureList.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -574,11 +575,16 @@ std::vector<std::string> StateGraph::getClipNames() const {
 }
 
 // The listeners trade places first, so they stay with this graph once the two descriptions trade places and `fresh` holds the description that went.
+// A listener of a state may replace the graph again or move any of its players, so the players report the states they entered once they all follow the graph.
 void StateGraph::replace(StateGraph fresh) {
     listeners->checking.emit(fresh);
     std::swap(listeners, fresh.listeners);
     std::swap(*this, fresh);
-    listeners->replaced.emitToAll(fresh);
+
+    core::FailureList failures;
+    failures.add(listeners->replaced.emitCollecting(fresh));
+    failures.add(listeners->followed.emitCollecting());
+    failures.raise();
 }
 
 core::Connection StateGraph::onChecking(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options) const {
@@ -587,6 +593,10 @@ core::Connection StateGraph::onChecking(core::Signal<const StateGraph&>::Slot sl
 
 core::Connection StateGraph::onReplaced(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options) const {
     return listeners->replaced.connect(std::move(slot), std::move(options));
+}
+
+core::Connection StateGraph::onFollowed(core::Signal<>::Slot slot, core::Signal<>::Options options) const {
+    return listeners->followed.connect(std::move(slot), std::move(options));
 }
 
 } // namespace haylen::animation
