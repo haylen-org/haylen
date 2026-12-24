@@ -971,10 +971,12 @@ void EmbeddedRuntime::end() {
         return;
     }
 
-    current.exitStatus = current.engine->getExitStatus();
+    // A listener of the status may start the app again, which clears the status of the run that ended.
+    const std::uint8_t exitStatus = current.engine->getExitStatus();
+    current.exitStatus = exitStatus;
     close();
     setStatus(Status::Stopped);
-    quit.emit(current.exitStatus);
+    quit.emit(exitStatus);
 }
 
 // A recording that plays outlives a restart of the app, which the recorded run did too, and ends with the app.
