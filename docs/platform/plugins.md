@@ -1002,7 +1002,7 @@ The first end counts, from any thread. The activity keeps the screen that shows,
 An activity that only the process outlived, such as one that Android recreated, keeps showing the screen of the running process. The end of that screen reaches the app that runs by then.
 
 ```kotlin
-// plugins/confirm-kit/android/src/main/kotlin/com/haylen/plugins/confirmkit/ConfirmKitPlugin.kt
+// plugins/confirm-kit/android/src/main/kotlin/ConfirmKitPlugin.kt
 private var launcher: ActivityResultLauncher<String>? = null
 private var pending: HaylenScreen? = null
 
@@ -1684,7 +1684,7 @@ The provider reads `haylen-plugins.json` of the APK assets. It creates the class
 - Once the app ends for good, when the last activity finished and no hold of the engine lasts, the runtime calls the optional `stop(context)` of every plugin once on the main thread, the last plugin first, and then ends the handlers, screens and covers it added. A change of the configuration that recreates the activity is no end. A plugin that holds a camera, a sensor or a connection lets it go there. The process lives on, so the next activity or hold of the engine creates the plugin classes again and starts them. Android, like iOS, ends a process in the background without telling it, so `stop` never runs then.
 
 ```kotlin
-// plugins/share-sheet/android/src/main/kotlin/com/haylen/plugins/sharesheet/ShareSheetPlugin.kt
+// plugins/share-sheet/android/src/main/kotlin/ShareSheetPlugin.kt
 package com.haylen.plugins.sharesheet
 
 import android.app.Activity
@@ -1869,7 +1869,7 @@ The types of the files that open the app are [`fileType` contributions](../refer
 A plugin that schedules work of the system, such as a periodic work of WorkManager, depends on WorkManager in the module of its plugin and enqueues its work itself. Its `Worker` starts a [background task](../core/lifecycle.md#background-tasks) of the engine in `doWork`, which loads the native library and starts the app without an activity when none runs, waits for the finish and returns the result, and expires the task in `onStopped`. A `Worker` that WorkManager runs gets about ten minutes, and the seconds that the plugin names end the task as a failure before that.
 
 ```kotlin
-// plugins/news-refresh/android/src/main/kotlin/com/haylen/plugins/newsrefresh/NewsRefreshWorker.kt
+// plugins/news-refresh/android/src/main/kotlin/NewsRefreshWorker.kt
 class NewsRefreshWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     private val finished = CompletableFuture<Boolean>()
     private var running: HaylenBackgroundTask? = null

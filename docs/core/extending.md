@@ -156,7 +156,7 @@ A Lua part also provides and wraps whole services, as [the plugin file](../platf
 
 ## A native plugin
 
-This plugin blows gusts of wind over a scene. The engine part makes the wind and shows it in both dimensions, a gauge in 2D and the parameters that bend the plants in 3D. The native parts shake the phone, which only the system can do. The command `haylen plugin new wind` makes the folder with a working part for every platform, and the files below take the place of its examples.
+This plugin blows gusts of wind over a scene. The engine part makes the wind and shows it in both dimensions, a gauge in 2D and the parameters that bend the plants in 3D. The native parts shake the phone, which only the system can do. The command `haylen plugin new wind` makes the folder with a working part for every platform. The files below take the place of its examples, and this plugin needs none of the other sources of `engine/`, nor the folders `tests/` and `tooling/`.
 
 ```text
 wind/
@@ -423,7 +423,7 @@ final class WindPlugin: NSObject, HaylenPlugin {
 ```
 
 ```kotlin
-// plugins/wind/android/src/main/kotlin/com/haylen/plugins/wind/WindPlugin.kt
+// plugins/wind/android/src/main/kotlin/WindPlugin.kt
 package com.haylen.plugins.wind
 
 import android.view.HapticFeedbackConstants
@@ -497,7 +497,7 @@ In a scene of 2D the gauge shows by itself. In a scene of 3D, every surface whos
 
 ### Try it
 
-The command `haylen plugin run` runs a plugin in an app of its own, `haylen plugin test` runs the tests of its engine part, and `haylen plugin add` adds it to an app, as the [commands](../reference/commands.md) describe.
+The command `haylen plugin add` adds the plugin to an app, which `haylen app run` then plays on every platform of the plugin, and `haylen plugin test` runs the tests of its engine part once it has some, as the [commands](../reference/commands.md) describe.
 
 ## Every extension point
 
