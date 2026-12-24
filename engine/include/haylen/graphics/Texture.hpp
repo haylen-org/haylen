@@ -173,6 +173,9 @@ class Texture final {
     // Whether compute programs write the texture, a storage texture or a view of one, through the storage images of their dispatches.
     [[nodiscard]] bool isStorage() const noexcept;
 
+    // Whether every pixel is known to be opaque, so nothing under a draw of the whole texture shows. True for a file without transparent pixels, which the load finds out off the frame thread, and false for a render target, for a texture that changes in place, for one made in code from pixels and for a file in a compressed format with alpha.
+    [[nodiscard]] bool isOpaque() const noexcept;
+
     // The path of the package that the texture loaded from, which saved node trees and maps name it by, or an empty text for a texture made in code and for a view.
     [[nodiscard]] std::string_view getPath() const noexcept;
 

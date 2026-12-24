@@ -544,6 +544,7 @@ print(support.state, support.format or support.reason)
 | `streamed` | boolean | read | Whether the texture [streams its levels](../graphics/rendering.md#streaming-the-levels-of-a-texture), an asset loaded with the option `stream`. |
 | `loadedLevel` | integer | read | The largest mip level that a streamed texture holds, `0` for the whole texture and for one that does not stream. |
 | `storage` | boolean | read | Whether compute programs write the texture, a storage texture or a view of one. |
+| `opaque` | boolean | read | Whether every pixel is known to be opaque, so nothing under the whole texture shows. The load of a file finds it out. It is `false` for a render target, for a texture that changes in place or that a script made from pixels, and for a file in a compressed format with alpha. |
 
 ```lua
 local assets = require('haylen.assets')

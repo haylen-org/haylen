@@ -110,6 +110,7 @@ class ImageView final : public Component {
     void zoomAround(const math::Rect2D& bounds, double value, math::Vec2 anchor);
     // Moves the image so its point `point` lies under `place`, a point of the view.
     void placeAt(const math::Rect2D& bounds, math::Vec2 point, math::Vec2 place);
+    void paintBehind(Painter& painter, math::Vec2 origin, const math::Rect2D& area) const;
     static void paintChecker(Painter& painter, math::Vec2 origin, const math::Rect2D& area);
     // The color matrix that shows the channel as gray.
     [[nodiscard]] graphics2d::Filter2D::ColorMatrix getChannelMatrix() const noexcept;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `e9b1c587d1d5d72a4eecf451cf61c222749e7e18e878db516c7011ab622d6b49`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `92c36dae8779af1c6484168b2834ebeac388c6cc1f01d62b450b7657e15b5229`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -293,6 +293,7 @@ typedef struct HaylenGraphicsTexturesDescription {
     uint32_t usage;
     bool view;
     bool emptied;
+    bool opaque;
     HaylenString label;
 } HaylenGraphicsTexturesDescription;
 

@@ -70,6 +70,10 @@ int Texture::getMipLevels() const noexcept {
     return resource ? resource->getMipLevels() : 1;
 }
 
+bool Texture::isOpaque() const noexcept {
+    return resource && resource->isOpaque();
+}
+
 bool Texture::isStreamed() const noexcept {
     return resource && resource->isStreamed();
 }

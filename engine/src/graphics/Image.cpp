@@ -474,6 +474,17 @@ Image::Area Image::getVisibleArea() const noexcept {
     return right < 0 ? Area{} : Area{left, top, right - left + 1, bottom - top + 1};
 }
 
+bool Image::isOpaque() const noexcept {
+    const std::span<const std::uint8_t> bytes = getPixels();
+    for (std::size_t index = 3; index < bytes.size(); index += 4) {
+        if (bytes[index] != 255) {
+            return false;
+        }
+    }
+
+    return !bytes.empty();
+}
+
 Image Image::halved() const {
     const int halfWidth = std::max(1, width / 2);
     const int halfHeight = std::max(1, height / 2);

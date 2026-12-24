@@ -787,6 +787,7 @@
             {"name": "usage", "type": "enum<Usage>", "documentation": "How the pixels change."},
             {"name": "view", "type": "bool", "documentation": "Whether the texture is a view of another one."},
             {"name": "emptied", "type": "bool", "documentation": "Whether its pixels went with a lost GPU device and nothing brought them back since."},
+            {"name": "opaque", "type": "bool", "documentation": "Whether every pixel is known to be opaque, as the load of a file without transparent pixels finds out."},
             {"name": "label", "type": "string", "documentation": "The name that the debug tools show."}
           ]
         }

@@ -57,6 +57,9 @@ class KtxTexture final {
     // The color space of its values: `Srgb` for a format of sRGB, and `Linear` for every other format, since a KTX2 file names an encoded format by the sRGB of its Vulkan format.
     Texture::ColorSpace colorSpace = Texture::ColorSpace::Linear;
 
+    // Whether every pixel of the levels is opaque, as the format or the header of a file of Basis Universal tells. A format with alpha counts as one that may be transparent.
+    bool opaque = false;
+
     std::vector<std::vector<std::byte>> levels;
 
   private:

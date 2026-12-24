@@ -334,6 +334,7 @@ TexturesClient::Description TexturesService::describe(HaylenHandle texture) {
         .usage = usage,
         .view = described.isView(),
         .emptied = resource.isEmptied(),
+        .opaque = described.isOpaque(),
         .label = described.getLabel(),
     };
 }

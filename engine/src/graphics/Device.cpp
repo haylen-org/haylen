@@ -547,9 +547,15 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     return Texture(std::move(resource));
 }
 
+Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
+    Texture texture = makeTexture(image, options);
+    texture.getResource()->opaque = image.isOpaque();
+    return texture;
+}
+
 // The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with, and the levels of a KTX2 file hold its kind of texture in its format, whose color space the options may name.
 // The device chose the format of a KTX2 file, so a file of one level in a format whose mipmaps the GPU does not generate, as no GPU does for compressed blocks, draws with that level alone, which anisotropic filtering has no levels to choose from.
-Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
+Texture Device::makeTexture(const TextureImage& image, Texture::Options options) {
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         return createTexture(image.getImage(), options);
     }
@@ -1115,6 +1121,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     resource->image = std::move(created);
     resource->content.reset();
     resource->emptied = false;
+    resource->opaque = false;
     resource->frame = false;
     state->setFormat(*resource, gpu::Device::PixelFormat::Rgba8);
     resource->width = image.getWidth();
@@ -1226,6 +1233,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     checkThread();
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         replaceTexture(texture, image.getImage());
+        texture.getResource()->opaque = !texture.getResource()->dynamic && image.isOpaque();
         return;
     }
 
@@ -1269,6 +1277,7 @@ void Device::takeImage(const std::shared_ptr<TextureResource>& texture, TextureR
     resource.layers = made.layers;
     resource.generatesMipmaps = made.generatesMipmaps;
     resource.blocks = made.blocks;
+    resource.opaque = made.opaque;
     state->uploads.move(made, texture);
     resource.tracked.setBytes(made.tracked.getBytes());
     resource.emptied = false;

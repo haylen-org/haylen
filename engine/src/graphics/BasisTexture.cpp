@@ -100,6 +100,7 @@ KtxTexture BasisTexture::transcode(std::span<const std::uint8_t> encoded, const 
     const std::uint32_t arrayLayers = std::max(transcoder.get_layers(), 1U);
     KtxTexture texture;
     texture.format = target.format;
+    texture.opaque = transcoder.get_has_alpha() == 0;
     texture.colorSpace = gpu::ImageInfo::isSrgb(target.format) ? Texture::ColorSpace::Srgb : Texture::ColorSpace::Linear;
     texture.width = static_cast<int>(transcoder.get_width());
     texture.height = static_cast<int>(transcoder.get_height());

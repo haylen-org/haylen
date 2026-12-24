@@ -144,6 +144,11 @@ class TextureResource final {
         return viewed != nullptr ? viewed->emptied : emptied;
     }
 
+    // Whether every pixel is known to be opaque, which only a texture made from a prepared image knows and which holds until its pixels change or go with a lost GPU device.
+    [[nodiscard]] bool isOpaque() const noexcept {
+        return viewed != nullptr ? viewed->isOpaque() : opaque && !emptied;
+    }
+
     // Whether the colors of the texture are multiplied by their alpha, as canvases leave them in the image of a render target, while any other texture holds its colors as they are.
     [[nodiscard]] bool isPremultiplied() const noexcept {
         return isTarget() && !isStorage() && !isSimulated();
@@ -235,6 +240,7 @@ class TextureResource final {
     std::shared_ptr<const ContentCopy> content;
 
     bool emptied = false;
+    bool opaque = false;
     debug::TrackedObject tracked;
 };
 

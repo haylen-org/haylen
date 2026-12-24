@@ -111,6 +111,8 @@ TEST_F(TextureImageTest, KeepsTheBytesOfAnImageOfSrgb) {
     EXPECT_EQ(prepared.getImage().getMipmaps().size(), 3U);
     EXPECT_EQ(prepared.getImage().getPixel(7, 3), math::Color::fromHex(0xFF336699U));
     EXPECT_TRUE(prepared.getHalfLevels().empty());
+    EXPECT_FALSE(prepared.isOpaque());
+    EXPECT_TRUE(TextureImage::prepare(Image(8, 4, math::Color::fromHex(0x336699FFU)), {}).isOpaque());
 
     const TextureImage decoded = TextureImage::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), {.colorSpace = Texture::ColorSpace::Linear}, kDevice, kDecoders);
     EXPECT_EQ(decoded.getFormat(), gpu::Device::PixelFormat::Rgba8);

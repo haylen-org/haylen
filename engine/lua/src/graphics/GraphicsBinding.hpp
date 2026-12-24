@@ -116,6 +116,7 @@ class GraphicsBinding final {
     static int textureStreamed(lua_State* L);
     static int textureLoadedLevel(lua_State* L);
     static int textureStorage(lua_State* L);
+    static int textureOpaque(lua_State* L);
 
     static int targetTexture(lua_State* L);
     static int targetWidth(lua_State* L);

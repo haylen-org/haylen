@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9b5e380052c603a45bb507b0c6e45c84ac37b089fbabccc06bec7d97e97610c2`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d5712fb7d430f9387e17a50eeab1e5dd4c8e8fd0b113f028101ce242680cf5c3`.
 #pragma once
 
 #include <array>
@@ -378,6 +378,7 @@ class TexturesClient final {
         TexturesClient::Usage usage{};
         bool view{};
         bool emptied{};
+        bool opaque{};
         std::string_view label{};
         const HaylenStruct* next = nullptr;
 
@@ -396,6 +397,7 @@ class TexturesClient final {
             result.usage = static_cast<std::uint32_t>(value.usage);
             result.view = value.view;
             result.emptied = value.emptied;
+            result.opaque = value.opaque;
             result.label = haylen::core::ContractValues::toC(value.label);
             return result;
         }
@@ -412,6 +414,7 @@ class TexturesClient final {
             result.usage = static_cast<TexturesClient::Usage>(value.usage);
             result.view = value.view;
             result.emptied = value.emptied;
+            result.opaque = value.opaque;
             result.label = haylen::core::ContractValues::fromC(value.label);
             result.next = value.header.next;
             return result;

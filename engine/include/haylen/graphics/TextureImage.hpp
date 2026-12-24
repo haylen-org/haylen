@@ -89,6 +89,11 @@ class TextureImage final {
         return colorSpace;
     }
 
+    // Whether every pixel is opaque, as the format of a KTX2 file or the pixels of any other image tell, which the work off the frame thread finds out. A file in a format with alpha counts as one that may be transparent.
+    [[nodiscard]] bool isOpaque() const noexcept {
+        return opaque;
+    }
+
     // Where a streamed texture takes its larger levels from, or null for an image that holds every level of its texture.
     [[nodiscard]] const std::shared_ptr<const TextureStream>& getStream() const noexcept {
         return levelStream;
@@ -99,6 +104,7 @@ class TextureImage final {
 
     [[nodiscard]] static TextureImage prepareLight(int width, int height, std::vector<float> light, Texture::Options options, std::string_view subject);
     [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file, Sampling sampling);
+    [[nodiscard]] static bool isOpaque(std::span<const float> light) noexcept;
     [[nodiscard]] static std::vector<std::uint16_t> toExtendedSrgb(const Image& level);
     [[nodiscard]] static const std::array<float, 256>& getDecodedBytes();
     [[nodiscard]] static std::array<float, 256> decodeBytes();
@@ -111,6 +117,7 @@ class TextureImage final {
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     Texture::ColorSpace colorSpace = Texture::ColorSpace::Srgb;
+    bool opaque = false;
     int layers = 1;
     int depth = 1;
     int width = 0;

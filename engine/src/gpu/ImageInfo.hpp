@@ -232,6 +232,34 @@ class ImageInfo final {
         return core::EnumNames<Device::PixelFormat>::name(format).ends_with(kSrgb);
     }
 
+    // Whether a sample of the format may be transparent. A format without alpha samples as opaque.
+    [[nodiscard]] static constexpr bool hasAlpha(Device::PixelFormat format) noexcept {
+        switch (format) {
+        case Device::PixelFormat::R8:
+        case Device::PixelFormat::Rg8:
+        case Device::PixelFormat::Rg11B10Float:
+        case Device::PixelFormat::R16Float:
+        case Device::PixelFormat::Rg16Float:
+        case Device::PixelFormat::R32Float:
+        case Device::PixelFormat::Rg32Float:
+        case Device::PixelFormat::Bc4:
+        case Device::PixelFormat::Bc4Snorm:
+        case Device::PixelFormat::Bc5:
+        case Device::PixelFormat::Bc5Snorm:
+        case Device::PixelFormat::Bc6hUfloat:
+        case Device::PixelFormat::Bc6hFloat:
+        case Device::PixelFormat::Etc2Rgb8:
+        case Device::PixelFormat::Etc2Rgb8Srgb:
+        case Device::PixelFormat::EacR11:
+        case Device::PixelFormat::EacR11Snorm:
+        case Device::PixelFormat::EacRg11:
+        case Device::PixelFormat::EacRg11Snorm:
+            return false;
+        default:
+            return true;
+        }
+    }
+
     // Whether 8 bits for each channel, from 0 to 1, hold every value of a color format.
     [[nodiscard]] static constexpr bool fitsBytes(Device::PixelFormat format) noexcept {
         switch (format) {

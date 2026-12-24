@@ -44,7 +44,7 @@ namespace haylen::ui {
 class MediaViewTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel, a sound of one second whose first half is loud and whose second half is silent, and two video files, whose decoder the test sets.
-    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}, {"content/videos/clip.mp4", "not a real video"}, {"content/videos/broken.mp4", "broken"}}) {}
+    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/art/glass.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFF80U))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}, {"content/videos/clip.mp4", "not a real video"}, {"content/videos/broken.mp4", "broken"}}) {}
 
     static std::vector<std::uint8_t> makeHalfLoud() {
         std::vector<float> samples(48000, 0.0F);
@@ -97,8 +97,8 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
 
     std::shared_ptr<test::FakeVideoDecoder::Log> videoLog = std::make_shared<test::FakeVideoDecoder::Log>();
 
-    std::shared_ptr<Gui> mountView(const std::string& properties) {
-        auto gui = mount(R"({"kind": "column", "children": [{"kind": "imageView", "id": "view", "image": "art/wide.png", "width": 200, "height": 200)" + properties + "}]}");
+    std::shared_ptr<Gui> mountView(const std::string& properties, const std::string& image = "art/wide.png") {
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "imageView", "id": "view", "width": 200, "height": 200, "image": ")" + image + "\"" + properties + "}]}");
         for (int frame = 0; frame < 60 && inspect(getUi()).images.empty(); ++frame) {
             frames();
         }
@@ -188,7 +188,7 @@ TEST_F(MediaViewTest, PinchesWithTwoFingersAndMovesWithOne) {
 
 // The fit "cover" fills the view and keeps the image in the middle along the axis it spills over, the alpha shows as gray through a filter, and a background takes the place of the checkerboard.
 TEST_F(MediaViewTest, CoversTheViewAndShowsTheAlphaOverTheBackground) {
-    auto gui = mountView(R"(, "fit": "cover", "channel": "alpha")");
+    auto gui = mountView(R"(, "fit": "cover", "channel": "alpha")", "art/glass.png");
     const math::Rect2D view = getBounds(*gui, "view");
     EXPECT_EQ(getDrawn().area, math::Rect2D(view.x - 100.0F, view.y, 400.0F, 200.0F));
     EXPECT_GT(inspect(getUi()).shapes.size(), 100U);
@@ -206,6 +206,16 @@ TEST_F(MediaViewTest, CoversTheViewAndShowsTheAlphaOverTheBackground) {
     EXPECT_EQ(black, 1);
     EXPECT_LT(drawn.shapes.size(), 10U);
     EXPECT_TRUE(drawn.filters.empty());
+}
+
+// Nothing under an opaque image shows, so the view draws no checkerboard there, which a fade of an area around it would let through.
+TEST_F(MediaViewTest, DrawsNothingUnderAnOpaqueImage) {
+    const auto opaque = mountView("");
+    EXPECT_LT(inspect(getUi()).shapes.size(), 10U);
+    getUi().unmount(*opaque);
+
+    const auto glass = mountView("", "art/glass.png");
+    EXPECT_GT(inspect(getUi()).shapes.size(), 100U);
 }
 
 // The waveform draws tall bars where the sound is loud and flat ones where it is silent, the button plays the sound, a press on the waveform moves the playhead there, and the view stops at the start once the sound played to its end.

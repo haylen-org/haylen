@@ -753,6 +753,11 @@ int GraphicsBinding::textureStorage(lua_State* L) {
     return 1;
 }
 
+int GraphicsBinding::textureOpaque(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).isOpaque());
+    return 1;
+}
+
 int GraphicsBinding::textureMipmaps(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getOptions().hasMipmaps());
     return 1;
@@ -1208,6 +1213,7 @@ void GraphicsBinding::install(lua_State* L) {
         .property("streamed", &lua::Binding::native<&textureStreamed>)
         .property("loadedLevel", &lua::Binding::native<&textureLoadedLevel>)
         .property("storage", &lua::Binding::native<&textureStorage>)
+        .property("opaque", &lua::Binding::native<&textureOpaque>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Texture>>)
         .install();
     // clang-format on

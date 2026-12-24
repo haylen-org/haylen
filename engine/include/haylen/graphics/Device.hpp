@@ -558,6 +558,8 @@ class Device final {
     // What the callback of a capture hears once the GPU device that it recorded was lost.
     static constexpr std::string_view kLostCapture = "The graphics device was lost while the capture recorded its frames. Capture again once the app drew on the new one.";
 
+    [[nodiscard]] Texture makeTexture(const TextureImage& image, Texture::Options options);
+
     // Moves the image of a texture that was just made into one that lives, with its shape, its copy and what it still waits to upload.
     void takeImage(const std::shared_ptr<TextureResource>& texture, TextureResource& made);
 

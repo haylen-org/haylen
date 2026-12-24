@@ -72,14 +72,25 @@ TextureImage TextureImage::prepareLight(int width, int height, std::vector<float
         throw std::invalid_argument(std::format("{} holds linear light, so its color space is \"linear\".", subject));
     }
 
-    const HdrImage image(width, height, std::move(light));
     TextureImage prepared;
+    prepared.opaque = isOpaque(light);
+    const HdrImage image(width, height, std::move(light));
     prepared.width = width;
     prepared.height = height;
     prepared.halves = image.toHalfLevels(options.hasMipmaps());
     prepared.format = gpu::Device::PixelFormat::Rgba16Float;
     prepared.colorSpace = Texture::ColorSpace::Linear;
     return prepared;
+}
+
+bool TextureImage::isOpaque(std::span<const float> light) noexcept {
+    for (std::size_t index = 3; index < light.size(); index += 4) {
+        if (!(light[index] >= 1.0F)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 // A KTX2 file holds what the GPU takes, so its levels reach the texture as they are, and a texture whose options keep mipmaps and whose file holds one level takes the others from the GPU.
@@ -93,6 +104,7 @@ TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, con
     prepared.depth = texture.depth;
     prepared.format = sampling == Sampling::Decoded ? texture.format : gpu::ImageInfo::getEncoded(texture.format);
     prepared.colorSpace = texture.colorSpace;
+    prepared.opaque = texture.opaque || !gpu::ImageInfo::hasAlpha(texture.format);
     prepared.fileLevels = std::move(texture.levels);
     return prepared;
 }
@@ -104,6 +116,7 @@ TextureImage TextureImage::prepare(Image image, Texture::Options options) {
     }
 
     TextureImage prepared;
+    prepared.opaque = image.isOpaque();
     prepared.width = image.getWidth();
     prepared.height = image.getHeight();
     if (options.colorSpace != Texture::ColorSpace::DisplayP3) {

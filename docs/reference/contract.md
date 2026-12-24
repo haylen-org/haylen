@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 488 of the contract.
+The engine follows version 489 of the contract.
 
 ## The context ai
 
@@ -6232,6 +6232,7 @@ What a texture is now.
 | `usage` | `enum<Usage>` | How the pixels change. |
 | `view` | `bool` | Whether the texture is a view of another one. |
 | `emptied` | `bool` | Whether its pixels went with a lost GPU device and nothing brought them back since. |
+| `opaque` | `bool` | Whether every pixel is known to be opaque, as the load of a file without transparent pixels finds out. |
 | `label` | `string` | The name that the debug tools show. |
 
 ### `haylen.graphics.Readbacks`

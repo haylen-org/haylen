@@ -120,6 +120,9 @@ class Image final {
     // Returns the smallest area that holds every pixel that shows, empty for an image where nothing shows.
     [[nodiscard]] Area getVisibleArea() const noexcept;
 
+    // Whether every pixel shows whole, with an alpha of 1, which the first pixel that does not settles.
+    [[nodiscard]] bool isOpaque() const noexcept;
+
     // Returns the image at half its size in each direction, at least one pixel, averaging each block of two by two by the alpha of its pixels.
     [[nodiscard]] Image halved() const;
 

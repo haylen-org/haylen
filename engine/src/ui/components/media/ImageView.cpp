@@ -359,7 +359,7 @@ bool ImageView::describeAccessibility(Context& context, platform::AccessibilityE
     return true;
 }
 
-// The image draws clipped to the view over the checkerboard or the background, at most as large as `kMaxRaster` pixels for a vector image, and one channel draws as gray through a filter.
+// The image draws clipped to the view over the checkerboard or the background, which an opaque image covers whole and which would show through it where an area around the view fades out, at most as large as `kMaxRaster` pixels for a vector image, and one channel draws as gray through a filter.
 void ImageView::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
@@ -372,10 +372,8 @@ void ImageView::paint(PaintContext& paintContext, Painter& painter) {
     const float raster = std::min(1.0F, kMaxRaster / std::max(shown.width, shown.height));
     const graphics::Texture texture = context.getImage(image, shown.getSize() * raster);
     painter.pushClip(bounds);
-    if (background) {
-        painter.drawShape({.bounds = seen, .color = *background});
-    } else {
-        paintChecker(painter, bounds.getMin(), seen);
+    if (!texture.isOpaque()) {
+        paintBehind(painter, bounds.getMin(), seen);
     }
 
     if (channel == Channel::All) {
@@ -387,6 +385,15 @@ void ImageView::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     painter.popClip();
+}
+
+void ImageView::paintBehind(Painter& painter, math::Vec2 origin, const math::Rect2D& area) const {
+    if (background) {
+        painter.drawShape({.bounds = area, .color = *background});
+        return;
+    }
+
+    paintChecker(painter, origin, area);
 }
 
 // The squares keep their place in the view while the image moves under them, and the dark squares of each row sit one square over from those of the row above.
