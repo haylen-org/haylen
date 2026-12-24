@@ -47,7 +47,7 @@ int Shader::getComponentCount(UniformType type) noexcept {
     return 1;
 }
 
-Shader Shader::open(std::unique_ptr<io::PackageReader> reader, std::string_view file) {
+Shader Shader::open(std::unique_ptr<io::PackageReader> reader, std::string_view file, std::span<const Default> defaults) {
     auto resource = std::make_shared<ShaderResource>();
     try {
         resource->read(ShaderPackage::open(std::move(reader)));
@@ -55,7 +55,12 @@ Shader Shader::open(std::unique_ptr<io::PackageReader> reader, std::string_view 
         throw ShaderPackageError(error.getProblem(), file);
     }
 
-    return Shader(std::move(resource));
+    Shader shader(std::move(resource));
+    for (const Default& value : defaults) {
+        shader.resource->defaults.set(shader, value.name, value.numbers);
+    }
+
+    return shader;
 }
 
 Shader Shader::parse(std::vector<std::uint8_t> bytes, std::string_view file) {
@@ -310,6 +315,7 @@ void Shader::replace(const Shader& fresh) {
     target.storageBuffers = source.storageBuffers;
     target.readUniforms = source.readUniforms;
     target.properties = source.properties;
+    target.defaults = source.defaults;
     target.package = source.package;
     target.reflections = source.reflections;
     target.programs = source.programs;

@@ -25,6 +25,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/ShaderValues.hpp"
 
 namespace haylen::core {
 class SerialQueue;
@@ -254,6 +255,8 @@ struct ShaderResource {
     std::vector<std::string> storageBuffers;
     std::vector<std::string> readUniforms;
     std::vector<Shader::Property> properties;
+    // The values that the uniforms have until a material sets them, and zeros for the others.
+    ShaderValues defaults;
     // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
     struct NameHash {
         using is_transparent = void;

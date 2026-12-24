@@ -13,7 +13,7 @@ namespace haylen::graphics3d {
 // The effect that lays a `Water3D` between a camera under its surface and what the view shows, on the light of the scene. The water gives it to the views whose camera stands under it or close over it, and the effect reads the waves and the color of the material of the water.
 class Underwater3D final : public ShaderEffect3D {
   public:
-    // The distance at which water keeps the share of its color when its material names none, in meters.
+    // The distance at which water keeps the share of its color when its material gives 0 for it, in meters.
     static constexpr float kClearDistance = 10.0F;
 
     // The lens of a camera is its near plane, whose corners lie up to this many near distances from the eye.

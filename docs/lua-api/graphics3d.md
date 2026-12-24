@@ -1348,7 +1348,7 @@ A surface shader gives a material its own look, as the [surface shaders guide](.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. The uniforms of the material then start at 0, so set each one that the look needs, or take a [preset](#graphics3dnewmaterialoptions), which brings the shader with its values. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. The uniforms of `'water'` and `'foliage'` start with the values of the [preset](#graphics3dnewmaterialoptions) of the same name in every material that does not set them, and those of the others start at 0, so set each one that the look needs or take a preset, which brings the shader with its values. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "effects", "energy", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -4471,7 +4471,7 @@ lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linea
 
 ### material:get(name)
 
-Returns the value of a uniform of the surface shader or the raw shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` for a `vec2` or an `ivec2`, a `Vec3` for a `vec3` or an `ivec3`, a `Color` for a `vec4` and a list of numbers for an `ivec4`, an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
+Returns the value of a uniform of the surface shader or the raw shader, which until it is set is zero or, for the `'water'` and `'foliage'` surfaces of the engine, the value of their preset: a number for a `float` or an `int`, a `Vec2` for a `vec2` or an `ivec2`, a `Vec3` for a `vec3` or an `ivec3`, a `Color` for a `vec4` and a list of numbers for an `ivec4`, an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
 
 ```lua
 local hot = lava:get('lava_hot')

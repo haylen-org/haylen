@@ -75,6 +75,12 @@ class Shader final {
         std::string group;
     };
 
+    // The numbers that a uniform has in every material until the material sets it, as many as the whole uniform holds.
+    struct Default {
+        std::string_view name;
+        std::span<const float> numbers;
+    };
+
     // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws and dispatches fill and leave the others empty: its uniform blocks, its storage buffers, the storage images of a compute program, its textures, and every sampler it declares with the texture whose sampler it takes. A compute program runs in workgroups of the size of its code, and a render program draws in the passes of its views, two where its vertex stage requires `multiview` and one otherwise.
     struct Program {
         GpuObject<gpu::Device::Program> program;
@@ -92,8 +98,8 @@ class Shader final {
     Shader() = default;
     explicit Shader(std::shared_ptr<ShaderResource> value) noexcept : resource(std::move(value)) {}
 
-    // Reads the header and the index of a `.shader` package by range through the reader of its file and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays in the file until it is asked for, so a package of any size opens in the memory of its index. Throws `ShaderPackageError` with the name of the file when it is not a valid shader package.
-    [[nodiscard]] static Shader open(std::unique_ptr<io::PackageReader> reader, std::string_view file = {});
+    // Reads the header and the index of a `.shader` package by range through the reader of its file and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays in the file until it is asked for, so a package of any size opens in the memory of its index. The values in `defaults` take the place of the zeros that a uniform has until a material sets it. Throws `ShaderPackageError` with the name of the file when it is not a valid shader package.
+    [[nodiscard]] static Shader open(std::unique_ptr<io::PackageReader> reader, std::string_view file = {}, std::span<const Default> defaults = {});
     // Reads a package from bytes in memory, which the shader keeps, so a package that the caller read reaches it without a copy.
     [[nodiscard]] static Shader parse(std::vector<std::uint8_t> bytes, std::string_view file = {});
     // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.

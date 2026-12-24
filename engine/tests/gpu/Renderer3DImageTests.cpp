@@ -7903,9 +7903,11 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
     const std::array foam{0.9F, 0.95F, 1.0F, 0.6F};
     const std::array waterSurface{0.1F, 0.1F, 2.0F, 0.5F};
+    const std::array clear{0.0F, 1.0F, 10.0F, 0.0F};
     sea.set("water_color", color);
     sea.set("water_foam", foam);
     sea.set("water_surface", waterSurface);
+    sea.set("water_transmission", clear);
     const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.3F}, .wavelength = 6.0F, .amplitude = 0.3F}, {.direction = {-0.4F, 1.0F}, .wavelength = 3.0F, .amplitude = 0.1F}});
     static_cast<void>(addWater(sea, waves));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));

@@ -35,7 +35,7 @@ class ShaderValues final {
     // Sets a texture by name, or takes it away with an empty texture, and returns whether the texture of the name changed. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, a depth texture goes where the shader samples colors or the other way around, a texture of a format that the device samples only without filtering goes where the shader filters, or a texture that filters goes where the shader reads without filtering.
     bool setTexture(const Shader& shader, std::string_view name, Texture texture);
 
-    // The numbers of a uniform as the shader reads them, those of an integer uniform rounded to the nearest one, and zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
+    // The numbers of a uniform as the shader reads them, those of an integer uniform rounded to the nearest one, those that the shader gives it or zeros until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
     [[nodiscard]] std::vector<float> get(const Shader& shader, std::string_view name) const;
 
     // Whether a value of the name is set, whatever the shader.
@@ -59,7 +59,7 @@ class ShaderValues final {
     // The bytes of every uniform block of the shader one after another, each at its size.
     [[nodiscard]] static std::size_t getPackedSize(const Shader& shader);
 
-    // Writes the blocks of the shader into `bytes`, `getPackedSize` of them, with the values that fit their uniforms and zeros elsewhere.
+    // Writes the blocks of the shader into `bytes`, `getPackedSize` of them, with the values that fit their uniforms and what the shader gives the others.
     void pack(const Shader& shader, std::span<std::byte> bytes) const;
 
     [[nodiscard]] bool empty() const noexcept {
@@ -70,6 +70,9 @@ class ShaderValues final {
 
   private:
     template <typename Value> static void assign(std::map<std::string, Value, std::less<>>& target, const std::map<std::string, Value, std::less<>>& source);
+
+    // The numbers that a uniform takes from the values or from the shader, or nothing for zeros.
+    [[nodiscard]] const std::vector<float>* findNumbers(const Shader& shader, const Shader::Uniform& uniform) const;
 
     [[nodiscard]] static const Shader::Uniform& findUniform(const Shader& shader, std::string_view name);
     [[nodiscard]] static const Shader::TextureSlot& findTexture(const Shader& shader, std::string_view name);

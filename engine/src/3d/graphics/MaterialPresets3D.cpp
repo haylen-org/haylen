@@ -76,6 +76,18 @@ std::string_view MaterialPresets3D::getSurface(Preset preset) noexcept {
     return "effects";
 }
 
+std::span<const MaterialPresets3D::Value> MaterialPresets3D::getDefaults(std::string_view surface) noexcept {
+    if (surface == "foliage") {
+        return kFoliage;
+    }
+
+    if (surface == "water") {
+        return kWater;
+    }
+
+    return {};
+}
+
 void MaterialPresets3D::writeValues(Preset preset, Material3D& material) {
     const std::string_view surface = getSurface(preset);
     if (surface == "effects") {
@@ -83,10 +95,8 @@ void MaterialPresets3D::writeValues(Preset preset, Material3D& material) {
         writePattern(preset, material);
     } else if (surface == "energy") {
         writeEnergy(preset, material);
-    } else if (surface == "foliage") {
-        write(material, std::array<Value, 3>{{{"foliage_color", {0.13F, 0.3F, 0.05F, 1.0F}, 4}, {"foliage_settings", {0.8F, 1.0F, 0.0F, 0.0F}, 4}, {"foliage_bend", {1.0F, 1.0F, 1.0F, 1.0F}, 4}}});
-    } else if (surface == "water") {
-        write(material, std::array<Value, 4>{{{"water_color", {0.02F, 0.12F, 0.16F, 0.85F}, 4}, {"water_foam", {0.9F, 0.95F, 1.0F, 0.3F}, 4}, {"water_surface", {0.05F, 0.2F, 2.0F, 0.5F}, 4}, {"water_transmission", {0.0F, 1.0F, 4.0F, 0.0F}, 4}}});
+    } else {
+        write(material, getDefaults(surface));
     }
 }
 
@@ -119,7 +129,7 @@ Material3D MaterialPresets3D::create(Preset preset, const Shaders3D& shaders) {
 
 void MaterialPresets3D::write(Material3D& material, std::span<const Value> values) {
     for (const Value& value : values) {
-        material.set(value.name, std::span(value.numbers).first(value.count));
+        material.set(value.name, value.getNumbers());
     }
 }
 

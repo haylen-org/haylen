@@ -580,7 +580,7 @@ class Material3D final {
     // The surface shader whose uniforms and textures the material sets. Throws `std::logic_error` for a material without a surface shader.
     [[nodiscard]] const graphics::Shader& getValuedShader() const;
 
-    // The bytes of the uniform blocks of the surface shader, one after another in the order of `Shader::getBlocks`, each at its size, with the values that fit their uniforms and zeros elsewhere, which the renderer hands each block of a draw. The bytes stay until the values or the shader change.
+    // The bytes of the uniform blocks of the surface shader, one after another in the order of `Shader::getBlocks`, each at its size, with the values that fit their uniforms and what the shader gives the others, which the renderer hands each block of a draw. The bytes stay until the values or the shader change.
     [[nodiscard]] std::span<const std::byte> getUniformBytes() const;
 
     // The texture set for a texture slot of the surface shader, or an empty texture.

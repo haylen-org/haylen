@@ -12,6 +12,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "graphics/ShaderPackageUniformTypes.hpp"
+#include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -141,18 +142,29 @@ bool ShaderValues::setTexture(const Shader& shader, std::string_view name, Textu
 
 std::vector<float> ShaderValues::get(const Shader& shader, std::string_view name) const {
     const Shader::Uniform& uniform = findUniform(shader, name);
-    const std::size_t expected = getCount(uniform);
-    const auto found = values.find(name);
-    if (found == values.end() || found->second.size() != expected) {
-        return std::vector<float>(expected, 0.0F);
+    const std::vector<float>* found = findNumbers(shader, uniform);
+    if (found == nullptr) {
+        return std::vector<float>(getCount(uniform), 0.0F);
     }
 
-    std::vector<float> numbers = found->second;
+    std::vector<float> numbers = *found;
     if (isInteger(uniform.type)) {
         std::ranges::transform(numbers, numbers.begin(), [](float number) { return std::round(number); });
     }
 
     return numbers;
+}
+
+const std::vector<float>* ShaderValues::findNumbers(const Shader& shader, const Shader::Uniform& uniform) const {
+    const std::size_t expected = getCount(uniform);
+    for (const ShaderValues* source : std::array<const ShaderValues*, 2>{this, &shader.getResource()->defaults}) {
+        const auto found = source->values.find(uniform.name);
+        if (found != source->values.end() && found->second.size() == expected) {
+            return &found->second;
+        }
+    }
+
+    return nullptr;
 }
 
 bool ShaderValues::has(std::string_view name) const noexcept {
@@ -230,8 +242,8 @@ void ShaderValues::pack(const Shader& shader, std::span<std::byte> bytes) const 
     std::ranges::fill(bytes, std::byte{0});
     const std::vector<Shader::Block>& blocks = shader.getBlocks();
     for (const Shader::Uniform& uniform : shader.getUniforms()) {
-        const auto found = values.find(uniform.name);
-        if (found == values.end() || found->second.size() != getCount(uniform)) {
+        const std::vector<float>* numbers = findNumbers(shader, uniform);
+        if (numbers == nullptr) {
             continue;
         }
 
@@ -240,7 +252,7 @@ void ShaderValues::pack(const Shader& shader, std::span<std::byte> bytes) const 
             start += blocks[block].size;
         }
 
-        write(uniform, found->second, bytes.subspan(start, blocks[uniform.block].size));
+        write(uniform, *numbers, bytes.subspan(start, blocks[uniform.block].size));
     }
 }
 

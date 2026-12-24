@@ -75,6 +75,9 @@ class Shaders3D final {
         std::string failure;
     };
 
+    // Opens a package of 3D, whose surface shader starts with the values of the preset of its name.
+    [[nodiscard]] static graphics::Shader open(const io::Package& source, const std::string& path, std::string_view name);
+
     // What the reads share with the tasks that run them, which outlives the plugin while a read runs.
     struct State {
         mutable std::mutex mutex;

@@ -8,7 +8,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "haylen/3d/graphics/MaterialPresets3D.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
@@ -45,7 +47,7 @@ void Shaders3D::preload() const {
             graphics::Shader shader;
             std::string failure;
             try {
-                shader = graphics::Shader::open(source.openReader(path), path);
+                shader = open(source, path, key);
             } catch (const std::exception& exception) {
                 failure = core::ExceptionText::describe(exception);
             }
@@ -62,6 +64,18 @@ void Shaders3D::preload() const {
         }, {.owner = lifetime.getLifetime(), .pool = core::JobSystem::Pool::Io});
         // clang-format on
     }
+}
+
+graphics::Shader Shaders3D::open(const io::Package& source, const std::string& path, std::string_view name) {
+    std::vector<graphics::Shader::Default> defaults;
+    const auto surface = std::ranges::find(kSurfaces, name, &std::pair<std::string_view, std::string_view>::second);
+    if (surface != kSurfaces.end()) {
+        for (const MaterialPresets3D::Value& value : MaterialPresets3D::getDefaults(surface->first)) {
+            defaults.push_back({.name = value.name, .numbers = value.getNumbers()});
+        }
+    }
+
+    return graphics::Shader::open(source.openReader(path), path, defaults);
 }
 
 bool Shaders3D::isLoaded() const {

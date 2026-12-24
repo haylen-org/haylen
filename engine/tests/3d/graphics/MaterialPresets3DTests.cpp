@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -19,6 +20,8 @@
 #include "haylen/3d/graphics/ShieldHits3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/io/Package.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -59,6 +62,26 @@ TEST_F(MaterialPresets3DTest, DrawsEveryPresetInALitViewWithShadows) {
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_GE(fixture.engine().getService<Renderer3D>().getStats().drawCalls, core::EnumNames<Preset>::kNames.size());
+}
+
+// A material that only takes the water shader draws the water of the preset until it sets a value itself, also a zero, while a shader of an app with the same uniforms starts at zeros.
+TEST_F(MaterialPresets3DTest, AShaderOfTheEngineStartsWithTheValuesOfItsPreset) {
+    const Shaders3D& shaders = fixture.engine().getService<Graphics3DPlugin>().getShaders();
+    const Material3D ready = make(Preset::Water);
+    Material3D plain = Material3D::create({.shader = shaders.getSurface("water")});
+    for (const std::string_view name : {"water_color", "water_foam", "water_surface", "water_transmission"}) {
+        EXPECT_EQ(plain.get(name), ready.get(name)) << name;
+    }
+
+    EXPECT_TRUE(std::ranges::equal(plain.getUniformBytes(), ready.getUniformBytes()));
+
+    const std::array<float, 4> none{};
+    plain.set("water_foam", none);
+    EXPECT_EQ(plain.get("water_foam"), std::vector<float>(4, 0.0F));
+    EXPECT_FALSE(std::ranges::equal(plain.getUniformBytes(), ready.getUniformBytes()));
+
+    const graphics::Shader own = graphics::Shader::open(fixture.engine().getPackage().openReader("haylen-shaders/water3d.shader"));
+    EXPECT_EQ(Material3D::create({.shader = own}).get("water_foam"), std::vector<float>(4, 0.0F));
 }
 
 // A shield shows its last hits, so a hit past the most it shows takes the place of the oldest one.
