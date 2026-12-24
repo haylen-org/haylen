@@ -336,6 +336,14 @@ TEST_F(TextInputTest, WaitsForTheInputMethodToCommit) {
     EXPECT_EQ(getPublished().selectionEnd, 3);
 }
 
+// A text of the app past the limit is cut, and the app hears what the field kept.
+TEST_F(TextInputTest, TellsTheTextOfTheAppThatTheLimitCuts) {
+    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Fernando", "maxLength": 4})");
+    fixture.frames(2);
+    EXPECT_EQ(gui->getProperties("name")->at("value"), "Fern");
+    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"Fern"})");
+}
+
 // Keys held in play, with fields on screen that nobody edits, never turn on the text input of the platform, so no input method, such as the accent menu of macOS, opens for them.
 TEST_F(TextInputTest, LeavesTheTextInputOfThePlatformOffInPlay) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "jump", "text": "Jump"}, {"kind": "textField", "id": "name"}]})");

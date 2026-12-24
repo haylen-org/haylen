@@ -621,7 +621,8 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     }
     if (value != kept) {
         const std::size_t limit = editing.getOptions().maxLength;
-        if (limit != 0 && core::Utf8::countCodePoints(value) > limit) {
+        const bool shortened = limit != 0 && core::Utf8::countCodePoints(value) > limit;
+        if (shortened) {
             value.resize(core::Utf8::getOffset(value, limit));
         }
 
@@ -629,7 +630,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         const text::Document& document = editing.getDocument();
         kept.clear();
         document.appendText(0, document.size(), kept);
-        result.changed = result.changed || kept != value;
+        result.changed = result.changed || shortened || kept != value;
         value.assign(kept);
     }
 
