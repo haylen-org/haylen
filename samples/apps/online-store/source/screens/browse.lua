@@ -40,7 +40,7 @@ function Filters:build()
     return ui.column{gap = space.s, padding = {space.m, space.l, space.l, space.l},
         ui.label{text = 'Filters', font = 'heading'},
         ui.label{text = 'Price', font = 'button'},
-        ui.rangeSlider{id = 'price', min = 0, max = Browse.maxPrice, low = self.pending.low, high = self.pending.high, step = 5, showValue = true, decimals = 0, autofocus = true, onChange = function(event)
+        ui.rangeSlider{id = 'price', accessibilityLabel = 'Price', min = 0, max = Browse.maxPrice, low = self.pending.low, high = self.pending.high, step = 5, showValue = true, decimals = 0, autofocus = true, onChange = function(event)
             self.pending.low, self.pending.high = event.low, event.high
         end},
         ui.label{text = 'Colors', font = 'button', margin = {space.s, 0, 0, 0}},

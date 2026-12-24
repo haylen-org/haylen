@@ -257,7 +257,7 @@ end
 -- The template of a picture in a grid, a small rounded print with a mark on posts of several pictures.
 function Widgets.tile()
     return {template = ui.stack{align = 'stretch',
-        ui.image{part = 'photo', bind = {image = 'photo'}, image = Widgets.placeholder, fit = 'cover', align = 'stretch', radius = Style.radius.tile},
+        ui.image{part = 'photo', bind = {image = 'photo', accessibilityLabel = 'caption'}, image = Widgets.placeholder, fit = 'cover', align = 'stretch', radius = Style.radius.tile},
         ui.row{align = 'stretch', alignItems = 'start', padding = Style.space.xs, ui.spacer{grow = 1}, ui.icon{part = 'pages', bind = {visible = 'hasPages'}, image = Shell.icon('image'), size = 28, color = 'onAccent', visible = false}},
     }}
 end
@@ -266,7 +266,7 @@ end
 function Widgets.tiles(posts)
     local items = {}
     for index, post in ipairs(posts) do
-        items[index] = {id = post.id, type = 'tile', photo = post.photo, hasPages = post.pages ~= nil}
+        items[index] = {id = post.id, type = 'tile', photo = post.photo, caption = post.text, hasPages = post.pages ~= nil}
     end
     return items
 end
