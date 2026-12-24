@@ -1100,7 +1100,7 @@ void AnimatorComponent3D::Animator::bindTreeLeaf(TreeLeaf& leaf) const {
     }
 }
 
-// The clips that lead move by the time first, so the clips that follow them take the share of a pass that their leaders reached in this update.
+// The clips that lead move by the time first, so the clips that follow them take the share of a pass that their leaders reached in this update. A held animator holds them all, whose root bones then move nothing.
 void AnimatorComponent3D::Animator::advanceTree(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
@@ -1109,8 +1109,14 @@ void AnimatorComponent3D::Animator::advanceTree(float deltaSeconds) {
         }
     }
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
-        if (leaf->shows && leaf->leader != nullptr && step > 0.0F) {
+        if (!leaf->shows || leaf->leader == nullptr) {
+            continue;
+        }
+
+        if (step > 0.0F) {
             leaf->player->follow(leaf->leader->player->getShare());
+        } else {
+            leaf->player->update(0.0F);
         }
     }
 }

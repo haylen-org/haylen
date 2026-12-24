@@ -834,6 +834,18 @@ TEST_F(Animator3DTest, CarriesItsNodeByTheRootMotionUnderAScaledParentAndKeepsTh
     EXPECT_NEAR(delta.position.x, 1.0F / 60.0F, 1e-4F);
     EXPECT_NEAR(delta.seconds, 1.0F / 60.0F, 1e-6F);
 
+    // An animator that pauses right after its clip wrapped stays where it stands.
+    float before = 0.0F;
+    for (int frame = 0; frame < 60 && animator.getTime() >= before; ++frame) {
+        before = animator.getTime();
+        app.frames(1, 1.0 / 60.0);
+    }
+    ASSERT_LT(animator.getTime(), before);
+    animator.setPaused(true);
+    const float paused = character.getPosition().x;
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_NEAR(character.getPosition().x, paused, 1e-6F);
+
     // A root motion that names a bone the skeleton lacks, and a skeleton without the bone, are refused.
     EXPECT_THROW(animator.setRootMotion(Animator3D::RootMotion{.bone = "Tail"}), std::invalid_argument);
     EXPECT_THROW(animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Hips"}})), std::invalid_argument);

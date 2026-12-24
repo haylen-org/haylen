@@ -54,7 +54,12 @@ bool ClipPlayer2D::advance(float deltaSeconds) {
         throw std::invalid_argument(std::format("A clip player updates by a finite time step of zero or more seconds, while it was given {}.", deltaSeconds));
     }
 
-    return !paused && playhead.move(deltaSeconds * playhead.getSpeed(), clip->events);
+    if (paused) {
+        playhead.hold();
+        return false;
+    }
+
+    return playhead.move(deltaSeconds * playhead.getSpeed(), clip->events);
 }
 
 float ClipPlayer2D::getShare() const noexcept {
@@ -62,7 +67,12 @@ float ClipPlayer2D::getShare() const noexcept {
 }
 
 bool ClipPlayer2D::follow(float share) {
-    return !paused && playhead.follow(share, clip->events);
+    if (paused) {
+        playhead.hold();
+        return false;
+    }
+
+    return playhead.follow(share, clip->events);
 }
 
 void ClipPlayer2D::update(float deltaSeconds) {

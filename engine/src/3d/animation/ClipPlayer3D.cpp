@@ -66,6 +66,7 @@ void ClipPlayer3D::update(float deltaSeconds) {
     }
 
     if (paused) {
+        playhead.hold();
         return;
     }
 
@@ -82,6 +83,7 @@ void ClipPlayer3D::follow(float share) {
     }
 
     if (paused) {
+        playhead.hold();
         return;
     }
 

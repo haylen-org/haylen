@@ -190,12 +190,20 @@ TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
     EXPECT_EQ(ended, (std::vector<std::string>{"wave"}));
     EXPECT_TRUE(animator.isFinished());
 
+    // An animator that pauses as it hears an event, such as one that waits for the player on a step, hears it once.
+    animator.setTime(0.0F);
+    core::Connection pausing = animator.onEvent([&animator](const animation::Event&) { animator.setPaused(true); });
+    app.frames(60, 1.0 / 60.0);
+    EXPECT_EQ(heard.size(), 2U);
+    pausing.disconnect();
+    animator.setPaused(false);
+
     // A listener that takes the animator away ends the events of that animator.
     animator.setTime(0.0F);
     static_cast<void>(animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); }));
     app.frames(40, 1.0 / 60.0);
     EXPECT_FALSE(animator.isValid());
-    EXPECT_EQ(heard.size(), 2U);
+    EXPECT_EQ(heard.size(), 3U);
 }
 
 // Each layer mixes its clip over the clip of the animator and the layers under it by its weight, and a fade moves the weight evenly over its seconds.
