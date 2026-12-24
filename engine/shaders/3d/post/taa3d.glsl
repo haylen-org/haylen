@@ -43,7 +43,7 @@ vec4 to_working(vec4 light) {
 vec4 from_working(vec4 working) {
     vec3 color = vec3(working.x + working.y - working.z, working.x + working.z, working.x - working.y - working.z);
     if (size.z < 0.5) {
-        color = color / max(1.0 - max(color.r, max(color.g, color.b)), 1.0 / 256.0);
+        color = min(color / max(1.0 - max(color.r, max(color.g, color.b)), 1.0 / 65536.0), vec3(kHaylenBrightestLight));
     }
     return vec4(max(color, vec3(0.0)), clamp(working.a, 0.0, 1.0));
 }
@@ -123,6 +123,7 @@ vec4 gather(vec4 light, vec4 kept, float share) {
 @include_block haylen_stereo3d
 @include_block taa3d_inputs
 @include_block haylen_expand3d
+@include_block haylen_gamut3d
 @include_block taa3d_working
 
 void main() {
@@ -172,6 +173,7 @@ void main() {
 @include_block haylen_stereo3d
 @include_block taa3d_inputs
 @include_block haylen_expand3d
+@include_block haylen_gamut3d
 @include_block taa3d_working
 
 // How fast the weight of a sample falls with the square of its distance from the pixel, in pixels of the light, and the area under that bell curve, which is the weight that a frame gives a pixel on average for one sample in each pixel.
