@@ -642,6 +642,12 @@ TEST_F(EmbeddedRuntimeTest, StopsPlayingWithItsOwnerWithItsSizeAndWithTheApp) {
     app.frames(1);
     EXPECT_TRUE(ends.empty());
 
+    core::LifetimeSource ended;
+    const core::Lifetime gone = ended.getLifetime();
+    ended.end();
+    runtime->play(recording, listener, gone);
+    EXPECT_FALSE(runtime->isPlaying());
+
     runtime->play(recording, listener);
     runtime->resize({320.0F, 180.0F}, 1.0F, {});
     app.frames(1);

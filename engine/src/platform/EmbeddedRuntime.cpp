@@ -834,6 +834,10 @@ void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, s
         throw std::invalid_argument(std::format("The recording was made on a surface of {} by {} pixels, and the surface of the embedded app is {} by {}. Give the app the size and the density of the recording.", recording->getWidth(), recording->getHeight(), current.target.getWidth(), current.target.getHeight()));
     }
 
+    if (owner.isEnded()) {
+        return;
+    }
+
     // The app lets go of the input of the player and of its gamepads before the first frame of the recording.
     const bool before = current.hasInput();
     current.playback.emplace(State::Playback{.recording = std::move(recording), .start = InputClock::now()});

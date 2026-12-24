@@ -100,7 +100,7 @@ class EmbeddedRuntime final {
     // Stops the app when it runs and starts it again from its package.
     void restart();
 
-    // Stops the app and lets go of its texture, after which `start`, `restart`, `setPaused`, `resize`, `capture` and `getTexture` throw `std::logic_error`. The runtime lives no longer than the engine of the app around it, whose plugin destroys every runtime it made as it stops.
+    // Stops the app and lets go of its texture, after which `start`, `restart`, `setPaused`, `setFocused`, `resize`, `capture` and `getTexture` throw `std::logic_error`. The runtime lives no longer than the engine of the app around it, whose plugin destroys every runtime it made as it stops.
     void destroy();
     [[nodiscard]] bool isDestroyed() const noexcept;
 
@@ -136,7 +136,7 @@ class EmbeddedRuntime final {
     [[nodiscard]] std::shared_ptr<EmbeddedRecording> stopRecording();
     [[nodiscard]] bool isRecording() const noexcept;
 
-    // Plays a recording in the next frames of the app, one recorded frame in each, which advances the app by the seconds of that frame and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. A resize of the surface, the end of the app and the end of the owner stop it. The callback hears after a frame whether every frame of the recording played, unless its owner ended by then. Throws `std::logic_error` while the app does not run, records or plays already, and `std::invalid_argument` for a recording of a surface of another size.
+    // Plays a recording in the next frames of the app, one recorded frame in each, which advances the app by the seconds of that frame and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. A resize of the surface, the end of the app and the end of the owner stop it. The callback hears after a frame whether every frame of the recording played, unless its owner ended by then, and nothing plays for an owner that ended before. Throws `std::logic_error` while the app does not run, records or plays already, and `std::invalid_argument` for a recording of a surface of another size.
     void play(std::shared_ptr<const EmbeddedRecording> recording, std::function<void(bool completed)> done = {}, const core::Lifetime& owner = {});
     void stopPlaying();
     [[nodiscard]] bool isPlaying() const noexcept;
