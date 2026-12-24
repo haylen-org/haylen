@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -76,7 +78,7 @@ void RecognizersService::listen(HaylenCallback heard, HaylenOwner owner) {
     }
 
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(listeners.connect([held](const input::Gesture& gesture) {
         const HaylenInputRecognizersGesture arguments = input::RecognizersClient::Gesture::toC({.type = gesture.type, .position = gesture.position, .delta = gesture.delta, .scale = gesture.scale, .rotation = gesture.rotation});

@@ -7,6 +7,7 @@
 #include "animation/ContractStateGraphTarget.hpp"
 #include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -129,7 +130,7 @@ void StateGraphPlayersService::listen(HaylenHandle player, StateGraphPlayersClie
     const Client::Event kind = core::ContractEnums::check(event, "event of a state graph player");
     const std::shared_ptr<StateGraphPlayer> played = players.get(player);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     if (kind == Client::Event::Update) {
         static_cast<void>(played->updating.connect([held](float seconds) {

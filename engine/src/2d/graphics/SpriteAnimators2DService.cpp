@@ -10,6 +10,7 @@
 
 #include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
@@ -218,7 +219,7 @@ void SpriteAnimators2DService::listen(HaylenHandle animator, animation2d::Sprite
     const Client::Event kind = core::ContractEnums::check(event, "event of a sprite animator");
     const std::shared_ptr<animation2d::SpriteAnimator2D> animated = animators.get(animator);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
 
     // The slots belong to the signals of the animator, so the animator outlives every call of them.
     const animation2d::SpriteAnimator2D* played = animated.get();

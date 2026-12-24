@@ -1,11 +1,13 @@
 #include "nodes/TreesService.hpp"
 
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/ContractEnums.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -202,7 +204,7 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
     const Node target = NodeKeys::require(*found, node);
     const auto kind = core::ContractEnums::convert<NodeEvent>(event, "event of a node");
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     target.on(kind, [held, tree, node, kind](const Node& subject) {
         const HaylenNodesTreesHeard arguments = TreesClient::Heard::toC({.tree = tree, .node = node, .event = kind, .subject = subject.getKey(), .next = nullptr});
@@ -219,7 +221,7 @@ void TreesService::listenComponent(std::uint64_t tree, std::uint64_t node, std::
 
     const Component component = NodeKeys::requireComponent(*engine, tree, node, NodeKeys::requireType(plugin, type));
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     core::ContractError::asInvalidResult([&] {
         component.on(event, [held, tree, node, typeName = std::string(type), eventName = std::string(event)](const core::Variant& value) {

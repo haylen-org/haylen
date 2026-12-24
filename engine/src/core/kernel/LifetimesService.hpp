@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -48,16 +47,7 @@ class LifetimesService final : public LifetimesProvider {
     // Returns the lifetime of an owner, which never ends for 0 and which a service reads before it changes anything, so a refused call leaves nothing behind. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
     [[nodiscard]] Lifetime toLifetime(HaylenOwner owner) const;
 
-    // Holds the callback for a registration, which releases it once the owner ends. When the last copy of the holder goes first, the callback is released and the owner keeps nothing of it.
-    [[nodiscard]] static std::shared_ptr<ContractCallback> releaseOnEnd(const Lifetime& owner, ContractCallback callback);
-
   private:
-    // The callback of `releaseOnEnd` with the connection to the end of its owner, which disconnects before the callback is released.
-    struct Held {
-        ContractCallback callback;
-        ScopedConnection ending{};
-    };
-
     // An owner, which the end of the owner it was made under ends through an action of that owner.
     struct Slot {
         std::uint32_t generation = 0;

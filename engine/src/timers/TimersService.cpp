@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "core/HeldCallback.hpp"
 #include "core/ParentMode.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -75,7 +76,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a finite number of seconds.");
     }
 
-    const std::shared_ptr<core::ContractCallback> callback = core::LifetimesService::releaseOnEnd(lifetimes->toLifetime(owner), std::move(held));
+    const auto callback = std::make_shared<core::HeldCallback>(lifetimes->toLifetime(owner), std::move(held));
 
     // clang-format off
     return [callback, id] {

@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::core {
@@ -233,19 +234,6 @@ void LifetimesService::removeEndAction(HaylenHandle action) noexcept {
 std::size_t LifetimesService::getEndActionCount() const noexcept {
     const std::scoped_lock lock(mutex);
     return actions.size() - vacantActions.size();
-}
-
-std::shared_ptr<ContractCallback> LifetimesService::releaseOnEnd(const Lifetime& owner, ContractCallback callback) {
-    auto held = std::make_shared<Held>(std::move(callback));
-    std::shared_ptr<ContractCallback> holder(held, &held->callback);
-    // clang-format off
-    held->ending = ScopedConnection(owner.onEnd([weak = std::weak_ptr(holder)] {
-        if (const std::shared_ptr<ContractCallback> ended = weak.lock()) {
-            ended->release();
-        }
-    }));
-    // clang-format on
-    return holder;
 }
 
 } // namespace haylen::core

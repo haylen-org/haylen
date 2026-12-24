@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -29,7 +30,7 @@ void ProfilerService::addSink(HaylenCallback sink, const ProfilerClient::SinkOpt
     // The service holds the callback before anything can fail, so a refused sink is released too.
     ContractCallback callback(sink);
     const Lifetime owner = lifetimes.toLifetime(options.owner);
-    const std::shared_ptr<ContractCallback> held = LifetimesService::releaseOnEnd(owner, std::move(callback));
+    const auto held = std::make_shared<HeldCallback>(owner, std::move(callback));
     // clang-format off
     profiler.addSink([this, held](const debug::Profiler::Zone& zone) {
         const ProfilerClient::Zone record{.name = zone.name, .depth = zone.depth, .start = zone.start, .seconds = zone.seconds, .next = nullptr};

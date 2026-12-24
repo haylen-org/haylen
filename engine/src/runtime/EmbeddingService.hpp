@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/core/ContractCallback.hpp"
+#include "core/HeldCallback.hpp"
 #include "haylen/core/EmbeddingProvider.hpp"
 #include "haylen/core/Lifetime.hpp"
 
@@ -29,7 +29,7 @@ class EmbeddingService final : public core::EmbeddingProvider {
 
   private:
     struct Listener {
-        std::shared_ptr<core::ContractCallback> callback;
+        std::shared_ptr<core::HeldCallback> callback;
         core::Lifetime owner;
     };
 

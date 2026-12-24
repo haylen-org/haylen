@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <exception>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -77,7 +78,7 @@ void EmbeddingService::listen(HaylenCallback listener, const core::EmbeddingClie
     }
 
     const core::Lifetime owner = Player::getKernel().getLifetimes().toLifetime(options.owner);
-    listeners.push_back({.callback = core::LifetimesService::releaseOnEnd(owner, std::move(callback)), .owner = owner});
+    listeners.push_back({.callback = std::make_shared<core::HeldCallback>(owner, std::move(callback)), .owner = owner});
 }
 
 std::int32_t EmbeddingService::getExitStatus() noexcept {

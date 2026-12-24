@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractArguments.hpp"
@@ -308,7 +309,7 @@ core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::C
         return {};
     }
 
-    const std::shared_ptr<core::ContractCallback> callback = core::LifetimesService::releaseOnEnd(lifetimes->toLifetime(options.owner), std::move(ended));
+    const auto callback = std::make_shared<core::HeldCallback>(lifetimes->toLifetime(options.owner), std::move(ended));
 
     // clang-format off
     return [callback](const core::SceneManager::Result& result) {

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -13,6 +14,7 @@
 #include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/ContractViews.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
@@ -264,7 +266,7 @@ void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, 
     core::ContractCallback callback(heard);
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
 
     // clang-format off
     static_cast<void>(crowd->getAnimator().completed.connect([held](std::span<const std::size_t> ended) {

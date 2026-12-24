@@ -490,6 +490,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/FrameQueue.cpp
   src/core/Frames.cpp
   src/core/FrameThread.cpp
+  src/core/HeldCallback.cpp
   src/core/Hex.cpp
   src/core/InterpolatorRegistry.cpp
   src/core/JobSystem.cpp

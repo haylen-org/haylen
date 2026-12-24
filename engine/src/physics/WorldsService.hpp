@@ -14,6 +14,7 @@
 
 #include "core/ContractEnums.hpp"
 #include "core/ContractViews.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/OwnedEntries.hpp"
 #include "core/StateParts.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -209,7 +210,7 @@ template <typename Types> class WorldsService : public Types::Provider {
 
         const std::shared_ptr<World> found = require(world);
         const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-        const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+        const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
         auto told = std::make_shared<StepLog<Types>>();
         // clang-format off
         found->addStepHook(World::StepPhase::After, [held, told, world, stepped = found.get()](float) {

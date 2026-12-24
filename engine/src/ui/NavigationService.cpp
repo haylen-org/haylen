@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -99,7 +100,7 @@ void NavigationService::listenMessage(HaylenHandle message, NavigationClient::Me
     const std::shared_ptr<Message> found = find<Message>(message, "message");
     core::Signal<Message&>& signal = getSignal(*found, event);
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(signal.connect([held, message, event](Message& told) {
         const auto reason = convert<NavigationClient::MessageReason>(told.getReason().value_or(Message::Reason::Timeout), "reason of a message");

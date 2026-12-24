@@ -2,11 +2,13 @@
 
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "core/ContractEnums.hpp"
+#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -247,7 +249,7 @@ void ActionMapsService::listen(HaylenHandle map, ActionEvent event, HaylenCallba
     ActionMap& found = require(map);
     const auto kind = core::ContractEnums::convert<ActionEvent>(event, "event of an action map");
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const std::shared_ptr<core::ContractCallback> held = core::LifetimesService::releaseOnEnd(lifetime, std::move(callback));
+    const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(found.on(kind, [held, map](const ActionMap::Edge& edge) {
         const HaylenInputActionMapsEdge arguments = ActionMapsClient::Edge::toC({.map = map, .event = edge.event, .action = edge.action, .value = edge.value, .vector = edge.vector, .next = nullptr});

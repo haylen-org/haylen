@@ -416,6 +416,7 @@ set(HAYLEN_TEST_SOURCES
   core/FrameOrderTests.cpp
   core/FrameThreadTests.cpp
   core/FunctionTests.cpp
+  core/HeldCallbackTests.cpp
   core/HexTests.cpp
   core/JobSystemTests.cpp
   core/JsonReaderTests.cpp

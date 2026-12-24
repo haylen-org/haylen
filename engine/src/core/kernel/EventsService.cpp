@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -25,7 +26,7 @@ void EventsService::listen(std::uint32_t type, HaylenCallback listener, const Ev
     }
 
     const Lifetime owner = lifetimes.toLifetime(options.owner);
-    const std::shared_ptr<ContractCallback> held = LifetimesService::releaseOnEnd(owner, std::move(callback));
+    const auto held = std::make_shared<HeldCallback>(owner, std::move(callback));
     // clang-format off
     events.on(event, [this, held](EventBus::Event& delivered) {
         const EventsClient::Delivery delivery{.event = {.type = delivered.getType().getId(), .pointer = const_cast<void*>(delivered.getValue())}, .channel = delivered.getChannel(), .next = nullptr};
