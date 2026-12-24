@@ -252,6 +252,7 @@ void main() {
         vec2 pixel = vec2(clip.w + clip.x, clip.w - clip.y) / clip.w * half_size;
         splat_color.rgb = splat_fog(splat_color.rgb, center, splat_eye[eye], pixel, eye);
     }
+    splat_color.rgb = min(splat_color.rgb, vec3(kHaylenBrightestLight));
 #endif
     gl_Position = clip + vec4(pixels / half_size * w, 0.0, 0.0);
 #ifdef HAYLEN_LOG_DEPTH
@@ -324,6 +325,7 @@ void main() {
 
 @fs splatlay3d_fs
 @include_block haylen_stereo3d
+@include_block haylen_gamut3d
 @include_block haylen_srgb
 
 // 1 for a layer in the colors of display sRGB and 0 for one in linear light, and 1 for a view of 8 bits, which keeps its light compressed as x / (1 + x) on each channel.
@@ -350,6 +352,7 @@ void main() {
     if (splat_lay.x > 0.5) {
         light = haylen_decode_srgb(light);
     }
+    light = min(light, vec3(kHaylenBrightestLight));
 
     if (splat_lay.y > 0.5) {
         light = light / (1.0 + light);

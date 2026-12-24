@@ -28,6 +28,9 @@ out vec4 frag_color;
 
 @include_block haylen_tone3d
 
+// The images of the chain hold the glow in units of 8, the most images that a chain has, since the first one takes the sum of what every image holds, which its half floats hold so.
+const float kBloomUnit = 8.0;
+
 vec3 read(vec2 place) {
     return textureLod(haylen_layer_sampler(source_image, source_sampler), haylen_layer_point(place), 0.0).rgb;
 }
@@ -52,7 +55,7 @@ void main() {
     vec3 spread = textureLod(haylen_layer_sampler(glow_image, glow_sampler), haylen_layer_point(uv), 0.0).rgb;
     vec3 dirt = textureLod(sampler2D(dirt_image, dirt_sampler), uv, 0.0).rgb;
     vec3 color = settings.z > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
-    color += spread * (glow.x + dirt * glow.y);
+    color = min(color + spread * kBloomUnit * (glow.x + dirt * glow.y), vec3(kHaylenBrightestLight));
     if (settings.z > 0.5) {
         color = color / (1.0 + color);
     }
@@ -98,7 +101,7 @@ void main() {
     float soft = clamp(brightest - settings.x + knee, 0.0, 2.0 * knee);
     soft = soft * soft / (4.0 * knee);
     float kept = max(soft, brightest - settings.x) / max(brightest, 1e-5);
-    frag_color = vec4(color * kept, 1.0);
+    frag_color = vec4(color * kept / kBloomUnit, 1.0);
 #else
     vec3 sum = (read(uv + texel * vec2(-1.0, -1.0)) + read(uv + texel * vec2(1.0, -1.0)) + read(uv + texel * vec2(-1.0, 1.0)) + read(uv + texel * vec2(1.0, 1.0))) * 0.125;
     sum += (read(uv + texel * vec2(-2.0, -2.0)) + read(uv + texel * vec2(2.0, -2.0)) + read(uv + texel * vec2(-2.0, 2.0)) + read(uv + texel * vec2(2.0, 2.0))) * 0.03125;

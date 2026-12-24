@@ -723,7 +723,7 @@ vec4 show_fogged(ivec2 pixel, vec4 light) {
 void main() {
     ivec2 pixel = min(ivec2(uv * vec2(show_image.xy)), show_image.xy - 1);
     vec4 light = show_fogged(pixel, show_light(pixel));
-    vec3 shown = light.rgb * show_settings.y;
+    vec3 shown = min(light.rgb * show_settings.y, vec3(kHaylenBrightestLight));
     if (show_settings.w > 0.5) {
         shown = haylen_fit_gamut(shown, vec3(0.2126, 0.7152, 0.0722));
     }

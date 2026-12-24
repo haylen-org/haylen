@@ -2,6 +2,9 @@
 
 // The fit of a color of light into the gamut of a color space, which a program pastes in with `@include_block haylen_gamut3d`. A color outside the gamut has a channel below 0 there, and the fit moves it toward the gray of the same luminance, by the weights of the luminance of the space, until that channel reaches 0, so it keeps its hue and its brightness and loses only the saturation that the space cannot show. Light without luminance goes to black.
 @block haylen_gamut3d
+// The brightest light that a program writes to the image of a view, where the disk of a sun stops, since a pixel without end would spread over the view through every blur. It is half of the 64512 that the smallest format of a view holds, so a surface that adds its light over such a pixel still fits in every format.
+const float kHaylenBrightestLight = 32256.0;
+
 vec3 haylen_fit_gamut(vec3 light, vec3 weights) {
     float lowest = min(light.r, min(light.g, light.b));
     if (lowest >= 0.0) {

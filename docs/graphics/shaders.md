@@ -676,6 +676,7 @@ The file `haylen/3d/tone3d.glsl` includes it and holds the rest of the output of
 | `haylen_contrast(vec3 light, float contrast)` | `vec3` | Light without channels below 0 through a contrast, as a factor of its stops around middle gray. |
 | `haylen_fit_gamut(vec3 light, vec3 weights)` | `vec3` | The light moved toward the gray of its luminance, by the weights of the luminance of its space, until no channel falls below 0, so a color outside the gamut keeps its hue. |
 | `haylen_expand_light(vec3 compressed)` | `vec3` | The light that a view of 8 bits keeps compressed as `x / (1 + x)`, expanded back. |
+| `kHaylenBrightestLight` | `float` | The brightest light that a program writes to the image of a view, 32256. The block of the fit alone holds it too. |
 
 ```glsl
 @include haylen/3d/tone3d.glsl

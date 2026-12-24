@@ -374,9 +374,9 @@ vec3 haylen_environment_irradiance(vec3 n) {
     return max(light, vec3(0.0));
 }
 
-// The light of a point as the image of the view keeps it: times the exposure of the view, brought into the gamut of sRGB with its hue kept for a view whose format holds no light below 0, such as a color of a texture of Display P3, and compressed as x / (1 + x) for a view of 8 bits, which its output expands, so light above white survives the bytes of its image. The stage pastes `haylen_gamut3d` of `haylen/3d/tone3d.glsl` before it.
+// The light of a point as the image of the view keeps it: times the exposure of the view, brought into the gamut of sRGB with its hue kept for a view whose format holds no light below 0, such as a color of a texture of Display P3, stopped at the brightest light that a program writes to the image, and compressed as x / (1 + x) for a view of 8 bits, which its output expands, so light above white survives the bytes of its image. The stage pastes `haylen_gamut3d` of `haylen/3d/tone3d.glsl` before it.
 vec3 haylen_view_light(vec3 light) {
-    vec3 shown = light * haylen_eye.w;
+    vec3 shown = min(light * haylen_eye.w, vec3(kHaylenBrightestLight));
     if (haylen_light_counts.w > 0.5) {
         shown = haylen_fit_gamut(shown, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -384,6 +384,12 @@ vec3 haylen_view_light(vec3 light) {
         shown = shown / (1.0 + shown);
     }
     return shown;
+}
+
+// How much a surface of weighted transparency counts in the average of its pixel, by its distance in meters, so near surfaces count more than far ones where several cover a pixel. A very bright surface counts less, which keeps the sums of half floats from overflowing.
+float haylen_transparency_weight(vec3 light, float distance) {
+    float weight = clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
+    return min(weight, 16384.0 / max(max(light.r, max(light.g, light.b)), 1.0));
 }
 #endif
 

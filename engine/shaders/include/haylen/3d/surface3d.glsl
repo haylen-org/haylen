@@ -933,10 +933,9 @@ void main() {
     haylen_frag_additive = vec4(haylen_frag_color.rgb * added, haylen_frag_color.a);
 #endif
 
-    // A surface of weighted transparency weighs its light and its alpha by its distance in meters, so near surfaces count more than far ones where several cover a pixel, within bounds that keep the sums of half floats from overflowing.
+    // A surface of weighted transparency weighs its light and its alpha.
     if (haylen_draw_settings.z > 3.5) {
-        float distance = max(f.view_depth, 0.0);
-        haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
+        haylen_frag_color *= haylen_transparency_weight(haylen_frag_color.rgb, max(f.view_depth, 0.0));
     }
 #elif defined(HAYLEN_DEPTH_MOMENTS)
     haylen_frag_moments = moments;

@@ -241,7 +241,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
     // A surface of weighted transparency weighs its light and its alpha by its distance in meters, as the surfaces of the engine do.
     if (haylen_draw_settings.z > 3.5) {
         float distance = 1.0 / max(haylen_scene_inverse_distance(depth_written, haylen_draw_depth), 1e-6);
-        haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
+        haylen_frag_color *= haylen_transparency_weight(haylen_frag_color.rgb, distance);
     }
 #elif defined(HAYLEN_DEPTH_MOMENTS)
     haylen_frag_moments = moments;
