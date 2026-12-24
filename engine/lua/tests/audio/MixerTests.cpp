@@ -143,6 +143,10 @@ TEST_F(MixerTest, ChainsOfEffectsComeFromDescriptions) {
     fixture->frames(40);
     EXPECT_EQ(fixture->lua("return string.format('%.2f %.1f', chain.level.volume, chain.glue.reduction)"), "0.20 0.0");
 
+    // A chain whose last effect is taken joins no effect at all, so the app adds it again once it changed the chain.
+    EXPECT_NE(fixture->lua("spare = audio.newEffect('gain') audio.addBusEffect('sfx', {spare, echo})").find("already processes another bus or voice"), std::string::npos);
+    EXPECT_EQ(fixture->lua("audio.addBusEffect('sfx', {spare}) return #audio.busEffects('sfx') .. ' ' .. tostring(spare.attached)"), "1 true");
+
     // A voice takes descriptions in its effects too.
     fixture->runLua("voice = audio.play(hit, {effects = {{kind = 'lowpass', cutoff = 600}, {kind = 'gain', volume = 0.5}}})");
     EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. getmetatable(list[1]) .. ' ' .. list[1].cutoff .. ' ' .. list[2].volume"), "2 haylen.Filter 600.0 0.5");

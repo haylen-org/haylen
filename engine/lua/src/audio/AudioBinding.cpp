@@ -670,9 +670,21 @@ int AudioBinding::addBusEffect(lua_State* L) {
         return 0;
     }
 
-    for (std::shared_ptr<haylen::audio::Effect>& effect : EffectBinding::readChain(L, 2, "A bus takes an audio effect or a list of audio effects and descriptions of them.")) {
-        haylen::audio::EffectObject lent(std::move(effect));
-        mixer.addBusEffect(bus, lent.take());
+    // A chain joins the bus whole or not at all, so an effect that the bus refuses takes back the ones before it.
+    const std::vector<std::shared_ptr<haylen::audio::Effect>> chain = EffectBinding::readChain(L, 2, "A bus takes an audio effect or a list of audio effects and descriptions of them.");
+    std::size_t joined = 0;
+    try {
+        for (; joined < chain.size(); ++joined) {
+            haylen::audio::EffectObject lent(chain[joined]);
+            mixer.addBusEffect(bus, lent.take());
+        }
+    } catch (...) {
+        for (std::size_t index = joined; index > 0; --index) {
+            const haylen::audio::EffectObject lent(chain[index - 1]);
+            mixer.removeBusEffect(bus, lent.getClient());
+        }
+
+        throw;
     }
 
     return 0;
