@@ -17,6 +17,7 @@ VoxelBlocks3D::VoxelBlocks3D(float smallestVoxel, int resolution) : voxelSize(st
     }
 
     pending = total * kLevels;
+    unvisited = pending;
 }
 
 int VoxelBlocks3D::wrap(std::int64_t block, std::size_t axis) const noexcept {
@@ -168,7 +169,7 @@ void VoxelBlocks3D::plan(const World& world, int most) {
         remaining = kRounds * static_cast<std::int64_t>(fullCount);
     }
 
-    if (pending == 0 && !awaited) {
+    if (unvisited == 0 && !awaited) {
         awaited = kShownRounds * static_cast<std::int64_t>(fullCount);
     }
 
@@ -183,6 +184,7 @@ void VoxelBlocks3D::fill(int most) {
         std::size_t place = 0;
         Level& level = findTurn(fillTurn, place);
         fillTurn = (fillTurn + 1) % turns;
+        unvisited -= unvisited > 0 ? 1U : 0U;
         Block& block = level.blocks[place];
         if (!isPending(block)) {
             continue;
@@ -199,6 +201,10 @@ void VoxelBlocks3D::fill(int most) {
         block.filledTurn = turn;
         fullCount += isFull(block) ? 1U : 0U;
         --pending;
+    }
+
+    if (pending == 0) {
+        unvisited = 0;
     }
 
     for (int index = 0; index < kLevels; ++index) {
@@ -234,7 +240,7 @@ void VoxelBlocks3D::light(int most) {
 }
 
 VoxelBlocks3D::Progress VoxelBlocks3D::getProgress() const noexcept {
-    Progress progress{.listKey = listKey, .textureKey = textureKey, .lightKey = lightKey, .fillTurn = fillTurn, .lightTurn = lightTurn, .remaining = remaining, .awaited = awaited};
+    Progress progress{.listKey = listKey, .textureKey = textureKey, .lightKey = lightKey, .fillTurn = fillTurn, .lightTurn = lightTurn, .unvisited = unvisited, .remaining = remaining, .awaited = awaited};
     std::ranges::transform(levels, progress.held.begin(), &Level::held);
     return progress;
 }
@@ -255,6 +261,7 @@ void VoxelBlocks3D::takeBack() noexcept {
     lightKey = beforePlan.lightKey;
     fillTurn = beforePlan.fillTurn;
     lightTurn = beforePlan.lightTurn;
+    unvisited = beforePlan.unvisited;
     remaining = beforePlan.remaining;
     awaited = beforePlan.awaited;
     moved = true;
@@ -279,6 +286,7 @@ void VoxelBlocks3D::clear() noexcept {
     ++revision;
     listKey = kUnknown;
     pending = total * kLevels;
+    unvisited = pending;
     fullCount = 0;
     remaining = 0;
     awaited.reset();

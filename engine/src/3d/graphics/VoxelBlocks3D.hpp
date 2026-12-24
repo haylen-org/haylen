@@ -84,7 +84,7 @@ class VoxelBlocks3D final {
     // The place of a block of the world along an axis of the images.
     [[nodiscard]] int wrap(std::int64_t block, std::size_t axis) const noexcept;
 
-    // Whether every block held its surfaces once and enough light for the volume to show.
+    // Whether the fill went by every block once and enough light followed for the volume to show, however many surfaces go on moving.
     [[nodiscard]] bool isComplete() const noexcept {
         return awaited && *awaited <= 0;
     }
@@ -130,6 +130,7 @@ class VoxelBlocks3D final {
         std::uint64_t lightKey = kUnknown;
         std::size_t fillTurn = 0;
         std::size_t lightTurn = 0;
+        std::size_t unvisited = 0;
         std::int64_t remaining = 0;
         std::optional<std::int64_t> awaited{};
     };
@@ -181,10 +182,11 @@ class VoxelBlocks3D final {
     std::uint64_t textureKey = kUnknown;
     std::uint64_t lightKey = kUnknown;
 
-    // The blocks that wait for their surfaces, the turns of the fill and of the light over the blocks, the blocks with surfaces, those that take their light until the volume rests and until it shows, and the frames that the volume planned.
+    // The blocks that wait for their surfaces, the turns of the fill and of the light over the blocks, the blocks that the fill has yet to go by since the volume began, the blocks with surfaces, those that take their light until the volume rests and until it shows, and the frames that the volume planned.
     std::size_t pending = 0;
     std::size_t fillTurn = 0;
     std::size_t lightTurn = 0;
+    std::size_t unvisited = 0;
     std::size_t fullCount = 0;
     std::int64_t remaining = 0;
     std::optional<std::int64_t> awaited;
