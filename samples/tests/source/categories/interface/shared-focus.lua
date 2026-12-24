@@ -3,6 +3,7 @@ local haylen = require('haylen')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
+local layout = require('categories.interface.layout')
 
 local SharedFocus = haylen.class('SharedFocus', Test)
 
@@ -63,7 +64,7 @@ function SharedFocus:playlist()
 end
 
 function SharedFocus:sheet()
-    return ui.panel{id = 'sheet', visible = false, anchor = 'stretchBottom', anchorTo = 'parent', height = 220, focusScope = true, onCancel = function() self:setSheet(false) end,
+    return ui.panel{id = 'sheet', visible = false, anchor = 'stretchBottom', anchorTo = 'parent', height = layout.grown(220), focusScope = true, onCancel = function() self:setSheet(false) end,
         ui.column{gap = 12,
             ui.label{text = 'This sheet comes after the scroll in the tree, so it covers the form.', font = 'heading'},
             ui.label{text = 'The focus stays in the sheet until it closes.', color = 'textMuted'},

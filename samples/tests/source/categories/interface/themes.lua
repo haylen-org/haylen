@@ -37,7 +37,7 @@ end
 function Themes:describe()
     local body = ui.themeFont('body')
     local surface = ui.themeSurface('button')
-    self:set('status', {text = string.format('The %s theme draws its buttons %s, %d units tall, and its body text in the font "%s" at %d.', ui.theme(), surface and 'from a nine-slice' or 'with flat colors', ui.themeMetric('controlHeight'), body.font, body.size)})
+    self:set('status', {text = string.format('The %s theme draws its buttons %s, %.0f units tall, and its body text in the font "%s" at %.0f.', ui.theme(), surface and 'from a nine-slice' or 'with flat colors', ui.themeMetric('controlHeight'), body.font, body.size)})
 end
 
 function Themes:nodes()
@@ -47,7 +47,7 @@ function Themes:nodes()
     end
     local slots = {{id = 'a', accessibilityLabel = 'Sword', image = 'interface/icons/sword.png'}, {id = 'b', accessibilityLabel = 'Apple', image = 'interface/icons/apple.png', count = 3}, {id = 'c', accessibilityLabel = 'Empty slot'}, {id = 'd', accessibilityLabel = 'Gem', image = 'interface/themes/fantasy/icons/gem.png'}}
     return {
-        ui.row{gap = 24, ui.label{text = 'Theme', font = 'heading'}, ui.segmentedControl{id = 'theme', accessibilityLabel = 'Theme', width = 720, items = themes, selected = ui.theme(), onChange = function(event)
+        ui.row{wrap = true, gap = 24, ui.label{text = 'Theme', font = 'heading'}, ui.segmentedControl{id = 'theme', accessibilityLabel = 'Theme', width = 720, items = themes, selected = ui.theme(), onChange = function(event)
             ui.setTheme(event.value)
             self:describe()
         end}},
@@ -55,9 +55,9 @@ function Themes:nodes()
             ui.panel{grow = 1, gap = 16, align = 'stretch',
                 ui.pageHeader{title = 'Harbor', caption = 'A banner header', banner = true},
                 ui.row{wrap = true, gap = 12, ui.button{text = 'Default'}, ui.button{text = 'Primary', variant = 'primary'}, ui.button{text = 'Delete', variant = 'destructive'}},
-                ui.row{gap = 24, ui.checkbox{text = 'Check', checked = true}, ui.checkbox{text = 'Box'}},
+                ui.row{wrap = true, gap = 24, ui.checkbox{text = 'Check', checked = true}, ui.checkbox{text = 'Box'}},
                 ui.toggle{text = 'Toggle', checked = true},
-                ui.row{gap = 12, ui.chip{text = 'Chip', selected = true}, ui.chip{text = 'Another'}, ui.badge{text = 'Badge', tone = 'accent'}, ui.badge{text = '3', tone = 'danger', solid = true}},
+                ui.row{wrap = true, gap = 12, ui.chip{text = 'Chip', selected = true}, ui.chip{text = 'Another'}, ui.badge{text = 'Badge', tone = 'accent'}, ui.badge{text = '3', tone = 'danger', solid = true}},
             },
             ui.card{grow = 1, gap = 16, align = 'stretch',
                 ui.textField{placeholder = 'A text field'},

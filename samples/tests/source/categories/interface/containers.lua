@@ -48,14 +48,14 @@ function Containers:columns()
             layout.section('Rows, spacers and dividers', {
                 ui.row{ui.label{text = 'Start'}, ui.spacer{grow = 1}, ui.label{text = 'End'}},
                 ui.divider{},
-                ui.row{gap = 16, ui.label{text = 'Wood 12'}, ui.divider{vertical = true, height = 40, color = 'borderStrong'}, ui.label{text = 'Stone 4'}, ui.divider{vertical = true, height = 40}, ui.label{text = 'Rope 2'}},
+                ui.row{wrap = true, gap = 16, ui.label{text = 'Wood 12'}, ui.divider{vertical = true, height = 40, color = 'borderStrong'}, ui.label{text = 'Stone 4'}, ui.divider{vertical = true, height = 40}, ui.label{text = 'Rope 2'}},
                 ui.row{wrap = true, gap = 12, ui.button{id = 'grow-one', text = 'Grow 1', grow = 1}, ui.button{text = 'Grow 2', grow = 2}},
             }),
             layout.section('Component "grid"', {ui.grid{columns = 4, gap = 12, children = Containers.cells()}}),
         },
         ui.column{grow = 1, gap = 24,
             layout.section('Component "stack"', {
-                ui.stack{height = 200,
+                ui.stack{height = layout.grown(200),
                     ui.image{image = 'interface/images/landscape.png', fit = 'cover', align = 'stretch', radius = 12, tint = '#FFFFC8A0'},
                     ui.label{text = 'Over the picture', font = 'heading', anchor = 'bottomLeft', anchorTo = 'parent', margin = 16, color = 'onAccent', outline = '#B01E1B33', outlineWidth = 2},
                     ui.badge{text = 'Top right', tone = 'accent', solid = true, anchor = 'topRight', anchorTo = 'parent', margin = 12},
@@ -73,7 +73,7 @@ function Containers:columns()
         },
         ui.column{grow = 1, gap = 24,
             layout.section('Component "scroll"', {
-                ui.scroll{id = 'log', height = 250, ui.column{gap = 6, children = Containers.logLines()}},
+                ui.scroll{id = 'log', height = layout.grown(250), ui.column{gap = 6, children = Containers.logLines()}},
                 ui.row{wrap = true, gap = 12,
                     ui.button{text = 'Day 25', grow = 1, onClick = function(event) event.gui:command('log', 'scrollTo', {node = 'day-25', align = 'center'}) end},
                     ui.button{text = 'Top', grow = 1, onClick = function(event) event.gui:command('log', 'scrollTo', {offset = 0}) end},
@@ -90,7 +90,7 @@ function Containers:columns()
                 },
             }),
             layout.section('Component "splitter"', {
-                ui.splitter{id = 'split', height = 200, sizes = {0.4, 0.6}, onResize = function(event)
+                ui.splitter{id = 'split', height = layout.grown(200), sizes = {0.4, 0.6}, onResize = function(event)
                     self:set('status', {text = string.format('The list takes %d%% of the splitter.', math.floor(event.sizes[1] * 100 + 0.5))})
                 end,
                     ui.list{items = {{id = 'north', text = 'North'}, {id = 'south', text = 'South'}, {id = 'east', text = 'East'}}},

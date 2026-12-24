@@ -24,10 +24,20 @@ function layout.grown(length)
     return length * math.max(1, math.min(ui.textScale(), 2))
 end
 
--- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns move below each other once large text leaves them too little width. The region of the test scrolls to the ones below, so a column that scrolls inside itself keeps a `minHeight`.
+-- Whether the text is so large that the columns of the pages move below each other.
+function layout.stacks()
+    return ui.textScale() >= layout.largeText
+end
+
+-- The `minHeight` of a list that fills the rest of its column, so it keeps room for a few rows once the columns stand below each other in the region that scrolls.
+function layout.room(height)
+    return layout.stacks() and height or 0
+end
+
+-- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns move below each other once large text leaves them too little width.
 function layout.columns(node)
-    local scale = ui.textScale()
-    if scale >= layout.largeText then
+    if layout.stacks() then
+        local scale = ui.textScale()
         node.wrap = true
         for _, child in ipairs(node) do
             child.minWidth = child.grow and math.min(layout.columnWidth * scale, layout.fullWidth) or child.minWidth

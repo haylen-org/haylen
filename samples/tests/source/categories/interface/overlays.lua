@@ -120,7 +120,7 @@ function Overlays:columns()
         layout.section('Component "contextMenu"', {grow = 1, align = 'stretch',
             ui.label{text = 'A right click, a long press or the menu key opens the menu of the slot.', color = 'textMuted'},
             ui.button{text = 'Open the menu from code', variant = 'link', onClick = function(event) event.gui:command('slot-menu', 'open') end},
-            ui.column{height = 300,
+            ui.column{height = layout.grown(300),
                 ui.contextMenu{id = 'slot-menu', items = {{id = 'rename', text = 'Rename', image = 'interface/icons/pencil.svg', iconColor = false}, {id = 'copy', text = 'Duplicate', image = 'interface/icons/copy.svg', iconColor = false}, {id = 'erase', text = 'Erase', image = 'interface/icons/trash.svg', iconColor = false}, {id = 'upload', text = 'Upload', enabled = false}},
                     onSelect = function(event) self:report('The context menu picked "' .. event.item .. '".') end,
                     ui.button{id = 'slot', text = 'Save slot 1', icon = 'interface/icons/save.svg'},

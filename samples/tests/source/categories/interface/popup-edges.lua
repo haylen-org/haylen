@@ -44,7 +44,7 @@ function PopupEdges:enter()
         fixed = true,
         content = {ui.column{grow = 1, justify = 'spaceBetween', alignItems = 'stretch',
             self:edge('top'),
-            ui.row{justify = 'center', alignItems = 'center', gap = 24,
+            ui.row{wrap = true, justify = 'center', alignItems = 'center', gap = 24,
                 ui.textField{id = 'note', width = 360, placeholder = 'Note for the harbor master'},
                 ui.label{id = 'picked', text = 'Picked nothing yet.', color = 'textMuted'},
             },

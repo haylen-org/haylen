@@ -41,22 +41,22 @@ function Gestures:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Shelves, a menu, a slider and a stick in a list', {grow = 1,
-                ui.scroll{id = 'list', grow = 1, height = 0, minHeight = 400, ui.column{gap = 16, align = 'stretch', children = self:listContent()}},
+                ui.scroll{id = 'list', grow = 1, height = 0, minHeight = layout.room(500), ui.column{gap = 16, align = 'stretch', children = self:listContent()}},
             }),
         },
         ui.column{grow = 1, gap = 24,
             layout.section('A node with "pointer" set to "none"', {
-                ui.stack{height = 130, align = 'stretch',
+                ui.stack{height = layout.grown(130), align = 'stretch',
                     ui.button{id = 'under', text = 'The button under the panel', align = 'center', onClick = function()
                         self:status('The button under the panel took the tap through it.')
                     end},
-                    ui.panel{id = 'glass', pointer = 'none', align = 'stretch', height = 130, style = {background = '#2E8FB0FF', border = {width = 1, color = '#668FB0FF'}},
+                    ui.panel{id = 'glass', pointer = 'none', align = 'stretch', height = layout.grown(130), style = {background = '#2E8FB0FF', border = {width = 1, color = '#668FB0FF'}},
                         ui.label{text = 'Pointer passes through', font = 'caption'},
                     },
                 },
             }),
             layout.section('Touch controls that claim their finger', {
-                ui.row{gap = 32, alignItems = 'center',
+                ui.row{wrap = true, gap = 32, alignItems = 'center',
                     ui.touchStick{id = 'stick', action = 'steer', radius = 80},
                     ui.touchButton{id = 'boost', action = 'boost', size = 110, accessibilityLabel = 'Boost'},
                 },
@@ -87,17 +87,17 @@ function Gestures:listContent()
         local tiles = {}
         for index = 1, 10 do
             local text = name .. ' ' .. index
-            tiles[index] = ui.button{id = 'tile-' .. shelf .. '-' .. index, text = text, width = 180, height = 80, onClick = function()
+            tiles[index] = ui.button{id = 'tile-' .. shelf .. '-' .. index, text = text, width = layout.grown(180), height = layout.grown(80), onClick = function()
                 self:status(text .. ' took a tap.')
             end}
         end
         content[#content + 1] = ui.label{text = name, font = 'heading'}
-        content[#content + 1] = ui.scroll{id = 'shelf-' .. shelf, axis = 'horizontal', align = 'stretch', height = 90, ui.row{gap = 12, children = tiles}}
+        content[#content + 1] = ui.scroll{id = 'shelf-' .. shelf, axis = 'horizontal', align = 'stretch', height = layout.grown(90), ui.row{gap = 12, children = tiles}}
     end
     content[#content + 1] = ui.contextMenu{id = 'menu', items = {{id = 'rename', text = 'Rename'}, {id = 'share', text = 'Share'}, {id = 'delete', text = 'Delete'}}, onSelect = function(event)
         self:status('The menu that the long press opened picked "' .. event.item .. '".')
     end,
-        ui.button{id = 'held', text = 'Hold this card for its menu', align = 'stretch', height = 80},
+        ui.button{id = 'held', text = 'Hold this card for its menu', align = 'stretch', height = layout.grown(80)},
     }
     content[#content + 1] = ui.formField{label = 'A slider that keeps its finger', ui.slider{id = 'volume', value = 0.5, onChange = function(event)
         self:status(string.format('The slider moved to %.2f while the list stayed.', event.value))

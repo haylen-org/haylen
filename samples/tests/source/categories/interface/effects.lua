@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
+local layout = require('categories.interface.layout')
 local Scenery = require('categories.effects.scenery')
 
 local Effects = haylen.class('Effects', Test)
@@ -102,7 +103,7 @@ function Effects:fadedList()
     end
     return ui.panel{width = 240, gap = 8,
         ui.label{text = 'A list that fades', font = 'heading'},
-        ui.scroll{height = 220, align = 'stretch', style = {mask = Effects.mask}, ui.column{gap = 10, padding = {16, 0}, children = rows}},
+        ui.scroll{height = layout.grown(220), align = 'stretch', style = {mask = Effects.mask}, ui.column{gap = 10, padding = {16, 0}, children = rows}},
     }
 end
 
@@ -110,7 +111,7 @@ function Effects:blendTiles()
     local tiles = {}
     for index, mode in ipairs(Effects.blendModes) do
         tiles[index] = ui.column{gap = 4,
-            ui.stack{width = 120, height = 80, style = {radius = 12, clip = 'shape'},
+            ui.stack{width = layout.grown(120), height = layout.grown(80), style = {radius = 12, clip = 'shape'},
                 ui.image{image = Effects.photo, fit = 'cover', align = 'stretch'},
                 ui.panel{align = 'stretch', style = {blendMode = mode, background = '#FFE8A33D', radius = 0, border = 0, shadows = {}}},
             },

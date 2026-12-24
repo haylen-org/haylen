@@ -87,15 +87,15 @@ function ScrollBars:cards()
         buttons[index] = ui.button{text = 'Item ' .. index}
     end
     local scroll = layout.section('Component "scroll"', {
-        ui.scroll{height = 90, scrollbar = true, ui.column{gap = 8, children = ScrollBars.rows('Quest log entry', 30)}},
+        ui.scroll{height = layout.grown(90), scrollbar = true, ui.column{gap = 8, children = ScrollBars.rows('Quest log entry', 30)}},
         ui.scroll{axis = 'horizontal', align = 'stretch', scrollbar = true, ui.row{gap = 12, children = buttons}},
     })
     local noGap = layout.section('A style that asks for no gap', {
         ui.label{text = 'It asks for 0, and the engine keeps 4 points.', font = 'caption', color = 'textMuted'},
-        ui.scroll{height = 90, scrollbar = true, style = {metrics = {scrollbarGap = 0}}, ui.column{gap = 8, children = ScrollBars.rows('Close entry', 20)}},
+        ui.scroll{height = layout.grown(90), scrollbar = true, style = {metrics = {scrollbarGap = 0}}, ui.column{gap = 8, children = ScrollBars.rows('Close entry', 20)}},
     })
     local collection = layout.section('Component "collection"', {
-        ui.collection{id = 'entries', height = 90, gap = 8, scrollbar = true, types = {
+        ui.collection{id = 'entries', height = layout.grown(90), gap = 8, scrollbar = true, types = {
             row = {template = ui.panel{padding = {6, 12}, ui.label{part = 'title', bind = {text = 'title'}}}},
         }},
         ui.collection{id = 'shelf', axis = 'horizontal', align = 'stretch', gap = 12, scrollbar = true, types = {
@@ -103,7 +103,7 @@ function ScrollBars:cards()
         }},
     })
     local lists = layout.section('Lists in a scroll', {
-        ui.scroll{height = 110, scrollbar = true, ui.column{gap = 12,
+        ui.scroll{height = layout.grown(110), scrollbar = true, ui.column{gap = 12,
             ui.list{items = ScrollBars.choices('Save slot', 5), selected = 'save-slot-1'},
             ui.tree{items = {{id = 'tools', text = 'Tools', children = ScrollBars.choices('Tool', 3)}, {id = 'food', text = 'Food', children = ScrollBars.choices('Fruit', 3)}}, expanded = {'tools', 'food'}},
             ui.table{columns = {{text = 'Player'}, {text = 'Score', width = 120, align = 'end'}}, rows = {{id = 'ana', cells = {'Ana', 1200}}, {id = 'bia', cells = {'Bia', 950}}, {id = 'caio', cells = {'Caio', 870}}}},
@@ -114,7 +114,7 @@ function ScrollBars:cards()
     })
     local plain = layout.section('Without "scrollbar"', {
         ui.label{text = 'The rows take the whole width and fade where they go on.', font = 'caption', color = 'textMuted'},
-        ui.scroll{height = 90, ui.column{gap = 8, children = ScrollBars.rows('Plain entry', 20)}},
+        ui.scroll{height = layout.grown(90), ui.column{gap = 8, children = ScrollBars.rows('Plain entry', 20)}},
     })
     return {
         ui.column{gap = 16, scroll, noGap},

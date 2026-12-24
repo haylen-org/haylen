@@ -99,9 +99,9 @@ function FocusNavigation:wrap()
     local cards = {}
     for index = 1, 5 do
         local id = 'w' .. index
-        cards[index] = ui.button{id = id, text = index, width = 80, height = 64, onClick = function(event) self:pressed(event) end,
-            onFocus = function(event) event.gui:set(id, {variant = 'primary', width = 96, height = 76}) end,
-            onBlur = function(event) event.gui:set(id, {variant = 'default', width = 80, height = 64}) end,
+        cards[index] = ui.button{id = id, text = index, width = layout.grown(80), height = layout.grown(64), onClick = function(event) self:pressed(event) end,
+            onFocus = function(event) event.gui:set(id, {variant = 'primary', width = layout.grown(96), height = layout.grown(76)}) end,
+            onBlur = function(event) event.gui:set(id, {variant = 'default', width = layout.grown(80), height = layout.grown(64)}) end,
         }
     end
     return layout.section('Wrapping row with its own focus', {grow = 1,

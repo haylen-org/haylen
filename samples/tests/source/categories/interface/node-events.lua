@@ -33,7 +33,7 @@ function NodeEvents:enter()
         focus = 'hide',
         content = {layout.columns{
             layout.section('The card', {grow = 1, align = 'stretch',
-                ui.stack{id = 'room', height = 380, self:card()},
+                ui.stack{id = 'room', height = layout.grown(380), self:card()},
                 ui.row{wrap = true, gap = 12,
                     ui.button{id = 'hide', text = 'Hide', onClick = function() self:set('box', {visible = false}) end},
                     ui.button{text = 'Show', onClick = function() self:set('box', {visible = true}) end},

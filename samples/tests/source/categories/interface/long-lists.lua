@@ -68,11 +68,11 @@ function LongLists:columns()
             ui.collection{id = 'entries', grow = 1, gap = 4, scrollbar = true, placeholder = 'loading', focusAlign = 'center', types = {
                 entry = {template = ui.panel{padding = {10, 16},
                     ui.row{gap = 16,
-                        ui.label{part = 'number', bind = {text = 'number'}, width = 96, textAlign = 'end', color = 'textMuted'},
+                        ui.label{part = 'number', bind = {text = 'number'}, width = layout.grown(96), textAlign = 'end', color = 'textMuted'},
                         ui.column{grow = 1, ui.label{part = 'title', bind = {text = 'title'}}, ui.label{part = 'details', bind = {text = 'details'}, font = 'caption', color = 'textMuted'}},
                     },
                 }, estimatedSize = 88},
-                loading = {template = ui.panel{padding = {10, 16}, ui.row{gap = 16, height = 64, ui.busyIndicator{size = 32}, ui.label{text = 'Loading', color = 'textMuted'}}}, interactive = false},
+                loading = {template = ui.panel{padding = {10, 16}, ui.row{gap = 16, height = layout.grown(64), ui.busyIndicator{size = 32}, ui.label{text = 'Loading', color = 'textMuted'}}}, interactive = false},
             }, onSelect = function(event)
                 self:set('picked', {text = 'You picked island ' .. LongLists.number(event.index) .. '.'})
             end},

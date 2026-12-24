@@ -55,9 +55,9 @@ function LuaComponents:enter()
                 end},
             }),
             layout.section('Kind "catchTile"', {grow = 1, gap = 16,
-                ui.catchTile{id = 'catchTile', title = 'Catch', width = 220, height = 96, bind = {share = 'catch', value = 'percent', variant = 'mood'}},
-                ui.catchTile{id = 'captainTile', title = 'Captain', share = 1, width = 220, height = 96, bind = {value = 'captain'}},
-                ui.catchTile{id = 'lanternTile', title = 'Lanterns', value = 'Lit', share = 1, variant = 'good', width = 220, height = 96},
+                ui.catchTile{id = 'catchTile', title = 'Catch', width = layout.grown(220), height = layout.grown(96), bind = {share = 'catch', value = 'percent', variant = 'mood'}},
+                ui.catchTile{id = 'captainTile', title = 'Captain', share = 1, width = layout.grown(220), height = layout.grown(96), bind = {value = 'captain'}},
+                ui.catchTile{id = 'lanternTile', title = 'Lanterns', value = 'Lit', share = 1, variant = 'good', width = layout.grown(220), height = layout.grown(96)},
             }),
         }},
     }
@@ -87,8 +87,8 @@ end
 
 -- The title over the value in the text color of the part `value`, and the bar of the part `bar` along the bottom, as long as the share.
 function LuaComponents.paintTile(tile, bounds, list)
-    list[#list + 1] = {draw = 'text', bounds = {x = 0, y = 0, width = bounds.width, height = 20}, text = tile.title, font = 'caption'}
-    list[#list + 1] = {draw = 'text', bounds = {x = 0, y = 24, width = bounds.width, height = 34}, text = tile.value, font = 'title', part = 'value'}
+    list[#list + 1] = {draw = 'text', bounds = {x = 0, y = 0, width = bounds.width, height = layout.grown(20)}, text = tile.title, font = 'caption'}
+    list[#list + 1] = {draw = 'text', bounds = {x = 0, y = layout.grown(24), width = bounds.width, height = layout.grown(34)}, text = tile.value, font = 'title', part = 'value'}
     list[#list + 1] = {draw = 'box', part = 'bar', bounds = {x = 0, y = bounds.height - 8, width = math.max(bounds.width * tile.share, 8), height = 8}}
 end
 

@@ -108,11 +108,11 @@ function DragDrop:enter()
             layout.section('Basket', {width = 280, ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move}}),
             layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move}}),
             layout.section('Yard', {ui.column{gap = 16,
-                ui.card{id = 'bin', width = 200, height = 96, accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
+                ui.card{id = 'bin', width = layout.grown(200), height = layout.grown(96), accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
                     self:remove(event)
                 end, ui.label{text = 'Bin', font = 'button'}, ui.label{text = 'Takes every item.', color = 'textMuted'}},
-                ui.card{id = 'stone', width = 120, height = 72, draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
-                ui.card{id = 'quarry', width = 200, height = 96, accepts = {'rock'}, accessibilityLabel = 'Quarry', style = {dropTarget = {background = 'successBackground'}},
+                ui.card{id = 'stone', width = layout.grown(120), height = layout.grown(72), draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
+                ui.card{id = 'quarry', width = layout.grown(200), height = layout.grown(96), accepts = {'rock'}, accessibilityLabel = 'Quarry', style = {dropTarget = {background = 'successBackground'}},
                     onDragEnter = function() self:status('The quarry is ready for the stone.') end,
                     onDragLeave = function() self:status('The stone left the quarry.') end,
                     onDrop = function()

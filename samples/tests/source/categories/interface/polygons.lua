@@ -75,7 +75,7 @@ end
 function Polygons:buttonRow()
     local row = {gap = 24, justify = 'center'}
     for index, button in ipairs(Polygons.buttons) do
-        row[index] = ui.button{id = button.id, text = button.text, width = 132, height = 132, style = Polygons.buttonStyle(button), onClick = function()
+        row[index] = ui.button{id = button.id, text = button.text, width = layout.grown(132), height = layout.grown(132), style = Polygons.buttonStyle(button), onClick = function()
             self.presses = self.presses + 1
             self:report(string.format('%s was pressed, press %d.', button.text, self.presses))
         end}
@@ -88,7 +88,7 @@ function Polygons:columns()
         ui.column{grow = 1, gap = 24,
             layout.section('Buttons that change their form', {gap = 16, align = 'stretch', self:buttonRow()}),
             layout.section('A picture and a loading mark', {gap = 16, align = 'stretch',
-                ui.row{gap = 48, justify = 'center', alignItems = 'center',
+                ui.row{wrap = true, gap = 48, justify = 'center', alignItems = 'center',
                     ui.image{image = 'interface/images/landscape.png', width = 180, height = 180, fit = 'cover', style = {clip = 'shape', polygon = {kind = 'star', points = 7, innerRadius = 0.75, rounding = 0.5, innerRounding = 0.4}}},
                     ui.column{id = 'mark', width = 140, height = 140, style = {background = {gradient = 'linear', angle = 90, stops = {'accent', 'success'}}, polygon = Polygons.round[1]}},
                 },

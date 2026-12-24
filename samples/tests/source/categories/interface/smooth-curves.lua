@@ -84,18 +84,18 @@ function SmoothCurves:cards()
             }),
             layout.section('Buttons and badges', {
                 ui.row{wrap = true, gap = 12, ui.button{id = 'button', text = 'Default'}, ui.button{id = 'primary', text = 'Primary', variant = 'primary'}},
-                ui.row{gap = 12, ui.chip{id = 'chip', text = 'Chip', selected = true, removable = true}, ui.badge{id = 'badge', text = '12', tone = 'danger', solid = true}, ui.badge{text = 'New', tone = 'accent'}},
+                ui.row{wrap = true, gap = 12, ui.chip{id = 'chip', text = 'Chip', selected = true, removable = true}, ui.badge{id = 'badge', text = '12', tone = 'danger', solid = true}, ui.badge{text = 'New', tone = 'accent'}},
             }),
         },
         ui.column{gap = 16,
             layout.section('Choices', {
-                ui.row{gap = 24, ui.toggle{id = 'toggle', text = 'On', checked = true}, ui.toggle{text = 'Off'}},
-                ui.row{gap = 24, ui.checkbox{id = 'checkbox', text = 'Check', checked = true}, ui.radioGroup{id = 'radio', items = {{id = 'one', text = 'One'}, {id = 'two', text = 'Two'}}, selected = 'one', horizontal = true}},
+                ui.row{wrap = true, gap = 24, ui.toggle{id = 'toggle', text = 'On', checked = true}, ui.toggle{text = 'Off'}},
+                ui.row{wrap = true, gap = 24, ui.checkbox{id = 'checkbox', text = 'Check', checked = true}, ui.radioGroup{id = 'radio', items = {{id = 'one', text = 'One'}, {id = 'two', text = 'Two'}}, selected = 'one', horizontal = true}},
             }),
             layout.section('Values', {
                 ui.slider{id = 'slider', accessibilityLabel = 'A slider', value = 0},
                 ui.progress{id = 'progress', value = 0.6, tone = 'success'},
-                ui.row{gap = 16, ui.circularProgress{id = 'ring', value = 0.7, size = 56}, ui.busyIndicator{}, ui.statusIndicator{text = 'Online'}},
+                ui.row{wrap = true, gap = 16, ui.circularProgress{id = 'ring', value = 0.7, size = 56}, ui.busyIndicator{}, ui.statusIndicator{text = 'Online'}},
             }),
         },
         ui.column{gap = 16,

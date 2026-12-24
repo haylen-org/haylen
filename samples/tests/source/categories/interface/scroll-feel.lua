@@ -41,7 +41,7 @@ function ScrollFeel.day()
     end
     return ui.scroll{id = 'day', grow = 1, height = 0, ui.column{
         gap = 8,
-        ui.card{padding = 8, ui.scroll{id = 'morning', height = 220, ui.column{gap = 8, children = morning}}},
+        ui.card{padding = 8, ui.scroll{id = 'morning', height = layout.grown(220), ui.column{gap = 8, children = morning}}},
         ui.column{gap = 8, children = evening},
     }}
 end

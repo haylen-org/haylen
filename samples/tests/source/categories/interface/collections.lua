@@ -93,7 +93,7 @@ function Collections:columns()
             },
         }),
         layout.section('A draggable list of 200 quests', {grow = 1, align = 'stretch',
-            ui.scroll{grow = 1, height = 0, minHeight = 300, ui.list{id = 'quests', draggable = true, items = self:questItems(), onDrop = function(event) self:reorder(event) end, onSelect = function(event)
+            ui.scroll{grow = 1, height = 0, minHeight = layout.room(420), ui.list{id = 'quests', draggable = true, items = self:questItems(), onDrop = function(event) self:reorder(event) end, onSelect = function(event)
                 self:report('The draggable list chose "' .. event.item .. '". Press again to pick it up.')
             end}},
         }),

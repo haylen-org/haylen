@@ -69,11 +69,11 @@ function ConstraintLayout:columns()
         },
         ui.column{grow = 1, gap = 24,
             layout.section('Siblings ordered by "zIndex"', {
-                ui.stack{height = 220,
-                    ui.button{id = 'first', text = 'First', variant = 'primary', width = 240, height = 120, align = 'center', margin = {bottom = 60, ['end'] = 120}, zIndex = 1, onClick = function()
+                ui.stack{height = layout.grown(220),
+                    ui.button{id = 'first', text = 'First', variant = 'primary', width = layout.grown(240), height = layout.grown(120), align = 'center', margin = {bottom = layout.grown(60), ['end'] = layout.grown(120)}, zIndex = 1, onClick = function()
                         self:set('status', {text = 'The first button took the press.'})
                     end},
-                    ui.button{id = 'second', text = 'Second', width = 240, height = 120, align = 'center', margin = {top = 60, start = 120}, onClick = function()
+                    ui.button{id = 'second', text = 'Second', width = layout.grown(240), height = layout.grown(120), align = 'center', margin = {top = layout.grown(60), start = layout.grown(120)}, onClick = function()
                         self:set('status', {text = 'The second button took the press.'})
                     end},
                 },
@@ -91,7 +91,7 @@ function ConstraintLayout:columns()
         },
         ui.column{grow = 1, gap = 24,
             layout.section('Counters of the layout', {grow = 1,
-                ui.column{id = 'readout', width = 340, height = 220, gap = 8, overflow = 'clip', align = 'start',
+                ui.column{id = 'readout', width = layout.grown(340), height = layout.grown(220), gap = 8, overflow = 'clip', align = 'start',
                     ui.label{id = 'measures', text = '', wrap = false, minScale = 0.6},
                     ui.label{id = 'arranges', text = '', wrap = false, minScale = 0.6},
                     ui.label{id = 'roots', text = '', wrap = false, minScale = 0.6},

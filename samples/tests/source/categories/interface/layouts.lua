@@ -65,7 +65,7 @@ function Layouts:columns()
     end
     local blocks = {}
     for index = 1, 7 do
-        blocks[index] = Layouts.box('Item ' .. index, {width = 90, height = 36})
+        blocks[index] = Layouts.box('Item ' .. index, {width = layout.grown(90), height = layout.grown(36)})
     end
     local cells = {}
     for index = 1, 9 do
@@ -89,7 +89,7 @@ function Layouts:columns()
                         self:apply()
                     end}},
                 },
-                ui.row{id = 'line', height = 120, gap = 8, padding = 8, Layouts.box('Short', {width = 110, height = 44}), Layouts.box('Tall', {width = 110, height = 100}), Layouts.box('Own end', {width = 110, height = 44, align = 'end'})},
+                ui.row{id = 'line', height = layout.grown(120), gap = 8, padding = 8, Layouts.box('Short', {width = layout.grown(110), height = layout.grown(44)}), Layouts.box('Tall', {width = layout.grown(110), height = layout.grown(100)}), Layouts.box('Own end', {width = layout.grown(110), height = layout.grown(44), align = 'end'})},
             }),
             layout.section('Growing within "minWidth" and "maxWidth"', {grow = 1,
                 ui.row{id = 'fill', gap = 8, Layouts.box('At most 220', {grow = 1, maxWidth = 220}), Layouts.box('At least 160', {grow = 1, minWidth = 160}), Layouts.box('Grows twice', {grow = 2})},
@@ -105,20 +105,20 @@ function Layouts:columns()
                     self.chosenLines = event.value
                     self:apply()
                 end}},
-                ui.column{id = 'stacked', wrap = true, height = 150, gap = 8, lineGap = 12, maxItemsPerLine = 3, alignLines = self.chosenLines, children = blocks},
+                ui.column{id = 'stacked', wrap = true, height = layout.grown(150), gap = 8, lineGap = 12, maxItemsPerLine = 3, alignLines = self.chosenLines, children = blocks},
             }),
         },
         ui.column{grow = 1, gap = 24,
             layout.section('A grid with "minColumnWidth" of 160', {ui.grid{id = 'cells', minColumnWidth = 160, gap = 8, alignItems = 'stretch', children = cells}}),
             layout.section('A stack and "aspectRatio"', {grow = 1,
-                ui.row{id = 'shapes', gap = 12, align = 'start',
-                    ui.stack{width = 180, height = 130, alignItems = 'center',
+                ui.row{id = 'shapes', wrap = true, gap = 12, align = 'start',
+                    ui.stack{width = layout.grown(180), height = layout.grown(130), alignItems = 'center',
                         Layouts.box('Stretched', {align = 'stretch'}),
                         Layouts.box('Center', {width = 90}),
                         Layouts.box('End', {align = 'end', width = 64}),
                     },
-                    Layouts.box('16 by 9', {aspectRatio = 16 / 9, height = 100}),
-                    Layouts.box('Square', {aspectRatio = 1, height = 100}),
+                    Layouts.box('16 by 9', {aspectRatio = 16 / 9, height = layout.grown(100)}),
+                    Layouts.box('Square', {aspectRatio = 1, height = layout.grown(100)}),
                 },
             }),
         },

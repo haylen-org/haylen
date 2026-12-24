@@ -87,7 +87,7 @@ function LayoutMotion:columns()
             ui.column{id = 'list', gap = 8, align = 'stretch', animateLayout = {spring = 'motion.snappy'}, children = self:rows()},
         }),
         layout.section('A shared element', {grow = 1, gap = 12, align = 'stretch',
-            ui.column{id = 'photos', height = 420, align = 'stretch', overflow = 'clip'},
+            ui.column{id = 'photos', height = layout.grown(420), align = 'stretch', overflow = 'clip'},
         }),
     }
 end

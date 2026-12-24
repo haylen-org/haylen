@@ -171,7 +171,7 @@ function GridTimeline:sections()
         },
         layout.section('Component "timeline"', {align = 'stretch',
             self:timeline(),
-            ui.row{gap = 12,
+            ui.row{wrap = true, gap = 12,
                 ui.button{id = 'zoom-in', text = 'Zoom in', onClick = function() self:setZoom(self.zoom * 2) end},
                 ui.button{id = 'zoom-out', text = 'Zoom out', onClick = function() self:setZoom(self.zoom / 2) end},
             },

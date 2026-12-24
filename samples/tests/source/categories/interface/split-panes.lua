@@ -83,7 +83,7 @@ end
 function SplitPanes:panes()
     return ui.column{gap = 24, align = 'stretch',
         layout.section('Three panes', {
-            ui.splitter{id = 'three', height = 220, sizes = {1, 2, 1}, minSizes = {140, 200, 140}, handle = 'grip', onResize = function(event)
+            ui.splitter{id = 'three', height = layout.grown(220), sizes = {1, 2, 1}, minSizes = {140, 200, 140}, handle = 'grip', onResize = function(event)
                 local shares = {}
                 for index, size in ipairs(event.sizes) do
                     shares[index] = string.format('%d%%', math.floor(size * 100 + 0.5))
@@ -100,7 +100,7 @@ function SplitPanes:panes()
                 ui.toggle{id = 'narrow', text = 'Narrow', onChange = function(event) self:setNarrow(event.checked) end},
                 ui.label{id = 'shape', text = 'Side by side', color = 'textMuted'},
             },
-            ui.splitter{id = 'mail', height = 240, maxWidth = SplitPanes.wideWidth, sizes = {2, 3}, collapse = SplitPanes.collapseWidth, onCollapse = function(event)
+            ui.splitter{id = 'mail', height = layout.grown(240), maxWidth = SplitPanes.wideWidth, sizes = {2, 3}, collapse = SplitPanes.collapseWidth, onCollapse = function(event)
                 self.split.collapsed = event.collapsed
                 self:set('shape', {text = event.collapsed and 'One stack' or 'Side by side'})
                 self:status(event.collapsed and 'The splitter collapsed, and the open message moved onto the list.' or 'The splitter expanded, and the open message moved back to the detail.')

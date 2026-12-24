@@ -82,7 +82,7 @@ function RecycledLists:enter()
         code = RecycledLists.code,
         focus = 'list',
         content = {self:columns()},
-        fixed = true,
+        fixed = not layout.stacks(),
     }
     self.rows = self:buildRows()
     self.tileItems = self:buildTiles()
@@ -106,7 +106,7 @@ function RecycledLists:columns()
                 ui.button{id = 'shuffle', text = 'Shuffle', onClick = function() self:shuffle() end},
                 ui.button{id = 'jump', text = 'Go to item 150', onClick = function() self.list:scrollTo(150, {align = 'center'}) end},
             },
-            ui.collection{id = 'list', grow = 1, height = 0, minHeight = 300, gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
+            ui.collection{id = 'list', grow = 1, height = 0, minHeight = layout.room(420), gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
                 header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
                 note = {template = ui.panel{padding = {12, 16},
                     ui.row{gap = 16, ui.stack{width = layout.grown(104), ui.icon{image = 'sprites/vector/leaf.svg', size = 36, align = 'center'}}, ui.label{part = 'title', bind = {text = 'title'}, grow = 1}},
@@ -133,7 +133,7 @@ function RecycledLists:columns()
                     self.gui:set('tiles', {layout = event.value})
                     self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
                 end},
-                ui.collection{id = 'tiles', grow = 1, height = 0, minHeight = 300, layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
+                ui.collection{id = 'tiles', grow = 1, height = 0, minHeight = layout.room(420), layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
                     header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},
                     tile = {template = ui.card{gap = 4, padding = {12, 16},
                         ui.label{part = 'title', bind = {text = 'title'}},

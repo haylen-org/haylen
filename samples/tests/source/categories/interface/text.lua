@@ -57,7 +57,7 @@ function Text:enter()
                         ui.label{text = Text.long, wrap = false, align = 'stretch'},
                         ui.label{text = 'With "wrap = false", a line that does not fit ends in an ellipsis.', font = 'caption', color = 'textMuted', align = 'stretch'},
                     },
-                    ui.stack{height = 110,
+                    ui.stack{height = layout.grown(110),
                         ui.image{image = 'interface/images/landscape.png', fit = 'cover', align = 'stretch', radius = 12},
                         ui.label{text = 'Outlined over a picture', font = 'heading', align = 'center', color = 'onAccent', outline = '#FF1E1B33', outlineWidth = 2},
                     },
