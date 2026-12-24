@@ -13,6 +13,7 @@ RichText.code = [[
 graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'), {owner = self})
 ui.richText{text = '[b]Bold[/b], [color=gold]gold[/color], [wave]waves[/wave], the [url=map]map[/url] and [icon=coin] coins.', onLink = function(event) open(event.link) end}
 ui.richText{id = 'dialogue', text = '[b]Keeper:[/b] You made it.[pause=0.5] Few do.', revealSpeed = 30}
+gui:set('dialogue', {text = line, visibleCharacters = 0})  -- Reveals the next line from its start.
 gui:set('dialogue', {visibleCharacters = -1})  -- Shows the rest at once.]]
 
 RichText.styles = [==[
@@ -85,7 +86,7 @@ function RichText:columns()
                 ui.row{wrap = true, gap = 12,
                     ui.button{id = 'next', text = 'Next line', variant = 'primary', onClick = function(event)
                         self.line = self.line % #RichText.dialogue + 1
-                        event.gui:set('dialogue', {text = RichText.dialogue[self.line]})
+                        event.gui:set('dialogue', {text = RichText.dialogue[self.line], visibleCharacters = 0})
                         self:report('The dialogue shows line ' .. self.line .. '.')
                     end},
                     ui.button{text = 'Skip', onClick = function(event)

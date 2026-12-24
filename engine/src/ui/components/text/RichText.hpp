@@ -80,7 +80,7 @@ class RichText final : public Component {
     bool wrap = true;
     float revealSpeed = 0.0F;
     int visibleCharacters = -1;
-    bool changed = true;
+    bool counted = false;
     bool linked = false;
     std::shared_ptr<text::RichText> richText;
     math::Vec2 paintOrigin;

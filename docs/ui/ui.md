@@ -1497,6 +1497,8 @@ ui.mount(ui.richText{id = 'npc', text = 'The [b]old sailor[/b] says: [i]"Mind th
 end})
 ```
 
+A dialogue sets the text of each line and `visibleCharacters = 0` in one call, as in `gui:set('npc', {text = line, visibleCharacters = 0})`. The `0` starts the reveal, so a character who says "No." twice reveals the second one too, although the text stays the same. The call `gui:set('npc', {visibleCharacters = -1})` shows the rest of the line at once.
+
 ## Complex scripts and right-to-left interfaces
 
 Every component measures its text with the shaped layout of the font family of its role. It records the text into its draw list, which replays through the 2D renderer at its place in its pane and inside the clip around it, moved, scaled and tinted by the transforms around it. So labels, buttons, fields, lists, tables, tooltips, dialogs and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that the fonts of the family cover. They join letters, build conjuncts, place marks and order mixed text in both directions, as the [text guide](../graphics/text.md#scripts-and-directions) describes. The UI caches layouts by text and style, so a label that stays the same shapes once.

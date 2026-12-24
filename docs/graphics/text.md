@@ -825,7 +825,9 @@ The typewriter reveal shows text one character at a time. Characters count in re
 
 A reveal speed in characters per second, `revealSpeed` in the options of rich text or of `ui.richText`, shows the characters one by one as time passes. The tag `[pause=seconds]` holds the reveal before the next character, and `[speed=factor]` changes its pace inside the tag. Hidden characters keep their place, so the text never reflows while it appears, and backgrounds, underlines and strikes grow with the revealed text.
 
-The properties `text.visibleCharacters` and `text.visibleRatio` read and set how much shows. Setting them moves a running reveal there. A dialogue box skips to the end by setting `visibleCharacters` to -1 when the player presses a button while `text.revealing` is `true`.
+The properties `text.visibleCharacters` and `text.visibleRatio` read and set how much shows. Setting them moves the reveal there, and it goes on from there. A dialogue box skips to the end by setting `visibleCharacters` to -1 when the player presses a button while `text.revealing` is `true`.
+
+A text that takes line after line starts each one with `visibleCharacters = 0`, right after its `markup`. Setting the markup that a text has already changes nothing, so without the `0` a character who says "No." twice shows the second one at once. The component `ui.richText` works the same way, with both properties in one `gui:set`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

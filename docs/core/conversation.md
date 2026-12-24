@@ -92,7 +92,7 @@ state:advance()
 print(describe(state))
 ```
 
-The module draws nothing. The app shows lines and choices with the components of [`haylen.ui`](../lua-api/ui.md), with text in a canvas or with anything else, and the tags of a line pick a portrait, a voice or an animation. The reference holds a complete scene that shows a walk with buttons in [A conversation on screen](../lua-api/conversation.md#a-conversation-on-screen).
+The module draws nothing. The app shows lines and choices with the components of [`haylen.ui`](../lua-api/ui.md), with text in a canvas or with anything else, and the tags of a line pick a portrait, a voice or an animation. A dialogue box that reveals its lines character by character starts the [reveal](../graphics/text.md#typewriter-reveal) of each one itself, since two lines in a row may hold the same text. The reference holds a complete scene that shows a walk with buttons in [A conversation on screen](../lua-api/conversation.md#a-conversation-on-screen).
 
 ## Talking to the game
 

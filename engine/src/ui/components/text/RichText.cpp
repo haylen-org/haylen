@@ -34,17 +34,13 @@ void RichText::describe(KindBuilder<RichText>& builder) {
     builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .minimum = -1, .flags = animated});
 }
 
-// Literal markup is read at once, so malformed markup fails the change that brings it. A change of any property of the rich text applies its visible characters again at the next draw.
+// Literal markup is read at once, so malformed markup fails the change that brings it. The count of visible characters moves the reveal at the next draw whenever the app sets it, also to the value that it has, so 0 reveals a line again that shows already.
 void RichText::completeProperties(const PropertyReader& reader) {
     if (reader.has("text")) {
         linked = text.key.empty() && !text::RichText::parse(text.literal).links.empty();
     }
 
-    for (const KindDescriptor::Property& property : getKindDescriptor().getProperties()) {
-        if (reader.has(property.getName())) {
-            changed = true;
-        }
-    }
+    counted = counted || reader.has("visibleCharacters");
 }
 
 // The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again, which starts its reveal over. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
@@ -63,6 +59,8 @@ text::RichText& RichText::refreshText(Context& context) {
     const text::RichTextOptions* current = richText ? &richText->getOptions() : nullptr;
     const bool sameOptions = current != nullptr && preparedFor == &context && current->family == family && current->size == size && current->bold == bold && current->italic == italic && current->color == ink && current->align == align && current->language == context.getLanguage() && current->revealSpeed == revealSpeed && current->ligatures == ligatures && current->code == code;
 
+    const bool shown = richText != nullptr;
+    bool restarted = !sameOptions;
     if (!sameOptions) {
         Context* owner = &context;
         preparedFor = owner;
@@ -75,20 +73,23 @@ text::RichText& RichText::refreshText(Context& context) {
             richText = std::make_shared<text::RichText>(std::string(markup), std::move(options), context.getTextRegistry());
             readLinkLabels();
         }
-
-        changed = true;
     }
 
     if (markup != richText->getMarkup()) {
         richText->setMarkup(std::string(markup));
         hoveredLink.reset();
         readLinkLabels();
+        restarted = true;
     }
 
     linked = !richText->getDocument().links.empty();
 
-    if (std::exchange(changed, false) && visibleCharacters >= 0) {
+    // Text that starts over takes the count of the app again. The count of -1 ends the reveal of text that shows, while text that comes reveals from its start.
+    const bool moves = std::exchange(counted, false);
+    if (visibleCharacters >= 0 && (moves || restarted)) {
         richText->setVisibleCharacters(static_cast<std::size_t>(visibleCharacters));
+    } else if (moves && shown) {
+        richText->setVisibleCharacters(richText->getCharacterCount());
     }
 
     return *richText;

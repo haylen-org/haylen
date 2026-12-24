@@ -127,6 +127,29 @@ TEST_F(RichTextComponentTest, DrawsThroughTheRendererAndRevealsOverTime) {
     EXPECT_THROW(gui->set("story", core::Json{{"text", "[b]open"}}), std::invalid_argument);
 }
 
+// A dialogue skips to the end of its line with -1, and shows the same line again from its first character with 0.
+TEST_F(RichTextComponentTest, SkipsItsRevealAndRevealsTheSameLineAgain) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "richText", "id": "line", "text": "abcdef", "revealSpeed": 1}]})");
+    EXPECT_EQ(drawnSprites(), 0U);
+
+    gui->set("line", core::Json{{"visibleCharacters", -1}});
+    frames();
+    EXPECT_EQ(drawnSprites(), 6U);
+
+    for (int time = 0; time < 2; ++time) {
+        gui->set("line", core::Json{{"text", "abcdef"}, {"visibleCharacters", 0}});
+        frames();
+        EXPECT_EQ(drawnSprites(), 0U);
+        frames(70);
+        EXPECT_EQ(drawnSprites(), 1U);
+    }
+
+    // Another property leaves the reveal where it stands.
+    gui->set("line", core::Json{{"wrap", false}});
+    frames();
+    EXPECT_EQ(drawnSprites(), 1U);
+}
+
 TEST_F(RichTextComponentTest, CarriesNodeTransformsToTheRenderer) {
     // A node scales around its center, and the nodes around it apply their own transform after it.
     Context& context = getUi().getContext();
