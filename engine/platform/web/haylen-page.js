@@ -6705,7 +6705,10 @@ class HaylenWorkerBridge {
 
     // Reads the controllers in the standard mapping of the Gamepad API at every animation frame of the page and posts them whenever they changed, with a new revision whenever one connected or left.
     readGamepads() {
-        const connected = navigator.getGamepads ? navigator.getGamepads() : [];
+        const connected = this.connectedGamepads();
+        if (connected === null) {
+            return;
+        }
         const pads = connected.filter((pad) => pad && pad.connected && pad.mapping === "standard").map((pad) => HaylenWorkerBridge.readPad(pad));
         const key = pads.map((pad) => pad.index + ":" + pad.id).join("\n");
         if (key !== this.gamepads.key) {
@@ -6721,6 +6724,19 @@ class HaylenWorkerBridge {
 
         if (this.ended === null) {
             requestAnimationFrame(() => this.readGamepads());
+        }
+    }
+
+    // The controllers of the browser, or nothing where the permissions policy of the page or of its frame keeps them from it, which stays so while the page lives.
+    connectedGamepads() {
+        try {
+            return navigator.getGamepads ? navigator.getGamepads() : [];
+        } catch (error) {
+            const { summary, instructions } = HaylenRequirements.describe("permissionsPolicy", "gamepad");
+            const message = "The app reads no gamepad, since it needs " + summary + ", which the page lacks. " + instructions;
+            console.warn(message);
+            this.page.notify("onLog", "warning", message);
+            return null;
         }
     }
 
