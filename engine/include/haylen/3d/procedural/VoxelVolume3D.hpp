@@ -43,7 +43,7 @@ class VoxelVolume3D final {
         int thickness = 1;
     };
 
-    // Ground from a grid of heights: `width` columns along `x` and `depth` along `z` from the column `(x, z)`, each filled from the voxel `bottom` up to its height in meters above the origin. The heights lie row by row from the smallest `z`, as `math::Noise2D::sampleGrid` writes them. The layers fill a column from its top down, and the last one reaches the bottom.
+    // Ground from a grid of heights: `width` columns along `x` and `depth` along `z` from the column `(x, z)`, each filled from the voxel `bottom` up to its height in meters above the origin. The heights lie row by row from the smallest `z`, as `math::Noise2D::sampleRows` writes them. The layers fill a column from its top down, and the last one reaches the bottom.
     struct Ground {
         int x = 0;
         int z = 0;

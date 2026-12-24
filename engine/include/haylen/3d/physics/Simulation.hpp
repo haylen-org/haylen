@@ -350,7 +350,7 @@ class Simulation {
     // The box that holds every body in the simulation, which is empty without bodies, so a ray without end needs to reach no farther than it.
     [[nodiscard]] virtual math::Box3D getBounds() const = 0;
 
-    // The queries of the world, whose rays, shapes, transforms, motions and areas the world checked: rays of a finite length, solid shapes of this backend, and values within `World::kMaxQueryCoordinate`. Queries never change the simulation and allocate nothing beyond the vectors they fill, which they clear first, so the threads of a batch run them side by side while nothing changes the simulation. Every list of hits comes sorted from the start of its cast.
+    // The queries of the world, whose rays, shapes, transforms, motions and areas the world checked: rays of a finite length, solid shapes of this backend, and values within a million meters of the origin. Queries never change the simulation and allocate nothing beyond the vectors they fill, which they clear first, so the threads of a batch run them side by side while nothing changes the simulation. Every list of hits comes sorted from the start of its cast.
     [[nodiscard]] virtual std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const = 0;
     virtual void castRayAll(const math::Ray3D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
     [[nodiscard]] virtual std::optional<Hit> castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const = 0;
