@@ -1717,8 +1717,10 @@ class HaylenStreams {
         return stream.kind === "audio" ? Module._haylen_web_audio_stream_room(stream.handle) : 0;
     }
 
-    room(key) {
-        return HaylenStreams.roomOf(this.open.get(key));
+    // The room of an audio stream and all the frames that it was handed, those that did not fit included.
+    audioState(key) {
+        const stream = this.open.get(key);
+        return { room: HaylenStreams.roomOf(stream), received: stream.received };
     }
 
     has(key) {
@@ -1733,7 +1735,7 @@ class HaylenStreams {
             return;
         }
 
-        const stream = { handle, kind, memory: 0, size: 0, canvas: null, context: null };
+        const stream = { handle, kind, memory: 0, size: 0, received: 0, canvas: null, context: null };
         this.open.set(key, stream);
         this.runtime.page.streamOpened(key, true, HaylenStreams.roomOf(stream));
     }
@@ -1769,6 +1771,7 @@ class HaylenStreams {
         const stream = this.open.get(key);
         const memory = HaylenStreams.reserveMemory(stream, samples.length * Float32Array.BYTES_PER_ELEMENT);
         Module.HEAPF32.set(samples, memory / Float32Array.BYTES_PER_ELEMENT);
+        stream.received += samples.length / channels;
         return HaylenEngineCalls.checked(Module._haylen_web_push_audio_frames(stream.handle, memory, samples.length / channels), Module._haylen_web_stream_error);
     }
 
@@ -1940,8 +1943,9 @@ class HaylenPageLink {
         this.callPage("streamOpened", [key, opened, room]);
     }
 
-    streamRoom(key, room) {
-        this.callPage("streamRoom", [key, room]);
+    reportRoom(key) {
+        const { room, received } = this.runtime.streams.audioState(key);
+        this.callPage("streamRoom", [key, room, received]);
     }
 
     canvasBox() {
@@ -1994,9 +1998,8 @@ class HaylenPageLink {
 
     // Reports the room of every audio stream while one is open, so the page knows how many frames fit.
     reportRooms() {
-        const streams = this.runtime.streams;
-        for (const key of streams.audioKeys()) {
-            this.streamRoom(key, streams.room(key));
+        for (const key of this.runtime.streams.audioKeys()) {
+            this.reportRoom(key);
         }
     }
 
@@ -2029,7 +2032,7 @@ class HaylenPageLink {
         }
 
         streams.pushAudio(message.key, message.samples, message.channels);
-        this.streamRoom(message.key, streams.room(message.key));
+        this.reportRoom(message.key);
     }
 
     // Answers a request of the page with the result of its work, or with the code and the sentence of its failure.

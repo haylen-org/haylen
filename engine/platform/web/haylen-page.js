@@ -2145,14 +2145,15 @@ class HaylenPageStreams {
         stream.room = room;
     }
 
-    // In the Worker mode the worker reports the room of each audio stream after each push and while the stream plays, and the page counts what it sent since.
-    roomChanged(key, room) {
-        this.open.get(key).room = room;
+    // In the Worker mode the worker reports the room of each audio stream after each push and while the stream plays, with the frames that it received until then, so the frames still on their way to it take their share of that room.
+    roomChanged(key, room, received) {
+        const stream = this.open.get(key);
+        stream.room = room - (stream.sent - received);
     }
 
     // A video stream hands each source to the engine side, which draws it into a canvas of its size and hands the RGBA pixels to the engine, which keeps the newest frame for its texture. In the Worker mode the page transfers the source to the worker as a `VideoFrame`, so the page never reads its pixels. Pushes before the stream opened, and of a video without its first frame yet, are dropped and return `false`.
     openVideo(id, name) {
-        const stream = { key: this.nextKey++, opened: false, room: 0 };
+        const stream = { key: this.nextKey++, opened: false, room: 0, sent: 0 };
         this.open.set(stream.key, stream);
         this.page.whenReady(() => this.page.engine.openStream(stream.key, "video", [id, name]));
         return { push: (source, timestamp) => this.pushVideo(stream, source, timestamp) };
@@ -2171,7 +2172,7 @@ class HaylenPageStreams {
     // An audio stream hands interleaved `Float32Array` samples to the ring of the engine, and `push` returns how many frames fit. The capacity defaults to one second of frames.
     openAudio(id, name, options) {
         const { sampleRate, channels, capacity } = { capacity: options.sampleRate, ...options };
-        const stream = { key: this.nextKey++, opened: false, room: 0 };
+        const stream = { key: this.nextKey++, opened: false, room: 0, sent: 0 };
         this.open.set(stream.key, stream);
         this.page.whenReady(() => this.page.engine.openStream(stream.key, "audio", [id, name, sampleRate, channels, capacity]));
         return { push: (samples) => this.pushAudio(stream, samples, channels) };
@@ -6479,6 +6480,7 @@ class HaylenWorkerBridge {
         const frames = Math.min(samples.length / channels, stream.room);
         if (frames > 0) {
             stream.room -= frames;
+            stream.sent += frames;
             this.post({ type: "stream", operation: "audio", key: stream.key, channels, samples: samples.slice(0, frames * channels) });
         }
 
@@ -7204,8 +7206,8 @@ class HaylenPage {
         this.streams.opened(key, opened, room);
     }
 
-    streamRoom(key, room) {
-        this.streams.roomChanged(key, room);
+    streamRoom(key, room, received) {
+        this.streams.roomChanged(key, room, received);
     }
 
     // The worker asks the page for what only the document has.
