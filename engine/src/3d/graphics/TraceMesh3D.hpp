@@ -35,12 +35,12 @@ struct TraceMesh3D {
     static constexpr std::size_t kNodeVectors = 2;
     static constexpr std::size_t kDetailVectors = 2;
 
-    std::vector<Words> nodes;
-    std::vector<Words> triangles;
-    std::vector<Words> points;
+    std::vector<Words> nodes{};
+    std::vector<Words> triangles{};
+    std::vector<Words> points{};
 
     // The first and the second texture coordinates of each vertex, and then its tangent with the side of the bitangent and its color as 8 bits for each channel.
-    std::vector<Words> details;
+    std::vector<Words> details{};
     math::Box3D box{};
     int depth = 0;
     std::size_t submeshes = 0;
