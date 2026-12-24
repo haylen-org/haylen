@@ -102,14 +102,19 @@ TEST_F(ContentPackTest, FailsALoadWhoseSourceFailsOrGoesAway) {
     engine->frame(1.0 / 60.0);
     EXPECT_FALSE(engine->getContent().isLocal("expansion/island.json"));
 
-    // A source whose owner ended is never asked again.
+    // The end of its owner removes a source the same way, and it is never asked again.
     haylen::core::LifetimeSource owner;
     const auto owned = std::make_shared<test::StorePackSource>();
     owned->install("expansion", shipped.getPath() / "packs" / "expansion");
+    owned->hold();
     const haylen::core::Connection ownedConnection = engine->getContent().addPackSource(owned, owner.getLifetime());
+    const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> abandoned = engine->getAssets().loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json");
+    ASSERT_TRUE(frameUntil([&owned] { return owned->getRequests() == 1; }));
     owner.end();
+    ASSERT_TRUE(frameUntil([&abandoned] { return abandoned.getState() != haylen::assets::LoadState::Loading; }));
+    EXPECT_NE(abandoned.getError(), nullptr);
     EXPECT_NE(loadIsland(), "");
-    EXPECT_EQ(owned->getRequests(), 0);
+    EXPECT_EQ(owned->getRequests(), 1);
     EXPECT_FALSE(ownedConnection.isConnected());
 }
 

@@ -104,7 +104,16 @@ void ContentManager::PackSourceLink::disconnect() {
 
 core::Connection ContentManager::addPackSource(std::shared_ptr<PackSource> source, core::Lifetime owner) {
     std::erase_if(packSources, [](const std::shared_ptr<PackSourceLink>& link) { return !link->isConnected(); });
-    const std::shared_ptr<PackSourceLink>& link = packSources.emplace_back(std::make_shared<PackSourceLink>(std::move(source), std::move(owner)));
+    const std::shared_ptr<PackSourceLink>& link = packSources.emplace_back(std::make_shared<PackSourceLink>(std::move(source), owner));
+
+    // The end of the owner answers the packs that its source still delivers, as its connection does.
+    // clang-format off
+    link->ending = core::ScopedConnection(owner.onEnd([leaving = std::weak_ptr(link)] {
+        if (const std::shared_ptr<PackSourceLink> held = leaving.lock()) {
+            held->disconnect();
+        }
+    }));
+    // clang-format on
     return core::Connection(link);
 }
 

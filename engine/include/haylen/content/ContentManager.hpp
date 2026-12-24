@@ -244,6 +244,7 @@ class ContentManager final {
         std::shared_ptr<PackSource> source;
         core::Lifetime owner;
         std::map<std::uint64_t, std::function<void()>> waiting;
+        core::ScopedConnection ending;
         bool blocked = false;
     };
 
