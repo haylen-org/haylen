@@ -87,7 +87,7 @@ bool WorldMeshes3D::isRunning(const core::FrameClock& clock) const {
     return !world.isPaused() && nodes && clock.canProcess(nodes->getProcessMode());
 }
 
-// An agent whose way ends short of its target stands there, so only a way that leads on keeps the crowd moving.
+// An agent on a link moves without a velocity. An agent whose way ends short of its target stands there, so only a way that leads on keeps the crowd moving.
 bool WorldMeshes3D::isMoving(const Crowd3D& crowd) {
     const std::vector<Crowd3D::AgentId>& agents = crowd.getAgents();
     velocities.resize(agents.size() * 3);
@@ -98,8 +98,13 @@ bool WorldMeshes3D::isMoving(const Crowd3D& crowd) {
 
     // clang-format off
     return std::ranges::any_of(agents, [&crowd](Crowd3D::AgentId agent) {
+        const Crowd3D::AgentState agentState = crowd.getState(agent);
+        if (agentState == Crowd3D::AgentState::OnLink) {
+            return true;
+        }
+
         const std::optional<math::Vec3> target = crowd.getTarget(agent);
-        return target && crowd.getState(agent) == Crowd3D::AgentState::Walking && !crowd.isPartial(agent) && math::Vec3::distance(crowd.getPosition(agent), *target) > crowd.getAgentOptions(agent).radius;
+        return target && agentState == Crowd3D::AgentState::Walking && !crowd.isPartial(agent) && math::Vec3::distance(crowd.getPosition(agent), *target) > crowd.getAgentOptions(agent).radius;
     });
     // clang-format on
 }
