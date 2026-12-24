@@ -25,8 +25,8 @@ Primitives.pitch = math.rad(26)
 Primitives.code = [[
 local primitives = graphics3d.primitives
 local vase = primitives.lathe(outline, {segments = 48})
-local star = primitives.extrude({points}, {depth = 0.2, bevelSize = 0.03, bevelThickness = 0.03})
-local quarter = graphics3d.meshTools.simplify(vase, {ratio = 0.25})
+local star = primitives.extrude({points}, {depth = 0.12, bevelSize = 0.03, bevelThickness = 0.03})
+local quarter = graphics3d.meshTools.simplify(vase, {ratio = 0.25, maxError = 0.05})
 world:add({mesh = graphics3d.newMesh(quarter), materials = {clay}})]]
 
 -- The outline of a vase on the plane of the axis, from its foot to its lip.
@@ -86,7 +86,7 @@ function Primitives:enter()
     self.mode = 'original'
     self:choose('original')
     self:frame({
-        hint = 'Each solid comes from one call of the generators. Simplified, the round solids turn faceted with a quarter of their triangles while their outline stays, and subdivided, the low solids, such as the dodecahedron and the box, round off into smooth shapes with four times the triangles at each step.',
+        hint = 'Each solid comes from one call of the generators. Simplified, the round solids turn faceted with a quarter of their triangles while their outline stays, and subdivided, the low solids, such as the dodecahedron and the box, round off into smooth shapes with four times the triangles.',
         controls = {ui.formField{label = 'Meshes', ui.stepper{id = 'mode', items = Primitives.modes, selected = 'original', wrap = true, onChange = function(event) self:choose(event.value) end}}},
     })
 end

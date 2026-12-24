@@ -35,7 +35,7 @@ LensFlares.sunAt = m.vec2(0.86, 0.24)
 
 LensFlares.code = [[
 sun.lensFlare = true
-sun.direction = m.vec3(0.35, -0.10, 0.93)
+sun.direction = m.vec3(-0.35, -0.10, 0.93)
 local flares = graphics3d.newLensFlares({intensity = 1.00, occlusionRadius = 4})
 graphics3d.addPostEffect('flares', flares, {owner = self})
 camera.post = {effects = {'bloom', 'flares'}}]]

@@ -33,7 +33,7 @@ local boxer = world:addSprite({texture = punch.texture, frame = punch:frameData(
 boxer.frame = punch:frameData(punch:frameAt(time))  -- The next frame of the sheet.
 local name = world:addText({text = 'Ada', style = {size = 22, outlineWidth = 3}, billboard = 'spherical', screenSize = true, transform = m.compose({-1.15, 1.62, 0})})
 local rim = graphics3d.newTextPath(m.spline3d(circle, {closed = true}))
-local words = world:addText({text = 'Round one', style = {size = 17}, path = rim})
+local words = world:addText({text = 'Round one', style = {size = 24}, path = rim})
 rim.offset = time * 0.12
 words.path = rim  -- The words run around the drum.]]
 
