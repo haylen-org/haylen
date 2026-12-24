@@ -526,6 +526,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | `haylen.lua.Searchers` | Where `require` finds modules of other places. | - | [Searchers of modules](lua.md#searchers-of-modules) |
 | `haylen.lua.Services` | Objects that scripts reach by name. | `contributes` | [Services for scripts](lua.md#services-for-scripts) |
 | `haylen.nodes.ComponentTypes` | Component types of nodes of both dimensions. | `nodes.addComponentType` | [`haylen.nodes`](../lua-api/nodes.md#nodesaddcomponenttypetype-options) |
+| `haylen.nodes.PrefabKinds` | Kinds of assets that build nodes, as a prefab does. | - | [Below](#nodes-of-a-scene) |
 | `haylen.scenes.Effects` | Effects of the transitions of scenes. | `scene.addEffect` | [`haylen.scene`](../lua-api/scene.md#sceneaddeffectname-factory-options) |
 | `haylen.scenes.SceneTypes` | Kinds of scenes that changes name. | `contributes` | [Lifecycle](lifecycle.md#from-c) |
 | `haylen.storage.SaveBackends` | Stores of the save slots outside the device. | - | [Below](#a-backend-of-save-slots) |
@@ -672,7 +673,36 @@ static HaylenResult plantFlag(HaylenObject scenes, HaylenObject trees, uint64_t*
 }
 ```
 
-The guide of the [nodes](../2d/nodes.md#nodes-from-plugins) shows how a plugin moves nodes, reads their properties and moves many of them in one call.
+The guide of the [nodes](../2d/nodes.md#nodes-from-plugins) shows how a plugin moves nodes, reads their properties, moves many of them in one call and builds [prefabs](../2d/nodes.md#prefabs-from-plugins).
+
+A plugin also teaches the engine to build nodes from a file format of its own. It adds the asset type of its files, with the registry `haylen.assets.Types`, and a kind of prefab for that type through `haylen.nodes.PrefabKinds`. This function of C builds the nodes of a file that holds a row of posts.
+
+```c
+#include "haylen/contract/c/HaylenNodes.h"
+
+// The value of the asset type of the plugin.
+typedef struct FenceRow {
+    uint32_t posts;
+} FenceRow;
+
+// Builds the root "Fence" with a node for each post. The member "trees" of the plugin holds the resolved service of the trees.
+static HaylenResult buildFence(void* self, const HaylenNodesPrefabKindSource* source, const HaylenNodesPrefabKindTarget* target, uint64_t* root, HaylenError* error) {
+    static const HaylenString fence = {"Fence", 5};
+    static const HaylenString post = {"Post", 4};
+    const HaylenObject trees = ((const FencePlugin*)self)->trees;
+    const HaylenNodesTreesTable* nodes = (const HaylenNodesTreesTable*)trees.table;
+    const FenceRow* row = (const FenceRow*)source->asset.pointer;
+    HaylenResult result = nodes->add(trees.self, target->tree, target->parent, fence, root, error);
+    for (uint32_t index = 0; index < row->posts && result == HAYLEN_RESULT_OK; ++index) {
+        uint64_t added = 0;
+        result = nodes->add(trees.self, target->tree, *root, post, &added, error);
+    }
+
+    return result;
+}
+```
+
+The function goes into the member `build` of a `HaylenNodesPrefabKindTable`, next to `check` and `getDimension`, and the plugin hands the table to `add` of `haylen.nodes.PrefabKinds` with the name of its asset type. From then on, `{"prefab": "yard/north.fence"}` in a saved scene builds the fence, and a script loads it like any other prefab.
 
 ## Examples of the other registries
 

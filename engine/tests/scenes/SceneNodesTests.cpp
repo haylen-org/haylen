@@ -1,14 +1,17 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
 
 #include "BuilderPlugin.h"
+#include "NotesPlugin.h"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNodes.h"
 #include "haylen/core/ContractError.hpp"
@@ -61,10 +64,12 @@ class SceneNodesTest : public ::testing::Test {
         EXPECT_FALSE(listener.get("doppler").getBool());
     }
 
+    // The level of the north holds the convoy of a note, whose second tank stands higher.
     // clang-format off
     test::EngineFixture fixture{{
-        {"content/north.prefab", R"({"dimension": 2, "name": "North", "children": [{"name": "Gate"}]})"},
-    }, nullptr, {.appPlugins = {{.id = "c-builder", .entry = &haylen_plugin_c_builder}}}};
+        {"content/north.prefab", R"({"dimension": 2, "name": "North", "children": [{"prefab": "two.note", "nodes": {"#2": {"y": 5}}}]})"},
+        {"content/two.note", "a\nb\n"},
+    }, nullptr, {.appPlugins = {{.id = "c-notes", .entry = &haylen_plugin_c_notes}, {.id = "c-builder", .entry = &haylen_plugin_c_builder}}}};
     // clang-format on
     std::shared_ptr<core::Scene> scene = std::make_shared<core::Scene>();
     HaylenObject builder{};
@@ -110,24 +115,39 @@ TEST_F(SceneNodesTest, APluginOfCBuildsMovesAndDestroysNodesOf3D) {
     }
 }
 
-TEST_F(SceneNodesTest, APluginOfCBuildsAPrefabOverFrames) {
+TEST_F(SceneNodesTest, APluginOfCBuildsAPrefabWithTheNodesOfItsOwnKindOfAsset) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = scene->getWorld()->getTree<nodes2d::NodeTree2D>();
     const std::uint64_t key = tree->getKey();
     TestBuilderLevel level{};
     raise(key, "north.prefab", level);
     ASSERT_EQ(level.outcome, static_cast<std::uint32_t>(HAYLEN_NODES_BUILD_OUTCOME_COMPLETED));
+    const nodes::Node convoy = tree->find("North/Convoy");
     EXPECT_EQ(tree->find("North").getKey(), level.root);
-    EXPECT_TRUE(tree->find("North/Gate").isValid());
+    ASSERT_EQ(convoy.getChildCount(), 2U);
+    EXPECT_EQ(nodes2d::Node2D::from(convoy.getChildren()[1]).getPosition(), (math::Vec2{10.0F, 5.0F}));
+    EXPECT_EQ(convoy.getPrefab(), "two.note");
 
-    // A build that the plugin gives up answers once and leaves no node.
+    // The next level takes the nodes of the note as its file is now.
+    const std::string_view longer = "a\nb\nc\n";
+    fixture.package().setFile("content/two.note", {longer.begin(), longer.end()});
+    fixture.engine().getAssets().reload("two.note");
     tree->clear();
+    raise(key, "north.prefab", level);
+    EXPECT_EQ(tree->find("North/Convoy").getChildCount(), 3U);
+
+    // A kind that fails midway leaves none of its nodes beside the level that stands, and a build that the plugin gives up answers once.
+    const std::size_t standing = tree->size();
+    static_cast<const TestBuilderTable*>(builder.table)->jam(builder.self, true);
+    raise(key, "two.note", level);
+    EXPECT_EQ(level.outcome, static_cast<std::uint32_t>(HAYLEN_NODES_BUILD_OUTCOME_FAILED));
+    EXPECT_EQ(tree->size(), standing);
+
     level = {};
     ASSERT_EQ(static_cast<const TestBuilderTable*>(builder.table)->raise(builder.self, key, "north.prefab", &level, nullptr), HAYLEN_RESULT_OK);
     ASSERT_EQ(static_cast<const TestBuilderTable*>(builder.table)->giveUp(builder.self, &level, nullptr), HAYLEN_RESULT_OK);
     fixture.frames(2);
     EXPECT_EQ(level.answers, 1U);
     EXPECT_EQ(level.outcome, static_cast<std::uint32_t>(HAYLEN_NODES_BUILD_OUTCOME_CANCELLED));
-    EXPECT_EQ(tree->size(), 0U);
 }
 
 } // namespace haylen::scenes

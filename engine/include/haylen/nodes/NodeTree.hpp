@@ -212,6 +212,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
   protected:
     friend class ComponentStore;
+    friend class ContractPrefabKind;
     friend class Node;
     friend class NodeSerializer;
     friend class PrefabBuild;
@@ -468,6 +469,12 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     void dropTags(std::uint32_t index) noexcept;
     [[nodiscard]] bool hasTag(std::uint32_t index, std::string_view tag) const;
     [[nodiscard]] std::vector<std::string> getTags(std::uint32_t index) const;
+
+    // Returns the last child of a parent, or the last root for an invalid one, or an invalid node where there is none.
+    [[nodiscard]] Node getLastChild(const Node& parent) const;
+
+    // Returns the children that joined a parent, or the roots for an invalid one, after the child that was its last, in their order: every child for an invalid one, and none for a child that left.
+    [[nodiscard]] std::vector<Node> getChildrenAfter(const Node& parent, const Node& last) const;
     [[nodiscard]] std::int32_t findChild(std::int32_t parent, std::string_view name) const;
     [[nodiscard]] std::int32_t findPath(std::int32_t from, std::string_view path) const;
 

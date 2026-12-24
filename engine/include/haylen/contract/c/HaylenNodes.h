@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `72e52be77c2ee28696ea842997c07716b8c82be61632a1ff7e19e6044f04dcaf`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ac06021616a03b48478dd3e2edf9900160093e54e3dbbc6b674aa2ca2064e07d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -41,6 +41,27 @@ typedef struct HaylenNodesComponentTypeBatch {
 
 // The id of the type of `HaylenNodesComponentTypeBatch`, the hash of `haylen.nodes.ComponentType.Batch`.
 static const uint64_t HAYLEN_NODES_COMPONENT_TYPE_BATCH_TYPE = 0xB926BEE695016800ULL;
+
+// What the nodes come from.
+typedef struct HaylenNodesPrefabKindSource {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenVariant options;
+    HaylenInstance asset;
+} HaylenNodesPrefabKindSource;
+
+// The id of the type of `HaylenNodesPrefabKindSource`, the hash of `haylen.nodes.PrefabKind.Source`.
+static const uint64_t HAYLEN_NODES_PREFAB_KIND_SOURCE_TYPE = 0x660EF5837B42A802ULL;
+
+// Where the nodes go.
+typedef struct HaylenNodesPrefabKindTarget {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t parent;
+} HaylenNodesPrefabKindTarget;
+
+// The id of the type of `HaylenNodesPrefabKindTarget`, the hash of `haylen.nodes.PrefabKind.Target`.
+static const uint64_t HAYLEN_NODES_PREFAB_KIND_TARGET_TYPE = 0x8390066A431252DAULL;
 
 // What a component type holds and when it runs.
 typedef struct HaylenNodesComponentTypesDescription {
@@ -178,6 +199,16 @@ typedef struct HaylenNodesComponentTypeTable {
     bool (*isAnimating)(void* self, const HaylenInstance* components, size_t componentsCount);
 } HaylenNodesComponentTypeTable;
 
+// A kind of prefab that a plugin adds for an asset type, such as the levels of an editor of its own, which builds nodes from an asset of the type. The engine builds the nodes of an asset once in a world of its own to learn them, so an instance saves only what it changed, and then once for each instance, so the kind makes the same nodes in the same order every time.
+typedef struct HaylenNodesPrefabKindTable {
+    // Checks the `prefabOptions` of an instance before its asset loads, and fails with `invalid` for a key or a value that the kind does not take.
+    HaylenResult (*check)(void* self, HaylenVariant options, HaylenError* error);
+    // Returns the dimension of the nodes that an asset builds.
+    HaylenResult (*getDimension)(void* self, const HaylenNodesPrefabKindSource* source, uint32_t* result, HaylenError* error);
+    // Builds the nodes of an asset and returns the key of their root, the one node that the call adds under the parent, with every other node that it makes below it. The nodes that a failed call made under the parent go.
+    HaylenResult (*build)(void* self, const HaylenNodesPrefabKindSource* source, const HaylenNodesPrefabKindTarget* target, uint64_t* result, HaylenError* error);
+} HaylenNodesPrefabKindTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesComponentTypesTable`.
 static const char HAYLEN_NODES_COMPONENT_TYPES_SERVICE[] = "haylen.nodes.ComponentTypes";
 
@@ -293,7 +324,7 @@ typedef struct HaylenNodesWorldsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesPrefabsTable`.
 static const char HAYLEN_NODES_PREFABS_SERVICE[] = "haylen.nodes.Prefabs";
 
-// Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.
+// Builds the nodes of assets, such as `.prefab` files, models and the assets that `haylen.nodes.PrefabKinds` builds nodes from, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.
 typedef struct HaylenNodesPrefabsTable {
     // Builds an asset at once and returns the key of its root. It loads what the asset needs during the call and fails with `failed` for a file that does not load, and the tree stays as it was when it fails.
     HaylenResult (*instantiate)(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, uint64_t* result, HaylenError* error);
@@ -302,6 +333,17 @@ typedef struct HaylenNodesPrefabsTable {
     // Gives a build up. Its callback hears `cancelled` before the call returns, and its nodes go in the next frame.
     HaylenResult (*cancel)(void* self, HaylenHandle build, HaylenError* error);
 } HaylenNodesPrefabsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNodesPrefabKindsTable`.
+static const char HAYLEN_NODES_PREFAB_KINDS_SERVICE[] = "haylen.nodes.PrefabKinds";
+
+// The kinds of assets that the key `prefab` of a description of nodes names, besides the `.prefab` files and the models of the engine. An asset of a kind goes wherever a prefab goes: in `haylen.nodes.Prefabs`, in saved scenes, inside other prefabs and in `tree:load` of scripts.
+typedef struct HaylenNodesPrefabKindsTable {
+    // Adds the kind of an asset type under an owner whose end removes it. The kind of a type added last answers, and the nodes that stand stay as they are when it leaves.
+    HaylenResult (*add)(void* self, HaylenString assetType, HaylenObject kind, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a kind, after which nothing calls its object. The nodes that stand stay, and a build over frames that still needs the kind fails.
+    HaylenResult (*remove)(void* self, HaylenHandle kind, HaylenError* error);
+} HaylenNodesPrefabKindsTable;
 
 #ifdef __cplusplus
 }

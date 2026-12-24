@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 323 of the contract.
+The engine follows version 324 of the contract.
 
 ## The context ai
 
@@ -6640,6 +6640,37 @@ The components of one tree that a phase runs, those whose nodes are on in the hi
 | `components` | `list<instance>` | The values of each component. |
 | `nodes` | `list<instance>` | The node of each component, an object of the registered type `Node2D` or `Node3D` of the dimension of the tree, which stays valid during the call. |
 
+### `haylen.nodes.PrefabKind`
+
+An interface. A kind of prefab that a plugin adds for an asset type, such as the levels of an editor of its own, which builds nodes from an asset of the type. The engine builds the nodes of an asset once in a world of its own to learn them, so an instance saves only what it changed, and then once for each instance, so the kind makes the same nodes in the same order every time. The C++ layer calls it through `nodes::PrefabKindClient` and implements it through `nodes::PrefabKindProvider`.
+
+In Lua: A kind builds its nodes by the keys of their trees through `haylen.nodes.Trees`, which stays out of Lua, and a script builds nodes from a description of its own with `tree:load` of `haylen.nodes2d` and `haylen.nodes3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `check(options: variant)` | Nothing | `frame` | `invalid` | Checks the `prefabOptions` of an instance before its asset loads, and fails with `invalid` for a key or a value that the kind does not take. |
+| `getDimension(source: struct<Source>)` | `u32` | `frame` | `invalid`, `failed`, `unsupported` | Returns the dimension of the nodes that an asset builds. |
+| `build(source: struct<Source>, target: struct<Target>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Builds the nodes of an asset and returns the key of their root, the one node that the call adds under the parent, with every other node that it makes below it. The nodes that a failed call made under the parent go. |
+
+#### The struct `PrefabKind.Source` of nodes
+
+What the nodes come from.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the asset relative to the content folder. |
+| `options` | `variant` | The `prefabOptions` of the instance, a map that `check` accepted. |
+| `asset` | `instance` | The value of the asset when its type comes from a plugin, which stays usable during the call, or no object for a type of the engine, whose asset the kind loads through `haylen.assets.Assets`. |
+
+#### The struct `PrefabKind.Target` of nodes
+
+Where the nodes go.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree, which the functions of `haylen.nodes.Trees` take. |
+| `parent` | `u64` | The key of the node that the kind adds the root of its nodes under, or 0 for the root of the tree. |
+
 ### `haylen.nodes.ComponentTypes`
 
 A registry service. The component types that plugins add to the nodes of both dimensions, which apps add to nodes, saved scenes name and scripts find by name like the built-in types, such as `{"spinner": {"speed": 2}}` in the components of a node. The C++ layer calls it through `nodes::ComponentTypesClient` and implements it through `nodes::ComponentTypesProvider`.
@@ -6795,7 +6826,7 @@ How a world starts.
 
 ### `haylen.nodes.Prefabs`
 
-A singleton service. Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset. The C++ layer calls it through `nodes::PrefabsClient` and implements it through `nodes::PrefabsProvider`.
+A singleton service. Builds the nodes of assets, such as `.prefab` files, models and the assets that `haylen.nodes.PrefabKinds` builds nodes from, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset. The C++ layer calls it through `nodes::PrefabsClient` and implements it through `nodes::PrefabsProvider`.
 
 In Lua: A script builds prefabs with `tree:instantiate` and `tree:instantiateAsync` of `haylen.nodes2d` and `haylen.nodes3d`, which take the prefab itself and answer with the node.
 
@@ -6837,6 +6868,17 @@ How a build over frames ended.
 | `outcome` | `enum<BuildOutcome>` | How it ended. |
 | `root` | `u64` | The key of the root of the nodes that stand, or 0 for a build that did not complete. |
 | `message` | `string` | The sentence of the failure, or an empty text. |
+
+### `haylen.nodes.PrefabKinds`
+
+A registry service. The kinds of assets that the key `prefab` of a description of nodes names, besides the `.prefab` files and the models of the engine. An asset of a kind goes wherever a prefab goes: in `haylen.nodes.Prefabs`, in saved scenes, inside other prefabs and in `tree:load` of scripts. The C++ layer calls it through `nodes::PrefabKindsClient` and implements it through `nodes::PrefabKindsProvider`.
+
+In Lua: A kind is an object of `haylen.nodes.PrefabKind`, which stays out of Lua.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(assetType: string, kind: object<PrefabKind>, owner: owner)` | `handle<PrefabKind>` | `frame` | `invalid`, `stale` | Adds the kind of an asset type under an owner whose end removes it. The kind of a type added last answers, and the nodes that stand stay as they are when it leaves. |
+| `remove(kind: handle<PrefabKind>)` | Nothing | `frame` | `stale` | Removes a kind, after which nothing calls its object. The nodes that stand stay, and a build over frames that still needs the kind fails. |
 
 ## The context particles2d
 

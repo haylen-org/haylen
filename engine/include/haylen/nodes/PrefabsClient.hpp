@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `cbdb82885bec93ece3bdebf4b9d14acdfba9672768c091791374a7afb6edb4d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3117ff9a25edf3ed44e4c94c9b8d2b0ebe6df276ff6aee41757a05145a31ac2c`.
 #pragma once
 
 #include <cstdint>
@@ -13,7 +13,7 @@
 
 namespace haylen::nodes {
 
-// The client of the service `haylen.nodes.Prefabs`, which calls the table of its provider. Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.
+// The client of the service `haylen.nodes.Prefabs`, which calls the table of its provider. Builds the nodes of assets, such as `.prefab` files, models and the assets that `haylen.nodes.PrefabKinds` builds nodes from, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.
 class PrefabsClient final {
   public:
     // A node that an instance changes and its prefab does not hold, such as one that an update of the app took away after a player saved the instance.

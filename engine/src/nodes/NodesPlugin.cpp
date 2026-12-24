@@ -37,12 +37,14 @@
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
 #include "haylen/nodes/Prefab.hpp"
+#include "haylen/nodes/PrefabKindsClient.hpp"
 #include "haylen/nodes/PrefabsClient.hpp"
 #include "haylen/nodes/TreesClient.hpp"
 #include "haylen/nodes/WorldsClient.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
 #include "nodes/PrefabBuild.hpp"
+#include "nodes/PrefabKindsService.hpp"
 #include "nodes/PrefabLoader.hpp"
 #include "nodes/PrefabResolver.hpp"
 #include "nodes/PrefabsService.hpp"
@@ -51,7 +53,7 @@
 
 namespace haylen::nodes {
 
-NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), worldsService(std::make_unique<WorldsService>(*this)), prefabsService(std::make_unique<PrefabsService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
+NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), worldsService(std::make_unique<WorldsService>(*this)), prefabsService(std::make_unique<PrefabsService>(*this)), prefabKindsService(std::make_unique<PrefabKindsService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
 
 NodesPlugin::~NodesPlugin() = default;
 
@@ -63,6 +65,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(TreesClient::kName, treesService->getObject());
     definition.provide(WorldsClient::kName, worldsService->getObject());
     definition.provide(PrefabsClient::kName, prefabsService->getObject());
+    definition.provide(PrefabKindsClient::kName, prefabKindsService->getObject());
     definition.provide(Origins3DClient::kName, originsService->getObject());
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
@@ -87,6 +90,7 @@ void NodesPlugin::start(core::Engine& engine) {
     treesService->start(engine, *objects2D, *objects3D);
     worldsService->start(engine);
     prefabsService->start(engine);
+    prefabKindsService->start(engine);
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
@@ -155,6 +159,7 @@ void NodesPlugin::stop(core::Engine&) {
     // clang-format on
     worlds.clear();
     worldsService->stop();
+    prefabKindsService->stop();
     addedTypes.clear();
     phaseTypes.clear();
     prefabKinds.setAssets(nullptr);

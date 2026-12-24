@@ -598,7 +598,7 @@
     {
       "name": "Prefabs",
       "kind": "singleton",
-      "documentation": "Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.",
+      "documentation": "Builds the nodes of assets, such as `.prefab` files, models and the assets that `haylen.nodes.PrefabKinds` builds nodes from, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.",
       "lua": {"reason": "A script builds prefabs with `tree:instantiate` and `tree:instantiateAsync` of `haylen.nodes2d` and `haylen.nodes3d`, which take the prefab itself and answer with the node."},
       "structs": [
         {
@@ -667,6 +667,35 @@
           ]
         }
       ]
+    },
+    {
+      "name": "PrefabKinds",
+      "kind": "registry",
+      "documentation": "The kinds of assets that the key `prefab` of a description of nodes names, besides the `.prefab` files and the models of the engine. An asset of a kind goes wherever a prefab goes: in `haylen.nodes.Prefabs`, in saved scenes, inside other prefabs and in `tree:load` of scripts.",
+      "lua": {"reason": "A kind is an object of `haylen.nodes.PrefabKind`, which stays out of Lua."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds the kind of an asset type under an owner whose end removes it. The kind of a type added last answers, and the nodes that stand stay as they are when it leaves.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "assetType", "type": "string", "documentation": "The name of the asset type, such as one of `haylen.assets.Types`."},
+            {"name": "kind", "type": "object<PrefabKind>", "documentation": "The kind, which builds the nodes of the assets of the type."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<PrefabKind>", "documentation": "The handle of the kind, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind, after which nothing calls its object. The nodes that stand stay, and a build over frames that still needs the kind fails.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "kind", "type": "handle<PrefabKind>", "documentation": "The handle of the kind."}
+          ]
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -731,6 +760,62 @@
             {"name": "components", "type": "list<instance>", "documentation": "The values of the components of one tree whose nodes are on."}
           ],
           "returns": {"type": "bool", "documentation": "Whether one of the components moves by itself."}
+        }
+      ]
+    },
+    {
+      "name": "PrefabKind",
+      "documentation": "A kind of prefab that a plugin adds for an asset type, such as the levels of an editor of its own, which builds nodes from an asset of the type. The engine builds the nodes of an asset once in a world of its own to learn them, so an instance saves only what it changed, and then once for each instance, so the kind makes the same nodes in the same order every time.",
+      "lua": {"reason": "A kind builds its nodes by the keys of their trees through `haylen.nodes.Trees`, which stays out of Lua, and a script builds nodes from a description of its own with `tree:load` of `haylen.nodes2d` and `haylen.nodes3d`."},
+      "structs": [
+        {
+          "name": "Source",
+          "documentation": "What the nodes come from.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path of the asset relative to the content folder."},
+            {"name": "options", "type": "variant", "documentation": "The `prefabOptions` of the instance, a map that `check` accepted."},
+            {"name": "asset", "type": "instance", "documentation": "The value of the asset when its type comes from a plugin, which stays usable during the call, or no object for a type of the engine, whose asset the kind loads through `haylen.assets.Assets`."}
+          ]
+        },
+        {
+          "name": "Target",
+          "documentation": "Where the nodes go.",
+          "fields": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, which the functions of `haylen.nodes.Trees` take."},
+            {"name": "parent", "type": "u64", "documentation": "The key of the node that the kind adds the root of its nodes under, or 0 for the root of the tree."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "check",
+          "documentation": "Checks the `prefabOptions` of an instance before its asset loads, and fails with `invalid` for a key or a value that the kind does not take.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "options", "type": "variant", "documentation": "The options, a map that is empty for an instance without any."}
+          ]
+        },
+        {
+          "name": "getDimension",
+          "documentation": "Returns the dimension of the nodes that an asset builds.",
+          "thread": "frame",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "source", "type": "struct<Source>", "documentation": "What the nodes come from."}
+          ],
+          "returns": {"type": "u32", "documentation": "The dimension, 2 or 3."}
+        },
+        {
+          "name": "build",
+          "documentation": "Builds the nodes of an asset and returns the key of their root, the one node that the call adds under the parent, with every other node that it makes below it. The nodes that a failed call made under the parent go.",
+          "thread": "frame",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "source", "type": "struct<Source>", "documentation": "What the nodes come from."},
+            {"name": "target", "type": "struct<Target>", "documentation": "Where the nodes go."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the root."}
         }
       ]
     }

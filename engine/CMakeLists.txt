@@ -871,6 +871,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/ComponentTypes.cpp
   src/nodes/ComponentTypesService.cpp
   src/nodes/ContractComponentType.cpp
+  src/nodes/ContractPrefabKind.cpp
   src/nodes/DescriptionReader.cpp
   src/nodes/Node.cpp
   src/nodes/NodeKeys.cpp
@@ -881,6 +882,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/PrefabBuild.cpp
   src/nodes/PrefabContent.cpp
   src/nodes/PrefabKinds.cpp
+  src/nodes/PrefabKindsService.cpp
   src/nodes/PrefabLoader.cpp
   src/nodes/PrefabResolver.cpp
   src/nodes/PrefabsService.cpp

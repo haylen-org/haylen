@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "NotesPlugin.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNodes.h"
 #include "haylen/contract/c/HaylenScenes.h"
@@ -10,11 +11,14 @@
 // What the plugin keeps for one engine: the service that it provides and the services that it requires.
 typedef struct BuilderState {
     HaylenServiceProvision provisions[1];
-    HaylenServiceRequirement requirements[4];
+    HaylenServiceRequirement requirements[5];
     HaylenObject types;
     HaylenObject trees;
     HaylenObject scenes;
     HaylenObject prefabs;
+    HaylenObject kinds;
+    HaylenHandle kind;
+    bool jammed;
 } BuilderState;
 
 static HaylenString builderText(const char* text) {
@@ -109,6 +113,47 @@ static HaylenResult builderTakeApart(void* self, const TestBuilderTank* tank, Ha
     return result == HAYLEN_RESULT_OK ? trees->destroy(state->trees.self, tank->tree, tank->hull, error) : result;
 }
 
+static HaylenResult convoyCheck(void* self, HaylenVariant options, HaylenError* error) {
+    (void)self;
+    if (options.kind == HAYLEN_VARIANT_MAP && options.value.map.count == 0) {
+        return HAYLEN_RESULT_OK;
+    }
+
+    error->write(error->user, builderText("A convoy takes no options."), builderText(""));
+    return HAYLEN_RESULT_INVALID;
+}
+
+static HaylenResult convoyGetDimension(void* self, const HaylenNodesPrefabKindSource* source, uint32_t* result, HaylenError* error) {
+    (void)self;
+    (void)source;
+    (void)error;
+    *result = 2;
+    return HAYLEN_RESULT_OK;
+}
+
+// The tanks follow each other 10 units apart.
+static HaylenResult convoyBuild(void* self, const HaylenNodesPrefabKindSource* source, const HaylenNodesPrefabKindTarget* target, uint64_t* result, HaylenError* error) {
+    const BuilderState* state = (const BuilderState*)self;
+    const HaylenNodesTreesTable* trees = (const HaylenNodesTreesTable*)state->trees.table;
+    const TestNote* note = (const TestNote*)source->asset.pointer;
+    HaylenResult outcome = trees->add(state->trees.self, target->tree, target->parent, builderText("Convoy"), result, error);
+    int64_t place = 0;
+    if (outcome == HAYLEN_RESULT_OK && state->jammed) {
+        error->write(error->user, builderText("The convoy is jammed."), builderText(""));
+        return HAYLEN_RESULT_FAILED;
+    }
+
+    for (place = 0; place < note->lines && outcome == HAYLEN_RESULT_OK; ++place) {
+        uint64_t tank = 0;
+        outcome = trees->add(state->trees.self, target->tree, *result, builderText("Tank"), &tank, error);
+        if (outcome == HAYLEN_RESULT_OK) {
+            outcome = builderMove(state, target->tree, tank, 10.0F * (float)place, error);
+        }
+    }
+
+    return outcome;
+}
+
 static HaylenResult levelBuilt(void* user, const HaylenStruct* arguments, HaylenError* error) {
     TestBuilderLevel* level = (TestBuilderLevel*)user;
     const HaylenNodesPrefabsBuilt* built = (const HaylenNodesPrefabsBuilt*)arguments;
@@ -136,8 +181,27 @@ static HaylenResult builderGiveUp(void* self, const TestBuilderLevel* level, Hay
     return ((const HaylenNodesPrefabsTable*)state->prefabs.table)->cancel(state->prefabs.self, level->build, error);
 }
 
+static void builderJam(void* self, bool jammed) {
+    ((BuilderState*)self)->jammed = jammed;
+}
+
+static HaylenResult builderStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
+    static const HaylenNodesPrefabKindTable convoyTable = {convoyCheck, convoyGetDimension, convoyBuild};
+    BuilderState* state = (BuilderState*)self;
+    HaylenObject convoy;
+    (void)kernel;
+    convoy.table = &convoyTable;
+    convoy.self = state;
+    return ((const HaylenNodesPrefabKindsTable*)state->kinds.table)->add(state->kinds.self, builderText("c-notes.note"), convoy, 0, &state->kind, error);
+}
+
+static void builderStop(void* self) {
+    const BuilderState* state = (const BuilderState*)self;
+    (void)((const HaylenNodesPrefabKindsTable*)state->kinds.table)->remove(state->kinds.self, state->kind, NULL);
+}
+
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestBuilderTable table = {builderBuild, builderTakeApart, builderRaise, builderGiveUp};
+    static const TestBuilderTable table = {builderBuild, builderTakeApart, builderRaise, builderGiveUp, builderJam};
     BuilderState* state = (BuilderState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -156,6 +220,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     state->requirements[2].resolved = &state->scenes;
     state->requirements[3].service = builderText(HAYLEN_NODES_PREFABS_SERVICE);
     state->requirements[3].resolved = &state->prefabs;
+    state->requirements[4].service = builderText(HAYLEN_NODES_PREFAB_KINDS_SERVICE);
+    state->requirements[4].resolved = &state->kinds;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -166,8 +232,10 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 4;
+    definition->requirementCount = 5;
     definition->self = state;
+    definition->start = builderStart;
+    definition->stop = builderStop;
     definition->release = free;
     return HAYLEN_RESULT_OK;
 }

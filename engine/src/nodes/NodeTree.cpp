@@ -101,6 +101,27 @@ std::vector<Node> NodeTree::getRoots() const {
     return roots;
 }
 
+Node NodeTree::getLastChild(const Node& parent) const {
+    const std::int32_t last = parent == Node{} ? lastRoot : links[check(parent)].lastChild;
+    return last == kNone ? Node{} : handle(last);
+}
+
+std::vector<Node> NodeTree::getChildrenAfter(const Node& parent, const Node& last) const {
+    std::vector<Node> children;
+    std::int32_t child = parent == Node{} ? lastRoot : links[check(parent)].lastChild;
+    while (child != kNone && handle(child) != last) {
+        children.push_back(handle(child));
+        child = links[static_cast<std::size_t>(child)].previous;
+    }
+
+    if (child == kNone && last != Node{}) {
+        return {};
+    }
+
+    std::ranges::reverse(children);
+    return children;
+}
+
 std::vector<Node> NodeTree::findTagged(std::string_view tag) const {
     const auto found = tagIds.find(tag);
     if (found == tagIds.end()) {

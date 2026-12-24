@@ -571,7 +571,7 @@ const std::uint64_t statue = trees.add(stage, 0, "Statue");
 
 ### Prefabs from plugins
 
-A plugin builds prefabs through `haylen.nodes.Prefabs`. The path names a `.prefab` file or a model. The function `instantiate` builds it at once and returns the key of its root. The function `instantiateAsync` builds it over many frames, as [large prefabs over frames](#large-prefabs-over-frames) explains, and returns a handle. Its callback always hears once how the build ended: `completed`, `failed` with a message, or `cancelled` when the plugin called `cancel`, its owner ended or the tree went away. A build that does not complete leaves no node.
+A plugin builds prefabs through `haylen.nodes.Prefabs`. The path names a `.prefab` file, a model or any other asset that builds nodes. The function `instantiate` builds it at once and returns the key of its root. The function `instantiateAsync` builds it over many frames, as [large prefabs over frames](#large-prefabs-over-frames) explains, and returns a handle. Its callback always hears once how the build ended: `completed`, `failed` with a message, or `cancelled` when the plugin called `cancel`, its owner ended or the tree went away. A build that does not complete leaves no node.
 
 ```cpp
 #include "haylen/core/ContractCallback.hpp"
@@ -588,6 +588,8 @@ const HaylenHandle build = prefabs.instantiateAsync(tree, {.path = "prefabs/camp
 }));
 // clang-format on
 ```
+
+A plugin whose assets hold nodes, such as the levels of an editor of its own, adds a kind of prefab for its asset type through `haylen.nodes.PrefabKinds`. The kind answers the dimension of the nodes and builds them under the parent that it receives, as one root with everything else below it. Such an asset then works wherever a prefab works: descriptions name it in `prefab` and change its nodes, an instance saves only what it changed, and a file that changes in development reaches the next instances. The kind makes the same nodes in the same order every time, because the engine finds the nodes of each instance by their place. The guide of the plugins has [an example in C](../core/extending.md#nodes-of-a-scene).
 
 ## From C++
 
