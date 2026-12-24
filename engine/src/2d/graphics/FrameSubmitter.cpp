@@ -862,7 +862,7 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
         .tint = {post.tint.r, post.tint.g, post.tint.b, post.tint.a},
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},
         .grading = {post.saturation, post.brightness, post.contrast, grades ? post.colorLutStrength : 0.0F},
-        .vignette = {post.vignetteStrength, post.vignetteRadius, post.vignetteSoftness, blooms ? post.bloomStrength : 0.0F},
+        .vignette = {post.vignetteStrength, post.vignetteRadius, std::max(post.vignetteSoftness, kSharpestVignette), blooms ? post.bloomStrength : 0.0F},
         .flags = {lit ? 1.0F : 0.0F, stageFlag, distorts ? 1.0F : 0.0F, keepsRange ? 1.0F : 0.0F},
         .view = {canvas.viewSize.x, canvas.viewSize.y, post.distortion, post.chromaticAberration},
         .shape = {post.pixelate, grades ? post.colorLut.getSize().y : 0.0F, distorts ? post.distortion * kBendDeviation : 0.0F, 0.0F},

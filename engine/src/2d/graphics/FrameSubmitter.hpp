@@ -235,6 +235,9 @@ class FrameSubmitter final {
     // The image bends along the slope of the coverage of its distortion draws blurred by a Gaussian whose deviation is this share of the bend distance, which keeps the slope of the bend below 1, so the image never folds into copies of itself.
     static constexpr float kBendDeviation = 0.6F;
 
+    // The narrowest falloff of a vignette, in shares of the way to a corner, since a falloff without a width has no value at its edge.
+    static constexpr float kSharpestVignette = 0.0001F;
+
     // A blur shrinks the image until its radius spans at most this many texels.
     static constexpr float kBlurReach = 4.0F;
 
