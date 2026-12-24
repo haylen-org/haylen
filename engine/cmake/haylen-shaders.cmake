@@ -135,13 +135,15 @@ function(haylen_compile_shader target)
   get_filename_component(folder "${SHADER_SOURCE}" DIRECTORY)
   file(GLOB library CONFIGURE_DEPENDS "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/*.glsl" "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/3d/*.glsl" "${folder}/*.glsl")
 
+  # A Debug build writes larger packages in less time, since none of them ships.
+  set(fast_compression "$<$<CONFIG:Debug>:--fast-compression>")
   set(source_map "")
   if(HAYLEN_SHADER_SOURCE_MAPS)
     set(source_map "$<$<CONFIG:Debug>:--source-map>")
   endif()
   add_custom_command(
     OUTPUT "${output}"
-    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${compiled}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "${source_map}"
+    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${compiled}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "${fast_compression}" "${source_map}"
     COMMAND "${bytecode}"
     DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
