@@ -12,7 +12,7 @@
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/2d/navigation/GridSearch.hpp"
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::lua {
 class Promise;
@@ -55,7 +55,7 @@ class NavGridBinding final {
     [[nodiscard]] static std::shared_ptr<const haylen::navigation2d::Grid> snapshotOf(lua_State* L);
 
     // Settles the promise with the result of a background job as an object that keeps the grid of `owner` alive. The promise pushes it once for every coroutine that awaits it, and each one gets its own copy.
-    template <typename T> static void settleOwned(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& owner, haylen::core::JobSystem::Result<T> result);
+    template <typename T> static void settleOwned(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& owner, haylen::core::Result<T> result);
 
     static int newGrid(lua_State* L);
     static int getWidth(lua_State* L);

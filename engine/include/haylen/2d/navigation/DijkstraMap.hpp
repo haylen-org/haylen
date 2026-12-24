@@ -10,6 +10,7 @@
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::navigation2d {
@@ -28,7 +29,7 @@ class DijkstraMap final {
     // Throws `std::invalid_argument` when a source value is not finite, which lets background computations reject bad sources before they start.
     static void requireValid(std::span<const Source> sources);
 
-    using MapCallback = std::function<void(core::JobSystem::Result<DijkstraMap>)>;
+    using MapCallback = std::function<void(core::Result<DijkstraMap>)>;
 
     // Computes the map of the grid, such as the one of `Grid::getSnapshot`, on the task pool, and calls back on the frame thread with it. Sources that are not finite throw at once. The end of the owner drops the callback.
     static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Source> sources, bool diagonal, MapCallback callback, core::Lifetime owner = {});

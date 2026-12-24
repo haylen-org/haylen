@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `1496b9424ff87e6e8a9e81ebffe9a04c964365a150fefc402be31e69f80ca812`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `d7797cdea6c576bf1d1d0067f8efb920d2d5c2e4336a914ae828a1567dbafc68`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -356,7 +356,8 @@ static const uint64_t HAYLEN_NAVIGATION3D_NAV_MESH3D_TRIANGLE_TYPE = 0x742AAE84A
 // How the rebuilds of a mesh ended.
 typedef struct HaylenNavigation3DNavMesh3DSettled {
     HaylenStruct header;
-    HaylenString failure;
+    HaylenString code;
+    HaylenString message;
 } HaylenNavigation3DNavMesh3DSettled;
 
 // The id of the type of `HaylenNavigation3DNavMesh3DSettled`, the hash of `haylen.navigation3d.NavMesh3D.Settled`.

@@ -7,8 +7,10 @@
 
 #include "2d/navigation/ContractCrowd2D.hpp"
 #include "2d/navigation/ContractTypes2D.hpp"
+#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::navigation2d {
 
@@ -155,13 +157,14 @@ void ContractNavMesh2D::update(core::JobSystem*) {
 }
 
 // A failure that the ended owner no longer hears becomes an error of the engine, as one that nothing waits for does.
-void ContractNavMesh2D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
+void ContractNavMesh2D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
     // clang-format off
     std::function<void(const NavMesh2DClient::Settled&)> settle = [callback = std::move(callback), owner = std::move(owner)](const NavMesh2DClient::Settled& settled) {
+        const bool failed = core::ContractFailure::isGiven(settled.code, settled.message);
         if (!owner.isEnded()) {
-            callback(std::string(settled.failure));
-        } else if (!settled.failure.empty()) {
-            throw std::runtime_error(std::string(settled.failure));
+            callback(failed ? core::Result<void>(core::ContractFailure::read(settled.code, std::string(settled.message))) : core::Result<void>());
+        } else if (failed) {
+            throw std::runtime_error(core::ContractFailure::read(settled.code, std::string(settled.message)).message);
         }
     };
     // clang-format on

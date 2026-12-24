@@ -14,6 +14,7 @@
 #include "haylen/2d/spatial/GridRay.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -139,7 +140,7 @@ std::shared_ptr<const haylen::navigation2d::Grid> NavGridBinding::snapshotOf(lua
 }
 
 // Every coroutine that awaits the promise receives its own copy of the value, which keeps the grid of the owner alive.
-template <typename T> void NavGridBinding::settleOwned(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& owner, haylen::core::JobSystem::Result<T> result) {
+template <typename T> void NavGridBinding::settleOwned(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& owner, haylen::core::Result<T> result) {
     // clang-format off
     promise.settle(std::move(result), [owner](lua_State* state, const T& value) {
         owner->push(state);
@@ -256,7 +257,7 @@ int NavGridBinding::findPathAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation2d::GridSearch::findPathAsync(engine.getJobs(), snapshotOf(L), start, goal, options, [promise](haylen::core::JobSystem::Result<std::vector<haylen::navigation2d::Grid::Cell>> result) {
+    haylen::navigation2d::GridSearch::findPathAsync(engine.getJobs(), snapshotOf(L), start, goal, options, [promise](haylen::core::Result<std::vector<haylen::navigation2d::Grid::Cell>> result) {
         promise.settle(std::move(result), &pushPath);
     });
     // clang-format on
@@ -321,7 +322,7 @@ int NavGridBinding::dijkstraMapAsync(lua_State* L) {
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    haylen::navigation2d::DijkstraMap::computeAsync(engine.getJobs(), snapshotOf(L), std::move(sources), diagonal, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::DijkstraMap> result) {
+    haylen::navigation2d::DijkstraMap::computeAsync(engine.getJobs(), snapshotOf(L), std::move(sources), diagonal, [promise, owner](haylen::core::Result<haylen::navigation2d::DijkstraMap> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
@@ -350,7 +351,7 @@ int NavGridBinding::flowFieldAsync(lua_State* L) {
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    haylen::navigation2d::FlowField::computeAsync(engine.getJobs(), snapshotOf(L), std::move(goals), diagonal, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::FlowField> result) {
+    haylen::navigation2d::FlowField::computeAsync(engine.getJobs(), snapshotOf(L), std::move(goals), diagonal, [promise, owner](haylen::core::Result<haylen::navigation2d::FlowField> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
@@ -389,7 +390,7 @@ int NavGridBinding::hierarchicalPathfinderAsync(lua_State* L) {
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    haylen::navigation2d::HierarchicalPathfinder::buildAsync(engine.getJobs(), snapshotOf(L), options, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::HierarchicalPathfinder> result) {
+    haylen::navigation2d::HierarchicalPathfinder::buildAsync(engine.getJobs(), snapshotOf(L), options, [promise, owner](haylen::core::Result<haylen::navigation2d::HierarchicalPathfinder> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on

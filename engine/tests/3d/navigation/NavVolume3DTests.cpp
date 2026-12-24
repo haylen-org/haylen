@@ -11,6 +11,7 @@
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/VolumeSearch3D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
@@ -288,19 +289,19 @@ TEST_F(NavVolume3DTest, BakesTheSameCellsOnTheJobSystem) {
         EXPECT_EQ(serialCells[cell].area, parallelCells[cell].area);
     }
 
-    std::optional<core::JobSystem::Result<NavVolume3D>> baked;
-    NavVolume3D::buildAsync(fixture.engine().getJobs(), std::make_shared<const SourceGeometry3D>(source), room, [&baked](core::JobSystem::Result<NavVolume3D> value) { baked = std::move(value); });
+    std::optional<core::Result<NavVolume3D>> baked;
+    NavVolume3D::buildAsync(fixture.engine().getJobs(), std::make_shared<const SourceGeometry3D>(source), room, [&baked](core::Result<NavVolume3D> value) { baked = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&baked] { return baked.has_value(); }));
-    ASSERT_TRUE(baked->isOk()) << baked->error;
-    EXPECT_EQ(baked->value->getCellCount(), serial.getCellCount());
+    ASSERT_TRUE(baked->isOk()) << baked->getFailure().message;
+    EXPECT_EQ(baked->getValue().getCellCount(), serial.getCellCount());
 
-    std::optional<core::JobSystem::Result<NavVolume3D::Path>> found;
+    std::optional<core::Result<NavVolume3D::Path>> found;
     NavQueryFilter3D filter;
-    serial.findPathAsync(fixture.engine().getJobs(), {-10.0F, 3.0F, 0.0F}, {10.0F, 3.0F, 0.0F}, {.filter = &filter, .searchExtents = {2.0F, 2.0F, 2.0F}, .maxNodes = 65536, .smooth = true}, [&found](core::JobSystem::Result<NavVolume3D::Path> value) { found = std::move(value); });
+    serial.findPathAsync(fixture.engine().getJobs(), {-10.0F, 3.0F, 0.0F}, {10.0F, 3.0F, 0.0F}, {.filter = &filter, .searchExtents = {2.0F, 2.0F, 2.0F}, .maxNodes = 65536, .smooth = true}, [&found](core::Result<NavVolume3D::Path> value) { found = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&found] { return found.has_value(); }));
-    ASSERT_TRUE(found->isOk()) << found->error;
-    ASSERT_EQ(found->value->status, NavVolume3D::Path::Status::Complete);
-    EXPECT_EQ(found->value->points, serial.findPath({-10.0F, 3.0F, 0.0F}, {10.0F, 3.0F, 0.0F}).points);
+    ASSERT_TRUE(found->isOk()) << found->getFailure().message;
+    ASSERT_EQ(found->getValue().status, NavVolume3D::Path::Status::Complete);
+    EXPECT_EQ(found->getValue().points, serial.findPath({-10.0F, 3.0F, 0.0F}, {10.0F, 3.0F, 0.0F}).points);
 }
 
 TEST_F(NavVolume3DTest, RepeatsASearchWithoutAllocating) {

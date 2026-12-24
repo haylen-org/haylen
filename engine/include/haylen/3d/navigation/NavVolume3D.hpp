@@ -14,6 +14,7 @@
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
@@ -78,8 +79,8 @@ class NavVolume3D final {
         std::uint8_t area = 0;
     };
 
-    using BuildCallback = std::function<void(core::JobSystem::Result<NavVolume3D>)>;
-    using PathCallback = std::function<void(core::JobSystem::Result<Path>)>;
+    using BuildCallback = std::function<void(core::Result<NavVolume3D>)>;
+    using PathCallback = std::function<void(core::Result<Path>)>;
 
     static constexpr std::string_view kOpen = "open";
     static constexpr std::uint8_t kOpenArea = 1;

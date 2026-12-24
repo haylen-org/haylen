@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -52,7 +53,7 @@ class NavMeshBackend2D final : public navigation2d::NavMeshBackend2D {
 
     void rebuild(std::shared_ptr<const SourceGeometry2D> source, const math::Rect2D& area) override;
     void update(core::JobSystem* jobs) override;
-    void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) override;
+    void whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) override;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept override;
     [[nodiscard]] bool isUpToDate() const noexcept override;
 

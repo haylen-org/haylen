@@ -10,6 +10,7 @@
 
 #include "2d/navigation/ContractTypes2D.hpp"
 #include "2d/navigation/LentCrowd2D.hpp"
+#include "core/ContractFailure.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -171,11 +172,12 @@ void LentNavMesh2D::whenUpToDate(HaylenCallback done) noexcept {
 }
 
 // The callback of the plugin is released once the mesh called it or the holder released the mesh, whichever comes first.
-std::function<void(std::string)> LentNavMesh2D::settleWith(HaylenCallback done) {
+std::function<void(core::Result<void>)> LentNavMesh2D::settleWith(HaylenCallback done) {
     auto held = std::make_shared<core::ContractCallback>(done);
     // clang-format off
-    return [held](const std::string& failure) {
-        const HaylenNavigation2DNavMesh2DSettled arguments = NavMesh2DClient::Settled::toC({.failure = failure});
+    return [held](const core::Result<void>& result) {
+        const auto failure = core::ContractFailure::of(result);
+        const HaylenNavigation2DNavMesh2DSettled arguments = NavMesh2DClient::Settled::toC({.code = failure.code, .message = failure.message});
         held->invoke(arguments.header);
     };
     // clang-format on

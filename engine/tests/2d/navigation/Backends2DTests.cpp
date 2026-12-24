@@ -34,6 +34,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Result.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
 
@@ -186,13 +187,13 @@ TEST_F(Backends2DTest, TheBackendOfAPluginBuildsOnTheTaskPoolAndReadsTheNavMeshF
     start("relay");
     ASSERT_NE(relay, nullptr);
     const auto room = std::make_shared<const SourceGeometry2D>(splitRoom());
-    std::optional<core::JobSystem::Result<NavMesh2D>> result;
-    NavMesh2D::buildAsync(fixture->engine().getJobs(), *navigation().getBackends().getSelected(), room, settings(), [&result](core::JobSystem::Result<NavMesh2D> value) { result = std::move(value); });
+    std::optional<core::Result<NavMesh2D>> result;
+    NavMesh2D::buildAsync(fixture->engine().getJobs(), *navigation().getBackends().getSelected(), room, settings(), [&result](core::Result<NavMesh2D> value) { result = std::move(value); });
     ASSERT_TRUE(fixture->frameUntil([&result] { return result.has_value(); }));
-    ASSERT_TRUE(result->isOk()) << result->error;
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
     EXPECT_EQ(relay->backend->bakes, 1);
 
-    const std::vector<std::uint8_t> bytes = result->value->encode();
+    const std::vector<std::uint8_t> bytes = result->getValue().encode();
     const NavMesh2D read = NavMesh2D::decode(*navigation().getBackends().getSelected(), bytes, "levels/room.navmesh2d");
     EXPECT_EQ(relay->backend->decodes, 1);
     EXPECT_EQ(read.encode(), bytes);

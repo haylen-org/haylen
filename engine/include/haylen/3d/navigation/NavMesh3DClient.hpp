@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `9488a2efd9e987bead5510bc62ccd1a624bd4032df627fc70f8940516b66ea67`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `17b34905665ae45818e87123d9d4cd8438ed8d56571ca4b991d61e3bc879c7b6`.
 #pragma once
 
 #include <array>
@@ -420,19 +420,22 @@ class NavMesh3DClient final {
 
     // How the rebuilds of a mesh ended.
     struct Settled {
-        std::string_view failure{};
+        std::string_view code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DSettled toC(const Settled& value) noexcept {
             HaylenNavigation3DNavMesh3DSettled result{};
             result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_SETTLED_TYPE;
             result.header.next = value.next;
-            result.failure = haylen::core::ContractValues::toC(value.failure);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Settled fromC(const HaylenNavigation3DNavMesh3DSettled& value) noexcept {
             Settled result;
-            result.failure = haylen::core::ContractValues::fromC(value.failure);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

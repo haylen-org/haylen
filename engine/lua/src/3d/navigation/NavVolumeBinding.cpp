@@ -20,6 +20,7 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -54,7 +55,7 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry3D>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
+    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry3D>(geometry), settings, [&engine, promise](haylen::core::Result<haylen::navigation3d::NavVolume3D> result) {
         settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
@@ -64,18 +65,18 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
 }
 
 // Every coroutine that awaits the bake receives the same volume.
-void NavVolumeBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
+void NavVolumeBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::Result<haylen::navigation3d::NavVolume3D> result) {
     if (!result.isOk()) {
-        promise.reject(std::move(result.error));
+        promise.reject(std::move(result).getFailure());
         return;
     }
 
-    auto volume = std::make_shared<const haylen::navigation3d::NavVolume3D>(std::move(*result.value));
+    auto volume = std::make_shared<const haylen::navigation3d::NavVolume3D>(std::move(result).getValue());
     engine.getService<haylen::navigation3d::Navigation3DPlugin>().track(volume);
     promise.resolveWith([volume](lua_State* state) { lua::Userdata::emplace<ScriptedNavVolume3D>(state, volume); });
 }
 
-void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D::Path> result) {
+void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::Result<haylen::navigation3d::NavVolume3D::Path> result) {
     promise.settle(std::move(result), [](lua_State* state, const haylen::navigation3d::NavVolume3D::Path& path) { pushPath(state, path); });
 }
 
@@ -112,7 +113,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    self.volume->findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D::Path> result) {
+    self.volume->findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::Result<haylen::navigation3d::NavVolume3D::Path> result) {
         settlePath(promise, std::move(result));
     });
     // clang-format on

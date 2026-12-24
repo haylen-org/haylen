@@ -8,7 +8,7 @@
 #include "2d/navigation/delaunay/CrowdBackend2D.hpp"
 #include "2d/navigation/delaunay/NavMeshFile2D.hpp"
 #include "2d/navigation/delaunay/NavMeshState2D.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
@@ -171,20 +171,14 @@ void NavMeshBackend2D::update(core::JobSystem* jobs) {
 
         NavMeshState2D::Work work = state->prepare(index);
         if (jobs == nullptr) {
-            core::JobSystem::Result<NavMeshState2D::Built> result;
-            try {
-                result.value.emplace(NavMeshState2D::buildTile(std::move(work)));
-            } catch (const std::exception& exception) {
-                result.error = core::ExceptionText::describe(exception);
-            }
-            state->finish(index, std::move(result));
+            state->finish(index, core::Result<NavMeshState2D::Built>::attempt([&] { return NavMeshState2D::buildTile(std::move(work)); }));
             continue;
         }
 
         // clang-format off
         jobs->run([work = std::move(work)]() mutable {
             return NavMeshState2D::buildTile(std::move(work));
-        }, [weak = std::weak_ptr<NavMeshState2D>(state), index](core::JobSystem::Result<NavMeshState2D::Built> result) {
+        }, [weak = std::weak_ptr<NavMeshState2D>(state), index](core::Result<NavMeshState2D::Built> result) {
             if (const std::shared_ptr<NavMeshState2D> owner = weak.lock()) {
                 owner->finish(index, std::move(result));
             }
@@ -193,9 +187,9 @@ void NavMeshBackend2D::update(core::JobSystem* jobs) {
     }
 }
 
-void NavMeshBackend2D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
+void NavMeshBackend2D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
     if (isUpToDate()) {
-        callback({});
+        callback(core::Result<void>());
         return;
     }
 

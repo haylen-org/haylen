@@ -7,7 +7,8 @@
 #include <utility>
 
 #include "2d/navigation/delaunay/NavMeshBackend2D.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -93,8 +94,8 @@ void NavMeshState2D::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t ind
         state.meshes[index].generation = 1;
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(bake->mutex);
-        if (bake->error.empty()) {
-            bake->error = core::ExceptionText::describe(exception);
+        if (!bake->failure) {
+            bake->failure = core::Failure::from(exception);
         }
     }
 
@@ -104,13 +105,8 @@ void NavMeshState2D::bakeTile(const std::shared_ptr<Bake>& bake, std::size_t ind
 }
 
 void NavMeshState2D::deliverBake(const std::shared_ptr<Bake>& bake) {
-    auto result = std::make_shared<core::JobSystem::Result<std::unique_ptr<navigation2d::NavMeshBackend2D>>>();
-    if (bake->error.empty()) {
-        result->value.emplace(std::make_unique<NavMeshBackend2D>(std::move(bake->state)));
-    } else {
-        result->error = bake->error;
-    }
-
+    using Baked = core::Result<std::unique_ptr<navigation2d::NavMeshBackend2D>>;
+    auto result = std::make_shared<Baked>(bake->failure ? Baked(*bake->failure) : Baked(std::make_unique<NavMeshBackend2D>(std::move(bake->state))));
     bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); }, bake->owner);
 }
 
@@ -250,40 +246,37 @@ void NavMeshState2D::place(std::size_t index, Built built) {
     stale = true;
 }
 
-void NavMeshState2D::notify(const std::string& error) {
+void NavMeshState2D::notify(const core::Result<void>& result) {
     const std::vector<Waiter> waiting = std::exchange(waiters, {});
     for (const Waiter& waiter : waiting) {
         if (!waiter.owner.isEnded()) {
-            waiter.callback(error);
+            waiter.callback(result);
         }
     }
 }
 
-void NavMeshState2D::finish(std::size_t index, core::JobSystem::Result<Built> result) {
+void NavMeshState2D::finish(std::size_t index, core::Result<Built> result) {
     Tile& tile = tiles[index];
     tile.building = false;
 
-    std::string error = std::move(result.error);
-    if (result.value) {
-        place(index, std::move(*result.value));
-    }
+    core::Result<void> placed = result.isOk() ? core::Result<void>::attempt([&] { place(index, std::move(result).getValue()); }) : core::Result<void>(std::move(result).getFailure());
     if (!tile.dirty) {
         --pending;
     }
 
-    if (!error.empty()) {
+    if (!placed.isOk()) {
         // A failure that only ended owners waited for still reaches the engine.
         std::erase_if(waiters, [](const Waiter& waiter) { return waiter.owner.isEnded(); });
         if (waiters.empty()) {
-            throw std::runtime_error(error);
+            throw std::runtime_error(placed.getFailure().message);
         }
 
-        notify(error);
+        notify(placed);
         return;
     }
 
     if (pending == 0 && !linksChanged) {
-        notify({});
+        notify(core::Result<void>());
     }
 }
 

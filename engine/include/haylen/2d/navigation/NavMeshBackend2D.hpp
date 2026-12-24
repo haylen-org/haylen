@@ -16,6 +16,7 @@
 #include "haylen/2d/navigation/NavRayHit2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -64,7 +65,7 @@ class NavMeshBackend2D {
 
     virtual void rebuild(std::shared_ptr<const SourceGeometry2D> source, const math::Rect2D& area) = 0;
     virtual void update(core::JobSystem* jobs) = 0;
-    virtual void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) = 0;
+    virtual void whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) = 0;
     [[nodiscard]] virtual std::size_t getPendingTileCount() const noexcept = 0;
 
     // Tells whether no tile waits for its rebuild and every link joined the mesh.

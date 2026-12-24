@@ -21,6 +21,7 @@
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -74,7 +75,7 @@ int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), backend, [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), backend, [promise](haylen::core::Result<std::shared_ptr<const CollisionShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on

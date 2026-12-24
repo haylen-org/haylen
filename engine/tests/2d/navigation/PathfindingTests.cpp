@@ -20,6 +20,7 @@
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Random.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -406,17 +407,17 @@ TEST_F(Pathfinding2DTest, SearchesASnapshotOfTheGridInTheBackground) {
 
     navigation2d::GridSearch search;
     const std::span<const Cell> expected = search.findPath(grid, {0, 0}, {47, 47});
-    std::optional<core::JobSystem::Result<Path>> found;
+    std::optional<core::Result<Path>> found;
     core::LifetimeSource owner;
     // clang-format off
-    static_cast<void>(navigation2d::GridSearch::findPathAsync(fixture.engine().getJobs(), grid.getSnapshot(), {0, 0}, {47, 47}, {}, [&found](core::JobSystem::Result<Path> result) {
+    static_cast<void>(navigation2d::GridSearch::findPathAsync(fixture.engine().getJobs(), grid.getSnapshot(), {0, 0}, {47, 47}, {}, [&found](core::Result<Path> result) {
         found = std::move(result);
     }, owner.getLifetime()));
     // clang-format on
 
     ASSERT_TRUE(fixture.frameUntil([&found] { return found.has_value(); }));
-    ASSERT_TRUE(found->value.has_value());
-    EXPECT_EQ(*found->value, Path(expected.begin(), expected.end()));
+    ASSERT_TRUE(found->isOk());
+    EXPECT_EQ(found->getValue(), Path(expected.begin(), expected.end()));
 }
 
 TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {

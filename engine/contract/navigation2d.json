@@ -476,7 +476,8 @@
           "name": "Settled",
           "documentation": "How the rebuilds of a mesh ended.",
           "fields": [
-            {"name": "failure", "type": "string", "documentation": "The sentence of the rebuild that failed, or empty when every tile rebuilt."}
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, which is empty when every tile rebuilt and stands for `failed` when only the message tells the failure."},
+            {"name": "message", "type": "string", "documentation": "Empty when every tile rebuilt, or the sentence of the rebuild that failed."}
           ]
         }
       ],

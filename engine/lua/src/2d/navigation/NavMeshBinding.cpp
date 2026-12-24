@@ -18,6 +18,7 @@
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -62,7 +63,7 @@ int NavMeshBinding::buildAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation2d::NavMesh2D::buildAsync(engine.getJobs(), *backend, std::make_shared<const haylen::navigation2d::SourceGeometry2D>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation2d::NavMesh2D> result) {
+    haylen::navigation2d::NavMesh2D::buildAsync(engine.getJobs(), *backend, std::make_shared<const haylen::navigation2d::SourceGeometry2D>(geometry), settings, [&engine, promise](haylen::core::Result<haylen::navigation2d::NavMesh2D> result) {
         settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
@@ -72,13 +73,13 @@ int NavMeshBinding::buildAsync(lua_State* L) {
 }
 
 // Every coroutine that awaits the build receives the same mesh.
-void NavMeshBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation2d::NavMesh2D> result) {
+void NavMeshBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::Result<haylen::navigation2d::NavMesh2D> result) {
     if (!result.isOk()) {
-        promise.reject(std::move(result.error));
+        promise.reject(std::move(result).getFailure());
         return;
     }
 
-    auto mesh = std::make_shared<haylen::navigation2d::NavMesh2D>(std::move(*result.value));
+    auto mesh = std::make_shared<haylen::navigation2d::NavMesh2D>(std::move(result).getValue());
     engine.getService<haylen::navigation2d::Navigation2DPlugin>().track(mesh);
     promise.resolveWith([mesh](lua_State* state) { lua::Userdata::emplace<haylen::navigation2d::NavMesh2D>(state, mesh); });
 }
@@ -263,19 +264,10 @@ int NavMeshBinding::updatedAsync(lua_State* L) {
 // An owner or a cancellation that gives the promise up leaves the tiles rebuilding, since other promises and the mesh itself wait for them.
 int NavMeshBinding::pushUpdated(lua_State* L, haylen::navigation2d::NavMesh2D& mesh, int options, std::string_view function) {
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    mesh.whenUpToDate([promise](std::string error) { settleUpdate(promise, std::move(error)); });
+    mesh.whenUpToDate([promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); });
     promise.tie(L, options, function);
     promise.push(L);
     return 1;
-}
-
-void NavMeshBinding::settleUpdate(const lua::Promise& promise, std::string error) {
-    if (!error.empty()) {
-        promise.reject(std::move(error));
-        return;
-    }
-
-    promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
 }
 
 int NavMeshBinding::encode(lua_State* L) {

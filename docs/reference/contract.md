@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 423 of the contract.
+The engine follows version 424 of the contract.
 
 ## The context ai
 
@@ -10079,7 +10079,8 @@ How the rebuilds of a mesh ended.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `failure` | `string` | The sentence of the rebuild that failed, or empty when every tile rebuilt. |
+| `code` | `string` | The code of the failure that apps compare, which is empty when every tile rebuilt and stands for `failed` when only the message tells the failure. |
+| `message` | `string` | Empty when every tile rebuilt, or the sentence of the rebuild that failed. |
 
 ### `haylen.navigation2d.Backend2D`
 
@@ -10549,7 +10550,8 @@ How the rebuilds of a mesh ended.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `failure` | `string` | The sentence of the rebuild that failed, or empty when every tile rebuilt. |
+| `code` | `string` | The code of the failure that apps compare, which is empty when every tile rebuilt and stands for `failed` when only the message tells the failure. |
+| `message` | `string` | Empty when every tile rebuilt, or the sentence of the rebuild that failed. |
 
 ### `haylen.navigation3d.Backend3D`
 

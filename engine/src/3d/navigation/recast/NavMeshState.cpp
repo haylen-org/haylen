@@ -11,7 +11,8 @@
 #include "3d/navigation/recast/NavMeshBackend3D.hpp"
 #include "3d/navigation/recast/TileBaker.hpp"
 #include "3d/navigation/recast/TileIndex.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -98,7 +99,7 @@ void NavMeshState::indexBake(const std::shared_ptr<Bake>& bake) {
         state.addSourceLinks(*bake->source);
         bake->index = std::make_unique<TileIndex>(*bake->source, state.grid, state.settings.cellSize);
     } catch (const std::exception& exception) {
-        bake->error = core::ExceptionText::describe(exception);
+        bake->failure = core::Failure::from(exception);
         deliverBake(bake);
         return;
     }
@@ -122,8 +123,8 @@ void NavMeshState::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t ind
         state.columns[index].layers = std::move(baked.layers);
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(bake->mutex);
-        if (bake->error.empty()) {
-            bake->error = core::ExceptionText::describe(exception);
+        if (!bake->failure) {
+            bake->failure = core::Failure::from(exception);
         }
     }
 
@@ -134,18 +135,13 @@ void NavMeshState::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t ind
 }
 
 void NavMeshState::deliverBake(const std::shared_ptr<Bake>& bake) {
-    auto result = std::make_shared<core::JobSystem::Result<std::unique_ptr<navigation3d::NavMeshBackend3D>>>();
-    if (bake->error.empty()) {
-        try {
-            bake->state->start();
-            result->value.emplace(std::make_unique<NavMeshBackend3D>(std::move(bake->state)));
-        } catch (const std::exception& exception) {
-            result->error = core::ExceptionText::describe(exception);
-        }
-    } else {
-        result->error = bake->error;
-    }
-
+    using Baked = core::Result<std::unique_ptr<navigation3d::NavMeshBackend3D>>;
+    // clang-format off
+    auto result = std::make_shared<Baked>(bake->failure ? Baked(*bake->failure) : Baked::attempt([&bake] {
+        bake->state->start();
+        return std::make_unique<NavMeshBackend3D>(std::move(bake->state));
+    }));
+    // clang-format on
     bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); }, bake->owner);
 }
 
@@ -302,44 +298,37 @@ void NavMeshState::place(std::size_t index, Built built) {
     }
 }
 
-void NavMeshState::notify(const std::string& error) {
+void NavMeshState::notify(const core::Result<void>& result) {
     const std::vector<Waiter> waiting = std::exchange(waiters, {});
     for (const Waiter& waiter : waiting) {
         if (!waiter.owner.isEnded()) {
-            waiter.callback(error);
+            waiter.callback(result);
         }
     }
 }
 
-void NavMeshState::finish(std::size_t index, core::JobSystem::Result<Built> result) {
+void NavMeshState::finish(std::size_t index, core::Result<Built> result) {
     Column& column = columns[index];
     column.building = false;
 
-    std::string error = std::move(result.error);
-    if (result.value) {
-        try {
-            place(index, std::move(*result.value));
-        } catch (const std::exception& exception) {
-            error = core::ExceptionText::describe(exception);
-        }
-    }
+    core::Result<void> placed = result.isOk() ? core::Result<void>::attempt([&] { place(index, std::move(result).getValue()); }) : core::Result<void>(std::move(result).getFailure());
     if (!column.dirty) {
         --pending;
     }
 
-    if (!error.empty()) {
+    if (!placed.isOk()) {
         // A failure that only ended owners waited for still reaches the engine.
         std::erase_if(waiters, [](const Waiter& waiter) { return waiter.owner.isEnded(); });
         if (waiters.empty()) {
-            throw std::runtime_error(error);
+            throw std::runtime_error(placed.getFailure().message);
         }
 
-        notify(error);
+        notify(placed);
         return;
     }
 
     if (pending == 0) {
-        notify({});
+        notify(core::Result<void>());
     }
 }
 

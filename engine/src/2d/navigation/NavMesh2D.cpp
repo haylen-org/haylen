@@ -7,6 +7,7 @@
 
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation2d {
@@ -44,14 +45,8 @@ void NavMesh2D::buildAsync(core::JobSystem& jobs, const Backend2D& backend, std:
     requireBake(*source, settings);
 
     // clang-format off
-    backend.bakeAsync(jobs, std::move(source), settings, [callback = std::move(callback)](core::JobSystem::Result<std::unique_ptr<NavMeshBackend2D>> baked) {
-        core::JobSystem::Result<NavMesh2D> result;
-        result.error = std::move(baked.error);
-        if (baked.value) {
-            result.value.emplace(std::move(*baked.value));
-        }
-
-        callback(std::move(result));
+    backend.bakeAsync(jobs, std::move(source), settings, [callback = std::move(callback)](core::Result<std::unique_ptr<NavMeshBackend2D>> baked) {
+        callback(baked.isOk() ? core::Result<NavMesh2D>(NavMesh2D(std::move(baked).getValue())) : core::Result<NavMesh2D>(std::move(baked).getFailure()));
     }, std::move(owner));
     // clang-format on
 }
@@ -255,7 +250,7 @@ void NavMesh2D::update(core::JobSystem* jobs) {
     backend->update(jobs);
 }
 
-void NavMesh2D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
+void NavMesh2D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
     if (!owner.isEnded()) {
         backend->whenUpToDate(std::move(callback), std::move(owner));
     }

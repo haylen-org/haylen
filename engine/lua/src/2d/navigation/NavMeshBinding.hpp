@@ -5,7 +5,7 @@
 #include <string_view>
 
 #include "haylen/2d/navigation/NavMesh2D.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -44,8 +44,7 @@ class NavMeshBinding final {
 
     // The backend that new meshes take, which the plugin of 2D navigation selects.
     [[nodiscard]] static std::shared_ptr<haylen::navigation2d::Backend2D> getBackend(lua_State* L);
-    static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation2d::NavMesh2D> result);
-    static void settleUpdate(const lua::Promise& promise, std::string error);
+    static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::Result<haylen::navigation2d::NavMesh2D> result);
     static int pushUpdated(lua_State* L, haylen::navigation2d::NavMesh2D& mesh, int options, std::string_view function);
 
     static int findNearest(lua_State* L);

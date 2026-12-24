@@ -14,6 +14,7 @@
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Random.hpp"
 #include "support/DamagedNavMeshes.hpp"
 #include "support/EngineFixture.hpp"
@@ -416,11 +417,11 @@ TEST_F(NavMesh3DTest, BakesTheSameMeshInJobsAsOnOneThread) {
     const auto source = std::make_shared<SourceGeometry3D>(splitRoom(2.0F));
     const std::vector<std::uint8_t> serial = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), *source, settings()).encode();
 
-    std::optional<core::JobSystem::Result<NavMesh3D>> result;
-    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, settings(), [&result](core::JobSystem::Result<NavMesh3D> value) { result = std::move(value); });
+    std::optional<core::Result<NavMesh3D>> result;
+    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, settings(), [&result](core::Result<NavMesh3D> value) { result = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&result] { return result.has_value(); }));
-    ASSERT_TRUE(result->isOk()) << result->error;
-    EXPECT_EQ(result->value->encode(), serial);
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
+    EXPECT_EQ(result->getValue().encode(), serial);
 }
 
 TEST_F(NavMesh3DTest, BakesInJobsMeshesWhoseOnlyColumnFinishesBeforeTheJobThatPostedIt) {
@@ -434,8 +435,8 @@ TEST_F(NavMesh3DTest, BakesInJobsMeshesWhoseOnlyColumnFinishesBeforeTheJobThatPo
     std::vector<std::string> outcomes;
     for (std::size_t bake = 0; bake < kBakes; ++bake) {
         // clang-format off
-        NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), floor, settings(), [&outcomes](core::JobSystem::Result<NavMesh3D> value) {
-            outcomes.push_back(value.isOk() ? std::to_string(value.value->getTileCount()) + " tiles" : value.error);
+        NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), floor, settings(), [&outcomes](core::Result<NavMesh3D> value) {
+            outcomes.push_back(value.isOk() ? std::to_string(value.getValue().getTileCount()) + " tiles" : value.getFailure().message);
         });
         // clang-format on
     }
@@ -492,17 +493,11 @@ TEST_F(NavMesh3DTest, RebuildsTheTilesOfAWallThatFellInJobs) {
     auto open = std::make_shared<SourceGeometry3D>();
     addFloor(*open, 30.0F);
     mesh.rebuild(open, {{-1.0F, -1.0F, -15.0F}, {1.0F, 3.0F, 15.0F}});
-    bool done = false;
-    std::string failure;
-    // clang-format off
-    mesh.whenUpToDate([&done, &failure](std::string error) {
-        done = true;
-        failure = std::move(error);
-    });
-    // clang-format on
+    std::optional<core::Result<void>> updated;
+    mesh.whenUpToDate([&updated](core::Result<void> result) { updated = std::move(result); });
     mesh.update(&fixture.engine().getJobs());
-    ASSERT_TRUE(fixture.frameUntil([&done] { return done; }));
-    EXPECT_EQ(failure, "");
+    ASSERT_TRUE(fixture.frameUntil([&updated] { return updated.has_value(); }));
+    EXPECT_TRUE(updated->isOk());
     EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}).status, NavMesh3D::Path::Status::Complete);
 }
 
@@ -512,25 +507,25 @@ TEST_F(NavMesh3DTest, AnswersOnlyTheOwnersThatLive) {
     core::LifetimeSource gone;
     const core::LifetimeSource alive;
     std::vector<std::string> answers;
-    std::optional<core::JobSystem::Result<NavMesh3D>> built;
+    std::optional<core::Result<NavMesh3D>> built;
     NavMeshSettings3D carved = settings();
     carved.obstacles = true;
     const auto source = std::make_shared<const SourceGeometry3D>(splitRoom(2.0F));
 
     // clang-format off
-    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, carved, [&answers](core::JobSystem::Result<NavMesh3D>) {
+    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, carved, [&answers](core::Result<NavMesh3D>) {
         answers.emplace_back("the build of the ended owner");
     }, gone.getLifetime());
     // clang-format on
     gone.end();
-    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, carved, [&built](core::JobSystem::Result<NavMesh3D> value) { built = std::move(value); }, alive.getLifetime());
+    NavMesh3D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends3D::getRecast(), source, carved, [&built](core::Result<NavMesh3D> value) { built = std::move(value); }, alive.getLifetime());
     ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
-    ASSERT_TRUE(built->isOk()) << built->error;
+    ASSERT_TRUE(built->isOk()) << built->getFailure().message;
 
-    NavMesh3D& mesh = *built->value;
+    NavMesh3D mesh = std::move(*built).getValue();
     static_cast<void>(mesh.addObstacle(NavObstacle3D::box({0.0F, 0.5F, 0.0F}, {0.8F, 0.5F, 1.2F})));
-    mesh.whenUpToDate([&answers](const std::string&) { answers.emplace_back("the update of the ended owner"); }, gone.getLifetime());
-    mesh.whenUpToDate([&answers](const std::string& error) { answers.push_back("up to date" + error); }, alive.getLifetime());
+    mesh.whenUpToDate([&answers](const core::Result<void>&) { answers.emplace_back("the update of the ended owner"); }, gone.getLifetime());
+    mesh.whenUpToDate([&answers](const core::Result<void>& result) { answers.emplace_back(result.isOk() ? "up to date" : "a failure"); }, alive.getLifetime());
     mesh.update(&fixture.engine().getJobs());
     ASSERT_TRUE(fixture.frameUntil([&mesh] { return mesh.isUpToDate(); }));
     EXPECT_EQ(answers, std::vector<std::string>{"up to date"});

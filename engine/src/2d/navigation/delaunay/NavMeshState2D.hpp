@@ -19,7 +19,9 @@
 #include "2d/navigation/delaunay/TileGrid2D.hpp"
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -53,7 +55,7 @@ struct NavMeshState2D {
 
     // Who hears once the mesh is up to date, until its owner ends.
     struct Waiter {
-        std::function<void(std::string)> callback;
+        std::function<void(core::Result<void>)> callback;
         core::Lifetime owner;
     };
 
@@ -64,7 +66,7 @@ struct NavMeshState2D {
         std::unique_ptr<NavMeshState2D> state;
         std::atomic<std::size_t> remaining{0};
         std::mutex mutex;
-        std::string error;
+        std::optional<core::Failure> failure;
         navigation2d::Backend2D::BakeCallback callback;
         core::Lifetime owner;
     };
@@ -113,8 +115,8 @@ struct NavMeshState2D {
 
     void place(std::size_t tile, Built built);
     [[nodiscard]] Work prepare(std::size_t tile);
-    void finish(std::size_t tile, core::JobSystem::Result<Built> result);
-    void notify(const std::string& error);
+    void finish(std::size_t tile, core::Result<Built> result);
+    void notify(const core::Result<void>& result);
     void markTiles(const math::Rect2D& area, const std::shared_ptr<const SourceGeometry2D>& source = {});
     void markTile(std::size_t tile);
 };

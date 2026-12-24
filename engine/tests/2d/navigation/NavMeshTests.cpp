@@ -19,6 +19,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawProvider.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Random.hpp"
@@ -479,11 +480,11 @@ TEST_F(NavMesh2DTest, BuildsTheSameMeshInJobsAsOnOneThread) {
     addPolygons(source, random, 20, 5);
     const NavMesh2D serial = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
 
-    std::optional<core::JobSystem::Result<NavMesh2D>> built;
-    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), std::make_shared<const SourceGeometry2D>(source), settings(), [&built](core::JobSystem::Result<NavMesh2D> value) { built = std::move(value); });
+    std::optional<core::Result<NavMesh2D>> built;
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), std::make_shared<const SourceGeometry2D>(source), settings(), [&built](core::Result<NavMesh2D> value) { built = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
-    ASSERT_TRUE(built->isOk()) << built->error;
-    EXPECT_EQ(built->value->getTriangles().corners, serial.getTriangles().corners);
+    ASSERT_TRUE(built->isOk()) << built->getFailure().message;
+    EXPECT_EQ(built->getValue().getTriangles().corners, serial.getTriangles().corners);
 }
 
 // Work whose owner ended answers nobody, while the owners that live still hear theirs.
@@ -492,23 +493,23 @@ TEST_F(NavMesh2DTest, AnswersOnlyTheOwnersThatLive) {
     core::LifetimeSource gone;
     const core::LifetimeSource alive;
     std::vector<std::string> answers;
-    std::optional<core::JobSystem::Result<NavMesh2D>> built;
+    std::optional<core::Result<NavMesh2D>> built;
     const auto source = std::make_shared<const SourceGeometry2D>(floor(300.0F, 200.0F));
 
     // clang-format off
-    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&answers](core::JobSystem::Result<NavMesh2D>) {
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&answers](core::Result<NavMesh2D>) {
         answers.emplace_back("the build of the ended owner");
     }, gone.getLifetime());
     // clang-format on
     gone.end();
-    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&built](core::JobSystem::Result<NavMesh2D> value) { built = std::move(value); }, alive.getLifetime());
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&built](core::Result<NavMesh2D> value) { built = std::move(value); }, alive.getLifetime());
     ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
-    ASSERT_TRUE(built->isOk()) << built->error;
+    ASSERT_TRUE(built->isOk()) << built->getFailure().message;
 
-    NavMesh2D& mesh = *built->value;
+    NavMesh2D mesh = std::move(*built).getValue();
     static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({150.0F, 100.0F}, 10.0F)));
-    mesh.whenUpToDate([&answers](const std::string&) { answers.emplace_back("the update of the ended owner"); }, gone.getLifetime());
-    mesh.whenUpToDate([&answers](const std::string& error) { answers.push_back("up to date" + error); }, alive.getLifetime());
+    mesh.whenUpToDate([&answers](const core::Result<void>&) { answers.emplace_back("the update of the ended owner"); }, gone.getLifetime());
+    mesh.whenUpToDate([&answers](const core::Result<void>& result) { answers.emplace_back(result.isOk() ? "up to date" : "a failure"); }, alive.getLifetime());
     mesh.update(&fixture.engine().getJobs());
     ASSERT_TRUE(fixture.frameUntil([&mesh] { return mesh.isUpToDate(); }));
     EXPECT_EQ(answers, std::vector<std::string>{"up to date"});

@@ -15,10 +15,10 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
@@ -106,13 +106,13 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend, or with a backend of `getBackends`, on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread, unless the owner ended by then.
-    using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>>)>;
+    using ShapeCompletion = std::function<void(core::Result<std::shared_ptr<const CollisionShape3D>>)>;
     void createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion, core::Lifetime owner = {}) const;
     void createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion, core::Lifetime owner = {}) const;
 
     // Makes a template of soft bodies with the selected backend at once, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread, unless the owner ended by then. Throws as `Backend::createSoftBodyShape` does.
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
-    using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
+    using SoftBodyShapeCompletion = std::function<void(core::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
 

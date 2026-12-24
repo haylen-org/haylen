@@ -23,7 +23,9 @@
 #include "3d/navigation/recast/TileMesh.hpp"
 #include "haylen/3d/navigation/Backend3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -60,7 +62,7 @@ struct NavMeshState {
 
     // Who hears once the mesh is up to date, until its owner ends.
     struct Waiter {
-        std::function<void(std::string)> callback;
+        std::function<void(core::Result<void>)> callback;
         core::Lifetime owner;
     };
 
@@ -72,7 +74,7 @@ struct NavMeshState {
         std::unique_ptr<TileIndex> index;
         std::atomic<std::size_t> remaining{0};
         std::mutex mutex;
-        std::string error;
+        std::optional<core::Failure> failure;
         navigation3d::Backend3D::BakeCallback callback;
         core::Lifetime owner;
     };
@@ -122,8 +124,8 @@ struct NavMeshState {
     void start();
     void place(std::size_t column, Built built);
     [[nodiscard]] Work prepare(std::size_t column);
-    void notify(const std::string& error);
-    void finish(std::size_t column, core::JobSystem::Result<Built> result);
+    void notify(const core::Result<void>& result);
+    void finish(std::size_t column, core::Result<Built> result);
     void markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry3D>& source = {});
     void markColumn(std::size_t index);
     void markLinkColumn(const NavLink3D& link);

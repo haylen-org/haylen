@@ -9,6 +9,7 @@
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DProvider.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -54,7 +55,7 @@ class LentNavMesh3D final : public NavMesh3DProvider {
   private:
     LentNavMesh3D(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
 
-    [[nodiscard]] static std::function<void(std::string)> settleWith(HaylenCallback done);
+    [[nodiscard]] static std::function<void(core::Result<void>)> settleWith(HaylenCallback done);
 
     // Runs a query with the options of the plugin, whose values the mesh checks, and answers `invalid` for the values that it refuses.
     template <typename Query> auto ask(const NavMesh3DClient::Query& query, Query&& run) const;

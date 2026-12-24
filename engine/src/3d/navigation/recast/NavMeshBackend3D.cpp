@@ -18,7 +18,7 @@
 #include "3d/navigation/recast/NavMeshState.hpp"
 #include "3d/navigation/recast/NearestPolygon.hpp"
 #include "3d/navigation/recast/RandomPoints.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d::recast {
@@ -343,20 +343,14 @@ void NavMeshBackend3D::update(core::JobSystem* jobs) {
 
         NavMeshState::Work work = state->prepare(index);
         if (jobs == nullptr) {
-            core::JobSystem::Result<NavMeshState::Built> result;
-            try {
-                result.value.emplace(NavMeshState::buildColumn(state->settings, state->grid, std::move(work)));
-            } catch (const std::exception& exception) {
-                result.error = core::ExceptionText::describe(exception);
-            }
-            state->finish(index, std::move(result));
+            state->finish(index, core::Result<NavMeshState::Built>::attempt([&] { return NavMeshState::buildColumn(state->settings, state->grid, std::move(work)); }));
             continue;
         }
 
         // clang-format off
         jobs->run([settings = state->settings, grid = state->grid, work = std::move(work)]() mutable {
             return NavMeshState::buildColumn(settings, grid, std::move(work));
-        }, [weak = std::weak_ptr<NavMeshState>(state), index](core::JobSystem::Result<NavMeshState::Built> result) {
+        }, [weak = std::weak_ptr<NavMeshState>(state), index](core::Result<NavMeshState::Built> result) {
             if (const std::shared_ptr<NavMeshState> owner = weak.lock()) {
                 owner->finish(index, std::move(result));
             }
@@ -365,9 +359,9 @@ void NavMeshBackend3D::update(core::JobSystem* jobs) {
     }
 }
 
-void NavMeshBackend3D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
+void NavMeshBackend3D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
     if (state->pending == 0) {
-        callback({});
+        callback(core::Result<void>());
         return;
     }
 

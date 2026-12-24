@@ -12,6 +12,7 @@
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -22,7 +23,7 @@ class FlowField final {
   public:
     void compute(const Grid& grid, std::span<const Grid::Cell> goals, bool diagonal = true);
 
-    using FieldCallback = std::function<void(core::JobSystem::Result<FlowField>)>;
+    using FieldCallback = std::function<void(core::Result<FlowField>)>;
 
     // Computes the field of the grid, such as the one of `Grid::getSnapshot`, on the task pool, and calls back on the frame thread with it. The end of the owner drops the callback.
     static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Grid::Cell> goals, bool diagonal, FieldCallback callback, core::Lifetime owner = {});
