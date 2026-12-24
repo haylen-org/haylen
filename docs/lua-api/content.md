@@ -134,7 +134,7 @@ end
 
 #### content.isLocal(path)
 
-Returns whether every byte of an asset is on the device, by its path relative to the `content` folder, so loading it never waits for a download. An asset that does not exist counts as on the device, and loading it reports that it is missing.
+Returns whether every byte of an asset is on the device, by its path relative to the `content` folder, so loading it never waits for a download. An asset that does not exist counts as on the device, and loading it reports that it is missing. An asset that a package mounted over the app replaces, such as one of a mod, and a file of a file system that a plugin mounts count as on the device too.
 
 On the web the content store lives in the browser. There an asset counts once the page read its bytes in during the visit. The calls `assets.loadAsync`, `content.prefetchAsync` and a preload group read them in without a download when the store holds them, and the required content is always read in before the app starts.
 
@@ -201,7 +201,7 @@ print(string.format('%d files, %d shards open, %.1f KiB/s', stats.catalogFiles, 
 Brings assets onto the device without loading them, and returns a promise that resolves to `true` once every one of them is there. A later `assets.load`, `assets.loadAsync` or preload of the group reads the bytes from the device at once and only then decodes the assets into memory, so prefetching costs storage and no memory.
 
 - The argument `groupOrPaths` is the name of a [preload group](assets.md#preload-groups), whose folders count with every asset in them, or a list of asset paths.
-- The optional `progress` function receives a table with `receivedBytes` and `totalBytes` as bytes arrive.
+- The optional `progress` function receives a table with `receivedBytes` and `totalBytes` as bytes arrive. When every asset is on the device already, it runs once with `1` of `1`.
 - The optional `options` table takes the keys below, and any other key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
@@ -341,7 +341,7 @@ end)
 
 #### content.cancel()
 
-Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. A check that waits for the content key of a key provider ends once the provider answered.
+Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. A stopped check or download counts as a failure like any other, so `content.status()` reads `'failed'` and the event `contentUpdateFailed` arrives with the code `networkCancelled`. A check that waits for the content key of a key provider ends once the provider answered.
 
 ```lua
 local content = require('haylen.content')
@@ -383,7 +383,7 @@ These messages are raised by the functions, or reach the promise of a load throu
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | An options table has a key other than `owner`. |
+| `Unknown option "<key>".` | An options table has a key other than `owner` and `cancel`, or other than `owner` in `content.addPackSource`, or the table of the progress function of a source of packs has a key other than `receivedBytes` and `totalBytes`. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `The asset "<path>" does not exist.` | The function `content.prefetchAsync` names an asset that the package lacks. |
 | `The asset group "<name>" is not defined.` | The functions `content.prefetchAsync` or `content.isGroupLocal` name a group that was never defined. |
