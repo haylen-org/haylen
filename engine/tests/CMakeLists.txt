@@ -998,7 +998,6 @@ if(HAYLEN_CPP_TEMPLATE)
   # The generated project of an app writes the plugins and the native libraries that it links in, and the program of the template links no plugin of an app and no native library, and every optional plugin of the build, as the players of the SDK.
   add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/native/AppNativeLibraries.cpp")
   target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player haylen-built-in-plugins)
-  haylen_open_shader_files(haylen-cpp-template haylen-shader-files)
   set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-cpp-template)
 endif()

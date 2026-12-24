@@ -207,12 +207,15 @@ haylen_open_shader_files(haylen-tests haylen-shader-files haylen-test-shaders)
 
 | Target | Packages that it waits for |
 | --- | --- |
-| `haylen`, `haylen-headless`, `haylen-server`, `haylen-cpp-template` | `haylen-shader-files` |
+| `haylen` and `haylen-server` | `haylen-shader-files` |
+| `haylen-headless-player`, and through it `haylen-headless`, `haylen-cpp-template` and the program of any project that links it | `haylen-shader-files` |
 | `haylen-tests`, `haylen-lua-tests` | `haylen-shader-files` and `haylen-test-shaders` |
 | `haylen-gpu-tests`, `haylen-gltf-tests` and the benchmarks | `haylen-shader-files` |
 | `haylen-sdk` and `haylen-framework` | `haylen-shader-files` |
 
-A new program that opens a package of 3D as it runs calls the function too. A change of a shader compiles its package again and links no program again.
+The app of [`haylen_add_app`](embedding.md#haylen_add_app) opens no package of the build tree. It carries the packages of 3D in the folder `haylen-shaders` of its `CONTENT`, which the content tool writes, so its link waits for none.
+
+A new program of the engine that opens a package of 3D as it runs calls the function too. A change of a shader compiles its package again and links no program again.
 
 The CMake target `haylen-shader-packages` builds every shader package of a tree and nothing else, such as with `haylen engine build --cmake-target haylen-shader-packages`, and CI keeps the stages that its jobs made between its runs, as [the stages of the shaders](testing.md#the-stages-of-the-shaders) describes.
 
