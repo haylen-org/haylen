@@ -1215,9 +1215,6 @@ struct Renderer3D::State {
     void renderFace(ViewState3D& view);
     [[nodiscard]] static bool awaitsLight(const ViewState3D& view) noexcept;
 
-    // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
-    template <typename Work> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work);
-
     // Throws the sentence that says why the views of an impostor cannot draw the model: a material that blends, or a feature or a variant of a shader that the app leaves out.
     void checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const;
     void drawImpostors(graphics::FrameSource& source);
@@ -2576,18 +2573,6 @@ void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
     if (found->second->isBlocked()) {
         throw std::invalid_argument(std::format("The tone mapping of 3D views \"{}\" is blocked. Unblock its connection before a camera names it.", camera.post.toneMapping));
     }
-}
-
-template <typename Work> void Renderer3D::State::captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work) {
-    shared.composer.beginCapture(target, clear);
-    try {
-        work();
-    } catch (...) {
-        shared.composer.endCapture();
-        throw;
-    }
-
-    shared.composer.endCapture();
 }
 
 // How the effects and the antialiasings run on the device, for the views and the capabilities alike: what each one says for itself, or that it does not run where it reads images of the view that the device cannot give it.
@@ -7979,7 +7964,7 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
     const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, shared.depth.depthRange, shared.depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options)};
-    captureInto(image, math::Color::black(), [&] { shared.composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
+    shared.captureInto(image, math::Color::black(), [&] { shared.composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
 
     draw.image = image;
     lenses.push_back(std::move(draw));
@@ -11058,7 +11043,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         .lockedExposure = job.exposure,
         .measuresWhole = measures,
     };
-    captureInto(job.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0); });
+    shared.captureInto(job.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0); });
 }
 
 // The read of a tile lands on the frame thread, where the core of the tile goes into its place in the image, and the next tile or the end of the capture follows. A read of a capture that left, since its owner ended, lands on nothing.
@@ -11663,7 +11648,7 @@ void Renderer3D::State::drawSkyFaces(SkyJob& job, graphics::FrameSource& source)
         }
 
         const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
-        captureInto(target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
+        shared.captureInto(target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
     }
 }
 
@@ -11711,7 +11696,7 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
     const math::Vec2 size = face.target.getSize();
     const auto [format, samples] = checkCamera(camera);
     const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
-    captureInto(face.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0); });
+    shared.captureInto(face.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0); });
     ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? shared.stats.reflectionProbeFaces : shared.stats.lightProbeFaces);
 }
 
@@ -11770,7 +11755,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
         shared.stillParameters.remove(Wind3D::kCollection);
         const auto [format, samples] = checkCamera(cells.front().camera);
         // clang-format off
-        captureInto(impostorTarget, math::Color::transparent(), [&] {
+        shared.captureInto(impostorTarget, math::Color::transparent(), [&] {
             for (const ImpostorBakes3D::Cell& cell : cells) {
                 const auto side = static_cast<float>(cell.side);
                 const ViewSight3D sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
@@ -11812,7 +11797,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         .groupProjection = job.groupProjection,
     };
     // clang-format off
-    captureInto(job.target, math::Color::transparent(), [&] {
+    shared.captureInto(job.target, math::Color::transparent(), [&] {
         const std::size_t first = addView(job.world, sight, sight.area, samples, format);
         shared.composer.addEntry(source, first, 0);
         if (job.paired) {
@@ -12073,7 +12058,7 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
 
     preparePickImages();
     // clang-format off
-    captureInto(pickTarget, math::Color::transparent(), [&] {
+    shared.captureInto(pickTarget, math::Color::transparent(), [&] {
         for (PickJob& job : picks) {
             if (job.step == PickStep::Drawing) {
                 drawPick(job, source);

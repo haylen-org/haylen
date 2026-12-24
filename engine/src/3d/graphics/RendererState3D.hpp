@@ -36,7 +36,9 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/PipelineWaits.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
 
@@ -78,6 +80,19 @@ struct RendererState3D {
     [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const ViewState3D& view, bool first, bool last, bool resolves) const;
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const ViewState3D& view, bool first, bool last) const;
     void prepareScreenTexels();
+
+    // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
+    template <typename Work> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work) {
+        composer.beginCapture(target, clear);
+        try {
+            work();
+        } catch (...) {
+            composer.endCapture();
+            throw;
+        }
+
+        composer.endCapture();
+    }
 
     // Whether a view shows clouds with a body on a device that marches through them.
     [[nodiscard]] bool asksForCloudVolume(const ViewState3D& view) const noexcept;
