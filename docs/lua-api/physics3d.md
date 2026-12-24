@@ -3268,15 +3268,12 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `No 3D physics backend runs, so no 3D world can start. Take "haylen.physics3d.jolt" out of "engine.remove" in "haylen.json", or add a plugin with a backend of its own.` | The app removed the backend of the engine and brings no other. |
 | `The 3D physics backend "<name>" simulates no joints.` | A call or an option needs a [capability](#physics3dcapabilitiesbackend) that the backend of the world does not offer. The end of the sentence says what the backend lacks. |
 | `The 3D physics backend "<name>" that new worlds take is not registered. The registered backends are <names>.` | The `backend` of the `physics3d` section of `haylen.json` names a backend that no plugin adds. |
-| `The value of "physics3d.backend" in "haylen.json" must be the name of a 3D physics backend, such as "jolt".` | The key `backend` of the section holds another value. |
-| `The "physics3d" section of "haylen.json" must be an object of settings, such as <example>.` | The section holds another value. |
-| `Unknown key "<key>" in the "physics3d" section of "haylen.json".` | The section has a key that it does not take. |
-| `The value of "physics3d.<key>" in "haylen.json" has the wrong type.` | A setting of the section holds another type. |
-| `The value of "physics3d.gravity" in "haylen.json" must be a list of three numbers, such as [0, -1.62, 0].` | The `gravity` of the section holds another value. |
-| `The value of "gravity" must be a vector of three finite numbers.` | The `gravity` of a world is not finite. The settings of `haylen.json` put `physics3d.` before the key and name the file. |
-| `The value of "physics3d.categories" in "haylen.json" must be a list of up to 32 names, such as ["ground", "player"].` | The `categories` of the section hold another value. |
-| `Item <index> of "physics3d.categories" in "haylen.json" must be a name that is not empty.` | A name of the `categories` is empty or no text. |
-| `The category "<name>" appears twice in "physics3d.categories" in "haylen.json".` | Two names of the `categories` are equal. |
+| `The key "physics3d" of "haylen.json" has the unknown key "<key>".` | The section has a key that it does not take. |
+| `The key "physics3d" of "haylen.json" needs an object, not <value>.` | The section holds another value. |
+| `The key "physics3d.<key>" of "haylen.json" needs <what it needs>, not <value>.` | A setting, the `backend` or a name of the `categories` holds a value of another type or out of its range, such as `The key "physics3d.threads" of "haylen.json" needs a whole number from 1 to 64, not 0.`. |
+| `The key "physics3d.categories[<index>]" of "haylen.json" repeats the category "<name>", which an earlier item names.` | Two names of the `categories` are equal. The items count from 0. |
+| `The value of "gravity" must be a vector of three finite numbers.` | The `gravity` of a world is not finite. |
+| `The value of "<setting>" must be from <lowest> to <highest>.` | A setting of a world is out of its range, such as `threads` of 0. |
 | `No 3D collision category is named "<name>". The categories of "physics3d.categories" in "haylen.json" are <names>.` | A `category` or a `mask` names a category that the section does not list. |
 | `The app holds <count> live 3D physics worlds, the most at once. Destroy the worlds it no longer steps.` | The app made too many worlds. |
 | `The 3D physics world holds "maxBodies" bodies already, rigid and soft together. Raise "maxBodies" in the "physics3d" section of "haylen.json" or in the options of the world, or destroy bodies it no longer needs.` | A world has no room for another soft body. |

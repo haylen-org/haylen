@@ -1,120 +1,78 @@
 #include "haylen/3d/physics/WorldSettings3D.hpp"
 
-#include "haylen/3d/physics/CollisionCategories3D.hpp"
-
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <format>
-#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
-#include <utility>
+
+#include "haylen/3d/physics/CollisionCategories3D.hpp"
 
 namespace haylen::physics3d {
 
-template <typename T> void WorldSettings3D::readValue(const core::Json& section, std::string_view key, T& target) {
-    const auto found = section.find(key);
-    if (found == section.end()) {
-        return;
-    }
-
-    const core::Json& value = *found;
-    if constexpr (std::is_same_v<T, bool>) {
-        if (!value.is_boolean()) {
-            throw std::invalid_argument(std::format("The value of \"physics3d.{}\" in \"haylen.json\" has the wrong type.", key));
-        }
-
-        target = value.get<bool>();
-    } else if constexpr (std::is_integral_v<T>) {
-        if (!value.is_number_integer() || !std::in_range<T>(value.get<std::int64_t>())) {
-            throw std::invalid_argument(std::format("The value of \"physics3d.{}\" in \"haylen.json\" has the wrong type.", key));
-        }
-
-        target = static_cast<T>(value.get<std::int64_t>());
-    } else {
-        if (!value.is_number() || !std::isfinite(value.get<double>()) || std::abs(value.get<double>()) > std::numeric_limits<T>::max()) {
-            throw std::invalid_argument(std::format("The value of \"physics3d.{}\" in \"haylen.json\" has the wrong type.", key));
-        }
-
-        target = value.get<T>();
-    }
-}
-
-void WorldSettings3D::readGravity(const core::Json& section, math::Vec3& target) {
-    const auto found = section.find("gravity");
-    if (found == section.end()) {
-        return;
-    }
-
-    const core::Json& value = *found;
-    const bool isVector = value.is_array() && value.size() == 3 && value[0].is_number() && value[1].is_number() && value[2].is_number();
-    if (!isVector) {
-        throw std::invalid_argument("The value of \"physics3d.gravity\" in \"haylen.json\" must be a list of three numbers, such as [0, -1.62, 0].");
-    }
-
-    target = {value[0].get<float>(), value[1].get<float>(), value[2].get<float>()};
-}
-
-void WorldSettings3D::readSection(const core::Json& section) {
-    if (!section.is_object()) {
-        throw std::invalid_argument("The \"physics3d\" section of \"haylen.json\" must be an object of settings, such as {\"velocitySteps\": 10}.");
-    }
-
-    for (const auto& [key, value] : section.items()) {
-        if (std::ranges::find(kKeys, key) == kKeys.end() && key != CollisionCategories3D::kKey && key != kBackendKey) {
-            throw std::invalid_argument(std::format("Unknown key \"{}\" in the \"physics3d\" section of \"haylen.json\".", key));
-        }
-    }
-
-    readGravity(section, gravity);
-    readValue(section, "collisionSteps", collisionSteps);
-    readValue(section, "velocitySteps", velocitySteps);
-    readValue(section, "positionSteps", positionSteps);
-    readValue(section, "sleepEnabled", sleepEnabled);
-    readValue(section, "timeBeforeSleep", timeBeforeSleep);
-    readValue(section, "sleepVelocity", sleepVelocity);
-    readValue(section, "speculativeContactDistance", speculativeContactDistance);
-    readValue(section, "penetrationSlop", penetrationSlop);
-    readValue(section, "restitutionThreshold", restitutionThreshold);
-    readValue(section, "hitThreshold", hitThreshold);
-    readValue(section, "maxBodies", maxBodies);
-    readValue(section, "maxBodyPairs", maxBodyPairs);
-    readValue(section, "maxContactConstraints", maxContactConstraints);
-    readValue(section, "threads", threads);
-    readValue(section, "interpolate", interpolate);
-    readValue(section, "enhancedInternalEdgeRemoval", enhancedInternalEdgeRemoval);
-    validate("physics3d.", " in \"haylen.json\"");
-}
-
-void WorldSettings3D::requireRange(std::string_view prefix, std::string_view place, std::string_view key, double value, double lowest, double highest) {
-    if (value < lowest || value > highest || std::isnan(value)) {
-        throw std::invalid_argument(std::format("The value of \"{}{}\"{} must be from {:.10g} to {:.10g}.", prefix, key, place, lowest, highest));
-    }
-}
-
 // Friction acts through the impulses of the velocity step before, so a world solves velocities at least twice in each step.
-void WorldSettings3D::validate(std::string_view prefix, std::string_view place) const {
-    const bool finiteGravity = std::isfinite(gravity.x) && std::isfinite(gravity.y) && std::isfinite(gravity.z);
-    if (!finiteGravity) {
-        throw std::invalid_argument(std::format("The value of \"{}gravity\"{} must be a vector of three finite numbers.", prefix, place));
+template <typename Visit> void WorldSettings3D::visitRanges(Visit visit) {
+    constexpr float kLongest = 1.0e6F;
+    visit("collisionSteps", &WorldSettings3D::collisionSteps, 1, kMaxSteps);
+    visit("velocitySteps", &WorldSettings3D::velocitySteps, 2, kMaxSteps);
+    visit("positionSteps", &WorldSettings3D::positionSteps, 0, kMaxSteps);
+    visit("timeBeforeSleep", &WorldSettings3D::timeBeforeSleep, 0.0F, kLongest);
+    visit("sleepVelocity", &WorldSettings3D::sleepVelocity, 0.0F, kLongest);
+    visit("speculativeContactDistance", &WorldSettings3D::speculativeContactDistance, 0.0F, kLongest);
+    visit("penetrationSlop", &WorldSettings3D::penetrationSlop, 0.0F, kLongest);
+    visit("restitutionThreshold", &WorldSettings3D::restitutionThreshold, 0.0F, kLongest);
+    visit("hitThreshold", &WorldSettings3D::hitThreshold, 0.0F, kLongest);
+    visit("maxBodies", &WorldSettings3D::maxBodies, 1, kMaxCount);
+    visit("maxBodyPairs", &WorldSettings3D::maxBodyPairs, 1, kMaxCount);
+    visit("maxContactConstraints", &WorldSettings3D::maxContactConstraints, 1, kMaxCount);
+    visit("threads", &WorldSettings3D::threads, 1, kMaxThreads);
+}
+
+void WorldSettings3D::readSection(const core::JsonReader& section) {
+    section.requireObject();
+    for (const auto& [key, value] : section.getValue().items()) {
+        if (std::ranges::find(kKeys, key) == kKeys.end() && key != CollisionCategories3D::kKey && key != kBackendKey) {
+            section.failUnknownKey(key);
+        }
     }
 
-    constexpr double kLongest = 1.0e6;
-    requireRange(prefix, place, "collisionSteps", collisionSteps, 1, kMaxSteps);
-    requireRange(prefix, place, "velocitySteps", velocitySteps, 2, kMaxSteps);
-    requireRange(prefix, place, "positionSteps", positionSteps, 0, kMaxSteps);
-    requireRange(prefix, place, "timeBeforeSleep", timeBeforeSleep, 0, kLongest);
-    requireRange(prefix, place, "sleepVelocity", sleepVelocity, 0, kLongest);
-    requireRange(prefix, place, "speculativeContactDistance", speculativeContactDistance, 0, kLongest);
-    requireRange(prefix, place, "penetrationSlop", penetrationSlop, 0, kLongest);
-    requireRange(prefix, place, "restitutionThreshold", restitutionThreshold, 0, kLongest);
-    requireRange(prefix, place, "hitThreshold", hitThreshold, 0, kLongest);
-    requireRange(prefix, place, "maxBodies", maxBodies, 1, kMaxCount);
-    requireRange(prefix, place, "maxBodyPairs", maxBodyPairs, 1, kMaxCount);
-    requireRange(prefix, place, "maxContactConstraints", maxContactConstraints, 1, kMaxCount);
-    requireRange(prefix, place, "threads", threads, 1, kMaxThreads);
+    section.readInto("gravity", gravity);
+    section.readInto("sleepEnabled", sleepEnabled);
+    section.readInto("interpolate", interpolate);
+    section.readInto("enhancedInternalEdgeRemoval", enhancedInternalEdgeRemoval);
+
+    // clang-format off
+    visitRanges([this, &section]<typename Number>(std::string_view key, Number WorldSettings3D::* setting, Number lowest, Number highest) {
+        const std::optional<core::JsonReader> found = section.find(key);
+        if (!found) {
+            return;
+        }
+
+        const Number number = found->read<Number>();
+        if (number < lowest || number > highest) {
+            found->fail(std::format("a {} from {} to {:.10g}", std::is_integral_v<Number> ? "whole number" : "number", lowest, static_cast<double>(highest)));
+        }
+
+        this->*setting = number;
+    });
+    // clang-format on
+}
+
+void WorldSettings3D::validate() const {
+    if (!std::isfinite(gravity.x) || !std::isfinite(gravity.y) || !std::isfinite(gravity.z)) {
+        throw std::invalid_argument("The value of \"gravity\" must be a vector of three finite numbers.");
+    }
+
+    // clang-format off
+    visitRanges([this]<typename Number>(std::string_view key, Number WorldSettings3D::* setting, Number lowest, Number highest) {
+        const Number number = this->*setting;
+        if (!(number >= lowest && number <= highest)) {
+            throw std::invalid_argument(std::format("The value of \"{}\" must be from {} to {:.10g}.", key, lowest, static_cast<double>(highest)));
+        }
+    });
+    // clang-format on
 }
 
 } // namespace haylen::physics3d

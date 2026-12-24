@@ -27,6 +27,7 @@
 #include "haylen/3d/physics/CollisionCategories3D.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 
@@ -67,7 +68,8 @@ class GltfFuzzer final {
     // The world that the physics of every input joins and leaves, which lives until the process ends, with the collision systems that the test files name.
     struct Scene {
         Scene() {
-            categories.readSection(haylen::core::Json::parse(R"({"categories": ["props", "ghosts"]})"));
+            const haylen::core::Json section = haylen::core::Json::parse(R"({"categories": ["props", "ghosts"]})");
+            categories.readSection(haylen::core::JsonReader::fromSection(section, "haylen.json", "physics3d"));
         }
 
         haylen::physics3d::jolt::Backend3D backend{};

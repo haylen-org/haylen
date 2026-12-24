@@ -135,7 +135,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     [[nodiscard]] bool isMoving() const;
 
     // Chooses the backend that `physics3d.backend` of `haylen.json` names. Throws `std::invalid_argument` for a value that is no name.
-    void readBackend(const core::Json& section);
+    void readBackend(const core::JsonReader& section);
 
     // Worlds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;

@@ -12,6 +12,7 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::physics3d {
 
@@ -92,20 +93,20 @@ TEST_F(CollisionFilter3DTest, ChangesTheFilterOfABodyWhileItLives) {
 
 TEST_F(CollisionFilter3DTest, NamesTheCategoriesOfHaylenJsonInTheOrderOfTheirBits) {
     CollisionCategories3D categories;
-    categories.readSection(core::Json::parse(R"({"categories": ["ground", "player", "enemy"], "velocitySteps": 8})"));
+    categories.readSection(core::JsonReader::fromSection(core::Json::parse(R"({"categories": ["ground", "player", "enemy"], "velocitySteps": 8})"), "haylen.json", "physics3d"));
     EXPECT_EQ(categories.getBit("ground"), 1U);
     EXPECT_EQ(categories.getBit("enemy"), 4U);
     EXPECT_EQ(categories.getNames().size(), 3U);
 
     WorldSettings3D settings;
-    settings.readSection(core::Json::parse(R"({"categories": ["ground"], "velocitySteps": 8})"));
+    settings.readSection(core::JsonReader::fromSection(core::Json::parse(R"({"categories": ["ground"], "velocitySteps": 8})"), "haylen.json", "physics3d"));
     EXPECT_EQ(settings.velocitySteps, 8);
 
     // clang-format off
     const auto refusal = [](const char* section) {
         try {
             CollisionCategories3D read;
-            read.readSection(core::Json::parse(section));
+            read.readSection(core::JsonReader::fromSection(core::Json::parse(section), "haylen.json", "physics3d"));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -113,9 +114,9 @@ TEST_F(CollisionFilter3DTest, NamesTheCategoriesOfHaylenJsonInTheOrderOfTheirBit
         return std::string();
     };
     // clang-format on
-    EXPECT_EQ(refusal(R"({"categories": ["a", "a"]})"), "The category \"a\" appears twice in \"physics3d.categories\" in \"haylen.json\".");
-    EXPECT_EQ(refusal(R"({"categories": [""]})"), "Item 1 of \"physics3d.categories\" in \"haylen.json\" must be a name that is not empty.");
-    EXPECT_EQ(refusal(R"({"categories": "ground"})"), "The value of \"physics3d.categories\" in \"haylen.json\" must be a list of up to 32 names, such as [\"ground\", \"player\"].");
+    EXPECT_EQ(refusal(R"({"categories": ["a", "a"]})"), "The key \"physics3d.categories[1]\" of \"haylen.json\" repeats the category \"a\", which an earlier item names.");
+    EXPECT_EQ(refusal(R"({"categories": [""]})"), "The key \"physics3d.categories[0]\" of \"haylen.json\" needs a name that is not empty, not \"\".");
+    EXPECT_EQ(refusal(R"({"categories": "ground"})"), "The key \"physics3d.categories\" of \"haylen.json\" needs a list of up to 32 names, such as [\"ground\", \"player\"], not \"ground\".");
     try {
         static_cast<void>(categories.getBit("water"));
         FAIL() << "An unknown category had a bit.";

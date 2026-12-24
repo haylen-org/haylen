@@ -16,6 +16,7 @@
 #include "haylen/3d/physics/Raycast3D.hpp"
 #include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -146,7 +147,7 @@ TEST_F(PhysicsWorld3DTest, MovesItsOriginWithItsBodiesJointsPulleysAndHelpers) {
 
 TEST_F(PhysicsWorld3DTest, ReadsThePhysics3DSectionOfHaylenJson) {
     WorldSettings3D settings;
-    settings.readSection(core::Json::parse(R"({"gravity": [0, -1.62, 0], "velocitySteps": 8, "sleepEnabled": false, "maxBodies": 2048})"));
+    settings.readSection(core::JsonReader::fromSection(core::Json::parse(R"({"gravity": [0, -1.62, 0], "velocitySteps": 8, "sleepEnabled": false, "maxBodies": 2048})"), "haylen.json", "physics3d"));
     EXPECT_EQ(settings.gravity.y, -1.62F);
     EXPECT_EQ(settings.velocitySteps, 8);
     EXPECT_FALSE(settings.sleepEnabled);
@@ -154,13 +155,20 @@ TEST_F(PhysicsWorld3DTest, ReadsThePhysics3DSectionOfHaylenJson) {
 }
 
 TEST_F(PhysicsWorld3DTest, NamesTheKeyOfHaylenJsonThatItRefuses) {
-    WorldSettings3D settings;
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse(R"({"velocity": 8})")); }), "Unknown key \"velocity\" in the \"physics3d\" section of \"haylen.json\".");
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse(R"({"velocitySteps": 8.5})")); }), "The value of \"physics3d.velocitySteps\" in \"haylen.json\" has the wrong type.");
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse(R"({"sleepEnabled": 1})")); }), "The value of \"physics3d.sleepEnabled\" in \"haylen.json\" has the wrong type.");
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse(R"({"gravity": [0, -9.8]})")); }), "The value of \"physics3d.gravity\" in \"haylen.json\" must be a list of three numbers, such as [0, -1.62, 0].");
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse(R"({"threads": 0})")); }), "The value of \"physics3d.threads\" in \"haylen.json\" must be from 1 to 64.");
-    EXPECT_EQ(refusal([&settings] { settings.readSection(core::Json::parse("[]")); }), "The \"physics3d\" section of \"haylen.json\" must be an object of settings, such as {\"velocitySteps\": 10}.");
+    // clang-format off
+    const auto refuse = [](const char* text) {
+        const core::Json section = core::Json::parse(text);
+        WorldSettings3D settings;
+        return refusal([&] { settings.readSection(core::JsonReader::fromSection(section, "haylen.json", "physics3d")); });
+    };
+    // clang-format on
+    EXPECT_EQ(refuse(R"({"velocity": 8})"), "The key \"physics3d\" of \"haylen.json\" has the unknown key \"velocity\".");
+    EXPECT_EQ(refuse(R"({"velocitySteps": 8.5})"), "The key \"physics3d.velocitySteps\" of \"haylen.json\" needs a whole number, not 8.5.");
+    EXPECT_EQ(refuse(R"({"sleepEnabled": 1})"), "The key \"physics3d.sleepEnabled\" of \"haylen.json\" needs true or false, not 1.");
+    EXPECT_EQ(refuse(R"({"gravity": [0, -9.8]})"), "The key \"physics3d.gravity\" of \"haylen.json\" needs a list of three numbers, not [0,-9.8].");
+    EXPECT_EQ(refuse(R"({"threads": 0})"), "The key \"physics3d.threads\" of \"haylen.json\" needs a whole number from 1 to 64, not 0.");
+    EXPECT_EQ(refuse(R"({"hitThreshold": -1})"), "The key \"physics3d.hitThreshold\" of \"haylen.json\" needs a number from 0 to 1000000, not -1.");
+    EXPECT_EQ(refuse("[]"), "The key \"physics3d\" of \"haylen.json\" needs an object, not [].");
 }
 
 } // namespace haylen::physics3d

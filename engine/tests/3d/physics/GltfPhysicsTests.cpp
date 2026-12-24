@@ -19,6 +19,7 @@
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SensorEvent3D.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -32,7 +33,7 @@ class PhysicsGltf3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
 
     PhysicsGltf3DTest() {
-        categories.readSection(core::Json::parse(R"({"categories": ["props", "ghosts"]})"));
+        categories.readSection(core::JsonReader::fromSection(core::Json::parse(R"({"categories": ["props", "ghosts"]})"), "haylen.json", "physics3d"));
     }
 
     [[nodiscard]] static const std::string& source() {
@@ -329,7 +330,7 @@ TEST_F(PhysicsGltf3DTest, RefusesWhatABodyCannotHoldWithSentencesThatNameTheNode
     EXPECT_EQ(refusal(world, read([](core::Json& document) { document["extensions"]["KHR_implicit_shapes"]["shapes"][0]["type"] = "torus"; })), "The shape 0 of the glTF file \"models/physics.gltf\" is a \"torus\", which Haylen does not know. Give the collider a sphere, a box, a capsule, a cylinder, a plane or a mesh.");
     EXPECT_EQ(world.getStats().bodies, 0);
 
-    categories.readSection(core::Json::parse(R"({"categories": ["props"]})"));
+    categories.readSection(core::JsonReader::fromSection(core::Json::parse(R"({"categories": ["props"]})"), "haylen.json", "physics3d"));
     EXPECT_EQ(refusal(world, read()), "The collision filter 0 of the glTF file \"models/physics.gltf\" names the collision system \"ghosts\", which no category of \"physics3d.categories\" in \"haylen.json\" has. Add it there.");
     EXPECT_EQ(world.getStats().bodies, 0);
 }

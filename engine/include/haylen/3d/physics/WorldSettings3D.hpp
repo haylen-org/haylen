@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -42,16 +42,15 @@ struct WorldSettings3D {
     // The key of the backend in the `physics3d` section of `haylen.json`, which the plugin `haylen.physics3d` reads and the settings leave to it.
     static constexpr std::string_view kBackendKey = "backend";
 
-    // Reads the `physics3d` section of `haylen.json` over these settings and checks them, leaving its `categories` to `CollisionCategories3D` and its `backend` to the plugin. Throws `std::invalid_argument` with a sentence that names the key as `haylen.json` writes it, such as `physics3d.velocitySteps`.
-    void readSection(const core::Json& section);
+    // Reads the `physics3d` section of `haylen.json` over these settings, leaving its `categories` to `CollisionCategories3D` and its `backend` to the plugin. Throws `std::invalid_argument` with a sentence that names the key as `haylen.json` writes it, such as `physics3d.velocitySteps`, for an unknown key, a value of another type or one out of its range.
+    void readSection(const core::JsonReader& section);
 
-    // Throws `std::invalid_argument` for a value out of its range, with a sentence that names the setting with the prefix and the place, such as `physics3d.` and ` in "haylen.json"`, or neither.
-    void validate(std::string_view prefix = {}, std::string_view place = {}) const;
+    // Throws `std::invalid_argument` for a value out of its range, with a sentence that names the setting.
+    void validate() const;
 
   private:
-    template <typename T> static void readValue(const core::Json& section, std::string_view key, T& target);
-    static void readGravity(const core::Json& section, math::Vec3& target);
-    static void requireRange(std::string_view prefix, std::string_view place, std::string_view key, double value, double lowest, double highest);
+    // Hands every setting that is a number to the visitor, by its key and its member with the lowest and the highest value that it takes.
+    template <typename Visit> static void visitRanges(Visit visit);
 };
 
 } // namespace haylen::physics3d

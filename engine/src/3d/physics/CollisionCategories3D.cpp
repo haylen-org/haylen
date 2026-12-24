@@ -2,36 +2,36 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 namespace haylen::physics3d {
 
-void CollisionCategories3D::readSection(const core::Json& section) {
-    const auto found = section.find(kKey);
-    if (found == section.end()) {
+void CollisionCategories3D::readSection(const core::JsonReader& section) {
+    const std::optional<core::JsonReader> list = section.find(kKey);
+    if (!list) {
         return;
     }
 
-    const core::Json& list = *found;
-    if (!list.is_array() || list.size() > kMaxCategories) {
-        throw std::invalid_argument("The value of \"physics3d.categories\" in \"haylen.json\" must be a list of up to 32 names, such as [\"ground\", \"player\"].");
+    if (!list->isList() || list->size() > kMaxCategories) {
+        list->fail("a list of up to 32 names, such as [\"ground\", \"player\"]");
     }
 
     std::vector<std::string> read;
-    read.reserve(list.size());
-    for (std::size_t index = 0; index < list.size(); ++index) {
-        const core::Json& entry = list[index];
-        if (!entry.is_string() || entry.get_ref<const std::string&>().empty()) {
-            throw std::invalid_argument(std::format("Item {} of \"physics3d.categories\" in \"haylen.json\" must be a name that is not empty.", index + 1));
+    read.reserve(list->size());
+    for (std::size_t index = 0; index < list->size(); ++index) {
+        const core::JsonReader entry = list->item(index);
+        std::string name = entry.readText();
+        if (name.empty()) {
+            entry.fail("a name that is not empty");
         }
 
-        const std::string& name = entry.get_ref<const std::string&>();
         if (std::ranges::find(read, name) != read.end()) {
-            throw std::invalid_argument(std::format("The category \"{}\" appears twice in \"physics3d.categories\" in \"haylen.json\".", name));
+            entry.failBecause("repeats the category \"" + name + "\", which an earlier item names.");
         }
 
-        read.push_back(name);
+        read.push_back(std::move(name));
     }
 
     names = std::move(read);

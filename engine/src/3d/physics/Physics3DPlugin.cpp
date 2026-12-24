@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "3d/physics/Backends3DService.hpp"
@@ -42,10 +43,12 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -90,9 +93,10 @@ void Physics3DPlugin::start(core::Engine& engine) {
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
-        defaults.readSection(section->second);
-        categories.readSection(section->second);
-        readBackend(section->second);
+        const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
+        defaults.readSection(reader);
+        categories.readSection(reader);
+        readBackend(reader);
     }
 
     core::TypeRegistry& registry = engine.getTypes();
@@ -135,17 +139,18 @@ void Physics3DPlugin::stop(core::Engine&) {
     running = nullptr;
 }
 
-void Physics3DPlugin::readBackend(const core::Json& section) {
-    const auto found = section.find(WorldSettings3D::kBackendKey);
-    if (found == section.end()) {
+void Physics3DPlugin::readBackend(const core::JsonReader& section) {
+    const std::optional<core::JsonReader> found = section.find(WorldSettings3D::kBackendKey);
+    if (!found) {
         return;
     }
 
-    if (!found->is_string() || found->get_ref<const std::string&>().empty()) {
-        throw std::invalid_argument("The value of \"physics3d.backend\" in \"haylen.json\" must be the name of a 3D physics backend, such as \"jolt\".");
+    std::string name = found->readText();
+    if (name.empty()) {
+        found->fail("the name of a 3D physics backend, such as \"jolt\"");
     }
 
-    backends.choose(found->get<std::string>());
+    backends.choose(std::move(name));
 }
 
 std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::getWorld(nodes::World& world) {
