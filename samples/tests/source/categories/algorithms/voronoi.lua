@@ -11,7 +11,7 @@ local AlgorithmTest = require('categories.algorithms.algorithm-test')
 
 local Voronoi = haylen.class('Voronoi', AlgorithmTest)
 
--- The cells take soft tones of one family in turn, so neighbouring cells read apart without loud colors.
+-- The cells take soft tones of one family in turn, so neighboring cells read apart without loud colors.
 Voronoi.tones = {'#FF35587A', '#FF3F6E5A', '#FF6E5A3A', '#FF574A7A', '#FF2F6B70', '#FF6E4554', '#FF4F6A3A', '#FF4A5578'}
 
 Voronoi.code = [[

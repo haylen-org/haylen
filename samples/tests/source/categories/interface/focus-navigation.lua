@@ -1,4 +1,4 @@
--- The nearest control in a direction, neighbours named by id, a focus scope that keeps the focus until it is left, a row that wraps and draws its focus its own way, and going back, with the bindings of keyboards, gamepads and TV remotes.
+-- The nearest control in a direction, neighbors named by id, a focus scope that keeps the focus until it is left, a row that wraps and draws its focus its own way, and going back, with the bindings of keyboards, gamepads and TV remotes.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')

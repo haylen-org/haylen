@@ -59,7 +59,7 @@ function Fallback:enter()
     self:frame{code = Fallback.code, hint = 'M PLUS 1p comes first among the fallbacks, so it draws the symbols it has and Noto Sans Symbols 2 draws the rest. A fallback font synthesizes the bold and italic its run asks for, as "family:resolve" reports in the table.'}
 end
 
--- A labelled line keeps the height and the first baseline of its text, which places its label on that baseline.
+-- A labeled line keeps the height and the first baseline of its text, which places its label on that baseline.
 function Fallback.labelled(label, text)
     local _, height = text:size()
     return {label = label, text = text, height = height, baseline = text:frame().lines[1].baseline - graphics2d.defaultFont():ascent(26)}

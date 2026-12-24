@@ -692,7 +692,7 @@ local tree = nodes3d.tree(scene.world(self))
 local block = tree:add({name = 'block'})
 block:addComponent('lodGroup3d', {screenSizes = {0.3}})
 for _, house in ipairs(houses) do
-    house:setParent(block)
+    house:reparent(block)
 end
 
 local far = block:add({name = 'far block'})

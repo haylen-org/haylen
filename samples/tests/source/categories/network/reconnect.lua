@@ -74,7 +74,7 @@ function Reconnect.settingRows()
     return rows
 end
 
--- The bar of the wait the settings plan before an attempt, in grey until that attempt comes.
+-- The bar of the wait the settings plan before an attempt, in gray until that attempt comes.
 function Reconnect.plannedWait(attempt)
     local settings = Reconnect.settings
     local planned = math.min(settings.maxDelay, settings.initialDelay * settings.multiplier ^ (attempt - 1))

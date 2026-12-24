@@ -27,7 +27,7 @@ if watch.available() then
         end
         return state()
     end)
-    watch.onFailed(function(failure) log.warn(failure.message) end)
+    watch.onFailed(function(failure) log.warning(failure.message) end)
     watch.share(state())
 end
 ```

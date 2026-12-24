@@ -176,7 +176,7 @@ function Engine:sync()
     self:set('jump', {value = self:binding()})
 end
 
--- The play area shows a landscape with a card of the volume of every bus, the muted ones grey, and a bunny that hops each time jump is pressed.
+-- The play area shows a landscape with a card of the volume of every bus, the muted ones gray, and a bunny that hops each time jump is pressed.
 function Engine:draw(area)
     self.landscape:draw(area, area.height * 0.84, 0.75, haylen.elapsed())
 

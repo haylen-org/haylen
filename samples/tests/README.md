@@ -1,12 +1,12 @@
 # 🧪 Haylen Tests
 
-Haylen Tests is the test project of the engine: one app with a test of every engine feature, from sprites to native plugins, grouped in categories. Every test has a code, such as `PHY-004`, which the menu, the header of the test and every log line of the test show, so a failing test is reported by its code. Codes never change and are never reused, and a new test takes the next number of its category.
+Haylen Tests is the test project of the engine: one app with a test of every engine feature, from sprites to native plugins, grouped in categories. Every test has a code, such as `PHY-004`, which the menu, the header of the test and every log line of the test show, so a failing test is reported by its code. Codes never change and are never reused, and a new test takes the next number of its category, as [Codes](#codes) tells.
 
 ## Running
 
-- Desktop: `haylen app run samples/tests` runs the project in the player of the desktop SDK with hot reload, once `haylen sdk build --target player` built that SDK.
-- A target: `haylen app run samples/tests --target ios-simulator`, and the same with `tvos-simulator`, `android`, `web`, `macos`, `windows` or `linux`, once `haylen sdk build --target <target>` built the SDK of the target.
-- Automatic: the headless player of the desktop SDK runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results or whose scene failed to load, and exits with the status 1 when any test failed. The command `app build --target player` builds the native libraries and the engine part of the plugins of the project, which the headless player takes with `--native` and `--plugins` from the `auxiliary` of the product in the result:
+- Desktop: `haylen app run samples/tests` runs the project in the player of the desktop SDK with hot reload. The first run builds that SDK.
+- A target: `haylen app run samples/tests --target ios-simulator`, and the same with `tvos-simulator`, `android`, `web`, `macos`, `windows` or `linux`. The first run for a target builds its SDK.
+- Automatic: the headless player of the desktop SDK runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results or whose scene failed to load, and exits with the status 1 when any test failed. The command `app build --target player` builds the native libraries and the engine part of the plugins of the project, which the headless player takes with `--native` and `--plugins` from the `auxiliary` of the product in the result. In the commands below, `$sdk` is the folder of the desktop SDK, `$native` the folder of the native libraries and `$plugins` the list of the engine parts, both from that `auxiliary`, and `$package` the staged package, the `path` of the product:
 
 ```sh
 haylen --json app build samples/tests --target player > build/test-project.json
@@ -34,7 +34,7 @@ The menu lists the categories by section with their prefixes and the number of t
 - A test that a platform cannot run opens a page with the exact reason instead of the test, the platforms where it runs and its code, and the list marks it. The page reads the code from the `code` of the class of the test, which the frame of the test also shows when the test passes no other, and the automatic run fails a test that some platform cannot run and that keeps no code on its class.
 - Every test shows, in a card under its play area or its content, a few lines of the Lua that does what it shows, with the real calls and options of the API, in the monospace font with the colors of the theme for keywords, strings, numbers, comments and the functions it calls. The card keeps the height of six lines in every test and scrolls longer code, and a line of code that wraps never breaks inside a string and continues indented under its start.
 - The region of a test, its play area or its content, fills the room between the header and the code card, so nothing of a test runs under the card. Content taller than the region scrolls in it, while content that scrolls by itself, such as a collection of a hundred thousand rows, fills the region with `fixed = true`, the touch controls of a test anchor to the corners of its play area with `anchorTo = 'parent'` and show only where touch is the input, but in the tests of the touch controls themselves, and a GUI that a test mounts on its own stays inside the region with `Test:keepInRegion`. The text size of the system grows the text of the frame around the region, the header, the code card, the status line and the hints, by at most one and a half times, as the bars of the apps of a system stop growing at the largest sizes, so the region keeps its room on a phone held in landscape while the test inside it grows its text fully.
-- The panel of controls stretches its controls to its width and scrolls when they do not fit, the status line takes no room while it is empty and always shows the last status, and the footer shows the hint of the test with the keys that move around the frame. The status shows live values a few times per second, and at once after the player changes or clicks a control or the test changes a control with `set`, so it never disagrees with the control beside it.
+- The panel of controls stretches its controls to its width and scrolls when they do not fit, the status line keeps its room while it is empty and always shows the last status, and the footer shows the hint of the test with the keys that move around the frame. The status shows live values a few times per second, and at once after the player changes or clicks a control or the test changes a control with `set`, so it never disagrees with the control beside it.
 - The screen behind the frame takes the theme color `background`, and so do the rounded corners of the play area, so a test that switches to a light theme gets a light page with matching corners.
 - The pointer of `harness/pointer.lua` draws its ring only once the player moves it or presses with it, so the ring never covers what a test shows where the pointer starts.
 - An error in a test shows the error screen of the engine. `Back to the app` on it, or Escape, the east button and the back button, returns to the list of the test without restarting the project, and the log keeps the error with the code of the test.
@@ -60,7 +60,7 @@ Every test of 3D whose subject is an object or an effect seen on a ground shows 
 
 | Path | Contents |
 | --- | --- |
-| `haylen.json` | The project in landscape at a design size of 1920 by 1080, the autoload of the Events tests, the native test libraries and the plugins the tests use. |
+| `haylen.json` | The project in landscape at a design size of 1920 by 1080, the autoloads of the Events tests and of the watch app, the native test libraries and the plugins the tests use. |
 | `source/main.lua` | Loads the catalog, makes the app recoverable, picks the filter that the launch arguments `--dimension <filter>` name and opens the menu, or the test that the launch arguments `--test <code>` name, or starts the automatic run on the headless platform and with the launch argument `--run-all`, over the sections that the launch arguments `--section <id>` name. |
 | `source/harness/` | What every test shares: the catalog of the manifests, the menu, the test list, the base class `Test` with its frame and play area, the unsupported page, the automatic run with its shards, rows of checks, a log of lines, a pointer for every device and the way between the screens. |
 | `source/categories/<category>/` | One folder per category with `manifest.lua`, one file per test and the modules its tests share. |
@@ -84,8 +84,6 @@ Some settings that `haylen.json` gives the whole project change at run time, so 
 - The screen reader test turns on the tree of accessible elements with `accessibility.setTreeEnabled` and restores the value it found.
 - The window, lifecycle and preferences tests restore the fullscreen mode, the lifecycle options, the bus volumes, the language and the theme they change.
 - The UI scale and image theme tests restore the scale of the UI and the theme they change.
-
-No test needs a setting that only `haylen.json` can give.
 
 ## Art of the fantasy theme
 
@@ -115,7 +113,7 @@ The pictures of the categories are painted for the project with the `codex` comm
 | Relief maps | `content/materials-3d/`: the colors and the heights of the cobbles, the heights of the rosette and the color and the normals of the leather, which `tools/materials-3d/write-relief-maps.py` works out. |
 | Scenery | `content/camera-2d/`: the props of the island of the camera tests, a shrine, a cottage, a well, a signpost, a stump, a log, mushrooms, a flowering bush, reeds, lily pads, a barrel and a campfire, painted in one sheet and packed by `tools/camera-2d/pack-props.py`, which the tests set on the painted terrain of `content/tiled/` with its trees, rocks and bushes, and seamless strips of mountains, hills, clouds, the ground and grass about 1024 pixels wide, cut where the painted strip repeats, or for the hills and the ground joined into a loop by `tools/tile-strip.py` of this folder, which overlaps the two ends of a painting and switches from one to the other along the path where they differ least. The island and the knight of 16 pixels of the pixel snap tests stay pixel art of a small palette, drawn by `tools/camera-2d/draw-pixel-art.py`, because those tests show pixel art. |
 | Effects | `content/effects/`: the sun of 512 pixels and the moon of 256 of the sky of the effect tests, without an outline like the other backdrops, the unlit campfire of 256 by 160 and the torch of 96 by 256, whose flames are particles, and the oak of 758 by 820 and the chestnut of 755 by 891 that the character walks behind in the test of the trees, painted in one sheet and cut apart, each standing on its bottom edge, and the Radiance image `hdr-sun.hdr` of 96 pixels, a warm sun whose core reaches 16 times white, made by a script for the test of high dynamic range. |
-| Tiled | `content/tiled/`: tiles painted at four times the grid of the maps, 128 pixels for a cell of 32, with the shores of the water, the sand, the paths, the lava in its crust of scorched rock and the edge of the grass over the sand blended by the corner sets of `transitions.png`, which `tools/tiled/transitions.py` draws from the painted textures so every pair of tiles that share corners joins without a seam, and maps of real places laid out by `tools/tiled/nature.py`, whose lakes, roads and beaches lie on the corners of the cells and whose props stand on open ground, cut from seamless painted ground, water and lava textures whose animation frames ripple the same texture in place, with the props, the coin, the slime, the torch and the other objects painted in one sheet, the corner Wang set of the shore drawn from the field of its corners over the painted water and sand, isometric and hexagonal tiles cut from the same textures, sheared so neighbouring cells continue them, the hero of the y sorting test of 128 by 192 drawn at 32 by 48, the props of the island of the Camera tests that the scenery tileset names as an image collection, the roofs of the group layers test seen from straight above, painted for it and packed by `tools/tiled/pack-roofs.py`, the sea under that island, a frame of the painted water, and the backdrops of the parallax map, whose sky is a gradient of a clear day that `tools/tiled/images.py` draws, whose clouds are the strip of the Camera tests and whose ground is a strip seen from the side, with its grass in front of the foot of the near hills. Each tile sits in a gutter of its own edge pixels, the tilesets draw their tiles at the size of the grid with their collision shapes, and every Tiled test loads its map with the `linear` filter, since none of them shows pixel art. The tilesets and maps keep their layout and tile ids. |
+| Tiled | `content/tiled/`: tiles painted at four times the grid of the maps, 128 pixels for a cell of 32, with the shores of the water, the sand, the paths, the lava in its crust of scorched rock and the edge of the grass over the sand blended by the corner sets of `transitions.png`, which `tools/tiled/transitions.py` draws from the painted textures so every pair of tiles that share corners joins without a seam, and maps of real places laid out by `tools/tiled/nature.py`, whose lakes, roads and beaches lie on the corners of the cells and whose props stand on open ground, cut from seamless painted ground, water and lava textures whose animation frames ripple the same texture in place, with the props, the coin, the slime, the torch and the other objects painted in one sheet, the corner Wang set of the shore drawn from the field of its corners over the painted water and sand, isometric and hexagonal tiles cut from the same textures, sheared so neighboring cells continue them, the hero of the y sorting test of 128 by 192 drawn at 32 by 48, the props of the island of the Camera tests that the scenery tileset names as an image collection, the roofs of the group layers test seen from straight above, painted for it and packed by `tools/tiled/pack-roofs.py`, the sea under that island, a frame of the painted water, and the backdrops of the parallax map, whose sky is a gradient of a clear day that `tools/tiled/images.py` draws, whose clouds are the strip of the Camera tests and whose ground is a strip seen from the side, with its grass in front of the foot of the near hills. Each tile sits in a gutter of its own edge pixels, the tilesets draw their tiles at the size of the grid with their collision shapes, and every Tiled test loads its map with the `linear` filter, since none of them shows pixel art. The tilesets and maps keep their layout and tile ids. |
 | Nine-slice | `content/nine-slice/`: one atlas of near white pieces, the button, its pressed state, the panel, the knob, the ribbon, the groove and the fill, painted at twice the size they draw at, and the frames that `tools/nine-slice/build-art.py` builds from one painted sheet of a wooden frame and a near white frame: the wooden frame of 256 pixels around a middle of diagonal stripes whose period divides it, so the middle tiles without a seam while stretching widens the stripes, the same frame around plain parchment, at 384 pixels around the same stripes and cut into nine pieces apart, at 96 pixels on a trimmed atlas frame next to a checkered frame, and the near white frame, which takes any tint. The straight sides of each frame blend with themselves shifted by half their length, so they repeat without a seam. |
 | Interface | `content/interface/`: five item icons of 128 pixels next to the eight of the fantasy theme, and SVG icons drawn in the same style, a magnifier, wind, a floppy disk and a white flag that takes any tint, two avatars of 128, one landscape that tints into dusk and night, a map of an island of 1024 by 640 seen from above with a boat of 256 seen from above, which the minimap, the fold, the color vision and the device simulation tests show, the wooden sign with its hover and pressed states, and in `states/` the SVG marks of the states of checks, which the cards of the checks tint. |
 | Safe area | `content/safe-area/`: a sea at sunset of 1920 by 1080 without an outline, like the other backdrops, and a sailboat of 512 seen from the side, standing on the bottom of its hull. The phones, tablets and TVs of the safe area and orientation tests are drawn with shapes by `categories/safe-area/device.lua`. |
@@ -242,11 +240,13 @@ The busy interface ran in the page that `haylen app build --target web --config 
 
 ## Codes
 
+The tables below list every test. A number that its table skips stays free, so no new test takes it. The next test of a category takes the number after the last one of its table, besides the next particle test, which takes `PRT-036`, and the next test of procedural generation, which takes `GEN-007`.
+
 ### Graphics 2D
 
 #### Sprites (SPR)
 
-Sprites, atlases, animation, batches, pools, render targets, shapes and paths of the 2D renderer. The tests are in `source/categories/sprites/`. The codes `SPR-008` and `SPR-011` are retired and never used again, since the Stress tests measure many sprites and the Text tests show text.
+Sprites, atlases, animation, batches, pools, render targets, shapes, paths and vector images of the 2D renderer. The tests are in `source/categories/sprites/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -350,7 +350,7 @@ TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wr
 
 #### Lighting (LIT)
 
-Lit canvases with ambient, point, spot and directional lights, shadows, normal maps, emission, masks and many lights at once. The tests are in `source/categories/lighting-2d/`, and the village of the street scenes, with its houses, lamp posts, sky and hills, is drawn by `source/categories/lighting-2d/town.lua`, which the particle tests share. The code `LIT-013` is retired and never used again, since a cycle of day and night is a mechanic of a game that the light tests already show part by part.
+Lit canvases with ambient, point, spot and directional lights, shadows, normal maps, emission, masks and many lights at once. The tests are in `source/categories/lighting-2d/`, and the village of the street scenes, with its houses, lamp posts, sky and hills, is drawn by `source/categories/lighting-2d/town.lua`, which the particle tests share.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -386,7 +386,7 @@ Frames cut into nine regions that stretch or tile, from borders or pieces, scale
 
 #### Particles (PRT)
 
-Particle emitters from Lua tables, effect files and composite effects: bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles-2d/`, and the composite effects they load in `content/particles-2d/composites/`. The codes `PRT-001` to `PRT-010` are retired and never used again, since the tests from `PRT-011` show every feature that their weather, fire and bursts were made of. The codes `PRT-034` and `PRT-035` are retired and never used again too, since the other tests load the effects of the library.
+Particle emitters from Lua tables, effect files and composite effects: bursts, delays, spawn and image shapes, direction modes, forces, turbulence, attractors, size, speed and spin curves, color stops and tints, rotation and frame modes, collisions with floors, walls and physics worlds, bounds, draw order, moving emitters, sub-emitters, trails and ribbons, lights and shading, pixel art, blending and tens of thousands of particles. The tests are in `source/categories/particles-2d/`, and the composite effects they load in `content/particles-2d/composites/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -436,7 +436,7 @@ Camera shake and flashes, distortion, dissolving sprites, outlines and glows, th
 
 #### Scenes and transitions (SCN)
 
-The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and loading screens. The tests are in `source/categories/scenes/`. The codes `SCN-006` and `SCN-007` are retired and never used again, since the Events and Tween tests show the game pause with its process modes and the loading test shows a loading screen.
+The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and a scene of 3D. The tests are in `source/categories/scenes/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -449,7 +449,7 @@ The scene stack with every transition effect, custom effects, loading with progr
 
 #### Shaders (SHD)
 
-Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload, a simulation in fragment programs and a sort in compute programs. The tests are in `source/categories/shaders/`. The code `SHD-008` is retired and never used again, since the other tests draw the shaders of the library.
+Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload, a simulation in fragment programs and a sort in compute programs. The tests are in `source/categories/shaders/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -723,7 +723,7 @@ Terrains of heights of `haylen.terrain3d`, which the person sculpts, cuts holes 
 
 #### Algorithms (ALG)
 
-Path finding, spatial queries, procedural generation, geometry and game AI, each on a world you paint, drag or aim at. The tests are in `source/categories/algorithms/`. The code `ALG-013` is retired and never used again, since the scatter test spreads points with Poisson spacing.
+Path finding, spatial queries, procedural generation, geometry, game AI and conversations, each on a world you paint, drag or aim at. The tests are in `source/categories/algorithms/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -760,7 +760,7 @@ Path finding, spatial queries, procedural generation, geometry and game AI, each
 
 #### Audio (AUD)
 
-Music, effects, buses, filters, positional sound, interruptions and many voices with sounds synthesized for these tests. The tests are in `source/categories/audio/`. The codes `AUD-007`, `AUD-010` and `AUD-012` are retired and never used again, since the voice limits test fills every voice, and the controls of the system that show what plays and the playback in the background are capabilities of plugins.
+Music, effects, buses, filters, positional sound, interruptions and many voices with sounds synthesized for these tests. The tests are in `source/categories/audio/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -796,7 +796,7 @@ Signals, the event bus, owners that end their listeners, scene scopes, the engin
 
 #### Input (INP)
 
-The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, the action map, remapping and touch controls. The tests are in `source/categories/input/`. The code `INP-009` is retired and never used again, since the action map, the touch controls and the players tests show every device driving the same actions.
+The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, the action map, remapping and touch controls. The tests are in `source/categories/input/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -819,7 +819,7 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 
 #### Physics (PHY)
 
-Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, characters, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of slingshots, cannons and thrusters. The tests are in `source/categories/physics-2d/`. The codes `PHY-017`, `PHY-031` to `PHY-034`, `PHY-037` to `PHY-047`, `PHY-053` to `PHY-055` and `PHY-057` to `PHY-063` are retired and never used again, since they built the mechanics of particular games from the bodies, joints and helpers that the other tests show, and the Stress tests measure many bodies.
+Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, characters, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of slingshots, cannons and thrusters. The tests are in `source/categories/physics-2d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -868,7 +868,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Procedural generation (GEN)
 
-Worlds and critters made from a seed and drawn with shapes, whose legs, bodies and antennae bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural-2d/`, with the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`. The codes `GEN-002` and `GEN-004` to `GEN-006` are retired and never used again, since the critters bend on the same chains.
+Worlds and critters made from a seed and drawn with shapes, whose legs, bodies and antennae bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural-2d/`, with the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1045,7 +1045,7 @@ Scenes that mix the 2D and the 3D renderers: a HUD over a 3D view, labels that f
 
 #### Interface (GUI)
 
-Every component of "haylen.ui" with its themes, focus navigation and text entry. The tests are in `source/categories/interface/`. The codes `GUI-017`, `GUI-019` and `GUI-033` are retired and never used again, since the tween tests, the input tests and the theme tests show the tweens of nodes, the touch controls and the image theme.
+Every component of "haylen.ui" with its themes, focus navigation and text entry. The tests are in `source/categories/interface/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1064,7 +1064,7 @@ Every component of "haylen.ui" with its themes, focus navigation and text entry.
 | `GUI-013` | Slot grid | An inventory, a hotbar in another GUI and a chest list that trade items by drag and drop. |  |
 | `GUI-014` | Rich text | Markup with styles, links, hints, images, icons, lists, tables, effects and a typewriter reveal. |  |
 | `GUI-015` | Themes | The dark and light themes and a textured theme drawn with nine-slice surfaces. |  |
-| `GUI-016` | Focus navigation | Directional and explicit neighbours, focus scopes, wrapping, a row that draws its own focus and going back with keys, gamepads and TV remotes. |  |
+| `GUI-016` | Focus navigation | Directional and explicit neighbors, focus scopes, wrapping, a row that draws its own focus and going back with keys, gamepads and TV remotes. |  |
 | `GUI-018` | Text input | The hidden native field behind text fields, the on-screen keyboard and the plain keyboard on every platform. |  |
 | `GUI-020` | Layouts | Justify, alignItems, growing within bounds, margins, padding, rows and columns that wrap with maxItemsPerLine and alignLines, grids that fit their columns, stacks and aspect ratios. |  |
 | `GUI-021` | Recycled lists | Recycled cells of mixed types in a list with sticky sections that keeps the cells behind its view, a grid that turns into a staggered grid and a shelf, with inserts, moves, drags, cell menus and scrolling. |  |
@@ -1177,7 +1177,7 @@ Hot reload while the project runs in development, with "haylen app run samples/t
 
 #### Files and storage (FIL)
 
-The files of the package, the user folder through "haylen.storage", save slots, versions of saves, the state an app resumes and the folder of an app group. The tests are in `source/categories/files/`. The codes `FIL-003`, `FIL-005` and `FIL-006` are retired and never used again, since the Standard modules tests show the files and the zip archives of "fs" and "zip".
+The files of the package, the user folder through "haylen.storage", save slots, versions of saves, the state an app resumes and the folder of an app group. The tests are in `source/categories/files/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1220,7 +1220,7 @@ The test library of the engine called through "haylen.native" and Varn "ffi", it
 
 #### Network (NET)
 
-HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, and the state of a match that a server shares with a player. The tests are in `source/categories/network/`. The code `NET-007` is retired and never used again, since the reconnection test shows the queue of a socket that reconnects.
+HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, and the state of a match that a server shares with a player. The tests are in `source/categories/network/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1242,7 +1242,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 
 #### Platform (PLT)
 
-What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the apps that run inside the app and the licenses of what it ships. The tests are in `source/categories/platform/`. The codes `PLT-001` and `PLT-002` are retired and never used again, since the tests of native libraries and plugins show the bridge, and the code `PLT-010` is retired and never used again too, since the engine owns no permissions.
+What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change, the pixel density, the age of the input on the screen, the apps that run inside the app and the licenses of what it ships. The tests are in `source/categories/platform/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1262,7 +1262,7 @@ What the window and the device report, "haylen.system", every event of the platf
 
 #### Plugins (PLG)
 
-Every capability of native plugins through the plugin "native-demo", written with the APIs of each platform alone, the plugin "native-base" that it depends on, and its simulations of the SDKs of cameras, maps, stores, ads and sign-in. The tests are in `source/categories/plugins/`. The code `PLG-011` is retired and never used again, since the permissions of plugins belong to the plugins, which ask the system for them through the APIs of each platform. The tests from `PLG-026` offer effects of the screen, antialiasing, effects of the lens and tone mappings of the app to every camera under names of the app, through the same extension points that a plugin uses, in a scene of `render-gallery.lua` on the plinth of the 3D stage that two cameras show side by side, each titled with what it draws with, with the offers and their connections in `render-offers.lua` and the shader of `PLG-029` in `content/shaders/band-tone.glsl`.
+Every capability of native plugins through the plugin "native-demo", written with the APIs of each platform alone, the plugin "native-base" that it depends on, and its simulations of the SDKs of cameras, maps, stores, ads and sign-in. The tests are in `source/categories/plugins/`. The tests from `PLG-026` offer effects of the screen, antialiasing, effects of the lens and tone mappings of the app to every camera under names of the app, through the same extension points that a plugin uses, in a scene of `render-gallery.lua` on the plinth of the 3D stage that two cameras show side by side, each titled with what it draws with, with the offers and their connections in `render-offers.lua` and the shader of `PLG-029` in `content/shaders/band-tone.glsl`.
 
 The tests from `PLG-026` to `PLG-029` are tests of 3D and every other test of the category is a test of 2D, so the list of the category marks every test with its dimension.
 
