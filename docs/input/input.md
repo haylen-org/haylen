@@ -460,7 +460,7 @@ The nodes of the UI hear the same reading in their pointer events, with `device 
 
 ### Gestures
 
-The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger. Recognizers of the app and of plugins add gestures of their own, such as a shake or a stroke, to the same list: `input.addRecognizer(types, fn)` runs `fn` in every frame, which emits gestures with `input.emitGesture`, and plugins add theirs through `haylen.input.Recognizers` of the contract with the fingers of each frame. The taps, swipes and pinches of the engine come from the built-in plugin `haylen.input.gestures`, which joins the same list. An app whose plugin recognizes those types in its own way removes it in the `engine` section of `haylen.json`, and the gestures of that plugin take their place.
+The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger. Recognizers of the app and of plugins add gestures of their own, such as a shake or a stroke, to the same list: `input.addRecognizer(types, fn)` runs `fn` in every frame, which emits gestures with `input.emitGesture`, and plugins add theirs through `haylen.input.Recognizers` of the contract with the fingers of each frame. A plugin hears every gesture, those of the engine included, through `listen` of the same service. The taps, swipes and pinches of the engine come from the built-in plugin `haylen.input.gestures`, which joins the same list. An app whose plugin recognizes those types in its own way removes it in the `engine` section of `haylen.json`, and the gestures of that plugin take their place.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -829,6 +829,45 @@ input.emit({
 
 Input of the platform that the app posts in one frame arrives together in the next, as a burst. A drag that the gestures or the UI should follow as a person moves sends one input in each frame instead.
 
+### Settings for a while
+
+The dead zone of the gamepads, the speed of the scrolls, the limits of the gestures and whether the mouse and a finger stand in for each other are settings of the app, which the functions `input.setGamepadDeadzone`, `input.setScrollSpeed`, `input.setGestureSettings`, `input.setMouseAsTouch` and `input.setTouchAsMouse` set. A scene, a tool or a plugin that needs other values only while it shows adds them with `input.addSettings`, and they end with their owner. So nothing has to remember the old values and put them back.
+
+Several owners may change one setting at a time. The change added last decides, the one before it decides again once it ends, and the value of the app decides while no change lasts. The app may set its own value meanwhile, such as from a settings screen, and it acts once the last change of that setting ends. The functions that read a setting, such as `input.gamepadDeadzone`, return the value that acts now.
+
+```lua
+local input = require('haylen.input')
+
+local map = {}
+
+-- While the map is open a finger pans it at once, and the sticks answer the smallest lean.
+function map.open()
+    map.settings = input.addSettings({gamepadDeadzone = 0.08, gestures = {tapMaxMovement = 10}})
+end
+
+function map.close()
+    map.settings:disconnect()
+end
+```
+
+C++ code calls `addSettings` of `haylen::input::Input` with a `haylen::input::Settings`, whose fields are optional, and the `core::Lifetime` of the owner. A plugin of any language calls `add` of `haylen.input.Settings` of the contract, whose struct says beside each setting whether it is set, and `getValues` tells the values that act now. This plugin of C shortens the long press and hears every gesture until its owner ends:
+
+```c
+HaylenInputSettingsValues values;
+memset(&values, 0, sizeof values);
+values.header.type = HAYLEN_INPUT_SETTINGS_VALUES_TYPE;
+values.gestures.header.type = HAYLEN_INPUT_SETTINGS_GESTURES_TYPE;
+values.gestures.hasLongPressDuration = true;
+values.gestures.longPressDuration = 0.25F;
+
+HaylenHandle added = 0;
+HaylenResult result = settings->add(state->settings.self, &values, state->owner, &added, error);
+if (result == HAYLEN_RESULT_OK) {
+    const HaylenCallback heard = {hearGesture, state, NULL};
+    result = recognizers->listen(state->recognizers.self, heard, state->owner, error);
+}
+```
+
 ## Touch controls and virtual inputs
 
 A phone has no keys, so a touch game draws its controls on the screen. These controls write virtual inputs: named buttons and sticks that the action map reads through `virtual:` and `virtualStick:` bindings.
@@ -943,7 +982,7 @@ In a [session of XR](../xr/xr.md) the controllers and the hands are devices of t
 
 ## Prompts for the last device
 
-The function `input.lastDevice()` returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching prompts, such as "Press Space" or "Press A". Moving the mouse alone does not change it. Neither do key repeats or a gamepad button or stick that stays held. So a player who holds a trigger and then presses a key gets keyboard prompts. The function `input.gamepadLabels(index)` tells which letter or shape the bottom button shows. Sets of glyphs give the pictures of the controls: `input.glyph(binding)` returns the image of a control from the set added last that has one, `input.addGlyphSet(fn)` adds a set of the app, and plugins, such as the plugin of a console, add theirs through `haylen.input.GlyphSets` of the contract, whose `findGlyph` gives a plugin that draws prompts of its own the same picture.
+The function `input.lastDevice()` returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching prompts, such as "Press Space" or "Press A". Moving the mouse alone does not change it. Neither do key repeats or a gamepad button or stick that stays held. So a player who holds a trigger and then presses a key gets keyboard prompts. The function `input.gamepadLabels(index)` tells which letter or shape the bottom button shows. Sets of glyphs give the pictures of the controls: `input.glyph(binding)` returns the image of a control from the set added last that has one, `input.addGlyphSet(fn)` adds a set of the app, and plugins, such as the plugin of a console, add theirs through `haylen.input.GlyphSets` of the contract, whose `findGlyph` gives a plugin that draws prompts of its own the same picture. A plugin reads the last device with `getLastDevice` of `haylen.input.Settings`.
 
 ```lua
 local input = require('haylen.input')

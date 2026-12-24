@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f81d73cbd2dd623183e3ab40071a1d4f9ddb8f6fc943f392a9fdebf611aba157`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b89df30c766a5964cd74c1d6f7d85b9b6f11d005aadf19eb6e5a951644fd3f2b`.
 #pragma once
 
 #include <cstddef>
@@ -62,7 +62,24 @@ class ScriptedRecognizersProvider final : public haylen::input::RecognizersProvi
         // clang-format on
     }
 
+    void listen(HaylenCallback heard, HaylenOwner owner) override {
+        // clang-format off
+        runMethod("listen", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushCallback(L, heard, &callInputRecognizersGesture);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
   private:
+    static void callInputRecognizersGesture(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::input::RecognizersClient::Gesture value = readInputRecognizersGesture(L, index, storage);
+        const HaylenInputRecognizersGesture converted = haylen::input::RecognizersClient::Gesture::toC(value);
+        callback.invoke(converted.header);
+    }
+
     static void pushInputRecognizersGesture(lua_State* L, const haylen::input::RecognizersClient::Gesture& value) {
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.type);
@@ -83,6 +100,18 @@ class ScriptedRecognizersProvider final : public haylen::input::RecognizersProvi
             haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    [[nodiscard]] static haylen::input::RecognizersClient::Gesture readInputRecognizersGesture(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::input::RecognizersClient::Gesture result;
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "delta", [&] { result.delta = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rotation", [&] { result.rotation = haylen::lua::Stack::read<float>(L, -1); });
+        return result;
     }
 };
 

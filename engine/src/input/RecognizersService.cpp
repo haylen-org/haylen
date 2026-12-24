@@ -2,15 +2,18 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/input/Recognizers.hpp"
@@ -63,6 +66,34 @@ void RecognizersService::emit(HaylenHandle recognizer, const input::RecognizersC
     }
 
     recognizers.emit({.type = gesture.type, .position = gesture.position, .delta = gesture.delta, .scale = gesture.scale, .rotation = gesture.rotation});
+}
+
+// The service holds the callback before anything can fail, so a refused listener is released too.
+void RecognizersService::listen(HaylenCallback heard, HaylenOwner owner) {
+    core::ContractCallback callback(heard);
+    if (!callback.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the gestures needs a callback.");
+    }
+
+    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
+    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    // clang-format off
+    static_cast<void>(listeners.connect([held](const input::Gesture& gesture) {
+        const HaylenInputRecognizersGesture arguments = input::RecognizersClient::Gesture::toC({.type = gesture.type, .position = gesture.position, .delta = gesture.delta, .scale = gesture.scale, .rotation = gesture.rotation});
+        held->invoke(arguments.header);
+    }, {.priority = 0, .once = false, .owner = lifetime, .queue = nullptr}));
+    // clang-format on
+}
+
+// A gesture that a listener emits joins the next frame, so the gestures of this one stay as they are.
+std::vector<std::exception_ptr> RecognizersService::notify() {
+    std::vector<std::exception_ptr> failures;
+    for (const input::Gesture& gesture : recognizers.getGestures()) {
+        std::ranges::move(listeners.emitCollecting(gesture), std::back_inserter(failures));
+    }
+
+    return failures;
 }
 
 RecognizersService::Added& RecognizersService::require(HaylenHandle recognizer) {

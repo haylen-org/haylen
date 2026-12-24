@@ -28,6 +28,7 @@
 #include "haylen/input/PlaybacksClient.hpp"
 #include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/RecordingsClient.hpp"
+#include "haylen/input/SettingsClient.hpp"
 #include "haylen/input/TriggersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
@@ -59,6 +60,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input::RecordingsClient::kName, recordings.getObject());
     definition.provide(input::PlaybacksClient::kName, playbacks.getObject());
     definition.provide(input::VirtualGamepadsClient::kName, virtualGamepads.getObject());
+    definition.provide(input::SettingsClient::kName, inputSettings.getObject());
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
@@ -81,6 +83,7 @@ void InputPlugin::start(core::Engine& owner) {
     actionMaps.start(owner);
     recordings.start(owner);
     playbacks.start(owner);
+    inputSettings.start(owner);
     const core::TypesClient types(owner.findObject(core::Names::intern(core::TypesClient::kName)));
     actions.getUsers().start(types, core::EventsClient(owner.findObject(core::Names::intern(core::EventsClient::kName))));
     const core::AppConfig::Input& config = owner.getConfig().input;
@@ -125,6 +128,7 @@ void InputPlugin::stop(core::Engine&) {
     gamepads.clear();
     input.removeAll();
     actions.removeListeners();
+    recognizers.stop();
     actionMaps.stop();
     playbacks.stop();
     recordings.stop();
@@ -143,7 +147,7 @@ void InputPlugin::stop(core::Engine&) {
 std::span<const platform::Event> InputPlugin::convert(const platform::Event& event) {
     scaled = event;
     scaled.scroll *= input.getScrollSpeed();
-    return pointerEmulation.convert(scaled, input, engine->getService<graphics::Viewport>());
+    return pointerEmulation.convert(scaled, engine->getService<graphics::Viewport>());
 }
 
 // A filter that fails lets the input pass, and its failure shows on the error screen once the input went on.
@@ -173,7 +177,7 @@ void InputPlugin::endFrame() {
     input.endFrame();
 }
 
-// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices and the sources of actions of plugins, the action maps, whose listeners then hear their presses and releases, and the gestures update after it, before the users hear of the gamepads that left or came back. Whatever is held asks an app that redraws on change for the frame.
+// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices and the sources of actions of plugins, the action maps, whose listeners then hear their presses and releases, and the gestures, which the listeners of plugins then hear, update after it, before the users hear of the gamepads that left or came back. Whatever is held asks an app that redraws on change for the frame.
 void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContext&) {
     deliverInput(owner);
     readGamepads(owner);
@@ -188,6 +192,7 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     report(owner, actions.notify());
     input.getRecognizers().update(input);
     report(owner, input.getRecognizers().takeFailures());
+    report(owner, recognizers.notify());
 
     publishGamepadChanges(owner);
     actions.getUsers().update(input);

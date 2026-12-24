@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 398 of the contract.
+The engine follows version 399 of the contract.
 
 ## The context ai
 
@@ -7553,7 +7553,7 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, the settings of the input, and the users of a local multiplayer app with the devices that each one holds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -7620,6 +7620,16 @@ How a gamepad labels its face buttons, by their layout, which glyphs and prompts
 | `letters` | Letters with A at the bottom and B on the right. |
 | `swappedLetters` | Letters with B at the bottom and A on the right. |
 | `shapes` | Shapes, such as a cross at the bottom. |
+
+#### The enum `InputDevice` of input
+
+The kind of device the player used last, which lets an app show matching prompts.
+
+| Value | Description |
+| --- | --- |
+| `keyboardMouse` | The keyboard or the mouse. |
+| `touch` | A touch screen. |
+| `gamepad` | A gamepad or the remote of a TV. |
 
 ### `haylen.input.Device`
 
@@ -8129,6 +8139,7 @@ In Lua: the module `haylen.input` reaches it.
 | `add(recognizer: object<Recognizer>, types: list<string>, owner: owner)` | `handle<Recognizer>` | `frame` | `invalid`, `stale` | Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on. |
 | `remove(recognizer: handle<Recognizer>)` | Nothing | `frame` | `stale` | Removes a recognizer, which runs no more from the next frame on. |
 | `emit(recognizer: handle<Recognizer>, gesture: struct<Gesture>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized. |
+| `listen(heard: callback<Gesture>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a listener for every gesture, those of the engine and those of the recognizers of plugins alike, until the owner ends. The listeners run in the stage `haylen.stage.input` of the frame that recognized the gesture, once every recognizer ran. A failure of a listener shows on the error screen and keeps no other listener from hearing the gesture. |
 
 #### The struct `Recognizers.Gesture` of input
 
@@ -8205,6 +8216,58 @@ The buttons and axes of a virtual gamepad.
 | --- | --- | --- |
 | `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad, and the buttons past the end of the list are up. |
 | `axes` | `list<f32>` | Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1, and the axes past the end of the list are at 0. |
+
+### `haylen.input.Settings`
+
+A singleton service. The settings of the input, which the app sets for itself and the plugins change while they need them, such as a drawing tool that takes shorter swipes or a game controller with worn sticks that needs a larger dead zone. For each setting the value added last that lasts answers, and the value of the app answers again once none lasts. A setting that the app sets meanwhile becomes the value of the app and answers once the last one that covers it ends. The C++ layer calls it through `input::SettingsClient` and implements it through `input::SettingsProvider`.
+
+In Lua: the module `haylen.input` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(values: struct<Values>, owner: owner)` | `handle<Values>` | `frame` | `invalid`, `stale`, `unsupported` | Adds values for the settings that are set, over those of the app and of earlier calls, until the owner ends or they are removed. They act at once, while a press that is down keeps the device it started as. The call fails with `invalid` for a number outside the range of its setting, and with `unsupported` for a setting of the gestures in an app that removes the plugin `haylen.input.gestures`, and then changes nothing. |
+| `remove(values: handle<Values>)` | Nothing | `frame` | `stale` | Removes values before their owner ends, so the settings they covered take the values before them again. |
+| `getValues()` | `struct<Values>` | `frame` | None | Returns the values that act now, whoever set them. Every setting is set, besides those of the gestures in an app that removes the plugin `haylen.input.gestures`. |
+| `getLastDevice()` | `enum<InputDevice>` | `frame` | None | Returns the kind of device that the player used last, for prompts that name its controls. Moving the mouse alone does not change it, and neither does a key, a button or a stick that stays held. |
+
+#### The struct `Settings.Gestures` of input
+
+The settings of the gestures of the engine, each beside whether it is set.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hasTapMaxDuration` | `bool` | Whether `tapMaxDuration` is set. |
+| `tapMaxDuration` | `f32` | The longest press that still counts as a tap, in seconds from 0. |
+| `hasTapMaxMovement` | `bool` | Whether `tapMaxMovement` is set. |
+| `tapMaxMovement` | `f32` | How far a tap may move, in units of the design from 0. |
+| `hasDoubleTapInterval` | `bool` | Whether `doubleTapInterval` is set. |
+| `doubleTapInterval` | `f32` | The longest time between the two taps of a double tap, in seconds from 0. |
+| `hasDoubleTapDistance` | `bool` | Whether `doubleTapDistance` is set. |
+| `doubleTapDistance` | `f32` | The longest distance between the two taps of a double tap, in units of the design from 0. |
+| `hasLongPressDuration` | `bool` | Whether `longPressDuration` is set. |
+| `longPressDuration` | `f32` | How long a press lasts before it becomes a long press, in seconds from 0. |
+| `hasSwipeMinDistance` | `bool` | Whether `swipeMinDistance` is set. |
+| `swipeMinDistance` | `f32` | The shortest movement that counts as a swipe, in units of the design from 0. |
+| `hasSwipeMaxDuration` | `bool` | Whether `swipeMaxDuration` is set. |
+| `swipeMaxDuration` | `f32` | The longest press that still counts as a swipe, in seconds from 0. |
+| `hasMouse` | `bool` | Whether `mouse` is set. |
+| `mouse` | `bool` | Whether the left mouse button makes the same gestures while no finger is down. |
+
+#### The struct `Settings.Values` of input
+
+Settings of the input, each beside whether it is set.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hasGamepadDeadzone` | `bool` | Whether `gamepadDeadzone` is set. |
+| `gamepadDeadzone` | `f32` | How far a stick or a trigger moves before the input reads it, from 0 to below 1. |
+| `hasScrollSpeed` | `bool` | Whether `scrollSpeed` is set. |
+| `scrollSpeed` | `f32` | The number that multiplies every scroll of the wheels and the trackpads, above 0. |
+| `hasMouseAsTouch` | `bool` | Whether `mouseAsTouch` is set. |
+| `mouseAsTouch` | `bool` | Whether the left mouse button acts as a finger. |
+| `hasTouchAsMouse` | `bool` | Whether `touchAsMouse` is set. |
+| `touchAsMouse` | `bool` | Whether the first finger acts as the mouse. |
+| `gestures` | `struct<Gestures>` | The settings of the gestures of the engine, which belong to the plugin `haylen.input.gestures`. |
 
 ## The context io
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2051cea75b55b6450e13d8202032986fd0b7027e741b82dfee660919d14bfa28`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `20e4a422a29855b78fef7e85780fc34d7aa1bec8d2fd2dee7525fe7a6f77caab`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class RecognizersProvider {
     [[nodiscard]] virtual HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle recognizer) = 0;
     virtual void emit(HaylenHandle recognizer, const RecognizersClient::Gesture& gesture) = 0;
+    virtual void listen(HaylenCallback heard, HaylenOwner owner) = 0;
 
   protected:
     RecognizersProvider() = default;
@@ -67,8 +68,12 @@ class RecognizersProvider {
         // clang-format on
     }
 
+    static HaylenResult listenEntry(void* self, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "listen", {}}, [&] { static_cast<RecognizersProvider*>(self)->listen(heard, owner); });
+    }
+
     [[nodiscard]] static const HaylenInputRecognizersTable& getTable() noexcept {
-        static constexpr HaylenInputRecognizersTable table{.add = &RecognizersProvider::addEntry, .remove = &RecognizersProvider::removeEntry, .emit = &RecognizersProvider::emitEntry};
+        static constexpr HaylenInputRecognizersTable table{.add = &RecognizersProvider::addEntry, .remove = &RecognizersProvider::removeEntry, .emit = &RecognizersProvider::emitEntry, .listen = &RecognizersProvider::listenEntry};
         return table;
     }
 };

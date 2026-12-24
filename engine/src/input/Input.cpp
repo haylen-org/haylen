@@ -9,6 +9,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ControlPath.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::input {
@@ -239,8 +240,9 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
         }
     }
 
+    const float threshold = getGamepadDeadzone();
     for (std::size_t slot = 0; slot < Controls::kGamepadAxisCount; ++slot) {
-        if (std::fabs(state.axes[slot]) > deadzone && std::fabs(previous.axes[slot]) <= deadzone) {
+        if (std::fabs(state.axes[slot]) > threshold && std::fabs(previous.axes[slot]) <= threshold) {
             return true;
         }
     }
@@ -494,8 +496,9 @@ bool Input::isGamepadActive(std::size_t index) const noexcept {
         }
     }
 
+    const float threshold = getGamepadDeadzone();
     for (std::size_t slot = 0; slot < Controls::kGamepadAxisCount; ++slot) {
-        if (std::fabs(state.axes[slot]) > deadzone || std::fabs(previous.axes[slot]) > deadzone) {
+        if (std::fabs(state.axes[slot]) > threshold || std::fabs(previous.axes[slot]) > threshold) {
             return true;
         }
     }
@@ -514,7 +517,7 @@ float Input::getGamepadAxis(std::size_t index, GamepadAxis axis) const noexcept 
         return 0.0F;
     }
 
-    return applyDeadzone(gamepads[index].axes[static_cast<std::size_t>(axis)], deadzone);
+    return applyDeadzone(gamepads[index].axes[static_cast<std::size_t>(axis)], getGamepadDeadzone());
 }
 
 math::Vec2 Input::getGamepadStick(std::size_t index, GamepadStick stick) const noexcept {
@@ -528,11 +531,12 @@ math::Vec2 Input::getGamepadStick(std::size_t index, GamepadStick stick) const n
 
     // Radial dead zone keeps diagonal movement smooth, unlike per-axis clipping.
     const float magnitude = raw.getLength();
-    if (magnitude <= deadzone) {
+    const float threshold = getGamepadDeadzone();
+    if (magnitude <= threshold) {
         return {};
     }
 
-    const float scaled = std::min(1.0F, (magnitude - deadzone) / (1.0F - deadzone));
+    const float scaled = std::min(1.0F, (magnitude - threshold) / (1.0F - threshold));
     return raw / magnitude * scaled;
 }
 
@@ -551,19 +555,43 @@ math::Vec2 Input::getGamepadTilt(std::size_t index) const noexcept {
     return math::Vec2{-acceleration[0] / length, acceleration[1] / length}.clampedLength(1.0F);
 }
 
-void Input::setGamepadDeadzone(float value) {
+// Nothing is added when one of the numbers is refused.
+core::Connection Input::addSettings(const Settings& value, const core::Lifetime& owner) {
+    if (value.gamepadDeadzone) {
+        requireGamepadDeadzone(*value.gamepadDeadzone);
+    }
+
+    if (value.scrollSpeed) {
+        requireScrollSpeed(*value.scrollSpeed);
+    }
+
+    GestureRecognizer::Settings{}.with(value.gestures).validate();
+    return settings.add(std::make_shared<const Settings>(value), owner);
+}
+
+void Input::forEachSettings(const std::function<void(const Settings& added)>& function) const {
+    settings.forEach(function);
+}
+
+void Input::requireGamepadDeadzone(float value) {
     if (!(value >= 0.0F && value < 1.0F)) {
         throw std::invalid_argument("The gamepad dead zone must be at least 0 and below 1.");
     }
+}
 
+void Input::requireScrollSpeed(float value) {
+    if (!(value > 0.0F && std::isfinite(value))) {
+        throw std::invalid_argument("The scroll speed must be a positive number.");
+    }
+}
+
+void Input::setGamepadDeadzone(float value) {
+    requireGamepadDeadzone(value);
     deadzone = value;
 }
 
 void Input::setScrollSpeed(float value) {
-    if (!(value > 0.0F && std::isfinite(value))) {
-        throw std::invalid_argument("The scroll speed must be a positive number.");
-    }
-
+    requireScrollSpeed(value);
     scrollSpeed = value;
 }
 

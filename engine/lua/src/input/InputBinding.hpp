@@ -9,6 +9,7 @@
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -50,6 +51,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
     static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
     static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
+    static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadzone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
 
     // The motors of a rumble that a table of the options of a rumble names.
     struct Rumble {
@@ -98,8 +100,10 @@ class InputBinding final {
     static int controlTouches(lua_State* L);
     static int findTouch(lua_State* L);
     static int gestures(lua_State* L);
+    static int addSettings(lua_State* L);
     static int setGestureSettings(lua_State* L);
     static int gestureSettings(lua_State* L);
+    [[nodiscard]] static haylen::input::Settings::Gestures readGestureSettings(const lua::Options& fields);
     static haylen::input::GestureRecognizer& getGestures(lua_State* L);
     static int gamepadConnected(lua_State* L);
     static int gamepadName(lua_State* L);

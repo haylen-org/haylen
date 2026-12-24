@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d76349be6399d9cfc4bd1b8d33b9d2635aa69e0af2f3527b598e990ddf6dad75`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e890d4a15915c5fe29200de2f1c2b27d34dfefd80f48998ac2567c3eaee741b`.
 #pragma once
 
 #include <array>
@@ -91,6 +91,7 @@
 #include "haylen/lua/input/RecognizerClientBinding.hpp"
 #include "haylen/lua/input/RecognizersClientBinding.hpp"
 #include "haylen/lua/input/RecordingsClientBinding.hpp"
+#include "haylen/lua/input/SettingsClientBinding.hpp"
 #include "haylen/lua/input/UsersClientBinding.hpp"
 #include "haylen/lua/input/VirtualGamepadClientBinding.hpp"
 #include "haylen/lua/input/VirtualGamepadsClientBinding.hpp"
@@ -313,6 +314,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::input::GamepadMappingsClientBinding::kMetatable, haylen::lua::input::GamepadMappingsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::GlyphSetsClientBinding::kMetatable, haylen::lua::input::GlyphSetsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::VirtualGamepadsClientBinding::kMetatable, haylen::lua::input::VirtualGamepadsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::input::SettingsClientBinding::kMetatable, haylen::lua::input::SettingsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::DeviceClientBinding::kMetatable, haylen::lua::input::DeviceClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::FilterClientBinding::kMetatable, haylen::lua::input::FilterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::RecognizerClientBinding::kMetatable, haylen::lua::input::RecognizerClientBinding::getMethods());

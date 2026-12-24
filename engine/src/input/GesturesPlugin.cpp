@@ -18,7 +18,10 @@ void GesturesPlugin::define(core::PluginDefinition& definition) {
 
 // The gestures join the recognizers of plugins through the same list, with the lifetime of the plugin.
 void GesturesPlugin::start(core::Engine& engine) {
-    Recognizers& list = engine.getService<Input>().getRecognizers();
+    Input& input = engine.getService<Input>();
+    gestures.follow(input);
+
+    Recognizers& list = input.getRecognizers();
     // clang-format off
     Recognizers::Recognizer recognizer{
         .update = [this, &list](const Input& state) {

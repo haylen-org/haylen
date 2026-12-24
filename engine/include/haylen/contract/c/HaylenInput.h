@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a5aae447ad325d836dac89b85092c3eeb435e6ba3836eecd343680c41df6f893`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `acb2913af9bf95f66a56800b6330a0c44cc6b9a606c15e9b647c31ec0f2ca8be`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, the settings of the input, and the users of a local multiplayer app with the devices that each one holds.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
@@ -25,6 +25,9 @@ enum HaylenInputTouchPhase { HAYLEN_INPUT_TOUCH_PHASE_BEGAN = 0, HAYLEN_INPUT_TO
 
 // How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
 enum HaylenInputGamepadLabels { HAYLEN_INPUT_GAMEPAD_LABELS_UNKNOWN = 0, HAYLEN_INPUT_GAMEPAD_LABELS_LETTERS = 1, HAYLEN_INPUT_GAMEPAD_LABELS_SWAPPED_LETTERS = 2, HAYLEN_INPUT_GAMEPAD_LABELS_SHAPES = 3 };
+
+// The kind of device the player used last, which lets an app show matching prompts.
+enum HaylenInputInputDevice { HAYLEN_INPUT_INPUT_DEVICE_KEYBOARD_MOUSE = 0, HAYLEN_INPUT_INPUT_DEVICE_TOUCH = 1, HAYLEN_INPUT_INPUT_DEVICE_GAMEPAD = 2 };
 
 // One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
 typedef struct HaylenInputFilterInput {
@@ -392,6 +395,47 @@ typedef struct HaylenInputVirtualGamepadsState {
 // The id of the type of `HaylenInputVirtualGamepadsState`, the hash of `haylen.input.VirtualGamepads.State`.
 static const uint64_t HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE = 0x61B413083A61CA94ULL;
 
+// The settings of the gestures of the engine, each beside whether it is set.
+typedef struct HaylenInputSettingsGestures {
+    HaylenStruct header;
+    bool hasTapMaxDuration;
+    float tapMaxDuration;
+    bool hasTapMaxMovement;
+    float tapMaxMovement;
+    bool hasDoubleTapInterval;
+    float doubleTapInterval;
+    bool hasDoubleTapDistance;
+    float doubleTapDistance;
+    bool hasLongPressDuration;
+    float longPressDuration;
+    bool hasSwipeMinDistance;
+    float swipeMinDistance;
+    bool hasSwipeMaxDuration;
+    float swipeMaxDuration;
+    bool hasMouse;
+    bool mouse;
+} HaylenInputSettingsGestures;
+
+// The id of the type of `HaylenInputSettingsGestures`, the hash of `haylen.input.Settings.Gestures`.
+static const uint64_t HAYLEN_INPUT_SETTINGS_GESTURES_TYPE = 0x29BCA19E6CCC36B9ULL;
+
+// Settings of the input, each beside whether it is set.
+typedef struct HaylenInputSettingsValues {
+    HaylenStruct header;
+    bool hasGamepadDeadzone;
+    float gamepadDeadzone;
+    bool hasScrollSpeed;
+    float scrollSpeed;
+    bool hasMouseAsTouch;
+    bool mouseAsTouch;
+    bool hasTouchAsMouse;
+    bool touchAsMouse;
+    HaylenInputSettingsGestures gestures;
+} HaylenInputSettingsValues;
+
+// The id of the type of `HaylenInputSettingsValues`, the hash of `haylen.input.Settings.Values`.
+static const uint64_t HAYLEN_INPUT_SETTINGS_VALUES_TYPE = 0x8193D12E9D195947ULL;
+
 // A device that a plugin adds, which receives what the app sends it.
 typedef struct HaylenInputDeviceTable {
     // Runs the motors of the device for a while, where both motors at 0 stop them.
@@ -629,6 +673,8 @@ typedef struct HaylenInputRecognizersTable {
     HaylenResult (*remove)(void* self, HaylenHandle recognizer, HaylenError* error);
     // Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized.
     HaylenResult (*emit)(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error);
+    // Calls a listener for every gesture, those of the engine and those of the recognizers of plugins alike, until the owner ends. The listeners run in the stage `haylen.stage.input` of the frame that recognized the gesture, once every recognizer ran. A failure of a listener shows on the error screen and keeps no other listener from hearing the gesture.
+    HaylenResult (*listen)(void* self, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
 } HaylenInputRecognizersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputGamepadMappingsTable`.
@@ -669,6 +715,21 @@ typedef struct HaylenInputVirtualGamepadsTable {
     // Returns the gamepad of `haylen.input` that a virtual gamepad is.
     HaylenResult (*getGamepad)(void* self, HaylenHandle gamepad, uint32_t* result, HaylenError* error);
 } HaylenInputVirtualGamepadsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputSettingsTable`.
+static const char HAYLEN_INPUT_SETTINGS_SERVICE[] = "haylen.input.Settings";
+
+// The settings of the input, which the app sets for itself and the plugins change while they need them, such as a drawing tool that takes shorter swipes or a game controller with worn sticks that needs a larger dead zone. For each setting the value added last that lasts answers, and the value of the app answers again once none lasts. A setting that the app sets meanwhile becomes the value of the app and answers once the last one that covers it ends.
+typedef struct HaylenInputSettingsTable {
+    // Adds values for the settings that are set, over those of the app and of earlier calls, until the owner ends or they are removed. They act at once, while a press that is down keeps the device it started as. The call fails with `invalid` for a number outside the range of its setting, and with `unsupported` for a setting of the gestures in an app that removes the plugin `haylen.input.gestures`, and then changes nothing.
+    HaylenResult (*add)(void* self, const HaylenInputSettingsValues* values, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes values before their owner ends, so the settings they covered take the values before them again.
+    HaylenResult (*remove)(void* self, HaylenHandle values, HaylenError* error);
+    // Returns the values that act now, whoever set them. Every setting is set, besides those of the gestures in an app that removes the plugin `haylen.input.gestures`.
+    void (*getValues)(void* self, HaylenInputSettingsValues* result);
+    // Returns the kind of device that the player used last, for prompts that name its controls. Moving the mouse alone does not change it, and neither does a key, a button or a stick that stays held.
+    uint32_t (*getLastDevice)(void* self);
+} HaylenInputSettingsTable;
 
 #ifdef __cplusplus
 }

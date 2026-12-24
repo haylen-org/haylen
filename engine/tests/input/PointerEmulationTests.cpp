@@ -20,7 +20,7 @@ class PointerEmulationTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::span<const platform::Event> convert(const platform::Event& event) {
-        return emulation.convert(event, input, viewport);
+        return emulation.convert(event, viewport);
     }
 
     [[nodiscard]] static platform::Event makeMouse(platform::Event::Type type, MouseButton button = MouseButton::Left) {
@@ -42,8 +42,8 @@ class PointerEmulationTest : public ::testing::Test {
         return types;
     }
 
-    PointerEmulation emulation;
     Input input;
+    PointerEmulation emulation{input};
     graphics::Viewport viewport;
 };
 

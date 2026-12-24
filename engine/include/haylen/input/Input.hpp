@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +15,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedList.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/input/ActionSources.hpp"
 #include "haylen/input/ControlKind.hpp"
@@ -27,6 +29,7 @@
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Recognizers.hpp"
+#include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/input/Triggers.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -172,17 +175,30 @@ class Input final {
     // How far a gamepad leans from lying flat, read from the gravity that its accelerometer measures, as a vector up to 1 that follows design space like a stick: x grows as its right side goes down and y as its near side goes down, so a ball that rolls with it moves by the vector times gravity. It is zero while the accelerometer of the gamepad does not run.
     [[nodiscard]] math::Vec2 getGamepadTilt(std::size_t index) const noexcept;
 
+    // Changes the settings that the value names until the owner ends or the connection is disconnected, over those that the app and earlier owners set, so the settings added last answer for each one and the ones before answer again once they end. The setters of the app stay beside them, and their values answer where no owner changes a setting. Throws `std::invalid_argument` for a number that the setter of its setting refuses.
+    core::Connection addSettings(const Settings& value, const core::Lifetime& owner);
+
+    // The value of the settings added last that name a setting, or none while the value of the app answers.
+    template <typename Value> [[nodiscard]] std::optional<Value> findSetting(std::optional<Value> Settings::* setting) const {
+        const std::shared_ptr<const Settings> newest = settings.findLast([setting](const Settings& added) { return (added.*setting).has_value(); });
+        return newest != nullptr ? (*newest).*setting : std::nullopt;
+    }
+
+    // Calls the function with each of the settings that owners added and that last, in the order they were added.
+    void forEachSettings(const std::function<void(const Settings& added)>& function) const;
+
     // Takes a dead zone from 0 to below 1 and throws `std::invalid_argument` for any other value.
     void setGamepadDeadzone(float value);
-    [[nodiscard]] float getGamepadDeadzone() const noexcept {
-        return deadzone;
+    [[nodiscard]] float getGamepadDeadzone() const {
+        return findSetting(&Settings::gamepadDeadzone).value_or(deadzone);
     }
 
     // Multiplies every scroll of the wheels and the trackpads before the app and the UI see it, 1 by default. Throws `std::invalid_argument` for a value that is not positive and finite.
     void setScrollSpeed(float value);
-    [[nodiscard]] float getScrollSpeed() const noexcept {
-        return scrollSpeed;
+    [[nodiscard]] float getScrollSpeed() const {
+        return findSetting(&Settings::scrollSpeed).value_or(scrollSpeed);
     }
+
     [[nodiscard]] InputDevice getLastDevice() const noexcept {
         return lastDevice;
     }
@@ -270,6 +286,9 @@ class Input final {
 
     static const GamepadState kDisconnectedGamepad;
 
+    static void requireGamepadDeadzone(float value);
+    static void requireScrollSpeed(float value);
+
     core::Signal<const platform::Event&> listeners;
 
     [[nodiscard]] static std::size_t keyIndex(Key key) noexcept;
@@ -313,6 +332,7 @@ class Input final {
     Filters filters;
     Recognizers recognizers;
     GlyphSets glyphSets;
+    core::OwnedList<const Settings> settings;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     float frameSeconds = 0.0F;

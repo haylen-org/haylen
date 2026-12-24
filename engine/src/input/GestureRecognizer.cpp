@@ -9,24 +9,38 @@
 #include <utility>
 
 #include "haylen/input/Input.hpp"
+#include "haylen/input/Settings.hpp"
 
 namespace haylen::input {
 
 const GestureRecognizer::Settings GestureRecognizer::kDefaultSettings{};
 
-GestureRecognizer::GestureRecognizer(const Settings& value) : settings(value) {
-    validate(settings);
+GestureRecognizer::GestureRecognizer(const Settings& value) : app(value), settings(value) {
+    app.validate();
 }
 
-void GestureRecognizer::validate(const Settings& value) {
+GestureRecognizer::Settings GestureRecognizer::Settings::with(const input::Settings::Gestures& changes) const noexcept {
+    return {
+        .tapMaxDuration = changes.tapMaxDuration.value_or(tapMaxDuration),
+        .tapMaxMovement = changes.tapMaxMovement.value_or(tapMaxMovement),
+        .doubleTapInterval = changes.doubleTapInterval.value_or(doubleTapInterval),
+        .doubleTapDistance = changes.doubleTapDistance.value_or(doubleTapDistance),
+        .longPressDuration = changes.longPressDuration.value_or(longPressDuration),
+        .swipeMinDistance = changes.swipeMinDistance.value_or(swipeMinDistance),
+        .swipeMaxDuration = changes.swipeMaxDuration.value_or(swipeMaxDuration),
+        .mouse = changes.mouse.value_or(mouse),
+    };
+}
+
+void GestureRecognizer::Settings::validate() const {
     const std::array<std::pair<std::string_view, float>, 7> limits{{
-        {"tapMaxDuration", value.tapMaxDuration},
-        {"tapMaxMovement", value.tapMaxMovement},
-        {"doubleTapInterval", value.doubleTapInterval},
-        {"doubleTapDistance", value.doubleTapDistance},
-        {"longPressDuration", value.longPressDuration},
-        {"swipeMinDistance", value.swipeMinDistance},
-        {"swipeMaxDuration", value.swipeMaxDuration},
+        {"tapMaxDuration", tapMaxDuration},
+        {"tapMaxMovement", tapMaxMovement},
+        {"doubleTapInterval", doubleTapInterval},
+        {"doubleTapDistance", doubleTapDistance},
+        {"longPressDuration", longPressDuration},
+        {"swipeMinDistance", swipeMinDistance},
+        {"swipeMaxDuration", swipeMaxDuration},
     }};
 
     for (const auto& [name, limit] : limits) {
@@ -37,12 +51,22 @@ void GestureRecognizer::validate(const Settings& value) {
 }
 
 void GestureRecognizer::setSettings(const Settings& value) {
-    validate(value);
-    settings = value;
+    value.validate();
+    app = value;
+}
+
+GestureRecognizer::Settings GestureRecognizer::getSettings() const {
+    Settings acting = app;
+    if (followed != nullptr) {
+        followed->forEachSettings([&acting](const input::Settings& added) { acting = acting.with(added.gestures); });
+    }
+
+    return acting;
 }
 
 void GestureRecognizer::update(const Input& input, float deltaSeconds) {
     gestures.clear();
+    settings = getSettings();
     time += deltaSeconds;
 
     // Long presses fire while the pointer is still down, so a menu can open under the finger.

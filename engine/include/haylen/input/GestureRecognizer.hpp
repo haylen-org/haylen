@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/input/Gesture.hpp"
+#include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -31,10 +32,21 @@ class GestureRecognizer final {
         float swipeMinDistance = 90.0F;
         float swipeMaxDuration = 0.5F;
         bool mouse = true;
+
+        // Returns these settings with the ones that the changes name in their place.
+        [[nodiscard]] Settings with(const input::Settings::Gestures& changes) const noexcept;
+
+        // Throws `std::invalid_argument` for a distance or a time that is negative or not finite.
+        void validate() const;
     };
 
-    // Throws `std::invalid_argument` for a distance or a time that is negative or not finite, as `setSettings` does.
+    // Throws `std::invalid_argument` for settings that `Settings::validate` refuses, as `setSettings` does.
     explicit GestureRecognizer(const Settings& value = kDefaultSettings);
+
+    // Takes the input whose added settings lie over those of the app, which outlives the recognizer. Without one only the settings of the app act.
+    void follow(const Input& input) noexcept {
+        followed = &input;
+    }
 
     void update(const Input& input, float deltaSeconds);
 
@@ -45,8 +57,12 @@ class GestureRecognizer final {
         return gestures;
     }
 
-    [[nodiscard]] const Settings& getSettings() const noexcept {
-        return settings;
+    // The settings that act now: those of the app with the ones that owners added to the input over them.
+    [[nodiscard]] Settings getSettings() const;
+
+    // The settings of the app, which `setSettings` sets and which act where no owner changes them.
+    [[nodiscard]] const Settings& getAppSettings() const noexcept {
+        return app;
     }
     void setSettings(const Settings& value);
 
@@ -69,11 +85,14 @@ class GestureRecognizer final {
 
     static const Settings kDefaultSettings;
 
-    static void validate(const Settings& value);
     void moveTo(Pointer& pointer, math::Vec2 position) const noexcept;
     void finish(const Pointer& pointer);
     void recognizePinch(const Input& input);
 
+    const Input* followed = nullptr;
+    Settings app;
+
+    // The settings that the last update recognized with.
     Settings settings;
     std::vector<Gesture> gestures;
     std::map<std::uint64_t, Pointer> pointers;

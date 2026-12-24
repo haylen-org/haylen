@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2a5b1e4013a36a8feae8df077109047beb600e798f9106b4ea0b1354465c2908`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0458f8d0b0de912b8b0c50be8b0add654b5f427d1ea342c1c913500a00ca3651`.
 #pragma once
 
 #include <cstdint>
@@ -80,6 +80,12 @@ class RecognizersClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->emit(self, recognizer, &gestureValue, failure.getError());
         failure.check(code, kName, "emit");
+    }
+
+    void listen(HaylenCallback heard, HaylenOwner owner) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listen(self, heard, owner, failure.getError());
+        failure.check(code, kName, "listen");
     }
 
   private:

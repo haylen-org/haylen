@@ -500,6 +500,19 @@ TEST_F(InputTest, ReadsSingleTouchesAndDeviceSettings) {
     EXPECT_EQ(lua("local s = input.gestureSettings() return s.longPressDuration .. ' ' .. s.tapMaxMovement .. ' ' .. tostring(s.mouse)"), "0.75 24.0 false");
 }
 
+// The settings that an owner adds lie over those of the app, only for the keys it names, and the app reads what acts now.
+TEST_F(InputTest, ChangesTheSettingsOfTheInputForAWhile) {
+    lua("change = input.addSettings({scrollSpeed = 2, touchAsMouse = true, gestures = {longPressDuration = 0.25}}, {owner = {}})");
+    EXPECT_EQ(lua("return input.scrollSpeed() .. ' ' .. tostring(input.touchAsMouse()) .. ' ' .. tostring(input.mouseAsTouch())"), "2.0 true false");
+    lua("input.setScrollSpeed(0.5) input.setGestureSettings({swipeMinDistance = 60})");
+    EXPECT_EQ(lua("local s = input.gestureSettings() return input.scrollSpeed() .. ' ' .. s.longPressDuration .. ' ' .. s.swipeMinDistance"), "2.0 0.25 60.0");
+    lua("change:disconnect()");
+    EXPECT_EQ(lua("local s = input.gestureSettings() return input.scrollSpeed() .. ' ' .. s.longPressDuration .. ' ' .. s.swipeMinDistance"), "0.5 0.5 60.0");
+    EXPECT_NE(lua("input.addSettings({deadzone = 0.3})").find("Unknown option \"deadzone\"."), std::string::npos);
+    EXPECT_NE(lua("input.addSettings({gestures = {hold = 1}})").find("Unknown option \"hold\"."), std::string::npos);
+    EXPECT_NE(lua("input.addSettings({gamepadDeadzone = 1})").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
+}
+
 TEST_F(InputTest, TurnsTheMouseIntoAFingerAndAFingerIntoTheMouse) {
     haylen::core::Engine& engine = fixture.engine();
     EXPECT_EQ(lua("return tostring(input.mouseAsTouch()) .. ' ' .. tostring(input.touchAsMouse())"), "false false");

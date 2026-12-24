@@ -1,6 +1,6 @@
 {
   "context": "input",
-  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.",
+  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, the settings of the input, and the users of a local multiplayer app with the devices that each one holds.",
   "luaModules": [
     "haylen.input"
   ],
@@ -148,6 +148,24 @@
         {
           "name": "shapes",
           "documentation": "Shapes, such as a cross at the bottom."
+        }
+      ]
+    },
+    {
+      "name": "InputDevice",
+      "documentation": "The kind of device the player used last, which lets an app show matching prompts.",
+      "values": [
+        {
+          "name": "keyboardMouse",
+          "documentation": "The keyboard or the mouse."
+        },
+        {
+          "name": "touch",
+          "documentation": "A touch screen."
+        },
+        {
+          "name": "gamepad",
+          "documentation": "A gamepad or the remote of a TV."
         }
       ]
     }
@@ -2564,6 +2582,27 @@
               "documentation": "The gesture."
             }
           ]
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener for every gesture, those of the engine and those of the recognizers of plugins alike, until the owner ends. The listeners run in the stage `haylen.stage.input` of the frame that recognized the gesture, once every recognizer ran. A failure of a listener shows on the error screen and keeps no other listener from hearing the gesture.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "heard",
+              "type": "callback<Gesture>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the listener, or 0 for a listener that hears until the app stops."
+            }
+          ]
         }
       ]
     },
@@ -2807,6 +2846,218 @@
           "returns": {
             "type": "u32",
             "documentation": "The gamepad, from 1, or 0 until the next stage `haylen.stage.input` and while every gamepad is taken."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "kind": "singleton",
+      "documentation": "The settings of the input, which the app sets for itself and the plugins change while they need them, such as a drawing tool that takes shorter swipes or a game controller with worn sticks that needs a larger dead zone. For each setting the value added last that lasts answers, and the value of the app answers again once none lasts. A setting that the app sets meanwhile becomes the value of the app and answers once the last one that covers it ends.",
+      "lua": {
+        "module": "haylen.input"
+      },
+      "structs": [
+        {
+          "name": "Gestures",
+          "documentation": "The settings of the gestures of the engine, each beside whether it is set.",
+          "fields": [
+            {
+              "name": "hasTapMaxDuration",
+              "type": "bool",
+              "documentation": "Whether `tapMaxDuration` is set."
+            },
+            {
+              "name": "tapMaxDuration",
+              "type": "f32",
+              "documentation": "The longest press that still counts as a tap, in seconds from 0."
+            },
+            {
+              "name": "hasTapMaxMovement",
+              "type": "bool",
+              "documentation": "Whether `tapMaxMovement` is set."
+            },
+            {
+              "name": "tapMaxMovement",
+              "type": "f32",
+              "documentation": "How far a tap may move, in units of the design from 0."
+            },
+            {
+              "name": "hasDoubleTapInterval",
+              "type": "bool",
+              "documentation": "Whether `doubleTapInterval` is set."
+            },
+            {
+              "name": "doubleTapInterval",
+              "type": "f32",
+              "documentation": "The longest time between the two taps of a double tap, in seconds from 0."
+            },
+            {
+              "name": "hasDoubleTapDistance",
+              "type": "bool",
+              "documentation": "Whether `doubleTapDistance` is set."
+            },
+            {
+              "name": "doubleTapDistance",
+              "type": "f32",
+              "documentation": "The longest distance between the two taps of a double tap, in units of the design from 0."
+            },
+            {
+              "name": "hasLongPressDuration",
+              "type": "bool",
+              "documentation": "Whether `longPressDuration` is set."
+            },
+            {
+              "name": "longPressDuration",
+              "type": "f32",
+              "documentation": "How long a press lasts before it becomes a long press, in seconds from 0."
+            },
+            {
+              "name": "hasSwipeMinDistance",
+              "type": "bool",
+              "documentation": "Whether `swipeMinDistance` is set."
+            },
+            {
+              "name": "swipeMinDistance",
+              "type": "f32",
+              "documentation": "The shortest movement that counts as a swipe, in units of the design from 0."
+            },
+            {
+              "name": "hasSwipeMaxDuration",
+              "type": "bool",
+              "documentation": "Whether `swipeMaxDuration` is set."
+            },
+            {
+              "name": "swipeMaxDuration",
+              "type": "f32",
+              "documentation": "The longest press that still counts as a swipe, in seconds from 0."
+            },
+            {
+              "name": "hasMouse",
+              "type": "bool",
+              "documentation": "Whether `mouse` is set."
+            },
+            {
+              "name": "mouse",
+              "type": "bool",
+              "documentation": "Whether the left mouse button makes the same gestures while no finger is down."
+            }
+          ]
+        },
+        {
+          "name": "Values",
+          "documentation": "Settings of the input, each beside whether it is set.",
+          "fields": [
+            {
+              "name": "hasGamepadDeadzone",
+              "type": "bool",
+              "documentation": "Whether `gamepadDeadzone` is set."
+            },
+            {
+              "name": "gamepadDeadzone",
+              "type": "f32",
+              "documentation": "How far a stick or a trigger moves before the input reads it, from 0 to below 1."
+            },
+            {
+              "name": "hasScrollSpeed",
+              "type": "bool",
+              "documentation": "Whether `scrollSpeed` is set."
+            },
+            {
+              "name": "scrollSpeed",
+              "type": "f32",
+              "documentation": "The number that multiplies every scroll of the wheels and the trackpads, above 0."
+            },
+            {
+              "name": "hasMouseAsTouch",
+              "type": "bool",
+              "documentation": "Whether `mouseAsTouch` is set."
+            },
+            {
+              "name": "mouseAsTouch",
+              "type": "bool",
+              "documentation": "Whether the left mouse button acts as a finger."
+            },
+            {
+              "name": "hasTouchAsMouse",
+              "type": "bool",
+              "documentation": "Whether `touchAsMouse` is set."
+            },
+            {
+              "name": "touchAsMouse",
+              "type": "bool",
+              "documentation": "Whether the first finger acts as the mouse."
+            },
+            {
+              "name": "gestures",
+              "type": "struct<Gestures>",
+              "documentation": "The settings of the gestures of the engine, which belong to the plugin `haylen.input.gestures`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds values for the settings that are set, over those of the app and of earlier calls, until the owner ends or they are removed. They act at once, while a press that is down keeps the device it started as. The call fails with `invalid` for a number outside the range of its setting, and with `unsupported` for a setting of the gestures in an app that removes the plugin `haylen.input.gestures`, and then changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "values",
+              "type": "struct<Values>",
+              "documentation": "The settings that change."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the values, or 0 for values that last until they are removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Values>",
+            "documentation": "The handle of the values, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes values before their owner ends, so the settings they covered take the values before them again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "values",
+              "type": "handle<Values>",
+              "documentation": "The handle of the values."
+            }
+          ]
+        },
+        {
+          "name": "getValues",
+          "documentation": "Returns the values that act now, whoever set them. Every setting is set, besides those of the gestures in an app that removes the plugin `haylen.input.gestures`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Values>",
+            "documentation": "The settings."
+          }
+        },
+        {
+          "name": "getLastDevice",
+          "documentation": "Returns the kind of device that the player used last, for prompts that name its controls. Moving the mouse alone does not change it, and neither does a key, a button or a stick that stays held.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<InputDevice>",
+            "documentation": "The kind of device."
           }
         }
       ]

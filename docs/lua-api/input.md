@@ -410,7 +410,7 @@ input.setScrollSpeed(0.5)
 
 #### input.scrollSpeed()
 
-Returns the speed of every scroll, as `input.setScrollSpeed` set it.
+Returns the speed of every scroll that acts now, as `input.setScrollSpeed` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
 
 ```lua
 local input = require('haylen.input')
@@ -636,7 +636,7 @@ input.setGestureSettings({longPressDuration = 0.8, swipeMinDistance = 60, mouse 
 
 #### input.gestureSettings()
 
-Returns every limit of gesture recognition, as a table with the keys that `input.setGestureSettings` takes. A settings screen can show and change them.
+Returns every limit of gesture recognition that acts now, those of [`input.addSettings`](#inputaddsettingssettings-options) included, as a table with the keys that `input.setGestureSettings` takes. A settings screen can show and change them.
 
 ```lua
 local input = require('haylen.input')
@@ -874,7 +874,7 @@ input.setGamepadDeadzone(0.12)
 
 #### input.gamepadDeadzone()
 
-Returns the dead zone of every axis and stick, as `input.setGamepadDeadzone` set it.
+Returns the dead zone of every axis and stick that acts now, as `input.setGamepadDeadzone` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
 
 ```lua
 local input = require('haylen.input')
@@ -1127,7 +1127,7 @@ print(input.mouseAsTouch()) -- true
 
 #### input.mouseAsTouch()
 
-Returns `true` while the mouse acts as a finger.
+Returns `true` while the mouse acts as a finger, as `input.setMouseAsTouch` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
 
 ```lua
 local input = require('haylen.input')
@@ -1162,12 +1162,44 @@ scene.push({
 
 #### input.touchAsMouse()
 
-Returns `true` while a finger acts as the mouse.
+Returns `true` while a finger acts as the mouse, as `input.setTouchAsMouse` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
 
 ```lua
 local input = require('haylen.input')
 
 print(input.touchAsMouse())
+```
+
+#### input.addSettings(settings, options)
+
+Changes settings of the input for a while, such as for one scene, and returns a [`Connection`](signal.md#connection) of `haylen.signal` whose `disconnect()` ends the change. Only the keys that `settings` holds change.
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `gamepadDeadzone` | number | The dead zone of every axis and stick, as [`input.setGamepadDeadzone`](#inputsetgamepaddeadzonedeadzone) takes it. |
+| `scrollSpeed` | number | The speed of every scroll, as [`input.setScrollSpeed`](#inputsetscrollspeedspeed) takes it. |
+| `mouseAsTouch` | boolean | Whether the mouse acts as a finger, as [`input.setMouseAsTouch`](#inputsetmouseastouchenabled) takes it. |
+| `touchAsMouse` | boolean | Whether a finger acts as the mouse, as [`input.setTouchAsMouse`](#inputsettouchasmouseenabled) takes it. |
+| `gestures` | table | The limits of the gestures, with the keys of [`input.setGestureSettings`](#inputsetgesturesettingssettings). |
+
+The table `options` is optional and takes the key `owner`, whose end ends the change, as [owners](events.md#owners) describe.
+
+- For each setting, the change added last that lasts decides, whether a script or a plugin added it. The one before it decides again once it ends.
+- The value of the app decides while no change lasts. The functions `input.setScrollSpeed`, `input.setGamepadDeadzone`, `input.setMouseAsTouch`, `input.setTouchAsMouse` and `input.setGestureSettings` set the value of the app, also while a change covers it.
+- The functions that read a setting, such as `input.scrollSpeed`, always return the value that acts now.
+
+An unknown key raises `Unknown option "<key>".`, a number out of range raises the error of the function that sets it, and then nothing changes. The key `gestures` needs the plugin `haylen.input.gestures`, as `input.setGestureSettings` does.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+-- A drawing scene takes a small movement for a stroke and a short hold for a long press, and gives both back as it unloads.
+scene.push({
+    enter = function(self)
+        input.addSettings({touchAsMouse = true, gestures = {tapMaxMovement = 8, longPressDuration = 0.25}}, {owner = self})
+    end,
+})
 ```
 
 ### Users
@@ -2789,12 +2821,12 @@ scene.push({
 | --- | --- |
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis, stick or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
-| `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
-| `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
-| `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".` | The function `input.setGestureSettings` or `input.gestureSettings` ran in an app without the plugin `haylen.input.gestures`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.addSettings`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
+| `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` or the `gamepadDeadzone` of `input.addSettings` got a value out of range. |
+| `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` or the `gestures` of `input.addSettings` got a distance or a time that is negative or not finite. |
+| `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".` | The function `input.setGestureSettings`, `input.gestureSettings` or `input.addSettings` with `gestures` ran in an app without the plugin `haylen.input.gestures`. |
 | `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` | The `vendor` of `input.addGamepadMapping` is missing or out of range. The `product` raises the same kind of sentence. |
-| `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
+| `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` or the `scrollSpeed` of `input.addSettings` got `0` or less. |
 | `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
 | `The gamepad <n> is paired with user <id> already.` | The function `input.addUser` or the property `user.devices` named a gamepad that another user holds. The keyboard and the mouse raise the same sentence with their names. |
 | `The user <id> was removed or its owner ended.` | A property of a `User` was read after the user was removed. |

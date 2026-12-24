@@ -610,6 +610,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.input.GamepadMappings` | The labels of the buttons of a gamepad. | `input.addGamepadMapping` | [`haylen.input`](../lua-api/input.md#inputaddgamepadmappingmapping) |
 | `haylen.input.GlyphSets` | Pictures of keys and buttons. | `input.addGlyphSet`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddglyphsetfn-options) |
 | `haylen.input.Recognizers` | Gestures. | `input.addRecognizer`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddrecognizertypes-fn-options) |
+| `haylen.input.Settings` | Settings of the input for a while. | `input.addSettings` | [`haylen.input`](../lua-api/input.md#inputaddsettingssettings-options) |
 | `haylen.input.Triggers` | Ways to press an action. | - | [Triggers and contexts](../input/input.md#triggers-and-contexts) |
 | `haylen.input.Users` | Players who share one machine. | `input.addUser` | [`haylen.input`](../lua-api/input.md#inputadduseroptions) |
 | `haylen.input.VirtualGamepads` | Gamepads that the plugin moves. | `input.addGamepad`, `contributes` | [Virtual gamepads](../input/input.md#virtual-gamepads) |

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <exception>
 #include <map>
 #include <memory>
 #include <span>
@@ -8,6 +9,8 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/input/Gesture.hpp"
 #include "haylen/input/RecognizerClient.hpp"
 #include "haylen/input/RecognizersProvider.hpp"
 
@@ -22,7 +25,7 @@ class Recognizers;
 
 namespace haylen::input {
 
-// The provider of `haylen.input.Recognizers`, which adds the recognizers of plugins to the recognizers of the input of the player. Each one reads the fingers and the mouse of every frame in the units of the design of the app and emits the gestures of the types it names, until it is removed or its owner ends.
+// The provider of `haylen.input.Recognizers`, which adds the recognizers of plugins to the recognizers of the input of the player and tells the listeners of plugins every gesture. Each one reads the fingers and the mouse of every frame in the units of the design of the app and emits the gestures of the types it names, until it is removed or its owner ends.
 class RecognizersService final : public input::RecognizersProvider {
   public:
     explicit RecognizersService(input::Recognizers& target) noexcept : recognizers(target) {}
@@ -35,6 +38,15 @@ class RecognizersService final : public input::RecognizersProvider {
     [[nodiscard]] HaylenHandle add(input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override;
     void remove(HaylenHandle recognizer) override;
     void emit(HaylenHandle recognizer, const input::RecognizersClient::Gesture& gesture) override;
+    void listen(HaylenCallback heard, HaylenOwner owner) override;
+
+    // Tells every listener the gestures of the frame, which the input plugin does once the recognizers ran, and returns the failure of each one that failed.
+    [[nodiscard]] std::vector<std::exception_ptr> notify();
+
+    // Lets go of the listeners as the app stops.
+    void stop() noexcept {
+        listeners.clear();
+    }
 
   private:
     struct Added {
@@ -54,6 +66,7 @@ class RecognizersService final : public input::RecognizersProvider {
 
     input::Recognizers& recognizers;
     core::Engine* engine = nullptr;
+    core::Signal<const input::Gesture&> listeners;
     std::map<HaylenHandle, Added> added;
     HaylenHandle next = 1;
 };

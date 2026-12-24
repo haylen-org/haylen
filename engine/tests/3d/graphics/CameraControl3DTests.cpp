@@ -92,7 +92,7 @@ TEST_F(CameraControl3DTest, OrbitKeepsItsDistanceWhileItTurns) {
 // A finger that drives the mouse too turns a control once, and with a second finger it only pans.
 TEST_F(CameraControl3DTest, ReadsAFingerThatDrivesTheMouseOnce) {
     input::Input devices;
-    input::PointerEmulation emulation;
+    input::PointerEmulation emulation{devices};
     emulation.setTouchAsMouse(true);
     graphics::Viewport viewport;
     viewport.update({800.0F, 600.0F}, {800.0F, 600.0F}, viewport::ScalingPolicy::Fit);
@@ -102,7 +102,7 @@ TEST_F(CameraControl3DTest, ReadsAFingerThatDrivesTheMouseOnce) {
         event.type = type;
         event.touchCount = 1;
         event.touches[0] = {.id = id, .position = position, .changed = true};
-        for (const platform::Event& converted : emulation.convert(event, devices, viewport)) {
+        for (const platform::Event& converted : emulation.convert(event, viewport)) {
             devices.handleEvent(converted, viewport);
         }
     };

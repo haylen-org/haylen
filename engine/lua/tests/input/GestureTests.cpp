@@ -48,6 +48,7 @@ TEST(GestureTest, AnAppWithoutThePluginOfTheGesturesRecognizesNone) {
     fixture.engine().handleEvent(ended);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(seen)"), "0");
+    EXPECT_NE(fixture.lua("input.addSettings({gestures = {mouse = false}})").find("Keep that plugin in the \"engine\" section of \"haylen.json\"."), std::string::npos);
     EXPECT_NE(fixture.lua("input.gestureSettings()").find("The settings of the gestures belong to the plugin \"haylen.input.gestures\", which the app removes."), std::string::npos);
 }
 

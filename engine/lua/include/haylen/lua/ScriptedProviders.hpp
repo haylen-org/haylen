@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `58c13efd0c06b6afe073de343affe0756cf9f4888b4eb43e8753e6b46d5c15b4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92bc85917e0f57dad020ac0cc5527ebd40a1d350b0b2ea7333d43fedc291e8a2`.
 #pragma once
 
 #include <array>
@@ -55,6 +55,7 @@
 #include "haylen/lua/input/ScriptedPlaybacksProvider.hpp"
 #include "haylen/lua/input/ScriptedRecognizersProvider.hpp"
 #include "haylen/lua/input/ScriptedRecordingsProvider.hpp"
+#include "haylen/lua/input/ScriptedSettingsProvider.hpp"
 #include "haylen/lua/input/ScriptedUsersProvider.hpp"
 #include "haylen/lua/localization/ScriptedCatalogSourcesProvider.hpp"
 #include "haylen/lua/localization/ScriptedCatalogsProvider.hpp"
@@ -260,6 +261,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.input.GlyphSets") {
             return std::make_unique<haylen::lua::input::ScriptedGlyphSetsProvider>();
+        }
+        if (service == "haylen.input.Settings") {
+            return std::make_unique<haylen::lua::input::ScriptedSettingsProvider>();
         }
         if (service == "haylen.localization.Catalogs") {
             return std::make_unique<haylen::lua::localization::ScriptedCatalogsProvider>();
