@@ -734,7 +734,7 @@ blocks:setTile(hit.neighbor, 'block')
 print(blocks:tileAt({0, 1, 0})) -- 0 0 up
 ```
 
-A ray that starts inside a full cell hits it at the distance 0, through the side that it comes from.
+A ray that starts inside a full cell hits it at the distance 0, through the side that it comes from. One that starts on a side of a full cell hits it when it heads into the cell and leaves it behind when it heads away.
 
 ### map:addTo(geometry)
 

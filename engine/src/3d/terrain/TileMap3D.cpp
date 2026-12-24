@@ -300,13 +300,19 @@ std::optional<TileMap3D::Crossing> TileMap3D::cross(const ChunkPlace& place, con
             continue;
         }
 
+        // A chunk that ends where the ray starts lies behind it.
         const float toLowest = (lowest - origin[index]) / direction[index];
         const float toHighest = (highest - origin[index]) / direction[index];
+        const float leaves = std::max(toLowest, toHighest);
+        if (leaves <= 0.0F) {
+            return std::nullopt;
+        }
+
         if (const float enters = std::min(toLowest, toHighest); enters > crossing.start) {
             crossing.start = enters;
             crossing.axis = axis;
         }
-        crossing.end = std::min(crossing.end, std::max(toLowest, toHighest));
+        crossing.end = std::min(crossing.end, leaves);
     }
 
     return crossing.start <= crossing.end ? std::optional(crossing) : std::nullopt;
@@ -317,8 +323,11 @@ std::optional<TileMap3D::Hit> TileMap3D::follow(const Crossing& crossing, const 
     std::array<int, 3> cell{};
     std::array<float, 3> next{};
     for (std::size_t axis = 0; axis < cell.size(); ++axis) {
+        // A ray that stands on the border of two cells goes on in the one that it heads for.
         const int lowest = places[axis] * kChunkCells;
-        cell[axis] = static_cast<int>(std::clamp(std::floor(origin[axis] + direction[axis] * crossing.start), static_cast<float>(lowest), static_cast<float>(lowest + kChunkCells - 1)));
+        const float position = origin[axis] + direction[axis] * crossing.start;
+        const float place = direction[axis] < 0.0F ? std::ceil(position) - 1.0F : std::floor(position);
+        cell[axis] = static_cast<int>(std::clamp(place, static_cast<float>(lowest), static_cast<float>(lowest + kChunkCells - 1)));
         next[axis] = direction[axis] == 0.0F ? std::numeric_limits<float>::infinity() : (static_cast<float>(cell[axis] + (direction[axis] > 0.0F ? 1 : 0)) - origin[axis]) / direction[axis];
     }
 
@@ -343,10 +352,17 @@ std::optional<TileMap3D::Hit> TileMap3D::follow(const Crossing& crossing, const 
         return std::nullopt;
     }
 
-    // A ray that starts inside a full cell comes from the side against its strongest direction.
+    // A ray that starts on a side of a full cell enters through it, and one that starts inside comes from the side against its strongest direction.
     if (entered == kInside) {
-        const auto strongest = std::ranges::max_element(direction, {}, [](float number) { return std::abs(number); });
-        entered = static_cast<int>(std::distance(direction.begin(), strongest));
+        std::pair<bool, float> strongest{false, 0.0F};
+        for (std::size_t axis = 0; axis < cell.size(); ++axis) {
+            const auto side = static_cast<float>(cell[axis] + (direction[axis] > 0.0F ? 0 : 1));
+            const std::pair<bool, float> strength{direction[axis] != 0.0F && origin[axis] == side, std::abs(direction[axis])};
+            if (strength > strongest) {
+                strongest = strength;
+                entered = static_cast<int>(axis);
+            }
+        }
     }
 
     const auto axis = static_cast<std::size_t>(entered);

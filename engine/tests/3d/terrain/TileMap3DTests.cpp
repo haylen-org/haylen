@@ -154,6 +154,21 @@ TEST_F(TileMap3DTest, FindsTheFirstFullCellAlongARay) {
     EXPECT_EQ(inside->neighbor, (spatial3d::Cell{50, 1, 0}));
 }
 
+// What bounces off a block starts on one of its sides and leaves it behind, on the borders of the chunks too, while a ray that heads into the block meets that side.
+TEST_F(TileMap3DTest, LeavesTheBlockWhoseSideARayStartsOn) {
+    map.fill({0, 0, 0}, {15, 0, 0}, {.tile = 1});
+    EXPECT_FALSE(map.raycast({{0.0F, 0.5F, 0.5F}, {-1.0F, 0.0F, 0.0F}}).has_value());
+    EXPECT_FALSE(map.raycast({{16.0F, 0.5F, 0.5F}, {1.0F, 0.0F, 0.0F}}).has_value());
+    EXPECT_FALSE(map.raycast({{4.5F, 0.5F, 1.0F}, {0.0F, 0.0F, 1.0F}}).has_value());
+    EXPECT_FALSE(map.raycast({{4.5F, 0.5F, 0.0F}, {0.5F, 0.0F, -1.0F}}).has_value());
+
+    const std::optional<TileMap3D::Hit> hit = map.raycast({{16.0F, 0.5F, 0.5F}, {-0.1F, -1.0F, 0.0F}});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->cell, (spatial3d::Cell{15, 0, 0}));
+    EXPECT_EQ(hit->neighbor, (spatial3d::Cell{16, 0, 0}));
+    EXPECT_EQ(hit->side, Direction::Right);
+}
+
 // A saved map names its tiles, so it comes back over a tileset that lists them in another order, and one that names a tile that is gone leaves the cells as they are.
 TEST_F(TileMap3DTest, SavesItsCellsByTheNamesOfTheTiles) {
     map.fill({-3, 0, 0}, {20, 0, 0}, {.tile = 0});
