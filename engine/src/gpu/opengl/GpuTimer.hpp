@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -55,6 +56,7 @@ class GpuTimer final {
         std::vector<Gl::Uint> queries;
         std::size_t used = 0;
         std::uint64_t number = 0;
+        std::chrono::steady_clock::time_point began;
         bool pending = false;
     };
 

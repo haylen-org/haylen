@@ -27,6 +27,7 @@ void GpuTimer::beginFrame() {
     if (measuring) {
         frames[next].used = 0;
         frames[next].number = number;
+        frames[next].began = std::chrono::steady_clock::now();
         passTimes.beginFrame(next, number);
     }
 }
@@ -74,6 +75,7 @@ void GpuTimer::endFrame() {
 }
 
 // A disjoint event, such as a change of the clock of the GPU, makes the results of the queries that ran meanwhile meaningless, so their frame is dropped.
+// A pass takes no longer than the time since its frame began. A driver that answers more measured nothing, such as llvmpipe, which answers the time since the machine started for the first pass of a context, and that frame is dropped too.
 void GpuTimer::collect() {
     while (frames[oldest].pending) {
         Frame& frame = frames[oldest];
@@ -85,6 +87,8 @@ void GpuTimer::collect() {
             }
         }
 
+        const double most = std::chrono::duration<double>(std::chrono::steady_clock::now() - frame.began).count();
+        bool measured = true;
         Gl::Uint64 total = 0;
         durations.clear();
         for (std::size_t index = 0; index < frame.used; ++index) {
@@ -92,6 +96,7 @@ void GpuTimer::collect() {
             gl.getQueryObjectui64v(frame.queries[index], Gl::kQueryResult, &nanoseconds);
             total += nanoseconds;
             durations.push_back(static_cast<double>(nanoseconds) * 1e-9);
+            measured = measured && durations.back() <= most;
         }
 
         Gl::Int disjoint = 0;
@@ -99,7 +104,7 @@ void GpuTimer::collect() {
             gl.getIntegerv(Gl::kGpuDisjoint, &disjoint);
         }
 
-        if (disjoint == 0) {
+        if (disjoint == 0 && measured) {
             time = {.seconds = static_cast<double>(total) * 1e-9, .frame = frame.number};
             passTimes.finishFrame(oldest, durations);
         }
