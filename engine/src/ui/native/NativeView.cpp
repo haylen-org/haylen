@@ -34,7 +34,7 @@ void NativeView::describe(KindBuilder<NativeView>& builder) {
     builder.property<&NativeView::view>("view", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.custom<&NativeView::readParams, &NativeView::writeParams>("params", {.invalidation = Invalidation::kPaint});
     builder.choice<&NativeView::mode>("mode", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.choice<&NativeView::interaction>("interaction", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&NativeView::viewInteraction>("interaction", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&NativeView::exclusive>("exclusive", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&NativeView::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.event<Ready>();
@@ -54,7 +54,7 @@ std::optional<std::uint64_t> NativeView::getViewId() const noexcept {
 
 // The view takes the pointer that lands on the node, unless it takes none and leaves it to the GUI under it.
 PointerCoverage NativeView::getPointerCoverage() const noexcept {
-    if (isShowingView() && interaction != platform::NativeViewsClient::Interaction::None) {
+    if (isShowingView() && viewInteraction != platform::NativeViewsClient::Interaction::None) {
         return PointerCoverage::Take;
     }
 
@@ -67,7 +67,7 @@ GestureInterest NativeView::getGestureInterest(const PointerEvent& down) const {
         return Component::getGestureInterest(down);
     }
 
-    switch (interaction) {
+    switch (viewInteraction) {
     case platform::NativeViewsClient::Interaction::Cooperative:
         return {.tap = true};
     case platform::NativeViewsClient::Interaction::NativeFirst:
@@ -81,11 +81,11 @@ GestureInterest NativeView::getGestureInterest(const PointerEvent& down) const {
 
 // A picture of a view that takes the pointer hears the mouse that hovers it and the wheel over it, as the platform view would.
 bool NativeView::takesHoverAndWheel() const noexcept {
-    return showsPicture() && interaction != platform::NativeViewsClient::Interaction::None;
+    return showsPicture() && viewInteraction != platform::NativeViewsClient::Interaction::None;
 }
 
 void NativeView::handlePointer(InputContext&, const PointerEvent& event) {
-    if (!showsPicture() || interaction == platform::NativeViewsClient::Interaction::None) {
+    if (!showsPicture() || viewInteraction == platform::NativeViewsClient::Interaction::None) {
         return;
     }
 
@@ -248,7 +248,7 @@ void NativeView::showView(Context& context) {
     }
 
     try {
-        platformView = views->create({.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = getCommon().focusable}, params.dump());
+        platformView = views->create({.plugin = plugin, .view = view, .mode = mode, .interaction = viewInteraction, .focusable = getCommon().focusable}, params.dump());
         paramsChanged = false;
     } catch (const core::ContractError& error) {
         fail(context, error.what());
@@ -259,7 +259,7 @@ void NativeView::showView(Context& context) {
 void NativeView::fail(Context& context, std::string message) {
     platformView.reset();
     invalidatePaint();
-    failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = getCommon().focusable};
+    failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = viewInteraction, .focusable = getCommon().focusable};
     invalidateLayout();
     context.emit(*this, Failed{.message = std::move(message)});
 }
@@ -378,7 +378,7 @@ void NativeView::followFocus(Context& context) {
 }
 
 bool NativeView::asksFor(const Request& request) const noexcept {
-    return request.plugin == plugin && request.view == view && request.mode == mode && request.interaction == interaction && request.focusable == getCommon().focusable;
+    return request.plugin == plugin && request.view == view && request.mode == mode && request.interaction == viewInteraction && request.focusable == getCommon().focusable;
 }
 
 bool NativeView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
@@ -395,7 +395,7 @@ void NativeView::describeInspection(core::Json& details) const {
     details["plugin"] = plugin;
     details["view"] = view;
     details["mode"] = core::EnumNames<platform::NativeViewsClient::Mode>::name(mode);
-    details["interaction"] = core::EnumNames<platform::NativeViewsClient::Interaction>::name(interaction);
+    details["interaction"] = core::EnumNames<platform::NativeViewsClient::Interaction>::name(viewInteraction);
     details["exclusive"] = exclusive;
     if (const std::optional<std::uint64_t> viewId = getViewId()) {
         details["number"] = *viewId;

@@ -30,7 +30,7 @@ void Splitter::describe(KindBuilder<Splitter>& builder) {
     builder.custom<&Splitter::readMinSizes, &Splitter::writeMinSizes>("minSizes", {.invalidation = Invalidation::kLayout});
     builder.choice<&Splitter::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
     builder.property<&Splitter::collapse>("collapse", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
-    builder.choice<&Splitter::handle>("handle", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.choice<&Splitter::handleLook>("handle", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 bool Splitter::isLength(const core::Json& value) {
@@ -437,7 +437,7 @@ void Splitter::paintHighlight(PaintContext& paintContext, Painter& painter) {
         const math::Rect2D line = getHandleRect(context, bounds, index, thickness);
         const math::Vec2 end = isVertical() ? math::Vec2{line.getRight(), line.y} : math::Vec2{line.x, line.getBottom()};
         Widgets::line(painter, line.getPosition(), end, thickness, part.box.background.color);
-        if (handle != Handle::Grip) {
+        if (handleLook != Handle::Grip) {
             continue;
         }
 

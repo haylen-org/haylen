@@ -186,14 +186,14 @@ Inspector::Property Inspector::readProperty(const PropertyReader& reader, std::s
 }
 
 // A missing number of a range is 0, which only the step may be.
-double Inspector::readNumber(const PropertyReader& reader, std::string_view name, const core::Json& entry, const std::string& property, std::string_view key) {
-    const auto found = entry.find(key);
+double Inspector::readNumber(const PropertyReader& reader, std::string_view name, const core::Json& entry, const std::string& property, std::string_view entryKey) {
+    const auto found = entry.find(entryKey);
     if (found == entry.end()) {
         return 0.0;
     }
 
     if (!found->is_number()) {
-        reader.fail(name, "gives the property \"" + property + "\" a \"" + std::string(key) + "\" that is not a number");
+        reader.fail(name, "gives the property \"" + property + "\" a \"" + std::string(entryKey) + "\" that is not a number");
     }
 
     return found->get<double>();

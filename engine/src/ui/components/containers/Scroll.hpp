@@ -93,7 +93,7 @@ class Scroll final : public Component {
 
     [[nodiscard]] Request readRequest(const core::Json& arguments) const;
 
-    [[nodiscard]] static const Component* findNode(const Component& parent, std::string_view id);
+    [[nodiscard]] static const Component* findNode(const Component& root, std::string_view nodeId);
 
     // Returns the offset a request scrolls to, or nothing while its node does not show.
     [[nodiscard]] std::optional<double> findTarget(const Request& value, math::Vec2 origin, double view, bool mirrored) const;

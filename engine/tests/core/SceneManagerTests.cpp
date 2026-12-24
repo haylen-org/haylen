@@ -263,7 +263,7 @@ TEST_F(SceneManagerTest, UsesTheDefaultHooksOfALoadingView) {
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
-    slow->loading = test::RecordingScene::Load::Deferred;
+    slow->loadMode = test::RecordingScene::Load::Deferred;
     scenes.push(slow, {.transition = graphics2d::SceneTransition::fade(0.2F), .loading = std::make_shared<LoadingView>()});
     fixture.frames(3, 0.1);
     EXPECT_TRUE(scenes.isLoadingViewShown());
@@ -345,7 +345,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     const EventRecorder events(fixture.engine(), log);
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .parameters = Variant::fromString("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
     log.clear();
 
@@ -400,7 +400,7 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
 
     // The load starts with the cover, and the menu waits to exit until the game loaded.
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(1.0F), .unloadBeforeLoad = false});
     log.clear();
     fixture.frames(1, 0.25);
@@ -434,7 +434,7 @@ TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
     // While the game loads, the menu stays on the screen and keeps running, and the effect has not started.
     auto effect = std::make_shared<test::RecordingEffect>(0.0F, 1.0F);
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}});
     log.clear();
     const int updates = menu->updates;
@@ -496,7 +496,7 @@ TEST_F(SceneManagerTest, LoadsBeforeSwitchingWithoutATransition) {
     fixture.frames(1);
 
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game);
     log.clear();
     fixture.frames(5);
@@ -520,7 +520,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     // A slow load shows the view over the covered screen once the delay passed.
     auto view = std::make_shared<RecordingView>(log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minimumLoadingTime = 0.5F});
     fixture.frames(2, 0.125);
     fixture.frames(1, 0.125);
@@ -557,7 +557,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
 
     // Without a fade-out the view goes away as soon as the load is done.
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
-    cave->loading = test::RecordingScene::Load::Deferred;
+    cave->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(cave, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .loadingFadeOut = 0.0F});
     ASSERT_TRUE(fixture.frameUntil([&scenes] { return scenes.isLoadingViewShown(); }));
     cave->completeLoad();
@@ -570,7 +570,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     auto quick = std::make_shared<test::RecordingScene>("quick", log);
     scenes.replace(quick, {.loading = view, .loadingDelay = 0.2F});
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
-    slow->loading = test::RecordingScene::Load::Deferred;
+    slow->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(slow, {.loading = view});
     fixture.frames(4, 0.125);
     EXPECT_EQ(scenes.getTop(), quick.get());
@@ -639,7 +639,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
 
     // A load that fails while the cover plays lets the cover finish and reveals the menu again.
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
-    broken->loading = test::RecordingScene::Load::Failing;
+    broken->loadMode = test::RecordingScene::Load::Failing;
     scenes.push(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }, .owner = owner.getLifetime()});
     log.clear();
     fixture.frames(4, 0.125);
@@ -656,7 +656,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
 
     // A load that fails during the hold brings back the menu, which waited to exit.
     auto late = std::make_shared<test::RecordingScene>("late", log);
-    late->loading = test::RecordingScene::Load::Deferred;
+    late->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(late, {.transition = graphics2d::SceneTransition::fade(0.5F), .unloadBeforeLoad = false});
     fixture.frames(2, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Exiting);
@@ -681,7 +681,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     // A push that fails during the hold hides its loading view at once and uncovers the menu, which it had covered.
     auto view = std::make_shared<RecordingView>(log);
     auto shop = std::make_shared<test::RecordingScene>("shop", log);
-    shop->loading = test::RecordingScene::Load::Deferred;
+    shop->loadMode = test::RecordingScene::Load::Deferred;
     // clang-format off
     ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&log](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
         log.push_back(std::string("error ") + failed.error->what());
@@ -701,7 +701,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
 
     // A replace that fails after the menu unloaded uncovers the scene below it, while the failure that no listener takes reaches the error screen.
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
-    cave->loading = test::RecordingScene::Load::Deferred;
+    cave->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(cave, {.transition = graphics2d::SceneTransition::fade(0.5F)});
     fixture.frames(2, 0.125);
     log.clear();
@@ -722,7 +722,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
         scenes.push(std::make_shared<test::RecordingScene>("menu", log));
         fixture.frames(1);
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
-        broken->loading = test::RecordingScene::Load::Deferred;
+        broken->loadMode = test::RecordingScene::Load::Deferred;
         scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F)});
         fixture.frames(2, 0.125);
         broken->failLoad(core::AppError("no map"));
@@ -734,7 +734,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
         // The first scene has nothing to fall back to either.
         test::EngineFixture fixture;
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
-        broken->loading = test::RecordingScene::Load::Failing;
+        broken->loadMode = test::RecordingScene::Load::Failing;
         fixture.engine().getService<SceneManager>().push(broken);
         fixture.frames(1);
         ASSERT_NE(fixture.engine().getError(), nullptr);
@@ -749,7 +749,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
-    broken->loading = test::RecordingScene::Load::Deferred;
+    broken->loadMode = test::RecordingScene::Load::Deferred;
     auto fallback = std::make_shared<test::RecordingScene>("fallback", log);
     std::vector<std::string> errors;
     // clang-format off
@@ -820,7 +820,7 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     fixture.frames(1);
 
     auto first = std::make_shared<test::RecordingScene>("first", log);
-    first->loading = test::RecordingScene::Load::Deferred;
+    first->loadMode = test::RecordingScene::Load::Deferred;
     auto second = std::make_shared<test::RecordingScene>("second", log);
     scenes.replace(first, {.completion = [&](const SceneManager::Result&) { order.emplace_back("replace"); }, .owner = owner.getLifetime()});
     scenes.push(second, {.completion = [&](const SceneManager::Result&) { order.emplace_back("push"); }, .owner = owner.getLifetime()});
@@ -954,7 +954,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
 
     // The game loads while the menu runs, without any change.
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(game, Variant::fromString("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); }, owner.getLifetime());
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_FALSE(scenes.isTransitioning());
@@ -976,7 +976,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
 
     // A change that takes a scene still loading waits only for the rest of its load.
     auto next = std::make_shared<test::RecordingScene>("next", log);
-    next->loading = test::RecordingScene::Load::Deferred;
+    next->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(next);
     scenes.replace(next, {.transition = graphics2d::SceneTransition::fade(0.5F)});
     fixture.frames(3, 0.125);
@@ -988,9 +988,9 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
 
     // A cancelled preload stops the load, unloads the scene and drops its completion, while the completions of other preloads wait for their own scenes.
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
-    spare->loading = test::RecordingScene::Load::Deferred;
+    spare->loadMode = test::RecordingScene::Load::Deferred;
     auto other = std::make_shared<test::RecordingScene>("other", log);
-    other->loading = test::RecordingScene::Load::Deferred;
+    other->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(spare, {}, [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); }, owner.getLifetime());
     scenes.preload(other, {}, [&](const SceneManager::Result& result) { others.push_back(result.outcome); }, owner.getLifetime());
     scenes.cancelPreload(*spare);
@@ -1041,7 +1041,7 @@ TEST_F(SceneManagerTest, UnloadsAFailedPreloadOnceWhenAListenerCancelsIt) {
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
-    broken->loading = test::RecordingScene::Load::Deferred;
+    broken->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(broken);
     const Connection listener = fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&](const SceneManager::SceneLoadFailed&, EventBus::Event&) { scenes.cancelPreload(*broken); });
 
@@ -1063,7 +1063,7 @@ TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     // The game pause stops neither the transition nor the loading view, which run on real time.
     auto view = std::make_shared<RecordingView>(log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view});
     engine.setPaused(true);
     fixture.frames(2, 0.125);
@@ -1112,7 +1112,7 @@ TEST_F(SceneManagerTest, FocusLossHaltsTheCoverAndTheLoadingDelay) {
     // The delay of a loading view counts real time only while the app runs.
     auto view = std::make_shared<RecordingView>(log);
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
-    slow->loading = test::RecordingScene::Load::Deferred;
+    slow->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(slow, {.transition = {.duration = 0.5F, .effect = std::make_shared<test::RecordingEffect>(0.0F, 1.0F)}, .loading = view, .loadingDelay = 0.3F});
     fixture.frames(1, 0.2);
     engine.handleEvent({.type = platform::Event::Type::FocusLost});
@@ -1126,9 +1126,9 @@ TEST_F(SceneManagerTest, FocusLossHaltsTheCoverAndTheLoadingDelay) {
 TEST_F(SceneManagerTest, StoppingTheEngineDuringALoadUnloadsEveryScene) {
     std::vector<std::string> log;
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    game->loading = test::RecordingScene::Load::Deferred;
+    game->loadMode = test::RecordingScene::Load::Deferred;
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
-    spare->loading = test::RecordingScene::Load::Deferred;
+    spare->loadMode = test::RecordingScene::Load::Deferred;
     {
         test::EngineFixture fixture;
         SceneManager& scenes = fixture.engine().getService<SceneManager>();
@@ -1158,7 +1158,7 @@ TEST_F(SceneManagerTest, RunsNoCompletionOfAnOwnerThatEnded) {
     LifetimeSource ended;
     const LifetimeSource kept;
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
-    spare->loading = test::RecordingScene::Load::Deferred;
+    spare->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(spare, {}, [&](const SceneManager::Result&) { completed.emplace_back("preload"); }, ended.getLifetime());
     scenes.push(std::make_shared<test::RecordingScene>("menu", log), {.completion = [&](const SceneManager::Result&) { completed.emplace_back("ended push"); }, .owner = ended.getLifetime()});
     scenes.push(std::make_shared<test::RecordingScene>("game", log), {.completion = [&](const SceneManager::Result&) { completed.emplace_back("kept push"); }, .owner = kept.getLifetime()});
@@ -1190,7 +1190,7 @@ TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
 
     std::vector<scenes::Outcome> outcomes;
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
-    spare->loading = test::RecordingScene::Load::Deferred;
+    spare->loadMode = test::RecordingScene::Load::Deferred;
     scenes.preload(spare, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
     scenes.push(std::make_shared<test::RecordingScene>("dropped", log), {.transition = graphics2d::SceneTransition::fade(1.0F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
     scenes.pop({}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
@@ -1451,7 +1451,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
         const LifetimeSource owner;
         auto menu = std::make_shared<test::RecordingScene>("menu", log);
         auto game = std::make_shared<test::RecordingScene>("game", log);
-        game->loading = test::RecordingScene::Load::Deferred;
+        game->loadMode = test::RecordingScene::Load::Deferred;
         scenes.push(menu);
         fixture.frames(1);
 

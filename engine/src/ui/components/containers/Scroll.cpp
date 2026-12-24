@@ -98,13 +98,13 @@ void Scroll::followReveal(const Context& context) {
     request = std::move(next);
 }
 
-const Component* Scroll::findNode(const Component& parent, std::string_view id) {
-    for (const auto& child : parent.getChildren()) {
-        if (child->getId() == id) {
+const Component* Scroll::findNode(const Component& root, std::string_view nodeId) {
+    for (const auto& child : root.getChildren()) {
+        if (child->getId() == nodeId) {
             return child.get();
         }
 
-        if (const Component* found = findNode(*child, id)) {
+        if (const Component* found = findNode(*child, nodeId)) {
             return found;
         }
     }

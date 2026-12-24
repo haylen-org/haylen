@@ -15,7 +15,7 @@ void GraphicsFixture::SetUp() {
         return;
     }
 
-    wrapped = std::make_unique<graphics::Device>(std::make_unique<gpu::EmbeddedDevice>(device(), census), jobs);
+    wrapped = std::make_unique<graphics::Device>(std::make_unique<gpu::EmbeddedDevice>(device(), census), graphicsJobs);
 }
 
 void GraphicsFixture::TearDown() {
@@ -62,8 +62,8 @@ void GraphicsFixture::playUntil(const std::function<bool()>& isDone) {
         wrapped->drawCompressions();
         wrapped->drawTextureReads();
         device().commit();
-        wrapped->processReads(jobs);
-        jobs.poll(std::chrono::milliseconds(1));
+        wrapped->processReads(graphicsJobs);
+        graphicsJobs.poll(std::chrono::milliseconds(1));
     }
 }
 

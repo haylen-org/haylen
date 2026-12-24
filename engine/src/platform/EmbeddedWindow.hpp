@@ -28,7 +28,7 @@ class EmbeddedWindow final : public Window {
     }
 
     [[nodiscard]] const EmbeddedRuntime::WindowRequests& getRequests() const noexcept {
-        return requests;
+        return hostRequests;
     }
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
@@ -91,7 +91,7 @@ class EmbeddedWindow final : public Window {
     math::Vec2 framebuffer;
     float dpiScale = 1.0F;
     math::Insets safeArea;
-    EmbeddedRuntime::WindowRequests requests;
+    EmbeddedRuntime::WindowRequests hostRequests;
     SystemGestures systemGestures = SystemGestures::System;
     float maxPixelDensity = 0.0F;
     bool vsync = true;

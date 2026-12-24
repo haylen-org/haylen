@@ -63,7 +63,7 @@ class PathFollowerComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        explicit Pool(const PathFollowerComponent3D& followerType) noexcept : ComponentPool(followerType), type(followerType) {}
+        explicit Pool(const PathFollowerComponent3D& followerType) noexcept : ComponentPool(followerType), pathFollowerType(followerType) {}
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return followers.size();
@@ -87,7 +87,7 @@ class PathFollowerComponent3D final : public nodes::ComponentType {
         }
 
       private:
-        const PathFollowerComponent3D& type;
+        const PathFollowerComponent3D& pathFollowerType;
         std::vector<std::shared_ptr<Follower>> followers;
     };
 

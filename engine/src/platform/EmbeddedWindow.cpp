@@ -20,7 +20,7 @@ float EmbeddedWindow::getDpiScale() const noexcept {
 }
 
 bool EmbeddedWindow::isFullscreen() const noexcept {
-    return requests.fullscreen;
+    return hostRequests.fullscreen;
 }
 
 bool EmbeddedWindow::isResizable() const noexcept {
@@ -32,7 +32,7 @@ void EmbeddedWindow::setResizable(bool value) {
 }
 
 void EmbeddedWindow::setTitle(std::string_view value) {
-    requests.title = value;
+    hostRequests.title = value;
 }
 
 // The plain keyboard of the system belongs to the app around it, whose view of the embedded app hands it the keys.
@@ -174,7 +174,7 @@ void EmbeddedWindow::startDrag() {}
 
 // Fullscreen holds for the surface of the embedded app, which the app around it shows as it chooses, such as its view over the whole window.
 void EmbeddedWindow::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
-    requests.fullscreen = value;
+    hostRequests.fullscreen = value;
     callback({.state = SystemAnswer::State::Granted});
 }
 
@@ -189,7 +189,7 @@ void EmbeddedWindow::applyMouseMode(MouseMode value, MouseModeOptions, std::func
         return;
     }
 
-    requests.mouseMode = value;
+    hostRequests.mouseMode = value;
     callback({.state = SystemAnswer::State::Granted});
 }
 
@@ -204,14 +204,14 @@ void EmbeddedWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnsw
 
 // The orientation holds for the surface of the embedded app, which the app around it may turn.
 void EmbeddedWindow::applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) {
-    requests.orientation = value;
+    hostRequests.orientation = value;
     callback({.state = SystemAnswer::State::Granted});
 }
 
 void EmbeddedWindow::applyStatusBar(StatusBar) {}
 
 void EmbeddedWindow::applyCursor(Cursor value) {
-    requests.cursor = value;
+    hostRequests.cursor = value;
 }
 
 // The frames of the embedded app follow the frames of the app around it.

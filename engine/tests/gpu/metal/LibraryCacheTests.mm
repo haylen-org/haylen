@@ -23,8 +23,8 @@ class GpuLibraryCacheTest : public test::GpuFixture {
     }
 
     id<MTLDevice> metal = MTLCreateSystemDefaultDevice();
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    core::SerialQueue preparations{jobs, core::JobSystem::Pool::Task};
+    core::JobSystem compileJobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue compileQueue{compileJobs, core::JobSystem::Pool::Task};
 };
 
 // Prepared sources go to the compiler service of Metal, which compiles them side by side and calls back, and a program takes the library that the callback made and shares it with the next program of the same source.
@@ -39,10 +39,10 @@ TEST_P(GpuLibraryCacheTest, HandsProgramsTheLibrariesThatTheCompilerServiceMade)
     std::vector<std::function<bool()>> checks;
     for (int index = 0; index < 8; ++index) {
         sources.push_back(makeSource(index));
-        checks.push_back(cache.prepare(sources.back(), {}, preparations));
+        checks.push_back(cache.prepare(sources.back(), {}, compileQueue));
     }
 
-    ASSERT_EQ(preparations.drain(), nullptr);
+    ASSERT_EQ(compileQueue.drain(), nullptr);
     for (std::size_t index = 0; index < sources.size(); ++index) {
         std::string error;
         id<MTLLibrary> library = cache.acquire(sources[index], {}, error);
@@ -64,8 +64,8 @@ TEST_P(GpuLibraryCacheTest, ReportsTheReasonOfAPreparedSourceThatDoesNotCompile)
     ASSERT_NE(metal, nil);
     metal::LibraryCache cache(metal);
     const std::string broken = "fragment float4 shade() { return undeclared; }\n";
-    const std::function<bool()> check = cache.prepare(broken, {}, preparations);
-    ASSERT_EQ(preparations.drain(), nullptr);
+    const std::function<bool()> check = cache.prepare(broken, {}, compileQueue);
+    ASSERT_EQ(compileQueue.drain(), nullptr);
 
     std::string error;
     EXPECT_EQ(cache.acquire(broken, {}, error), nil);

@@ -47,11 +47,11 @@ class RecordingScene final : public core::Scene {
             context.preload(group);
         }
 
-        if (loading == Load::Deferred) {
+        if (loadMode == Load::Deferred) {
             deferral.emplace(context.defer());
         }
 
-        if (loading == Load::Failing) {
+        if (loadMode == Load::Failing) {
             throw core::AppError(name + " cannot load");
         }
     }
@@ -116,7 +116,7 @@ class RecordingScene final : public core::Scene {
         getDeferral().fail(failure);
     }
 
-    Load loading = Load::Instant;
+    Load loadMode = Load::Instant;
     std::vector<std::string> groups;
     std::optional<core::SceneLoad::Deferral> deferral;
     core::Variant loadParameters;

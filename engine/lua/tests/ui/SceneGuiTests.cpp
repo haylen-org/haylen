@@ -208,7 +208,7 @@ TEST_F(SceneGuiTest, DrawsALoadingViewOverTheGuisOfTheScenesThatItCovers) {
     // clang-format on
     std::vector<std::string> log;
     const auto next = std::make_shared<test::RecordingScene>("next", log);
-    next->loading = test::RecordingScene::Load::Deferred;
+    next->loadMode = test::RecordingScene::Load::Deferred;
     getEngine().getService<haylen::core::SceneManager>().replace(next, {.loading = view});
     frames(5);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isLoadingViewShown());

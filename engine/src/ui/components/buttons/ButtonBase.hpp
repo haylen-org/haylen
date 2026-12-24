@@ -71,10 +71,10 @@ class ButtonBase : public Component {
     [[nodiscard]] Widgets::ButtonVariant getButtonVariant() const noexcept;
 
     // Writes the backgrounds of a key and of its hovered, pressed and hovered pressed blocks, with the fills at rest, under the pointer and pressed, when overlaid the hover and press colors of the theme mixed over them, and the cover over the image of the theme in every state.
-    static void writeStates(PartStyle& node, StyleKey key, const Widgets::SurfaceSet& surfaces, const std::array<Paint, 3>& fills, bool overlaid, const std::optional<Paint>& cover);
+    static void writeStates(PartStyle& node, StyleKey states, const Widgets::SurfaceSet& surfaces, const std::array<Paint, 3>& fills, bool overlaid, const std::optional<Paint>& cover);
 
     // Writes the background of the block of a key: the fill with the overlay mixed over it, which fills the box or tints the image of the theme, the surfaces of the theme from the normal one up, where the last one that the theme has frames the box, and the cover that paints over that image.
-    static void writeBackground(PartStyle& node, StyleKey key, std::initializer_list<Theme::Surface> surfaces, const Paint& fill, std::optional<Theme::Color> overlay, const std::optional<Paint>& cover);
+    static void writeBackground(PartStyle& node, StyleKey states, std::initializer_list<Theme::Surface> surfaces, const Paint& fill, std::optional<Theme::Color> overlay, const std::optional<Paint>& cover);
 
     TextValue text;
     std::string icon;

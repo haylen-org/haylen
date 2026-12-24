@@ -102,7 +102,7 @@ class SpriteBenchmark final : public core::Application {
             }
 
             previousFrame = now;
-            const bool measured = current.textures > 0 ? frame > kWarmupFrames && loading == 0 : frame == kWarmupFrames + kMeasuredFrames;
+            const bool measured = current.textures > 0 ? frame > kWarmupFrames && loadingTextures == 0 : frame == kWarmupFrames + kMeasuredFrames;
             if (measured) {
                 finishPhase(engine);
                 return;
@@ -175,7 +175,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void loadTextures(core::Engine& engine, int count) {
-            loading = count;
+            loadingTextures = count;
             textures.clear();
             for (int index = 0; index < count; ++index) {
                 // clang-format off
@@ -187,7 +187,7 @@ class SpriteBenchmark final : public core::Application {
                         return;
                     }
 
-                    --loading;
+                    --loadingTextures;
                 }, {});
                 // clang-format on
             }
@@ -247,7 +247,7 @@ class SpriteBenchmark final : public core::Application {
         std::uint64_t lastGpuFrame = 0;
         std::chrono::steady_clock::time_point previousFrame;
         std::vector<assets::Handle<graphics::Texture>> textures;
-        int loading = 0;
+        int loadingTextures = 0;
     };
 };
 

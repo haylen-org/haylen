@@ -93,8 +93,8 @@ class GpuPipelineCacheTest : public test::GpuFixture {
         return math::Color::black();
     }
 
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    core::SerialQueue queue{jobs, core::JobSystem::Pool::Task};
+    core::JobSystem compileJobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue queue{compileJobs, core::JobSystem::Pool::Task};
 };
 
 // A level that needs a thousand pipelines asks for them all at once, and the frames that play meanwhile neither wait for them nor draw with one that is not ready.

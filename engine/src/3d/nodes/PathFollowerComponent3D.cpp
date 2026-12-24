@@ -183,7 +183,7 @@ void PathFollowerComponent3D::Pool::run(nodes::Phase phase, const Batch& batch) 
 
         follower.moving = false;
         if (batch.active[index] != 0) {
-            type.move(followers[index], batch.deltaSeconds);
+            pathFollowerType.move(followers[index], batch.deltaSeconds);
         }
     }
 }

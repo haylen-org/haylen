@@ -21,7 +21,7 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
     CollisionShape3D(Kind shapeKind, JPH::RefConst<JPH::Shape> made, bool solidShape, std::optional<Geometry> madeFrom = std::nullopt) : physics3d::CollisionShape3D(shapeKind), shape(std::move(made)), solid(solidShape), source(std::move(madeFrom)) {}
 
     // Whether a shape of the kind keeps the geometry it was made from, which the constructor then takes.
-    [[nodiscard]] static bool keepsSource(Kind kind) noexcept;
+    [[nodiscard]] static bool keepsSource(Kind shapeKind) noexcept;
 
     // Returns the shape of Jolt behind a shape that this backend made, which `CollisionShape3D::Settings::validate` and `World` check before.
     [[nodiscard]] static const JPH::Shape& of(const physics3d::CollisionShape3D& value);

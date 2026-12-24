@@ -164,7 +164,7 @@ class NativeView final : public Component {
     std::string view;
     core::Json params = core::Json::object();
     platform::NativeViewsClient::Mode mode = platform::NativeViewsClient::Mode::Layered;
-    platform::NativeViewsClient::Interaction interaction = platform::NativeViewsClient::Interaction::Cooperative;
+    platform::NativeViewsClient::Interaction viewInteraction = platform::NativeViewsClient::Interaction::Cooperative;
     bool exclusive = false;
     Fit fit = Fit::Fixed;
 

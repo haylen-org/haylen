@@ -25,7 +25,7 @@ class GraphicsFixture : public GpuFixture {
         return *wrapped;
     }
     [[nodiscard]] core::JobSystem& getJobs() noexcept {
-        return jobs;
+        return graphicsJobs;
     }
 
     // Read a layer of a texture back, whose failure fails the test and reads as one transparent pixel and as no light.
@@ -42,7 +42,7 @@ class GraphicsFixture : public GpuFixture {
     }
 
   private:
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::JobSystem graphicsJobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     gpu::EmbeddedDevice::Census census;
     std::unique_ptr<graphics::Device> wrapped;
 };

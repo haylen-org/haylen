@@ -145,7 +145,7 @@ class ImageView final : public Component {
     bool fingerDragging = false;
 
     // Where the view drew last, which tells the gestures of a press before the frame draws.
-    math::Rect2D drawnBounds;
+    math::Rect2D viewBounds;
 };
 
 } // namespace haylen::ui

@@ -102,7 +102,7 @@ class Inspector final : public Collection {
     [[nodiscard]] core::Json writeValues(std::string_view name) const;
 
     [[nodiscard]] static Property readProperty(const PropertyReader& reader, std::string_view name, const core::Json& entry);
-    [[nodiscard]] static double readNumber(const PropertyReader& reader, std::string_view name, const core::Json& entry, const std::string& property, std::string_view key);
+    [[nodiscard]] static double readNumber(const PropertyReader& reader, std::string_view name, const core::Json& entry, const std::string& property, std::string_view entryKey);
     [[nodiscard]] static PropertyEditors::Field getField(const Property& property);
     [[nodiscard]] core::Variant getValue(const Property& property) const;
     [[nodiscard]] static const Property* findProperty(const std::vector<Property>& list, std::string_view name);

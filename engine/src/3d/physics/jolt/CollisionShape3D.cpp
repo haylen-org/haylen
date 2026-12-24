@@ -87,8 +87,8 @@ std::vector<math::Vec3> CollisionShape3D::getTriangles() const {
     return corners;
 }
 
-bool CollisionShape3D::keepsSource(Kind kind) noexcept {
-    return kind == Kind::HeightField || kind == Kind::StaticCompound || kind == Kind::MutableCompound || kind == Kind::Scaled || kind == Kind::OffsetCenterOfMass;
+bool CollisionShape3D::keepsSource(Kind shapeKind) noexcept {
+    return shapeKind == Kind::HeightField || shapeKind == Kind::StaticCompound || shapeKind == Kind::MutableCompound || shapeKind == Kind::Scaled || shapeKind == Kind::OffsetCenterOfMass;
 }
 
 // Jolt keeps the points of a hull around its center of mass.

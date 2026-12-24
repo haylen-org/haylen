@@ -228,7 +228,7 @@ void Collection::rebuildTypes() {
     cells.clear();
     released.clear();
     waiting.clear();
-    leaving.clear();
+    leavingCells.clear();
     binders = std::move(kept);
     types = std::move(built);
     placeholderType = placeholderIndex;
@@ -527,7 +527,7 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
                 cell->index = CollectionCell::kNoIndex;
                 cell->waiting = false;
                 ++cell->generation;
-                leaving.push_back(cell);
+                leavingCells.push_back(cell);
             } else {
                 release(cell);
             }
@@ -949,7 +949,7 @@ void Collection::noteEntering(std::size_t first, std::size_t count) {
 
 // The content that glides, a scroll that aims at an item, a snap that waits for the content to rest and cells that slide or fade keep the frames coming.
 bool Collection::isMoving() const {
-    if (scroller->isMoving() || pendingScroll || !leaving.empty() || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
+    if (scroller->isMoving() || pendingScroll || !leavingCells.empty() || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
         return true;
     }
 
@@ -988,7 +988,7 @@ void Collection::animate() {
     }
 
     // clang-format off
-    std::erase_if(leaving, [this](const std::shared_ptr<CollectionCell>& cell) {
+    std::erase_if(leavingCells, [this](const std::shared_ptr<CollectionCell>& cell) {
         cell->opacity -= delta * kFadeSpeed;
         if (cell->opacity > 0.0F) {
             return false;
@@ -2023,7 +2023,7 @@ void Collection::drawFaded(Context& context, CollectionCell& cell, const math::R
 
 // The cells of removed items draw where they were while they fade out, disabled, so they take neither input nor the focus.
 void Collection::drawLeaving(Context& context) {
-    for (const std::shared_ptr<CollectionCell>& cell : leaving) {
+    for (const std::shared_ptr<CollectionCell>& cell : leavingCells) {
         if (cell->item.empty()) {
             context.pushId(cell.get());
         } else {
@@ -2116,11 +2116,11 @@ void Collection::noticeHiddenCells(Context& context) {
 void Collection::drawingStopped(Context& context) {
     lift.reset();
 
-    for (const std::shared_ptr<CollectionCell>& cell : leaving) {
+    for (const std::shared_ptr<CollectionCell>& cell : leavingCells) {
         recycle(cell);
     }
 
-    leaving.clear();
+    leavingCells.clear();
     entering.clear();
     drawing = false;
     noticeReleasedCells(context);

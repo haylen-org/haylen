@@ -114,7 +114,7 @@ class LanguageServicesTest : public ::testing::Test, public test::UiFixture {
 
     LanguageServicesTest() {
         provider->suggestions = {{.label = "print", .kind = LanguageProvider::SuggestionKind::Function, .detail = "(value)"}, {.label = "pairs", .kind = LanguageProvider::SuggestionKind::Function}, {.label = "require", .kind = LanguageProvider::SuggestionKind::Function}};
-        connection = getUi().getLanguageProviders().add("lua", provider, lifetimes.getLifetime());
+        providerConnection = getUi().getLanguageProviders().add("lua", provider, lifetimes.getLifetime());
     }
 
     std::shared_ptr<Gui> mountEditor(std::string_view value) {
@@ -146,7 +146,7 @@ class LanguageServicesTest : public ::testing::Test, public test::UiFixture {
 
     std::shared_ptr<Provider> provider = std::make_shared<Provider>();
     core::LifetimeSource lifetimes;
-    core::Connection connection;
+    core::Connection providerConnection;
 };
 
 // The first characters of a word ask for the suggestions that complete it, the list ranks those that hold the characters in order, and the keys choose one, which replaces the word as one step of undo.

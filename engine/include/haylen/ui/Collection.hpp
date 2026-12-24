@@ -602,7 +602,7 @@ class Collection : public Component {
     bool requesting = false;
 
     // Cells of removed items that fade out where they were, and the ids of inserted items that fade in, which only a collection that draws keeps.
-    std::vector<std::shared_ptr<CollectionCell>> leaving;
+    std::vector<std::shared_ptr<CollectionCell>> leavingCells;
     std::vector<std::string> entering;
     bool drawing = false;
 

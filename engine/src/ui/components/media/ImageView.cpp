@@ -48,8 +48,8 @@ math::Vec2 ImageView::measureContent(LayoutContext& layout, const Constraints&) 
 // Two fingers pinch the view. The mouse and a precise pen drag the image while it is larger than the view, and a finger moves it along the axes it spills over, as it scrolls an area, so a drag along another axis scrolls the area around the view.
 GestureInterest ImageView::getGestureInterest(const PointerEvent& down) const {
     const bool finger = down.isFingerLike();
-    const bool across = isLargerAcross(drawnBounds);
-    const bool along = isLargerDown(drawnBounds);
+    const bool across = isLargerAcross(viewBounds);
+    const bool along = isLargerDown(viewBounds);
     return {.tap = true, .claim = !finger && (across || along), .scrollsHorizontally = finger && across, .scrollsVertically = finger && along, .pinches = true};
 }
 
@@ -62,7 +62,7 @@ bool ImageView::isLargerDown(const math::Rect2D& bounds) const noexcept {
 }
 
 void ImageView::render(Context& context, const math::Rect2D& bounds) {
-    drawnBounds = bounds;
+    viewBounds = bounds;
     natural = context.getImageSize(image);
     if (natural.x <= 0.0F || natural.y <= 0.0F) {
         return;

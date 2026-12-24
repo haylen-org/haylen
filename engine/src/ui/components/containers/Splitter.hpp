@@ -129,7 +129,7 @@ class Splitter final : public Component {
     std::vector<float> minSizes;
     Axis axis = Axis::Horizontal;
     std::optional<float> collapse;
-    Handle handle = Handle::Line;
+    Handle handleLook = Handle::Line;
 
     // The lengths and the minimum sizes of the panes along the axis of the last layout and the panes that their minimum size holds, kept so a layout reuses their storage.
     std::vector<float> lengths;

@@ -131,31 +131,31 @@ RichTextEditor::Imported RichTextEditor::importMarkup(const PropertyReader& read
     return imported;
 }
 
-RichTextEditor::SpanStyle RichTextEditor::importStyle(const PropertyReader& reader, std::string_view name, const text::RichTextDocument& document, const text::RichTextDocument::Style& style) {
-    const bool kept = !style.mono && !style.background && style.outlineWidth == 0.0F && !style.shadow && !style.glow && !style.gradient && style.alpha == 1.0F && !style.hint && style.effects.empty() && style.revealSpeed == 1.0F && style.sizeFactor == 1.0F;
+RichTextEditor::SpanStyle RichTextEditor::importStyle(const PropertyReader& reader, std::string_view name, const text::RichTextDocument& document, const text::RichTextDocument::Style& importedStyle) {
+    const bool kept = !importedStyle.mono && !importedStyle.background && importedStyle.outlineWidth == 0.0F && !importedStyle.shadow && !importedStyle.glow && !importedStyle.gradient && importedStyle.alpha == 1.0F && !importedStyle.hint && importedStyle.effects.empty() && importedStyle.revealSpeed == 1.0F && importedStyle.sizeFactor == 1.0F;
     if (!kept) {
         reader.fail(name, "holds a style that the rich text editor does not edit, which edits bold, italic, underlined and struck text, colors, fonts, sizes in points and links");
     }
 
     return {
-        .bold = style.bold,
-        .italic = style.italic,
-        .underline = style.underline,
-        .strike = style.strike,
-        .color = style.color ? style.color->toHex() : std::string(),
-        .font = style.font,
-        .size = style.size,
-        .link = style.link ? document.links[*style.link] : std::string(),
+        .bold = importedStyle.bold,
+        .italic = importedStyle.italic,
+        .underline = importedStyle.underline,
+        .strike = importedStyle.strike,
+        .color = importedStyle.color ? importedStyle.color->toHex() : std::string(),
+        .font = importedStyle.font,
+        .size = importedStyle.size,
+        .link = importedStyle.link ? document.links[*importedStyle.link] : std::string(),
     };
 }
 
-std::uint32_t RichTextEditor::intern(std::vector<SpanStyle>& table, const SpanStyle& style) {
-    const auto known = std::ranges::find(table, style);
+std::uint32_t RichTextEditor::intern(std::vector<SpanStyle>& table, const SpanStyle& spanStyle) {
+    const auto known = std::ranges::find(table, spanStyle);
     if (known != table.end()) {
         return static_cast<std::uint32_t>(known - table.begin());
     }
 
-    table.push_back(style);
+    table.push_back(spanStyle);
     return static_cast<std::uint32_t>(table.size() - 1);
 }
 

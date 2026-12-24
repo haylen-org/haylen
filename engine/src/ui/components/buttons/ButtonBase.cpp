@@ -108,18 +108,18 @@ void ButtonBase::writeDefaultStyle(Context& context, ComponentStyle& style) cons
 }
 
 // A press shows over a hover, and the image of a state that the theme leaves out falls back to the image of the state under it.
-void ButtonBase::writeStates(PartStyle& node, StyleKey key, const Widgets::SurfaceSet& surfaces, const std::array<Paint, 3>& fills, bool overlaid, const std::optional<Paint>& cover) {
-    const StyleKey hovered = key | StyleKey::of(InteractionState::State::Hovered);
-    const StyleKey pressed = key | StyleKey::of(InteractionState::State::Pressed);
+void ButtonBase::writeStates(PartStyle& node, StyleKey states, const Widgets::SurfaceSet& surfaces, const std::array<Paint, 3>& fills, bool overlaid, const std::optional<Paint>& cover) {
+    const StyleKey hovered = states | StyleKey::of(InteractionState::State::Hovered);
+    const StyleKey pressed = states | StyleKey::of(InteractionState::State::Pressed);
     const std::optional<Theme::Color> hover = overlaid ? std::optional(Theme::Color::Hover) : std::nullopt;
     const std::optional<Theme::Color> press = overlaid ? std::optional(Theme::Color::Pressed) : std::nullopt;
-    writeBackground(node, key, {surfaces.normal}, fills[0], std::nullopt, cover);
+    writeBackground(node, states, {surfaces.normal}, fills[0], std::nullopt, cover);
     writeBackground(node, hovered, {surfaces.normal, surfaces.hover}, fills[1], hover, cover);
     writeBackground(node, pressed, {surfaces.normal, surfaces.pressed}, fills[2], press, cover);
     writeBackground(node, hovered | pressed, {surfaces.normal, surfaces.hover, surfaces.pressed}, fills[2], press, cover);
 }
 
-void ButtonBase::writeBackground(PartStyle& node, StyleKey key, std::initializer_list<Theme::Surface> surfaces, const Paint& fill, std::optional<Theme::Color> overlay, const std::optional<Paint>& cover) {
+void ButtonBase::writeBackground(PartStyle& node, StyleKey states, std::initializer_list<Theme::Surface> surfaces, const Paint& fill, std::optional<Theme::Color> overlay, const std::optional<Paint>& cover) {
     std::vector<Paint> layers;
     layers.reserve(surfaces.size() + 3);
     layers.push_back(fill);
@@ -135,7 +135,7 @@ void ButtonBase::writeBackground(PartStyle& node, StyleKey key, std::initializer
         layers.push_back(*cover);
     }
 
-    StyleBlock& block = key.isEmpty() ? node.getBase() : node.getBlock(key);
+    StyleBlock& block = states.isEmpty() ? node.getBase() : node.getBlock(states);
     block.box.background = std::move(layers);
 }
 
