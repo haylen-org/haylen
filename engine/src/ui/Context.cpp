@@ -850,7 +850,8 @@ math::Rect2D Context::mirror(const math::Rect2D& rect, const math::Rect2D& area)
 
 // Across a line, an alignment by baseline places a node at the start, since only the nodes of one row share a baseline.
 float Context::alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept {
-    const bool leading = alignment == Alignment::Start || alignment == Alignment::Baseline;
+    // A child that stretches but keeps a narrower width of its own stands where the UI starts.
+    const bool leading = alignment == Alignment::Start || alignment == Alignment::Baseline || alignment == Alignment::Stretch;
     if (isRightToLeft() && (leading || alignment == Alignment::End)) {
         return Component::align(leading ? Alignment::End : Alignment::Start, start, available, size);
     }

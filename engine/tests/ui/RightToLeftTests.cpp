@@ -118,6 +118,9 @@ TEST_F(RightToLeftTest, MirrorsLayoutsInARightToLeftUi) {
     EXPECT_GT(ui.getBounds(*mirrored, "first").x, ui.getBounds(*mirrored, "second").x);
     EXPECT_GT(ui.getBounds(*mirrored, "start").x, startX);
 
+    // The slider stretches by default, and its own width leaves it at the start of the column, on the right.
+    EXPECT_EQ(ui.getBounds(*mirrored, "slider").getRight(), ui.getBounds(*mirrored, "first").getRight());
+
     // A press near the left end of a right-to-left slider picks a value near its maximum.
     const math::Rect2D slider = ui.getBounds(*mirrored, "slider");
     ui.click({slider.x + 12.0F, slider.getCenter().y});
