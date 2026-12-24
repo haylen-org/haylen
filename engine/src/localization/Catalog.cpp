@@ -348,25 +348,26 @@ core::Connection Catalog::addPluralRule(std::string_view name, PluralRule rule, 
     return core::Connection(added);
 }
 
+// A rule is held while it runs, since its function may remove it, such as one that adds another in its place.
 PluralRuleClient::Category Catalog::selectPlural(std::string_view name, double count) const {
-    if (const PluralRule* rule = findPluralRule(name)) {
-        return rule->select(count);
+    if (const std::shared_ptr<const AddedRule> added = findPluralRule(name)) {
+        return added->rule.select(count);
     }
 
     return PluralRules::select(name, count);
 }
 
 PluralRuleClient::Category Catalog::selectOrdinal(std::string_view name, double count) const {
-    const PluralRule* rule = findPluralRule(name);
-    if (rule == nullptr) {
+    const std::shared_ptr<const AddedRule> added = findPluralRule(name);
+    if (!added) {
         return PluralRules::selectOrdinal(name, count);
     }
 
-    return rule->selectOrdinal ? rule->selectOrdinal(count) : PluralRuleClient::Category::Other;
+    return added->rule.selectOrdinal ? added->rule.selectOrdinal(count) : PluralRuleClient::Category::Other;
 }
 
 // The language and then each language above it, without its last subtag, look for rules, so `pt-BR` takes the rules of `pt` when it has none of its own.
-const Catalog::PluralRule* Catalog::findPluralRule(std::string_view name) const {
+std::shared_ptr<const Catalog::AddedRule> Catalog::findPluralRule(std::string_view name) const {
     if (pluralRules.empty()) {
         return nullptr;
     }
@@ -375,7 +376,7 @@ const Catalog::PluralRule* Catalog::findPluralRule(std::string_view name) const 
     while (!tag.empty()) {
         for (const std::shared_ptr<AddedRule>& added : std::views::reverse(pluralRules)) {
             if (added->language == tag && added->isConnected() && !added->isBlocked()) {
-                return &added->rule;
+                return added;
             }
         }
 
@@ -442,7 +443,7 @@ std::string Catalog::getText(std::string_view key, const core::Variant& argument
 
 void Catalog::appendText(std::string& text, std::string_view key, const core::Variant& arguments) const {
     checkArguments(arguments);
-    const auto [entry, entryLanguage] = find(key);
+    auto [entry, entryLanguage] = find(key);
     if (entry == nullptr) {
         text.append(key);
         return;
@@ -452,6 +453,13 @@ void Catalog::appendText(std::string& text, std::string_view key, const core::Va
         const std::string& pattern = entry->get_ref<const std::string&>();
         appendFormatted(text, pseudo ? translatePseudo(pattern) : pattern, arguments);
         return;
+    }
+
+    // A rule that the app added may change the texts of the catalog while it runs, so the entry it picks a form of is kept until the text is written.
+    std::optional<core::Json> kept;
+    if (!pluralRules.empty()) {
+        kept = *entry;
+        entry = &*kept;
     }
 
     // The rules of the language the text comes from pick the form, a `zero` form always takes a count of 0, and a form the entry lacks falls back to `other`.

@@ -312,4 +312,25 @@ TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds)
     EXPECT_THROW(static_cast<void>(catalog.addPluralRule("pt", {}, {})), std::invalid_argument);
 }
 
+// A rule counts while a text is written, so a text keeps the rule and the forms that it began with, whatever the rule does to the catalog.
+TEST_F(CatalogTest, WritesATextWhoseRuleReplacesItselfAndAddsTexts) {
+    Catalog catalog = makeEnglish();
+    catalog.add("en", texts(haylen::core::Json::parse(R"({"pears": {"one": "one pear", "other": "many pears"}})")));
+    haylen::core::Connection own;
+    const Catalog::PluralRule later{.select = [](double) { return PluralRuleClient::Category::Other; }, .selectOrdinal = {}};
+    // clang-format off
+    const auto select = [&](double) {
+        own.disconnect();
+        own = catalog.addPluralRule("en", later, {});
+        catalog.add("en", texts(haylen::core::Json::parse(R"({"plums": "plums"})")));
+        return PluralRuleClient::Category::One;
+    };
+    // clang-format on
+
+    own = catalog.addPluralRule("en", {.select = select, .selectOrdinal = {}}, {});
+    EXPECT_EQ(catalog.getText("pears", arguments({{"count", 1}})), "one pear");
+    EXPECT_EQ(catalog.getText("pears", arguments({{"count", 1}})), "many pears");
+    EXPECT_EQ(catalog.getText("plums"), "plums");
+}
+
 } // namespace haylen::localization

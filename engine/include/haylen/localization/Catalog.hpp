@@ -171,7 +171,7 @@ class Catalog final {
     [[nodiscard]] static const core::Json* findEntry(const Tables& source, std::string_view tag, std::string_view key);
 
     // Returns the rules added last for the language or the closest language above it that are connected and not blocked.
-    [[nodiscard]] const PluralRule* findPluralRule(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<const AddedRule> findPluralRule(std::string_view name) const;
 
     // Returns the entry and the language that holds it.
     [[nodiscard]] std::pair<const core::Json*, const std::string*> find(std::string_view key) const;
