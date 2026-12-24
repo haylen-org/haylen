@@ -77,10 +77,10 @@ class GpuSimulation2DTest : public ::testing::Test {
         return Emitter(std::move(config), 3, plugin().getGpuSimulation());
     }
 
-    // Draws the emitters in a lit world canvas and returns the dispatches and the indirect draws of the frame.
+    // Draws the emitters in a lit world canvas and returns the dispatches and the indirect draws of the frame. The scene keeps its own list, since it goes on drawing in the frames that a test plays afterwards.
     [[nodiscard]] std::pair<int, int> drawFrame(const std::vector<const Emitter*>& emitters) {
         // clang-format off
-        static_cast<void>(test::FrameRenderer::renderOnce(*fixture, [&emitters](core::Engine& engine) {
+        static_cast<void>(test::FrameRenderer::renderOnce(*fixture, [emitters](core::Engine& engine) {
             graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
             for (const Emitter* emitter : emitters) {
