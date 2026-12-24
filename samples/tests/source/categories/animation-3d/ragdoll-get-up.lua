@@ -22,17 +22,17 @@ GetUp.pitch = math.rad(16)
 -- The parts of the ragdoll on the bones of the puppet, each a solid in the space of its bone along the limb, with the cone that the limb swings in. The hands and the feet follow the parts above them.
 GetUp.parts = {
     {bone = 'Hips', box = {0.34, 0.16, 0.2}, position = {0, 0, 0}},
-    {bone = 'Spine', capsule = {0.1, 0.08}, position = {0, 0.11, 0}, swingLimit = 0.5},
+    {bone = 'Spine', capsule = {0.26, 0.08}, position = {0, 0.11, 0}, swingLimit = 0.5},
     {bone = 'Chest', box = {0.42, 0.3, 0.22}, position = {0, 0.1, 0}, swingLimit = 0.4},
     {bone = 'Head', sphere = 0.16, position = {0, 0.14, 0}, swingLimit = 0.6},
-    {bone = 'UpperArmL', capsule = {0.2, 0.05}, position = {0, -0.15, 0}, axis = {0, -1, 0}, swingLimit = 1.4},
-    {bone = 'ForearmL', capsule = {0.16, 0.045}, position = {0, -0.13, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
-    {bone = 'UpperArmR', capsule = {0.2, 0.05}, position = {0, -0.15, 0}, axis = {0, -1, 0}, swingLimit = 1.4},
-    {bone = 'ForearmR', capsule = {0.16, 0.045}, position = {0, -0.13, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
-    {bone = 'ThighL', capsule = {0.3, 0.06}, position = {0, -0.21, 0}, axis = {0, -1, 0}, swingLimit = 1.1},
-    {bone = 'ShinL', capsule = {0.28, 0.05}, position = {0, -0.2, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
-    {bone = 'ThighR', capsule = {0.3, 0.06}, position = {0, -0.21, 0}, axis = {0, -1, 0}, swingLimit = 1.1},
-    {bone = 'ShinR', capsule = {0.28, 0.05}, position = {0, -0.2, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
+    {bone = 'UpperArmL', capsule = {0.3, 0.05}, position = {0, -0.15, 0}, axis = {0, -1, 0}, swingLimit = 1.4},
+    {bone = 'ForearmL', capsule = {0.25, 0.045}, position = {0, -0.13, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
+    {bone = 'UpperArmR', capsule = {0.3, 0.05}, position = {0, -0.15, 0}, axis = {0, -1, 0}, swingLimit = 1.4},
+    {bone = 'ForearmR', capsule = {0.25, 0.045}, position = {0, -0.13, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
+    {bone = 'ThighL', capsule = {0.42, 0.06}, position = {0, -0.21, 0}, axis = {0, -1, 0}, swingLimit = 1.1},
+    {bone = 'ShinL', capsule = {0.38, 0.05}, position = {0, -0.2, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
+    {bone = 'ThighR', capsule = {0.42, 0.06}, position = {0, -0.21, 0}, axis = {0, -1, 0}, swingLimit = 1.1},
+    {bone = 'ShinR', capsule = {0.38, 0.05}, position = {0, -0.2, 0}, axis = {0, -1, 0}, swingLimit = 1.2},
 }
 
 -- The clips that get up, from lying on the back and from lying on the front: the hips rise from the floor and turn upright while the legs fold under them and the arms push.
