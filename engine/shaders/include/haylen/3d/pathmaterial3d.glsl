@@ -157,6 +157,11 @@ vec4 path_find_color(HaylenTraceHit hit) {
     return color * haylen_trace_row(hit.instance, 7u);
 }
 
+// The share of each color that a volume leaves of the light that crosses it, from its attenuation color and the distance crossed in units of its attenuation distance. The floor keeps a color of 0 defined over a distance of 0, where some devices give no number.
+vec3 path_attenuate(vec3 color, float crossed) {
+    return pow(max(color, vec3(1e-4)), vec3(crossed));
+}
+
 // The plane of a triplanar projection that a point reads its textures on, picked by the random number at the weights that the raster blends the planes by, as texture coordinates in both sets.
 vec4 path_project(PathPoint point, vec4 projection, float random) {
     bool in_world = projection.x < 1.5;

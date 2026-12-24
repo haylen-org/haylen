@@ -404,7 +404,7 @@ vec4 path_follow(vec3 origin, vec3 direction, inout PathGuide guide) {
         // Light that arrives at the back of the surface of a volume crossed the volume, which takes its share of each color.
         bool inside = surface.volume && !point.front;
         if (inside && surface.attenuation > 0.0) {
-            through *= pow(surface.attenuation_color, vec3(hit.distance * surface.attenuation));
+            through *= path_attenuate(surface.attenuation_color, hit.distance * surface.attenuation);
         }
         light += through * surface.emission * (inside ? 0.0 : 1.0);
 

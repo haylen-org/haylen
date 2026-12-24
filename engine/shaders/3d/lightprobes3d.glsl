@@ -282,7 +282,7 @@ vec4 probe_follow(vec3 origin, vec3 direction) {
             vec4 volume = path_material(point.material, 5u);
             float attenuation = path_material(point.material, 4u).w;
             if (inside && attenuation > 0.0) {
-                through *= pow(volume.rgb, vec3(hit.distance * attenuation));
+                through *= path_attenuate(volume.rgb, hit.distance * attenuation);
             }
             float share = inside ? 1.0 : clear / (clear + dot(matter.scattered + matter.passed + matter.emission, kPathLuminance));
             if (path_random() < share) {
