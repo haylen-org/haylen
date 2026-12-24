@@ -320,7 +320,6 @@ int MeshTools3DBinding::addBarycentrics(lua_State* L) {
     return 2;
 }
 
-// Returns a list of `{position, normal, uv, triangle}`, whose triangles count from 1.
 // Lua counts the slots of the materials from 1.
 int MeshTools3DBinding::addImpostorLevel(lua_State* L) {
     MeshData3D data = lua::Userdata::check<MeshData3D>(L, 1);
@@ -335,6 +334,7 @@ int MeshTools3DBinding::addImpostorLevel(lua_State* L) {
     return 2;
 }
 
+// Returns a list of `{position, normal, uv, triangle}`, whose triangles count from 1.
 int MeshTools3DBinding::samplePoints(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     MeshTools3D::SampleOptions options;
