@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -11,6 +12,7 @@
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "runtime/Owners.hpp"
@@ -31,6 +33,11 @@ namespace haylen::lua::animation2d {
 // Installs the `AnimatedBatch` class of `haylen.animation2d`, whose sprites are numbered from one.
 class AnimatedBatchBinding final {
   public:
+    // What `batch:on` listens to.
+    enum class Event : std::uint8_t {
+        Complete,
+    };
+
     static void install(lua_State* L);
 
     // Creates a batch with `animation2d.newAnimatedBatch(texture, animations)`, where `animations` maps names to animations.
@@ -86,3 +93,11 @@ class AnimatedBatchBinding final {
 };
 
 } // namespace haylen::lua::animation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::animation2d::AnimatedBatchBinding::Event> : EnumTable<haylen::lua::animation2d::AnimatedBatchBinding::Event> {
+    static constexpr std::array<Entry, 1> kNames{{{"complete", Value::Complete}}};
+};
+
+} // namespace haylen::core

@@ -135,9 +135,10 @@ int VideoBinding::release(lua_State* L) {
 // Listens with `on(event, function, {owner})` to `ready`, `complete` and `error`, whose listener receives a table with the `message` and the `code`, `unsupported` where the platform has no decoder and `failed` otherwise. A listener with an owner ends with it, like the listeners of events and signals.
 int VideoBinding::on(lua_State* L) {
     haylen::graphics::Video& video = lua::Userdata::check<haylen::graphics::Video>(L, 1);
-    const auto event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "ready" && event != "complete" && event != "error") {
-        throw std::runtime_error(std::format("The video has no event \"{}\". Its events are \"ready\", \"complete\" and \"error\".", event));
+    const auto name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    if (!event) {
+        throw std::runtime_error(std::format("The video has no event \"{}\". Its events are \"ready\", \"complete\" and \"error\".", name));
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);
@@ -149,7 +150,7 @@ int VideoBinding::on(lua_State* L) {
 
     // clang-format off
     haylen::core::Connection connection;
-    if (event == "error") {
+    if (event == Event::Error) {
         connection = video.failed.connect([function, main, &video](const std::string& message) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -163,7 +164,7 @@ int VideoBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
     } else {
-        haylen::core::Signal<>& signal = event == "ready" ? video.ready : video.ended;
+        haylen::core::Signal<>& signal = event == Event::Ready ? video.ready : video.ended;
         connection = signal.connect([function, main] {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {

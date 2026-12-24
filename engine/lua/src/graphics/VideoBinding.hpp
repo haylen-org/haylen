@@ -1,11 +1,13 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string_view>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/lua/Type.hpp"
@@ -31,6 +33,13 @@ namespace haylen::lua::graphics {
 // Installs `haylen.video`, which plays video files of the package into textures, the `Video` class and the `VideoFile` class of the asset `video`.
 class VideoBinding final {
   public:
+    // What `video:on` listens to.
+    enum class Event : std::uint8_t {
+        Ready,
+        Complete,
+        Error,
+    };
+
     static void install(lua_State* L);
 
     // Pushes the file of the asset `video`.
@@ -95,3 +104,11 @@ class VideoBinding final {
 };
 
 } // namespace haylen::lua::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::graphics::VideoBinding::Event> : EnumTable<haylen::lua::graphics::VideoBinding::Event> {
+    static constexpr std::array<Entry, 3> kNames{{{"ready", Value::Ready}, {"complete", Value::Complete}, {"error", Value::Error}}};
+};
+
+} // namespace haylen::core
