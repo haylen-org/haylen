@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `680f0d0d32bd97846d81a3fffe3d3f58f748258967a6cb77ce7d8cac2ca5e79f`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `d2b7118615c48c2be3b85c73afdc55bcd91a0344f2c120065d08554c57f71f69`.
 #pragma once
 
 #include <functional>
@@ -30,6 +30,21 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
         std::function<void(HaylenHandle session, HaylenSink meshes)> listSceneMeshes;
         std::function<void(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices)> readSceneMesh;
         std::function<void(HaylenHandle session, HaylenSink anchors)> listAnchors;
+        std::function<std::uint64_t(HaylenHandle session, const haylen::xr::SessionClient::Pose& pose, HaylenOwner owner)> addAnchor;
+        std::function<void(HaylenHandle session, std::uint64_t anchor)> removeAnchor;
+        std::function<HaylenHandle(HaylenHandle session, const haylen::xr::SessionClient::HitTest& test, HaylenOwner owner)> addHitTest;
+        std::function<void(HaylenHandle test, HaylenSink hits)> readHits;
+        std::function<void(HaylenHandle test)> removeHitTest;
+        std::function<void(HaylenHandle session, HaylenSink cameras)> listCameras;
+        std::function<HaylenHandle(HaylenHandle session, std::uint32_t view, HaylenOwner owner)> getCameraTexture;
+        std::function<haylen::xr::SessionsClient::Light(HaylenHandle session)> getLight;
+        std::function<void(HaylenHandle session, HaylenSink depths)> listDepths;
+        std::function<void(HaylenHandle session, std::uint32_t view, varn_dataview* meters)> readDepth;
+        std::function<float(HaylenHandle session, std::uint32_t view, haylen::math::Vec2 point)> getDistance;
+        std::function<void(HaylenHandle session, std::span<const HaylenString> extensions)> requestModels;
+        std::function<void(HaylenHandle session, HaylenSink models)> listModels;
+        std::function<void(HaylenHandle session, std::uint64_t model, HaylenSink nodes)> listModelNodes;
+        std::function<std::span<const std::byte>(HaylenHandle session, std::uint64_t model)> getModelData;
         std::function<void(HaylenHandle session)> close;
     };
 
@@ -158,6 +173,117 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
         if (answers.listAnchors) {
             answers.listAnchors(session, anchors);
         }
+    }
+
+    [[nodiscard]] std::uint64_t addAnchor(HaylenHandle session, const haylen::xr::SessionClient::Pose& pose, HaylenOwner owner) override {
+        calls.emplace_back("addAnchor");
+        if (answers.addAnchor) {
+            return answers.addAnchor(session, pose, owner);
+        }
+        return {};
+    }
+
+    void removeAnchor(HaylenHandle session, std::uint64_t anchor) override {
+        calls.emplace_back("removeAnchor");
+        if (answers.removeAnchor) {
+            answers.removeAnchor(session, anchor);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle addHitTest(HaylenHandle session, const haylen::xr::SessionClient::HitTest& test, HaylenOwner owner) override {
+        calls.emplace_back("addHitTest");
+        if (answers.addHitTest) {
+            return answers.addHitTest(session, test, owner);
+        }
+        return {};
+    }
+
+    void readHits(HaylenHandle test, HaylenSink hits) override {
+        calls.emplace_back("readHits");
+        if (answers.readHits) {
+            answers.readHits(test, hits);
+        }
+    }
+
+    void removeHitTest(HaylenHandle test) override {
+        calls.emplace_back("removeHitTest");
+        if (answers.removeHitTest) {
+            answers.removeHitTest(test);
+        }
+    }
+
+    void listCameras(HaylenHandle session, HaylenSink cameras) override {
+        calls.emplace_back("listCameras");
+        if (answers.listCameras) {
+            answers.listCameras(session, cameras);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle getCameraTexture(HaylenHandle session, std::uint32_t view, HaylenOwner owner) override {
+        calls.emplace_back("getCameraTexture");
+        if (answers.getCameraTexture) {
+            return answers.getCameraTexture(session, view, owner);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::xr::SessionsClient::Light getLight(HaylenHandle session) override {
+        calls.emplace_back("getLight");
+        if (answers.getLight) {
+            return answers.getLight(session);
+        }
+        return {};
+    }
+
+    void listDepths(HaylenHandle session, HaylenSink depths) override {
+        calls.emplace_back("listDepths");
+        if (answers.listDepths) {
+            answers.listDepths(session, depths);
+        }
+    }
+
+    void readDepth(HaylenHandle session, std::uint32_t view, varn_dataview* meters) override {
+        calls.emplace_back("readDepth");
+        if (answers.readDepth) {
+            answers.readDepth(session, view, meters);
+        }
+    }
+
+    [[nodiscard]] float getDistance(HaylenHandle session, std::uint32_t view, haylen::math::Vec2 point) override {
+        calls.emplace_back("getDistance");
+        if (answers.getDistance) {
+            return answers.getDistance(session, view, point);
+        }
+        return {};
+    }
+
+    void requestModels(HaylenHandle session, std::span<const HaylenString> extensions) override {
+        calls.emplace_back("requestModels");
+        if (answers.requestModels) {
+            answers.requestModels(session, extensions);
+        }
+    }
+
+    void listModels(HaylenHandle session, HaylenSink models) override {
+        calls.emplace_back("listModels");
+        if (answers.listModels) {
+            answers.listModels(session, models);
+        }
+    }
+
+    void listModelNodes(HaylenHandle session, std::uint64_t model, HaylenSink nodes) override {
+        calls.emplace_back("listModelNodes");
+        if (answers.listModelNodes) {
+            answers.listModelNodes(session, model, nodes);
+        }
+    }
+
+    [[nodiscard]] std::span<const std::byte> getModelData(HaylenHandle session, std::uint64_t model) override {
+        calls.emplace_back("getModelData");
+        if (answers.getModelData) {
+            return answers.getModelData(session, model);
+        }
+        return {};
     }
 
     void close(HaylenHandle session) override {

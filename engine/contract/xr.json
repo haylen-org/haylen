@@ -1193,7 +1193,7 @@
     {
       "name": "Sessions",
       "kind": "singleton",
-      "documentation": "The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks.",
+      "documentation": "The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and to publish what it tracks.",
       "lua": {"reason": "A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr` and holds the `XrSession` itself, which offers more than this service."},
       "enums": [
         {
@@ -1304,6 +1304,44 @@
             {"name": "source", "type": "struct<Session.InputSource>", "documentation": "Its state in the frame that the app updates."},
             {"name": "profile", "type": "string", "documentation": "The kind of controller, such as `oculus-touch-v3`, or an empty text."},
             {"name": "device", "type": "u64", "documentation": "The input device of `haylen.input.Devices` that the action map reads it through, or 0 in an app without the input plugin."}
+          ]
+        },
+        {
+          "name": "Camera",
+          "documentation": "The camera of a view, such as the one of a phone, whose image the engine shows behind the world.",
+          "fields": [
+            {"name": "image", "type": "struct<Tracking.CameraImage>", "documentation": "The view that shows the image, and where each point of the view reads it."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels of the newest image, 0 before the first one."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels of the newest image, 0 before the first one."}
+          ]
+        },
+        {
+          "name": "Light",
+          "documentation": "The light around the person that the runtime estimates, whose harmonics stay valid until the next call.",
+          "fields": [
+            {"name": "estimated", "type": "bool", "documentation": "Whether the runtime estimates a light now, without which the other fields hold nothing."},
+            {"name": "light", "type": "struct<Tracking.Light>", "documentation": "The light from every side and the strongest light."},
+            {"name": "harmonics", "type": "list<vec3>", "documentation": "The nine spherical harmonics of the radiance from every side in linear light, or none where the runtime gives none."}
+          ]
+        },
+        {
+          "name": "Depth",
+          "documentation": "The distances from the camera of a view to the room, which `readDepth` reads.",
+          "fields": [
+            {"name": "view", "type": "u32", "documentation": "The view that the image measures."},
+            {"name": "width", "type": "u32", "documentation": "The width of the image in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height of the image in pixels."},
+            {"name": "u", "type": "vec3", "documentation": "The terms of the coordinate across the image at a point of the viewport of the view, `u.x * x + u.y * y + u.z`, from 0 at the left to 1 at the right."},
+            {"name": "v", "type": "vec3", "documentation": "The terms of the coordinate down the image, from 0 at the top to 1 at the bottom."},
+            {"name": "revision", "type": "u64", "documentation": "A number that grows with every image, so a plugin reads the distances again only for a new one."}
+          ]
+        },
+        {
+          "name": "ModelNode",
+          "documentation": "A node of a model of a controller that moves, whose text stays valid while the sink receives it.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the node in the file of the model."},
+            {"name": "node", "type": "struct<Session.ModelNode>", "documentation": "Whether it shows, and its place and turn in the space of its parent."}
           ]
         }
       ],
@@ -1470,6 +1508,166 @@
             {"name": "session", "type": "handle<Session>", "documentation": "The session."},
             {"name": "anchors", "type": "sink<Anchor>", "documentation": "Receives each anchor."}
           ]
+        },
+        {
+          "name": "addAnchor",
+          "documentation": "Fixes a place of the space of the session to the world, such as where a hit test met the floor, and returns its number, which `listAnchors` lists it under. A runtime that tracks no anchors keeps it where it is. It fails with `invalid` for a pose without a finite position and a turn of length 1 and for more anchors than a session holds, and with `unsupported` while the session does not run.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "pose", "type": "struct<Session.Pose>", "documentation": "The place."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the anchor, or 0 for one that stays until `removeAnchor` or the end of the session."}
+          ],
+          "returns": {"type": "u64", "documentation": "The number of the anchor."}
+        },
+        {
+          "name": "removeAnchor",
+          "documentation": "Removes an anchor that the app added. It fails with `notFound` for an anchor that the session does not have, and with `invalid` for one that the runtime or an extension published, which takes it out itself.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "anchor", "type": "u64", "documentation": "The number of the anchor."}
+          ]
+        },
+        {
+          "name": "addHitTest",
+          "documentation": "Casts a ray into the world around the person in every frame from the next one on, such as from the middle of the screen of a phone. It fails with `unsupported` for a runtime that finds no surfaces of the world and while the session does not run, and with `invalid` for a ray without a length, for no kind and for more hit tests than a session holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "test", "type": "struct<Session.HitTest>", "documentation": "The ray and what it meets."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end stops the hit test, or 0 for one that stays until `removeHitTest` or the end of the session."}
+          ],
+          "returns": {"type": "handle<HitTest>", "documentation": "The handle of the hit test."}
+        },
+        {
+          "name": "readHits",
+          "documentation": "Writes the places where the ray of a hit test meets the world in the frame that the app updates, the nearest first, none where it meets nothing.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "test", "type": "handle<HitTest>", "documentation": "The hit test."},
+            {"name": "hits", "type": "sink<Tracking.Hit>", "documentation": "Receives each place."}
+          ]
+        },
+        {
+          "name": "removeHitTest",
+          "documentation": "Stops a hit test.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "test", "type": "handle<HitTest>", "documentation": "The hit test."}
+          ]
+        },
+        {
+          "name": "listCameras",
+          "documentation": "Writes the cameras of the views whose images the runtime publishes. It fails with `unsupported` where neither the runtime nor an extension publishes one.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "cameras", "type": "sink<Camera>", "documentation": "Receives each camera."}
+          ]
+        },
+        {
+          "name": "getCameraTexture",
+          "documentation": "Returns the texture of the camera of a view, which shows the newest image in every frame while the runtime publishes the camera, so a plugin asks for it once. A copy of its pixels never leaves the GPU. It fails with `notFound` for a view without a camera.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "view", "type": "u32", "documentation": "The view."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the texture, or 0 for one that lasts until it is released."}
+          ],
+          "returns": {"type": "handle<graphics.Textures.Texture>", "documentation": "The texture of `haylen.graphics.Textures`, which its caller releases there."}
+        },
+        {
+          "name": "getLight",
+          "documentation": "Returns the light around the person in the frame that the app updates. It fails with `unsupported` where neither the runtime nor an extension estimates light.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."}
+          ],
+          "returns": {"type": "struct<Light>", "documentation": "The light."}
+        },
+        {
+          "name": "listDepths",
+          "documentation": "Writes the images of the depth of the room, one for each view that the runtime measures, without their distances. It fails with `unsupported` where neither the runtime nor an extension measures depth.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "depths", "type": "sink<Depth>", "documentation": "Receives each image."}
+          ]
+        },
+        {
+          "name": "readDepth",
+          "documentation": "Writes the distances of the image of a view in one call. It fails with `notFound` for a view without depth, and with `invalid` for memory that is too small, and writes nothing then.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "view", "type": "u32", "documentation": "The view."},
+            {"name": "meters", "type": "view", "documentation": "Receives a 32-bit float for each pixel, row after row from the top, the distance in meters along the axis of the view, 0 where the camera measured nothing."}
+          ]
+        },
+        {
+          "name": "getDistance",
+          "documentation": "Returns the distance to the world at a point of a view in meters, 0 where the camera measured nothing. It fails with `notFound` for a view without depth.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "view", "type": "u32", "documentation": "The view."},
+            {"name": "point", "type": "vec2", "documentation": "The point of the viewport, from 0 at its top left to 1 at its bottom right."}
+          ],
+          "returns": {"type": "f32", "documentation": "The distance in meters along the axis of the view."}
+        },
+        {
+          "name": "requestModels",
+          "documentation": "Asks the runtime for the models of the controllers that the person holds, which `listModels` lists from the next frame on where the runtime draws them.",
+          "thread": "frame",
+          "errors": ["failed", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "extensions", "type": "list<string>", "documentation": "The extensions of glTF that the plugin reads, which the files may then need."}
+          ]
+        },
+        {
+          "name": "listModels",
+          "documentation": "Writes the models of the controllers of the frame that the app updates, none before `requestModels` and on a runtime without models of its own.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "models", "type": "sink<Session.Model>", "documentation": "Receives each model."}
+          ]
+        },
+        {
+          "name": "listModelNodes",
+          "documentation": "Writes the nodes of a model that move, such as the trigger and the buttons, in the frame that the app updates. It fails with `notFound` for a model that the runtime no longer offers.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "model", "type": "u64", "documentation": "The number of the model."},
+            {"name": "nodes", "type": "sink<ModelNode>", "documentation": "Receives each node."}
+          ]
+        },
+        {
+          "name": "getModelData",
+          "documentation": "Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model, so a plugin reads it once.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "notFound", "stale", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "handle<Session>", "documentation": "The session."},
+            {"name": "model", "type": "u64", "documentation": "The number of the model."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The file, which stays valid until the next call."}
         },
         {
           "name": "close",

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 375 of the contract.
+The engine follows version 376 of the contract.
 
 ## The context ai
 
@@ -19881,7 +19881,7 @@ In Lua: the module `haylen.xr` reaches it.
 
 ### `haylen.xr.Sessions`
 
-A singleton service. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks. The C++ layer calls it through `xr::SessionsClient` and implements it through `xr::SessionsProvider`.
+A singleton service. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and to publish what it tracks. The C++ layer calls it through `xr::SessionsClient` and implements it through `xr::SessionsProvider`.
 
 In Lua: A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr` and holds the `XrSession` itself, which offers more than this service.
 
@@ -19903,6 +19903,21 @@ In Lua: A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr`
 | `listSceneMeshes(session: handle<Session>, meshes: sink<SceneMesh>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the meshes of the surfaces of the world without their triangles, in the order they were found. It fails with `unsupported` where neither the runtime nor an extension finds meshes. |
 | `readSceneMesh(session: handle<Session>, mesh: u64, vertices: view, indices: view)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes the triangles of a mesh of the world in one call. It fails with `notFound` for a mesh that the session no longer tracks and with `invalid` for memory that is too small, and writes nothing then. |
 | `listAnchors(session: handle<Session>, anchors: sink<Anchor>)` | Nothing | `frame` | `stale` | Writes the anchors of the session, those that the app added and those that the runtime and the extensions publish, in the order they came. |
+| `addAnchor(session: handle<Session>, pose: struct<Session.Pose>, owner: owner)` | `u64` | `frame` | `invalid`, `stale`, `unsupported` | Fixes a place of the space of the session to the world, such as where a hit test met the floor, and returns its number, which `listAnchors` lists it under. A runtime that tracks no anchors keeps it where it is. It fails with `invalid` for a pose without a finite position and a turn of length 1 and for more anchors than a session holds, and with `unsupported` while the session does not run. |
+| `removeAnchor(session: handle<Session>, anchor: u64)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Removes an anchor that the app added. It fails with `notFound` for an anchor that the session does not have, and with `invalid` for one that the runtime or an extension published, which takes it out itself. |
+| `addHitTest(session: handle<Session>, test: struct<Session.HitTest>, owner: owner)` | `handle<HitTest>` | `frame` | `invalid`, `stale`, `unsupported` | Casts a ray into the world around the person in every frame from the next one on, such as from the middle of the screen of a phone. It fails with `unsupported` for a runtime that finds no surfaces of the world and while the session does not run, and with `invalid` for a ray without a length, for no kind and for more hit tests than a session holds. |
+| `readHits(test: handle<HitTest>, hits: sink<Tracking.Hit>)` | Nothing | `frame` | `stale` | Writes the places where the ray of a hit test meets the world in the frame that the app updates, the nearest first, none where it meets nothing. |
+| `removeHitTest(test: handle<HitTest>)` | Nothing | `frame` | `stale` | Stops a hit test. |
+| `listCameras(session: handle<Session>, cameras: sink<Camera>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the cameras of the views whose images the runtime publishes. It fails with `unsupported` where neither the runtime nor an extension publishes one. |
+| `getCameraTexture(session: handle<Session>, view: u32, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `notFound`, `stale` | Returns the texture of the camera of a view, which shows the newest image in every frame while the runtime publishes the camera, so a plugin asks for it once. A copy of its pixels never leaves the GPU. It fails with `notFound` for a view without a camera. |
+| `getLight(session: handle<Session>)` | `struct<Light>` | `frame` | `stale`, `unsupported` | Returns the light around the person in the frame that the app updates. It fails with `unsupported` where neither the runtime nor an extension estimates light. |
+| `listDepths(session: handle<Session>, depths: sink<Depth>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the images of the depth of the room, one for each view that the runtime measures, without their distances. It fails with `unsupported` where neither the runtime nor an extension measures depth. |
+| `readDepth(session: handle<Session>, view: u32, meters: view)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes the distances of the image of a view in one call. It fails with `notFound` for a view without depth, and with `invalid` for memory that is too small, and writes nothing then. |
+| `getDistance(session: handle<Session>, view: u32, point: vec2)` | `f32` | `frame` | `notFound`, `stale` | Returns the distance to the world at a point of a view in meters, 0 where the camera measured nothing. It fails with `notFound` for a view without depth. |
+| `requestModels(session: handle<Session>, extensions: list<string>)` | Nothing | `frame` | `failed`, `stale` | Asks the runtime for the models of the controllers that the person holds, which `listModels` lists from the next frame on where the runtime draws them. |
+| `listModels(session: handle<Session>, models: sink<Session.Model>)` | Nothing | `frame` | `stale` | Writes the models of the controllers of the frame that the app updates, none before `requestModels` and on a runtime without models of its own. |
+| `listModelNodes(session: handle<Session>, model: u64, nodes: sink<ModelNode>)` | Nothing | `frame` | `notFound`, `stale` | Writes the nodes of a model that move, such as the trigger and the buttons, in the frame that the app updates. It fails with `notFound` for a model that the runtime no longer offers. |
+| `getModelData(session: handle<Session>, model: u64)` | `bytes` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model, so a plugin reads it once. |
 | `close(session: handle<Session>)` | Nothing | `frame` | `stale` | Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus. |
 
 #### The enum `Sessions.Outcome` of xr
@@ -20025,6 +20040,48 @@ A source of input, such as a controller, a hand, the gaze or a finger on a scree
 | `source` | `struct<Session.InputSource>` | Its state in the frame that the app updates. |
 | `profile` | `string` | The kind of controller, such as `oculus-touch-v3`, or an empty text. |
 | `device` | `u64` | The input device of `haylen.input.Devices` that the action map reads it through, or 0 in an app without the input plugin. |
+
+#### The struct `Sessions.Camera` of xr
+
+The camera of a view, such as the one of a phone, whose image the engine shows behind the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `struct<Tracking.CameraImage>` | The view that shows the image, and where each point of the view reads it. |
+| `width` | `u32` | The width in pixels of the newest image, 0 before the first one. |
+| `height` | `u32` | The height in pixels of the newest image, 0 before the first one. |
+
+#### The struct `Sessions.Light` of xr
+
+The light around the person that the runtime estimates, whose harmonics stay valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `estimated` | `bool` | Whether the runtime estimates a light now, without which the other fields hold nothing. |
+| `light` | `struct<Tracking.Light>` | The light from every side and the strongest light. |
+| `harmonics` | `list<vec3>` | The nine spherical harmonics of the radiance from every side in linear light, or none where the runtime gives none. |
+
+#### The struct `Sessions.Depth` of xr
+
+The distances from the camera of a view to the room, which `readDepth` reads.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u32` | The view that the image measures. |
+| `width` | `u32` | The width of the image in pixels. |
+| `height` | `u32` | The height of the image in pixels. |
+| `u` | `vec3` | The terms of the coordinate across the image at a point of the viewport of the view, `u.x * x + u.y * y + u.z`, from 0 at the left to 1 at the right. |
+| `v` | `vec3` | The terms of the coordinate down the image, from 0 at the top to 1 at the bottom. |
+| `revision` | `u64` | A number that grows with every image, so a plugin reads the distances again only for a new one. |
+
+#### The struct `Sessions.ModelNode` of xr
+
+A node of a model of a controller that moves, whose text stays valid while the sink receives it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the node in the file of the model. |
+| `node` | `struct<Session.ModelNode>` | Whether it shows, and its place and turn in the space of its parent. |
 
 ### `haylen.xr.SystemRuntime`
 

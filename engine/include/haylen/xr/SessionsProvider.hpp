@@ -1,13 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `3088b2b221fd72401122d2ecb399f0e2f2cb00d23ae7f5b0f4e5a45d2a42b13d`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4e313d39ab7c43343279fa9f334a4f617155e4709f98ff3c265cc21ae56450b5`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionsClient.hpp"
@@ -57,6 +61,21 @@ class SessionsProvider {
     virtual void listSceneMeshes(HaylenHandle session, HaylenSink meshes) = 0;
     virtual void readSceneMesh(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices) = 0;
     virtual void listAnchors(HaylenHandle session, HaylenSink anchors) = 0;
+    [[nodiscard]] virtual std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) = 0;
+    virtual void removeAnchor(HaylenHandle session, std::uint64_t anchor) = 0;
+    [[nodiscard]] virtual HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) = 0;
+    virtual void readHits(HaylenHandle test, HaylenSink hits) = 0;
+    virtual void removeHitTest(HaylenHandle test) = 0;
+    virtual void listCameras(HaylenHandle session, HaylenSink cameras) = 0;
+    [[nodiscard]] virtual HaylenHandle getCameraTexture(HaylenHandle session, std::uint32_t view, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual SessionsClient::Light getLight(HaylenHandle session) = 0;
+    virtual void listDepths(HaylenHandle session, HaylenSink depths) = 0;
+    virtual void readDepth(HaylenHandle session, std::uint32_t view, varn_dataview* meters) = 0;
+    [[nodiscard]] virtual float getDistance(HaylenHandle session, std::uint32_t view, haylen::math::Vec2 point) = 0;
+    virtual void requestModels(HaylenHandle session, std::span<const HaylenString> extensions) = 0;
+    virtual void listModels(HaylenHandle session, HaylenSink models) = 0;
+    virtual void listModelNodes(HaylenHandle session, std::uint64_t model, HaylenSink nodes) = 0;
+    [[nodiscard]] virtual std::span<const std::byte> getModelData(HaylenHandle session, std::uint64_t model) = 0;
     virtual void close(HaylenHandle session) = 0;
 
   protected:
@@ -132,12 +151,82 @@ class SessionsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "listAnchors", {}}, [&] { static_cast<SessionsProvider*>(self)->listAnchors(session, anchors); });
     }
 
+    static HaylenResult addAnchorEntry(void* self, HaylenHandle session, const HaylenXrSessionPose* pose, HaylenOwner owner, uint64_t* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "addAnchor", {{pose == nullptr ? nullptr : &pose->header, HAYLEN_XR_SESSION_POSE_TYPE, "haylen.xr.Session.Pose"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(pose->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "addAnchor");
+            *result = static_cast<SessionsProvider*>(self)->addAnchor(session, SessionClient::Pose::fromC(*pose), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeAnchorEntry(void* self, HaylenHandle session, uint64_t anchor, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "removeAnchor", {}}, [&] { static_cast<SessionsProvider*>(self)->removeAnchor(session, anchor); });
+    }
+
+    static HaylenResult addHitTestEntry(void* self, HaylenHandle session, const HaylenXrSessionHitTest* test, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "addHitTest", {{test == nullptr ? nullptr : &test->header, HAYLEN_XR_SESSION_HIT_TEST_TYPE, "haylen.xr.Session.HitTest"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(test->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "addHitTest");
+            *result = static_cast<SessionsProvider*>(self)->addHitTest(session, SessionClient::HitTest::fromC(*test), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult readHitsEntry(void* self, HaylenHandle test, HaylenSink hits, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "readHits", {}}, [&] { static_cast<SessionsProvider*>(self)->readHits(test, hits); });
+    }
+
+    static HaylenResult removeHitTestEntry(void* self, HaylenHandle test, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "removeHitTest", {}}, [&] { static_cast<SessionsProvider*>(self)->removeHitTest(test); });
+    }
+
+    static HaylenResult listCamerasEntry(void* self, HaylenHandle session, HaylenSink cameras, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "listCameras", {}}, [&] { static_cast<SessionsProvider*>(self)->listCameras(session, cameras); });
+    }
+
+    static HaylenResult getCameraTextureEntry(void* self, HaylenHandle session, uint32_t view, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getCameraTexture", {}}, [&] { *result = static_cast<SessionsProvider*>(self)->getCameraTexture(session, view, owner); });
+    }
+
+    static HaylenResult getLightEntry(void* self, HaylenHandle session, HaylenXrSessionsLight* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getLight", {}}, [&] { *result = SessionsClient::Light::toC(static_cast<SessionsProvider*>(self)->getLight(session)); });
+    }
+
+    static HaylenResult listDepthsEntry(void* self, HaylenHandle session, HaylenSink depths, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "listDepths", {}}, [&] { static_cast<SessionsProvider*>(self)->listDepths(session, depths); });
+    }
+
+    static HaylenResult readDepthEntry(void* self, HaylenHandle session, uint32_t view, varn_dataview* meters, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "readDepth", {}}, [&] { static_cast<SessionsProvider*>(self)->readDepth(session, view, meters); });
+    }
+
+    static HaylenResult getDistanceEntry(void* self, HaylenHandle session, uint32_t view, HaylenVec2 point, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getDistance", {}}, [&] { *result = static_cast<SessionsProvider*>(self)->getDistance(session, view, haylen::core::ContractValues::fromC(point)); });
+    }
+
+    static HaylenResult requestModelsEntry(void* self, HaylenHandle session, const HaylenString* extensions, size_t extensionsCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "requestModels", {}}, [&] { static_cast<SessionsProvider*>(self)->requestModels(session, extensionsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(extensions, extensionsCount)); });
+    }
+
+    static HaylenResult listModelsEntry(void* self, HaylenHandle session, HaylenSink models, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "listModels", {}}, [&] { static_cast<SessionsProvider*>(self)->listModels(session, models); });
+    }
+
+    static HaylenResult listModelNodesEntry(void* self, HaylenHandle session, uint64_t model, HaylenSink nodes, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "listModelNodes", {}}, [&] { static_cast<SessionsProvider*>(self)->listModelNodes(session, model, nodes); });
+    }
+
+    static HaylenResult getModelDataEntry(void* self, HaylenHandle session, uint64_t model, HaylenBytes* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getModelData", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SessionsProvider*>(self)->getModelData(session, model)); });
+    }
+
     static HaylenResult closeEntry(void* self, HaylenHandle session, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "close", {}}, [&] { static_cast<SessionsProvider*>(self)->close(session); });
     }
 
     [[nodiscard]] static const HaylenXrSessionsTable& getTable() noexcept {
-        static constexpr HaylenXrSessionsTable table{.getSupport = &SessionsProvider::getSupportEntry, .open = &SessionsProvider::openEntry, .list = &SessionsProvider::listEntry, .getInfo = &SessionsProvider::getInfoEntry, .getFrame = &SessionsProvider::getFrameEntry, .getView = &SessionsProvider::getViewEntry, .locate = &SessionsProvider::locateEntry, .listInputs = &SessionsProvider::listInputsEntry, .readBounds = &SessionsProvider::readBoundsEntry, .readHands = &SessionsProvider::readHandsEntry, .readBody = &SessionsProvider::readBodyEntry, .readFace = &SessionsProvider::readFaceEntry, .listPlanes = &SessionsProvider::listPlanesEntry, .listSceneMeshes = &SessionsProvider::listSceneMeshesEntry, .readSceneMesh = &SessionsProvider::readSceneMeshEntry, .listAnchors = &SessionsProvider::listAnchorsEntry, .close = &SessionsProvider::closeEntry};
+        static constexpr HaylenXrSessionsTable table{.getSupport = &SessionsProvider::getSupportEntry, .open = &SessionsProvider::openEntry, .list = &SessionsProvider::listEntry, .getInfo = &SessionsProvider::getInfoEntry, .getFrame = &SessionsProvider::getFrameEntry, .getView = &SessionsProvider::getViewEntry, .locate = &SessionsProvider::locateEntry, .listInputs = &SessionsProvider::listInputsEntry, .readBounds = &SessionsProvider::readBoundsEntry, .readHands = &SessionsProvider::readHandsEntry, .readBody = &SessionsProvider::readBodyEntry, .readFace = &SessionsProvider::readFaceEntry, .listPlanes = &SessionsProvider::listPlanesEntry, .listSceneMeshes = &SessionsProvider::listSceneMeshesEntry, .readSceneMesh = &SessionsProvider::readSceneMeshEntry, .listAnchors = &SessionsProvider::listAnchorsEntry, .addAnchor = &SessionsProvider::addAnchorEntry, .removeAnchor = &SessionsProvider::removeAnchorEntry, .addHitTest = &SessionsProvider::addHitTestEntry, .readHits = &SessionsProvider::readHitsEntry, .removeHitTest = &SessionsProvider::removeHitTestEntry, .listCameras = &SessionsProvider::listCamerasEntry, .getCameraTexture = &SessionsProvider::getCameraTextureEntry, .getLight = &SessionsProvider::getLightEntry, .listDepths = &SessionsProvider::listDepthsEntry, .readDepth = &SessionsProvider::readDepthEntry, .getDistance = &SessionsProvider::getDistanceEntry, .requestModels = &SessionsProvider::requestModelsEntry, .listModels = &SessionsProvider::listModelsEntry, .listModelNodes = &SessionsProvider::listModelNodesEntry, .getModelData = &SessionsProvider::getModelDataEntry, .close = &SessionsProvider::closeEntry};
         return table;
     }
 };

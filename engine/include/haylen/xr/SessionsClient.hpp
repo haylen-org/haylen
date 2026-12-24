@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `b55aeac4833aa3b6c7d34c0be9c79b4a871b09725d3bf942cfa205f3122aa087`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `8551642543a1520b170316a708557038a88bf0405bf302d2fd145121dffe2d5c`.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -12,13 +13,14 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::xr {
 
-// The client of the service `haylen.xr.Sessions`, which calls the table of its provider. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks.
+// The client of the service `haylen.xr.Sessions`, which calls the table of its provider. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and to publish what it tracks.
 class SessionsClient final {
   public:
     // How a request for a session ended.
@@ -318,6 +320,117 @@ class SessionsClient final {
         }
     };
 
+    // The camera of a view, such as the one of a phone, whose image the engine shows behind the world.
+    struct Camera {
+        TrackingClient::CameraImage image{};
+        std::uint32_t width{};
+        std::uint32_t height{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionsCamera toC(const Camera& value) noexcept {
+            HaylenXrSessionsCamera result{};
+            result.header.type = HAYLEN_XR_SESSIONS_CAMERA_TYPE;
+            result.header.next = value.next;
+            result.image = TrackingClient::CameraImage::toC(value.image);
+            result.width = value.width;
+            result.height = value.height;
+            return result;
+        }
+        [[nodiscard]] static Camera fromC(const HaylenXrSessionsCamera& value) noexcept {
+            Camera result;
+            result.image = TrackingClient::CameraImage::fromC(value.image);
+            result.width = value.width;
+            result.height = value.height;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The light around the person that the runtime estimates, whose harmonics stay valid until the next call.
+    struct Light {
+        bool estimated{};
+        TrackingClient::Light light{};
+        std::span<const HaylenVec3> harmonics{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionsLight toC(const Light& value) noexcept {
+            HaylenXrSessionsLight result{};
+            result.header.type = HAYLEN_XR_SESSIONS_LIGHT_TYPE;
+            result.header.next = value.next;
+            result.estimated = value.estimated;
+            result.light = TrackingClient::Light::toC(value.light);
+            result.harmonics = value.harmonics.data();
+            result.harmonicsCount = value.harmonics.size();
+            return result;
+        }
+        [[nodiscard]] static Light fromC(const HaylenXrSessionsLight& value) noexcept {
+            Light result;
+            result.estimated = value.estimated;
+            result.light = TrackingClient::Light::fromC(value.light);
+            result.harmonics = value.harmonicsCount == 0 ? std::span<const HaylenVec3>() : std::span<const HaylenVec3>(value.harmonics, value.harmonicsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The distances from the camera of a view to the room, which `readDepth` reads.
+    struct Depth {
+        std::uint32_t view{};
+        std::uint32_t width{};
+        std::uint32_t height{};
+        haylen::math::Vec3 u{};
+        haylen::math::Vec3 v{};
+        std::uint64_t revision{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionsDepth toC(const Depth& value) noexcept {
+            HaylenXrSessionsDepth result{};
+            result.header.type = HAYLEN_XR_SESSIONS_DEPTH_TYPE;
+            result.header.next = value.next;
+            result.view = value.view;
+            result.width = value.width;
+            result.height = value.height;
+            result.u = haylen::core::ContractValues::toC(value.u);
+            result.v = haylen::core::ContractValues::toC(value.v);
+            result.revision = value.revision;
+            return result;
+        }
+        [[nodiscard]] static Depth fromC(const HaylenXrSessionsDepth& value) noexcept {
+            Depth result;
+            result.view = value.view;
+            result.width = value.width;
+            result.height = value.height;
+            result.u = haylen::core::ContractValues::fromC(value.u);
+            result.v = haylen::core::ContractValues::fromC(value.v);
+            result.revision = value.revision;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A node of a model of a controller that moves, whose text stays valid while the sink receives it.
+    struct ModelNode {
+        std::string_view name{};
+        SessionClient::ModelNode node{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionsModelNode toC(const ModelNode& value) noexcept {
+            HaylenXrSessionsModelNode result{};
+            result.header.type = HAYLEN_XR_SESSIONS_MODEL_NODE_TYPE;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.node = SessionClient::ModelNode::toC(value.node);
+            return result;
+        }
+        [[nodiscard]] static ModelNode fromC(const HaylenXrSessionsModelNode& value) noexcept {
+            ModelNode result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.node = SessionClient::ModelNode::fromC(value.node);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.xr.Sessions";
 
     SessionsClient() = default;
@@ -439,6 +552,110 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listAnchors(self, session, anchors, failure.getError());
         failure.check(code, kName, "listAnchors");
+    }
+
+    [[nodiscard]] std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) const {
+        const HaylenXrSessionPose poseValue = SessionClient::Pose::toC(pose);
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addAnchor(self, session, &poseValue, owner, &result, failure.getError());
+        failure.check(code, kName, "addAnchor");
+        return result;
+    }
+
+    void removeAnchor(HaylenHandle session, std::uint64_t anchor) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeAnchor(self, session, anchor, failure.getError());
+        failure.check(code, kName, "removeAnchor");
+    }
+
+    [[nodiscard]] HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) const {
+        const HaylenXrSessionHitTest testValue = SessionClient::HitTest::toC(test);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addHitTest(self, session, &testValue, owner, &result, failure.getError());
+        failure.check(code, kName, "addHitTest");
+        return result;
+    }
+
+    void readHits(HaylenHandle test, HaylenSink hits) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->readHits(self, test, hits, failure.getError());
+        failure.check(code, kName, "readHits");
+    }
+
+    void removeHitTest(HaylenHandle test) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeHitTest(self, test, failure.getError());
+        failure.check(code, kName, "removeHitTest");
+    }
+
+    void listCameras(HaylenHandle session, HaylenSink cameras) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listCameras(self, session, cameras, failure.getError());
+        failure.check(code, kName, "listCameras");
+    }
+
+    [[nodiscard]] HaylenHandle getCameraTexture(HaylenHandle session, std::uint32_t view, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getCameraTexture(self, session, view, owner, &result, failure.getError());
+        failure.check(code, kName, "getCameraTexture");
+        return result;
+    }
+
+    [[nodiscard]] SessionsClient::Light getLight(HaylenHandle session) const {
+        HaylenXrSessionsLight result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getLight(self, session, &result, failure.getError());
+        failure.check(code, kName, "getLight");
+        return SessionsClient::Light::fromC(result);
+    }
+
+    void listDepths(HaylenHandle session, HaylenSink depths) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listDepths(self, session, depths, failure.getError());
+        failure.check(code, kName, "listDepths");
+    }
+
+    void readDepth(HaylenHandle session, std::uint32_t view, varn_dataview* meters) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->readDepth(self, session, view, meters, failure.getError());
+        failure.check(code, kName, "readDepth");
+    }
+
+    [[nodiscard]] float getDistance(HaylenHandle session, std::uint32_t view, haylen::math::Vec2 point) const {
+        float result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getDistance(self, session, view, haylen::core::ContractValues::toC(point), &result, failure.getError());
+        failure.check(code, kName, "getDistance");
+        return result;
+    }
+
+    void requestModels(HaylenHandle session, std::span<const HaylenString> extensions) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->requestModels(self, session, extensions.data(), extensions.size(), failure.getError());
+        failure.check(code, kName, "requestModels");
+    }
+
+    void listModels(HaylenHandle session, HaylenSink models) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listModels(self, session, models, failure.getError());
+        failure.check(code, kName, "listModels");
+    }
+
+    void listModelNodes(HaylenHandle session, std::uint64_t model, HaylenSink nodes) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listModelNodes(self, session, model, nodes, failure.getError());
+        failure.check(code, kName, "listModelNodes");
+    }
+
+    [[nodiscard]] std::span<const std::byte> getModelData(HaylenHandle session, std::uint64_t model) const {
+        HaylenBytes result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getModelData(self, session, model, &result, failure.getError());
+        failure.check(code, kName, "getModelData");
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void close(HaylenHandle session) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `17164da6882d2a8c6ce1235fd96a6298a1d87b2eb0b053e88d61a9a923797ea1`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `dd4235c47058418143b87ed22e8749b0bca933232cb0c9070ef8c08c5205b3d2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -551,6 +551,53 @@ typedef struct HaylenXrSessionsInput {
 // The id of the type of `HaylenXrSessionsInput`, the hash of `haylen.xr.Sessions.Input`.
 static const uint64_t HAYLEN_XR_SESSIONS_INPUT_TYPE = 0x4CDCA5174C6A39E5ULL;
 
+// The camera of a view, such as the one of a phone, whose image the engine shows behind the world.
+typedef struct HaylenXrSessionsCamera {
+    HaylenStruct header;
+    HaylenXrTrackingCameraImage image;
+    uint32_t width;
+    uint32_t height;
+} HaylenXrSessionsCamera;
+
+// The id of the type of `HaylenXrSessionsCamera`, the hash of `haylen.xr.Sessions.Camera`.
+static const uint64_t HAYLEN_XR_SESSIONS_CAMERA_TYPE = 0x58C6BA2D07D3A348ULL;
+
+// The light around the person that the runtime estimates, whose harmonics stay valid until the next call.
+typedef struct HaylenXrSessionsLight {
+    HaylenStruct header;
+    bool estimated;
+    HaylenXrTrackingLight light;
+    const HaylenVec3* harmonics;
+    size_t harmonicsCount;
+} HaylenXrSessionsLight;
+
+// The id of the type of `HaylenXrSessionsLight`, the hash of `haylen.xr.Sessions.Light`.
+static const uint64_t HAYLEN_XR_SESSIONS_LIGHT_TYPE = 0x76972115E72DEEA1ULL;
+
+// The distances from the camera of a view to the room, which `readDepth` reads.
+typedef struct HaylenXrSessionsDepth {
+    HaylenStruct header;
+    uint32_t view;
+    uint32_t width;
+    uint32_t height;
+    HaylenVec3 u;
+    HaylenVec3 v;
+    uint64_t revision;
+} HaylenXrSessionsDepth;
+
+// The id of the type of `HaylenXrSessionsDepth`, the hash of `haylen.xr.Sessions.Depth`.
+static const uint64_t HAYLEN_XR_SESSIONS_DEPTH_TYPE = 0x4D5A286338EE8BE0ULL;
+
+// A node of a model of a controller that moves, whose text stays valid while the sink receives it.
+typedef struct HaylenXrSessionsModelNode {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenXrSessionModelNode node;
+} HaylenXrSessionsModelNode;
+
+// The id of the type of `HaylenXrSessionsModelNode`, the hash of `haylen.xr.Sessions.ModelNode`.
+static const uint64_t HAYLEN_XR_SESSIONS_MODEL_NODE_TYPE = 0xA24D8670FB6AED60ULL;
+
 // A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
 typedef struct HaylenXrRuntimeTable {
     // Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.
@@ -740,7 +787,7 @@ typedef struct HaylenXrExtensionsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenXrSessionsTable`.
 static const char HAYLEN_XR_SESSIONS_SERVICE[] = "haylen.xr.Sessions";
 
-// The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and anchors and to publish what it tracks.
+// The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read in every frame where the person and the spaces are and what the session tracks, and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, to add layers and to publish what it tracks.
 typedef struct HaylenXrSessionsTable {
     // Asks the runtimes whether they run sessions of a mode, the runtime added last first, and calls the callback once on the frame thread, at once or once the system answered, with `denied` or `unsupported` and the reasons of every runtime where none grants the mode.
     HaylenResult (*getSupport)(void* self, uint32_t mode, HaylenOwner owner, HaylenCallback answered, HaylenError* error);
@@ -774,6 +821,36 @@ typedef struct HaylenXrSessionsTable {
     HaylenResult (*readSceneMesh)(void* self, HaylenHandle session, uint64_t mesh, varn_dataview* vertices, varn_dataview* indices, HaylenError* error);
     // Writes the anchors of the session, those that the app added and those that the runtime and the extensions publish, in the order they came.
     HaylenResult (*listAnchors)(void* self, HaylenHandle session, HaylenSink anchors, HaylenError* error);
+    // Fixes a place of the space of the session to the world, such as where a hit test met the floor, and returns its number, which `listAnchors` lists it under. A runtime that tracks no anchors keeps it where it is. It fails with `invalid` for a pose without a finite position and a turn of length 1 and for more anchors than a session holds, and with `unsupported` while the session does not run.
+    HaylenResult (*addAnchor)(void* self, HaylenHandle session, const HaylenXrSessionPose* pose, HaylenOwner owner, uint64_t* result, HaylenError* error);
+    // Removes an anchor that the app added. It fails with `notFound` for an anchor that the session does not have, and with `invalid` for one that the runtime or an extension published, which takes it out itself.
+    HaylenResult (*removeAnchor)(void* self, HaylenHandle session, uint64_t anchor, HaylenError* error);
+    // Casts a ray into the world around the person in every frame from the next one on, such as from the middle of the screen of a phone. It fails with `unsupported` for a runtime that finds no surfaces of the world and while the session does not run, and with `invalid` for a ray without a length, for no kind and for more hit tests than a session holds.
+    HaylenResult (*addHitTest)(void* self, HaylenHandle session, const HaylenXrSessionHitTest* test, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Writes the places where the ray of a hit test meets the world in the frame that the app updates, the nearest first, none where it meets nothing.
+    HaylenResult (*readHits)(void* self, HaylenHandle test, HaylenSink hits, HaylenError* error);
+    // Stops a hit test.
+    HaylenResult (*removeHitTest)(void* self, HaylenHandle test, HaylenError* error);
+    // Writes the cameras of the views whose images the runtime publishes. It fails with `unsupported` where neither the runtime nor an extension publishes one.
+    HaylenResult (*listCameras)(void* self, HaylenHandle session, HaylenSink cameras, HaylenError* error);
+    // Returns the texture of the camera of a view, which shows the newest image in every frame while the runtime publishes the camera, so a plugin asks for it once. A copy of its pixels never leaves the GPU. It fails with `notFound` for a view without a camera.
+    HaylenResult (*getCameraTexture)(void* self, HaylenHandle session, uint32_t view, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns the light around the person in the frame that the app updates. It fails with `unsupported` where neither the runtime nor an extension estimates light.
+    HaylenResult (*getLight)(void* self, HaylenHandle session, HaylenXrSessionsLight* result, HaylenError* error);
+    // Writes the images of the depth of the room, one for each view that the runtime measures, without their distances. It fails with `unsupported` where neither the runtime nor an extension measures depth.
+    HaylenResult (*listDepths)(void* self, HaylenHandle session, HaylenSink depths, HaylenError* error);
+    // Writes the distances of the image of a view in one call. It fails with `notFound` for a view without depth, and with `invalid` for memory that is too small, and writes nothing then.
+    HaylenResult (*readDepth)(void* self, HaylenHandle session, uint32_t view, varn_dataview* meters, HaylenError* error);
+    // Returns the distance to the world at a point of a view in meters, 0 where the camera measured nothing. It fails with `notFound` for a view without depth.
+    HaylenResult (*getDistance)(void* self, HaylenHandle session, uint32_t view, HaylenVec2 point, float* result, HaylenError* error);
+    // Asks the runtime for the models of the controllers that the person holds, which `listModels` lists from the next frame on where the runtime draws them.
+    HaylenResult (*requestModels)(void* self, HaylenHandle session, const HaylenString* extensions, size_t extensionsCount, HaylenError* error);
+    // Writes the models of the controllers of the frame that the app updates, none before `requestModels` and on a runtime without models of its own.
+    HaylenResult (*listModels)(void* self, HaylenHandle session, HaylenSink models, HaylenError* error);
+    // Writes the nodes of a model that move, such as the trigger and the buttons, in the frame that the app updates. It fails with `notFound` for a model that the runtime no longer offers.
+    HaylenResult (*listModelNodes)(void* self, HaylenHandle session, uint64_t model, HaylenSink nodes, HaylenError* error);
+    // Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model, so a plugin reads it once.
+    HaylenResult (*getModelData)(void* self, HaylenHandle session, uint64_t model, HaylenBytes* result, HaylenError* error);
     // Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus.
     HaylenResult (*close)(void* self, HaylenHandle session, HaylenError* error);
 } HaylenXrSessionsTable;

@@ -104,7 +104,7 @@ static HaylenResult enterHeadset(PortalState* state, HaylenError* error) {
 
 The outcome is `opened` with the handle of the session, `denied` when the person or the system refused the mode, `unsupported` when no runtime has the mode or a feature that the session needs, or `failed`, each with the sentence that says why. A second immersive session fails at once with `invalid`, since the person sees one immersive world at a time. A browser opens an immersive session only inside a gesture of the person, so a plugin asks for one from the press of a button.
 
-While the session runs, `getFrame` and `getView` answer the frame that the app updates, and `locate` tells where a space is, such as the head of the person as the space `viewer`. A plugin that moves something with the head reads it in the stage `haylen.stage.update`. The call `list` writes every session of the app, those of scripts too, and `close` ends one. A session that ended is `stale`, and the bus tells of every change of its state as the event `XrSessionStateChanged`. An [extension](#extensions) of the plugin receives the session itself, to add layers and anchors and to publish what it tracks.
+While the session runs, `getFrame` and `getView` answer the frame that the app updates, and `locate` tells where a space is, such as the head of the person as the space `viewer`. A plugin that moves something with the head reads it in the stage `haylen.stage.update`. The call `list` writes every session of the app, those of scripts too, and `close` ends one. A session that ended is `stale`, and the bus tells of every change of its state as the event `XrSessionStateChanged`. An [extension](#extensions) of the plugin receives the session itself, to add layers and to publish what it tracks.
 
 A plugin also reads what the session [tracks](input.md#hands-planes-meshes-and-anchors), whoever found it, in the frame that the app updates:
 
@@ -136,6 +136,43 @@ static HaylenResult findFingertip(PortalState* state, HaylenVec3* tip, HaylenErr
 
     if (result == HAYLEN_RESULT_OK && hands.right.tracked) {
         memcpy(tip, (const float*)joints.data + RIGHT_INDEX_TIP * JOINT_FLOATS + 1, sizeof *tip);
+    }
+
+    return result;
+}
+```
+
+A session of [augmented reality](augmented-reality.md) also gives a plugin what a tool that measures a room or places a product in it needs:
+
+| Call | What it does |
+| --- | --- |
+| `addHitTest`, `readHits`, `removeHitTest` | Casts a ray into the world in every frame, and gives the places that it meets, the nearest first, each with its distance and its plane. |
+| `addAnchor`, `removeAnchor` | Fixes a place to the world, such as the end of a measure, under the number that `listAnchors` gives. |
+| `getLight` | The light from every side, the strongest light and the nine harmonics that the runtime estimates. |
+| `listDepths`, `readDepth`, `getDistance` | The images of the depth of the room, all distances of one of them in one call, and the distance at one point of a view. |
+| `listCameras`, `getCameraTexture` | The cameras behind the views, and the texture of one of them. |
+| `requestModels`, `listModels`, `listModelNodes`, `getModelData` | The models of the controllers with the parts that move, and the file of one of them, a binary file of glTF. |
+
+The hit tests, the anchors and the texture of a camera end with the owner that the plugin names. The texture is one of `haylen.graphics.Textures`, so its pixels stay on the GPU. It shows the newest image in every frame, so a plugin asks for it once and keeps no image of an earlier frame.
+
+This plugin lays the start of a measure on the floor, at the nearest place that the ray of its hit test meets:
+
+```c
+static void seeHit(void* user, const void* item) {
+    RulerState* state = (RulerState*)user;
+    if (state->hits++ == 0) {
+        state->nearest = ((const HaylenXrTrackingHit*)item)->pose;
+    }
+}
+
+static HaylenResult startMeasure(RulerState* state, HaylenError* error) {
+    const HaylenXrSessionsTable* sessions = (const HaylenXrSessionsTable*)state->sessions.table;
+    const HaylenSink hits = {seeHit, state};
+    HaylenResult result = HAYLEN_RESULT_OK;
+    state->hits = 0;
+    result = sessions->readHits(state->sessions.self, state->ray, hits, error);
+    if (result == HAYLEN_RESULT_OK && state->hits > 0) {
+        result = sessions->addAnchor(state->sessions.self, state->session, &state->nearest, state->owner, &state->start, error);
     }
 
     return result;

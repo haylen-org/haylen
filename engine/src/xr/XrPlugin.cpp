@@ -6,7 +6,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -39,7 +38,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
 
 void XrPlugin::start(core::Engine& engine) {
     xr.start(engine, core::LifetimesClient(lifetimesObject), input::DevicesClient(devicesObject));
-    sessionsService.start(xr, engine.getKernel().getLifetimes());
+    sessionsService.start(xr, engine);
     inlineRuntime = std::make_unique<InlineRuntime>(engine);
     inlineHandle = xr.add(inlineRuntime->getClient(), 0);
     if (engine.getDevelopmentSession() != nullptr && engine.getConfig().debug.xrSimulator) {

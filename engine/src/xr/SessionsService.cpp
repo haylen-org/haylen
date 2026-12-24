@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,6 +14,11 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/graphics/ContractTextures.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -27,13 +34,15 @@
 
 namespace haylen::xr {
 
-void SessionsService::start(Xr& owner, const core::LifetimesService& owners) noexcept {
+void SessionsService::start(Xr& owner, core::Engine& app) noexcept {
     xr = &owner;
-    lifetimes = &owners;
+    engine = &app;
+    lifetimes = &app.getKernel().getLifetimes();
 }
 
 void SessionsService::stop() {
     callbacks.clear();
+    hitTests.clear();
     handles.clear();
 }
 
@@ -229,6 +238,180 @@ void SessionsService::listAnchors(HaylenHandle session, HaylenSink anchors) {
         const HaylenXrSessionsAnchor written = SessionsClient::Anchor::toC({.anchor = facts, .addedByApp = anchor->isAddedByApp()});
         anchors.write(anchors.user, &written);
     }
+}
+
+template <typename Call> decltype(auto) SessionsService::answer(const Call& call) {
+    try {
+        return call();
+    } catch (const std::invalid_argument& refusal) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, refusal.what());
+    } catch (const std::logic_error& refusal) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, refusal.what());
+    }
+}
+
+std::uint64_t SessionsService::addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) {
+    const std::shared_ptr<Session> found = get(session);
+    return answer([&] { return found->addAnchor(pose, lifetimes->toLifetime(owner))->getId(); });
+}
+
+void SessionsService::removeAnchor(HaylenHandle session, std::uint64_t anchor) {
+    const std::shared_ptr<Session> found = get(session);
+    const std::span<const std::shared_ptr<Anchor>> anchors = found->getAnchors();
+    const auto known = std::ranges::find(anchors, anchor, [](const std::shared_ptr<Anchor>& entry) { return entry->getId(); });
+    if (known == anchors.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The session of XR has no anchor {}.", anchor));
+    }
+
+    const std::shared_ptr<Anchor> removed = *known;
+    if (!removed->isAddedByApp()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The runtime of XR or an extension of a plugin published the anchor {}, and takes it out itself.", anchor));
+    }
+
+    removed->remove();
+}
+
+HaylenHandle SessionsService::addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) {
+    const std::shared_ptr<Session> found = get(session);
+    static_cast<void>(core::ContractEnums::check(test.space, "space"));
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    return hitTests.add(answer([&] { return found->addHitTest(test, lifetime); }), lifetime);
+}
+
+void SessionsService::readHits(HaylenHandle test, HaylenSink hits) {
+    for (const HitTest::Hit& hit : getHitTest(test).getHits()) {
+        const HaylenXrTrackingHit written = TrackingClient::Hit::toC({.pose = hit.pose, .distance = hit.distance, .kind = hit.kind, .plane = hit.plane});
+        hits.write(hits.user, &written);
+    }
+}
+
+void SessionsService::removeHitTest(HaylenHandle test) {
+    hitTests.remove(test, std::format("The hit test {} of XR", test));
+}
+
+void SessionsService::listCameras(HaylenHandle session, HaylenSink cameras) {
+    const std::shared_ptr<Session> found = get(session);
+    requireTracked(session, *found, kCameras, !found->getCameras().empty(), "cameraAccess", "images of a camera");
+    for (const Session::Camera& camera : found->getCameras()) {
+        const HaylenXrSessionsCamera written = SessionsClient::Camera::toC({
+            .image = {.view = camera.view, .u = camera.u, .v = camera.v},
+            .width = static_cast<std::uint32_t>(camera.texture->getWidth()),
+            .height = static_cast<std::uint32_t>(camera.texture->getHeight()),
+        });
+        cameras.write(cameras.user, &written);
+    }
+}
+
+HaylenHandle SessionsService::getCameraTexture(HaylenHandle session, std::uint32_t view, HaylenOwner owner) {
+    const std::shared_ptr<Session> found = get(session);
+    const std::span<const Session::Camera> cameras = found->getCameras();
+    const auto camera = std::ranges::find(cameras, view, &Session::Camera::view);
+    if (camera == cameras.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The view {} of the session of XR has no camera.", view));
+    }
+
+    return graphics::ContractTextures::share(*engine, camera->texture->getTexture(engine->getGraphics()), owner);
+}
+
+SessionsClient::Light SessionsService::getLight(HaylenHandle session) {
+    const std::shared_ptr<Session> found = get(session);
+    const std::optional<Session::Light>& light = found->getLight();
+    requireTracked(session, *found, kLight, light.has_value(), "lightEstimation", "light around the person");
+    if (!light) {
+        return {};
+    }
+
+    SessionsClient::Light result{.estimated = true, .light = {.ambientIntensity = light->ambientIntensity, .ambientColor = light->ambientColor, .mainIntensity = light->mainIntensity, .mainColor = light->mainColor, .mainDirection = light->mainDirection}};
+    if (light->harmonics) {
+        std::ranges::transform(*light->harmonics, harmonics.begin(), [](math::Vec3 value) { return core::ContractValues::toC(value); });
+        result.harmonics = harmonics;
+    }
+
+    return result;
+}
+
+void SessionsService::listDepths(HaylenHandle session, HaylenSink depths) {
+    const std::shared_ptr<Session> found = get(session);
+    requireTracked(session, *found, kDepths, !found->getDepths().empty(), "depthSensing", "depth of the room");
+    for (const Session::Depth& depth : found->getDepths()) {
+        const HaylenXrSessionsDepth written = SessionsClient::Depth::toC({
+            .view = depth.view,
+            .width = static_cast<std::uint32_t>(depth.width),
+            .height = static_cast<std::uint32_t>(depth.height),
+            .u = depth.u,
+            .v = depth.v,
+            .revision = depth.revision,
+        });
+        depths.write(depths.user, &written);
+    }
+}
+
+void SessionsService::readDepth(HaylenHandle session, std::uint32_t view, varn_dataview* meters) {
+    const std::shared_ptr<Session> found = get(session);
+    const Session::Depth& depth = findDepth(*found, view);
+    TrackedMemory memory(meters, depth.meters.size(), "distances of the depth");
+    for (const float distance : depth.meters) {
+        memory.write(distance);
+    }
+}
+
+float SessionsService::getDistance(HaylenHandle session, std::uint32_t view, math::Vec2 point) {
+    const std::shared_ptr<Session> found = get(session);
+    return findDepth(*found, view).getDistance(point);
+}
+
+void SessionsService::requestModels(HaylenHandle session, std::span<const HaylenString> extensions) {
+    const std::shared_ptr<Session> found = get(session);
+    std::vector<std::string_view> names;
+    std::ranges::transform(extensions, std::back_inserter(names), [](HaylenString name) { return core::ContractValues::fromC(name); });
+    found->requestModels(names);
+}
+
+void SessionsService::listModels(HaylenHandle session, HaylenSink models) {
+    const std::shared_ptr<Session> found = get(session);
+    for (const Session::Model& model : found->getModels()) {
+        const HaylenXrSessionModel written = SessionClient::Model::toC(model.state);
+        models.write(models.user, &written);
+    }
+}
+
+void SessionsService::listModelNodes(HaylenHandle session, std::uint64_t model, HaylenSink nodes) {
+    const std::shared_ptr<Session> found = get(session);
+    const std::span<const Session::Model> models = found->getModels();
+    const auto known = std::ranges::find(models, model, [](const Session::Model& entry) { return entry.state.id; });
+    if (known == models.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The runtime of XR offers no model {}.", model));
+    }
+
+    for (std::size_t index = 0; index < known->nodes.size(); ++index) {
+        const HaylenXrSessionsModelNode written = SessionsClient::ModelNode::toC({.name = known->nodeNames[index], .node = known->nodes[index]});
+        nodes.write(nodes.user, &written);
+    }
+}
+
+std::span<const std::byte> SessionsService::getModelData(HaylenHandle session, std::uint64_t model) {
+    const std::shared_ptr<Session> found = get(session);
+    modelData = found->readModelData(model);
+    return std::as_bytes(std::span(modelData));
+}
+
+const HitTest& SessionsService::getHitTest(HaylenHandle test) const {
+    const std::shared_ptr<HitTest>* found = hitTests.find(test);
+    if (found == nullptr || (*found)->isRemoved()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The hit test {} of XR was removed, or its owner or its session ended.", test));
+    }
+
+    return **found;
+}
+
+const Session::Depth& SessionsService::findDepth(const Session& session, std::uint32_t view) {
+    const std::span<const Session::Depth> depths = session.getDepths();
+    const auto depth = std::ranges::find(depths, view, &Session::Depth::view);
+    if (depth == depths.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The view {} of the session of XR has no depth.", view));
+    }
+
+    return *depth;
 }
 
 void SessionsService::requireTracked(HaylenHandle handle, const Session& session, std::uint8_t kind, bool found, std::string_view feature, std::string_view what) {
