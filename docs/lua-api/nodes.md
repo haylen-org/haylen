@@ -585,7 +585,8 @@ local scene = require('haylen.scene')
 
 local door = nodes3d.tree(scene.world(self)):add({name = 'door', components = {body3d = {shape = 'box'}}})
 door:component('body3d'):on('contactBegin', function(contact)
-    print(contact.node.name .. ' touched the door.')
+    -- A body that the app added to the world itself has no node.
+    print((contact.node and contact.node.name or 'A body') .. ' touched the door.')
 end, {owner = self})
 ```
 
