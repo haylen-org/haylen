@@ -86,6 +86,8 @@ bool PointCloudKit3D::isSameView() const noexcept {
 }
 
 void PointCloudKit3D::update() {
+    // The app may take the points of a cloud away after a view of the frame saw it.
+    std::erase_if(seen, [](const Seen& view) { return view.body->getNodes() == nullptr; });
     if (seen.empty()) {
         return;
     }

@@ -48,6 +48,10 @@ class PointCloud3DTest : public ::testing::Test {
             if (frame++ % interval == 0) {
                 engine.getService<Renderer3D>().render(world, camera);
             }
+
+            if (afterView) {
+                afterView();
+            }
         }));
         // clang-format on
     }
@@ -130,6 +134,9 @@ class PointCloud3DTest : public ::testing::Test {
     // What the app does in a frame before its view, once the points have made room for others.
     std::function<void()> beforeView;
 
+    // What the app does in a frame after its view, before the frame draws it.
+    std::function<void()> afterView;
+
     // The view draws in one frame of so many, as the picture of a camera on a wall may.
     int interval = 1;
     int frame = 0;
@@ -187,6 +194,20 @@ TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAViewOfEveryFourthFram
     add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
     EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+}
+
+// A cloud that loses its points after the view of the frame saw it shows nothing, and the cloud beside it still draws.
+TEST_F(PointCloud3DTest, DrawsTheOthersOnceACloudLosesItsPointsAfterTheView) {
+    const PointCloud3D::Options wall{.data = makeWall(100), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}};
+    PointCloud3D::Options beside = wall;
+    beside.transform = math::Mat4::compose({-1.5F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const std::shared_ptr<PointCloud3D> cloud = add(wall);
+    add(beside);
+    afterView = [&cloud] { cloud->setOptions({}); };
+    app.frames(3);
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+    EXPECT_FALSE(shoot({0.5F, 0.5F, 0.0F}).has_value());
+    EXPECT_TRUE(shoot({-1.0F, 0.5F, 0.0F}).has_value());
 }
 
 // Two clouds that stand still in a still view cost no memory in the frames that repeat, once every pool grew.
