@@ -813,7 +813,7 @@ TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
     EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "letters unknown");
 
     // The ids of the gamepad that the person holds name it in a mapping, and a slot without ids gives none.
-    lua("held = input.gamepadIds(1) input.addGamepadMapping({vendor = held.vendor, product = held.product, labels = 'shapes'})");
+    EXPECT_EQ(lua("held = input.gamepadIds(1) input.addGamepadMapping({vendor = held.vendor, product = held.product, labels = 'shapes'}) return 'ok'"), "ok");
     fixture.frames(1);
     EXPECT_EQ(lua("return held.vendor .. ' ' .. held.product .. ' ' .. tostring(input.gamepadIds(3))"), "11720 12550 nil");
     EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "shapes unknown");

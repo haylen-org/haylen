@@ -189,23 +189,11 @@ bool Input::isOnControl(math::Vec2 position) const noexcept {
 }
 
 void Input::updateGamepads(std::span<const GamepadState> states) {
-    // The current states become the previous ones by swapping, and a name is copied only when the gamepad in a slot changes, so an ordinary frame copies no strings.
+    // The current states become the previous ones by swapping, and each slot takes the whole state in the memory of its last name, so an ordinary frame allocates nothing.
     previousGamepads.swap(gamepads);
 
     for (std::size_t index = 0; index < kMaxGamepads; ++index) {
-        const GamepadState& source = index < states.size() ? states[index] : kDisconnectedGamepad;
-        GamepadState& state = gamepads[index];
-        state.connected = source.connected;
-        state.labels = source.labels;
-        state.buttons = source.buttons;
-        state.axes = source.axes;
-        state.motionSensors = source.motionSensors;
-        state.motion = source.motion;
-        state.touchpad = source.touchpad;
-        if (state.name != source.name) {
-            state.name = source.name;
-        }
-
+        gamepads[index] = index < states.size() ? states[index] : kDisconnectedGamepad;
         hideButtons(index);
     }
 
