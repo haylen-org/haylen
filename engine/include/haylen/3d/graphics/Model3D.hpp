@@ -22,6 +22,10 @@
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::gltf {
 struct Document;
 }
@@ -78,6 +82,18 @@ class Model3D final {
     // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread, in one go: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, a mesh for each mesh with triangles and a cloud for each mesh with gaussian splats. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create`, `Material3D::create` and `Splats3D::create` do.
     [[nodiscard]] static Model3D create(graphics::Device& device, const Shaders3D& shaders, const ModelData3D& data);
 
+    // A node of a model that code makes instead of a file: its name, its parent by its place among the nodes, which stands before it, or none for a node at the root, its place in its parent, and the mesh that it draws with the material of each slot, the last material for the slots past the list, or no mesh for a node that only holds others.
+    struct Part {
+        std::string name{};
+        std::optional<std::size_t> parent{};
+        math::Transform3D transform{};
+        Mesh3D mesh{};
+        std::vector<Material3D> materials{};
+    };
+
+    // Makes a model of the meshes and materials that the app made, such as those that it read from a file of a format of its own, with one scene of the nodes. The model takes the name as its file, and a node without a name of its own takes the name `/nodes/` with its place, such as `/nodes/2`, as a node of a file does. Throws `std::invalid_argument` for a parent that does not stand before its node, a transform whose numbers are not finite, a mesh without a material and materials without a mesh.
+    [[nodiscard]] static Model3D fromParts(std::string name, std::vector<Part> parts);
+
     // Returns a model that shares the state of the model that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a file, which the cache of assets keeps while a model of it lives.
     [[nodiscard]] static Model3D share(std::shared_ptr<const Model3D> owner) noexcept;
 
@@ -88,6 +104,8 @@ class Model3D final {
     };
 
     Model3D() = default;
+
+    static void describe(core::TypeBuilder<Model3D>& type);
 
     [[nodiscard]] bool isValid() const noexcept {
         return state != nullptr;
@@ -172,8 +190,11 @@ class Model3D final {
 
     [[nodiscard]] const State& getState() const;
 
-    // Puts the content of `fresh` into the state that every handle of the model shares, and returns a model of the content it had.
-    [[nodiscard]] Model3D take(Model3D fresh);
+    // Adds the mesh of a node with its materials to the model that `fromParts` makes, and returns its place among the meshes.
+    [[nodiscard]] static std::size_t addPart(State& made, const Part& part);
+
+    // Puts the content of `fresh`, which keeps it, into the state that every handle of the model shares, and returns a model of the content it had.
+    [[nodiscard]] Model3D take(const Model3D& fresh);
 
     std::shared_ptr<State> state;
 };

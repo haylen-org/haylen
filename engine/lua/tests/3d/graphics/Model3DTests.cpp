@@ -97,6 +97,23 @@ TEST_F(Model3DTest, PlacesAModelInATree) {
     EXPECT_NE(lua("family:instantiate('tree')").find("haylen.Node3D"), std::string::npos);
 }
 
+TEST_F(Model3DTest, PlacesAModelOfTheMeshesOfTheApp) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local box = graphics3d.newMesh(graphics3d.primitives.box())
+        local paint = graphics3d.newMaterial({})
+        local fence = graphics3d.newModel({name = 'fence', nodes = {
+            {name = 'post', mesh = box, materials = {paint}},
+            {name = 'gate', parent = 1, position = m.vec3(2, 0, 0), mesh = box, materials = {paint}},
+        }})
+        local root = fence:instantiate(tree)
+        root.position = m.vec3(1, 0, 0)
+        return ('%s %d %g'):format(fence.file, #fence.meshes, root:find('post/gate').worldPosition.x)
+    )"), "fence 1 3");
+    // clang-format on
+    EXPECT_NE(lua("graphics3d.newModel({nodes = {{parent = 1}}})").find("The \"parent\" of the item 1 of \"nodes\" of a model must be the place of an item before it"), std::string::npos);
+}
+
 // A model names the scenes of its file and the one it shows, and a copy places the scene that it asks for.
 TEST_F(Model3DTest, PlacesASceneOfItsFileByItsName) {
     fixture.runLua("family = assets.load('hierarchy.glb')");

@@ -18,6 +18,7 @@
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/ModelSounds3DBinding.hpp"
+#include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
@@ -43,6 +44,7 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -51,15 +53,72 @@
 
 namespace haylen::lua::graphics3d {
 
+using haylen::graphics3d::Mesh3D;
 using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("materialNames", &lua::Binding::native<&getMaterialNames>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("findMaterial", &lua::Binding::native<&findMaterial>).function("meshMaterials", &lua::Binding::native<&meshMaterials>).function("findMaterialSlot", &lua::Binding::native<&findMaterialSlot>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
+    lua::RegisteredObjects::add<Model3D>(L);
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
     lua::Userdata::emplace<Model3D>(L, model);
+}
+
+int Model3DBinding::create(lua_State* L) {
+    const lua::Options fields(L, 1, {kPartsFields});
+    std::string name = "model";
+    fields.read("name", name);
+    if (lua_getfield(L, 1, "nodes") != LUA_TTABLE) {
+        throw std::runtime_error("The option \"nodes\" of a model must be a list of tables, one for each node.");
+    }
+
+    std::vector<Model3D::Part> parts;
+    const std::size_t count = lua_rawlen(L, -1);
+    parts.reserve(count);
+    for (std::size_t place = 1; place <= count; ++place) {
+        lua_rawgeti(L, -1, static_cast<lua_Integer>(place));
+        parts.push_back(readPart(L, place));
+        lua_pop(L, 1);
+    }
+
+    push(L, Model3D::fromParts(std::move(name), std::move(parts)));
+    return 1;
+}
+
+Model3D::Part Model3DBinding::readPart(lua_State* L, std::size_t place) {
+    if (!lua_istable(L, -1)) {
+        throw std::runtime_error(std::format("The item {} of \"nodes\" of a model is not a table.", place));
+    }
+
+    const int table = lua_gettop(L);
+    const lua::Options fields(L, table, {kPartFields});
+    Model3D::Part part;
+    fields.read("name", part.name);
+    fields.read("position", part.transform.position);
+    fields.read("rotation", part.transform.rotation);
+    fields.read("scale", part.transform.scale);
+    std::optional<std::size_t> parent;
+    fields.read("parent", parent);
+    if (parent) {
+        if (*parent < 1 || *parent >= place) {
+            throw std::runtime_error(std::format("The \"parent\" of the item {} of \"nodes\" of a model must be the place of an item before it, counted from 1.", place));
+        }
+
+        part.parent = *parent - 1;
+    }
+
+    if (lua_getfield(L, table, "mesh") != LUA_TNIL) {
+        part.mesh = lua::Userdata::check<Mesh3D>(L, -1);
+    }
+
+    if (lua_getfield(L, table, "materials") != LUA_TNIL) {
+        part.materials = RenderWorld3DBinding::readMaterials(L, -1, "materials");
+    }
+
+    lua_settop(L, table);
+    return part;
 }
 
 // The bytes are copied before the call returns, so the string or the view may change once it does.

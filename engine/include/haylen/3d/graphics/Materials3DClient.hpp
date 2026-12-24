@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `22db2703f6505dce8329aa662d0e37cb069dd2e290067db1704d0d04c27c08ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ff88e1b51d758d15b5558e1772db4005a387cd40b7243cc98d0a4b2a58380519`.
 #pragma once
 
 #include <array>
@@ -13,10 +13,11 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
-// The client of the service `haylen.graphics3d.Materials3D`, which calls the table of its provider. The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.
+// The client of the service `haylen.graphics3d.Materials3D`, which calls the table of its provider. The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the instances of `RenderWorlds3D` and the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` and `setTexture` give its uniforms and textures. An option that `Options` leaves out, such as the transmission, the clear coat and the fade over the distance, is a property of the registered type `Material3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.
 class Materials3DClient final {
   public:
     // How light reaches a surface.
@@ -31,6 +32,7 @@ class Materials3DClient final {
         Normal,
         Depth,
         Distance,
+        Matcap,
     };
 
     // How the alpha of a surface draws, which also picks the queue it draws in.
@@ -250,14 +252,53 @@ class Materials3DClient final {
         }
     };
 
-    // How a material draws.
+    // A texture of the standard surface and how it reads the texture coordinates of the mesh. A struct of zeros is no texture.
+    struct TextureSlot {
+        HaylenHandle texture{};
+        std::uint32_t texCoord{};
+        haylen::math::Vec2 offset{};
+        float rotation{};
+        haylen::math::Vec2 scale{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMaterials3DTextureSlot toC(const TextureSlot& value) noexcept {
+            HaylenGraphics3DMaterials3DTextureSlot result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_TEXTURE_SLOT_TYPE;
+            result.header.next = value.next;
+            result.texture = value.texture;
+            result.texCoord = value.texCoord;
+            result.offset = haylen::core::ContractValues::toC(value.offset);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::toC(value.scale);
+            return result;
+        }
+        [[nodiscard]] static TextureSlot fromC(const HaylenGraphics3DMaterials3DTextureSlot& value) noexcept {
+            TextureSlot result;
+            result.texture = value.texture;
+            result.texCoord = value.texCoord;
+            result.offset = haylen::core::ContractValues::fromC(value.offset);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::fromC(value.scale);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a material draws. A struct of zeros is a black material that writes no color, so a plugin starts from the options of `getDefaults` and changes what it needs.
     struct Options {
         std::span<const std::byte> shader{};
         Materials3DClient::Model model{};
         haylen::math::Color baseColor{0.0F, 0.0F, 0.0F, 0.0F};
+        Materials3DClient::TextureSlot baseColorTexture{};
         float metallic{};
         float roughness{};
+        Materials3DClient::TextureSlot metallicRoughnessTexture{};
+        Materials3DClient::TextureSlot normalTexture{};
+        float normalScale{};
+        Materials3DClient::TextureSlot occlusionTexture{};
+        float occlusionStrength{};
         haylen::math::Color emissiveColor{0.0F, 0.0F, 0.0F, 0.0F};
+        Materials3DClient::TextureSlot emissiveTexture{};
         float emissiveStrength{};
         Materials3DClient::AlphaMode alphaMode{};
         float alphaCutoff{};
@@ -282,6 +323,7 @@ class Materials3DClient final {
         float wireframeWidth{};
         haylen::math::Color wireframeColor{0.0F, 0.0F, 0.0F, 0.0F};
         bool wireframeOnly{};
+        HaylenHandle matcapTexture{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
@@ -291,9 +333,16 @@ class Materials3DClient final {
             result.shader = haylen::core::ContractValues::toC(value.shader);
             result.model = static_cast<std::uint32_t>(value.model);
             result.baseColor = haylen::core::ContractValues::toC(value.baseColor);
+            result.baseColorTexture = Materials3DClient::TextureSlot::toC(value.baseColorTexture);
             result.metallic = value.metallic;
             result.roughness = value.roughness;
+            result.metallicRoughnessTexture = Materials3DClient::TextureSlot::toC(value.metallicRoughnessTexture);
+            result.normalTexture = Materials3DClient::TextureSlot::toC(value.normalTexture);
+            result.normalScale = value.normalScale;
+            result.occlusionTexture = Materials3DClient::TextureSlot::toC(value.occlusionTexture);
+            result.occlusionStrength = value.occlusionStrength;
             result.emissiveColor = haylen::core::ContractValues::toC(value.emissiveColor);
+            result.emissiveTexture = Materials3DClient::TextureSlot::toC(value.emissiveTexture);
             result.emissiveStrength = value.emissiveStrength;
             result.alphaMode = static_cast<std::uint32_t>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
@@ -319,6 +368,7 @@ class Materials3DClient final {
             result.wireframeWidth = value.wireframeWidth;
             result.wireframeColor = haylen::core::ContractValues::toC(value.wireframeColor);
             result.wireframeOnly = value.wireframeOnly;
+            result.matcapTexture = value.matcapTexture;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DMaterials3DOptions& value) noexcept {
@@ -326,9 +376,16 @@ class Materials3DClient final {
             result.shader = haylen::core::ContractValues::fromC(value.shader);
             result.model = static_cast<Materials3DClient::Model>(value.model);
             result.baseColor = haylen::core::ContractValues::fromC(value.baseColor);
+            result.baseColorTexture = Materials3DClient::TextureSlot::fromC(value.baseColorTexture);
             result.metallic = value.metallic;
             result.roughness = value.roughness;
+            result.metallicRoughnessTexture = Materials3DClient::TextureSlot::fromC(value.metallicRoughnessTexture);
+            result.normalTexture = Materials3DClient::TextureSlot::fromC(value.normalTexture);
+            result.normalScale = value.normalScale;
+            result.occlusionTexture = Materials3DClient::TextureSlot::fromC(value.occlusionTexture);
+            result.occlusionStrength = value.occlusionStrength;
             result.emissiveColor = haylen::core::ContractValues::fromC(value.emissiveColor);
+            result.emissiveTexture = Materials3DClient::TextureSlot::fromC(value.emissiveTexture);
             result.emissiveStrength = value.emissiveStrength;
             result.alphaMode = static_cast<Materials3DClient::AlphaMode>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
@@ -353,6 +410,7 @@ class Materials3DClient final {
             result.wireframeWidth = value.wireframeWidth;
             result.wireframeColor = haylen::core::ContractValues::fromC(value.wireframeColor);
             result.wireframeOnly = value.wireframeOnly;
+            result.matcapTexture = value.matcapTexture;
             result.next = value.header.next;
             return result;
         }
@@ -379,16 +437,51 @@ class Materials3DClient final {
         return result;
     }
 
-    void release(HaylenHandle material) const {
+    [[nodiscard]] Materials3DClient::Options getDefaults() const noexcept {
+        HaylenGraphics3DMaterials3DOptions result{};
+        table->getDefaults(self, &result);
+        return Materials3DClient::Options::fromC(result);
+    }
+
+    void setOptions(HaylenHandle material, const Materials3DClient::Options& options) const {
+        const HaylenGraphics3DMaterials3DOptions optionsValue = Materials3DClient::Options::toC(options);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->release(self, material, failure.getError());
-        failure.check(code, kName, "release");
+        const HaylenResult code = table->setOptions(self, material, &optionsValue, failure.getError());
+        failure.check(code, kName, "setOptions");
     }
 
     void set(HaylenHandle material, std::string_view name, std::span<const float> values) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->set(self, material, haylen::core::ContractValues::toC(name), values.data(), values.size(), failure.getError());
         failure.check(code, kName, "set");
+    }
+
+    void setTexture(HaylenHandle material, std::string_view name, HaylenHandle texture) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTexture(self, material, haylen::core::ContractValues::toC(name), texture, failure.getError());
+        failure.check(code, kName, "setTexture");
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle material) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, material, &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fromInstance(self, instance, owner, &result, failure.getError());
+        failure.check(code, kName, "fromInstance");
+        return result;
+    }
+
+    void release(HaylenHandle material) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->release(self, material, failure.getError());
+        failure.check(code, kName, "release");
     }
 
   private:
@@ -401,7 +494,7 @@ class Materials3DClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::Model> : EnumTable<haylen::graphics3d::Materials3DClient::Model> {
-    static constexpr std::array<Entry, 10> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}, {"lambert", Value::Lambert}, {"blinnPhong", Value::BlinnPhong}, {"toon", Value::Toon}, {"hair", Value::Hair}, {"shadowOnly", Value::ShadowOnly}, {"normal", Value::Normal}, {"depth", Value::Depth}, {"distance", Value::Distance}}};
+    static constexpr std::array<Entry, 11> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}, {"lambert", Value::Lambert}, {"blinnPhong", Value::BlinnPhong}, {"toon", Value::Toon}, {"hair", Value::Hair}, {"shadowOnly", Value::ShadowOnly}, {"normal", Value::Normal}, {"depth", Value::Depth}, {"distance", Value::Distance}, {"matcap", Value::Matcap}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::AlphaMode> : EnumTable<haylen::graphics3d::Materials3DClient::AlphaMode> {

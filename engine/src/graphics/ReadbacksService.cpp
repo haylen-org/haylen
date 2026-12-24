@@ -6,11 +6,11 @@
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "graphics/DeviceCalls.hpp"
 #include "graphics/RenderTargetsService.hpp"
 #include "graphics/TexturesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/graphics/Image.hpp"
 
 namespace haylen::graphics {

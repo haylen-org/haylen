@@ -123,14 +123,14 @@ void ModelCopies3D::addClone(const nodes::Node& from, const nodes::Node& clone) 
 }
 
 // The content that the model had stays only in `previous` while its copies and the trees move to the new one, and the copies show the materials of the file again before they do. The nodes that the file lost go and the listeners hear of the ones it gained once every copy stands, so no code of the app runs among the copies.
-void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes) {
+void ModelCopies3D::reload(Model3D& model, const Model3D& fresh, nodes::NodesPlugin* nodes) {
     for (Copy& copy : copies) {
         if (copy.state == model.state.get()) {
             restoreMaterials(copy);
         }
     }
 
-    const Model3D previous = model.take(std::move(fresh));
+    const Model3D previous = model.take(fresh);
     const Change change(previous, model, types);
     std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
     rootsCurrent = false;

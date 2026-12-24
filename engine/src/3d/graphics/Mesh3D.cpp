@@ -27,6 +27,7 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -430,6 +431,11 @@ void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<s
     }
 
     state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent});
+}
+
+void Mesh3D::describe(core::TypeBuilder<Mesh3D>& type) {
+    type.name("Mesh3D").validity<&Mesh3D::isValid>();
+    type.property<&Mesh3D::getVertexCount>("vertexCount").property<&Mesh3D::getIndexCount>("indexCount");
 }
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {

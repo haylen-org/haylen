@@ -56,6 +56,10 @@
 #include "haylen/math/Vec4.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation3d {
 class Pose3D;
 class Skin3D;
@@ -69,7 +73,7 @@ class PostEffect3D;
 class Renderer3D;
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
-class RenderWorld3D final {
+class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
   public:
     // The radius of bounds in meters from which on they do not tell where an instance is, such as the bounds of particles that nothing holds. Every view draws such an instance, and the cascades of a sun take their size and their depth from the other instances.
     static constexpr float kBoundless = 1.0e6F;
@@ -491,6 +495,8 @@ class RenderWorld3D final {
     RenderWorld3D(const RenderWorld3D&) = delete;
     RenderWorld3D& operator=(const RenderWorld3D&) = delete;
 
+    static void describe(core::TypeBuilder<RenderWorld3D>& type);
+
     // The place in the world that the zero of its positions stands for, which the render world of a scene takes from the 3D node tree. Another origin moves everything that the world holds, its instances, lights, decals, reflection probes, occluders, levels of detail and parts, so each one stays where it is, and the views keep what they gathered over the last frames. Throws `std::invalid_argument` for an origin that is not finite.
     [[nodiscard]] const math::DVec3& getOrigin() const noexcept {
         return origin;
@@ -499,6 +505,9 @@ class RenderWorld3D final {
 
     // Adds an instance. Throws `std::invalid_argument` for an invalid mesh, no material, an invalid material or a transform that is not finite.
     MeshInstance3D add(const InstanceOptions& options);
+
+    // Throws `std::invalid_argument` for the options that `add` refuses whatever the world holds, before a caller changes an instance that has them.
+    static void checkOptions(const InstanceOptions& options);
 
     // Removes an instance, and does nothing for a handle that names none.
     void remove(MeshInstance3D instance);
@@ -645,6 +654,19 @@ class RenderWorld3D final {
 
     // Throws `std::invalid_argument` for a transform that is not finite, as `add` does, for a part that checks one before it joins a world.
     static void checkTransform(const math::Mat4& value);
+
+    // What the matrix of an instance scales each axis by, negative on x for a matrix that mirrors, and whether it shears, so no position, rotation and scale hold it.
+    struct Scale {
+        math::Vec3 axes{1.0F, 1.0F, 1.0F};
+        bool sheared = false;
+    };
+    [[nodiscard]] static Scale measureScale(const math::Mat4& value) noexcept;
+
+    // Throws `std::invalid_argument` for the `kTransformFloats` floats of a placement that `writeTransforms` refuses, a position that is not finite or a rotation of 0.
+    static void checkPlacement(std::span<const float> values);
+
+    // The matrix of the floats of a placement with the scale of each axis, all of it times the factor, as `writeTransforms` places an instance.
+    [[nodiscard]] static math::Mat4 composeTransform(std::span<const float> values, math::Vec3 scale, float factor = 1.0F);
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
@@ -1065,10 +1087,8 @@ class RenderWorld3D final {
     void leaveProfile(const std::optional<lighting3d::LightProfile3D>& profile) noexcept;
     [[nodiscard]] static Occluder placeOccluder(const OccluderOptions& value);
     void placeTransform(std::uint32_t place, const math::Mat4& value);
-    [[nodiscard]] static math::Mat4 composeTransform(std::span<const float> values, math::Vec3 scale, float factor);
     void holdScale(std::uint32_t place, const math::Mat4& value) noexcept;
     [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
-    static void checkPlacement(std::span<const float> values);
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
     // Whether rays and frustums with the options reach the instance at a place.
     [[nodiscard]] bool isShown(std::uint32_t place) const noexcept;

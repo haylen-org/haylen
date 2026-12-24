@@ -124,21 +124,26 @@ namespace haylen::graphics3d {
 
 class Antialiasings3DService;
 class BehaviorOperations3DService;
+class Cameras3DService;
 class DebugDraw3D;
 class Materials3DService;
 class MaterialTrack3D;
+class Meshes3DService;
 class ModelCopies3D;
 class ModelPrefabs3D;
+class Models3DService;
 class ModelSounds3D;
 struct ModelMedia3D;
 class Parameters3DService;
 class Passes3DService;
 class PostEffects3DService;
+class RenderWorlds3DService;
 class SoundTrack3D;
 class ToneMappings3DService;
 class VideoTrack3D;
+class Views3DService;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d`, `guiPanel3d`, `lines3d` and `points3d` component types, whose sprites, texts, panels of GUIs, lines and points show in that render world, the `environment3d` component type, whose environment surrounds that render world, the `pointer3d` component type, whose nodes hear the pointers over what they show, and the `visibility3d` component type, whose nodes tell when they come on the screen and leave it, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Meshes3D`, `haylen.graphics3d.Models3D`, `haylen.graphics3d.RenderWorlds3D`, `haylen.graphics3d.Cameras3D`, `haylen.graphics3d.Views3D`, `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language make meshes, models and render worlds and draw them, and add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d`, `guiPanel3d`, `lines3d` and `points3d` component types, whose sprites, texts, panels of GUIs, lines and points show in that render world, the `environment3d` component type, whose environment surrounds that render world, the `pointer3d` component type, whose nodes hear the pointers over what they show, and the `visibility3d` component type, whose nodes tell when they come on the screen and leave it, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -486,6 +491,11 @@ class Graphics3DPlugin final : public core::Plugin {
     Renderer3D renderer;
     std::unique_ptr<GuiPanels3DService> guiPanelsService;
     std::unique_ptr<Materials3DService> materialsService;
+    std::unique_ptr<Meshes3DService> meshesService;
+    std::unique_ptr<Models3DService> modelsService;
+    std::unique_ptr<RenderWorlds3DService> renderWorldsService;
+    std::unique_ptr<Cameras3DService> camerasService;
+    std::unique_ptr<Views3DService> viewsService;
     std::unique_ptr<ModelMedia3D> media;
     std::unique_ptr<ModelCopies3D> copies;
     std::unique_ptr<ModelPrefabs3D> prefabs;

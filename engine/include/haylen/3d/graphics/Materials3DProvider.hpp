@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ec72131e07bbbfdd9ef0efed5ac32e0e05b0eae9215dec68732b062cb1173ef1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `62d38ddeb3e45c8178428185aeb59a6be9dab25f93e4befc5c032a75d88eaf5d`.
 #pragma once
 
 #include <cstdint>
@@ -42,8 +42,13 @@ class Materials3DProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const Materials3DClient::Options& options) = 0;
-    virtual void release(HaylenHandle material) = 0;
+    [[nodiscard]] virtual Materials3DClient::Options getDefaults() noexcept = 0;
+    virtual void setOptions(HaylenHandle material, const Materials3DClient::Options& options) = 0;
     virtual void set(HaylenHandle material, std::string_view name, std::span<const float> values) = 0;
+    virtual void setTexture(HaylenHandle material, std::string_view name, HaylenHandle texture) = 0;
+    [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle material) = 0;
+    [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) = 0;
+    virtual void release(HaylenHandle material) = 0;
 
   protected:
     Materials3DProvider() = default;
@@ -58,16 +63,41 @@ class Materials3DProvider {
         // clang-format on
     }
 
-    static HaylenResult releaseEntry(void* self, HaylenHandle material, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "release", {}}, [&] { static_cast<Materials3DProvider*>(self)->release(material); });
+    static void getDefaultsEntry(void* self, HaylenGraphics3DMaterials3DOptions* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "getDefaults", {}}, [&]() noexcept { *result = Materials3DClient::Options::toC(static_cast<Materials3DProvider*>(self)->getDefaults()); });
+    }
+
+    static HaylenResult setOptionsEntry(void* self, HaylenHandle material, const HaylenGraphics3DMaterials3DOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "setOptions", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE, "haylen.graphics3d.Materials3D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Materials3DProvider*>(self)->getKnownChains(), Materials3DClient::kName, "setOptions");
+            static_cast<Materials3DProvider*>(self)->setOptions(material, Materials3DClient::Options::fromC(*options));
+        });
+        // clang-format on
     }
 
     static HaylenResult setEntry(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "set", {}}, [&] { static_cast<Materials3DProvider*>(self)->set(material, haylen::core::ContractValues::fromC(name), valuesCount == 0 ? std::span<const float>() : std::span<const float>(values, valuesCount)); });
     }
 
+    static HaylenResult setTextureEntry(void* self, HaylenHandle material, HaylenString name, HaylenHandle texture, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "setTexture", {}}, [&] { static_cast<Materials3DProvider*>(self)->setTexture(material, haylen::core::ContractValues::fromC(name), texture); });
+    }
+
+    static HaylenResult getInstanceEntry(void* self, HaylenHandle material, HaylenInstance* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "getInstance", {}}, [&] { *result = static_cast<Materials3DProvider*>(self)->getInstance(material); });
+    }
+
+    static HaylenResult fromInstanceEntry(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "fromInstance", {}}, [&] { *result = static_cast<Materials3DProvider*>(self)->fromInstance(instance, owner); });
+    }
+
+    static HaylenResult releaseEntry(void* self, HaylenHandle material, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "release", {}}, [&] { static_cast<Materials3DProvider*>(self)->release(material); });
+    }
+
     [[nodiscard]] static const HaylenGraphics3DMaterials3DTable& getTable() noexcept {
-        static constexpr HaylenGraphics3DMaterials3DTable table{.create = &Materials3DProvider::createEntry, .release = &Materials3DProvider::releaseEntry, .set = &Materials3DProvider::setEntry};
+        static constexpr HaylenGraphics3DMaterials3DTable table{.create = &Materials3DProvider::createEntry, .getDefaults = &Materials3DProvider::getDefaultsEntry, .setOptions = &Materials3DProvider::setOptionsEntry, .set = &Materials3DProvider::setEntry, .setTexture = &Materials3DProvider::setTextureEntry, .getInstance = &Materials3DProvider::getInstanceEntry, .fromInstance = &Materials3DProvider::fromInstanceEntry, .release = &Materials3DProvider::releaseEntry};
         return table;
     }
 };

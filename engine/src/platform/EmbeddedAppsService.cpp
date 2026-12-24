@@ -13,7 +13,6 @@
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "graphics/DeviceCalls.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -22,6 +21,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
+#include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "io/ContractPackage.hpp"

@@ -226,13 +226,13 @@ print(island.type, island.value.width)
 
 ### Objects of the engine from a plugin
 
-The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture or `Sounds.getInstance` for a sound. Every load then hands out a texture or a sound like any other, to scripts, the UI, the mixer and every renderer.
+The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own or a model that it makes of its meshes and materials. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture, `Sounds.getInstance` for a sound or `Models3D.getInstance` for a model. Every load then hands out an object like any other, to scripts, the UI, the mixer and every renderer.
 
-The types `texture`, `sound`, `spriteAtlas2d`, `skeleton2d`, `navMesh2d`, `navMesh3d`, `particles2d`, `particles3d`, `stateGraph` and `timeline3d` of the engine share their values this way, as `Texture`, `Sound`, `SpriteAtlas`, `Skeleton2D`, `NavMesh2D`, `NavMesh3D`, `ParticleEffect2D`, `ParticleEffect3D`, `StateGraph` and `Timeline3D`. These rules hold for such a type:
+The types `texture`, `sound`, `spriteAtlas2d`, `skeleton2d`, `model3d`, `navMesh2d`, `navMesh3d`, `particles2d`, `particles3d`, `stateGraph` and `timeline3d` of the engine share their values this way, as `Texture`, `Sound`, `SpriteAtlas`, `Skeleton2D`, `Model3D`, `NavMesh2D`, `NavMesh3D`, `ParticleEffect2D`, `ParticleEffect3D`, `StateGraph` and `Timeline3D`. These rules hold for such a type:
 
 - A load that names the type of the engine finds the type of the plugin by the extension. So `ui.image('art/floor.tile')` and a material that names `art/floor.tile` work. When two types claim one extension, the one added last answers.
 - The loads take the options of the type of the engine, such as `filter`, besides the options of the plugin. The engine checks them, and the plugin reads them from the request and makes its object with them.
-- The engine reloads the asset. A changed file decodes again, and the new object gives the live one its contents, so the type leaves `reloads` false. A lost GPU device brings the object back the same way. An object whose type left before that stays empty, and the log names it. A skeleton or an atlas stays as it was made instead, as those of the engine do, and the next load makes another from the changed file. A state graph and a timeline of a plugin do the same.
+- The engine reloads the asset. A changed file decodes again, and the new object gives the live one its contents, so the type leaves `reloads` false. A lost GPU device brings the object back the same way. An object whose type left before that stays empty, and the log names it. A skeleton or an atlas stays as it was made instead, as those of the engine do, and the next load makes another from the changed file. A state graph and a timeline of a plugin do the same. The copies of a model in the trees of the app follow the changed file, even one with other nodes.
 - The object keeps the asset of the plugin until nothing holds it. The engine then calls `release` on the frame thread, where the plugin releases its handle.
 - A type with the name of the type of the engine takes its place through `replace`, until the owner ends. It loads every file of that type, so a replacement of `texture` also decodes the PNG images of the app.
 
@@ -255,7 +255,40 @@ static HaylenInstance tileGetValue(void* self) {
 }
 ```
 
-A plugin of C++ adds a type whose loads hand out a `graphics::Texture` with `addType`. The plugin that owns a kind of object shares it with the types of plugins through `assets::Manager::addKind`, whose first function takes the object that a plugin made. A type whose loads hand out a `std::shared_ptr` registers the object behind the pointer. The class of that object derives `assets::SharedAsset` (`haylen/assets/SharedAsset.hpp`), whose `shared_from_this` holds the asset as a load does, so an object that a plugin takes by its address stays loaded, reloads and answers the next load. A last function gives the live object the contents of the one that a changed file made:
+A type whose files hold models makes its asset with `haylen.graphics3d.Models3D.create` in `finalize`, from a list of nodes with their places, meshes and materials, each after its parent. Every load of `model3d` then finds its files, so `assets.load('models/garden.wall')` returns a [`Model3D`](../lua-api/graphics3d.md#model3d):
+
+```c
+static HaylenResult wallFinalize(void* self, HaylenError* error) {
+    WallAsset* asset = (WallAsset*)self;
+    const HaylenGraphics3DModels3DTable* models = (const HaylenGraphics3DModels3DTable*)asset->state->models.table;
+    HaylenGraphics3DModels3DNode nodes[2];
+    HaylenGraphics3DModels3DOptions options;
+    memset(nodes, 0, sizeof nodes);
+    nodes[0].header.type = HAYLEN_GRAPHICS3D_MODELS3D_NODE_TYPE;
+    nodes[0].name = wallText("post");
+    nodes[0].mesh = asset->post;
+    nodes[0].materials = &asset->wood;
+    nodes[0].materialsCount = 1;
+
+    // The gate hangs on the post, one meter to its right.
+    nodes[1].header.type = HAYLEN_GRAPHICS3D_MODELS3D_NODE_TYPE;
+    nodes[1].name = wallText("gate");
+    nodes[1].setsParent = true;
+    nodes[1].parent = 0;
+    nodes[1].position.x = 1.0F;
+    nodes[1].mesh = asset->gate;
+    nodes[1].materials = &asset->wood;
+    nodes[1].materialsCount = 1;
+
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_GRAPHICS3D_MODELS3D_OPTIONS_TYPE;
+    options.nodes = nodes;
+    options.nodesCount = 2;
+    return models->create(asset->state->models.self, asset->state->owner, &options, &asset->model, error);
+}
+```
+
+A plugin of C++ adds a type whose loads hand out a `graphics::Texture` or a `graphics3d::Model3D` with `addType`. The plugin that owns a kind of object shares it with the types of plugins through `assets::Manager::addKind`, whose first function takes the object that a plugin made. A type whose loads hand out a `std::shared_ptr` registers the object behind the pointer. The class of that object derives `assets::SharedAsset` (`haylen/assets/SharedAsset.hpp`), whose `shared_from_this` holds the asset as a load does, so an object that a plugin takes by its address stays loaded, reloads and answers the next load. A last function gives the live object the contents of the one that a changed file made:
 
 ```cpp
 // The type "score" of the engine hands out a "std::shared_ptr<Score>", and the class "Score" derives "haylen::assets::SharedAsset<Score>".
@@ -277,7 +310,7 @@ A plugin brings files of a format that the engine does not read in one of four w
 | --- | --- | --- |
 | A decoder of an image, a sound, a font, a video or a vector image | The decoder, in the registry of its kind, such as `haylen.audio.Decoders`, and the extension with `addExtensions` | The value of the type of the engine, such as a Sound |
 | A way to turn its files into files that an asset type reads, such as a scene of an editor into a GLB model | A converter, with `addConverter` | The value of that type, such as a Model3D |
-| An object of the engine that it makes itself, such as a texture that it paints from its file | An asset type with a [`value`](#objects-of-the-engine-from-a-plugin), with `add` | The object of the engine, such as a Texture |
+| An object of the engine that it makes itself, such as a texture that it paints or a model that it builds from its file | An asset type with a [`value`](#objects-of-the-engine-from-a-plugin), with `add` | The object of the engine, a Texture or a Model3D |
 | Data that no type of the engine holds | An asset type of its own, with `add` | An [`Asset`](../lua-api/assets.md#asset) with the value of the plugin |
 
 A converter runs before the reader of an existing asset type. It receives the bytes of the source file and writes the bytes of the converted file, and the load goes on as if the package held that file. So the options, the cache, the preload groups, the hot reload and the value are those of the type, and `assets.load('props/lamp.scene')` returns a model that every function of 3D takes. The converter runs on the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file.

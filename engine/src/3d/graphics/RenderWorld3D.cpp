@@ -12,6 +12,7 @@
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -458,8 +459,12 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
     return taken;
 }
 
-MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
-    checkThread();
+void RenderWorld3D::describe(core::TypeBuilder<RenderWorld3D>& type) {
+    type.name("RenderWorld3D");
+    type.property<&RenderWorld3D::size>("instanceCount").property<&RenderWorld3D::getLightCount>("lightCount");
+}
+
+void RenderWorld3D::checkOptions(const InstanceOptions& options) {
     if (!options.mesh.isValid()) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
     }
@@ -473,6 +478,11 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkLodBias(options.lodBias);
     checkSortPoint(options.sortPoint);
     checkOutline(options.outline);
+}
+
+MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
+    checkThread();
+    checkOptions(options);
     lodGroups.checkMembership({.group = options.lodGroup, .level = options.lodGroupLevel});
     clips.checkMember(options.clipGroup);
 
@@ -2248,14 +2258,20 @@ math::Mat4 RenderWorld3D::composeTransform(std::span<const float> values, math::
     return math::Mat4::compose(position, rotation.getNormalized(), scale * factor);
 }
 
-// Keeps the scale of a matrix that the app hands over, the length of each column of its linear part, with a negative scale on x for a mirrored matrix as `Mat4::decompose` gives it, and 0 for an axis that the matrix flattens. The world reads it only from the matrices that the app gives, never from those it composed, so the scale it keeps never drifts. A matrix whose axes do not meet at right angles, or that is not affine, holds more than a position, a rotation and a scale, which the world marks, so `writeTransforms` refuses the instance instead of dropping its shear.
-void RenderWorld3D::holdScale(std::uint32_t place, const math::Mat4& value) noexcept {
+// The scale is the length of each column of the linear part, with a negative scale on x for a mirrored matrix as `Mat4::decompose` gives it, and 0 for an axis that the matrix flattens. A matrix whose axes do not meet at right angles, or that is not affine, holds more than a position, a rotation and a scale, so it counts as sheared.
+RenderWorld3D::Scale RenderWorld3D::measureScale(const math::Mat4& value) noexcept {
     const math::Mat3 linear = value.getLinear();
     const std::array<math::Vec3, 3> axes{linear.getColumn(0), linear.getColumn(1), linear.getColumn(2)};
     const math::Vec3 scale{axes[0].getLength(), axes[1].getLength(), axes[2].getLength()};
-    scales[place] = linear.getDeterminant() < 0.0F ? math::Vec3{-scale.x, scale.y, scale.z} : scale;
     const bool square = isSquare(axes[0], axes[1], scale.x * scale.y) && isSquare(axes[0], axes[2], scale.x * scale.z) && isSquare(axes[1], axes[2], scale.y * scale.z);
-    sheared[place] = value.isAffine() && square ? 0 : 1;
+    return {.axes = linear.getDeterminant() < 0.0F ? math::Vec3{-scale.x, scale.y, scale.z} : scale, .sheared = !value.isAffine() || !square};
+}
+
+// Keeps the scale of a matrix that the app hands over. The world reads it only from the matrices that the app gives, never from those it composed, so the scale it keeps never drifts, and it marks a shear, so `writeTransforms` refuses the instance instead of dropping it.
+void RenderWorld3D::holdScale(std::uint32_t place, const math::Mat4& value) noexcept {
+    const Scale scale = measureScale(value);
+    scales[place] = scale.axes;
+    sheared[place] = scale.sheared ? 1 : 0;
     placements[place].factor = 0.0F;
 }
 

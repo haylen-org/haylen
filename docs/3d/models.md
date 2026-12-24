@@ -27,6 +27,19 @@ A model loads like every asset, by its path in the content folder, and the exten
 
 A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`.
 
+An app that makes its meshes itself puts them together as a model with [`graphics3d.newModel`](../lua-api/graphics3d.md#graphics3dnewmodeloptions), a list of nodes with their places, meshes and materials. Such a model goes into trees and prefabs as one of a file does, so one call places all of its parts:
+
+```lua
+local lamp = graphics3d.newModel({
+    name = 'lamp',
+    nodes = {
+        {name = 'pole', mesh = pole, materials = {iron}},
+        {name = 'head', parent = 1, position = m.vec3(0, 3, 0), mesh = head, materials = {iron, glass}},
+    },
+})
+lamp:instantiate(tree)
+```
+
 The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces. The option `anisotropy` sets how many samples sharpen the textures of the model where the camera sees them at a flat angle, such as a floor, and a small number saves time on a weak GPU, while the default is the most that the device takes.
 
 ### Streaming a model
@@ -768,4 +781,4 @@ const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const
 graphics.encodeModel(engine, std::span(&root, 1), {.images = haylen::graphics3d::ModelExport3D::Images::Jpeg}, keep, getLifetime());
 ```
 
-The function `ModelData3D::fromGltf` builds the data of any `gltf::Document` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic`, `barycentrics`, `proceduralSize`, `anisotropy`, `soundDecoders`, the decoders of the audio that read its sounds, and `jobs`, the job system whose workers share the painting of its procedural graphs, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.
+The function `ModelData3D::fromGltf` builds the data of any `gltf::Document` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic`, `barycentrics`, `proceduralSize`, `anisotropy`, `soundDecoders`, the decoders of the audio that read its sounds, and `jobs`, the job system whose workers share the painting of its procedural graphs, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread. The function `Model3D::fromParts` makes a model of meshes and materials that the code already holds.

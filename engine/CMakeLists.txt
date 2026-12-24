@@ -1868,6 +1868,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
+    src/3d/graphics/Cameras3DService.cpp
     src/3d/graphics/CellShelves3D.cpp
     src/3d/graphics/ClipCap3D.cpp
     src/3d/graphics/ClipGroupComponent3D.cpp
@@ -1983,6 +1984,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshStream3D.cpp
     src/3d/graphics/MeshBooleans3D.cpp
     src/3d/graphics/MeshTools3D.cpp
+    src/3d/graphics/Meshes3DService.cpp
     src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp
     src/3d/graphics/ModelAtlas3D.cpp
@@ -2006,6 +2008,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelSounds3D.cpp
     src/3d/graphics/ModelVideos3D.cpp
     src/3d/graphics/ModelVoices3D.cpp
+    src/3d/graphics/Models3DService.cpp
     src/3d/graphics/BehaviorPose3D.cpp
     src/3d/graphics/ModelBehaviorTarget3D.cpp
     src/3d/graphics/BehaviorComponent3D.cpp
@@ -2057,8 +2060,10 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
     src/3d/graphics/RenderWorldPart3D.cpp
+    src/3d/graphics/RenderWorlds3DService.cpp
     src/3d/graphics/RgbdLight3D.cpp
     src/3d/graphics/Renderer3D.cpp
+    src/3d/graphics/RestingModel3D.cpp
     src/3d/graphics/RepeatSizes3D.cpp
     src/3d/graphics/SceneDepth3D.cpp
     src/3d/graphics/SceneDepthPass3D.cpp
@@ -2137,6 +2142,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VolumeTransfer3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
+    src/3d/graphics/Views3DService.cpp
     src/3d/graphics/VoxelBlocks3D.cpp
     src/3d/graphics/VoxelGlobalIllumination3D.cpp
     src/3d/graphics/Water3D.cpp

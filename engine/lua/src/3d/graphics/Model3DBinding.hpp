@@ -23,11 +23,14 @@ template <> struct Type<haylen::graphics3d::Model3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `Model3D` class of `haylen.graphics3d`, a model of a glTF file that the asset type `model3d` loads or `newModelAsync` makes of the bytes of a file, with the meshes, materials and clips that its instances share and `instantiate`, which places it in a tree of 3D nodes.
+// Installs the `Model3D` class of `haylen.graphics3d`, a model of a glTF file that the asset type `model3d` loads, `newModelAsync` makes of the bytes of a file or `newModel` of meshes, with the meshes, materials and clips that its instances share and `instantiate`, which places it in a tree of 3D nodes.
 class Model3DBinding final {
   public:
     static void install(lua_State* L);
     static void push(lua_State* L, const haylen::graphics3d::Model3D& model);
+
+    // Makes a model of meshes and materials with `newModel({name, nodes})`, whose nodes are tables of `{name, parent, position, rotation, scale, mesh, materials}` with the place of the parent in the list.
+    static int create(lua_State* L);
 
     // Makes a model of the bytes of a `.glb` file, a string, a float buffer or a data view, with `newModelAsync(bytes, {name, owner, cancel})` on a worker, where the name of the file names it in messages.
     static int createAsync(lua_State* L);
@@ -49,6 +52,11 @@ class Model3DBinding final {
     static constexpr std::array<std::string_view, 7> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};
 
+    static constexpr std::array<std::string_view, 2> kPartsFields{"name", "nodes"};
+    static constexpr std::array<std::string_view, 7> kPartFields{"name", "parent", "position", "rotation", "scale", "mesh", "materials"};
+
+    // Reads the node on top of the stack, which stands at the place `place` of the list.
+    [[nodiscard]] static haylen::graphics3d::Model3D::Part readPart(lua_State* L, std::size_t place);
     static int instantiate(lua_State* L);
     static int getFile(lua_State* L);
     static int getMeshes(lua_State* L);

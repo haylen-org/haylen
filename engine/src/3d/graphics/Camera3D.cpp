@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -424,6 +425,13 @@ void Camera3D::checkLogarithmicDepth() const {
     if (obliquePlane) {
         throw std::invalid_argument("A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
     }
+}
+
+void Camera3D::describe(core::TypeBuilder<Camera3D>& type) {
+    type.name("Camera3D");
+    type.field<&Camera3D::position>("position", {.unit = "meters"}).field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection");
+    type.field<&Camera3D::fieldOfView>("fieldOfView", {.unit = "radians"}).field<&Camera3D::fovAxis>("fovAxis").field<&Camera3D::orthographicSize>("orthographicSize", {.unit = "meters"});
+    type.field<&Camera3D::nearPlane>("nearPlane", {.unit = "meters"}).field<&Camera3D::farPlane>("farPlane", {.unit = "meters"}).field<&Camera3D::exposure>("exposure");
 }
 
 void Camera3D::cut() noexcept {

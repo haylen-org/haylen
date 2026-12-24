@@ -35,6 +35,10 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::graphics3d {
 
 // A 3D camera at a position in meters, turned by a rotation, which looks along its negative z axis with y up. Its view covers the viewport, a part of the destination it draws into, and the projection takes the aspect of that part every time it is asked, so a window that changes size or density never stretches the view. The fields take any value, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use.
@@ -431,6 +435,8 @@ class Camera3D final {
 
     // The numbers that the views of the camera give the blocks `view_<collection>` of the shaders of surfaces and post materials, such as the point that walls open around so the camera sees the player behind them.
     Parameters3D parameters{};
+
+    static void describe(core::TypeBuilder<Camera3D>& type);
 
     // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
     void cut() noexcept;

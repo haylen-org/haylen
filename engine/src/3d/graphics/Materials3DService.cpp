@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,16 +15,24 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/ContractTextures.hpp"
+#include "haylen/graphics/DeviceCalls.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
 const Material3D& Materials3DService::get(HaylenHandle material) const {
-    const Material3D* found = materials.find(material);
+    const std::shared_ptr<Material3D>* found = materials.find(material);
     if (found == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The material {} of 3D was released or its owner ended.", material));
     }
 
-    return *found;
+    return **found;
+}
+
+HaylenHandle Materials3DService::add(const Material3D& material, HaylenOwner owner) {
+    return materials.add(std::make_shared<Material3D>(material), engine->getKernel().getLifetimes().toLifetime(owner));
 }
 
 HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClient::Options& options) {
@@ -32,11 +41,25 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
         made.shader = ContractShader3D::parse(options.shader, "material of a plugin");
     }
 
+    apply(options, made);
+    // clang-format off
+    return add(core::ContractError::asInvalidResult([&] { return Material3D::create(made); }), owner);
+    // clang-format on
+}
+
+void Materials3DService::apply(const Materials3DClient::Options& options, Material3D::Options& made) const {
     made.model = core::ContractEnums::convert<Material3D::Model>(options.model, "lighting model");
     made.baseColor = options.baseColor;
+    applyTexture(options.baseColorTexture, made.baseColorTexture, made.baseColorTransform);
     made.metallic = options.metallic;
     made.roughness = options.roughness;
+    applyTexture(options.metallicRoughnessTexture, made.metallicRoughnessTexture, made.metallicRoughnessTransform);
+    applyTexture(options.normalTexture, made.normalTexture, made.normalTransform);
+    made.normalScale = options.normalScale;
+    applyTexture(options.occlusionTexture, made.occlusionTexture, made.occlusionTransform);
+    made.occlusionStrength = options.occlusionStrength;
     made.emissiveColor = options.emissiveColor;
+    applyTexture(options.emissiveTexture, made.emissiveTexture, made.emissiveTransform);
     made.emissiveStrength = options.emissiveStrength;
     made.alphaMode = core::ContractEnums::convert<Material3D::AlphaMode>(options.alphaMode, "alpha mode");
     made.alphaCutoff = options.alphaCutoff;
@@ -55,10 +78,7 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.depthBias = options.depthBias;
     made.depthBiasSlope = options.depthBiasSlope;
     made.colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha};
-    if (options.stencil.enabled) {
-        made.stencil = readStencil(options.stencil);
-    }
-
+    made.stencil = options.stencil.enabled ? std::optional(readStencil(options.stencil)) : std::nullopt;
     made.renderOrder = options.renderOrder;
     made.shells = options.shells == 0 ? 1 : options.shells;
     made.tags = readTags(options.tags);
@@ -71,12 +91,72 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.wireframeWidth = options.wireframeWidth;
     made.wireframeColor = options.wireframeColor;
     made.wireframeOnly = options.wireframeOnly;
+    made.matcapTexture = options.matcapTexture == 0 ? graphics::Texture() : graphics::ContractTextures::getTexture(*engine, options.matcapTexture);
+}
 
-    try {
-        return materials.add(Material3D::create(made), engine->getKernel().getLifetimes().toLifetime(owner));
-    } catch (const std::invalid_argument& error) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+// A scale of 0 on both axes is the one of a struct of zeros, which repeats the texture once.
+void Materials3DService::applyTexture(const Materials3DClient::TextureSlot& slot, graphics::Texture& texture, Material3D::TextureTransform& transform) const {
+    texture = slot.texture == 0 ? graphics::Texture() : graphics::ContractTextures::getTexture(*engine, slot.texture);
+    transform = {.texCoord = graphics::DeviceCalls::toInt(slot.texCoord), .offset = slot.offset, .rotation = slot.rotation, .scale = slot.scale == math::Vec2{} ? math::Vec2{1.0F, 1.0F} : slot.scale};
+}
+
+Materials3DClient::Options Materials3DService::getDefaults() noexcept {
+    using Client = Materials3DClient;
+    const Material3D::Options options;
+    const auto& equation = options.blendEquation;
+    return {
+        .model = core::ContractEnums::convert<Client::Model>(options.model, "lighting model"),
+        .baseColor = options.baseColor,
+        .metallic = options.metallic,
+        .roughness = options.roughness,
+        .normalScale = options.normalScale,
+        .occlusionStrength = options.occlusionStrength,
+        .emissiveColor = options.emissiveColor,
+        .emissiveStrength = options.emissiveStrength,
+        .alphaMode = core::ContractEnums::convert<Client::AlphaMode>(options.alphaMode, "alpha mode"),
+        .alphaCutoff = options.alphaCutoff,
+        .doubleSided = options.doubleSided,
+        .singlePass = options.singlePass,
+        .blend = core::ContractEnums::convert<Client::Blend>(options.blend, "blend"),
+        .blendEquation =
+            {
+                .colorOperation = core::ContractEnums::convert<Client::BlendOperation>(equation.colorOperation, "blend operation"),
+                .sourceColor = core::ContractEnums::convert<Client::BlendFactor>(equation.sourceColor, "blend factor"),
+                .destinationColor = core::ContractEnums::convert<Client::BlendFactor>(equation.destinationColor, "blend factor"),
+                .alphaOperation = core::ContractEnums::convert<Client::BlendOperation>(equation.alphaOperation, "blend operation"),
+                .sourceAlpha = core::ContractEnums::convert<Client::BlendFactor>(equation.sourceAlpha, "blend factor"),
+                .destinationAlpha = core::ContractEnums::convert<Client::BlendFactor>(equation.destinationAlpha, "blend factor"),
+            },
+        .depthTest = core::ContractEnums::convert<Client::DepthTest>(options.depthTest, "depth test"),
+        .depthBias = options.depthBias,
+        .depthBiasSlope = options.depthBiasSlope,
+        .colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha},
+        .stencil = {.front = {.compare = Client::CompareFunction::Always}, .back = {.compare = Client::CompareFunction::Always}, .readMask = kStencilMask, .writeMask = kStencilMask},
+        .renderOrder = options.renderOrder,
+        .shells = options.shells,
+        .flatShading = options.flatShading,
+        .dither = options.dither,
+        .reactive = options.reactive,
+        .contourWidth = options.contourWidth,
+        .contourUnit = core::ContractEnums::convert<Client::ContourUnit>(options.contourUnit, "contour unit"),
+        .contourColor = options.contourColor,
+        .wireframeWidth = options.wireframeWidth,
+        .wireframeColor = options.wireframeColor,
+        .wireframeOnly = options.wireframeOnly,
+    };
+}
+
+void Materials3DService::setOptions(HaylenHandle material, const Materials3DClient::Options& options) {
+    Material3D changed = get(material);
+    if (!options.shader.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A material keeps the shader it was made with. Leave \"shader\" empty, or make another material with the other shader.");
     }
+
+    Material3D::Options made = changed.getOptions();
+    apply(options, made);
+    // clang-format off
+    core::ContractError::asInvalidResult([&] { changed.setOptions(made); });
+    // clang-format on
 }
 
 Material3D::Stencil Materials3DService::readStencil(const Materials3DClient::Stencil& stencil) {
@@ -127,6 +207,29 @@ void Materials3DService::set(HaylenHandle material, std::string_view name, std::
     } catch (const std::logic_error& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
+}
+
+void Materials3DService::setTexture(HaylenHandle material, std::string_view name, HaylenHandle texture) {
+    Material3D shared = get(material);
+    const graphics::Texture value = graphics::ContractTextures::getTexture(*engine, texture);
+    try {
+        shared.setTexture(name, value);
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+HaylenInstance Materials3DService::getInstance(HaylenHandle material) {
+    static_cast<void>(get(material));
+    return {.type = engine->getTypes().get<Material3D>().getId(), .pointer = materials.find(material)->get()};
+}
+
+HaylenHandle Materials3DService::fromInstance(HaylenInstance instance, HaylenOwner owner) {
+    if (instance.pointer == nullptr || instance.type != engine->getTypes().get<Material3D>().getId() || !static_cast<const Material3D*>(instance.pointer)->isValid()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The object is no material of 3D. Hand over an object of the registered type \"Material3D\".");
+    }
+
+    return add(*static_cast<const Material3D*>(instance.pointer), owner);
 }
 
 } // namespace haylen::graphics3d

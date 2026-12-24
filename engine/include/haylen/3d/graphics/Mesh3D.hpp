@@ -24,6 +24,10 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation3d {
 class MorphTargets3D;
 } // namespace haylen::animation3d
@@ -173,6 +177,8 @@ class Mesh3D final {
     static constexpr std::array<MeshData3D::Semantic, 6> kAttributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1, MeshData3D::Semantic::Color};
 
     Mesh3D() = default;
+
+    static void describe(core::TypeBuilder<Mesh3D>& type);
 
     // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, for joints whose weights add up to 0, for a mesh of a pool whose data holds other attributes than the pool, a skin or morph targets or whose options ask for indices of 16 bits, and for a shadow volume of a dynamic, skinned or morphed mesh or of a mesh that is not closed, whose edges must each join two triangles that run along it in opposite ways. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data, const Options& options);

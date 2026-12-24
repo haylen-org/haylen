@@ -16,6 +16,7 @@
 #include "3d/graphics/BehaviorOperations3DService.hpp"
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/Cameras3DService.hpp"
 #include "3d/graphics/ClipGroupComponent3D.hpp"
 #include "3d/graphics/DecalComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
@@ -31,6 +32,7 @@
 #include "3d/graphics/MaterialTrack3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/Meshes3DService.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelExporter3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
@@ -38,6 +40,7 @@
 #include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelPrefabs3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
+#include "3d/graphics/Models3DService.hpp"
 #include "3d/graphics/NodeDrawings3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
@@ -46,6 +49,7 @@
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
+#include "3d/graphics/RenderWorlds3DService.hpp"
 #include "3d/graphics/SoundTrack3D.hpp"
 #include "3d/graphics/SpriteComponent3D.hpp"
 #include "3d/graphics/StrokeKit3D.hpp"
@@ -54,6 +58,7 @@
 #include "3d/graphics/TimeOfDayComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
+#include "3d/graphics/Views3DService.hpp"
 #include "3d/graphics/VisibilityComponent3D.hpp"
 #include "3d/graphics/VolumeComponent3D.hpp"
 #include "3d/graphics/VolumeKit3D.hpp"
@@ -117,7 +122,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
+Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), meshesService(std::make_unique<Meshes3DService>()), modelsService(std::make_unique<Models3DService>(*this, *meshesService, *materialsService)), renderWorldsService(std::make_unique<RenderWorlds3DService>(*this, *meshesService, *modelsService, *materialsService)), camerasService(std::make_unique<Cameras3DService>(*this)), viewsService(std::make_unique<Views3DService>(renderer, *renderWorldsService, *camerasService, *materialsService)), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -128,6 +133,11 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(renderer);
     definition.provide(GuiPanels3DClient::kName, guiPanelsService->getObject());
     definition.provide(Materials3DClient::kName, materialsService->getObject());
+    definition.provide(Meshes3DClient::kName, meshesService->getObject());
+    definition.provide(Models3DClient::kName, modelsService->getObject());
+    definition.provide(RenderWorlds3DClient::kName, renderWorldsService->getObject());
+    definition.provide(Cameras3DClient::kName, camerasService->getObject());
+    definition.provide(Views3DClient::kName, viewsService->getObject());
     definition.provide(Parameters3DClient::kName, parametersService->getObject());
     definition.provide(Passes3DClient::kName, passesService->getObject());
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
@@ -172,12 +182,21 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     engine.getTypes().add<Material3D>();
+    engine.getTypes().add<Mesh3D>();
+    engine.getTypes().add<Model3D>();
+    engine.getTypes().add<RenderWorld3D>();
+    engine.getTypes().add<Camera3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings);
     composer.addSource(renderer);
     guiPanelsService->start(engine, ui::SurfacesClient(surfacesObject));
     materialsService->start(engine);
+    meshesService->start(engine);
+    modelsService->start(engine);
+    renderWorldsService->start(engine);
+    camerasService->start(engine);
+    viewsService->start(engine);
     passesService->start(engine);
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
@@ -419,6 +438,14 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .restore = [&device](const std::shared_ptr<Model3D>& model, const std::shared_ptr<Model3D>& made) { model->restore(device, *made); },
         .upload = [this, &device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device, getShaders()); },
     }, getLifetime());
+    engine.getAssets().addKind<Model3D, Model3D>("model3d", engine.getTypes(), [](const Model3D& model, const assets::Manager::Request&) {
+        return model.isValid() ? std::make_shared<Model3D>(model) : nullptr;
+    }, [this, &engine](const std::shared_ptr<Model3D>& model, const std::shared_ptr<Model3D>& made, const assets::Manager::Request& request) {
+        copies->reload(*model, *made, engine.findService<nodes::NodesPlugin>());
+        if (prefabs) {
+            prefabs->reload(request.path);
+        }
+    });
     // clang-format on
 }
 
@@ -698,6 +725,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     behaviorOperationsService->stop();
     behaviorOperations.removeAdded();
     cameraControls->stop();
+    renderWorldsService->stop();
+    camerasService->stop();
+    modelsService->stop();
+    meshesService->stop();
     materialsService->stop();
     if (renderer.isRunning()) {
         engine.getFrameComposer().removeSource(renderer);

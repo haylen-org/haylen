@@ -1037,7 +1037,7 @@ What lives in a render world besides its meshes, lights and decals is a part, a 
 
 ## Plugins of any language
 
-Plugins of every language that calls C reach the 3D graphics through nine services of the plugin contract, which the 3D graphics plugin provides. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Parameters3D` sets the [parameters of the scene](surfaces.md#parameters-that-materials-share), which every material shares. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](post-processing.md#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](post-processing.md#tone-mappings-of-an-app) from the bytes of a shader. `haylen.graphics3d.Antialiasings3D` adds antialiasing methods of plugins, such as the upscaler of a maker of GPUs, whose `render` receives the images of the light, the output, the depth, the motion, the automatic exposure, the reactive mask and the colors of a view as ids of `haylen.gpu.NativeInterop` with the jitter, the exposure, the matrices of the camera and the history of the view, as [the frame data of upscalers](#the-frame-data-of-upscalers) describes, records its work through the native scopes of that service and returns the image that holds the smooth light. `haylen.graphics3d.CameraControls3D` adds kinds of [camera control](cameras.md#controls-of-plugins), which apps make by their names. `haylen.graphics3d.BehaviorOperations3D` adds operations to the [behavior graphs](behaviors.md#plugins-of-any-language) of models. `haylen.graphics3d.GuiPanels3D` returns the surface of the [panel of a node](world-guis.md#on-nodes), where plugins mount GUIs. Each of those that add something takes a name, which a camera names in its chain, its tone mapping or its antialiasing as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.
+Plugins of every language that calls C reach the 3D graphics through services of the plugin contract, which the 3D graphics plugin provides. The services of [scenes of plugins](#scenes-of-plugins) draw meshes, models and lights of a plugin, and the ones below extend the renderer. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Parameters3D` sets the [parameters of the scene](surfaces.md#parameters-that-materials-share), which every material shares. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](post-processing.md#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](post-processing.md#tone-mappings-of-an-app) from the bytes of a shader. `haylen.graphics3d.Antialiasings3D` adds antialiasing methods of plugins, such as the upscaler of a maker of GPUs, whose `render` receives the images of the light, the output, the depth, the motion, the automatic exposure, the reactive mask and the colors of a view as ids of `haylen.gpu.NativeInterop` with the jitter, the exposure, the matrices of the camera and the history of the view, as [the frame data of upscalers](#the-frame-data-of-upscalers) describes, records its work through the native scopes of that service and returns the image that holds the smooth light. `haylen.graphics3d.CameraControls3D` adds kinds of [camera control](cameras.md#controls-of-plugins), which apps make by their names. `haylen.graphics3d.BehaviorOperations3D` adds operations to the [behavior graphs](behaviors.md#plugins-of-any-language) of models. `haylen.graphics3d.GuiPanels3D` returns the surface of the [panel of a node](world-guis.md#on-nodes), where plugins mount GUIs. Each of those that add something takes a name, which a camera names in its chain, its tone mapping or its antialiasing as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.
 
 ```cpp
 #include "haylen/3d/graphics/PostEffects3DClient.hpp"
@@ -1051,6 +1051,93 @@ HaylenHandle addScanlines(const PostEffects3DClient& effects, std::span<const st
     return scanlines;
 }
 ```
+
+### Scenes of plugins
+
+A plugin builds a whole scene of 3D without a script. These services of the plugin contract make its parts, and `haylen.graphics.Textures` makes the textures of the materials:
+
+| Service | What it does |
+| --- | --- |
+| `haylen.graphics3d.Meshes3D` | Makes meshes from the vertices and the indices of a plugin, and changes those of dynamic meshes. |
+| `haylen.graphics3d.Materials3D` | Makes materials and changes them while they draw. |
+| `haylen.graphics3d.Models3D` | Makes models of meshes and materials or of the bytes of a glTF file, and places them in trees of nodes. |
+| `haylen.graphics3d.RenderWorlds3D` | Makes render worlds, puts meshes, models and lights into them, and moves, changes and removes these. |
+| `haylen.graphics3d.Cameras3D` | Makes the cameras that views show a world through. |
+| `haylen.graphics3d.Views3D` | Draws a render world with a camera into the screen or into a render target of `haylen.graphics.RenderTargets`, whose texture 2D, 3D and the UI show. |
+
+This class of an engine part shows ships in a world of its own and moves all of them with one call:
+
+```cpp
+#include <array>
+#include <span>
+
+#include "haylen/3d/graphics/Cameras3DClient.hpp"
+#include "haylen/3d/graphics/Meshes3DClient.hpp"
+#include "haylen/3d/graphics/RenderWorlds3DClient.hpp"
+#include "haylen/3d/graphics/Views3DClient.hpp"
+#include "haylen/graphics/RenderTargetsClient.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+// A radar with ships of its own under its own light, which a plugin shows in a picture of 256 by 256 pixels.
+class RadarView final {
+  public:
+    // The numbers of the place of one ship, its position and the quaternion of its rotation.
+    using Place = std::array<float, 7>;
+
+    RadarView(haylen::graphics3d::RenderWorlds3DClient value, haylen::platform::DataViewsClient memory, HaylenOwner holder) : worlds(value), views(memory), owner(holder) {
+        world = worlds.create(owner, {});
+        haylen::graphics3d::RenderWorlds3DClient::Light light = worlds.getDefaultLight();
+        light.direction = {0.0F, -1.0F, -0.5F};
+        static_cast<void>(worlds.addLight(world, light, owner));
+        places = views.allocate(ships.size() * sizeof(Place));
+    }
+
+    // The mesh and the material come from "Meshes3D.create" and "Materials3D.create".
+    void addShips(HaylenHandle mesh, HaylenHandle material) {
+        haylen::graphics3d::RenderWorlds3DClient::Options options = worlds.getDefaults();
+        options.materials = std::span(&material, 1);
+        for (HaylenHandle& ship : ships) {
+            ship = worlds.addMesh(world, mesh, haylen::math::Mat4::identity(), options, owner);
+        }
+    }
+
+    // One call moves every ship, in every frame, without allocating.
+    void move(std::span<const Place, 32> values) {
+        views.write(places, 0, std::as_bytes(values));
+        worlds.writeTransforms(ships, places);
+    }
+
+    // Runs as the plugin stops, since the view of the places has no owner.
+    void stop() {
+        views.release(places);
+    }
+
+    // Runs in a stage that draws, such as "haylen.stage.render", with a camera of "Cameras3D.create" and a target of "RenderTargets.create".
+    void draw(const haylen::graphics3d::Views3DClient& renderer, HaylenHandle camera, HaylenHandle target) const {
+        renderer.render(world, camera, {.target = target});
+    }
+
+  private:
+    haylen::graphics3d::RenderWorlds3DClient worlds;
+    haylen::platform::DataViewsClient views;
+    HaylenOwner owner;
+    HaylenHandle world = 0;
+    varn_dataview* places = nullptr;
+    std::array<HaylenHandle, 32> ships{};
+};
+```
+
+These rules hold for all of them:
+
+- **Owners.** Every object lives until it is released or removed, or until its owner ends. A call with a handle that ended fails with `stale` and a sentence. A model or a mesh that something still draws stays in memory until nothing does.
+- **The world of a scene.** The method `getOfTree` answers the render world of a tree of 3D nodes, so the meshes of a plugin stand among the nodes of the app. An environment, a decal, a fog volume or a probe is a component of a node, which `haylen.nodes.Trees.addComponent` adds to that tree.
+- **Options.** The methods `getDefaults` and `getDefaultLight` answer the values that the engine draws with, and a plugin changes the ones it cares about. A struct of zeros would hide an instance and turn a light off.
+- **Moving.** The methods `writeTransforms`, with a position and a rotation for each instance, and `setTransforms`, with a matrix, move many instances in one call and allocate nothing. The engine checks every number before the first instance moves.
+- **Scripts.** The method `getInstance` answers a mesh, a material, a model, a camera or a render world as the object that `haylen.graphics3d` knows, and `fromInstance` goes the other way. The object that a script hands over is valid only during the call, so a plugin that keeps it takes its handle there.
+- **A lost device.** Meshes, materials and models come back with another GPU device by themselves. A mesh made with `discardContent` and the picture of a render target come back empty, as [textures of plugins](../graphics/rendering.md#textures-of-plugins-of-any-language) describe.
+
+A plugin that loads a model format of its own hands its models out as the asset type `model3d`, as [objects of the engine from a plugin](../content/loading.md#objects-of-the-engine-from-a-plugin) describes.
 
 ## From C++
 

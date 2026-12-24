@@ -2,7 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <format>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -18,6 +22,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
@@ -261,6 +266,83 @@ void Model3D::Upload::setFaces(lighting3d::Environment3D::Options& options, cons
     }
 }
 
+void Model3D::describe(core::TypeBuilder<Model3D>& type) {
+    type.name("Model3D").validity<&Model3D::isValid>();
+    type.property<&Model3D::getFile>("file");
+}
+
+Model3D Model3D::fromParts(std::string name, std::vector<Part> parts) {
+    auto made = std::make_shared<State>();
+    made->file = std::move(name);
+    ModelData3D::Scene& scene = made->scenes.emplace_back();
+    scene.name = "scene 0";
+    std::map<std::string, std::size_t, std::less<>> uses;
+    for (const Part& part : parts) {
+        ++uses[part.name];
+    }
+
+    for (std::size_t place = 0; place < parts.size(); ++place) {
+        Part& part = parts[place];
+        if (part.parent && *part.parent >= place) {
+            throw std::invalid_argument(std::format("The parent of the node {} of the model \"{}\" must stand before it, since the nodes count from their parents on.", place, made->file));
+        }
+
+        const math::Transform3D& transform = part.transform;
+        if (!transform.position.isFinite() || !std::isfinite(transform.rotation.getLength()) || !transform.scale.isFinite()) {
+            throw std::invalid_argument(std::format("The position, the rotation and the scale of the node {} of the model \"{}\" must hold finite numbers.", place, made->file));
+        }
+
+        ModelData3D::Node& node = made->nodes.emplace_back();
+        const bool named = !part.name.empty() && part.name.front() != '/' && uses[part.name] == 1;
+        node.name = named ? part.name : std::format("/nodes/{}", place);
+        node.parent = part.parent;
+        node.transform = transform;
+        if (part.mesh.isValid() == part.materials.empty()) {
+            throw std::invalid_argument(std::format("The node \"{}\" of the model \"{}\" needs a mesh with one material at least, or neither of them.", node.name, made->file));
+        }
+
+        if (part.mesh.isValid()) {
+            node.mesh = addPart(*made, part);
+        }
+
+        if (part.parent) {
+            made->nodes[*part.parent].children.push_back(place);
+        } else {
+            scene.roots.push_back(place);
+        }
+    }
+
+    return Model3D(std::move(made));
+}
+
+// The nodes that draw one mesh with the same materials share it, as the nodes of a file do.
+std::size_t Model3D::addPart(State& made, const Part& part) {
+    for (std::size_t mesh = 0; mesh < made.meshes.size(); ++mesh) {
+        if (made.meshes[mesh] == part.mesh && made.meshMaterials[mesh] == part.materials) {
+            return mesh;
+        }
+    }
+
+    std::vector<std::optional<std::size_t>>& slots = made.meshSlots.emplace_back();
+    for (const Material3D& material : part.materials) {
+        const auto held = std::ranges::find(made.materials, material);
+        slots.push_back(static_cast<std::size_t>(held - made.materials.begin()));
+        if (held == made.materials.end()) {
+            made.materialNames.push_back(std::format("material {}", made.materials.size()));
+            made.materials.push_back(material);
+        }
+    }
+
+    made.meshes.push_back(part.mesh);
+    made.meshSplats.emplace_back();
+    made.meshLines.emplace_back();
+    made.meshPoints.emplace_back();
+    made.meshMaterials.push_back(part.materials);
+    made.variantMaterials.emplace_back();
+    made.meshWeights.emplace_back(part.mesh.getDeformation().morphTargetCount, 0.0F);
+    return made.meshes.size() - 1;
+}
+
 Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {
     State* shared = owner->state.get();
     return Model3D(std::shared_ptr<State>(std::move(owner), shared));
@@ -287,15 +369,16 @@ void Model3D::restore(graphics::Device& device, const Model3D& made) const {
     }
 
     for (std::size_t mesh = 0; mesh < live.meshes.size(); ++mesh) {
-        if (live.meshes[mesh].isValid()) {
+        if (live.meshes[mesh].isValid() && live.meshes[mesh] != fresh.meshes[mesh]) {
             live.meshes[mesh].takeContent(fresh.meshes[mesh]);
         }
     }
 }
 
-Model3D Model3D::take(Model3D fresh) {
+Model3D Model3D::take(const Model3D& fresh) {
+    State next = *fresh.state;
     Model3D previous(std::make_shared<State>(std::move(*state)));
-    *state = std::move(*fresh.state);
+    *state = std::move(next);
     return previous;
 }
 

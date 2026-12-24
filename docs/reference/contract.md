@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 405 of the contract.
+The engine follows version 406 of the contract.
 
 ## The context ai
 
@@ -6960,7 +6960,7 @@ How a material shades.
 
 ## The context graphics3d
 
-The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the meshes, models, materials, render worlds, lights, cameras and views that plugins of every language make and draw, and the effects of the post chain, the tone mappings and the passes that they add to the views.
 
 ### `haylen.graphics3d.Antialiasing3D`
 
@@ -7231,6 +7231,77 @@ In Lua: the module `haylen.graphics3d` reaches it.
 | `remove(control: handle<CameraControl3D>)` | Nothing | `frame` | `stale` | Removes a kind, whose controls then move their cameras no more. |
 | `find(name: string)` | `object<CameraControl3D>` | `frame` | `notFound` | Finds the kind of a name. |
 
+### `haylen.graphics3d.Cameras3D`
+
+A singleton service. The cameras of plugins, each one a view of a render world, which `Views3D.render` draws through and which lives until it is released or its owner ends. An option that `Options` leaves out, such as the grading, the depth of field of a physical camera or the resolution scale, is a property of the registered type `Camera3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`. The C++ layer calls it through `graphics3d::Cameras3DClient` and implements it through `graphics3d::Cameras3DProvider`.
+
+In Lua: Scripts make cameras with `graphics3d.newCamera`, whose properties they set.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaults()` | `struct<Options>` | `frame` | `failed` | Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Camera3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a camera. |
+| `setOptions(camera: handle<Camera3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the options of a camera, which keeps every option that `Options` leaves out. |
+| `setPose(camera: handle<Camera3D>, position: vec3, rotation: quat)` | Nothing | `frame` | `invalid`, `stale` | Moves a camera, which allocates nothing. |
+| `cut(camera: handle<Camera3D>)` | Nothing | `frame` | `stale` | Tells the next view through a camera that it shows another place at once, such as after a cut of a film, so nothing of the frames before it blurs or lingers in the image. |
+| `getInstance(camera: handle<Camera3D>)` | `instance` | `frame` | `stale` | Returns a camera as an object of the registered type `Camera3D`, which reaches a script as a camera of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the camera itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Camera3D>` | `frame` | `invalid`, `stale` | Returns a handle of a camera that a script or another plugin hands over as an object of the registered type `Camera3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the camera takes its handle here. |
+| `release(camera: handle<Camera3D>)` | Nothing | `frame` | `stale` | Lets a camera go. |
+
+#### The enum `Cameras3D.Projection` of graphics3d
+
+How a camera projects the world.
+
+| Value | Description |
+| --- | --- |
+| `perspective` | Far things look smaller, by the field of view. |
+| `orthographic` | Everything keeps its size, by the orthographic size. |
+
+#### The enum `Cameras3D.FovAxis` of graphics3d
+
+The axis that keeps the field of view and the orthographic size while the shape of the view changes.
+
+| Value | Description |
+| --- | --- |
+| `vertical` | The height of the view. |
+| `horizontal` | The width of the view. |
+
+#### The enum `Cameras3D.Clear` of graphics3d
+
+What a view holds before it draws.
+
+| Value | Description |
+| --- | --- |
+| `color` | The clear color. |
+| `image` | The background image over the clear color. |
+| `environment` | The background of the environment of its world. |
+| `depth` | What the views before it drew, with nothing in front of the view. |
+| `none` | What the views before it drew, with their depth. |
+
+#### The struct `Cameras3D.Options` of graphics3d
+
+How a camera sees. A plugin starts from the options of `getDefaults` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position in meters. |
+| `rotation` | `quat` | The rotation, whose identity looks along the negative z axis with y up, and zeros for the identity. |
+| `projection` | `enum<Projection>` | How the camera projects the world. |
+| `fieldOfView` | `f32` | The angle in radians that a perspective covers. |
+| `fovAxis` | `enum<FovAxis>` | The axis of the field of view and of the orthographic size. |
+| `orthographicSize` | `f32` | The meters that an orthographic view covers. |
+| `nearPlane` | `f32` | The distance in meters where the view starts. |
+| `farPlane` | `f32` | The distance in meters where the view ends. |
+| `exposure` | `f32` | What multiplies the light of the view, 1 to leave it as it is. |
+| `viewport` | `rect` | The part of the destination that the view covers, from 0 to 1 along each side. |
+| `layers` | `u32` | The layers of the instances and the lights that the view shows, one bit for each. |
+| `clear` | `enum<Clear>` | What the view holds before it draws. |
+| `clearColor` | `color` | The color of the clear. |
+| `backgroundImage` | `handle<graphics.Textures.Texture>` | The picture of the clear `image`, or 0 for none. The camera keeps it after its handle is released. |
+| `antialiasing` | `string` | The name of an antialiasing, one of the engine or one that a plugin added to `Antialiasings3D`, or an empty text for the samples of the destination alone. |
+| `effects` | `list<string>` | The names of the effects of the post chain in their order, those of the engine and those that plugins added to `PostEffects3D`. |
+| `toneMapping` | `string` | The name of the tone mapping, one of the engine or one that a plugin added to `ToneMappings3D`. |
+
 ### `haylen.graphics3d.GuiPanels3D`
 
 A singleton service. The panels of 3D worlds that show GUIs, such as the screen of a machine or a menu in the room of the player. A panel is the component `guiPanel3d` of a node, which `haylen.nodes.Trees` adds with its size in meters and moves with its node, and its GUIs mount on the surface of the panel through `haylen.ui.Guis`. The panel hands its surface the pointers that the camera of the view and the hands of XR aim at it. The C++ layer calls it through `graphics3d::GuiPanels3DClient` and implements it through `graphics3d::GuiPanels3DProvider`.
@@ -7254,15 +7325,20 @@ Where a ray meets a panel.
 
 ### `haylen.graphics3d.Materials3D`
 
-A singleton service. The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms. The C++ layer calls it through `graphics3d::Materials3DClient` and implements it through `graphics3d::Materials3DProvider`.
+A singleton service. The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the instances of `RenderWorlds3D` and the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` and `setTexture` give its uniforms and textures. An option that `Options` leaves out, such as the transmission, the clear coat and the fade over the distance, is a property of the registered type `Material3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`. The C++ layer calls it through `graphics3d::Materials3DClient` and implements it through `graphics3d::Materials3DProvider`.
 
 In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Material3D>` | `frame` | `invalid`, `unsupported` | Makes a material, kept until it is released or the owner ends. |
-| `release(material: handle<Material3D>)` | Nothing | `frame` | `stale` | Lets go of a material. A pass that draws with it keeps it while the pass lasts. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Material3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a material, kept until it is released or the owner ends. |
+| `getDefaults()` | `struct<Options>` | `frame` | None | Returns the options of a white, lit, opaque material, which a plugin changes before it makes one. |
+| `setOptions(material: handle<Material3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the options of a material, which every instance that draws with it shows from the next frame. The material keeps its shader with the values of its uniforms and every option that `Options` leaves out, so `shader` stays empty. Options equal to those that it holds change nothing. |
 | `set(material: handle<Material3D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+| `setTexture(material: handle<Material3D>, name: string, texture: handle<graphics.Textures.Texture>)` | Nothing | `frame` | `invalid`, `stale` | Sets a texture of the shader of a material by its name, which the material keeps after the handle of the texture is released. |
+| `getInstance(material: handle<Material3D>)` | `instance` | `frame` | `stale` | Returns a material as an object of the registered type `Material3D`, which reaches a script as a material of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the material itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Material3D>` | `frame` | `invalid`, `stale` | Returns a handle of a material that a script or another plugin hands over as an object of the registered type `Material3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the material takes its handle here. |
+| `release(material: handle<Material3D>)` | Nothing | `frame` | `stale` | Lets go of a material. A pass that draws with it keeps it while the pass lasts. |
 
 #### The enum `Materials3D.Model` of graphics3d
 
@@ -7280,6 +7356,7 @@ How light reaches a surface.
 | `normal` | It shows its normal in the world. |
 | `depth` | It shows its distance along the camera, white near and black far. |
 | `distance` | It shows its distance from the camera, white near and black far. |
+| `matcap` | It shows `matcapTexture`, the picture of a lit ball, where the ball faces the camera as the point does. |
 
 #### The enum `Materials3D.AlphaMode` of graphics3d
 
@@ -7440,18 +7517,37 @@ The stencil that a surface tests and writes in its views, a number from 0 to 255
 | `readMask` | `u32` | The bits of the reference and of the stencil that the comparison reads, from 0 to 255. |
 | `writeMask` | `u32` | The bits of the stencil that the operations write, from 0 to 255. |
 
+#### The struct `Materials3D.TextureSlot` of graphics3d
+
+A texture of the standard surface and how it reads the texture coordinates of the mesh. A struct of zeros is no texture.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture, or 0 for none. The material keeps it after its handle is released. |
+| `texCoord` | `u32` | The set of texture coordinates that it reads, 0 for the first and 1 for the second. |
+| `offset` | `vec2` | How far the texture coordinates move. |
+| `rotation` | `f32` | The turn of the texture coordinates in radians. |
+| `scale` | `vec2` | How often the texture repeats along each axis, and 0 on both axes for once. |
+
 #### The struct `Materials3D.Options` of graphics3d
 
-How a material draws.
+How a material draws. A struct of zeros is a black material that writes no color, so a plugin starts from the options of `getDefaults` and changes what it needs.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/3d/surface3d.glsl` or `haylen/3d/raw3d.glsl`, or no bytes for the standard surface. |
 | `model` | `enum<Model>` | How light reaches the surface. |
 | `baseColor` | `color` | The base color of the standard surface. |
+| `baseColorTexture` | `struct<TextureSlot>` | The colors that multiply the base color, with their alpha. |
 | `metallic` | `f32` | How metallic the standard surface is, from 0 to 1. |
 | `roughness` | `f32` | How rough the standard surface is, from 0 to 1. |
+| `metallicRoughnessTexture` | `struct<TextureSlot>` | The roughness in its green channel and the metallic share in its blue one, which multiply both values. |
+| `normalTexture` | `struct<TextureSlot>` | The normals along the tangents of the mesh. |
+| `normalScale` | `f32` | How much the normal texture tilts the surface. |
+| `occlusionTexture` | `struct<TextureSlot>` | How much light from every side reaches the surface, in its red channel. |
+| `occlusionStrength` | `f32` | How much the occlusion texture darkens that light, from 0 to 1. |
 | `emissiveColor` | `color` | The color of the light that the surface gives off. |
+| `emissiveTexture` | `struct<TextureSlot>` | The colors that multiply the emissive color. |
 | `emissiveStrength` | `f32` | The strength that multiplies the emissive color, 0 or more. |
 | `alphaMode` | `enum<AlphaMode>` | How the alpha of the surface draws. |
 | `alphaCutoff` | `f32` | The alpha that a masked surface draws from, where a cutoff above 1 hides the whole surface. |
@@ -7476,6 +7572,226 @@ How a material draws.
 | `wireframeWidth` | `f32` | The width in points of the screen of the lines along the edges of the triangles of a mesh with barycentric coordinates, and 0 for no lines. |
 | `wireframeColor` | `color` | The color of the lines of the wireframe with its alpha, which no light changes. |
 | `wireframeOnly` | `bool` | Whether the wireframe draws alone, from both sides, without the surface and its shadows. |
+| `matcapTexture` | `handle<graphics.Textures.Texture>` | The picture of a lit ball that a surface of the model `matcap` shows, or 0 for none. |
+
+### `haylen.graphics3d.Meshes3D`
+
+A singleton service. The meshes of plugins, made of vertices and indices in memory, which the instances of `RenderWorlds3D` and the nodes of scripts draw. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. When another GPU device replaces a lost one, a mesh comes back with its content, unless `discardContent` let go of it. The C++ layer calls it through `graphics3d::Meshes3DClient` and implements it through `graphics3d::Meshes3DProvider`.
+
+In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or make with `graphics3d.newMeshData`, and change them with `mesh:updateVertices`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Mesh3D>` | `frame` | `invalid`, `unsupported` | Makes a mesh, whose memory the call reads and does not keep. |
+| `updateVertices(mesh: handle<Mesh3D>, firstVertex: u32, vertexCount: u32, attributes: list<struct<Attribute>>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the values of a range of the vertices of a dynamic mesh, which names every semantic that the mesh was made with. The bounds of the mesh stay, so a mesh that grows takes the box of `setBounds`. |
+| `updateIndices(mesh: handle<Mesh3D>, firstIndex: u32, indexType: enum<gpu.IndexType>, indices: bytes)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes a range of the indices of a dynamic mesh. |
+| `setDrawRange(mesh: handle<Mesh3D>, firstIndex: u32, indexCount: u32)` | Nothing | `frame` | `invalid`, `stale` | Draws only a range of the triangles of a mesh, such as a trail that grows. |
+| `clearDrawRange(mesh: handle<Mesh3D>)` | Nothing | `frame` | `stale` | Draws every triangle of a mesh again. |
+| `setBounds(mesh: handle<Mesh3D>, bounds: box3d)` | Nothing | `frame` | `invalid`, `stale` | Sets the box that holds a mesh however it changes, by which the views leave it out. |
+| `describe(mesh: handle<Mesh3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a mesh is now. |
+| `getInstance(mesh: handle<Mesh3D>)` | `instance` | `frame` | `stale` | Returns a mesh as an object of the registered type `Mesh3D`, which reaches a script as a mesh of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the mesh itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Mesh3D>` | `frame` | `invalid`, `stale` | Returns a handle of a mesh that a script or another plugin hands over as an object of the registered type `Mesh3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the mesh takes its handle here. |
+| `release(mesh: handle<Mesh3D>)` | Nothing | `frame` | `stale` | Lets a mesh go, whose memory returns once nothing draws it. |
+
+#### The enum `Meshes3D.Semantic` of graphics3d
+
+What a list of values tells of each vertex.
+
+| Value | Description |
+| --- | --- |
+| `position` | The place in meters, three numbers. |
+| `normal` | The direction that the surface faces, three numbers. |
+| `tangent` | The direction of the first texture coordinate and the side of the second one, four numbers. |
+| `uv0` | The first texture coordinates, two numbers. |
+| `uv1` | The second texture coordinates, two numbers. |
+| `color` | The color in linear light with its alpha, four numbers. |
+| `joints` | The four joints of the palette that bend it, four whole numbers. |
+| `weights` | How much each of those joints bends it, four numbers. |
+| `barycentric` | The corner of its triangle, three numbers, which the lines of a wireframe draw from. |
+
+#### The enum `Meshes3D.Format` of graphics3d
+
+How the numbers of a value lie in memory.
+
+| Value | Description |
+| --- | --- |
+| `full` | Floats of 32 bits, and whole numbers of 16 bits for joints. |
+| `half` | Floats of 16 bits, with a fourth number after three. |
+| `short` | Normalized whole numbers of 16 bits, with a fourth number after three. |
+| `byte` | Normalized whole numbers of 8 bits, with a fourth number after three, and plain ones for joints. |
+| `packed` | Normalized whole numbers of 10, 10, 10 and 2 bits, for normals and tangents. |
+| `octahedral` | Two normalized whole numbers of 16 bits that hold a normal. |
+
+#### The enum `Meshes3D.Layout` of graphics3d
+
+How the GPU keeps the vertices.
+
+| Value | Description |
+| --- | --- |
+| `interleaved` | The values of a vertex lie together. |
+| `separatePositions` | The positions lie apart, which draws shadows and depth faster. |
+
+#### The struct `Meshes3D.Attribute` of graphics3d
+
+The values of one kind for every vertex.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `semantic` | `enum<Semantic>` | What the values tell. |
+| `format` | `enum<Format>` | How the numbers of a value lie in memory. |
+| `values` | `bytes` | The memory of the values, which several attributes of interleaved vertices share. |
+| `offset` | `u32` | The bytes before the value of the first vertex. |
+| `stride` | `u32` | The bytes from the value of a vertex to the one of the next, or 0 for values without a gap between them. |
+
+#### The struct `Meshes3D.Submesh` of graphics3d
+
+A range of triangles that draws with one material.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `level` | `u32` | The level of detail that the range belongs to, 0 for the full mesh. |
+| `firstIndex` | `u32` | The first index, or the first vertex of a mesh without indices. |
+| `indexCount` | `u32` | The number of indices, three for each triangle. |
+| `material` | `u32` | The place of its material among those of the instance that draws the mesh. |
+
+#### The struct `Meshes3D.MorphTarget` of graphics3d
+
+A shape that the mesh blends toward by a weight, as offsets of its vertices, three numbers for each vertex.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name, such as `smile`. |
+| `positions` | `list<f32>` | The offsets of the positions. |
+| `normals` | `list<f32>` | The offsets of the normals, or nothing. |
+| `tangents` | `list<f32>` | The offsets of the tangents, or nothing. |
+
+#### The struct `Meshes3D.Options` of graphics3d
+
+What a mesh is made of and how it changes. A struct with vertices alone makes a mesh of triangles with one material that stays as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertexCount` | `u32` | The number of vertices. |
+| `attributes` | `list<struct<Attribute>>` | The values of the vertices, the positions among them. |
+| `indexType` | `enum<gpu.IndexType>` | The type of the indices, or `none` for three vertices for each triangle. |
+| `indices` | `bytes` | The indices, three for each triangle, whose front sides turn counter-clockwise. |
+| `submeshes` | `list<struct<Submesh>>` | The ranges of the materials, those of each level one after another, or nothing for the whole mesh with one material. |
+| `screenSizes` | `list<f32>` | The share of the narrower side of the view below which each level after the first one draws, from the largest, one for each level that the submeshes name. |
+| `morphTargets` | `list<struct<MorphTarget>>` | The shapes that the weights of an instance blend. |
+| `generateNormals` | `bool` | Whether the mesh takes normals made from its triangles in place of those of its vertices. |
+| `smoothingAngle` | `f32` | The largest angle in radians between two triangles that the made normals round, and 0 for flat triangles. |
+| `generateTangents` | `bool` | Whether the mesh takes tangents made from its first texture coordinates, which a normal texture needs. |
+| `dynamic` | `bool` | Whether `updateVertices` and `updateIndices` change the mesh. |
+| `pickable` | `bool` | Whether rays meet the triangles of the mesh, which then stay in memory. |
+| `keepData` | `bool` | Whether scripts read the vertices back, which then stay in memory. |
+| `motion` | `bool` | Whether a dynamic mesh tells the effects of the lens how each vertex moved since the frame before. |
+| `shadowVolume` | `bool` | Whether the lights cast hard shadows of the mesh by volumes, for a mesh that is closed on every side. |
+| `layout` | `enum<Layout>` | How the GPU keeps the vertices. |
+| `setsBounds` | `bool` | Whether `bounds` is the box of the mesh in place of the one around its vertices. |
+| `bounds` | `box3d` | The box that holds the mesh however it changes, read only when `setsBounds` is true. |
+| `discardContent` | `bool` | Whether the engine keeps no copy of the content, which saves memory and leaves the mesh empty once another GPU device replaced a lost one. |
+| `label` | `string` | The name that the debug tools show, or an empty text. |
+
+#### The struct `Meshes3D.Description` of graphics3d
+
+What a mesh is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertexCount` | `u32` | The number of vertices. |
+| `indexCount` | `u32` | The number of indices, which count the vertices in order for a mesh made without them. |
+| `submeshes` | `u32` | The number of ranges of the full mesh. |
+| `levels` | `u32` | The levels of detail with the full mesh. |
+| `morphTargets` | `u32` | The number of morph targets. |
+| `bounds` | `box3d` | The box that holds the mesh. |
+| `dynamic` | `bool` | Whether the mesh changes. |
+| `skinned` | `bool` | Whether joints bend the mesh. |
+
+### `haylen.graphics3d.Models3D`
+
+A singleton service. The models of plugins: `create` makes one of meshes and materials, and `decode` reads the bytes of a glTF file that the plugin made, downloaded or converted from another format, which go through the same reader with the same limits as a file of the package. An asset type with the value `Model3D` hands one out as the asset `model3d` of a file of its own format. `RenderWorlds3D.addModel` draws one without nodes, and `instantiate` places it in a tree of nodes with its lights, cameras, skeleton and animations. The C++ layer calls it through `graphics3d::Models3DClient` and implements it through `graphics3d::Models3DProvider`.
+
+In Lua: Scripts make models with `graphics3d.newModel` and `graphics3d.newModelAsync` and place them with `model:instantiate`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Model3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a model of nodes with meshes and materials at once, as a loader of a format of its own does in `finalize`. The model keeps its meshes and materials, so the handles may go. A mesh without a material and a parent that does not stand before its node fail with `invalid`. |
+| `decode(encoded: view, options: struct<DecodeOptions>, owner: owner, decoded: callback<Decoded>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Reads the bytes of a GLB file, or of a glTF file whose buffers and images lie inside it, on a worker thread, and makes a model of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback. |
+| `describe(model: handle<Model3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a model holds. |
+| `getMesh(model: handle<Model3D>, mesh: u32, owner: owner)` | `handle<Meshes3D.Mesh3D>` | `frame` | `invalid`, `stale` | Returns a handle of a mesh of a model, which stays after the model is released. |
+| `getMaterial(model: handle<Model3D>, material: u32, owner: owner)` | `handle<Materials3D.Material3D>` | `frame` | `invalid`, `stale` | Returns a handle of a material of a model, whose changes every instance that draws with it shows. |
+| `findMaterial(model: handle<Model3D>, name: string)` | `u32` | `frame` | `notFound`, `stale` | Returns the place of the material of a name in a model, which `getMaterial` takes. It fails with `notFound` for a name that the model lacks. |
+| `instantiate(model: handle<Model3D>, tree: u64, parent: u64)` | `u64` | `frame` | `notFound`, `stale`, `invalid`, `failed` | Places a model in a tree of 3D nodes, with a node for each node of the file and its meshes, lights, cameras, skeleton, animations and sounds as components, as `model:instantiate` of scripts does. It fails with `failed` for an animated model in an app that leaves out the plugin `haylen.animation3d`. |
+| `getInstance(model: handle<Model3D>)` | `instance` | `frame` | `stale` | Returns a model as an object of the registered type `Model3D`, which reaches a script as a model of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the model itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Model3D>` | `frame` | `invalid`, `stale` | Returns a handle of a model that a script or another plugin hands over as an object of the registered type `Model3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the model takes its handle here. |
+| `release(model: handle<Model3D>)` | Nothing | `frame` | `stale` | Lets a model go. The instances and the nodes that show it keep what they draw. |
+
+#### The enum `Models3D.Outcome` of graphics3d
+
+How a decode ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The model is there. |
+| `failed` | The file does not decode, or the device takes no model of it. |
+
+#### The struct `Models3D.Node` of graphics3d
+
+A node of a model that `create` makes, whose struct of zeros holds nothing at the root.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the node, or an empty text for `/nodes/` with its place, such as `/nodes/2`, which a name that two nodes share becomes too. |
+| `setsParent` | `bool` | Whether `parent` holds the node in place of the root. |
+| `parent` | `u32` | The place of the parent among the nodes, which stands before this one, read only when `setsParent` is true. |
+| `position` | `vec3` | The position in its parent, in meters. |
+| `rotation` | `quat` | The rotation in its parent, or zeros for none. |
+| `scale` | `vec3` | The scale in its parent, or zeros for 1. |
+| `mesh` | `handle<Meshes3D.Mesh3D>` | The mesh that the node draws, or 0 for a node that only holds others. |
+| `materials` | `list<handle<Materials3D.Material3D>>` | The material of each slot of the mesh, one at least, whose last one draws the slots past the list. |
+
+#### The struct `Models3D.Options` of graphics3d
+
+The model that `create` makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that failures and `file` of the model show, or an empty text for `model`. |
+| `nodes` | `list<struct<Node>>` | The nodes, each after its parent. |
+
+#### The struct `Models3D.DecodeOptions` of graphics3d
+
+How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that the failures show, such as the address the file came from, or an empty text. |
+| `keepData` | `bool` | Whether scripts read the vertices of its meshes back, which then stay in memory. |
+| `mergeStatic` | `bool` | Whether the meshes that never move join into fewer, which draws faster and takes away their nodes. |
+
+#### The struct `Models3D.Decoded` of graphics3d
+
+How a decode ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `model` | `handle<Model3D>` | The model, or 0 for a decode that did not complete. |
+| `message` | `string` | The sentence of a decode that did not complete, or an empty text. |
+
+#### The struct `Models3D.Description` of graphics3d
+
+What a model holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `meshes` | `u32` | The number of meshes. |
+| `materials` | `u32` | The number of materials. |
+| `textures` | `u32` | The number of textures. |
+| `nodes` | `u32` | The number of nodes. |
+| `clips` | `u32` | The number of animations. |
+| `skinned` | `bool` | Whether the model has a skeleton. |
+| `bounds` | `box3d` | The box that holds the scene that the file shows, at rest, in meters. |
 
 ### `haylen.graphics3d.Parameters3D`
 
@@ -7561,6 +7877,218 @@ How an effect runs.
 | `stage` | `enum<Stage>` | Where the effect runs. |
 | `passes` | `list<struct<Pass>>` | The passes of the effect, or none for one pass of the program itself. |
 
+### `haylen.graphics3d.RenderWorlds3D`
+
+A singleton service. What the 3D renderer draws: worlds of instances of meshes and models, placed in meters, with the lights that light them, which the views of `Views3D` and the views of scripts show. A plugin makes a world of its own or takes the one of the tree of a scene, whose nodes and instances then show together. The other parts of a world, such as its environment, decals, fog and probes, are components of nodes, which `haylen.nodes.Trees.addComponent` adds to the tree of that world. An instance and a light live until they are removed, their owner ends or their world is gone. The C++ layer calls it through `graphics3d::RenderWorlds3DClient` and implements it through `graphics3d::RenderWorlds3DProvider`.
+
+In Lua: Scripts take the render world of a world of nodes with `graphics3d.renderWorld` and fill it with `world:add` and `world:addLight`, or place nodes with components.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<WorldOptions>)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `unsupported` | Makes an empty world, which shows once a view draws it. |
+| `getOfTree(tree: u64, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `notFound` | Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle. |
+| `getDefaults()` | `struct<Options>` | `frame` | None | Returns the options of an instance that draws with its shadows on every layer, which a plugin changes before it adds one. |
+| `getDefaultLight()` | `struct<Light>` | `frame` | None | Returns a white directional light of 1 lux from above without shadows, which a plugin changes before it adds one. |
+| `addMesh(world: handle<RenderWorld3D>, mesh: handle<Meshes3D.Mesh3D>, transform: mat4, options: struct<Options>, owner: owner)` | `handle<Instance3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds an instance of a mesh to a world. |
+| `addModel(world: handle<RenderWorld3D>, model: handle<Models3D.Model3D>, transform: mat4, options: struct<Options>, owner: owner)` | `handle<Instance3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the scene that the file of a model shows to a world, at rest, as one instance: every mesh, cloud of splats and copy of its nodes, which move together. Its lights, cameras, lines, points and animations need nodes, which `Models3D.instantiate` places. |
+| `setOptions(instance: handle<Instance3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes how an instance draws, from the next frame. |
+| `setTransforms(instances: list<handle<Instance3D>>, values: view)` | Nothing | `frame` | `invalid`, `stale` | Moves many instances of one or several worlds in one call, which allocates nothing once it held as many. It fails before it moves any instance. |
+| `writeTransforms(instances: list<handle<Instance3D>>, values: view)` | Nothing | `frame` | `invalid`, `stale` | Moves many instances in one call by their positions and rotations, as 3D physics bodies and 3D nodes write them, while each instance keeps its scale. It allocates nothing once it held as many, and it fails before it moves any instance. |
+| `teleport(instance: handle<Instance3D>, transform: mat4)` | Nothing | `frame` | `invalid`, `stale` | Places an instance somewhere else at once, so no blur of motion joins both places. |
+| `show(instance: handle<Instance3D>)` | Nothing | `frame` | `stale` | Draws an instance again. |
+| `hide(instance: handle<Instance3D>)` | Nothing | `frame` | `stale` | Stops drawing an instance, which keeps its place in its world. |
+| `setMesh(instance: handle<Instance3D>, mesh: handle<Meshes3D.Mesh3D>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Shows another mesh in an instance of a mesh. It fails with `invalid` for an instance of a model. |
+| `setPalette(instance: handle<Instance3D>, rows: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Bends the skinned mesh of an instance by the matrices of its joints. It fails with `invalid` for an instance of a model, which bends through the skeleton of its nodes. |
+| `setMorphWeights(instance: handle<Instance3D>, weights: list<f32>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Blends the morph targets of the mesh of an instance. It fails with `invalid` for an instance of a model. |
+| `setCopies(instance: handle<Instance3D>, matrices: view, copies: struct<Copies>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Draws the mesh of an instance once for each matrix, in one draw, such as the trees of a forest. It fails with `invalid` for an instance of a model. |
+| `clearCopies(instance: handle<Instance3D>)` | Nothing | `frame` | `invalid`, `stale` | Draws the mesh of an instance once again. |
+| `remove(instance: handle<Instance3D>)` | Nothing | `frame` | `stale` | Takes an instance out of its world. |
+| `addLight(world: handle<RenderWorld3D>, light: struct<Light>, owner: owner)` | `handle<Light3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a light to a world. |
+| `setLight(light: handle<Light3D>, value: struct<Light>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a light, from the next frame. |
+| `removeLight(light: handle<Light3D>)` | Nothing | `frame` | `stale` | Takes a light out of its world. |
+| `getInstance(world: handle<RenderWorld3D>)` | `instance` | `frame` | `stale` | Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `stale` | Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here. |
+| `release(world: handle<RenderWorld3D>)` | Nothing | `frame` | `stale` | Lets a world go with the instances and the lights that plugins added to it, once nothing else holds it. A world of a tree keeps what was added until its owners end. |
+
+#### The enum `RenderWorlds3D.LightType` of graphics3d
+
+Where a light shines from.
+
+| Value | Description |
+| --- | --- |
+| `directional` | From far away along its direction, as the sun does, in lux. |
+| `point` | From its position into every direction, in candela. |
+| `spot` | From its position into a cone around its direction, in candela. |
+| `ambient` | From every side alike, in lux. |
+| `hemisphere` | With its color from above and its ground color from below, in lux. |
+| `rectangle` | From a flat rectangle, in nits. |
+| `disk` | From a flat disk, in nits. |
+
+#### The enum `RenderWorlds3D.IntensityUnit` of graphics3d
+
+What the intensity of a light counts.
+
+| Value | Description |
+| --- | --- |
+| `standard` | The unit of the type of the light, lux, candela or nits. |
+| `lumens` | The light that a light with a position sends out in all. |
+
+#### The enum `RenderWorlds3D.ShadowFilter` of graphics3d
+
+How the edges of shadows soften.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | By the filter of the quality of the renderer. |
+| `pcf` | By a few comparisons of depth, an edge about a texel wide. |
+| `pcss` | By the size of the light and the distance from what casts the shadow. |
+| `vsm` | By the variance of the depths, which blurs widely at a low cost. |
+| `evsm` | By the variance of the depths on a curve, which leaks less light. |
+
+#### The enum `RenderWorlds3D.ShadowMethod` of graphics3d
+
+How a light casts shadows.
+
+| Value | Description |
+| --- | --- |
+| `map` | By maps of the depth that the light sees. |
+| `volume` | By volumes behind the meshes with `shadowVolume`, hard and exact. |
+| `planar` | By the flattened meshes on one plane, the cheapest. |
+
+#### The enum `RenderWorlds3D.SkyBody` of graphics3d
+
+The body that a directional light shows as in a sky.
+
+| Value | Description |
+| --- | --- |
+| `auto` | The sun for the brightest directional light. |
+| `sun` | The sun. |
+| `moon` | The moon. |
+| `none` | Nothing. |
+
+#### The enum `RenderWorlds3D.ShadowMask` of graphics3d
+
+The channel of the baked shadow masks that holds the shadows of a light.
+
+| Value | Description |
+| --- | --- |
+| `none` | No channel. |
+| `red` | The red one. |
+| `green` | The green one. |
+| `blue` | The blue one. |
+| `alpha` | The alpha. |
+
+#### The struct `RenderWorlds3D.WorldOptions` of graphics3d
+
+How a world starts. A struct of zeros is a world around the origin.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `origin` | `dvec3` | The place of the origin of the world in the world of the app, in meters, for a world so large that floats round the places in it. |
+
+#### The struct `RenderWorlds3D.Outline` of graphics3d
+
+A line of one width around the silhouette of an instance, such as the mark of a picked object.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Whether the instance has an outline, and the other fields are read only then. |
+| `color` | `color` | The color. |
+| `width` | `f32` | The width in points of the screen, above 0 and up to 32. |
+| `hiddenOpacity` | `f32` | The share of the alpha where the instance lies behind other surfaces, 0 to hide that part. |
+| `setsHiddenColor` | `bool` | Whether `hiddenColor` draws that part in place of the color. |
+| `hiddenColor` | `color` | The color of that part, read only when `setsHiddenColor` is true. |
+| `glow` | `f32` | How far the line glows in points of the screen, from 0 to 48. |
+| `pulse` | `f32` | How often the line pulses in a second, from 0 to 3. |
+
+#### The struct `RenderWorlds3D.Options` of graphics3d
+
+How an instance draws. A plugin starts from the options of `getDefaults` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `materials` | `list<handle<Materials3D.Material3D>>` | The materials that the submeshes name by their place. A mesh needs one at least, a model draws every mesh with the materials of its file when the list is empty, and a cloud of splats keeps its own. |
+| `tint` | `color` | What multiplies the base color of the materials. |
+| `customData` | `vec4` | Four numbers that the surface shader of the instance reads. |
+| `attributes` | `list<f32>` | Up to 8 more vectors that the surface shader reads, four numbers each. |
+| `lightMapPlace` | `vec4` | The place of the instance in the light map of its materials, the corner and the size of its part of the map in shares of it. A model keeps the places of its file. |
+| `layers` | `u32` | The layers of the instance, one bit for each, of which a camera, a light or a pass shares one to reach it. |
+| `stencil` | `u32` | The number from 0 to 255 that the masks of the effects of a camera compare. |
+| `castsShadows` | `bool` | Whether the instance casts shadows. |
+| `receivesShadows` | `bool` | Whether shadows fall on the instance. |
+| `shadowOnly` | `bool` | Whether only the shadow of the instance draws. |
+| `visible` | `bool` | Whether the instance draws. |
+| `minDistance` | `f32` | The distance from the camera in meters where the instance starts to draw. |
+| `maxDistance` | `f32` | The distance from the camera in meters where the instance ends to draw. |
+| `lodBias` | `f32` | What multiplies the size on the screen that picks the level of detail. |
+| `setsSortPoint` | `bool` | Whether `sortPoint` orders the blended surfaces of the instance in place of the middle of its bounds. |
+| `sortPoint` | `vec3` | The point in the space of the instance, read only when `setsSortPoint` is true. |
+| `culled` | `bool` | Whether a view leaves the instance out once its bounds lie out of sight, which a shader that moves the vertices far away turns off. |
+| `outline` | `struct<Outline>` | The line around the instance. A cloud of splats of a model has none. |
+| `dualQuaternions` | `bool` | Whether the palette bends the mesh by dual quaternions, which keeps the volume of twisted joints. |
+
+#### The struct `RenderWorlds3D.Copies` of graphics3d
+
+What each copy of an instance has of its own beside its transform, each one a list for every copy or nothing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tints` | `view` | The tints, four floats for each copy, or null. |
+| `customData` | `view` | The custom data, four floats for each copy, or null. |
+| `attributes` | `view` | The attributes, the same count of vectors of four floats for each copy, or null. |
+| `lightMapPlaces` | `view` | The places in the light map, four floats for each copy, or null. |
+| `visible` | `view` | Whether each copy draws, one float that is not 0 for a copy that does, or null. |
+
+#### The struct `RenderWorlds3D.Light` of graphics3d
+
+A light of a render world. A plugin starts from the light of `getDefaultLight` and changes what it needs. A light with a measured profile is the component `light3d` of a node in the tree of the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<LightType>` | Where the light shines from. |
+| `color` | `color` | The color. |
+| `groundColor` | `color` | The color that a hemisphere light sends from below. |
+| `temperature` | `f32` | The temperature in kelvin that tints the color, 6500 for white. |
+| `intensity` | `f32` | The strength in the unit of `intensityUnit`. |
+| `intensityUnit` | `enum<IntensityUnit>` | What the intensity counts. |
+| `specular` | `f32` | What multiplies the highlights of the light. |
+| `fogIntensity` | `f32` | What multiplies the light that fog scatters. |
+| `layers` | `u32` | The layers of the instances that the light reaches, one bit for each. |
+| `position` | `vec3` | The position in meters. |
+| `direction` | `vec3` | The direction that the light shines along, or that a hemisphere light sends its ground color against. |
+| `range` | `f32` | How far a light with a position reaches in meters. |
+| `maxDistance` | `f32` | The distance from the camera in meters where a light with a position is gone. |
+| `fadeDistance` | `f32` | The meters before that distance over which the light fades. |
+| `innerConeAngle` | `f32` | The angle in radians from the middle of the cone of a spot light where its light starts to fade. |
+| `outerConeAngle` | `f32` | The angle in radians from the middle of the cone where the light ends. |
+| `size` | `vec2` | The width and the height of an area light in meters, or the size of a tile of the cookie of a directional light. |
+| `widthAxis` | `vec3` | The direction of the width of an area light or of a cookie. |
+| `cookie` | `handle<graphics.Textures.Texture>` | The picture that a directional, point or spot light shines through, or 0 for none. The light keeps it after its handle is released. |
+| `castsShadows` | `bool` | Whether a directional, point or spot light casts shadows. |
+| `shadowMethod` | `enum<ShadowMethod>` | How the light casts them. |
+| `shadowPlaneNormal` | `vec3` | The normal of the plane that takes the shadows of the method `planar`. |
+| `shadowPlaneDistance` | `f32` | The distance of that plane from the origin along its normal in meters. |
+| `shadowMapSize` | `u32` | The texels on a side of the shadow map, a power of 2 from 256 to 2048, or 0 for the size of the quality of the renderer. |
+| `shadowCascades` | `u32` | The shadow maps that a directional light shares its distance over, from 1 to 4, or 0 for the count of the quality of the renderer. |
+| `shadowDistance` | `f32` | How far from the camera the shadows of a directional light reach in meters, or 0 for the distance of the quality of the renderer. |
+| `shadowCascadeSplit` | `f32` | How the cascades share the distance, from 0 for equal parts to 1 for parts that each grow by the same factor. |
+| `shadowCascadeBlend` | `f32` | The last share of a cascade that blends into the next one. |
+| `shadowDistanceFade` | `f32` | The last share of the distance over which the shadows fade. |
+| `shadowBias` | `f32` | How far the comparison of depth moves toward the light, in texels. |
+| `shadowNormalBias` | `f32` | How far the comparison of depth moves along the normal of the surface, in texels. |
+| `shadowFilter` | `enum<ShadowFilter>` | How the edges of the shadows soften. |
+| `sourceRadius` | `f32` | The radius in meters of a point or spot light, which widens its soft shadows. |
+| `sourceAngle` | `f32` | The angle in radians that a directional light covers in the sky. |
+| `skyBody` | `enum<SkyBody>` | The body that a directional light shows as in a sky. |
+| `shadowBlur` | `f32` | The blur of the variance filters in texels, from 0 to 8. |
+| `shadowLeakReduction` | `f32` | How strongly the variance filters cut the light that leaks into a shadow, from 0 to 3. |
+| `shadowIntensity` | `f32` | How dark the shadows are, from 0 to 1. |
+| `shadowMask` | `enum<ShadowMask>` | The channel of the baked shadows of the light. |
+| `contactShadows` | `bool` | Whether the light casts short shadows from the depth of the screen where things touch. |
+| `lensFlare` | `bool` | Whether the light shows a flare of the lens. |
+| `lightShafts` | `bool` | Whether the light shows shafts through what covers it. |
+| `visible` | `bool` | Whether the light shines. |
+
 ### `haylen.graphics3d.ToneMappings3D`
 
 A singleton service. The tone mappings that plugins add, each a shader that maps the light of the views whose cameras name it to the colors of the display. The C++ layer calls it through `graphics3d::ToneMappings3DClient` and implements it through `graphics3d::ToneMappings3DProvider`.
@@ -7571,6 +8099,28 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 | --- | --- | --- | --- | --- |
 | `add(name: string, shader: bytes, owner: owner)` | `handle<ToneMapping3D>` | `frame` | `invalid` | Adds a tone mapping under a name until its owner ends or it is removed. |
 | `remove(toneMapping: handle<ToneMapping3D>)` | Nothing | `frame` | `stale` | Removes a tone mapping. |
+
+### `haylen.graphics3d.Views3D`
+
+A singleton service. The views of render worlds that plugins draw in a frame, into the screen, into a render target of `haylen.graphics.RenderTargets` or, through the texture of such a target, into anything that shows a texture, such as an image of the UI, a sprite of 2D or a material of 3D. The C++ layer calls it through `graphics3d::Views3DClient` and implements it through `graphics3d::Views3DProvider`.
+
+In Lua: Scripts draw views with `graphics3d.render`, inside a capture for a render target.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `render(world: handle<RenderWorlds3D.RenderWorld3D>, camera: handle<Cameras3D.Camera3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Draws a world through a camera in this frame, as the world is once the frame ends. A plugin calls it in every frame that shows the view, in a stage from `haylen.stage.update` to `haylen.stage.overlay`. |
+
+#### The struct `Views3D.Options` of graphics3d
+
+Where a view draws. A struct of zeros draws into the screen, or into the capture that is open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `target` | `handle<graphics.RenderTargets.RenderTarget>` | The render target that the view draws into, or 0 for the screen or the open capture. |
+| `clear` | `color` | The color that fills the target before the view draws, where a color of only zeros leaves it transparent. A view into the screen or the open capture draws over what they hold. |
+| `order` | `i32` | The order of the view among the views and the canvases of the screen, lowest first. |
+| `without` | `handle<Materials3D.Material3D>` | The material whose surfaces the view leaves out, such as the one of a mirror in the view that draws what it shows, or 0 for none. |
+| `feedsWorld` | `bool` | Whether surfaces of the world read the image of the view, as those of a mirror do, so no debug view takes its place. |
 
 ## The context input
 

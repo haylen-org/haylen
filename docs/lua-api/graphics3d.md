@@ -30,6 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
 | [`graphics3d.newMeshPool(options)`](#graphics3dnewmeshpooloptions) | A new pool of meshes | [MeshPool3D](#meshpool3d) |
 | [`graphics3d.newOccluderMesh(data, options)`](#graphics3dnewoccludermeshdata-options) | A new shape of an occluder | [OccluderMesh3D](#occludermesh3d) |
+| [`graphics3d.newModel(options)`](#graphics3dnewmodeloptions) | A new model | [Model3D](#model3d) |
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.encodeModelAsync(nodes, options)`](#graphics3dencodemodelasyncnodes-options) | A promise of the bytes of a GLB file | [Model3D](#model3d) |
 | [`graphics3d.writeModelAsync(nodes, path, options)`](#graphics3dwritemodelasyncnodes-path-options) | A promise of `true` | [Model3D](#model3d) |
@@ -3490,7 +3491,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `file` | string | The file that the model came from, or the `name` that `newModelAsync` gave it. |
+| `file` | string | The file that the model came from, or the `name` that `newModel` or `newModelAsync` gave it. |
 | `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order, each `false` for a mesh without triangles, such as a mesh of gaussian splats alone. |
 | `splats` | list of [`Splats3D`](#splats3d) | The cloud of the gaussian splats of `KHR_gaussian_splatting` of each mesh of the file, in its order, each `false` for a mesh without splats. |
 | `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
@@ -3549,6 +3550,40 @@ Returns the [`ModelSounds3D`](#modelsounds3d) of the copy of a model with the ro
 ```lua
 local radio = assets.load('models/radio.glb'):instantiate(tree)
 graphics3d.modelSounds(radio):play('Song')
+```
+
+### graphics3d.newModel(options)
+
+Returns a new `Model3D` of meshes and materials that the app made, with one scene of its nodes, which [`model:instantiate`](#modelinstantiateparent-properties) places like those of a file. The model has no skeleton, clips or lights.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `'model'` | The name that messages and the property `file` give the model. |
+| `nodes` | list of tables | required | The nodes, each after its parent. |
+
+Each node is a table with these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | its place | The name of the node. A node without a name, or with a name that another node has too, takes the name `/nodes/` with its place counted from 0, such as `/nodes/2`, as the nodes of a file do. |
+| `parent` | integer | none | The place in `nodes` of the node that holds this one, counted from 1, which stands before it. A node without one stands at the root. |
+| `position` | `Vec3` | `(0, 0, 0)` | The position in its parent, in meters. |
+| `rotation` | `Quat` | none | The rotation in its parent. |
+| `scale` | `Vec3` | `(1, 1, 1)` | The scale in its parent. |
+| `mesh` | [`Mesh3D`](#mesh3d) | none | The mesh that the node draws. A node without one only holds others. |
+| `materials` | list of [`Material3D`](#material3d) | none | The material of each slot of the mesh, one at least. The last one draws the slots past the list. |
+
+A parent that does not stand before its node raises `The "parent" of the item <place> of "nodes" of a model must be the place of an item before it, counted from 1.`, and a mesh without a material, or materials without a mesh, raise `The node "<name>" of the model "<name>" needs a mesh with one material at least, or neither of them.`.
+
+```lua
+local fence = graphics3d.newModel({
+    name = 'fence',
+    nodes = {
+        {name = 'post', mesh = post, materials = {wood}},
+        {name = 'gate', parent = 1, position = m.vec3(1, 0, 0), mesh = gate, materials = {wood}},
+    },
+})
+fence:instantiate(tree)
 ```
 
 ### graphics3d.newModelAsync(bytes, options)

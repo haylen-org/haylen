@@ -1,6 +1,6 @@
 {
   "context": "graphics3d",
-  "documentation": "The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.",
+  "documentation": "The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the meshes, models, materials, render worlds, lights, cameras and views that plugins of every language make and draw, and the effects of the post chain, the tone mappings and the passes that they add to the views.",
   "services": [
     {
       "name": "Antialiasings3D",
@@ -192,6 +192,326 @@
       ]
     },
     {
+      "name": "Cameras3D",
+      "kind": "singleton",
+      "documentation": "The cameras of plugins, each one a view of a render world, which `Views3D.render` draws through and which lives until it is released or its owner ends. An option that `Options` leaves out, such as the grading, the depth of field of a physical camera or the resolution scale, is a property of the registered type `Camera3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.",
+      "lua": {
+        "reason": "Scripts make cameras with `graphics3d.newCamera`, whose properties they set."
+      },
+      "enums": [
+        {
+          "name": "Projection",
+          "documentation": "How a camera projects the world.",
+          "values": [
+            {
+              "name": "perspective",
+              "documentation": "Far things look smaller, by the field of view."
+            },
+            {
+              "name": "orthographic",
+              "documentation": "Everything keeps its size, by the orthographic size."
+            }
+          ]
+        },
+        {
+          "name": "FovAxis",
+          "documentation": "The axis that keeps the field of view and the orthographic size while the shape of the view changes.",
+          "values": [
+            {
+              "name": "vertical",
+              "documentation": "The height of the view."
+            },
+            {
+              "name": "horizontal",
+              "documentation": "The width of the view."
+            }
+          ]
+        },
+        {
+          "name": "Clear",
+          "documentation": "What a view holds before it draws.",
+          "values": [
+            {
+              "name": "color",
+              "documentation": "The clear color."
+            },
+            {
+              "name": "image",
+              "documentation": "The background image over the clear color."
+            },
+            {
+              "name": "environment",
+              "documentation": "The background of the environment of its world."
+            },
+            {
+              "name": "depth",
+              "documentation": "What the views before it drew, with nothing in front of the view."
+            },
+            {
+              "name": "none",
+              "documentation": "What the views before it drew, with their depth."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a camera sees. A plugin starts from the options of `getDefaults` and changes what it needs.",
+          "fields": [
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position in meters."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation, whose identity looks along the negative z axis with y up, and zeros for the identity."
+            },
+            {
+              "name": "projection",
+              "type": "enum<Projection>",
+              "documentation": "How the camera projects the world."
+            },
+            {
+              "name": "fieldOfView",
+              "type": "f32",
+              "documentation": "The angle in radians that a perspective covers."
+            },
+            {
+              "name": "fovAxis",
+              "type": "enum<FovAxis>",
+              "documentation": "The axis of the field of view and of the orthographic size."
+            },
+            {
+              "name": "orthographicSize",
+              "type": "f32",
+              "documentation": "The meters that an orthographic view covers."
+            },
+            {
+              "name": "nearPlane",
+              "type": "f32",
+              "documentation": "The distance in meters where the view starts."
+            },
+            {
+              "name": "farPlane",
+              "type": "f32",
+              "documentation": "The distance in meters where the view ends."
+            },
+            {
+              "name": "exposure",
+              "type": "f32",
+              "documentation": "What multiplies the light of the view, 1 to leave it as it is."
+            },
+            {
+              "name": "viewport",
+              "type": "rect",
+              "documentation": "The part of the destination that the view covers, from 0 to 1 along each side."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The layers of the instances and the lights that the view shows, one bit for each."
+            },
+            {
+              "name": "clear",
+              "type": "enum<Clear>",
+              "documentation": "What the view holds before it draws."
+            },
+            {
+              "name": "clearColor",
+              "type": "color",
+              "documentation": "The color of the clear."
+            },
+            {
+              "name": "backgroundImage",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The picture of the clear `image`, or 0 for none. The camera keeps it after its handle is released."
+            },
+            {
+              "name": "antialiasing",
+              "type": "string",
+              "documentation": "The name of an antialiasing, one of the engine or one that a plugin added to `Antialiasings3D`, or an empty text for the samples of the destination alone."
+            },
+            {
+              "name": "effects",
+              "type": "list<string>",
+              "documentation": "The names of the effects of the post chain in their order, those of the engine and those that plugins added to `PostEffects3D`."
+            },
+            {
+              "name": "toneMapping",
+              "type": "string",
+              "documentation": "The name of the tone mapping, one of the engine or one that a plugin added to `ToneMappings3D`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaults",
+          "documentation": "Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options, whose texts stay valid until the next call of the service."
+          }
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a camera.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the camera, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the camera sees."
+            }
+          ],
+          "returns": {
+            "type": "handle<Camera3D>",
+            "documentation": "The handle of the camera."
+          }
+        },
+        {
+          "name": "setOptions",
+          "documentation": "Changes the options of a camera, which keeps every option that `Options` leaves out.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "handle<Camera3D>",
+              "documentation": "The camera."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the camera sees."
+            }
+          ]
+        },
+        {
+          "name": "setPose",
+          "documentation": "Moves a camera, which allocates nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "handle<Camera3D>",
+              "documentation": "The camera."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position in meters."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation."
+            }
+          ]
+        },
+        {
+          "name": "cut",
+          "documentation": "Tells the next view through a camera that it shows another place at once, such as after a cut of a film, so nothing of the frames before it blurs or lingers in the image.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "handle<Camera3D>",
+              "documentation": "The camera."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a camera as an object of the registered type `Camera3D`, which reaches a script as a camera of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the camera itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "handle<Camera3D>",
+              "documentation": "The camera."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a camera that a script or another plugin hands over as an object of the registered type `Camera3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the camera takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Camera3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a camera go.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "handle<Camera3D>",
+              "documentation": "The camera."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "GuiPanels3D",
       "kind": "singleton",
       "documentation": "The panels of 3D worlds that show GUIs, such as the screen of a machine or a menu in the room of the player. A panel is the component `guiPanel3d` of a node, which `haylen.nodes.Trees` adds with its size in meters and moves with its node, and its GUIs mount on the surface of the panel through `haylen.ui.Guis`. The panel hands its surface the pointers that the camera of the view and the hands of XR aim at it.",
@@ -317,7 +637,7 @@
     {
       "name": "Materials3D",
       "kind": "singleton",
-      "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.",
+      "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the instances of `RenderWorlds3D` and the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` and `setTexture` give its uniforms and textures. An option that `Options` leaves out, such as the transmission, the clear coat and the fade over the distance, is a property of the registered type `Material3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.",
       "lua": {
         "reason": "Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself."
       },
@@ -365,6 +685,10 @@
             {
               "name": "distance",
               "documentation": "It shows its distance from the camera, white near and black far."
+            },
+            {
+              "name": "matcap",
+              "documentation": "It shows `matcapTexture`, the picture of a lit ball, where the ball faces the camera as the point does."
             }
           ]
         },
@@ -764,8 +1088,39 @@
           ]
         },
         {
+          "name": "TextureSlot",
+          "documentation": "A texture of the standard surface and how it reads the texture coordinates of the mesh. A struct of zeros is no texture.",
+          "fields": [
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture, or 0 for none. The material keeps it after its handle is released."
+            },
+            {
+              "name": "texCoord",
+              "type": "u32",
+              "documentation": "The set of texture coordinates that it reads, 0 for the first and 1 for the second."
+            },
+            {
+              "name": "offset",
+              "type": "vec2",
+              "documentation": "How far the texture coordinates move."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the texture coordinates in radians."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "How often the texture repeats along each axis, and 0 on both axes for once."
+            }
+          ]
+        },
+        {
           "name": "Options",
-          "documentation": "How a material draws.",
+          "documentation": "How a material draws. A struct of zeros is a black material that writes no color, so a plugin starts from the options of `getDefaults` and changes what it needs.",
           "fields": [
             {
               "name": "shader",
@@ -783,6 +1138,11 @@
               "documentation": "The base color of the standard surface."
             },
             {
+              "name": "baseColorTexture",
+              "type": "struct<TextureSlot>",
+              "documentation": "The colors that multiply the base color, with their alpha."
+            },
+            {
               "name": "metallic",
               "type": "f32",
               "documentation": "How metallic the standard surface is, from 0 to 1."
@@ -793,9 +1153,39 @@
               "documentation": "How rough the standard surface is, from 0 to 1."
             },
             {
+              "name": "metallicRoughnessTexture",
+              "type": "struct<TextureSlot>",
+              "documentation": "The roughness in its green channel and the metallic share in its blue one, which multiply both values."
+            },
+            {
+              "name": "normalTexture",
+              "type": "struct<TextureSlot>",
+              "documentation": "The normals along the tangents of the mesh."
+            },
+            {
+              "name": "normalScale",
+              "type": "f32",
+              "documentation": "How much the normal texture tilts the surface."
+            },
+            {
+              "name": "occlusionTexture",
+              "type": "struct<TextureSlot>",
+              "documentation": "How much light from every side reaches the surface, in its red channel."
+            },
+            {
+              "name": "occlusionStrength",
+              "type": "f32",
+              "documentation": "How much the occlusion texture darkens that light, from 0 to 1."
+            },
+            {
               "name": "emissiveColor",
               "type": "color",
               "documentation": "The color of the light that the surface gives off."
+            },
+            {
+              "name": "emissiveTexture",
+              "type": "struct<TextureSlot>",
+              "documentation": "The colors that multiply the emissive color."
             },
             {
               "name": "emissiveStrength",
@@ -916,6 +1306,11 @@
               "name": "wireframeOnly",
               "type": "bool",
               "documentation": "Whether the wireframe draws alone, from both sides, without the surface and its shadows."
+            },
+            {
+              "name": "matcapTexture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The picture of a lit ball that a surface of the model `matcap` shows, or 0 for none."
             }
           ]
         }
@@ -927,6 +1322,7 @@
           "thread": "frame",
           "errors": [
             "invalid",
+            "stale",
             "unsupported"
           ],
           "parameters": [
@@ -947,17 +1343,35 @@
           }
         },
         {
-          "name": "release",
-          "documentation": "Lets go of a material. A pass that draws with it keeps it while the pass lasts.",
+          "name": "getDefaults",
+          "documentation": "Returns the options of a white, lit, opaque material, which a plugin changes before it makes one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "setOptions",
+          "documentation": "Changes the options of a material, which every instance that draws with it shows from the next frame. The material keeps its shader with the values of its uniforms and every option that `Options` leaves out, so `shader` stays empty. Options equal to those that it holds change nothing.",
           "thread": "frame",
           "errors": [
-            "stale"
+            "invalid",
+            "stale",
+            "unsupported"
           ],
           "parameters": [
             {
               "name": "material",
               "type": "handle<Material3D>",
               "documentation": "The material."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the material draws."
             }
           ]
         },
@@ -984,6 +1398,1088 @@
               "name": "values",
               "type": "list<f32>",
               "documentation": "The numbers of the value."
+            }
+          ]
+        },
+        {
+          "name": "setTexture",
+          "documentation": "Sets a texture of the shader of a material by its name, which the material keeps after the handle of the texture is released.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the texture in the source of the shader."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a material as an object of the registered type `Material3D`, which reaches a script as a material of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the material itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a material that a script or another plugin hands over as an object of the registered type `Material3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the material takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Material3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a material. A pass that draws with it keeps it while the pass lasts.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Meshes3D",
+      "kind": "singleton",
+      "documentation": "The meshes of plugins, made of vertices and indices in memory, which the instances of `RenderWorlds3D` and the nodes of scripts draw. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. When another GPU device replaces a lost one, a mesh comes back with its content, unless `discardContent` let go of it.",
+      "lua": {
+        "reason": "Scripts make meshes with `graphics3d.newMesh`, whose data they fill or make with `graphics3d.newMeshData`, and change them with `mesh:updateVertices`."
+      },
+      "enums": [
+        {
+          "name": "Semantic",
+          "documentation": "What a list of values tells of each vertex.",
+          "values": [
+            {
+              "name": "position",
+              "documentation": "The place in meters, three numbers."
+            },
+            {
+              "name": "normal",
+              "documentation": "The direction that the surface faces, three numbers."
+            },
+            {
+              "name": "tangent",
+              "documentation": "The direction of the first texture coordinate and the side of the second one, four numbers."
+            },
+            {
+              "name": "uv0",
+              "documentation": "The first texture coordinates, two numbers."
+            },
+            {
+              "name": "uv1",
+              "documentation": "The second texture coordinates, two numbers."
+            },
+            {
+              "name": "color",
+              "documentation": "The color in linear light with its alpha, four numbers."
+            },
+            {
+              "name": "joints",
+              "documentation": "The four joints of the palette that bend it, four whole numbers."
+            },
+            {
+              "name": "weights",
+              "documentation": "How much each of those joints bends it, four numbers."
+            },
+            {
+              "name": "barycentric",
+              "documentation": "The corner of its triangle, three numbers, which the lines of a wireframe draw from."
+            }
+          ]
+        },
+        {
+          "name": "Format",
+          "documentation": "How the numbers of a value lie in memory.",
+          "values": [
+            {
+              "name": "full",
+              "documentation": "Floats of 32 bits, and whole numbers of 16 bits for joints."
+            },
+            {
+              "name": "half",
+              "documentation": "Floats of 16 bits, with a fourth number after three."
+            },
+            {
+              "name": "short",
+              "documentation": "Normalized whole numbers of 16 bits, with a fourth number after three."
+            },
+            {
+              "name": "byte",
+              "documentation": "Normalized whole numbers of 8 bits, with a fourth number after three, and plain ones for joints."
+            },
+            {
+              "name": "packed",
+              "documentation": "Normalized whole numbers of 10, 10, 10 and 2 bits, for normals and tangents."
+            },
+            {
+              "name": "octahedral",
+              "documentation": "Two normalized whole numbers of 16 bits that hold a normal."
+            }
+          ]
+        },
+        {
+          "name": "Layout",
+          "documentation": "How the GPU keeps the vertices.",
+          "values": [
+            {
+              "name": "interleaved",
+              "documentation": "The values of a vertex lie together."
+            },
+            {
+              "name": "separatePositions",
+              "documentation": "The positions lie apart, which draws shadows and depth faster."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Attribute",
+          "documentation": "The values of one kind for every vertex.",
+          "fields": [
+            {
+              "name": "semantic",
+              "type": "enum<Semantic>",
+              "documentation": "What the values tell."
+            },
+            {
+              "name": "format",
+              "type": "enum<Format>",
+              "documentation": "How the numbers of a value lie in memory."
+            },
+            {
+              "name": "values",
+              "type": "bytes",
+              "documentation": "The memory of the values, which several attributes of interleaved vertices share."
+            },
+            {
+              "name": "offset",
+              "type": "u32",
+              "documentation": "The bytes before the value of the first vertex."
+            },
+            {
+              "name": "stride",
+              "type": "u32",
+              "documentation": "The bytes from the value of a vertex to the one of the next, or 0 for values without a gap between them."
+            }
+          ]
+        },
+        {
+          "name": "Submesh",
+          "documentation": "A range of triangles that draws with one material.",
+          "fields": [
+            {
+              "name": "level",
+              "type": "u32",
+              "documentation": "The level of detail that the range belongs to, 0 for the full mesh."
+            },
+            {
+              "name": "firstIndex",
+              "type": "u32",
+              "documentation": "The first index, or the first vertex of a mesh without indices."
+            },
+            {
+              "name": "indexCount",
+              "type": "u32",
+              "documentation": "The number of indices, three for each triangle."
+            },
+            {
+              "name": "material",
+              "type": "u32",
+              "documentation": "The place of its material among those of the instance that draws the mesh."
+            }
+          ]
+        },
+        {
+          "name": "MorphTarget",
+          "documentation": "A shape that the mesh blends toward by a weight, as offsets of its vertices, three numbers for each vertex.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name, such as `smile`."
+            },
+            {
+              "name": "positions",
+              "type": "list<f32>",
+              "documentation": "The offsets of the positions."
+            },
+            {
+              "name": "normals",
+              "type": "list<f32>",
+              "documentation": "The offsets of the normals, or nothing."
+            },
+            {
+              "name": "tangents",
+              "type": "list<f32>",
+              "documentation": "The offsets of the tangents, or nothing."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "What a mesh is made of and how it changes. A struct with vertices alone makes a mesh of triangles with one material that stays as it is.",
+          "fields": [
+            {
+              "name": "vertexCount",
+              "type": "u32",
+              "documentation": "The number of vertices."
+            },
+            {
+              "name": "attributes",
+              "type": "list<struct<Attribute>>",
+              "documentation": "The values of the vertices, the positions among them."
+            },
+            {
+              "name": "indexType",
+              "type": "enum<gpu.IndexType>",
+              "documentation": "The type of the indices, or `none` for three vertices for each triangle."
+            },
+            {
+              "name": "indices",
+              "type": "bytes",
+              "documentation": "The indices, three for each triangle, whose front sides turn counter-clockwise."
+            },
+            {
+              "name": "submeshes",
+              "type": "list<struct<Submesh>>",
+              "documentation": "The ranges of the materials, those of each level one after another, or nothing for the whole mesh with one material."
+            },
+            {
+              "name": "screenSizes",
+              "type": "list<f32>",
+              "documentation": "The share of the narrower side of the view below which each level after the first one draws, from the largest, one for each level that the submeshes name."
+            },
+            {
+              "name": "morphTargets",
+              "type": "list<struct<MorphTarget>>",
+              "documentation": "The shapes that the weights of an instance blend."
+            },
+            {
+              "name": "generateNormals",
+              "type": "bool",
+              "documentation": "Whether the mesh takes normals made from its triangles in place of those of its vertices."
+            },
+            {
+              "name": "smoothingAngle",
+              "type": "f32",
+              "documentation": "The largest angle in radians between two triangles that the made normals round, and 0 for flat triangles."
+            },
+            {
+              "name": "generateTangents",
+              "type": "bool",
+              "documentation": "Whether the mesh takes tangents made from its first texture coordinates, which a normal texture needs."
+            },
+            {
+              "name": "dynamic",
+              "type": "bool",
+              "documentation": "Whether `updateVertices` and `updateIndices` change the mesh."
+            },
+            {
+              "name": "pickable",
+              "type": "bool",
+              "documentation": "Whether rays meet the triangles of the mesh, which then stay in memory."
+            },
+            {
+              "name": "keepData",
+              "type": "bool",
+              "documentation": "Whether scripts read the vertices back, which then stay in memory."
+            },
+            {
+              "name": "motion",
+              "type": "bool",
+              "documentation": "Whether a dynamic mesh tells the effects of the lens how each vertex moved since the frame before."
+            },
+            {
+              "name": "shadowVolume",
+              "type": "bool",
+              "documentation": "Whether the lights cast hard shadows of the mesh by volumes, for a mesh that is closed on every side."
+            },
+            {
+              "name": "layout",
+              "type": "enum<Layout>",
+              "documentation": "How the GPU keeps the vertices."
+            },
+            {
+              "name": "setsBounds",
+              "type": "bool",
+              "documentation": "Whether `bounds` is the box of the mesh in place of the one around its vertices."
+            },
+            {
+              "name": "bounds",
+              "type": "box3d",
+              "documentation": "The box that holds the mesh however it changes, read only when `setsBounds` is true."
+            },
+            {
+              "name": "discardContent",
+              "type": "bool",
+              "documentation": "Whether the engine keeps no copy of the content, which saves memory and leaves the mesh empty once another GPU device replaced a lost one."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The name that the debug tools show, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a mesh is now.",
+          "fields": [
+            {
+              "name": "vertexCount",
+              "type": "u32",
+              "documentation": "The number of vertices."
+            },
+            {
+              "name": "indexCount",
+              "type": "u32",
+              "documentation": "The number of indices, which count the vertices in order for a mesh made without them."
+            },
+            {
+              "name": "submeshes",
+              "type": "u32",
+              "documentation": "The number of ranges of the full mesh."
+            },
+            {
+              "name": "levels",
+              "type": "u32",
+              "documentation": "The levels of detail with the full mesh."
+            },
+            {
+              "name": "morphTargets",
+              "type": "u32",
+              "documentation": "The number of morph targets."
+            },
+            {
+              "name": "bounds",
+              "type": "box3d",
+              "documentation": "The box that holds the mesh."
+            },
+            {
+              "name": "dynamic",
+              "type": "bool",
+              "documentation": "Whether the mesh changes."
+            },
+            {
+              "name": "skinned",
+              "type": "bool",
+              "documentation": "Whether joints bend the mesh."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a mesh, whose memory the call reads and does not keep.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the mesh, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "What the mesh is made of."
+            }
+          ],
+          "returns": {
+            "type": "handle<Mesh3D>",
+            "documentation": "The handle of the mesh."
+          }
+        },
+        {
+          "name": "updateVertices",
+          "documentation": "Writes the values of a range of the vertices of a dynamic mesh, which names every semantic that the mesh was made with. The bounds of the mesh stay, so a mesh that grows takes the box of `setBounds`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            },
+            {
+              "name": "firstVertex",
+              "type": "u32",
+              "documentation": "The first vertex."
+            },
+            {
+              "name": "vertexCount",
+              "type": "u32",
+              "documentation": "The number of vertices."
+            },
+            {
+              "name": "attributes",
+              "type": "list<struct<Attribute>>",
+              "documentation": "The values of those vertices."
+            }
+          ]
+        },
+        {
+          "name": "updateIndices",
+          "documentation": "Writes a range of the indices of a dynamic mesh.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            },
+            {
+              "name": "firstIndex",
+              "type": "u32",
+              "documentation": "The first index."
+            },
+            {
+              "name": "indexType",
+              "type": "enum<gpu.IndexType>",
+              "documentation": "The type of the indices that the call reads, `uint16` or `uint32`, whatever the mesh keeps."
+            },
+            {
+              "name": "indices",
+              "type": "bytes",
+              "documentation": "The indices."
+            }
+          ]
+        },
+        {
+          "name": "setDrawRange",
+          "documentation": "Draws only a range of the triangles of a mesh, such as a trail that grows.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            },
+            {
+              "name": "firstIndex",
+              "type": "u32",
+              "documentation": "The first index, or the first vertex of a mesh without indices."
+            },
+            {
+              "name": "indexCount",
+              "type": "u32",
+              "documentation": "The number of indices, or 0 to draw nothing."
+            }
+          ]
+        },
+        {
+          "name": "clearDrawRange",
+          "documentation": "Draws every triangle of a mesh again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            }
+          ]
+        },
+        {
+          "name": "setBounds",
+          "documentation": "Sets the box that holds a mesh however it changes, by which the views leave it out.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            },
+            {
+              "name": "bounds",
+              "type": "box3d",
+              "documentation": "The box in the space of the mesh, in meters."
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a mesh is now.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a mesh as an object of the registered type `Mesh3D`, which reaches a script as a mesh of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the mesh itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a mesh that a script or another plugin hands over as an object of the registered type `Mesh3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the mesh takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Mesh3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a mesh go, whose memory returns once nothing draws it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "handle<Mesh3D>",
+              "documentation": "The mesh."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Models3D",
+      "kind": "singleton",
+      "documentation": "The models of plugins: `create` makes one of meshes and materials, and `decode` reads the bytes of a glTF file that the plugin made, downloaded or converted from another format, which go through the same reader with the same limits as a file of the package. An asset type with the value `Model3D` hands one out as the asset `model3d` of a file of its own format. `RenderWorlds3D.addModel` draws one without nodes, and `instantiate` places it in a tree of nodes with its lights, cameras, skeleton and animations.",
+      "lua": {
+        "reason": "Scripts make models with `graphics3d.newModel` and `graphics3d.newModelAsync` and place them with `model:instantiate`."
+      },
+      "enums": [
+        {
+          "name": "Outcome",
+          "documentation": "How a decode ended.",
+          "values": [
+            {
+              "name": "completed",
+              "documentation": "The model is there."
+            },
+            {
+              "name": "failed",
+              "documentation": "The file does not decode, or the device takes no model of it."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Node",
+          "documentation": "A node of a model that `create` makes, whose struct of zeros holds nothing at the root.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the node, or an empty text for `/nodes/` with its place, such as `/nodes/2`, which a name that two nodes share becomes too."
+            },
+            {
+              "name": "setsParent",
+              "type": "bool",
+              "documentation": "Whether `parent` holds the node in place of the root."
+            },
+            {
+              "name": "parent",
+              "type": "u32",
+              "documentation": "The place of the parent among the nodes, which stands before this one, read only when `setsParent` is true."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position in its parent, in meters."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation in its parent, or zeros for none."
+            },
+            {
+              "name": "scale",
+              "type": "vec3",
+              "documentation": "The scale in its parent, or zeros for 1."
+            },
+            {
+              "name": "mesh",
+              "type": "handle<Meshes3D.Mesh3D>",
+              "documentation": "The mesh that the node draws, or 0 for a node that only holds others."
+            },
+            {
+              "name": "materials",
+              "type": "list<handle<Materials3D.Material3D>>",
+              "documentation": "The material of each slot of the mesh, one at least, whose last one draws the slots past the list."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "The model that `create` makes.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that failures and `file` of the model show, or an empty text for `model`."
+            },
+            {
+              "name": "nodes",
+              "type": "list<struct<Node>>",
+              "documentation": "The nodes, each after its parent."
+            }
+          ]
+        },
+        {
+          "name": "DecodeOptions",
+          "documentation": "How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the failures show, such as the address the file came from, or an empty text."
+            },
+            {
+              "name": "keepData",
+              "type": "bool",
+              "documentation": "Whether scripts read the vertices of its meshes back, which then stay in memory."
+            },
+            {
+              "name": "mergeStatic",
+              "type": "bool",
+              "documentation": "Whether the meshes that never move join into fewer, which draws faster and takes away their nodes."
+            }
+          ]
+        },
+        {
+          "name": "Decoded",
+          "documentation": "How a decode ended.",
+          "failure": {
+            "state": "outcome",
+            "states": [
+              "failed"
+            ],
+            "message": "message"
+          },
+          "fields": [
+            {
+              "name": "outcome",
+              "type": "enum<Outcome>",
+              "documentation": "How it ended."
+            },
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model, or 0 for a decode that did not complete."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of a decode that did not complete, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a model holds.",
+          "fields": [
+            {
+              "name": "meshes",
+              "type": "u32",
+              "documentation": "The number of meshes."
+            },
+            {
+              "name": "materials",
+              "type": "u32",
+              "documentation": "The number of materials."
+            },
+            {
+              "name": "textures",
+              "type": "u32",
+              "documentation": "The number of textures."
+            },
+            {
+              "name": "nodes",
+              "type": "u32",
+              "documentation": "The number of nodes."
+            },
+            {
+              "name": "clips",
+              "type": "u32",
+              "documentation": "The number of animations."
+            },
+            {
+              "name": "skinned",
+              "type": "bool",
+              "documentation": "Whether the model has a skeleton."
+            },
+            {
+              "name": "bounds",
+              "type": "box3d",
+              "documentation": "The box that holds the scene that the file shows, at rest, in meters."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a model of nodes with meshes and materials at once, as a loader of a format of its own does in `finalize`. The model keeps its meshes and materials, so the handles may go. A mesh without a material and a parent that does not stand before its node fail with `invalid`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the model, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The nodes."
+            }
+          ],
+          "returns": {
+            "type": "handle<Model3D>",
+            "documentation": "The handle of the model."
+          }
+        },
+        {
+          "name": "decode",
+          "documentation": "Reads the bytes of a GLB file, or of a glTF file whose buffers and images lie inside it, on a worker thread, and makes a model of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "encoded",
+              "type": "view",
+              "documentation": "The bytes of the file, which the engine holds until the decode ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<DecodeOptions>",
+              "documentation": "How the file is read."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the model, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "decoded",
+              "type": "callback<Decoded>",
+              "documentation": "The callback that receives the model."
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a model holds.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description."
+          }
+        },
+        {
+          "name": "getMesh",
+          "documentation": "Returns a handle of a mesh of a model, which stays after the model is released.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "mesh",
+              "type": "u32",
+              "documentation": "The place of the mesh in the file."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the mesh, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Meshes3D.Mesh3D>",
+            "documentation": "The handle, which `Meshes3D.release` lets go."
+          }
+        },
+        {
+          "name": "getMaterial",
+          "documentation": "Returns a handle of a material of a model, whose changes every instance that draws with it shows.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "material",
+              "type": "u32",
+              "documentation": "The place of the material in the file."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the material, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Materials3D.Material3D>",
+            "documentation": "The handle, which `Materials3D.release` lets go."
+          }
+        },
+        {
+          "name": "findMaterial",
+          "documentation": "Returns the place of the material of a name in a model, which `getMaterial` takes. It fails with `notFound` for a name that the model lacks.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the material in the file."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The place of the material."
+          }
+        },
+        {
+          "name": "instantiate",
+          "documentation": "Places a model in a tree of 3D nodes, with a node for each node of the file and its meshes, lights, cameras, skeleton, animations and sounds as components, as `model:instantiate` of scripts does. It fails with `failed` for an animated model in an app that leaves out the plugin `haylen.animation3d`.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, such as the one of `haylen.scenes.Scenes.getTree`."
+            },
+            {
+              "name": "parent",
+              "type": "u64",
+              "documentation": "The key of the node that the model goes under, or 0 for the root of the tree."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The key of the root node of the model, which the functions of `haylen.nodes.Trees` move and destroy."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a model as an object of the registered type `Model3D`, which reaches a script as a model of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the model itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a model that a script or another plugin hands over as an object of the registered type `Model3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the model takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Model3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a model go. The instances and the nodes that show it keep what they draw.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "model",
+              "type": "handle<Model3D>",
+              "documentation": "The model."
             }
           ]
         }
@@ -1286,6 +2782,1089 @@
       ]
     },
     {
+      "name": "RenderWorlds3D",
+      "kind": "singleton",
+      "documentation": "What the 3D renderer draws: worlds of instances of meshes and models, placed in meters, with the lights that light them, which the views of `Views3D` and the views of scripts show. A plugin makes a world of its own or takes the one of the tree of a scene, whose nodes and instances then show together. The other parts of a world, such as its environment, decals, fog and probes, are components of nodes, which `haylen.nodes.Trees.addComponent` adds to the tree of that world. An instance and a light live until they are removed, their owner ends or their world is gone.",
+      "lua": {
+        "reason": "Scripts take the render world of a world of nodes with `graphics3d.renderWorld` and fill it with `world:add` and `world:addLight`, or place nodes with components."
+      },
+      "enums": [
+        {
+          "name": "LightType",
+          "documentation": "Where a light shines from.",
+          "values": [
+            {
+              "name": "directional",
+              "documentation": "From far away along its direction, as the sun does, in lux."
+            },
+            {
+              "name": "point",
+              "documentation": "From its position into every direction, in candela."
+            },
+            {
+              "name": "spot",
+              "documentation": "From its position into a cone around its direction, in candela."
+            },
+            {
+              "name": "ambient",
+              "documentation": "From every side alike, in lux."
+            },
+            {
+              "name": "hemisphere",
+              "documentation": "With its color from above and its ground color from below, in lux."
+            },
+            {
+              "name": "rectangle",
+              "documentation": "From a flat rectangle, in nits."
+            },
+            {
+              "name": "disk",
+              "documentation": "From a flat disk, in nits."
+            }
+          ]
+        },
+        {
+          "name": "IntensityUnit",
+          "documentation": "What the intensity of a light counts.",
+          "values": [
+            {
+              "name": "standard",
+              "documentation": "The unit of the type of the light, lux, candela or nits."
+            },
+            {
+              "name": "lumens",
+              "documentation": "The light that a light with a position sends out in all."
+            }
+          ]
+        },
+        {
+          "name": "ShadowFilter",
+          "documentation": "How the edges of shadows soften.",
+          "values": [
+            {
+              "name": "automatic",
+              "documentation": "By the filter of the quality of the renderer."
+            },
+            {
+              "name": "pcf",
+              "documentation": "By a few comparisons of depth, an edge about a texel wide."
+            },
+            {
+              "name": "pcss",
+              "documentation": "By the size of the light and the distance from what casts the shadow."
+            },
+            {
+              "name": "vsm",
+              "documentation": "By the variance of the depths, which blurs widely at a low cost."
+            },
+            {
+              "name": "evsm",
+              "documentation": "By the variance of the depths on a curve, which leaks less light."
+            }
+          ]
+        },
+        {
+          "name": "ShadowMethod",
+          "documentation": "How a light casts shadows.",
+          "values": [
+            {
+              "name": "map",
+              "documentation": "By maps of the depth that the light sees."
+            },
+            {
+              "name": "volume",
+              "documentation": "By volumes behind the meshes with `shadowVolume`, hard and exact."
+            },
+            {
+              "name": "planar",
+              "documentation": "By the flattened meshes on one plane, the cheapest."
+            }
+          ]
+        },
+        {
+          "name": "SkyBody",
+          "documentation": "The body that a directional light shows as in a sky.",
+          "values": [
+            {
+              "name": "auto",
+              "documentation": "The sun for the brightest directional light."
+            },
+            {
+              "name": "sun",
+              "documentation": "The sun."
+            },
+            {
+              "name": "moon",
+              "documentation": "The moon."
+            },
+            {
+              "name": "none",
+              "documentation": "Nothing."
+            }
+          ]
+        },
+        {
+          "name": "ShadowMask",
+          "documentation": "The channel of the baked shadow masks that holds the shadows of a light.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "No channel."
+            },
+            {
+              "name": "red",
+              "documentation": "The red one."
+            },
+            {
+              "name": "green",
+              "documentation": "The green one."
+            },
+            {
+              "name": "blue",
+              "documentation": "The blue one."
+            },
+            {
+              "name": "alpha",
+              "documentation": "The alpha."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "WorldOptions",
+          "documentation": "How a world starts. A struct of zeros is a world around the origin.",
+          "fields": [
+            {
+              "name": "origin",
+              "type": "dvec3",
+              "documentation": "The place of the origin of the world in the world of the app, in meters, for a world so large that floats round the places in it."
+            }
+          ]
+        },
+        {
+          "name": "Outline",
+          "documentation": "A line of one width around the silhouette of an instance, such as the mark of a picked object.",
+          "fields": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether the instance has an outline, and the other fields are read only then."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width in points of the screen, above 0 and up to 32."
+            },
+            {
+              "name": "hiddenOpacity",
+              "type": "f32",
+              "documentation": "The share of the alpha where the instance lies behind other surfaces, 0 to hide that part."
+            },
+            {
+              "name": "setsHiddenColor",
+              "type": "bool",
+              "documentation": "Whether `hiddenColor` draws that part in place of the color."
+            },
+            {
+              "name": "hiddenColor",
+              "type": "color",
+              "documentation": "The color of that part, read only when `setsHiddenColor` is true."
+            },
+            {
+              "name": "glow",
+              "type": "f32",
+              "documentation": "How far the line glows in points of the screen, from 0 to 48."
+            },
+            {
+              "name": "pulse",
+              "type": "f32",
+              "documentation": "How often the line pulses in a second, from 0 to 3."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How an instance draws. A plugin starts from the options of `getDefaults` and changes what it needs.",
+          "fields": [
+            {
+              "name": "materials",
+              "type": "list<handle<Materials3D.Material3D>>",
+              "documentation": "The materials that the submeshes name by their place. A mesh needs one at least, a model draws every mesh with the materials of its file when the list is empty, and a cloud of splats keeps its own."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "What multiplies the base color of the materials."
+            },
+            {
+              "name": "customData",
+              "type": "vec4",
+              "documentation": "Four numbers that the surface shader of the instance reads."
+            },
+            {
+              "name": "attributes",
+              "type": "list<f32>",
+              "documentation": "Up to 8 more vectors that the surface shader reads, four numbers each."
+            },
+            {
+              "name": "lightMapPlace",
+              "type": "vec4",
+              "documentation": "The place of the instance in the light map of its materials, the corner and the size of its part of the map in shares of it. A model keeps the places of its file."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The layers of the instance, one bit for each, of which a camera, a light or a pass shares one to reach it."
+            },
+            {
+              "name": "stencil",
+              "type": "u32",
+              "documentation": "The number from 0 to 255 that the masks of the effects of a camera compare."
+            },
+            {
+              "name": "castsShadows",
+              "type": "bool",
+              "documentation": "Whether the instance casts shadows."
+            },
+            {
+              "name": "receivesShadows",
+              "type": "bool",
+              "documentation": "Whether shadows fall on the instance."
+            },
+            {
+              "name": "shadowOnly",
+              "type": "bool",
+              "documentation": "Whether only the shadow of the instance draws."
+            },
+            {
+              "name": "visible",
+              "type": "bool",
+              "documentation": "Whether the instance draws."
+            },
+            {
+              "name": "minDistance",
+              "type": "f32",
+              "documentation": "The distance from the camera in meters where the instance starts to draw."
+            },
+            {
+              "name": "maxDistance",
+              "type": "f32",
+              "documentation": "The distance from the camera in meters where the instance ends to draw."
+            },
+            {
+              "name": "lodBias",
+              "type": "f32",
+              "documentation": "What multiplies the size on the screen that picks the level of detail."
+            },
+            {
+              "name": "setsSortPoint",
+              "type": "bool",
+              "documentation": "Whether `sortPoint` orders the blended surfaces of the instance in place of the middle of its bounds."
+            },
+            {
+              "name": "sortPoint",
+              "type": "vec3",
+              "documentation": "The point in the space of the instance, read only when `setsSortPoint` is true."
+            },
+            {
+              "name": "culled",
+              "type": "bool",
+              "documentation": "Whether a view leaves the instance out once its bounds lie out of sight, which a shader that moves the vertices far away turns off."
+            },
+            {
+              "name": "outline",
+              "type": "struct<Outline>",
+              "documentation": "The line around the instance. A cloud of splats of a model has none."
+            },
+            {
+              "name": "dualQuaternions",
+              "type": "bool",
+              "documentation": "Whether the palette bends the mesh by dual quaternions, which keeps the volume of twisted joints."
+            }
+          ]
+        },
+        {
+          "name": "Copies",
+          "documentation": "What each copy of an instance has of its own beside its transform, each one a list for every copy or nothing.",
+          "fields": [
+            {
+              "name": "tints",
+              "type": "view",
+              "documentation": "The tints, four floats for each copy, or null."
+            },
+            {
+              "name": "customData",
+              "type": "view",
+              "documentation": "The custom data, four floats for each copy, or null."
+            },
+            {
+              "name": "attributes",
+              "type": "view",
+              "documentation": "The attributes, the same count of vectors of four floats for each copy, or null."
+            },
+            {
+              "name": "lightMapPlaces",
+              "type": "view",
+              "documentation": "The places in the light map, four floats for each copy, or null."
+            },
+            {
+              "name": "visible",
+              "type": "view",
+              "documentation": "Whether each copy draws, one float that is not 0 for a copy that does, or null."
+            }
+          ]
+        },
+        {
+          "name": "Light",
+          "documentation": "A light of a render world. A plugin starts from the light of `getDefaultLight` and changes what it needs. A light with a measured profile is the component `light3d` of a node in the tree of the world.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<LightType>",
+              "documentation": "Where the light shines from."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            },
+            {
+              "name": "groundColor",
+              "type": "color",
+              "documentation": "The color that a hemisphere light sends from below."
+            },
+            {
+              "name": "temperature",
+              "type": "f32",
+              "documentation": "The temperature in kelvin that tints the color, 6500 for white."
+            },
+            {
+              "name": "intensity",
+              "type": "f32",
+              "documentation": "The strength in the unit of `intensityUnit`."
+            },
+            {
+              "name": "intensityUnit",
+              "type": "enum<IntensityUnit>",
+              "documentation": "What the intensity counts."
+            },
+            {
+              "name": "specular",
+              "type": "f32",
+              "documentation": "What multiplies the highlights of the light."
+            },
+            {
+              "name": "fogIntensity",
+              "type": "f32",
+              "documentation": "What multiplies the light that fog scatters."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The layers of the instances that the light reaches, one bit for each."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position in meters."
+            },
+            {
+              "name": "direction",
+              "type": "vec3",
+              "documentation": "The direction that the light shines along, or that a hemisphere light sends its ground color against."
+            },
+            {
+              "name": "range",
+              "type": "f32",
+              "documentation": "How far a light with a position reaches in meters."
+            },
+            {
+              "name": "maxDistance",
+              "type": "f32",
+              "documentation": "The distance from the camera in meters where a light with a position is gone."
+            },
+            {
+              "name": "fadeDistance",
+              "type": "f32",
+              "documentation": "The meters before that distance over which the light fades."
+            },
+            {
+              "name": "innerConeAngle",
+              "type": "f32",
+              "documentation": "The angle in radians from the middle of the cone of a spot light where its light starts to fade."
+            },
+            {
+              "name": "outerConeAngle",
+              "type": "f32",
+              "documentation": "The angle in radians from the middle of the cone where the light ends."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The width and the height of an area light in meters, or the size of a tile of the cookie of a directional light."
+            },
+            {
+              "name": "widthAxis",
+              "type": "vec3",
+              "documentation": "The direction of the width of an area light or of a cookie."
+            },
+            {
+              "name": "cookie",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The picture that a directional, point or spot light shines through, or 0 for none. The light keeps it after its handle is released."
+            },
+            {
+              "name": "castsShadows",
+              "type": "bool",
+              "documentation": "Whether a directional, point or spot light casts shadows."
+            },
+            {
+              "name": "shadowMethod",
+              "type": "enum<ShadowMethod>",
+              "documentation": "How the light casts them."
+            },
+            {
+              "name": "shadowPlaneNormal",
+              "type": "vec3",
+              "documentation": "The normal of the plane that takes the shadows of the method `planar`."
+            },
+            {
+              "name": "shadowPlaneDistance",
+              "type": "f32",
+              "documentation": "The distance of that plane from the origin along its normal in meters."
+            },
+            {
+              "name": "shadowMapSize",
+              "type": "u32",
+              "documentation": "The texels on a side of the shadow map, a power of 2 from 256 to 2048, or 0 for the size of the quality of the renderer."
+            },
+            {
+              "name": "shadowCascades",
+              "type": "u32",
+              "documentation": "The shadow maps that a directional light shares its distance over, from 1 to 4, or 0 for the count of the quality of the renderer."
+            },
+            {
+              "name": "shadowDistance",
+              "type": "f32",
+              "documentation": "How far from the camera the shadows of a directional light reach in meters, or 0 for the distance of the quality of the renderer."
+            },
+            {
+              "name": "shadowCascadeSplit",
+              "type": "f32",
+              "documentation": "How the cascades share the distance, from 0 for equal parts to 1 for parts that each grow by the same factor."
+            },
+            {
+              "name": "shadowCascadeBlend",
+              "type": "f32",
+              "documentation": "The last share of a cascade that blends into the next one."
+            },
+            {
+              "name": "shadowDistanceFade",
+              "type": "f32",
+              "documentation": "The last share of the distance over which the shadows fade."
+            },
+            {
+              "name": "shadowBias",
+              "type": "f32",
+              "documentation": "How far the comparison of depth moves toward the light, in texels."
+            },
+            {
+              "name": "shadowNormalBias",
+              "type": "f32",
+              "documentation": "How far the comparison of depth moves along the normal of the surface, in texels."
+            },
+            {
+              "name": "shadowFilter",
+              "type": "enum<ShadowFilter>",
+              "documentation": "How the edges of the shadows soften."
+            },
+            {
+              "name": "sourceRadius",
+              "type": "f32",
+              "documentation": "The radius in meters of a point or spot light, which widens its soft shadows."
+            },
+            {
+              "name": "sourceAngle",
+              "type": "f32",
+              "documentation": "The angle in radians that a directional light covers in the sky."
+            },
+            {
+              "name": "skyBody",
+              "type": "enum<SkyBody>",
+              "documentation": "The body that a directional light shows as in a sky."
+            },
+            {
+              "name": "shadowBlur",
+              "type": "f32",
+              "documentation": "The blur of the variance filters in texels, from 0 to 8."
+            },
+            {
+              "name": "shadowLeakReduction",
+              "type": "f32",
+              "documentation": "How strongly the variance filters cut the light that leaks into a shadow, from 0 to 3."
+            },
+            {
+              "name": "shadowIntensity",
+              "type": "f32",
+              "documentation": "How dark the shadows are, from 0 to 1."
+            },
+            {
+              "name": "shadowMask",
+              "type": "enum<ShadowMask>",
+              "documentation": "The channel of the baked shadows of the light."
+            },
+            {
+              "name": "contactShadows",
+              "type": "bool",
+              "documentation": "Whether the light casts short shadows from the depth of the screen where things touch."
+            },
+            {
+              "name": "lensFlare",
+              "type": "bool",
+              "documentation": "Whether the light shows a flare of the lens."
+            },
+            {
+              "name": "lightShafts",
+              "type": "bool",
+              "documentation": "Whether the light shows shafts through what covers it."
+            },
+            {
+              "name": "visible",
+              "type": "bool",
+              "documentation": "Whether the light shines."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an empty world, which shows once a view draws it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the world, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<WorldOptions>",
+              "documentation": "How the world starts."
+            }
+          ],
+          "returns": {
+            "type": "handle<RenderWorld3D>",
+            "documentation": "The handle of the world."
+          }
+        },
+        {
+          "name": "getOfTree",
+          "documentation": "Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, such as the one of `haylen.scenes.Scenes.getTree`."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<RenderWorld3D>",
+            "documentation": "The handle of the world."
+          }
+        },
+        {
+          "name": "getDefaults",
+          "documentation": "Returns the options of an instance that draws with its shadows on every layer, which a plugin changes before it adds one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "getDefaultLight",
+          "documentation": "Returns a white directional light of 1 lux from above without shadows, which a plugin changes before it adds one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Light>",
+            "documentation": "The light."
+          }
+        },
+        {
+          "name": "addMesh",
+          "documentation": "Adds an instance of a mesh to a world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "mesh",
+              "type": "handle<Meshes3D.Mesh3D>",
+              "documentation": "The mesh, which the instance keeps after its handle is released."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "The place of the instance in the world."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the instance draws."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the instance, or 0 for one that stays until `remove`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Instance3D>",
+            "documentation": "The handle of the instance."
+          }
+        },
+        {
+          "name": "addModel",
+          "documentation": "Adds the scene that the file of a model shows to a world, at rest, as one instance: every mesh, cloud of splats and copy of its nodes, which move together. Its lights, cameras, lines, points and animations need nodes, which `Models3D.instantiate` places.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "model",
+              "type": "handle<Models3D.Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "The place of the model in the world."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the instance draws, with the materials for every mesh, or none for those of the file."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the instance, or 0 for one that stays until `remove`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Instance3D>",
+            "documentation": "The handle of the instance."
+          }
+        },
+        {
+          "name": "setOptions",
+          "documentation": "Changes how an instance draws, from the next frame.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the instance draws."
+            }
+          ]
+        },
+        {
+          "name": "setTransforms",
+          "documentation": "Moves many instances of one or several worlds in one call, which allocates nothing once it held as many. It fails before it moves any instance.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instances",
+              "type": "list<handle<Instance3D>>",
+              "documentation": "The instances."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The matrix of each instance in column order, 16 floats, in the order of the instances."
+            }
+          ]
+        },
+        {
+          "name": "writeTransforms",
+          "documentation": "Moves many instances in one call by their positions and rotations, as 3D physics bodies and 3D nodes write them, while each instance keeps its scale. It allocates nothing once it held as many, and it fails before it moves any instance.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instances",
+              "type": "list<handle<Instance3D>>",
+              "documentation": "The instances."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The position and the quaternion of each instance, seven floats, in the order of the instances."
+            }
+          ]
+        },
+        {
+          "name": "teleport",
+          "documentation": "Places an instance somewhere else at once, so no blur of motion joins both places.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "The place of the instance in the world."
+            }
+          ]
+        },
+        {
+          "name": "show",
+          "documentation": "Draws an instance again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            }
+          ]
+        },
+        {
+          "name": "hide",
+          "documentation": "Stops drawing an instance, which keeps its place in its world.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            }
+          ]
+        },
+        {
+          "name": "setMesh",
+          "documentation": "Shows another mesh in an instance of a mesh. It fails with `invalid` for an instance of a model.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "mesh",
+              "type": "handle<Meshes3D.Mesh3D>",
+              "documentation": "The mesh."
+            }
+          ]
+        },
+        {
+          "name": "setPalette",
+          "documentation": "Bends the skinned mesh of an instance by the matrices of its joints. It fails with `invalid` for an instance of a model, which bends through the skeleton of its nodes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "rows",
+              "type": "view",
+              "documentation": "The first three rows of the matrix of each joint, 12 floats."
+            }
+          ]
+        },
+        {
+          "name": "setMorphWeights",
+          "documentation": "Blends the morph targets of the mesh of an instance. It fails with `invalid` for an instance of a model.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "weights",
+              "type": "list<f32>",
+              "documentation": "The weight of each morph target."
+            }
+          ]
+        },
+        {
+          "name": "setCopies",
+          "documentation": "Draws the mesh of an instance once for each matrix, in one draw, such as the trees of a forest. It fails with `invalid` for an instance of a model.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "matrices",
+              "type": "view",
+              "documentation": "The matrix of each copy in the space of the instance in column order, 16 floats."
+            },
+            {
+              "name": "copies",
+              "type": "struct<Copies>",
+              "documentation": "What each copy has of its own."
+            }
+          ]
+        },
+        {
+          "name": "clearCopies",
+          "documentation": "Draws the mesh of an instance once again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Takes an instance out of its world.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<Instance3D>",
+              "documentation": "The instance."
+            }
+          ]
+        },
+        {
+          "name": "addLight",
+          "documentation": "Adds a light to a world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "light",
+              "type": "struct<Light>",
+              "documentation": "The light."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the light, or 0 for one that stays until `removeLight`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Light3D>",
+            "documentation": "The handle of the light."
+          }
+        },
+        {
+          "name": "setLight",
+          "documentation": "Changes a light, from the next frame.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "light",
+              "type": "handle<Light3D>",
+              "documentation": "The light."
+            },
+            {
+              "name": "value",
+              "type": "struct<Light>",
+              "documentation": "The light as it shines from now on."
+            }
+          ]
+        },
+        {
+          "name": "removeLight",
+          "documentation": "Takes a light out of its world.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "light",
+              "type": "handle<Light3D>",
+              "documentation": "The light."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The render world."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<RenderWorld3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a world go with the instances and the lights that plugins added to it, once nothing else holds it. A world of a tree keeps what was added until its owners end.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "ToneMappings3D",
       "kind": "singleton",
       "documentation": "The tone mappings that plugins add, each a shader that maps the light of the views whose cameras name it to the colors of the display.",
@@ -1334,6 +3913,76 @@
               "name": "toneMapping",
               "type": "handle<ToneMapping3D>",
               "documentation": "The tone mapping."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Views3D",
+      "kind": "singleton",
+      "documentation": "The views of render worlds that plugins draw in a frame, into the screen, into a render target of `haylen.graphics.RenderTargets` or, through the texture of such a target, into anything that shows a texture, such as an image of the UI, a sprite of 2D or a material of 3D.",
+      "lua": {
+        "reason": "Scripts draw views with `graphics3d.render`, inside a capture for a render target."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "Where a view draws. A struct of zeros draws into the screen, or into the capture that is open.",
+          "fields": [
+            {
+              "name": "target",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The render target that the view draws into, or 0 for the screen or the open capture."
+            },
+            {
+              "name": "clear",
+              "type": "color",
+              "documentation": "The color that fills the target before the view draws, where a color of only zeros leaves it transparent. A view into the screen or the open capture draws over what they hold."
+            },
+            {
+              "name": "order",
+              "type": "i32",
+              "documentation": "The order of the view among the views and the canvases of the screen, lowest first."
+            },
+            {
+              "name": "without",
+              "type": "handle<Materials3D.Material3D>",
+              "documentation": "The material whose surfaces the view leaves out, such as the one of a mirror in the view that draws what it shows, or 0 for none."
+            },
+            {
+              "name": "feedsWorld",
+              "type": "bool",
+              "documentation": "Whether surfaces of the world read the image of the view, as those of a mirror do, so no debug view takes its place."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "render",
+          "documentation": "Draws a world through a camera in this frame, as the world is once the frame ends. A plugin calls it in every frame that shows the view, in a stage from `haylen.stage.update` to `haylen.stage.overlay`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorlds3D.RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "camera",
+              "type": "handle<Cameras3D.Camera3D>",
+              "documentation": "The camera, whose values the call takes."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "Where the view draws."
             }
           ]
         }

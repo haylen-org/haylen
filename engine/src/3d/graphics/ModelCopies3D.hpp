@@ -46,7 +46,7 @@ class ModelCopies3D final {
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
 
     // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes. A copy keeps the variant of the materials that it shows while the new file has it.
-    void reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes);
+    void reload(Model3D& model, const Model3D& fresh, nodes::NodesPlugin* nodes);
 
     // Shows a copy with the materials of a variant of the materials of its file, or with those of the file for an empty name, while a material that the app gave a mesh of the copy stays. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
     void setVariant(const nodes3d::Node3D& root, std::string_view variant);

@@ -1,14 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e546b116bec7704b29533f4d21334573e9e15fb317c26ef96092846964710635`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `0b9fc926eef1e1033e4a911bb197622092153f6f2da0786112410bab4fd90d44`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenGpu.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+// The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the meshes, models, materials, render worlds, lights, cameras and views that plugins of every language make and draw, and the effects of the post chain, the tone mappings and the passes that they add to the views.
 
 // What the method reads of a view beyond its light.
 typedef struct HaylenGraphics3DAntialiasing3DNeeds {
@@ -169,6 +170,41 @@ typedef struct HaylenGraphics3DCameraControl3DInput {
 // The id of the type of `HaylenGraphics3DCameraControl3DInput`, the hash of `haylen.graphics3d.CameraControl3D.Input`.
 static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE = 0xFEFF6F6792BEBDAFULL;
 
+// How a camera projects the world.
+enum HaylenGraphics3DCameras3DProjection { HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_PERSPECTIVE = 0, HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_ORTHOGRAPHIC = 1 };
+
+// The axis that keeps the field of view and the orthographic size while the shape of the view changes.
+enum HaylenGraphics3DCameras3DFovAxis { HAYLEN_GRAPHICS3D_CAMERAS3D_FOV_AXIS_VERTICAL = 0, HAYLEN_GRAPHICS3D_CAMERAS3D_FOV_AXIS_HORIZONTAL = 1 };
+
+// What a view holds before it draws.
+enum HaylenGraphics3DCameras3DClear { HAYLEN_GRAPHICS3D_CAMERAS3D_CLEAR_COLOR = 0, HAYLEN_GRAPHICS3D_CAMERAS3D_CLEAR_IMAGE = 1, HAYLEN_GRAPHICS3D_CAMERAS3D_CLEAR_ENVIRONMENT = 2, HAYLEN_GRAPHICS3D_CAMERAS3D_CLEAR_DEPTH = 3, HAYLEN_GRAPHICS3D_CAMERAS3D_CLEAR_NONE = 4 };
+
+// How a camera sees. A plugin starts from the options of `getDefaults` and changes what it needs.
+typedef struct HaylenGraphics3DCameras3DOptions {
+    HaylenStruct header;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    uint32_t projection;
+    float fieldOfView;
+    uint32_t fovAxis;
+    float orthographicSize;
+    float nearPlane;
+    float farPlane;
+    float exposure;
+    HaylenRect viewport;
+    uint32_t layers;
+    uint32_t clear;
+    HaylenColor clearColor;
+    HaylenHandle backgroundImage;
+    HaylenString antialiasing;
+    const HaylenString* effects;
+    size_t effectsCount;
+    HaylenString toneMapping;
+} HaylenGraphics3DCameras3DOptions;
+
+// The id of the type of `HaylenGraphics3DCameras3DOptions`, the hash of `haylen.graphics3d.Cameras3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_CAMERAS3D_OPTIONS_TYPE = 0xE2F2F427DDF5821DULL;
+
 // Where a ray meets a panel.
 typedef struct HaylenGraphics3DGuiPanels3DHit {
     HaylenStruct header;
@@ -180,7 +216,7 @@ typedef struct HaylenGraphics3DGuiPanels3DHit {
 static const uint64_t HAYLEN_GRAPHICS3D_GUI_PANELS3D_HIT_TYPE = 0x9F9C2DE80CED5A46ULL;
 
 // How light reaches a surface.
-enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LAMBERT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_BLINN_PHONG = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_TOON = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_HAIR = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_SHADOW_ONLY = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_NORMAL = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DEPTH = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DISTANCE = 9 };
+enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LAMBERT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_BLINN_PHONG = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_TOON = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_HAIR = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_SHADOW_ONLY = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_NORMAL = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DEPTH = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DISTANCE = 9, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_MATCAP = 10 };
 
 // How the alpha of a surface draws, which also picks the queue it draws in.
 enum HaylenGraphics3DMaterials3DAlphaMode { HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_OPAQUE = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_MASK = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_HASHED = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_BLEND = 3 };
@@ -259,15 +295,35 @@ typedef struct HaylenGraphics3DMaterials3DStencil {
 // The id of the type of `HaylenGraphics3DMaterials3DStencil`, the hash of `haylen.graphics3d.Materials3D.Stencil`.
 static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_TYPE = 0x49EBF510E8CAD8C5ULL;
 
-// How a material draws.
+// A texture of the standard surface and how it reads the texture coordinates of the mesh. A struct of zeros is no texture.
+typedef struct HaylenGraphics3DMaterials3DTextureSlot {
+    HaylenStruct header;
+    HaylenHandle texture;
+    uint32_t texCoord;
+    HaylenVec2 offset;
+    float rotation;
+    HaylenVec2 scale;
+} HaylenGraphics3DMaterials3DTextureSlot;
+
+// The id of the type of `HaylenGraphics3DMaterials3DTextureSlot`, the hash of `haylen.graphics3d.Materials3D.TextureSlot`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_TEXTURE_SLOT_TYPE = 0xFFF4FDC13B3484CAULL;
+
+// How a material draws. A struct of zeros is a black material that writes no color, so a plugin starts from the options of `getDefaults` and changes what it needs.
 typedef struct HaylenGraphics3DMaterials3DOptions {
     HaylenStruct header;
     HaylenBytes shader;
     uint32_t model;
     HaylenColor baseColor;
+    HaylenGraphics3DMaterials3DTextureSlot baseColorTexture;
     float metallic;
     float roughness;
+    HaylenGraphics3DMaterials3DTextureSlot metallicRoughnessTexture;
+    HaylenGraphics3DMaterials3DTextureSlot normalTexture;
+    float normalScale;
+    HaylenGraphics3DMaterials3DTextureSlot occlusionTexture;
+    float occlusionStrength;
     HaylenColor emissiveColor;
+    HaylenGraphics3DMaterials3DTextureSlot emissiveTexture;
     float emissiveStrength;
     uint32_t alphaMode;
     float alphaCutoff;
@@ -293,10 +349,176 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     float wireframeWidth;
     HaylenColor wireframeColor;
     bool wireframeOnly;
+    HaylenHandle matcapTexture;
 } HaylenGraphics3DMaterials3DOptions;
 
 // The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.
 static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE = 0xB13D89E1E850C96BULL;
+
+// What a list of values tells of each vertex.
+enum HaylenGraphics3DMeshes3DSemantic { HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_POSITION = 0, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_NORMAL = 1, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_TANGENT = 2, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_UV0 = 3, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_UV1 = 4, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_COLOR = 5, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_JOINTS = 6, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_WEIGHTS = 7, HAYLEN_GRAPHICS3D_MESHES3D_SEMANTIC_BARYCENTRIC = 8 };
+
+// How the numbers of a value lie in memory.
+enum HaylenGraphics3DMeshes3DFormat { HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_FULL = 0, HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_HALF = 1, HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_SHORT = 2, HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_BYTE = 3, HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_PACKED = 4, HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_OCTAHEDRAL = 5 };
+
+// How the GPU keeps the vertices.
+enum HaylenGraphics3DMeshes3DLayout { HAYLEN_GRAPHICS3D_MESHES3D_LAYOUT_INTERLEAVED = 0, HAYLEN_GRAPHICS3D_MESHES3D_LAYOUT_SEPARATE_POSITIONS = 1 };
+
+// The values of one kind for every vertex.
+typedef struct HaylenGraphics3DMeshes3DAttribute {
+    HaylenStruct header;
+    uint32_t semantic;
+    uint32_t format;
+    HaylenBytes values;
+    uint32_t offset;
+    uint32_t stride;
+} HaylenGraphics3DMeshes3DAttribute;
+
+// The id of the type of `HaylenGraphics3DMeshes3DAttribute`, the hash of `haylen.graphics3d.Meshes3D.Attribute`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_ATTRIBUTE_TYPE = 0xD77366152D2BD68AULL;
+
+// A range of triangles that draws with one material.
+typedef struct HaylenGraphics3DMeshes3DSubmesh {
+    HaylenStruct header;
+    uint32_t level;
+    uint32_t firstIndex;
+    uint32_t indexCount;
+    uint32_t material;
+} HaylenGraphics3DMeshes3DSubmesh;
+
+// The id of the type of `HaylenGraphics3DMeshes3DSubmesh`, the hash of `haylen.graphics3d.Meshes3D.Submesh`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_SUBMESH_TYPE = 0x5D7874CD75242391ULL;
+
+// A shape that the mesh blends toward by a weight, as offsets of its vertices, three numbers for each vertex.
+typedef struct HaylenGraphics3DMeshes3DMorphTarget {
+    HaylenStruct header;
+    HaylenString name;
+    const float* positions;
+    size_t positionsCount;
+    const float* normals;
+    size_t normalsCount;
+    const float* tangents;
+    size_t tangentsCount;
+} HaylenGraphics3DMeshes3DMorphTarget;
+
+// The id of the type of `HaylenGraphics3DMeshes3DMorphTarget`, the hash of `haylen.graphics3d.Meshes3D.MorphTarget`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_MORPH_TARGET_TYPE = 0xF2444A75935348F1ULL;
+
+// What a mesh is made of and how it changes. A struct with vertices alone makes a mesh of triangles with one material that stays as it is.
+typedef struct HaylenGraphics3DMeshes3DOptions {
+    HaylenStruct header;
+    uint32_t vertexCount;
+    const HaylenGraphics3DMeshes3DAttribute* attributes;
+    size_t attributesCount;
+    uint32_t indexType;
+    HaylenBytes indices;
+    const HaylenGraphics3DMeshes3DSubmesh* submeshes;
+    size_t submeshesCount;
+    const float* screenSizes;
+    size_t screenSizesCount;
+    const HaylenGraphics3DMeshes3DMorphTarget* morphTargets;
+    size_t morphTargetsCount;
+    bool generateNormals;
+    float smoothingAngle;
+    bool generateTangents;
+    bool dynamic;
+    bool pickable;
+    bool keepData;
+    bool motion;
+    bool shadowVolume;
+    uint32_t layout;
+    bool setsBounds;
+    HaylenBox3D bounds;
+    bool discardContent;
+    HaylenString label;
+} HaylenGraphics3DMeshes3DOptions;
+
+// The id of the type of `HaylenGraphics3DMeshes3DOptions`, the hash of `haylen.graphics3d.Meshes3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_OPTIONS_TYPE = 0x61820EE2C202C970ULL;
+
+// What a mesh is now.
+typedef struct HaylenGraphics3DMeshes3DDescription {
+    HaylenStruct header;
+    uint32_t vertexCount;
+    uint32_t indexCount;
+    uint32_t submeshes;
+    uint32_t levels;
+    uint32_t morphTargets;
+    HaylenBox3D bounds;
+    bool dynamic;
+    bool skinned;
+} HaylenGraphics3DMeshes3DDescription;
+
+// The id of the type of `HaylenGraphics3DMeshes3DDescription`, the hash of `haylen.graphics3d.Meshes3D.Description`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_DESCRIPTION_TYPE = 0x03E27A4F6F4726A0ULL;
+
+// How a decode ended.
+enum HaylenGraphics3DModels3DOutcome { HAYLEN_GRAPHICS3D_MODELS3D_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS3D_MODELS3D_OUTCOME_FAILED = 1 };
+
+// A node of a model that `create` makes, whose struct of zeros holds nothing at the root.
+typedef struct HaylenGraphics3DModels3DNode {
+    HaylenStruct header;
+    HaylenString name;
+    bool setsParent;
+    uint32_t parent;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    HaylenVec3 scale;
+    HaylenHandle mesh;
+    const HaylenHandle* materials;
+    size_t materialsCount;
+} HaylenGraphics3DModels3DNode;
+
+// The id of the type of `HaylenGraphics3DModels3DNode`, the hash of `haylen.graphics3d.Models3D.Node`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_NODE_TYPE = 0x1A1C3020A3588087ULL;
+
+// The model that `create` makes.
+typedef struct HaylenGraphics3DModels3DOptions {
+    HaylenStruct header;
+    HaylenString name;
+    const HaylenGraphics3DModels3DNode* nodes;
+    size_t nodesCount;
+} HaylenGraphics3DModels3DOptions;
+
+// The id of the type of `HaylenGraphics3DModels3DOptions`, the hash of `haylen.graphics3d.Models3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_OPTIONS_TYPE = 0x55DDC7D4F7FF9213ULL;
+
+// How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
+typedef struct HaylenGraphics3DModels3DDecodeOptions {
+    HaylenStruct header;
+    HaylenString name;
+    bool keepData;
+    bool mergeStatic;
+} HaylenGraphics3DModels3DDecodeOptions;
+
+// The id of the type of `HaylenGraphics3DModels3DDecodeOptions`, the hash of `haylen.graphics3d.Models3D.DecodeOptions`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE = 0x6A8068CBD6E0E319ULL;
+
+// How a decode ended.
+typedef struct HaylenGraphics3DModels3DDecoded {
+    HaylenStruct header;
+    uint32_t outcome;
+    HaylenHandle model;
+    HaylenString message;
+} HaylenGraphics3DModels3DDecoded;
+
+// The id of the type of `HaylenGraphics3DModels3DDecoded`, the hash of `haylen.graphics3d.Models3D.Decoded`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_DECODED_TYPE = 0x9777732CEA7A757FULL;
+
+// What a model holds.
+typedef struct HaylenGraphics3DModels3DDescription {
+    HaylenStruct header;
+    uint32_t meshes;
+    uint32_t materials;
+    uint32_t textures;
+    uint32_t nodes;
+    uint32_t clips;
+    bool skinned;
+    HaylenBox3D bounds;
+} HaylenGraphics3DModels3DDescription;
+
+// The id of the type of `HaylenGraphics3DModels3DDescription`, the hash of `haylen.graphics3d.Models3D.Description`.
+static const uint64_t HAYLEN_GRAPHICS3D_MODELS3D_DESCRIPTION_TYPE = 0xCEE0FC54F7B52B0BULL;
 
 // Where a pass draws in the frame of a view.
 enum HaylenGraphics3DPasses3DPoint { HAYLEN_GRAPHICS3D_PASSES3D_POINT_SURFACES = 0, HAYLEN_GRAPHICS3D_PASSES3D_POINT_OVERLAY = 1 };
@@ -339,6 +561,155 @@ typedef struct HaylenGraphics3DPostEffects3DOptions {
 
 // The id of the type of `HaylenGraphics3DPostEffects3DOptions`, the hash of `haylen.graphics3d.PostEffects3D.Options`.
 static const uint64_t HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE = 0xD2932D517D5BB3C1ULL;
+
+// Where a light shines from.
+enum HaylenGraphics3DRenderWorlds3DLightType { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_DIRECTIONAL = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_POINT = 1, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_SPOT = 2, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_AMBIENT = 3, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_HEMISPHERE = 4, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_RECTANGLE = 5, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE_DISK = 6 };
+
+// What the intensity of a light counts.
+enum HaylenGraphics3DRenderWorlds3DIntensityUnit { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_INTENSITY_UNIT_STANDARD = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_INTENSITY_UNIT_LUMENS = 1 };
+
+// How the edges of shadows soften.
+enum HaylenGraphics3DRenderWorlds3DShadowFilter { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_FILTER_AUTOMATIC = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_FILTER_PCF = 1, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_FILTER_PCSS = 2, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_FILTER_VSM = 3, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_FILTER_EVSM = 4 };
+
+// How a light casts shadows.
+enum HaylenGraphics3DRenderWorlds3DShadowMethod { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_METHOD_MAP = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_METHOD_VOLUME = 1, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_METHOD_PLANAR = 2 };
+
+// The body that a directional light shows as in a sky.
+enum HaylenGraphics3DRenderWorlds3DSkyBody { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SKY_BODY_AUTO = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SKY_BODY_SUN = 1, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SKY_BODY_MOON = 2, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SKY_BODY_NONE = 3 };
+
+// The channel of the baked shadow masks that holds the shadows of a light.
+enum HaylenGraphics3DRenderWorlds3DShadowMask { HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_MASK_NONE = 0, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_MASK_RED = 1, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_MASK_GREEN = 2, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_MASK_BLUE = 3, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SHADOW_MASK_ALPHA = 4 };
+
+// How a world starts. A struct of zeros is a world around the origin.
+typedef struct HaylenGraphics3DRenderWorlds3DWorldOptions {
+    HaylenStruct header;
+    HaylenDVec3 origin;
+} HaylenGraphics3DRenderWorlds3DWorldOptions;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DWorldOptions`, the hash of `haylen.graphics3d.RenderWorlds3D.WorldOptions`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_WORLD_OPTIONS_TYPE = 0x5DD55E4B9AE7A65CULL;
+
+// A line of one width around the silhouette of an instance, such as the mark of a picked object.
+typedef struct HaylenGraphics3DRenderWorlds3DOutline {
+    HaylenStruct header;
+    bool enabled;
+    HaylenColor color;
+    float width;
+    float hiddenOpacity;
+    bool setsHiddenColor;
+    HaylenColor hiddenColor;
+    float glow;
+    float pulse;
+} HaylenGraphics3DRenderWorlds3DOutline;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DOutline`, the hash of `haylen.graphics3d.RenderWorlds3D.Outline`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OUTLINE_TYPE = 0x4BEB14B4ABA5F3F0ULL;
+
+// How an instance draws. A plugin starts from the options of `getDefaults` and changes what it needs.
+typedef struct HaylenGraphics3DRenderWorlds3DOptions {
+    HaylenStruct header;
+    const HaylenHandle* materials;
+    size_t materialsCount;
+    HaylenColor tint;
+    HaylenVec4 customData;
+    const float* attributes;
+    size_t attributesCount;
+    HaylenVec4 lightMapPlace;
+    uint32_t layers;
+    uint32_t stencil;
+    bool castsShadows;
+    bool receivesShadows;
+    bool shadowOnly;
+    bool visible;
+    float minDistance;
+    float maxDistance;
+    float lodBias;
+    bool setsSortPoint;
+    HaylenVec3 sortPoint;
+    bool culled;
+    HaylenGraphics3DRenderWorlds3DOutline outline;
+    bool dualQuaternions;
+} HaylenGraphics3DRenderWorlds3DOptions;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DOptions`, the hash of `haylen.graphics3d.RenderWorlds3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OPTIONS_TYPE = 0x7AD067EB9949E0F0ULL;
+
+// What each copy of an instance has of its own beside its transform, each one a list for every copy or nothing.
+typedef struct HaylenGraphics3DRenderWorlds3DCopies {
+    HaylenStruct header;
+    varn_dataview* tints;
+    varn_dataview* customData;
+    varn_dataview* attributes;
+    varn_dataview* lightMapPlaces;
+    varn_dataview* visible;
+} HaylenGraphics3DRenderWorlds3DCopies;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DCopies`, the hash of `haylen.graphics3d.RenderWorlds3D.Copies`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_COPIES_TYPE = 0x976BD8DA2F4DE833ULL;
+
+// A light of a render world. A plugin starts from the light of `getDefaultLight` and changes what it needs. A light with a measured profile is the component `light3d` of a node in the tree of the world.
+typedef struct HaylenGraphics3DRenderWorlds3DLight {
+    HaylenStruct header;
+    uint32_t type;
+    HaylenColor color;
+    HaylenColor groundColor;
+    float temperature;
+    float intensity;
+    uint32_t intensityUnit;
+    float specular;
+    float fogIntensity;
+    uint32_t layers;
+    HaylenVec3 position;
+    HaylenVec3 direction;
+    float range;
+    float maxDistance;
+    float fadeDistance;
+    float innerConeAngle;
+    float outerConeAngle;
+    HaylenVec2 size;
+    HaylenVec3 widthAxis;
+    HaylenHandle cookie;
+    bool castsShadows;
+    uint32_t shadowMethod;
+    HaylenVec3 shadowPlaneNormal;
+    float shadowPlaneDistance;
+    uint32_t shadowMapSize;
+    uint32_t shadowCascades;
+    float shadowDistance;
+    float shadowCascadeSplit;
+    float shadowCascadeBlend;
+    float shadowDistanceFade;
+    float shadowBias;
+    float shadowNormalBias;
+    uint32_t shadowFilter;
+    float sourceRadius;
+    float sourceAngle;
+    uint32_t skyBody;
+    float shadowBlur;
+    float shadowLeakReduction;
+    float shadowIntensity;
+    uint32_t shadowMask;
+    bool contactShadows;
+    bool lensFlare;
+    bool lightShafts;
+    bool visible;
+} HaylenGraphics3DRenderWorlds3DLight;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DLight`, the hash of `haylen.graphics3d.RenderWorlds3D.Light`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE = 0xF36389E10B0C94E2ULL;
+
+// Where a view draws. A struct of zeros draws into the screen, or into the capture that is open.
+typedef struct HaylenGraphics3DViews3DOptions {
+    HaylenStruct header;
+    HaylenHandle target;
+    HaylenColor clear;
+    int32_t order;
+    HaylenHandle without;
+    bool feedsWorld;
+} HaylenGraphics3DViews3DOptions;
+
+// The id of the type of `HaylenGraphics3DViews3DOptions`, the hash of `haylen.graphics3d.Views3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEWS3D_OPTIONS_TYPE = 0x863EDAE3E1063287ULL;
 
 // A way of a plugin to smooth the edges of the 3D views whose cameras name it, after a view drew its light and before its exposure, its effects and its output read it, as the built-in methods `temporal`, `fxaa` and `smaa` do, such as an upscaler of a maker of GPUs that gathers the samples of many frames. The method records its work through the native scopes of `haylen.gpu.NativeInterop` between the passes of the view, reading and writing the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphics3DAntialiasing3DTable {
@@ -437,6 +808,29 @@ typedef struct HaylenGraphics3DCameraControls3DTable {
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenGraphics3DCameraControls3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DCameras3DTable`.
+static const char HAYLEN_GRAPHICS3D_CAMERAS3D_SERVICE[] = "haylen.graphics3d.Cameras3D";
+
+// The cameras of plugins, each one a view of a render world, which `Views3D.render` draws through and which lives until it is released or its owner ends. An option that `Options` leaves out, such as the grading, the depth of field of a physical camera or the resolution scale, is a property of the registered type `Camera3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.
+typedef struct HaylenGraphics3DCameras3DTable {
+    // Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`.
+    HaylenResult (*getDefaults)(void* self, HaylenGraphics3DCameras3DOptions* result, HaylenError* error);
+    // Makes a camera.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DCameras3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes the options of a camera, which keeps every option that `Options` leaves out.
+    HaylenResult (*setOptions)(void* self, HaylenHandle camera, const HaylenGraphics3DCameras3DOptions* options, HaylenError* error);
+    // Moves a camera, which allocates nothing.
+    HaylenResult (*setPose)(void* self, HaylenHandle camera, HaylenVec3 position, HaylenQuat rotation, HaylenError* error);
+    // Tells the next view through a camera that it shows another place at once, such as after a cut of a film, so nothing of the frames before it blurs or lingers in the image.
+    HaylenResult (*cut)(void* self, HaylenHandle camera, HaylenError* error);
+    // Returns a camera as an object of the registered type `Camera3D`, which reaches a script as a camera of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the camera itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle camera, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a camera that a script or another plugin hands over as an object of the registered type `Camera3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the camera takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a camera go.
+    HaylenResult (*release)(void* self, HaylenHandle camera, HaylenError* error);
+} HaylenGraphics3DCameras3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DGuiPanels3DTable`.
 static const char HAYLEN_GRAPHICS3D_GUI_PANELS3D_SERVICE[] = "haylen.graphics3d.GuiPanels3D";
 
@@ -453,15 +847,79 @@ typedef struct HaylenGraphics3DGuiPanels3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMaterials3DTable`.
 static const char HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE[] = "haylen.graphics3d.Materials3D";
 
-// The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.
+// The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the instances of `RenderWorlds3D` and the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` and `setTexture` give its uniforms and textures. An option that `Options` leaves out, such as the transmission, the clear coat and the fade over the distance, is a property of the registered type `Material3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.
 typedef struct HaylenGraphics3DMaterials3DTable {
     // Makes a material, kept until it is released or the owner ends.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DMaterials3DOptions* options, HaylenHandle* result, HaylenError* error);
-    // Lets go of a material. A pass that draws with it keeps it while the pass lasts.
-    HaylenResult (*release)(void* self, HaylenHandle material, HaylenError* error);
+    // Returns the options of a white, lit, opaque material, which a plugin changes before it makes one.
+    void (*getDefaults)(void* self, HaylenGraphics3DMaterials3DOptions* result);
+    // Changes the options of a material, which every instance that draws with it shows from the next frame. The material keeps its shader with the values of its uniforms and every option that `Options` leaves out, so `shader` stays empty. Options equal to those that it holds change nothing.
+    HaylenResult (*setOptions)(void* self, HaylenHandle material, const HaylenGraphics3DMaterials3DOptions* options, HaylenError* error);
     // Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
     HaylenResult (*set)(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
+    // Sets a texture of the shader of a material by its name, which the material keeps after the handle of the texture is released.
+    HaylenResult (*setTexture)(void* self, HaylenHandle material, HaylenString name, HaylenHandle texture, HaylenError* error);
+    // Returns a material as an object of the registered type `Material3D`, which reaches a script as a material of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the material itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle material, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a material that a script or another plugin hands over as an object of the registered type `Material3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the material takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets go of a material. A pass that draws with it keeps it while the pass lasts.
+    HaylenResult (*release)(void* self, HaylenHandle material, HaylenError* error);
 } HaylenGraphics3DMaterials3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMeshes3DTable`.
+static const char HAYLEN_GRAPHICS3D_MESHES3D_SERVICE[] = "haylen.graphics3d.Meshes3D";
+
+// The meshes of plugins, made of vertices and indices in memory, which the instances of `RenderWorlds3D` and the nodes of scripts draw. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. When another GPU device replaces a lost one, a mesh comes back with its content, unless `discardContent` let go of it.
+typedef struct HaylenGraphics3DMeshes3DTable {
+    // Makes a mesh, whose memory the call reads and does not keep.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DMeshes3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Writes the values of a range of the vertices of a dynamic mesh, which names every semantic that the mesh was made with. The bounds of the mesh stay, so a mesh that grows takes the box of `setBounds`.
+    HaylenResult (*updateVertices)(void* self, HaylenHandle mesh, uint32_t firstVertex, uint32_t vertexCount, const HaylenGraphics3DMeshes3DAttribute* attributes, size_t attributesCount, HaylenError* error);
+    // Writes a range of the indices of a dynamic mesh.
+    HaylenResult (*updateIndices)(void* self, HaylenHandle mesh, uint32_t firstIndex, uint32_t indexType, HaylenBytes indices, HaylenError* error);
+    // Draws only a range of the triangles of a mesh, such as a trail that grows.
+    HaylenResult (*setDrawRange)(void* self, HaylenHandle mesh, uint32_t firstIndex, uint32_t indexCount, HaylenError* error);
+    // Draws every triangle of a mesh again.
+    HaylenResult (*clearDrawRange)(void* self, HaylenHandle mesh, HaylenError* error);
+    // Sets the box that holds a mesh however it changes, by which the views leave it out.
+    HaylenResult (*setBounds)(void* self, HaylenHandle mesh, HaylenBox3D bounds, HaylenError* error);
+    // Returns what a mesh is now.
+    HaylenResult (*describe)(void* self, HaylenHandle mesh, HaylenGraphics3DMeshes3DDescription* result, HaylenError* error);
+    // Returns a mesh as an object of the registered type `Mesh3D`, which reaches a script as a mesh of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the mesh itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle mesh, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a mesh that a script or another plugin hands over as an object of the registered type `Mesh3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the mesh takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a mesh go, whose memory returns once nothing draws it.
+    HaylenResult (*release)(void* self, HaylenHandle mesh, HaylenError* error);
+} HaylenGraphics3DMeshes3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DModels3DTable`.
+static const char HAYLEN_GRAPHICS3D_MODELS3D_SERVICE[] = "haylen.graphics3d.Models3D";
+
+// The models of plugins: `create` makes one of meshes and materials, and `decode` reads the bytes of a glTF file that the plugin made, downloaded or converted from another format, which go through the same reader with the same limits as a file of the package. An asset type with the value `Model3D` hands one out as the asset `model3d` of a file of its own format. `RenderWorlds3D.addModel` draws one without nodes, and `instantiate` places it in a tree of nodes with its lights, cameras, skeleton and animations.
+typedef struct HaylenGraphics3DModels3DTable {
+    // Makes a model of nodes with meshes and materials at once, as a loader of a format of its own does in `finalize`. The model keeps its meshes and materials, so the handles may go. A mesh without a material and a parent that does not stand before its node fail with `invalid`.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DModels3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Reads the bytes of a GLB file, or of a glTF file whose buffers and images lie inside it, on a worker thread, and makes a model of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback.
+    HaylenResult (*decode)(void* self, varn_dataview* encoded, const HaylenGraphics3DModels3DDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error);
+    // Returns what a model holds.
+    HaylenResult (*describe)(void* self, HaylenHandle model, HaylenGraphics3DModels3DDescription* result, HaylenError* error);
+    // Returns a handle of a mesh of a model, which stays after the model is released.
+    HaylenResult (*getMesh)(void* self, HaylenHandle model, uint32_t mesh, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns a handle of a material of a model, whose changes every instance that draws with it shows.
+    HaylenResult (*getMaterial)(void* self, HaylenHandle model, uint32_t material, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns the place of the material of a name in a model, which `getMaterial` takes. It fails with `notFound` for a name that the model lacks.
+    HaylenResult (*findMaterial)(void* self, HaylenHandle model, HaylenString name, uint32_t* result, HaylenError* error);
+    // Places a model in a tree of 3D nodes, with a node for each node of the file and its meshes, lights, cameras, skeleton, animations and sounds as components, as `model:instantiate` of scripts does. It fails with `failed` for an animated model in an app that leaves out the plugin `haylen.animation3d`.
+    HaylenResult (*instantiate)(void* self, HaylenHandle model, uint64_t tree, uint64_t parent, uint64_t* result, HaylenError* error);
+    // Returns a model as an object of the registered type `Model3D`, which reaches a script as a model of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the model itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle model, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a model that a script or another plugin hands over as an object of the registered type `Model3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the model takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a model go. The instances and the nodes that show it keep what they draw.
+    HaylenResult (*release)(void* self, HaylenHandle model, HaylenError* error);
+} HaylenGraphics3DModels3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DParameters3DTable`.
 static const char HAYLEN_GRAPHICS3D_PARAMETERS3D_SERVICE[] = "haylen.graphics3d.Parameters3D";
@@ -498,6 +956,61 @@ typedef struct HaylenGraphics3DPostEffects3DTable {
     HaylenResult (*set)(void* self, HaylenHandle effect, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
 } HaylenGraphics3DPostEffects3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DRenderWorlds3DTable`.
+static const char HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_SERVICE[] = "haylen.graphics3d.RenderWorlds3D";
+
+// What the 3D renderer draws: worlds of instances of meshes and models, placed in meters, with the lights that light them, which the views of `Views3D` and the views of scripts show. A plugin makes a world of its own or takes the one of the tree of a scene, whose nodes and instances then show together. The other parts of a world, such as its environment, decals, fog and probes, are components of nodes, which `haylen.nodes.Trees.addComponent` adds to the tree of that world. An instance and a light live until they are removed, their owner ends or their world is gone.
+typedef struct HaylenGraphics3DRenderWorlds3DTable {
+    // Makes an empty world, which shows once a view draws it.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DRenderWorlds3DWorldOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle.
+    HaylenResult (*getOfTree)(void* self, uint64_t tree, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns the options of an instance that draws with its shadows on every layer, which a plugin changes before it adds one.
+    void (*getDefaults)(void* self, HaylenGraphics3DRenderWorlds3DOptions* result);
+    // Returns a white directional light of 1 lux from above without shadows, which a plugin changes before it adds one.
+    void (*getDefaultLight)(void* self, HaylenGraphics3DRenderWorlds3DLight* result);
+    // Adds an instance of a mesh to a world.
+    HaylenResult (*addMesh)(void* self, HaylenHandle world, HaylenHandle mesh, HaylenMat4 transform, const HaylenGraphics3DRenderWorlds3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Adds the scene that the file of a model shows to a world, at rest, as one instance: every mesh, cloud of splats and copy of its nodes, which move together. Its lights, cameras, lines, points and animations need nodes, which `Models3D.instantiate` places.
+    HaylenResult (*addModel)(void* self, HaylenHandle world, HaylenHandle model, HaylenMat4 transform, const HaylenGraphics3DRenderWorlds3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Changes how an instance draws, from the next frame.
+    HaylenResult (*setOptions)(void* self, HaylenHandle instance, const HaylenGraphics3DRenderWorlds3DOptions* options, HaylenError* error);
+    // Moves many instances of one or several worlds in one call, which allocates nothing once it held as many. It fails before it moves any instance.
+    HaylenResult (*setTransforms)(void* self, const HaylenHandle* instances, size_t instancesCount, varn_dataview* values, HaylenError* error);
+    // Moves many instances in one call by their positions and rotations, as 3D physics bodies and 3D nodes write them, while each instance keeps its scale. It allocates nothing once it held as many, and it fails before it moves any instance.
+    HaylenResult (*writeTransforms)(void* self, const HaylenHandle* instances, size_t instancesCount, varn_dataview* values, HaylenError* error);
+    // Places an instance somewhere else at once, so no blur of motion joins both places.
+    HaylenResult (*teleport)(void* self, HaylenHandle instance, HaylenMat4 transform, HaylenError* error);
+    // Draws an instance again.
+    HaylenResult (*show)(void* self, HaylenHandle instance, HaylenError* error);
+    // Stops drawing an instance, which keeps its place in its world.
+    HaylenResult (*hide)(void* self, HaylenHandle instance, HaylenError* error);
+    // Shows another mesh in an instance of a mesh. It fails with `invalid` for an instance of a model.
+    HaylenResult (*setMesh)(void* self, HaylenHandle instance, HaylenHandle mesh, HaylenError* error);
+    // Bends the skinned mesh of an instance by the matrices of its joints. It fails with `invalid` for an instance of a model, which bends through the skeleton of its nodes.
+    HaylenResult (*setPalette)(void* self, HaylenHandle instance, varn_dataview* rows, HaylenError* error);
+    // Blends the morph targets of the mesh of an instance. It fails with `invalid` for an instance of a model.
+    HaylenResult (*setMorphWeights)(void* self, HaylenHandle instance, const float* weights, size_t weightsCount, HaylenError* error);
+    // Draws the mesh of an instance once for each matrix, in one draw, such as the trees of a forest. It fails with `invalid` for an instance of a model.
+    HaylenResult (*setCopies)(void* self, HaylenHandle instance, varn_dataview* matrices, const HaylenGraphics3DRenderWorlds3DCopies* copies, HaylenError* error);
+    // Draws the mesh of an instance once again.
+    HaylenResult (*clearCopies)(void* self, HaylenHandle instance, HaylenError* error);
+    // Takes an instance out of its world.
+    HaylenResult (*remove)(void* self, HaylenHandle instance, HaylenError* error);
+    // Adds a light to a world.
+    HaylenResult (*addLight)(void* self, HaylenHandle world, const HaylenGraphics3DRenderWorlds3DLight* light, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Changes a light, from the next frame.
+    HaylenResult (*setLight)(void* self, HaylenHandle light, const HaylenGraphics3DRenderWorlds3DLight* value, HaylenError* error);
+    // Takes a light out of its world.
+    HaylenResult (*removeLight)(void* self, HaylenHandle light, HaylenError* error);
+    // Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a world go with the instances and the lights that plugins added to it, once nothing else holds it. A world of a tree keeps what was added until its owners end.
+    HaylenResult (*release)(void* self, HaylenHandle world, HaylenError* error);
+} HaylenGraphics3DRenderWorlds3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DToneMappings3DTable`.
 static const char HAYLEN_GRAPHICS3D_TONE_MAPPINGS3D_SERVICE[] = "haylen.graphics3d.ToneMappings3D";
 
@@ -508,6 +1021,15 @@ typedef struct HaylenGraphics3DToneMappings3DTable {
     // Removes a tone mapping.
     HaylenResult (*remove)(void* self, HaylenHandle toneMapping, HaylenError* error);
 } HaylenGraphics3DToneMappings3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DViews3DTable`.
+static const char HAYLEN_GRAPHICS3D_VIEWS3D_SERVICE[] = "haylen.graphics3d.Views3D";
+
+// The views of render worlds that plugins draw in a frame, into the screen, into a render target of `haylen.graphics.RenderTargets` or, through the texture of such a target, into anything that shows a texture, such as an image of the UI, a sprite of 2D or a material of 3D.
+typedef struct HaylenGraphics3DViews3DTable {
+    // Draws a world through a camera in this frame, as the world is once the frame ends. A plugin calls it in every frame that shows the view, in a stage from `haylen.stage.update` to `haylen.stage.overlay`.
+    HaylenResult (*render)(void* self, HaylenHandle world, HaylenHandle camera, const HaylenGraphics3DViews3DOptions* options, HaylenError* error);
+} HaylenGraphics3DViews3DTable;
 
 #ifdef __cplusplus
 }
