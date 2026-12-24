@@ -10,6 +10,7 @@
 namespace haylen::ai {
 
 std::size_t UtilitySelector::add(Option option) {
+    requireIdle();
     for (const Consideration& consideration : option.considerations) {
         if (!consideration.input || consideration.minimum == consideration.maximum) {
             throw std::invalid_argument("A consideration needs an input and a range with two different ends.");
@@ -20,7 +21,14 @@ std::size_t UtilitySelector::add(Option option) {
     return options.size() - 1;
 }
 
+void UtilitySelector::requireIdle() const {
+    if (scoring > 0) {
+        throw std::invalid_argument("A utility selector takes no option or consideration while it scores its options. Add it after the choice.");
+    }
+}
+
 std::size_t UtilitySelector::addConsideration(std::size_t option, Consideration consideration) {
+    requireIdle();
     Option& found = options.at(option);
     if (!consideration.input || consideration.minimum == consideration.maximum) {
         throw std::invalid_argument("A consideration needs an input and a range with two different ends.");
@@ -33,6 +41,7 @@ std::size_t UtilitySelector::addConsideration(std::size_t option, Consideration 
 // The compensation raises each factor toward 1 by a share that grows with the factor count, so a product of many good factors stays good.
 float UtilitySelector::score(std::size_t index) const {
     const Option& option = options.at(index);
+    const Scoring running(scoring);
     const std::size_t count = option.considerations.size();
     const float modification = count > 0 ? 1.0F - 1.0F / static_cast<float>(count) : 0.0F;
 

@@ -37,7 +37,7 @@ class UtilitySelector final {
         float score = 0.0F;
     };
 
-    // Returns the index of the option. Throws `std::invalid_argument` when a consideration has no input or an empty range.
+    // Returns the index of the option. Throws `std::invalid_argument` when a consideration has no input or an empty range, and while the selector scores, as from an input that it runs, which `addConsideration` refuses too.
     std::size_t add(Option option);
     // Adds a consideration to the option of the index and returns its index in the option. Throws `std::out_of_range` for an index past the options and `std::invalid_argument` for a consideration without an input or with an empty range.
     std::size_t addConsideration(std::size_t option, Consideration consideration);
@@ -59,7 +59,27 @@ class UtilitySelector final {
     }
 
   private:
+    // Counts a score for as long as it runs, also when an input fails or scores the selector again.
+    class Scoring final {
+      public:
+        explicit Scoring(int& value) noexcept : count(value) {
+            ++count;
+        }
+        ~Scoring() {
+            --count;
+        }
+
+        Scoring(const Scoring&) = delete;
+        Scoring& operator=(const Scoring&) = delete;
+
+      private:
+        int& count;
+    };
+
+    void requireIdle() const;
+
     std::vector<Option> options;
+    mutable int scoring = 0;
     std::vector<float> scoreBuffer;
 };
 

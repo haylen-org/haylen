@@ -278,4 +278,19 @@ TEST(InfluenceMapTest, StampsWithoutARadiusChangeNothing) {
     EXPECT_EQ(map.get(1, 1), 0.0F);
 }
 
+// An input runs while the selector walks its options, so an option that it adds would move them under the walk. The selector refuses it and takes the option once the choice is made.
+TEST(UtilitySelectorTest, RefusesOptionsWhileItScores) {
+    UtilitySelector selector;
+    // clang-format off
+    static_cast<void>(selector.add({.name = "attack", .considerations = {{.name = "range", .input = [&selector] {
+        EXPECT_THROW(static_cast<void>(selector.add({.name = "flee"})), std::invalid_argument);
+        EXPECT_THROW(static_cast<void>(selector.addConsideration(0, {.input = [] { return 1.0F; }})), std::invalid_argument);
+        return 0.5F;
+    }}}}));
+    // clang-format on
+    ASSERT_TRUE(selector.choose().has_value());
+    EXPECT_EQ(selector.size(), 1U);
+    EXPECT_EQ(selector.add({.name = "flee"}), 1U);
+}
+
 } // namespace haylen::ai
