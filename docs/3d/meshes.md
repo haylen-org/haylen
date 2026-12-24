@@ -490,7 +490,7 @@ class Terrain final {
 };
 ```
 
-The primitives are the static functions of `haylen::graphics3d::Primitives3D` in `haylen/3d/graphics/Primitives3D.hpp`, each with a struct of options, such as `Primitives3D::sphere({.radius = 1.0F})`, and the tools are the static functions of `haylen::graphics3d::MeshTools3D` in `haylen/3d/graphics/MeshTools3D.hpp`. Both throw `std::invalid_argument` with the sentence of a mistake, keep no state and touch no GPU, so a job of `core::JobSystem` runs them on any thread while the frame thread draws. The function `MeshTools3D::interleave` takes the attributes with their `MeshData3D::Format`, `MeshData3D::getVertexFormat` names the `gpu::Device::VertexFormat` of each one, and `dilateLightmap`, `stitchLightmap` and `encodeLightmap` work on a `MeshTools3D::Lightmap` over floats that the caller owns.
+The primitives are the static functions of `haylen::graphics3d::Primitives3D` in `haylen/3d/graphics/Primitives3D.hpp`, each with a struct of options, such as `Primitives3D::sphere({.radius = 1.0F})`, and the tools are the static functions of `haylen::graphics3d::MeshTools3D` in `haylen/3d/graphics/MeshTools3D.hpp`. Both throw `std::invalid_argument` with the sentence of a mistake, keep no state and touch no GPU, so a job of `core::JobSystem` runs them on any thread while the frame thread draws. The function `MeshTools3D::interleave` takes the attributes with their `MeshData3D::Format`, `MeshData3D::getVertexFormat` names the `gpu::Device::VertexFormat` of each one, `dilateLightmap` and `stitchLightmap` change the floats of the caller through a `MeshTools3D::Lightmap`, and `encodeLightmap` only reads them, so it takes the width, the height and the floats.
 
 ```cpp
 #include "haylen/3d/graphics/Mesh3D.hpp"

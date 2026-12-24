@@ -1804,14 +1804,14 @@ MeshTools3D::Unwrapped MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapO
     return {.mesh = std::move(result), .width = static_cast<int>(atlas->width), .height = static_cast<int>(atlas->height)};
 }
 
-void MeshTools3D::checkLightmap(const Lightmap& lightmap) {
-    if (lightmap.width < 1 || lightmap.width > 8192 || lightmap.height < 1 || lightmap.height > 8192) {
-        throw std::invalid_argument(std::format("The sides of a lightmap must be from 1 to 8192 texels, but they are {} and {}.", lightmap.width, lightmap.height));
+void MeshTools3D::checkLightmap(int width, int height, std::span<const float> texels) {
+    if (width < 1 || width > 8192 || height < 1 || height > 8192) {
+        throw std::invalid_argument(std::format("The sides of a lightmap must be from 1 to 8192 texels, but they are {} and {}.", width, height));
     }
 
-    const std::size_t needed = static_cast<std::size_t>(lightmap.width) * static_cast<std::size_t>(lightmap.height) * 4;
-    if (lightmap.texels.size() != needed) {
-        throw std::invalid_argument(std::format("A lightmap of {} by {} texels holds {} numbers, four for each texel, not {}.", lightmap.width, lightmap.height, needed, lightmap.texels.size()));
+    const std::size_t needed = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    if (texels.size() != needed) {
+        throw std::invalid_argument(std::format("A lightmap of {} by {} texels holds {} numbers, four for each texel, not {}.", width, height, needed, texels.size()));
     }
 }
 
@@ -1821,7 +1821,7 @@ void MeshTools3D::checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap
         throw std::invalid_argument("A lightmap lies on the second texture coordinates of its mesh, which this mesh lacks. Unwrap the mesh first.");
     }
 
-    checkLightmap(lightmap);
+    checkLightmap(lightmap.width, lightmap.height, lightmap.texels);
 }
 
 void MeshTools3D::dilateLightmap(const MeshData3D& mesh, const Lightmap& lightmap, int distance) {
@@ -1884,18 +1884,18 @@ bool MeshTools3D::isLightmapSeam(const MeshData3D& mesh, const std::array<std::u
     return apart;
 }
 
-graphics::Image MeshTools3D::encodeLightmap(const Lightmap& lightmap, float range) {
-    checkLightmap(lightmap);
+graphics::Image MeshTools3D::encodeLightmap(int width, int height, std::span<const float> texels, float range) {
+    checkLightmap(width, height, texels);
     if (!(std::isfinite(range) && range > 0.0F)) {
         throw std::invalid_argument("The range of a lightmap must be a finite number above 0.");
     }
 
     // The alpha rounds up, so the colors that it scales never pass 1. Its fourth power reaches from the glow beside a lamp to the dark end of a room in steps so small that the blend of two texels stays close to the blend of their light, and the colors keep the fine steps of each texel.
-    std::vector<std::uint8_t> pixels(lightmap.texels.size());
+    std::vector<std::uint8_t> pixels(texels.size());
     for (std::size_t texel = 0; texel < pixels.size(); texel += 4) {
         std::array<float, 3> light{};
         for (std::size_t channel = 0; channel < light.size(); ++channel) {
-            light[channel] = std::clamp(lightmap.texels[texel + channel] / range, 0.0F, 1.0F);
+            light[channel] = std::clamp(texels[texel + channel] / range, 0.0F, 1.0F);
         }
 
         const float alpha = std::ceil(std::sqrt(std::sqrt(std::max({light[0], light[1], light[2]}))) * 255.0F);
@@ -1906,7 +1906,7 @@ graphics::Image MeshTools3D::encodeLightmap(const Lightmap& lightmap, float rang
         }
     }
 
-    return {lightmap.width, lightmap.height, std::move(pixels)};
+    return {width, height, std::move(pixels)};
 }
 
 MeshTools3D::ByteSize MeshTools3D::getByteSize(const MeshData3D& mesh) {

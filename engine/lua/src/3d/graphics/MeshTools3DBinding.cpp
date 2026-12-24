@@ -484,7 +484,9 @@ int MeshTools3DBinding::stitchLightmap(lua_State* L) {
 
 // Returns the `Image` that the option `lightMap` of a material takes once it is a texture of linear values.
 int MeshTools3DBinding::encodeLightmap(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics::Image>(L, std::make_shared<haylen::graphics::Image>(MeshTools3D::encodeLightmap(readLightmap(L, 1), static_cast<float>(luaL_optnumber(L, 2, 8.0)))));
+    const MeshTools3D::Lightmap lightmap = readLightmap(L, 1);
+    const auto range = static_cast<float>(luaL_optnumber(L, 2, 8.0));
+    lua::Userdata::emplace<haylen::graphics::Image>(L, std::make_shared<haylen::graphics::Image>(MeshTools3D::encodeLightmap(lightmap.width, lightmap.height, lightmap.texels, range)));
     return 1;
 }
 

@@ -314,7 +314,7 @@ LightmapFile::Page LightmapBaker::bakePage(const LightmapPages::Layout& layout, 
 
     const float brightest = *std::ranges::max_element(filled.light);
     const float range = brightest > 0.0F ? brightest : 1.0F;
-    const graphics::Image image = graphics3d::MeshTools3D::encodeLightmap({.width = size.width, .height = size.height, .texels = filled.light}, range);
+    const graphics::Image image = graphics3d::MeshTools3D::encodeLightmap(size.width, size.height, filled.light, range);
     LightmapFile::Page made{.light = image.encodePng(), .range = range};
     if (request.options.directional) {
         made.directions = graphics::Image(size.width, size.height, std::move(filled.directions)).encodePng();

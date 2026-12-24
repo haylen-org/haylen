@@ -270,8 +270,8 @@ class MeshTools3D final {
     // Moves the texels around the edges of the surface that two charts share, as little as it takes, until both sides of each edge sample the same light, so no line shows where a smooth surface goes from one chart to the next. A lightmap takes its dilation first, since the samples along an edge read the texels around the charts too. Throws `std::invalid_argument` as `dilateLightmap` does, and for iterations outside 1 to 1024 or an angle outside 0 to pi.
     static void stitchLightmap(const MeshData3D& mesh, const Lightmap& lightmap, const StitchOptions& options);
 
-    // Encodes a lightmap as the image that the option `lightMap` of a material reads, its light over the range as RGBM: the colors times the fourth power of the alpha times the range give the light back, in steps of less than one part in a hundred down to a millionth of the range, and light above the range stays at the range. A texture takes the image as linear values. Throws `std::invalid_argument` for a size or texels as `dilateLightmap` does, and for a range that is not a finite number above 0.
-    [[nodiscard]] static graphics::Image encodeLightmap(const Lightmap& lightmap, float range = 8.0F);
+    // Encodes the light of a lightmap of the width and the height, four floats for each texel, the top row first, as the image that the option `lightMap` of a material reads, its light over the range as RGBM: the colors times the fourth power of the alpha times the range give the light back, in steps of less than one part in a hundred down to a millionth of the range, and light above the range stays at the range. A texture takes the image as linear values. Throws `std::invalid_argument` for a size or texels as `dilateLightmap` does, and for a range that is not a finite number above 0.
+    [[nodiscard]] static graphics::Image encodeLightmap(int width, int height, std::span<const float> texels, float range = 8.0F);
 
     [[nodiscard]] static ByteSize getByteSize(const MeshData3D& mesh);
 
@@ -303,7 +303,7 @@ class MeshTools3D final {
     [[nodiscard]] static std::vector<std::uint8_t> findFlatEdges(const MeshData3D& mesh, float edgeAngle);
     [[nodiscard]] static std::array<std::uint32_t, 3> getCornerBits(const std::array<std::size_t, 3>& order, std::uint8_t flatSides) noexcept;
     [[nodiscard]] static std::uint64_t getCornerKey(std::uint32_t vertex, std::uint32_t bits) noexcept;
-    static void checkLightmap(const Lightmap& lightmap);
+    static void checkLightmap(int width, int height, std::span<const float> texels);
     static void checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap);
     [[nodiscard]] static MeshData3D poseVertices(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D* skin, std::span<const math::Mat4> palette);
     static void refreshNormals(MeshData3D& mesh, bool tangents);
