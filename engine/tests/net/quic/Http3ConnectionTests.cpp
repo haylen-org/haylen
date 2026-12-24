@@ -191,6 +191,16 @@ TEST_F(Http3ConnectionTest, CarriesADatagramWhole) {
     EXPECT_EQ(client.datagrams, std::vector<std::string>{"State."});
 }
 
+// Anyone may send a server a packet that looks like the first one of a client, so one that starts no handshake leaves nothing behind.
+TEST_F(Http3ConnectionTest, StartsNoConnectionForADamagedFirstPacket) {
+    flush(client);
+    ASSERT_FALSE(client.packets.empty());
+    std::vector<std::byte> damaged = client.packets.front();
+    damaged.back() ^= std::byte{1};
+    EXPECT_EQ(Http3Connection::accept(*serverTls, address, kClientPort, damaged, server, routes), nullptr);
+    EXPECT_TRUE(server.events.empty());
+}
+
 // The other side allows a bounded number of streams at once and makes room as they end, so a session that lasts opens any number of them.
 TEST_F(Http3ConnectionTest, OpensStreamsForAsLongAsTheSessionLasts) {
     constexpr std::size_t kStreams = QuicConnection::kMaxStreams * 2;

@@ -163,7 +163,15 @@ std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const
     // The client sends to the ID that it picked until it hears the ID of the server, so both reach the connection.
     quic->addRoute({header.dcid.data, header.dcid.datalen});
     quic->addRoute({source.data, source.datalen});
+
+    // A first datagram without the start of a handshake ends the connection before its owner has it, so nobody hears of it, and the client sends the start again.
+    quic->reportsClose = false;
     quic->receive(address, port, datagram);
+    if (quic->isClosed()) {
+        return nullptr;
+    }
+
+    quic->reportsClose = true;
     return quic;
 }
 
@@ -372,6 +380,7 @@ void QuicConnection::fail(int error) {
         end("The connection ended, since no packet of the other side arrived for 30 seconds.");
         return;
     case NGTCP2_ERR_DROP_CONN:
+    case NGTCP2_ERR_RETRY:
         end("The connection ended, since the other side no longer knows it.");
         return;
     case NGTCP2_ERR_CRYPTO:
