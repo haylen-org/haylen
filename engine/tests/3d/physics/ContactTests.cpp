@@ -226,6 +226,20 @@ TEST_F(PhysicsContact3DTest, MeasuresABodyAtRestAsStillInEveryCollisionStep) {
     EXPECT_NEAR(world.getContactPersists().front().speed, 0.0F, 0.01F);
 }
 
+// The ball starts out of reach of the floor in the first collision step and strikes it in the second, so the two never part for a whole step.
+TEST_F(PhysicsContact3DTest, GoesOnWithAContactThatPartsAndMeetsAgainWithinOneStep) {
+    World world({.collisionSteps = 2, .sleepEnabled = false}, backend);
+    addFloor(world);
+    Body bouncing = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
+    ASSERT_EQ(run(world, 60).begins, 1U);
+
+    bouncing.setPosition({0.0F, 0.53F, 0.0F});
+    bouncing.setLinearVelocity({0.0F, -5.0F, 0.0F});
+    const Counts counts = run(world, 1);
+    EXPECT_EQ(counts.begins, 0U);
+    EXPECT_EQ(counts.ends, 0U);
+}
+
 TEST_F(PhysicsContact3DTest, EndsTheContactsOfASleepingBodyThatGoesOrIsTurnedOff) {
     World world({}, backend);
     addFloor(world);

@@ -172,7 +172,7 @@ JPH::ValidateResult ContactRecorder3D::OnContactValidate(const JPH::Body& first,
     return refused ? JPH::ValidateResult::RejectAllContactsForThisBodyPair : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
 }
 
-// The first part of a pair that touches begins its contact, and the events of a sensor name the sensor first.
+// The first part of a pair that touches begins its contact, and the events of a sensor name the sensor first. A pair that parted in an earlier collision step of the same step has not ended, so its contact goes on without a new begin.
 void ContactRecorder3D::OnContactAdded(const JPH::Body& first, const JPH::Body& second, const JPH::ContactManifold& manifold, JPH::ContactSettings& settings) {
     const Body::Events firstEvents = BodyEvents3D::get(first.GetUserData());
     const Body::Events secondEvents = BodyEvents3D::get(second.GetUserData());
@@ -211,13 +211,16 @@ void ContactRecorder3D::OnContactAdded(const JPH::Body& first, const JPH::Body& 
     }
 
     if (reportsSensor) {
-        pair.end = Kind::SensorEnd;
-        contact.kind = Kind::SensorBegin;
-        pending.push_back({.event = contact, .parts = parts});
+        if (!pair.end) {
+            pair.end = Kind::SensorEnd;
+            contact.kind = Kind::SensorBegin;
+            pending.push_back({.event = contact, .parts = parts});
+        }
+
         return;
     }
 
-    if (reportsContact) {
+    if (reportsContact && !pair.end) {
         pair.end = Kind::ContactEnd;
         contact.kind = Kind::ContactBegin;
         pending.push_back({.event = contact, .parts = parts});
