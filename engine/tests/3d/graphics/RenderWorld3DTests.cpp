@@ -861,6 +861,23 @@ TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
     EXPECT_EQ(hits[1].instance, twin);
 }
 
+// A ray passes an instance and a copy that a scale of 0 along an axis squashes flat, such as a bar that grows from the ground, and meets what lies behind them.
+TEST_F(RenderWorld3DTest, RaysPassWhatATransformSquashesFlat) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D pickable = Mesh3D::create(device, data, {.pickable = true});
+    const math::Mat4 flat = math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {1.0F, 0.0F, 1.0F});
+    static_cast<void>(world.add({.mesh = pickable, .materials = {material}, .transform = flat}));
+    const MeshInstance3D batch = world.add({.mesh = pickable, .materials = {material}});
+    world.setBatch(batch, std::array{flat, movedBy({0.0F, 0.0F, -4.0F})});
+
+    const std::optional<RenderWorld3D::Hit> hit = world.raycast({{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}, {});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->instance, batch);
+    EXPECT_EQ(hit->copy, 1U);
+}
+
 // A ray meets the copies of a batch in the space of their instance and tells which copy it met, and an empty batch meets nothing.
 TEST_F(RenderWorld3DTest, RaycastMeetsEachCopyOfABatch) {
     MeshData3D data;

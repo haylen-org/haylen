@@ -1192,8 +1192,12 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
     return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
 }
 
-// A cap in front of the triangles that the ray meets hides them.
+// A ray enters the space of a mesh by the inverse of its transform, which one that squashes the mesh flat lacks. A cap in front of the triangles that the ray meets hides them.
 std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
+    if (!transform.isAffine() || !transform.getLinear().isInvertible()) {
+        return std::nullopt;
+    }
+
     const std::optional<Hit> met = hitTriangles(place, transform, ray, reach, camera);
     const std::optional<Hit> cap = hitCap(place, transform, ray, met ? met->distance : reach, camera);
     return cap ? cap : met;
