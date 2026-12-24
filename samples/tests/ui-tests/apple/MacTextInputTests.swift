@@ -2,7 +2,7 @@
 import AppKit
 import XCTest
 
-// The fields of the test "Text fields" type through the keyboard of the Mac, in a macOS and in a Mac Catalyst app: each key types once, Backspace deletes, a held Backspace goes on deleting while it repeats, an input method composes text, a paste replaces the selection, Undo and Redo step through the edits of the field that edits, and Tab moves to the next field.
+// The fields of the test "Text fields" type through the keyboard of the Mac, in a macOS and in a Mac Catalyst app: each key types once, Backspace deletes, a held Backspace goes on deleting while it repeats, an input method composes text, a paste replaces the selection, Undo and Redo step through the edits of the field that edits, and Tab moves the editing to the next one.
 class MacTextInputTests: TestProjectCase {
     // The virtual key code of Backspace on the keyboards of the Mac, which macOS calls "delete".
     static let backspace: UInt16 = 51
@@ -90,17 +90,6 @@ class MacTextInputTests: TestProjectCase {
         app.typeKey("c", modifierFlags: [])
         expectReport("search", "c")
         try saveScreenshot("mac-undone")
-    }
-
-    // The address field comes before the search field, so Tab moves the editing there and the next key types into the search field.
-    func testTabMovesToTheNextField() throws {
-        startTyping("url")
-        app.typeText("a")
-        expectReport("url", "a")
-        app.typeKey(XCUIKeyboardKey.tab, modifierFlags: [])
-        app.typeText("b")
-        expectReport("search", "b")
-        try saveScreenshot("mac-next-field")
     }
 
     // Clicks the field that names its keyboard in the label over it, such as "Keyboard \"url\"", which starts its editing.

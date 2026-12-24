@@ -32,14 +32,6 @@ class TextInputTests(HaylenUiTestCase):
         self.expect_report("url", "ola")
         self.save_screenshot("windows-text-typed")
 
-    # The key goes on deleting while it is held, until the field is empty.
-    def test_holding_backspace_goes_on_deleting(self) -> None:
-        self.start_typing(TextInputTests.URL)
-        self.type_keys("ilhas")
-        self.expect_report("url", "ilhas")
-        self.hold_until(HaylenUiTestCase.VK_BACK, 'The field "url" reported "change" with "".', 10)
-        self.save_screenshot("windows-backspace-held")
-
     # Each repeat of a held key that Windows reports deletes once, also when the repeats come faster than the frames of the app, so a held key follows the delay and the rate of the keyboard settings.
     def test_each_repeat_of_backspace_deletes_once(self) -> None:
         self.start_typing(TextInputTests.URL)

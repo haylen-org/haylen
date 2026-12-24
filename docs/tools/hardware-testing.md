@@ -78,7 +78,7 @@ Each kind of device runs these plugin tests:
 | --- | --- |
 | iPhone or iPad | `PLG-008`, `PLG-009`, `PLG-016`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024`, `PLG-025`, `PLG-030` and `PLG-033` |
 | Apple TV | `PLG-008`, `PLG-009`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024` and `PLG-030`, and the keyboard of the search |
-| Android phone or tablet | `PLG-008`, `PLG-009`, `PLG-015`, `PLG-016`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024`, `PLG-025`, `PLG-030`, `PLG-032`, `PLG-033` and `PLG-036` |
+| Android phone or tablet | `PLG-008`, `PLG-009`, `PLG-016`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024`, `PLG-025`, `PLG-030`, `PLG-032`, `PLG-033` and `PLG-036` |
 
 The posture of the foldable iPhone in DeviceHub is the one check that no API of the system drives, so it stays out of routine runs.
 

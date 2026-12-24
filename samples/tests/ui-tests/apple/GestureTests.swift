@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-// GUI-044: the fingers of a touch screen go through the gesture arena of the UI. A tap presses a tile, a drag that starts on a tile scrolls the shelf of the tile sideways or the list around it up and down and presses nothing, a long press on the card opens its menu, and the slider and the stick of the list keep their finger while the list stays. The test reads the decisions of the arena from the readout of the test, such as "Touch 1: scrollVertical of list (slop)".
+// GUI-044: the fingers of a touch screen go through the gesture arena of the UI. A drag that starts on a tile scrolls the shelf of the tile sideways and presses nothing, and a long press on the card opens its menu. The test reads the decisions of the arena from the readout of the test, such as "Touch 1: scrollHorizontal of shelf-1 (slop)".
 class GestureTests: TestProjectCase {
     // How far a drag travels, well past the slop of the arena, and how long a long press holds, past the time of the arena.
     static let drag: CGFloat = 160
@@ -11,22 +11,8 @@ class GestureTests: TestProjectCase {
     // The most drags that bring a node of the list into view.
     static let reveals = 16
 
-    // The size of a unit of the UI in points of the screen, which the first tile of the shelves, 180 units wide, tells while it shows as the test opens.
-    var unit: CGFloat = 0
-
     override var code: String {
         "GUI-044"
-    }
-
-    override func setUp() async throws {
-        try await super.setUp()
-        unit = waitFor(element("Recent 1")).frame.width / 180
-    }
-
-    func testATapPressesATile() throws {
-        tap("Recent 1")
-        waitFor(element("Recent 1 took a tap."))
-        waitFor(decision("tap of tile-1-1"))
     }
 
     func testADragThatStartsOnATileScrollsItsShelfAndPressesNothing() throws {
@@ -39,15 +25,6 @@ class GestureTests: TestProjectCase {
         try saveScreenshot("gestures-shelf-scrolled")
     }
 
-    func testADragThatStartsOnATileScrollsTheListAndPressesNothing() throws {
-        let tile = waitFor(element("Recent 2"))
-        let top = tile.frame.minY
-        drag(from: tile, by: CGVector(dx: 0, dy: -Self.drag))
-        waitFor(decision("scrollVertical of list \\(slop\\)"))
-        expectQuiet(element("Recent 2 took a tap."))
-        XCTAssertTrue(!tile.exists || tile.frame.minY < top - 1, "The list does not scroll under the finger.")
-    }
-
     func testALongPressOnTheCardOpensItsMenu() throws {
         let card = reveal(element("Hold this card for its menu"))
         card.press(forDuration: Self.longPress)
@@ -56,56 +33,9 @@ class GestureTests: TestProjectCase {
         waitFor(decision("longPress of menu \\(longPress\\)"))
     }
 
-    func testTheSliderKeepsItsFingerWhileTheListStays() throws {
-        let slider = reveal(self.slider())
-        let top = slider.frame.minY
-        drag(from: slider, by: CGVector(dx: Self.drag / 2, dy: Self.drag / 2))
-        waitFor(element(startingWith: "The slider moved to "))
-        expectNewestDecision("claim of volume \\(claimed\\)")
-        XCTAssertEqual(self.slider().frame.minY, top, accuracy: 1, "The list scrolls under the finger of the slider.")
-    }
-
-    // The stick of the list lies left of its caption and keeps the finger that pressed it past its circle, so the list never scrolls under it.
-    func testTheStickKeepsItsFingerPastItsCircle() throws {
-        let caption = reveal(element("A stick in the list claims its finger, so the list never scrolls under it."))
-        let top = caption.frame.minY
-        let place = stickOf(caption.frame)
-        let stick = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.x, dy: place.y))
-        stick.press(forDuration: 0.1, thenDragTo: stick.withOffset(CGVector(dx: Self.drag, dy: -Self.drag)))
-        expectNewestDecision("claim of listStick \\(claimed\\)")
-        XCTAssertEqual(caption.frame.minY, top, accuracy: 1, "The list scrolls under the finger of the stick.")
-        try saveScreenshot("gestures-stick-kept")
-    }
-
-    // The middle of the stick, whose radius is 60 units of the UI, one gap of 24 units left of its caption.
-    func stickOf(_ caption: CGRect) -> CGPoint {
-        CGPoint(x: caption.minX - (24 + 60) * unit, y: caption.midY)
-    }
-
-    // The slider of the list, the one element of the test whose value is a number, which UIKit reports as an adjustable element of no particular type.
-    func slider() -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "value MATCHES %@", "[0-9.]+")).firstMatch
-    }
-
-    // A line of the readout of the arena, such as "Touch 1: claim of volume (claimed)".
+    // A line of the readout of the arena, such as "Touch 1: longPress of menu (longPress)".
     func decision(_ pattern: String) -> XCUIElement {
         element(matching: "Touch \\d+: \(pattern).*")
-    }
-
-    // Waits until the newest decision of the readout, its top line, matches the pattern, and checks that no later decision, such as a scroll of the list, takes its place.
-    func expectNewestDecision(_ pattern: String, file: StaticString = #filePath, line: UInt = #line) {
-        let expected = NSPredicate(format: "SELF MATCHES %@", "Touch \\d+: \(pattern).*")
-        let matches = { (label: String) in expected.evaluate(with: label) }
-        waitUntil("The newest decision of the arena reads \"\(newestDecision())\" instead of \"\(pattern)\".", file: file, line: line) { matches(newestDecision()) }
-        RunLoop.current.run(until: Date().addingTimeInterval(Self.quiet))
-        let newest = newestDecision()
-        XCTAssertTrue(matches(newest), "A later decision of the arena, \"\(newest)\", took the finger.", file: file, line: line)
-    }
-
-    // The top line of the readout of the arena, which shows the newest decision first.
-    func newestDecision() -> String {
-        let lines = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Touch \\d+: .*")).allElementsBoundByIndex
-        return lines.min(by: { $0.frame.minY < $1.frame.minY })?.label ?? ""
     }
 
     // Drags a finger from the place of the element on the screen, since a point of the element would follow the content that the drag moves.

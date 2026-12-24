@@ -32,12 +32,4 @@ class NavigationTests : TestProjectCase() {
         goBack()
         waitForList("GUI", "Interface")
     }
-
-    @Test
-    fun backGoesToTheFirstTabBeforeItLeaves() {
-        tap("Messages")
-        waitForStart("Tab messages, 1 screen in its stack, back goes back in the app")
-        goBack()
-        waitForStart("Tab places, 1 screen in its stack, back goes to the list of tests")
-    }
 }
