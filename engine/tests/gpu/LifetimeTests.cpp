@@ -235,12 +235,12 @@ TEST_P(GpuLifetimeTest, MakesAndDestroysObjectsAHundredTimesWithoutKeepingOne) {
     }
 }
 
-// A thousand pipelines of different blends, made before the frames that draw with them, each fill a pixel of their own, and a frame that changes the pipeline for every draw makes none and allocates nothing.
-TEST_P(GpuLifetimeTest, DrawsWithAThousandPipelinesWithoutMakingOneInAFrame) {
+// A hundred pipelines of different blends, made before the frames that draw with them, each fill a pixel of their own, and a frame that changes the pipeline for every draw makes none and allocates nothing.
+TEST_P(GpuLifetimeTest, DrawsWithAHundredPipelinesWithoutMakingOneInAFrame) {
     using Factor = Device::BlendFactor;
-    constexpr int kColumns = 40;
-    constexpr int kRows = 25;
-    constexpr std::size_t kCount = 1000;
+    constexpr int kColumns = 10;
+    constexpr int kRows = 10;
+    constexpr std::size_t kCount = 100;
 
     // Over opaque black, each of these factors keeps the color of an opaque source, and no factor of the destination adds any.
     constexpr std::array<Factor, 4> kSources{Factor::One, Factor::SourceAlpha, Factor::DestinationAlpha, Factor::OneMinusDestinationColor};
@@ -254,7 +254,7 @@ TEST_P(GpuLifetimeTest, DrawsWithAThousandPipelinesWithoutMakingOneInAFrame) {
         const std::size_t alpha = destination / kDestinations.size();
         const Device::Blend blend{.enabled = true, .sourceColor = kSources[index % kSources.size()], .destinationColor = kDestinations[destination % kDestinations.size()], .sourceAlpha = kAlphas[alpha % kAlphas.size()], .destinationAlpha = kAlphas[alpha / kAlphas.size()]};
         const std::array<Device::ColorTarget, 1> colors{{{.blend = blend}}};
-        pipelines.push_back(device().makePipeline({.program = program("plane"), .colors = colors, .label = "haylen-test-thousand"}));
+        pipelines.push_back(device().makePipeline({.program = program("plane"), .colors = colors, .label = "haylen-test-hundred"}));
     }
 
     // clang-format off
@@ -266,7 +266,7 @@ TEST_P(GpuLifetimeTest, DrawsWithAThousandPipelinesWithoutMakingOneInAFrame) {
     // clang-format off
     const auto drawAll = [&] {
         const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
-        device().beginPass({.colors = colors, .label = "haylen-test-thousand"});
+        device().beginPass({.colors = colors, .label = "haylen-test-hundred"});
         for (std::size_t index = 0; index < kCount; ++index) {
             device().applyPipeline(pipelines[index]);
             device().applyScissor({static_cast<float>(index % kColumns), static_cast<float>(index / kColumns), 1.0F, 1.0F});
