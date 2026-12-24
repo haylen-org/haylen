@@ -110,6 +110,15 @@ class Model3DTest : public ::testing::Test {
         document["buffers"][0]["byteLength"] = file.binary.size();
     }
 
+    // Shifts each texture of the values of an extension that has no transform by an eighth of its width for its index and one more, so a map tells which texture it reads.
+    static void shiftTextures(core::Json& values) {
+        for (core::Json& value : values) {
+            if (value.is_object() && !value.contains("extensions")) {
+                value["extensions"]["KHR_texture_transform"]["offset"] = {static_cast<float>(value["index"].get<int>() + 1) * 0.125F, 0.0F};
+            }
+        }
+    }
+
     [[nodiscard]] static std::optional<std::size_t> findNode(const ModelData3D& data, const std::string& name) {
         for (std::size_t node = 0; node < data.nodes.size(); ++node) {
             if (data.nodes[node].name == name) {
@@ -195,19 +204,6 @@ TEST_F(Model3DTest, TranscodesTheKtx2ImagesOfTexturesForTheDevice) {
     EXPECT_NEAR(static_cast<int>(maps->pixels[7 * 4 + 2]), 220, 8);
 }
 
-// The transmission and thickness textures of glTF become the maps of the material, each a layer of its map texture, next to the factors that they scale.
-TEST_F(Model3DTest, ReadsTheTransmissionAndThicknessTexturesAsMaps) {
-    const ModelData3D data = read("transmission-volume.glb");
-    ASSERT_EQ(data.materials.size(), 1U);
-    const ModelData3D::Material& glass = data.materials[0];
-    EXPECT_FLOAT_EQ(glass.options.transmission, 1.0F);
-    EXPECT_FLOAT_EQ(glass.options.thickness, 0.5F);
-    EXPECT_EQ(glass.options.transmissionMap.layer, 0);
-    EXPECT_EQ(glass.options.thicknessMap.layer, 1);
-    ASSERT_NE(glass.maps, nullptr);
-    EXPECT_EQ(glass.maps->count, 2);
-}
-
 // A glTF material may cut its surface by its alpha and let light through what stays, so it keeps its mask with its cutoff next to its transmission, and an instance of its model draws.
 TEST_F(Model3DTest, KeepsTheMaskOfATransmissiveMaterial) {
     const ModelData3D data = read("transmission-mask.glb");
@@ -237,15 +233,148 @@ TEST_F(Model3DTest, ReadsTheCutoffsAndIndicesPastTheRangeOfAMaterial) {
     }
 }
 
-// The retroreflection of glTF becomes the retroreflection of the material, whose texture is a map of a layer of its map texture.
-TEST_F(Model3DTest, ReadsTheRetroreflectionOfMaterials) {
-    const ModelData3D data = read("retroreflection.glb");
-    ASSERT_EQ(data.materials.size(), 1U);
-    const ModelData3D::Material& sign = data.materials[0];
-    EXPECT_FLOAT_EQ(sign.options.retroreflection, 0.8F);
-    EXPECT_EQ(sign.options.retroreflectionMap.layer, 0);
-    ASSERT_NE(sign.maps, nullptr);
-    EXPECT_EQ(sign.maps->count, 1);
+// Every layer that an extension of glTF gives a material takes the values and the maps that the file names for it and no others, with its colors, which glTF gives in linear light, in sRGB, and with each map where the transform of its texture places it.
+TEST_F(Model3DTest, ReadsTheLayersOfMaterials) {
+    using Map = Material3D::Map;
+    struct Case {
+        const char* name;
+        const char* material;
+        Material3D::Options options;
+        int layers = 0;
+    };
+
+    // The colors of sRGB of 0.2, 0.25 and 0.5 in linear light.
+    constexpr math::Color kColor{0.484529F, 0.537099F, 0.735357F, 1.0F};
+    constexpr Map kFirst{.layer = 0, .transform = {.offset = {0.125F, 0.0F}}, .wrapU = graphics::Texture::Wrap::Clamp, .wrapV = graphics::Texture::Wrap::Mirror};
+    constexpr Map kSecond{.layer = 1, .transform = {.offset = {0.25F, 0.0F}}, .wrapU = graphics::Texture::Wrap::Clamp, .wrapV = graphics::Texture::Wrap::Mirror};
+    constexpr Map kThird{.layer = 2, .transform = {.offset = {0.375F, 0.0F}}, .wrapU = graphics::Texture::Wrap::Clamp, .wrapV = graphics::Texture::Wrap::Mirror};
+    // clang-format off
+    const std::vector<Case> cases{
+        {
+            .name = "The transform of the base color",
+            .material = R"({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "texCoord": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, -0.25], "rotation": 0.75, "scale": [2, 3], "texCoord": 1}}}}})",
+            .options = {.baseColorTransform = {.texCoord = 1, .offset = {0.5F, -0.25F}, .rotation = 0.75F, .scale = {2.0F, 3.0F}}},
+        },
+        {
+            .name = "The transform of a map",
+            .material = R"({"extensions": {"KHR_materials_clearcoat": {"clearcoatFactor": 0.75, "clearcoatTexture": {"index": 0, "texCoord": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, -0.25], "rotation": 0.75, "scale": [2, 3], "texCoord": 1}}}}}})",
+            .options = {.clearcoat = 0.75F, .clearcoatMap = {.layer = 0, .transform = {.texCoord = 1, .offset = {0.5F, -0.25F}, .rotation = 0.75F, .scale = {2.0F, 3.0F}}, .wrapU = kFirst.wrapU, .wrapV = kFirst.wrapV}},
+            .layers = 1,
+        },
+        {
+            .name = "The clear coat",
+            .material = R"({"extensions": {"KHR_materials_clearcoat": {"clearcoatFactor": 0.75, "clearcoatTexture": {"index": 0}, "clearcoatRoughnessFactor": 0.25, "clearcoatRoughnessTexture": {"index": 1}, "clearcoatNormalTexture": {"index": 2, "scale": 0.5}}}})",
+            .options = {.clearcoat = 0.75F, .clearcoatRoughness = 0.25F, .clearcoatNormalScale = 0.5F, .clearcoatMap = kFirst, .clearcoatRoughnessMap = kSecond, .clearcoatNormalMap = kThird},
+            .layers = 3,
+        },
+        {
+            .name = "The specular layer",
+            .material = R"({"extensions": {"KHR_materials_specular": {"specularFactor": 0.75, "specularTexture": {"index": 0}, "specularColorFactor": [0.2, 0.25, 0.5], "specularColorTexture": {"index": 1}}}})",
+            .options = {.specular = 0.75F, .specularColor = kColor, .specularMap = kFirst, .specularColorMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The sheen",
+            .material = R"({"extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.2, 0.25, 0.5], "sheenColorTexture": {"index": 0}, "sheenRoughnessFactor": 0.75, "sheenRoughnessTexture": {"index": 1}}}})",
+            .options = {.sheenColor = kColor, .sheenRoughness = 0.75F, .sheenColorMap = kFirst, .sheenRoughnessMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The iridescence",
+            .material = R"({"extensions": {"KHR_materials_iridescence": {"iridescenceFactor": 0.75, "iridescenceTexture": {"index": 0}, "iridescenceIor": 1.75, "iridescenceThicknessMinimum": 250, "iridescenceThicknessMaximum": 550, "iridescenceThicknessTexture": {"index": 1}}}})",
+            .options = {.iridescence = 0.75F, .iridescenceIor = 1.75F, .iridescenceThicknessMinimum = 250.0F, .iridescenceThicknessMaximum = 550.0F, .iridescenceMap = kFirst, .iridescenceThicknessMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The anisotropy",
+            .material = R"({"extensions": {"KHR_materials_anisotropy": {"anisotropyStrength": 0.75, "anisotropyRotation": 0.5, "anisotropyTexture": {"index": 0}}}})",
+            .options = {.anisotropy = 0.75F, .anisotropyRotation = 0.5F, .anisotropyMap = kFirst},
+            .layers = 1,
+        },
+        {
+            .name = "The diffuse transmission",
+            .material = R"({"extensions": {"KHR_materials_diffuse_transmission": {"diffuseTransmissionFactor": 0.75, "diffuseTransmissionTexture": {"index": 0}, "diffuseTransmissionColorFactor": [0.2, 0.25, 0.5], "diffuseTransmissionColorTexture": {"index": 1}}}})",
+            .options = {.diffuseTransmission = 0.75F, .diffuseTransmissionColor = kColor, .diffuseTransmissionMap = kFirst, .diffuseTransmissionColorMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The scatter of the transmission",
+            .material = R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_scatter": {"scatterStrengthFactor": 0.75, "scatterStrengthTexture": {"index": 0}, "multiscatterColorFactor": [0.2, 0.25, 0.5], "multiscatterColorTexture": {"index": 1}, "scatterAnisotropy": -0.5}}})",
+            .options = {.transmission = 1.0F, .transmissionScatter = 0.75F, .transmissionScatterColor = kColor, .transmissionScatterAnisotropy = -0.5F, .transmissionScatterMap = kFirst, .transmissionScatterColorMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The retroreflection",
+            .material = R"({"extensions": {"KHR_materials_retroreflection": {"retroreflectionFactor": 0.75, "retroreflectionTexture": {"index": 0}}}})",
+            .options = {.retroreflection = 0.75F, .retroreflectionMap = kFirst},
+            .layers = 1,
+        },
+        {
+            .name = "The volume of a round body",
+            .material = R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.75, "transmissionTexture": {"index": 0}}, "KHR_materials_volume": {"thicknessFactor": 0.5, "thicknessTexture": {"index": 1}, "attenuationDistance": 2.5, "attenuationColor": [0.2, 0.25, 0.5]}}})",
+            .options = {.transmission = 0.75F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .attenuationColor = kColor, .attenuationDistance = 2.5F, .transmissionMap = kFirst, .thicknessMap = kSecond},
+            .layers = 2,
+        },
+        {
+            .name = "The volume of a thin wall",
+            .material = R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.75}, "KHR_materials_volume": {"thicknessFactor": 0}}})",
+            .options = {.transmission = 0.75F, .refraction = Material3D::Refraction::Thin},
+        },
+        {
+            .name = "The index of refraction",
+            .material = R"({"extensions": {"KHR_materials_ior": {"ior": 1.45}}})",
+            .options = {.ior = 1.45F},
+        },
+        {
+            .name = "The dispersion",
+            .material = R"({"extensions": {"KHR_materials_dispersion": {"dispersion": 0.75}}})",
+            .options = {.dispersion = 0.75F},
+        },
+        {
+            .name = "The strength of the glow",
+            .material = R"({"emissiveFactor": [0.2, 0.25, 0.5], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 4}}})",
+            .options = {.emissiveColor = kColor, .emissiveStrength = 4.0F},
+        },
+    };
+    // clang-format on
+
+    test::GltfFiles::File file = unpack("textured-materials.glb");
+    file.document["samplers"][0]["wrapS"] = 33071;
+    file.document["samplers"][0]["wrapT"] = 33648;
+    core::Json& attributes = file.document["meshes"][0]["primitives"][0]["attributes"];
+    attributes["TEXCOORD_1"] = attributes["TEXCOORD_0"];
+    file.document["materials"] = core::Json::array();
+    std::set<std::string> extensions{"KHR_texture_transform"};
+    for (const Case& layer : cases) {
+        core::Json material = core::Json::parse(layer.material);
+        core::Json& named = material.emplace("extensions", core::Json::object()).first.value();
+        for (auto& [extension, values] : named.items()) {
+            extensions.insert(extension);
+            shiftTextures(values);
+        }
+        file.document["materials"].push_back(std::move(material));
+    }
+    file.document["extensionsUsed"] = extensions;
+
+    const ModelData3D data = make(file);
+    ASSERT_EQ(data.materials.size(), cases.size());
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        SCOPED_TRACE(cases[index].name);
+        const ModelData3D::Material& read = data.materials[index];
+        EXPECT_EQ(read.maps != nullptr ? read.maps->count : 0, cases[index].layers);
+
+        // A material of glTF without its factors is a rough metal, whose colors the test compares within the rounding of their conversion.
+        Material3D::Options expected = cases[index].options;
+        expected.metallic = 1.0F;
+        expected.roughness = 1.0F;
+        for (const auto color : {&Material3D::Options::specularColor, &Material3D::Options::sheenColor, &Material3D::Options::diffuseTransmissionColor, &Material3D::Options::transmissionScatterColor, &Material3D::Options::attenuationColor, &Material3D::Options::emissiveColor, &Material3D::Options::baseColor}) {
+            EXPECT_NEAR((read.options.*color).r, (expected.*color).r, 1e-5F);
+            EXPECT_NEAR((read.options.*color).g, (expected.*color).g, 1e-5F);
+            EXPECT_NEAR((read.options.*color).b, (expected.*color).b, 1e-5F);
+            expected.*color = read.options.*color;
+        }
+        EXPECT_TRUE(read.options == expected);
+    }
 }
 
 // The meshes that meshoptimizer and Draco compress and the attributes that quantization packs into integers read as the same cube of 24 vertices and 12 triangles, whose positions span the box of the file.

@@ -296,6 +296,44 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
         return makeMap(texel);
     }
 
+    // A layer whose value comes from a map, and the same layer with the value that its channel of the map holds.
+    struct Channel {
+        std::string_view name;
+        graphics3d::Material3D::Options mapped;
+        graphics3d::Material3D::Options plain;
+    };
+
+    // The four values of the one texel of the maps of the channels.
+    static constexpr float kRed = 0.2F;
+    static constexpr float kGreen = 0.4F;
+    static constexpr float kBlue = 0.6F;
+    static constexpr float kAlpha = 0.8F;
+
+    // Expects each layer to look the same with its value from the first layer of a map whose channels all differ as with that value itself, between a sun on each side under a sky, with a white wall behind.
+    void expectChannels(std::span<const Channel> channels) {
+        const std::array<std::array<std::uint8_t, 4>, 1> texel{{{51, 102, 153, 204}}};
+        const graphics::Texture map = makeMap(texel);
+        const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+        for (const Channel& channel : channels) {
+            graphics3d::Material3D::Options mapped = channel.mapped;
+            mapped.mapTexture = map;
+            std::array<graphics::Device::TargetLight, 2> lights;
+            const std::array<const graphics3d::Material3D::Options*, 2> materials{&mapped, &channel.plain};
+            for (std::size_t index = 0; index < materials.size(); ++index) {
+                coverView(*materials.at(index), 0.3F);
+                static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {white}, .transform = placedAt({0.0F, 0.0F, -8.0F})}));
+                addSun({0.2F, 0.1F, 1.0F});
+                addSun({0.3F, 0.2F, -1.0F});
+                addSky();
+                lights.at(index) = readLight(3);
+            }
+
+            for (const std::array<int, 2>& pixel : kPixels) {
+                expectLight(getLight(lights[0], pixel[0], pixel[1]), getLight(lights[1], pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], channel.name);
+            }
+        }
+    }
+
     // Hands over the direction, the solid angle and the light of every pixel that a sky of the panorama shows in the six views along the axes, whose pixels lie on those of the faces that the sky bakes into.
     void readPanorama(const graphics::TextureImage& panorama, const std::function<void(math::Vec3, float, math::Vec3)>& take) {
         using Environment = lighting3d::Environment3D;
@@ -599,6 +637,86 @@ TEST_P(GpuMaterial3DTest, KeepsTheLightThatPassesFromWhatScattersUnderASurface) 
         return makeGray((1.0F - kShare) * reflection.normalLight);
     });
     // clang-format on
+}
+
+// The map of each layer gives the layer the channel that glTF names for it, with the maps of colors decoded from sRGB, as the value of that channel itself does.
+TEST_P(GpuMaterial3DTest, ReadsTheMapOfEachLayerFromItsChannel) {
+    using Map = graphics3d::Material3D::Map;
+    constexpr Map kMap{.layer = 0};
+    constexpr math::Color kColor{kRed, kGreen, kBlue, 1.0F};
+    constexpr math::Color kWhite = math::Color::white();
+    // clang-format off
+    const std::array<Channel, 12> channels{{
+        {.name = "The clear coat in red", .mapped = {.clearcoat = 1.0F, .clearcoatRoughness = 0.3F, .clearcoatMap = kMap}, .plain = {.clearcoat = kRed, .clearcoatRoughness = 0.3F}},
+        {.name = "The roughness of the clear coat in green", .mapped = {.clearcoat = 1.0F, .clearcoatRoughness = 1.0F, .clearcoatRoughnessMap = kMap}, .plain = {.clearcoat = 1.0F, .clearcoatRoughness = kGreen}},
+        {.name = "The specular layer in alpha", .mapped = {.roughness = 0.4F, .specularMap = kMap}, .plain = {.roughness = 0.4F, .specular = kAlpha}},
+        {.name = "The color of the specular layer", .mapped = {.roughness = 0.4F, .specularColorMap = kMap}, .plain = {.roughness = 0.4F, .specularColor = kColor}},
+        {.name = "The color of the sheen", .mapped = {.sheenColor = kWhite, .sheenRoughness = 0.5F, .sheenColorMap = kMap}, .plain = {.sheenColor = kColor, .sheenRoughness = 0.5F}},
+        {.name = "The roughness of the sheen in alpha", .mapped = {.sheenColor = kWhite, .sheenRoughness = 1.0F, .sheenRoughnessMap = kMap}, .plain = {.sheenColor = kWhite, .sheenRoughness = kAlpha}},
+        {.name = "The iridescence in red", .mapped = {.roughness = 0.4F, .iridescence = 1.0F, .iridescenceMap = kMap}, .plain = {.roughness = 0.4F, .iridescence = kRed}},
+        {.name = "The thickness of the film in green", .mapped = {.roughness = 0.4F, .iridescence = 1.0F, .iridescenceThicknessMinimum = 200.0F, .iridescenceThicknessMaximum = 700.0F, .iridescenceThicknessMap = kMap}, .plain = {.roughness = 0.4F, .iridescence = 1.0F, .iridescenceThicknessMaximum = 400.0F}},
+        {.name = "The anisotropy in blue along red and green", .mapped = {.metallic = 1.0F, .roughness = 0.4F, .anisotropy = 1.0F, .anisotropyMap = kMap}, .plain = {.metallic = 1.0F, .roughness = 0.4F, .anisotropy = kBlue, .anisotropyRotation = std::atan2(2.0F * kGreen - 1.0F, 2.0F * kRed - 1.0F)}},
+        {.name = "The diffuse transmission in alpha", .mapped = {.diffuseTransmission = 1.0F, .diffuseTransmissionMap = kMap}, .plain = {.diffuseTransmission = kAlpha}},
+        {.name = "The color of the diffuse transmission", .mapped = {.diffuseTransmission = 1.0F, .diffuseTransmissionColorMap = kMap}, .plain = {.diffuseTransmission = 1.0F, .diffuseTransmissionColor = kColor}},
+        {.name = "The retroreflection in red", .mapped = {.roughness = 0.4F, .retroreflection = 1.0F, .retroreflectionMap = kMap}, .plain = {.roughness = 0.4F, .retroreflection = kRed}},
+    }};
+    // clang-format on
+
+    expectChannels(channels);
+}
+
+// The maps of the transmission, its scatter and the thickness of its volume give the layers their channels too, on the devices that draw what lies behind a surface through it.
+TEST_P(GpuMaterial3DTest, ReadsTheMapsOfATransmissionFromTheirChannels) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    using Material3D = graphics3d::Material3D;
+    constexpr Material3D::Map kMap{.layer = 0};
+    constexpr math::Color kColor{kRed, kGreen, kBlue, 1.0F};
+    constexpr math::Color kTint{1.0F, 0.8F, 0.5F, 1.0F};
+    // clang-format off
+    const std::array<Channel, 4> channels{{
+        {.name = "The transmission in red", .mapped = {.baseColor = kTint, .roughness = 0.0F, .transmission = 1.0F, .transmissionMap = kMap}, .plain = {.baseColor = kTint, .roughness = 0.0F, .transmission = kRed}},
+        {.name = "The thickness of the volume in green", .mapped = {.roughness = 0.0F, .transmission = 1.0F, .refraction = Material3D::Refraction::Planar, .thickness = 1.0F, .attenuationColor = kTint, .attenuationDistance = 0.5F, .thicknessMap = kMap}, .plain = {.roughness = 0.0F, .transmission = 1.0F, .refraction = Material3D::Refraction::Planar, .thickness = kGreen, .attenuationColor = kTint, .attenuationDistance = 0.5F}},
+        {.name = "The scatter of the transmission in alpha", .mapped = {.roughness = 0.0F, .transmission = 1.0F, .transmissionScatter = 1.0F, .transmissionScatterMap = kMap}, .plain = {.roughness = 0.0F, .transmission = 1.0F, .transmissionScatter = kAlpha}},
+        {.name = "The color of the scatter", .mapped = {.roughness = 0.0F, .transmission = 1.0F, .transmissionScatter = 1.0F, .transmissionScatterColorMap = kMap}, .plain = {.roughness = 0.0F, .transmission = 1.0F, .transmissionScatter = 1.0F, .transmissionScatterColor = kColor}},
+    }};
+    // clang-format on
+
+    expectChannels(channels);
+}
+
+// A thin wall that scatters the light it lets through sends the share (1 + g) / 2 of it on to its other side and the rest back in the color of the scatter, and keeps the light that never entered in its own color.
+TEST_P(GpuMaterial3DTest, SplitsTheScatterOfAThinWallBetweenItsSides) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    constexpr float kTransmission = 0.8F;
+    constexpr float kScatter = 0.5F;
+    constexpr float kEntered = kTransmission * kScatter;
+    constexpr math::Color kColor{0.3F, 1.0F, 0.6F, 1.0F};
+    const math::Vec3 color = getLinear(kColor);
+    for (const float anisotropy : {-0.5F, 0.0F, 0.6F}) {
+        const graphics3d::Material3D::Options paper{.roughness = 1.0F, .transmission = kTransmission, .specular = 0.0F, .transmissionScatter = kScatter, .transmissionScatterColor = kColor, .transmissionScatterAnisotropy = anisotropy};
+        // clang-format off
+        expectUnderSun("The paper with the sun behind", paper, {0.3F, 0.2F, -1.0F}, [color, anisotropy](const Reflection& reflection) {
+            return color * (kEntered * (1.0F + anisotropy) * 0.5F * -reflection.normalLight);
+        });
+        expectUnderSun("The paper with the sun in front", paper, {0.3F, 0.2F, 1.0F}, [color, anisotropy](const Reflection& reflection) {
+            return (color * (kEntered * (1.0F - anisotropy) * 0.5F) + makeGray(1.0F - kTransmission)) * reflection.normalLight;
+        });
+        // clang-format on
+    }
 }
 
 // A slab of glass across the view shifts the edge of a white wall behind it by the law of Snell, and its dispersion shifts it less in red and more in blue, by 1 part in 40 of what the index of refraction exceeds 1 for each unit of the dispersion.
