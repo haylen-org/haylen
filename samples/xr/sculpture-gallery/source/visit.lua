@@ -63,6 +63,7 @@ function Visit:begin(session, piece)
     self.place = Gallery.standing(piece)
     self.started = false
     self.aiming = nil
+    self.gallery.teleport:hide()
     self.vignette = nil
     if self.inRoom then
         self.camera.clearColor = m.transparent()
@@ -85,8 +86,9 @@ function Visit:leave()
     end
 end
 
--- Takes everything of the visit out of the hall once its session ended.
+-- Takes everything of the visit out of the hall once its session ended. A trigger that was still held lets go now, and its step goes nowhere, since nobody stands in the hall any more.
 function Visit:finish()
+    self.aiming = nil
     self.controllers:update(self.session, self.camera)
     self.hands:update(self.session, self.camera)
     self.captions:clear()
