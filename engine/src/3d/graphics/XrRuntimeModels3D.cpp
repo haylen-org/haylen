@@ -159,6 +159,7 @@ void XrRuntimeModels3D::place(Entry& entry, const xr::Session::Model& model, con
             continue;
         }
 
+        world->setLayers(instance, layers);
         if (!nodes[node].skin) {
             world->setTransform(instance, root * entry.matrices[node]);
             continue;

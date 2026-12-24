@@ -21,6 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -151,6 +152,25 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
 
     EXPECT_EQ(world->size(), 1U);
     EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), fixture.engine().getService<Graphics3DPlugin>().getShaders(), world, {.rayLength = 0.0F}), std::invalid_argument);
+}
+
+// The options that an app sets while a controller shows reach the beam and the dot that already show.
+TEST_F(XrControllers3DTest, GivesTheSourcesThatShowTheOptionsThatChange) {
+    const xr::SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
+    runtime.inputs = {{.state = {.id = 4, .handedness = xr::Session::Handedness::Right, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held}, .profile = ""}};
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), fixture.engine().getService<Graphics3DPlugin>().getShaders(), world, {});
+    fixture.frames(1);
+    controllers.update(*session, camera);
+
+    const math::Color beam{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 0.5F};
+    const math::Color active{.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F};
+    controllers.setOptions({.layers = 4, .activeColor = active, .beamColor = beam});
+    controllers.update(*session, camera);
+
+    const RenderWorld3D::Instances instances = world->getInstances();
+    EXPECT_EQ(std::ranges::count(instances.layers, 4U), 10);
+    EXPECT_EQ(std::ranges::count(instances.tints, beam), 1);
+    EXPECT_EQ(std::ranges::count(instances.tints, active), 1);
 }
 
 // The ray of a controller enters the wall, moves over it, presses it with the trigger, slides off it holding the press and releases it there, and a source that leaves lets go of its presses.

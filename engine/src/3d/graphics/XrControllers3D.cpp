@@ -244,6 +244,7 @@ void XrControllers3D::placeModel(Controller& controller, const xr::Session::Inpu
         }
 
         const auto kind = static_cast<Part>(index);
+        world->setLayers(part, options.layers);
         world->setTransform(part, grip * getPartTransform(kind, source));
         world->setTint(part, isPartActive(kind, source) ? options.activeColor : options.color);
     }
@@ -255,6 +256,8 @@ void XrControllers3D::placeRay(Controller& controller, const xr::Session::InputS
     const bool beam = options.beams && pointing;
     world->setVisible(controller.beam, beam);
     if (beam) {
+        world->setLayers(controller.beam, options.layers);
+        world->setTint(controller.beam, options.beamColor);
         const float length = cast.hit ? cast.hit->distance : cast.ray.length;
         const math::Vec3 middle = cast.ray.origin + cast.ray.direction * (length * 0.5F);
         world->setTransform(controller.beam, math::Mat4::compose(middle, math::Quat::between(math::Vec3::up(), cast.ray.direction), {1.0F, length, 1.0F}));
@@ -263,6 +266,8 @@ void XrControllers3D::placeRay(Controller& controller, const xr::Session::InputS
     const bool dot = options.beams && cast.hit.has_value();
     world->setVisible(controller.dot, dot);
     if (dot) {
+        world->setLayers(controller.dot, options.layers);
+        world->setTint(controller.dot, options.activeColor);
         world->setTransform(controller.dot, math::Mat4::compose(cast.hit->point, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
     }
 }
