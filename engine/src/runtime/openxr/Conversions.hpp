@@ -2,10 +2,12 @@
 
 #include <openxr/openxr.h>
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/xr/SessionClient.hpp"
 
@@ -41,6 +43,9 @@ class Conversions final {
 
     [[nodiscard]] static std::optional<haylen::xr::SessionClient::BlendMode> toBlendMode(XrEnvironmentBlendMode mode) noexcept;
     [[nodiscard]] static XrEnvironmentBlendMode toXrBlendMode(haylen::xr::SessionClient::BlendMode mode) noexcept;
+
+    // The part of an image that starts `top` rows under its upper edge, which OpenXR counts from the lower edge for the images of OpenGL and of OpenGL ES and from the upper edge for those of every other graphics API.
+    [[nodiscard]] static XrRect2Di toImageRect(gpu::Api api, std::uint32_t imageHeight, std::int32_t left, std::int32_t top, const XrExtent2Di& size) noexcept;
 
     // Copies the whole characters of a text of UTF-8 that fit into a name of OpenXR, which ends with a zero byte, such as the name of an action.
     static void copyText(std::string_view text, std::span<char> target) noexcept;

@@ -107,6 +107,12 @@ XrEnvironmentBlendMode Conversions::toXrBlendMode(haylen::xr::SessionClient::Ble
     return XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
 }
 
+XrRect2Di Conversions::toImageRect(gpu::Api api, std::uint32_t imageHeight, std::int32_t left, std::int32_t top, const XrExtent2Di& size) noexcept {
+    const bool fromBottom = api == gpu::Api::OpenGl || api == gpu::Api::OpenGlEs;
+    const std::int32_t first = fromBottom ? static_cast<std::int32_t>(imageHeight) - top - size.height : top;
+    return {.offset = {.x = left, .y = first}, .extent = size};
+}
+
 void Conversions::copyText(std::string_view text, std::span<char> target) noexcept {
     if (target.empty()) {
         return;

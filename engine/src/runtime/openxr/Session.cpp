@@ -569,7 +569,8 @@ void Session::endFrame() {
     for (std::uint32_t index = 0; index < viewCount && rendering; ++index) {
         const Place& place = places[index];
         const Chain& chain = chains[place.chain];
-        const XrRect2Di rect{.offset = {.x = 0, .y = 0}, .extent = {.width = static_cast<std::int32_t>(getScaled(chain.width)), .height = static_cast<std::int32_t>(getScaled(chain.height))}};
+        const XrExtent2Di size{.width = static_cast<std::int32_t>(getScaled(chain.width)), .height = static_cast<std::int32_t>(getScaled(chain.height))};
+        const XrRect2Di rect = Conversions::toImageRect(binding.getApi(), chain.height, 0, 0, size);
         projected[index] = {.type = XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW, .next = nullptr, .pose = views[index].pose, .fov = views[index].fov, .subImage = {.swapchain = chain.swapchain.get(), .imageRect = rect, .imageArrayIndex = place.layer}};
     }
 

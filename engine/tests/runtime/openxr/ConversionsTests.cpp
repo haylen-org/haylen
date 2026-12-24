@@ -42,6 +42,14 @@ TEST(OpenXrConversionsTest, NamesEverySpaceOfTheEngineByAReferenceSpaceOfOpenXr)
     EXPECT_FALSE(Conversions::toSpace(XR_REFERENCE_SPACE_TYPE_COMBINED_EYE_VARJO).has_value());
 }
 
+TEST(OpenXrConversionsTest, FindsTheUpperHalfOfAnImageWhereverItsGraphicsApiCountsTheRowsFrom) {
+    const XrExtent2Di half{.width = 640, .height = 300};
+    EXPECT_EQ(Conversions::toImageRect(gpu::Api::Vulkan, 600, 0, 0, half).offset.y, 0);
+    EXPECT_EQ(Conversions::toImageRect(gpu::Api::Vulkan, 600, 0, 300, half).offset.y, 300);
+    EXPECT_EQ(Conversions::toImageRect(gpu::Api::OpenGl, 600, 0, 0, half).offset.y, 300);
+    EXPECT_EQ(Conversions::toImageRect(gpu::Api::OpenGlEs, 600, 0, 300, half).offset.y, 0);
+}
+
 TEST(OpenXrConversionsTest, PulsesForTheSecondsOfTheAppOrForTheShortestPulseOfTheMotor) {
     EXPECT_EQ(Conversions::toDuration(0.25F), 250'000'000);
     EXPECT_EQ(Conversions::toDuration(0.0F), XR_MIN_HAPTIC_DURATION);

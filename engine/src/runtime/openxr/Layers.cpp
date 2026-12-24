@@ -155,18 +155,17 @@ void Layers::compose(std::vector<const XrCompositionLayerBaseHeader*>& frameLaye
         const auto width = static_cast<std::int32_t>(layer.shape.pixelWidth);
         const auto height = static_cast<std::int32_t>(layer.shape.pixelHeight);
         if (layer.shape.layout == haylen::xr::SessionClient::LayerLayout::Mono) {
-            const XrSwapchainSubImage whole{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = 0, .y = 0}, .extent = {.width = width, .height = height}}, .imageArrayIndex = 0};
-            composed.push_back(describe(layer, XR_EYE_VISIBILITY_BOTH, whole));
+            const XrRect2Di all = Conversions::toImageRect(binding.getApi(), layer.shape.pixelHeight, 0, 0, {.width = width, .height = height});
+            composed.push_back(describe(layer, XR_EYE_VISIBILITY_BOTH, {.swapchain = layer.swapchain.get(), .imageRect = all, .imageArrayIndex = 0}));
             continue;
         }
 
         const bool across = layer.shape.layout == haylen::xr::SessionClient::LayerLayout::SideBySide;
-        const std::int32_t halfWidth = across ? width / 2 : width;
-        const std::int32_t halfHeight = across ? height : height / 2;
-        const XrSwapchainSubImage left{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = 0, .y = 0}, .extent = {.width = halfWidth, .height = halfHeight}}, .imageArrayIndex = 0};
-        const XrSwapchainSubImage right{.swapchain = layer.swapchain.get(), .imageRect = {.offset = {.x = across ? halfWidth : 0, .y = across ? 0 : halfHeight}, .extent = {.width = across ? width - halfWidth : width, .height = across ? height : height - halfHeight}}, .imageArrayIndex = 0};
-        composed.push_back(describe(layer, XR_EYE_VISIBILITY_LEFT, left));
-        composed.push_back(describe(layer, XR_EYE_VISIBILITY_RIGHT, right));
+        const XrExtent2Di half{.width = across ? width / 2 : width, .height = across ? height : height / 2};
+        const XrRect2Di leftHalf = Conversions::toImageRect(binding.getApi(), layer.shape.pixelHeight, 0, 0, half);
+        const XrRect2Di rightHalf = Conversions::toImageRect(binding.getApi(), layer.shape.pixelHeight, across ? half.width : 0, across ? 0 : half.height, half);
+        composed.push_back(describe(layer, XR_EYE_VISIBILITY_LEFT, {.swapchain = layer.swapchain.get(), .imageRect = leftHalf, .imageArrayIndex = 0}));
+        composed.push_back(describe(layer, XR_EYE_VISIBILITY_RIGHT, {.swapchain = layer.swapchain.get(), .imageRect = rightHalf, .imageArrayIndex = 0}));
     }
 
     for (const Composition& composition : composed) {
