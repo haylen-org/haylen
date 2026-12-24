@@ -148,7 +148,7 @@ std::size_t QualityController3D::findLower(double load, const Uses& uses) const 
     return lower;
 }
 
-// The level above once the frames leave room for it, which takes the steps that change nothing along. A larger scale fits when the budget holds the whole time of the frame grown by its pixels, although a part of that time, such as the shadows, stays the same.
+// The level above once the frames leave room for it, which takes the steps under it and over it that change nothing along. A larger scale fits when the budget holds the whole time of the frame grown by its pixels, although a part of that time, such as the shadows, stays the same.
 std::size_t QualityController3D::findHigher(double load, const Uses& uses) const noexcept {
     std::size_t last = level;
     while (last > 0 && !isUsed(ladder[last - 1], uses)) {
@@ -159,12 +159,17 @@ std::size_t QualityController3D::findHigher(double load, const Uses& uses) const
         return 0;
     }
 
-    if (ladder[last - 1].step != QualityAdaptation3D::Step::Resolution) {
-        return load < kRoomyLoad ? last - 1 : level;
+    std::size_t higher = last - 1;
+    while (higher > 0 && !isUsed(ladder[higher - 1], uses)) {
+        --higher;
     }
 
-    const double growth = static_cast<double>(getScale(last - 1)) / static_cast<double>(getScale(last));
-    return load * growth * growth < kAim ? last - 1 : level;
+    if (ladder[last - 1].step != QualityAdaptation3D::Step::Resolution) {
+        return load < kRoomyLoad ? higher : level;
+    }
+
+    const double growth = static_cast<double>(getScale(higher)) / static_cast<double>(getScale(last));
+    return load * growth * growth < kAim ? higher : level;
 }
 
 // A device that does not measure its frames takes the steps up to those of the shadows while it is hot or saves power, and every step once it is critical.
