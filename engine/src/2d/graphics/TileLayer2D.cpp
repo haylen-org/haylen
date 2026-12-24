@@ -16,7 +16,7 @@ TileLayer2D::TileLayer2D(std::vector<graphics::Texture> images, Options value) :
         throw std::invalid_argument("A tile layer needs at least one texture.");
     }
 
-    if (!(options.cellSize.x > 0.0F && options.cellSize.y > 0.0F) || options.chunkSize < 1 || options.chunkSize > kMaxChunkSize) {
+    if (!(options.cellSize.x > 0.0F && options.cellSize.y > 0.0F) || !options.cellSize.isFinite() || options.chunkSize < 1 || options.chunkSize > kMaxChunkSize) {
         throw std::invalid_argument("A tile layer needs a positive cell size and a chunk size from 1 to 256 cells.");
     }
 
@@ -54,7 +54,7 @@ TileLayer2D::Place TileLayer2D::locate(int column, int row) const noexcept {
 }
 
 math::Vec2 TileLayer2D::sizeOf(const Frame& frame) noexcept {
-    return frame.size.isZero() ? frame.source.getSize() : frame.size;
+    return {frame.size.x == 0.0F ? frame.source.width : frame.size.x, frame.size.y == 0.0F ? frame.source.height : frame.size.y};
 }
 
 math::Rect2D TileLayer2D::boundsOf(std::uint64_t key) const noexcept {
@@ -69,6 +69,10 @@ void TileLayer2D::defineFrame(int id, const Frame& frame) {
 
     if (frame.texture >= textures.size()) {
         throw std::invalid_argument("A frame of a tile layer uses one of its " + std::to_string(textures.size()) + " textures.");
+    }
+
+    if (frame.source.isEmpty() || !frame.source.getMin().isFinite() || !frame.source.getSize().isFinite() || !frame.offset.isFinite() || !frame.size.isFinite()) {
+        throw std::invalid_argument("A frame of a tile layer needs a source with a positive size, and finite numbers.");
     }
 
     const auto slot = static_cast<std::size_t>(id);
@@ -92,11 +96,13 @@ void TileLayer2D::defineFrame(int id, const Frame& frame) {
     }
 }
 
-void TileLayer2D::write(int column, int row, int frame) {
+void TileLayer2D::checkFrame(int frame) const {
     if (frame != 0 && (frame < 0 || static_cast<std::size_t>(frame) >= defined.size() || !defined[static_cast<std::size_t>(frame)])) {
         throw std::invalid_argument("The tile layer has no frame " + std::to_string(frame) + ".");
     }
+}
 
+void TileLayer2D::write(int column, int row, int frame) {
     const Place place = locate(column, row);
     auto found = chunks.find(place.chunk);
     if (found == chunks.end()) {
@@ -126,6 +132,7 @@ void TileLayer2D::write(int column, int row, int frame) {
 }
 
 void TileLayer2D::setCell(int column, int row, int frame) {
+    checkFrame(frame);
     write(column, row, frame);
 }
 
@@ -141,6 +148,11 @@ void TileLayer2D::setCells(int column, int row, int width, std::span<const float
 
     if (!std::ranges::all_of(ids, [](float id) { return id >= 0.0F && id <= static_cast<float>(kMaxFrame) && id == std::floor(id); })) {
         throw std::invalid_argument("The frames of a rectangle of a tile layer are whole numbers from 0 to 1048576.");
+    }
+
+    // Every frame is known before the first cell changes, so a refused rectangle leaves the layer as it was.
+    for (const float id : ids) {
+        checkFrame(static_cast<int>(id));
     }
 
     for (std::size_t index = 0; index < ids.size(); ++index) {

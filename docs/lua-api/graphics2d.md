@@ -3709,7 +3709,7 @@ Returns a new `TileLayer2D`, a grid of cells that code fills, such as a generate
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `cellWidth`, `cellHeight` | number | `32` | The size of a cell in world units, which must be positive. |
+| `cellWidth`, `cellHeight` | number | `32` | The size of a cell in world units, which must be positive and finite. |
 | `chunkSize` | integer | `32` | The cells along each side of a chunk, from 1 to 256. |
 
 Other keys raise `Unknown option "<key>".`, no texture raises `A tile layer needs at least one texture.`, and a size outside the ranges raises `A tile layer needs a positive cell size and a chunk size from 1 to 256 cells.`.
@@ -3773,7 +3773,7 @@ Defines or redefines the frame `id`, from 1 to 1048576, with a table of these ke
 | `width`, `height` | the size of `source` | The size it draws at. |
 | `offsetX`, `offsetY` | `0` | Move the frame from the top-left corner of its cell, so a tall tree stands on its cell. |
 
-Redefining a frame bakes the chunks that show it again. An id outside the range raises `A frame of a tile layer has an id from 1 to 1048576, not <id>.`. A texture below 1 raises a `bad argument` error that ends with `textures are numbered from one`, and a texture past the list raises `A frame of a tile layer uses one of its <count> textures.`.
+Redefining a frame bakes the chunks that show it again. An id outside the range raises `A frame of a tile layer has an id from 1 to 1048576, not <id>.`. A texture below 1 raises a `bad argument` error that ends with `textures are numbered from one`, and a texture past the list raises `A frame of a tile layer uses one of its <count> textures.`. A `source` without a positive size, or a number that is not finite, raises `A frame of a tile layer needs a source with a positive size, and finite numbers.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3814,7 +3814,7 @@ print(layer:cell(2, 2), layer:cell(9, 9))
 
 ### layer:setCells(column, row, width, buffer)
 
-Sets the cells of a rectangle whose top-left cell is `column`, `row` from a [`FloatBuffer`](collections.md#float-buffers) of frame ids, in rows of `width` cells. It fills a large area with one call across the Lua boundary. A buffer that is not whole rows raises `The frames of a rectangle of a tile layer come in whole rows of its width.`. An id that is not a whole number from 0 to 1048576 raises `The frames of a rectangle of a tile layer are whole numbers from 0 to 1048576.`, and a rectangle that ends past the cell 2147483647 raises `A rectangle of a tile layer reaches past the cell 2147483647.`.
+Sets the cells of a rectangle whose top-left cell is `column`, `row` from a [`FloatBuffer`](collections.md#float-buffers) of frame ids, in rows of `width` cells. It fills a large area with one call across the Lua boundary. A buffer that is not whole rows raises `The frames of a rectangle of a tile layer come in whole rows of its width.`. An id that is not a whole number from 0 to 1048576 raises `The frames of a rectangle of a tile layer are whole numbers from 0 to 1048576.`, and a rectangle that ends past the cell 2147483647 raises `A rectangle of a tile layer reaches past the cell 2147483647.`. A frame that was never defined raises `The tile layer has no frame <id>.`. A refused rectangle changes no cell.
 
 ```lua
 local assets = require('haylen.assets')

@@ -25,7 +25,7 @@ class TileLayer2D final {
         math::Rect2D source{};
         math::Vec2 offset{};
 
-        // The size the frame draws at, or the size of its source when zero.
+        // The size the frame draws at, or the size of its source on an axis that is zero.
         math::Vec2 size{};
     };
 
@@ -37,14 +37,14 @@ class TileLayer2D final {
     static constexpr int kMaxFrame = 1 << 20;
     static constexpr int kMaxChunkSize = 256;
 
-    // Throws `std::invalid_argument` without textures, or for a cell size that is not positive or a chunk size outside 1 to `kMaxChunkSize`.
+    // Throws `std::invalid_argument` without textures, or for a cell size that is not positive and finite or a chunk size outside 1 to `kMaxChunkSize`.
     TileLayer2D(std::vector<graphics::Texture> images, Options value);
 
-    // Defines or redefines a frame from 1 to `kMaxFrame`, and the cells that show it bake again.
+    // Defines or redefines a frame from 1 to `kMaxFrame`, and the cells that show it bake again. Throws `std::invalid_argument` for another id, a texture that the layer lacks, a source without a size and numbers that are not finite.
     void defineFrame(int id, const Frame& frame);
     void setCell(int column, int row, int frame);
 
-    // Sets the cells of a rectangle from rows of `width` frame ids, which changes each chunk it touches once. Throws `std::invalid_argument` for ids that are not whole numbers from 0 to `kMaxFrame`, and for a rectangle that reaches past the last cell of a 32-bit integer.
+    // Sets the cells of a rectangle from rows of `width` frame ids, which changes each chunk it touches once. Throws `std::invalid_argument` for ids that are not whole numbers from 0 to `kMaxFrame`, for frames that were never defined and for a rectangle that reaches past the last cell of a 32-bit integer, and then changes no cell.
     void setCells(int column, int row, int width, std::span<const float> ids);
     [[nodiscard]] int getCell(int column, int row) const noexcept;
     void clear() noexcept;
@@ -82,6 +82,7 @@ class TileLayer2D final {
     [[nodiscard]] static math::Vec2 sizeOf(const Frame& frame) noexcept;
     [[nodiscard]] Place locate(int column, int row) const noexcept;
     [[nodiscard]] math::Rect2D boundsOf(std::uint64_t key) const noexcept;
+    void checkFrame(int frame) const;
     void write(int column, int row, int frame);
     void bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk);
 

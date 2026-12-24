@@ -192,6 +192,10 @@ TEST_F(TileLayer2DTest, KeepsTheCellsAtTheEndsOfTheIntegerRangeAndTheIdsOfARecta
     EXPECT_EQ(failure(0, 1, {-1.0F}), "The frames of a rectangle of a tile layer are whole numbers from 0 to 1048576.");
     EXPECT_EQ(failure(highest, 2, {1.0F, 1.0F}), "A rectangle of a tile layer reaches past the cell 2147483647.");
     EXPECT_EQ(failure(highest - 1, 2, {1.0F, 1.0F}), "no error");
+
+    // A rectangle that holds a frame the layer lacks changes none of its cells.
+    EXPECT_EQ(failure(40, 2, {1.0F, 9.0F}), "The tile layer has no frame 9.");
+    EXPECT_EQ(layer.getCell(40, 0), 0);
 }
 
 TEST_F(TileLayer2DTest, RejectsBrokenFramesAndOptions) {
@@ -204,6 +208,8 @@ TEST_F(TileLayer2DTest, RejectsBrokenFramesAndOptions) {
     EXPECT_THROW(layer.defineFrame(0, {}), std::invalid_argument);
     EXPECT_THROW(layer.defineFrame(haylen::graphics2d::TileLayer2D::kMaxFrame + 1, {}), std::invalid_argument);
     EXPECT_THROW(layer.defineFrame(4, {.texture = 2}), std::invalid_argument);
+    EXPECT_THROW(layer.defineFrame(4, {}), std::invalid_argument);
+    EXPECT_THROW(layer.defineFrame(4, {.source = {0.0F, 0.0F, 16.0F, 16.0F}, .offset = {0.0F, std::numeric_limits<float>::quiet_NaN()}}), std::invalid_argument);
     EXPECT_THROW(layer.setCell(0, 0, 9), std::invalid_argument);
     const std::vector<float> ids{1.0F, 1.0F, 1.0F};
     EXPECT_THROW(layer.setCells(0, 0, 2, ids), std::invalid_argument);
