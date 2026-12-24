@@ -57,7 +57,7 @@ int GerstnerWaves3DBinding::create(lua_State* L) {
 // Returns the height, the normal and the velocity of the water over a point of the plane with `waves:sample(point, time)`.
 int GerstnerWaves3DBinding::sample(lua_State* L) {
     const GerstnerWaves3D& waves = lua::Userdata::check<GerstnerWaves3D>(L, 1);
-    const GerstnerWaves3D::Sample result = waves.sample(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3));
+    const GerstnerWaves3D::Sample result = waves.sample(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<double>(L, 3));
     lua::Stack::push(L, result.height);
     lua::Stack::push(L, result.normal);
     lua::Stack::push(L, result.velocity);
@@ -67,7 +67,7 @@ int GerstnerWaves3DBinding::sample(lua_State* L) {
 // Returns where the water that rests at a point of the plane is with `waves:displacement(point, time)`.
 int GerstnerWaves3DBinding::getDisplacement(lua_State* L) {
     const GerstnerWaves3D& waves = lua::Userdata::check<GerstnerWaves3D>(L, 1);
-    lua::Stack::push(L, waves.getDisplacement(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3)));
+    lua::Stack::push(L, waves.getDisplacement(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<double>(L, 3)));
     return 1;
 }
 
@@ -98,7 +98,7 @@ int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    float time = 0.0F;
+    double time = 0.0;
     fields.read("time", time);
     const std::size_t floats = grid.columns * grid.rows * 3;
     std::shared_ptr<haylen::core::FloatBuffer> positions = readInto(L, "positions", floats);

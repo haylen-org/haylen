@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "math/WavePhase.hpp"
 
 namespace haylen::graphics3d {
 
@@ -56,8 +57,9 @@ void WaterUniforms3D::checkExclusions(std::span<const math::Obb3D> boxes) {
     }
 }
 
-// Each wave takes the constants that `math::GerstnerWaves3D` derives: its wave number and frequency in the first row, and its amplitude, how far it moves the water along, its phase and how much it lifts the normal at its crests in the second.
-void WaterUniforms3D::writeWaves(Material3D& material, const math::GerstnerWaves3D& waves, float time, float previous, const math::DVec3& origin) {
+// Each wave takes the constants that `math::GerstnerWaves3D` derives: its wave number and frequency in the first row, and its amplitude, how far it moves the water along, its phase and how much it lifts the normal at its crests in the second. The phases hold the whole spans of the time that passed and the shader counts the seconds since the last one, so its floats keep the waves on those of the physics however long an app runs.
+void WaterUniforms3D::writeWaves(Material3D& material, const math::GerstnerWaves3D& waves, double time, double previous, const math::DVec3& origin) {
+    const double passed = std::floor(time / kWaveSpan) * kWaveSpan;
     const std::span<const math::GerstnerWaves3D::Wave> list = waves.getWaves();
     const auto count = static_cast<float>(list.size());
     std::array<float, Water3D::kMaxWaves * kRowsPerWave * 4> rows{};
@@ -74,11 +76,11 @@ void WaterUniforms3D::writeWaves(Material3D& material, const math::GerstnerWaves
         row[3] = frequency;
         row[4] = wave.amplitude;
         row[5] = sharpness * wave.amplitude;
-        row[6] = wave.phase + static_cast<float>(std::fmod(static_cast<double>(number) * (static_cast<double>(direction.x) * origin.x + static_cast<double>(direction.y) * origin.z), kTurn));
+        row[6] = math::WavePhase::at(wave.phase, frequency, passed) + static_cast<float>(std::fmod(static_cast<double>(number) * (static_cast<double>(direction.x) * origin.x + static_cast<double>(direction.y) * origin.z), kTurn));
         row[7] = sharpness * number * wave.amplitude;
     }
 
-    material.set("water_count", std::array{count, time, previous, 0.0F});
+    material.set("water_count", std::array{count, static_cast<float>(time - passed), static_cast<float>(previous - passed), 0.0F});
     material.set("water_waves", rows);
     writePlace(material, origin);
 }

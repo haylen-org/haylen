@@ -196,7 +196,7 @@ int ForceField3DBinding::getTime(lua_State* L) {
 }
 
 int ForceField3DBinding::setTime(lua_State* L) {
-    check(L).setTime(lua::Stack::read<float>(L, 3));
+    check(L).setTime(lua::Stack::read<double>(L, 3));
     return 0;
 }
 

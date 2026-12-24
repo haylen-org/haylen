@@ -94,7 +94,7 @@ void ForceField3D::check(const Options& value) const {
     }
 }
 
-void ForceField3D::setTime(float value) {
+void ForceField3D::setTime(double value) {
     if (!std::isfinite(value)) {
         throw std::invalid_argument("The time of a 3D force field must be a finite number.");
     }
@@ -348,7 +348,7 @@ void ForceField3D::update(float deltaSeconds) {
         blow(deltaSeconds);
     }
 
-    time += deltaSeconds;
+    time += static_cast<double>(deltaSeconds);
 }
 
 // A soft body catches the wind while the center of its bounds lies in the area, faded by its distance from the center of the field.

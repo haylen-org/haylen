@@ -295,7 +295,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},
-        {"sea", 12250570714618268251U, [] { return hashSea(); }},
+        {"sea", 5765803369985378710U, [] { return hashSea(); }},
     };
     // clang-format on
     for (const Generator& generator : generators) {

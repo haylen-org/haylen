@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/math/Math.hpp"
+#include "math/WavePhase.hpp"
 
 namespace haylen::math {
 
@@ -37,17 +38,30 @@ GerstnerWaves3D::GerstnerWaves3D(std::vector<Wave> list) : waves(std::move(list)
     }
 }
 
-float GerstnerWaves3D::angleOf(std::size_t index, Vec2 point, float time) const noexcept {
-    const Constants& wave = constants[index];
-    return wave.number * Vec2::dot(wave.direction, point) - wave.frequency * time + waves[index].phase;
+GerstnerWaves3D::Phases GerstnerWaves3D::getPhases(double time) const noexcept {
+    Phases phases{};
+    for (std::size_t index = 0; index < waves.size(); ++index) {
+        phases[index] = WavePhase::at(waves[index].phase, constants[index].frequency, time);
+    }
+
+    return phases;
 }
 
-Vec3 GerstnerWaves3D::getDisplacement(Vec2 point, float time) const noexcept {
+float GerstnerWaves3D::getAngle(std::size_t index, Vec2 point, const Phases& phases) const noexcept {
+    const Constants& wave = constants[index];
+    return wave.number * Vec2::dot(wave.direction, point) + phases[index];
+}
+
+Vec3 GerstnerWaves3D::getDisplacement(Vec2 point, double time) const noexcept {
+    return displace(point, getPhases(time));
+}
+
+Vec3 GerstnerWaves3D::displace(Vec2 point, const Phases& phases) const noexcept {
     Vec3 moved{};
     for (std::size_t index = 0; index < waves.size(); ++index) {
         const Constants& wave = constants[index];
         const float amplitude = waves[index].amplitude;
-        const float angle = angleOf(index, point, time);
+        const float angle = getAngle(index, point, phases);
         const float along = wave.sharpness * amplitude * Math::cos(angle);
         moved += {wave.direction.x * along, amplitude * Math::sin(angle), wave.direction.y * along};
     }
@@ -56,7 +70,7 @@ Vec3 GerstnerWaves3D::getDisplacement(Vec2 point, float time) const noexcept {
 }
 
 // Each pass takes the step of Newton toward the point, damped by how far the water still is from it, since near a sharp crest a wide stretch of water moves over almost one place and a whole step would overshoot.
-Vec2 GerstnerWaves3D::findRest(Vec2 point, float time) const noexcept {
+Vec2 GerstnerWaves3D::findRest(Vec2 point, const Phases& phases) const noexcept {
     Vec2 rest = point;
     for (int pass = 0; pass < kRestPasses; ++pass) {
         Vec2 away = rest - point;
@@ -65,7 +79,7 @@ Vec2 GerstnerWaves3D::findRest(Vec2 point, float time) const noexcept {
         float alongY = 1.0F;
         for (std::size_t index = 0; index < waves.size(); ++index) {
             const Constants& wave = constants[index];
-            const float angle = angleOf(index, rest, time);
+            const float angle = getAngle(index, rest, phases);
             const float drift = wave.sharpness * waves[index].amplitude;
             const float squeeze = drift * wave.number * Math::sin(angle);
             away += wave.direction * (drift * Math::cos(angle));
@@ -89,15 +103,16 @@ Vec2 GerstnerWaves3D::findRest(Vec2 point, float time) const noexcept {
     return rest;
 }
 
-GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const noexcept {
-    const Vec2 rest = findRest(point, time);
+GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, double time) const noexcept {
+    const Phases phases = getPhases(time);
+    const Vec2 rest = findRest(point, phases);
     Sample result;
     Vec3 slope{};
     float lift = 0.0F;
     for (std::size_t index = 0; index < waves.size(); ++index) {
         const Constants& wave = constants[index];
         const float amplitude = waves[index].amplitude;
-        const float angle = angleOf(index, rest, time);
+        const float angle = getAngle(index, rest, phases);
         const float sine = Math::sin(angle);
         const float cosine = Math::cos(angle);
         result.height += amplitude * sine;
@@ -112,16 +127,17 @@ GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const no
 }
 
 // The normal of each point comes from the points beside it, those past the edges taking the point itself, so a grid of two points a side still has a normal.
-void GerstnerWaves3D::sampleGrid(const Grid& grid, float time, std::span<float> positions, std::span<float> normals) const {
+void GerstnerWaves3D::sampleGrid(const Grid& grid, double time, std::span<float> positions, std::span<float> normals) const {
     const std::size_t count = grid.columns * grid.rows;
     if (grid.columns < 2 || grid.rows < 2 || positions.size() < count * 3 || normals.size() < count * 3) {
         throw std::invalid_argument("A grid of the surface of the sea takes two columns and two rows or more, with room for three floats of the place and three of the normal of each point.");
     }
 
+    const Phases phases = getPhases(time);
     for (std::size_t row = 0; row < grid.rows; ++row) {
         for (std::size_t column = 0; column < grid.columns; ++column) {
             const Vec2 rest{grid.origin.x + grid.step.x * static_cast<float>(column), grid.origin.y + grid.step.y * static_cast<float>(row)};
-            const Vec3 moved = getDisplacement(rest, time);
+            const Vec3 moved = displace(rest, phases);
             const std::size_t at = (row * grid.columns + column) * 3;
             positions[at] = rest.x + moved.x;
             positions[at + 1] = moved.y;

@@ -16,6 +16,10 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
+#include "haylen/3d/physics/BackendRegistry3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
@@ -98,6 +102,25 @@ TEST_F(Water3DTest, DrawsTheHeightOfThePhysics) {
     water->setSpectrum(sea);
     drawNextFrame();
     EXPECT_NEAR(sumHeight(material, {1.0F, 2.0F}), sea.getWaves().getDisplacement({1.0F, 2.0F}, 2.5F).y, 1e-4F);
+}
+
+// A sea that ran for hours counts each step whole, so what floats stays on the water that a clock of the app shows.
+TEST_F(Water3DTest, FloatsBodiesOnTheWaterThatShowsAfterHours) {
+    static constexpr double kHours = 4.0 * 3600.0;
+    static constexpr float kStep = 1.0F / 60.0F;
+    static constexpr int kSteps = 600;
+
+    const math::GerstnerWaves3D waves({{.direction = {3.0F, 4.0F}, .wavelength = 8.0F, .amplitude = 0.5F, .steepness = 0.0F, .phase = 0.25F}, {.direction = {-1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 1.0F, .steepness = 0.0F}});
+    physics3d::PhysicsWorld3D physics({}, fixture.engine().getService<physics3d::Physics3DPlugin>().getBackends().getSelected());
+    physics3d::ForceField3D sea(physics, {.kind = physics3d::ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {60.0F, 10.0F, 60.0F}, .waves = waves});
+    sea.setTime(kHours);
+    for (int step = 0; step < kSteps; ++step) {
+        physics.step(kStep);
+    }
+
+    const Material3D material = makeMaterial("water");
+    static_cast<void>(add({.material = material, .waves = waves, .time = kHours + kSteps / 60.0}));
+    EXPECT_NEAR(sumHeight(material, {1.0F, 2.0F}), sea.getSurface({1.0F, 0.0F, 2.0F}).point.y, 1e-3F);
 }
 
 // The motion vectors of the water take the time of the frame before, which the water of a time that stands still ends with.

@@ -549,7 +549,7 @@ void Water3D::prepare(RenderWorld3D& world) {
     state->writeReflections();
     state->moveCaustics(*this, world, time);
     if (state->changed || state->written != times) {
-        WaterUniforms3D::writeWaves(*state->options.material, options.waves, static_cast<float>(times.first), static_cast<float>(times.second), options.origin);
+        WaterUniforms3D::writeWaves(*state->options.material, options.waves, times.first, times.second, options.origin);
         state->written = times;
     }
 

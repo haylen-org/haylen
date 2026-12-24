@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -57,13 +58,13 @@ class GerstnerWaves3D final {
     }
 
     // Where the water that rests at the point of the plane is at the time, moved along and across the plane and up.
-    [[nodiscard]] Vec3 getDisplacement(Vec2 point, float time) const noexcept;
+    [[nodiscard]] Vec3 getDisplacement(Vec2 point, double time) const noexcept;
 
     // The surface above the point of the plane at the time, found by following the water back to where it rests, within a millimeter everywhere but at the very tip of a crest of full steepness. Allocates nothing.
-    [[nodiscard]] Sample sample(Vec2 point, float time) const noexcept;
+    [[nodiscard]] Sample sample(Vec2 point, double time) const noexcept;
 
     // Writes where the water that rests at each point of the grid is at the time and the normal of the surface there, three floats each, point after point, such as the vertices of a mesh of the sea whose crests sharpen as the water moves. Allocates nothing. Throws `std::invalid_argument` for a grid of fewer than two columns or rows and for spans of fewer than three floats for each point.
-    void sampleGrid(const Grid& grid, float time, std::span<float> positions, std::span<float> normals) const;
+    void sampleGrid(const Grid& grid, double time, std::span<float> positions, std::span<float> normals) const;
 
   private:
     // The most passes that find where the water over a point of the plane rests, and how far in meters the water that they found may lie from the point.
@@ -77,10 +78,15 @@ class GerstnerWaves3D final {
         float sharpness = 0.0F;
     };
 
-    [[nodiscard]] float angleOf(std::size_t index, Vec2 point, float time) const noexcept;
+    // The phase of each wave at one time.
+    using Phases = std::array<float, kMaxWaves>;
 
-    // Returns where the water that is over the point of the plane at the time rests.
-    [[nodiscard]] Vec2 findRest(Vec2 point, float time) const noexcept;
+    [[nodiscard]] Phases getPhases(double time) const noexcept;
+    [[nodiscard]] float getAngle(std::size_t index, Vec2 point, const Phases& phases) const noexcept;
+    [[nodiscard]] Vec3 displace(Vec2 point, const Phases& phases) const noexcept;
+
+    // Returns where the water that is over the point of the plane with the phases rests.
+    [[nodiscard]] Vec2 findRest(Vec2 point, const Phases& phases) const noexcept;
     [[nodiscard]] static Vec3 faceAway(Vec3 normal) noexcept;
     [[nodiscard]] static Vec3 readPoint(std::span<const float> positions, const Grid& grid, std::size_t column, std::size_t row) noexcept;
 

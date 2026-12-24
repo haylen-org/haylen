@@ -29,7 +29,7 @@ class WaterUniforms3D final {
     static void checkExclusions(std::span<const math::Obb3D> boxes);
 
     // Writes the waves at the time in seconds and at the time of the frame before, which their motion vectors take.
-    static void writeWaves(Material3D& material, const math::GerstnerWaves3D& waves, float time, float previous, const math::DVec3& origin);
+    static void writeWaves(Material3D& material, const math::GerstnerWaves3D& waves, double time, double previous, const math::DVec3& origin);
     static void writePushers(Material3D& material, std::span<const Water3D::Pusher> pushers);
     static void writeExclusions(Material3D& material, std::span<const math::Obb3D> boxes);
 
@@ -49,6 +49,9 @@ class WaterUniforms3D final {
     static constexpr std::size_t kRowsPerWave = 2;
     static constexpr std::size_t kRowsPerBox = 3;
     static constexpr double kTurn = 2.0 * std::numbers::pi;
+
+    // The seconds after which the phases of the waves take the time that passed.
+    static constexpr double kWaveSpan = 256.0;
 
     // The ripples and the octaves of the foam of the shader: how fast the phase of each ripple turns along `x` and `z`, and how many cells of noise lie in the size of a ripple.
     static constexpr std::array<math::Vec2, 4> kRipples{{{1.7F, 0.0F}, {0.0F, 2.3F}, {3.1F, 3.1F}, {2.7F, -2.7F}}};

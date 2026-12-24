@@ -114,10 +114,10 @@ class ForceField3D final {
     void readExclusionBoxes(std::vector<math::Obb3D>& boxes) const;
 
     // The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. Throws `std::invalid_argument` for a time that is not finite.
-    [[nodiscard]] float getTime() const noexcept {
+    [[nodiscard]] double getTime() const noexcept {
         return time;
     }
-    void setTime(float value);
+    void setTime(double value);
 
     [[nodiscard]] const PhysicsWorld3D& getWorld() const noexcept {
         return world;
@@ -153,7 +153,7 @@ class ForceField3D final {
     core::Connection originHook;
     bool destroyed = false;
     std::size_t bodyCount = 0;
-    float time = 0.0F;
+    double time = 0.0;
 
     // The bodies and soft bodies near the area, which every step reuses.
     std::vector<Body3D> nearby;
