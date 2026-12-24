@@ -1007,11 +1007,16 @@ class HaylenPlugins {
         });
     }
 
-    // Hands an event of the engine to its listeners after the call of the engine returns, with its fields as one object. A listener that fails is logged and keeps no other listener from hearing it.
+    // Hands an event of the engine to its listeners after the call of the engine returns, with its fields as one object. A listener that disconnected meanwhile hears nothing more, and one that fails is logged and keeps no other listener from hearing it.
     deliver(event, fields) {
-        const listeners = [...(this.listeners.get(event) || [])];
-        for (const { id, handler } of listeners) {
+        const listeners = this.listeners.get(event) || new Set();
+        for (const listener of [...listeners]) {
+            const { id, handler } = listener;
             queueMicrotask(() => {
+                if (!listeners.has(listener)) {
+                    return;
+                }
+
                 try {
                     handler(fields);
                 } catch (error) {
