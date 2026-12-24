@@ -1419,7 +1419,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/motion/Transition.cpp
   src/ui/style/BoxStyle.cpp
   src/ui/style/ComponentStyle.cpp
-  src/ui/style/Effects.cpp
   src/ui/style/PartStyle.cpp
   src/ui/style/Polygon.cpp
   src/ui/style/ResolvedStyle.cpp
