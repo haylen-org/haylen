@@ -150,12 +150,19 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
     EXPECT_EQ(texture.getWidth(), 2);
     EXPECT_EQ(releases.load(), 5);
 
+    // The next engine starts with a transparent texture of the size of the buffer, and not with the pixels of the frame before it.
+    picture->push(makeBuffer(gpu::FrameKind::HardwareBuffer, 8, releases, 3.5));
+    fixture.frames(1);
+    EXPECT_EQ(releases.load(), 6);
+    picture->detach();
+    EXPECT_EQ(picture->getTexture(fixture.engine().getGraphics()).getWidth(), 8);
+
     {
         ExternalTexture pending(0, 0);
         pending.push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 4.0));
     }
 
-    EXPECT_EQ(releases.load(), 6) << "A texture that ends lets go of the buffer that no update received.";
+    EXPECT_EQ(releases.load(), 7) << "A texture that ends lets go of the buffer that no update received.";
 }
 
 // A buffer of a kind that the graphics API does not import fails its update with a sentence that names the kind and the API, and once an engine drew the texture its push fails at once, with the release of the frame run each time, while a producer asks which kinds show before it pushes.

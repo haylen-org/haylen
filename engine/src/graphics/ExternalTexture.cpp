@@ -152,6 +152,9 @@ void ExternalTexture::showBuffer(Device& device, BufferFrame&& arriving) {
     shown.width = arriving.frame.width;
     shown.height = arriving.frame.height;
     shown.timestamp = arriving.timestamp;
+
+    // The pixels of an older frame would come back in the texture of the next engine, at the size of this one.
+    shown.pixels.clear();
     device.replaceTexture(texture, std::move(arriving.frame));
 }
 
