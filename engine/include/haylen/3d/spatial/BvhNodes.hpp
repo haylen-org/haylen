@@ -1,16 +1,17 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
-#include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -148,9 +149,10 @@ class BvhNodes final {
 
     // Calls `leaf(first, count)` for the leaves that the ray crosses, nearest first by where the ray enters them, and skips a node that the ray enters at a distance for which `settled(distance)` is true.
     template <typename Settled, typename Leaf> void visitRay(const math::Ray3D& ray, const Settled& settled, const Leaf& leaf) const {
+        const Slabs slabs{.origin = ray.origin, .inverse = math::Vec3{1.0F, 1.0F, 1.0F} / ray.direction, .length = ray.length};
         Stack stack;
         std::size_t top = 0;
-        const std::optional<float> rootEntry = nodes.empty() ? std::nullopt : enter(ray, nodes.front().box);
+        const std::optional<float> rootEntry = nodes.empty() ? std::nullopt : enter(slabs, nodes.front().box);
         if (rootEntry) {
             stack[top++] = {.node = 0, .distance = *rootEntry};
         }
@@ -169,8 +171,8 @@ class BvhNodes final {
 
             // The child that the ray enters first goes on the stack last, so it is visited first.
             const std::uint32_t left = pending.node + 1;
-            const std::optional<float> leftEntry = enter(ray, nodes[left].box);
-            const std::optional<float> rightEntry = enter(ray, nodes[node.second].box);
+            const std::optional<float> leftEntry = enter(slabs, nodes[left].box);
+            const std::optional<float> rightEntry = enter(slabs, nodes[node.second].box);
             const bool rightFirst = rightEntry && (!leftEntry || *rightEntry < *leftEntry);
             const std::optional<float> laterEntry = rightFirst ? leftEntry : rightEntry;
             const std::optional<float> soonerEntry = rightFirst ? rightEntry : leftEntry;
@@ -225,17 +227,40 @@ class BvhNodes final {
         int depth = 0;
     };
 
+    // A ray as its walk tests it against the faces of boxes, with one over its direction.
+    struct Slabs {
+        math::Vec3 origin;
+        math::Vec3 inverse;
+        float length = 0.0F;
+    };
+
     static constexpr std::size_t kBins = 12;
 
     // From this level on the build splits every node at its median, so no tree is deeper than this level plus the logarithm of its box count.
     static constexpr int kMedianLevel = 32;
     static constexpr std::size_t kStackSize = 128;
 
+    // What the few roundings of a cast against a triangle or a box amount to, as a share of the distance to its corners.
+    static constexpr float kRoundOff = 4.0F * std::numeric_limits<float>::epsilon();
+
     using Stack = std::array<Pending, kStackSize>;
 
-    [[nodiscard]] static std::optional<float> enter(const math::Ray3D& ray, const math::Box3D& box) noexcept {
-        const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, box);
-        return hit ? std::optional<float>{hit->distance} : std::nullopt;
+    // Returns the distance at which the ray enters a box, zero when it starts inside, or nothing when it misses the box before it ends. The box reaches further by what the floats of its corners round off as the ray sees them, so a ray through a seam between two boxes enters one of them at least.
+    [[nodiscard]] static std::optional<float> enter(const Slabs& ray, const math::Box3D& box) noexcept {
+        const math::Vec3 low = box.min - ray.origin;
+        const math::Vec3 high = box.max - ray.origin;
+        const math::Vec3 reach = math::Vec3::max(high, -low);
+        const float slack = std::max({reach.x, reach.y, reach.z}) * kRoundOff;
+        const math::Vec3 grow{slack, slack, slack};
+        const math::Vec3 toLow = (low - grow) * ray.inverse;
+        const math::Vec3 toHigh = (high + grow) * ray.inverse;
+
+        // The two faces across an axis that the ray runs along lie infinitely far, on both sides for a ray between them and on one side for a ray beside them.
+        const math::Vec3 entries = math::Vec3::min(toLow, toHigh);
+        const math::Vec3 exits = math::Vec3::max(toLow, toHigh);
+        const float first = std::max({0.0F, entries.x, entries.y, entries.z});
+        const float last = std::min({ray.length, exits.x, exits.y, exits.z});
+        return first <= last ? std::optional<float>{first} : std::nullopt;
     }
     [[nodiscard]] static float distanceTo(const math::Box3D& box, math::Vec3 point) noexcept {
         return math::Vec3::distance(box.clamp(point), point);

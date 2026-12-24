@@ -166,6 +166,16 @@ TEST_F(MeshBvh3DTest, LetsNoRaySlipThroughTheSharedEdgesOfAGrid) {
         }
     }
 
+    // A ray at a slant meets the seams of the flat boxes of the grid at distances that floats round.
+    math::Random random(11);
+    for (int cast = 0; cast < 20000; ++cast) {
+        const float along = random.range(1.0F, 23.0F);
+        const float seam = std::floor(random.range(1.0F, 23.0F));
+        const math::Vec3 target = cast % 2 == 0 ? math::Vec3{seam, 0.0F, -along} : math::Vec3{along, 0.0F, -seam};
+        const math::Vec3 origin = target + math::Vec3{random.range(-30.0F, 30.0F), random.range(5.0F, 40.0F), random.range(-30.0F, 30.0F)};
+        ASSERT_TRUE(mesh.raycast(math::Ray3D::between(origin, target * 2.0F - origin)).has_value()) << cast;
+    }
+
     const std::optional<MeshBvh::Hit> below = mesh.raycast({{3.3F, -2.0F, -4.4F}, math::Vec3::up()});
     ASSERT_TRUE(below.has_value());
     EXPECT_FALSE(below->front);
