@@ -83,19 +83,20 @@ void Cancellation::check(lua_State* L, int options) {
     lua_pop(L, 1);
 }
 
-// A call that starts while the scripts of the app end, such as the save of a variable that closes with its task, runs to its end without an owner, since it ends by itself and nothing of the app waits for it. The stack goes back to its top by hand, since a scope that restores it while a Lua error unwinds would drop the error.
+// A call that starts while the scripts of the app end, such as the save of a variable that closes with its task, runs to its end without an owner, since it ends by itself and nothing of the app waits for it. The owner that this pushes may take the index of the options that a call left out, so whether the call has options is read before. The stack goes back to its top by hand, since a scope that restores it while a Lua error unwinds would drop the error.
 void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& call) {
     check(L, options);
     const int table = lua_absindex(L, options);
     const int top = lua_gettop(L);
-    const std::optional<Options> fields = lua_istable(L, table) ? std::optional<Options>(Options::unchecked(L, table)) : std::nullopt;
+    const bool given = lua_istable(L, table);
+    const std::optional<Options> fields = given ? std::optional<Options>(Options::unchecked(L, table)) : std::nullopt;
     const int owner = Owners::areEnding(L) ? 0 : Owners::pushOwner(L, fields);
     if (owner != 0) {
         call->setOwner(Owners::getLifetime(L, owner));
         Owners::add(L, owner, call);
     }
 
-    if (lua_istable(L, table) && lua_getfield(L, table, "cancel") != LUA_TNIL) {
+    if (given && lua_getfield(L, table, "cancel") != LUA_TNIL) {
         Userdata::checkShared<Cancellation>(L, -1)->add(call);
     }
 

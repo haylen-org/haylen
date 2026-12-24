@@ -56,6 +56,7 @@ int XrBinding::sessionSupport(lua_State* L) {
 
 // The session belongs to the owner of the options, so it ends with the owner, and a session that arrives once the call was given up closes at once.
 int XrBinding::requestSession(lua_State* L) {
+    lua_settop(L, 1);
     haylen::xr::Session::Options options;
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSessionOptions, lua::Promise::kTieOptions});
     if (fields) {

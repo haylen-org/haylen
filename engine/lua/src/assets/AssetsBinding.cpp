@@ -291,6 +291,7 @@ int AssetsBinding::defineGroup(lua_State* L) {
 
 // Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up, while the group goes on loading for the other preloads that wait for it.
 int AssetsBinding::preload(lua_State* L) {
+    lua_settop(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string name = lua::Stack::read<std::string>(L, 1);
 

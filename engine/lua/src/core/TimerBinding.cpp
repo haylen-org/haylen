@@ -121,6 +121,7 @@ haylen::core::Connection TimerBinding::startService(lua_State* L, int owner, hay
 
 // Waits with `timer.waitAsync(seconds, {owner, processMode, unscaled, cancel})` on the clock of the timers, so the wait stops with the pause and follows the time scale, and returns a promise that resolves with `true` once the time passed. An owner or a cancellation that ends first stops the timer and rejects the promise with the code `cancelled`.
 int TimerBinding::waitAsync(lua_State* L) {
+    lua_settop(L, 2);
     const auto seconds = lua::Stack::read<float>(L, 1);
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWaitFields, kCancelFields});
     haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};

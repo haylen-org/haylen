@@ -200,6 +200,27 @@ TEST_F(ScriptedPluginTest, StopsWithItsStopAndEndsWhatItOwns) {
     EXPECT_EQ(seen, "stopped atlas");
 }
 
+// What `start` registers belongs to the table of the plugin, whose own functions and fields never read as the options of a call that got none.
+TEST_F(ScriptedPluginTest, KeepsItsFieldsOutOfTheOptionsOfItsCalls) {
+    // clang-format off
+    test::LuaFixture fixture(package(R"(
+        local Maps = {owner = 'The team of the maps'}
+
+        function Maps:start()
+            require('haylen.timer').waitAsync(0.01)
+            require('haylen.system').readClipboardAsync()
+        end
+
+        function Maps:cancel()
+        end
+
+        return Maps
+    )"));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The plugin `prefs` gives the preferences of the engine from Lua, which `engine.choose` of `haylen.json` picks over those of the storage, so a plugin of C++ that uses the service calls the methods of its table.
 TEST_F(ScriptedPluginTest, ProvidesAServiceOfTheContractThatItsManifestDeclares) {
     // clang-format off

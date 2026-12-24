@@ -57,7 +57,7 @@ class Cancellation final {
     // Raises a Lua error unless the `owner` of the options table at index can own things and its `cancel` is a cancellation, so a call checks both before its work starts. The index may hold `nil`.
     static void check(lua_State* L, int options);
 
-    // Ties the call to the `owner` and the `cancel` of the options table at index, or to the default owner when the table names no owner, so the end of the owner or the cancellation gives the call up. The index may hold `nil` for a call without options, and the binding checks the other keys of the table.
+    // Ties the call to the `owner` and the `cancel` of the options table at index, or to the default owner when the table names no owner, so the end of the owner or the cancellation gives the call up. The index may hold `nil` or nothing for a call without options, and the binding checks the other keys of the table. A binding that pushes a value before it ties the call sets the top of its stack to the last argument first, so none of its values takes the place of the options.
     static void tie(lua_State* L, int options, const std::shared_ptr<Call>& call);
 
     // Returns whether the value at index is the failure of a cancellation, a table whose `code` is `cancelled`, which never stops the app.
