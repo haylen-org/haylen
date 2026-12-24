@@ -576,7 +576,7 @@ hit:burst(16)
 
 ### emitter:configure(options)
 
-Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles2d.newEmitter`. Live particles stay, and so do the live particles of the sub-emitters that keep their effect. The key `seed` raises `Unknown option "seed".`, because the random numbers of a running emitter keep going.
+Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles2d.newEmitter`. Live particles stay, and so do the live particles of the sub-emitters that keep their effect. The emission cycle goes on from its moment, so a burst of the new list whose time has passed waits for the next cycle. The key `seed` raises `Unknown option "seed".`, because the random numbers of a running emitter keep going.
 
 ```lua
 local graphics = require('haylen.graphics')

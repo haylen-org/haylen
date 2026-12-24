@@ -309,6 +309,25 @@ TEST_F(Emitter3DTest, ObserversActOnceTheirConditionComesTrue) {
     EXPECT_EQ(emitter.getCount(), 1U);
 }
 
+TEST_F(Emitter3DTest, FiresTheBurstsOfANewConfigurationFromTheMomentOfTheCycleOn) {
+    Emitter3D renewed({.rate = 0.0F, .bursts = {{.time = 0.1F, .count = {1, 1}, .cycles = 3, .interval = 0.1F}}, .cycle = EmitterConfig3D::Cycle::Loop, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
+    renewed.update(0.5F);
+    ASSERT_EQ(renewed.getCount(), 3U);
+    EmitterConfig3D changed = renewed.getConfig();
+    changed.bursts = {{.time = 0.2F, .count = {10, 10}}, {.time = 0.7F, .count = {20, 20}}};
+    renewed.setConfig(changed);
+    renewed.update(0.1F);
+    EXPECT_EQ(renewed.getCount(), 3U);
+    renewed.update(0.2F);
+    EXPECT_EQ(renewed.getCount(), 23U);
+    changed.bursts = {{.time = 0.2F, .count = {10, 10}}, {.time = 0.5F, .count = {5, 5}}, {.time = 0.7F, .count = {20, 20}}};
+    renewed.setConfig(changed);
+    renewed.update(0.1F);
+    EXPECT_EQ(renewed.getCount(), 23U);
+    renewed.update(0.4F);
+    EXPECT_EQ(renewed.getCount(), 33U);
+}
+
 TEST_F(Emitter3DTest, RunsTheModulesOfPluginsThatItNames) {
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();

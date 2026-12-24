@@ -19,7 +19,7 @@ class EmissionClock3D final {
         float rest = 0.0F;
     };
 
-    // Takes the cycle and the bursts of a configuration and goes on from the moment the clock shows.
+    // Takes the cycle and the bursts of a configuration and goes on from the moment the clock shows, so a burst whose time has passed waits for the next cycle.
     void configure(const EmitterConfig3D& config);
     void restart(const EmitterConfig3D& config) noexcept;
     void clearDebts() noexcept;

@@ -380,7 +380,7 @@ hit:burst(16)
 
 ### emitter:configure(options)
 
-Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles3d.newEmitter`, except `seed`. Live particles stay, except when `simulation` changes and when an emitter on the GPU gets another room, such as another `maxParticles` or another length of its trails. What the observers of the action `'change'` replaced goes back to the values of the configuration.
+Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles3d.newEmitter`, except `seed`. Live particles stay, except when `simulation` changes and when an emitter on the GPU gets another room, such as another `maxParticles` or another length of its trails. The emission cycle goes on from its moment, so a burst of the new list whose time has passed waits for the next cycle. What the observers of the action `'change'` replaced goes back to the values of the configuration.
 
 ```lua
 local particles3d = require('haylen.particles3d')

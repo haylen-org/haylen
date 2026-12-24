@@ -17,7 +17,10 @@ void EmissionClock3D::configure(const EmitterConfig3D& config) {
 
     // Two firings of one burst at one time are the same, so this sort keeps the order of the bursts without the buffer that a stable sort allocates.
     std::ranges::sort(firings, [](const Firing& lhs, const Firing& rhs) { return std::tie(lhs.time, lhs.burst) < std::tie(rhs.time, rhs.burst); });
-    next = std::min(next, firings.size());
+
+    // The firings up to the time of the clock are over, while a clock that has not run yet still has those of its first moment to come.
+    const auto coming = time > 0.0F ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
+    next = static_cast<std::size_t>(coming - firings.begin());
 }
 
 void EmissionClock3D::restart(const EmitterConfig3D& config) noexcept {

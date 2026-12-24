@@ -877,6 +877,24 @@ TEST_F(Particles2DTest, DelaysAndRicherBurstsTimeTheEmission) {
     EXPECT_GE(crackle.getCount(), 6U);
     EXPECT_LE(crackle.getCount(), 12U);
 
+    // New bursts in the middle of a cycle fire from that moment on: those whose time has passed wait for the next cycle, and those still to come fire once.
+    Emitter renewed({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.1F, .count = {1, 1}, .cycles = 3, .interval = 0.1F}}, .cycle = EmitterConfig::Cycle::Loop, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
+    renewed.update(0.5F);
+    ASSERT_EQ(renewed.getCount(), 3U);
+    EmitterConfig changed = renewed.getConfig();
+    changed.bursts = {{.time = 0.2F, .count = {10, 10}}, {.time = 0.7F, .count = {20, 20}}};
+    renewed.setConfig(changed);
+    renewed.update(0.1F);
+    EXPECT_EQ(renewed.getCount(), 3U);
+    renewed.update(0.2F);
+    EXPECT_EQ(renewed.getCount(), 23U);
+    changed.bursts = {{.time = 0.2F, .count = {10, 10}}, {.time = 0.5F, .count = {5, 5}}, {.time = 0.7F, .count = {20, 20}}};
+    renewed.setConfig(changed);
+    renewed.update(0.1F);
+    EXPECT_EQ(renewed.getCount(), 23U);
+    renewed.update(0.4F);
+    EXPECT_EQ(renewed.getCount(), 33U);
+
     Emitter never({.texture = texture(), .rate = 0.0F, .bursts = {{.count = {5, 5}, .probability = 0.0F}}, .cycle = EmitterConfig::Cycle::Once, .duration = 1.0F});
     never.update(0.5F);
     EXPECT_EQ(never.getCount(), 0U);

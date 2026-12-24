@@ -236,7 +236,10 @@ void Emitter::setConfig(EmitterConfig value) {
     config = std::move(value);
     prepareSubEmitters(previous);
     prepare();
-    nextBurst = std::min(nextBurst, firings.size());
+
+    // The firings up to the time of the cycle are over, while a cycle that has not run yet still has those of its first moment to come.
+    const auto coming = time > 0.0F ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
+    nextBurst = static_cast<std::size_t>(coming - firings.begin());
 }
 
 // The arrays of optional features follow the configuration, so a feature that turns on gives the live particles its neutral value.
