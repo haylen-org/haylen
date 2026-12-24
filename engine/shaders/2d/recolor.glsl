@@ -7,10 +7,10 @@ in vec4 instance_red;
 in vec4 instance_green;
 in vec4 instance_blue;
 in vec4 instance_yellow;
-out vec4 recolor_red;
-out vec4 recolor_green;
-out vec4 recolor_blue;
-out vec4 recolor_yellow;
+flat out vec4 recolor_red;
+flat out vec4 recolor_green;
+flat out vec4 recolor_blue;
+flat out vec4 recolor_yellow;
 
 void main() {
     haylen_vertex_main();
@@ -24,10 +24,10 @@ void main() {
 @fs recolor_fs
 @include_block haylen_fragment
 layout(binding=1) uniform texture2D part_mask;
-in vec4 recolor_red;
-in vec4 recolor_green;
-in vec4 recolor_blue;
-in vec4 recolor_yellow;
+flat in vec4 recolor_red;
+flat in vec4 recolor_green;
+flat in vec4 recolor_blue;
+flat in vec4 recolor_yellow;
 
 // A part color multiplies the base where its alpha is full and leaves it alone where its alpha is 0.
 vec3 recolor_part(vec4 tint) {

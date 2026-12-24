@@ -9,11 +9,11 @@ in vec4 effect_glow_color;
 in vec4 effect_amounts;
 in vec2 effect_reach;
 in vec2 effect_widths;
-out vec4 dissolve_color;
-out vec4 outline_color;
-out vec4 glow_color;
-out vec4 amounts;
-out vec2 widths;
+flat out vec4 dissolve_color;
+flat out vec4 outline_color;
+flat out vec4 glow_color;
+flat out vec4 amounts;
+flat out vec2 widths;
 
 // Places the corners of the grown quad like the sprite program places its own, with the tilt and the flips of the sprite, and hands the effect to the fragment stage.
 void main() {
@@ -57,11 +57,11 @@ void main() {
 
 @fs effect_fs
 @include_block haylen_fragment
-in vec4 dissolve_color;
-in vec4 outline_color;
-in vec4 glow_color;
-in vec4 amounts;
-in vec2 widths;
+flat in vec4 dissolve_color;
+flat in vec4 outline_color;
+flat in vec4 glow_color;
+flat in vec4 amounts;
+flat in vec2 widths;
 
 // The texture inside the source of the sprite, and nothing outside it, where the outline and the glow spill. Points on the edge texels stay inside them, so filtering never reads the neighbours of the region in an atlas.
 vec4 effect_sample(vec2 point, vec2 slopeX, vec2 slopeY) {
