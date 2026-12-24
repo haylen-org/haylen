@@ -20,11 +20,15 @@ export class AppPage {
         Enter: { keyCode: 13, text: "\r" },
         Escape: { keyCode: 27 },
         " ": { code: "Space", keyCode: 32, text: " " },
+        End: { keyCode: 35 },
+        Home: { keyCode: 36 },
         ArrowLeft: { keyCode: 37 },
         ArrowUp: { keyCode: 38 },
         ArrowRight: { keyCode: 39 },
         ArrowDown: { keyCode: 40 },
     };
+    // The keys that a person holds while pressing another one, as the bits of the debugging protocol.
+    static kModifiers = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
     // The place of the element that a node of the accessibility tree describes, where the text of an element has the place of the element itself.
     static kPlace = "function () { const element = this.nodeType === Node.TEXT_NODE ? this.parentElement : this; const box = element.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; }";
 
@@ -60,11 +64,11 @@ export class AppPage {
         return name.replace(/\s+/g, " ").trim();
     }
 
-    // The elements of the page that have a name, in the order that a screen reader reads them.
+    // The elements of the page that have a name, in the order that a screen reader reads them, each with the text that it holds, such as the one of a field, or an empty one.
     async elements() {
         const { nodes = [] } = await this.session.send("Accessibility.getFullAXTree");
         const named = nodes.filter((node) => !node.ignored && node.backendDOMNodeId !== undefined && (node.name?.value ?? "") !== "");
-        return named.map((node) => ({ id: node.backendDOMNodeId, role: node.role?.value ?? "", name: AppPage.normalize(node.name.value) }));
+        return named.map((node) => ({ id: node.backendDOMNodeId, role: node.role?.value ?? "", name: AppPage.normalize(node.name.value), value: String(node.value?.value ?? "") }));
     }
 
     // The first element of the page whose name is the text, or null.
@@ -73,9 +77,9 @@ export class AppPage {
         return (await this.elements()).find((element) => element.name === wanted) ?? null;
     }
 
-    // The names of the elements of the page, so a wait that fails tells what the page showed.
+    // The names of the elements of the page with the texts that they hold, so a wait that fails tells what the page showed.
     async describe() {
-        const names = [...new Set((await this.elements()).map((element) => `"${element.name}"`))];
+        const names = [...new Set((await this.elements()).map((element) => (element.value === "" ? `"${element.name}"` : `"${element.name}" with "${element.value}"`)))];
         return names.join(", ") || "nothing";
     }
 
@@ -106,6 +110,11 @@ export class AppPage {
         const wanted = AppPage.normalize(prefix);
         const element = await this.waitUntil(`The page shows nothing that starts with "${prefix}" after ${seconds} seconds.`, async () => (await this.elements()).find((each) => each.name.startsWith(wanted)), seconds);
         return element.name;
+    }
+
+    // Waits until the text field with the label holds the text.
+    waitForText(label, text) {
+        return this.waitUntil(`The field "${label}" does not read "${text}".`, async () => (await this.elements()).some((each) => each.role === "textbox" && each.name === label && each.value === text));
     }
 
     // Waits until the page shows no element with the name.
@@ -145,10 +154,11 @@ export class AppPage {
         await this.mouse("mouseWheel", point, { deltaX: 0, deltaY: -notches * AppPage.kWheelNotch });
     }
 
-    // Presses a key once by the name that pages know it by, such as "Enter", "ArrowDown" or "a".
-    async press(key) {
+    // Presses a key once by the name that pages know it by, such as "Enter", "ArrowDown" or "a", while the named keys of `kModifiers` are held.
+    async press(key, held = []) {
         const known = AppPage.kKeys[key] ?? AppPage.characterKey(key);
-        const event = { key, code: known.code ?? key, windowsVirtualKeyCode: known.keyCode };
+        const modifiers = held.reduce((bits, name) => bits | AppPage.kModifiers[name], 0);
+        const event = { key, code: known.code ?? key, windowsVirtualKeyCode: known.keyCode, modifiers };
         await this.session.send("Input.dispatchKeyEvent", { type: "keyDown", ...event, text: known.text });
         await DevtoolsSession.pause(AppPage.kStepMilliseconds);
         await this.session.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
