@@ -179,6 +179,35 @@ std::uint32_t LightmapTexels::getChart(std::size_t texel) const noexcept {
     return kNoChart;
 }
 
+std::uint32_t LightmapTexels::getCovering(int column, int row) const noexcept {
+    const std::size_t texel = static_cast<std::size_t>(row) * static_cast<std::size_t>(width) + static_cast<std::size_t>(column);
+    return outside[texel] ? kNoChart : getChart(texel);
+}
+
+// Each pair of texels is met once, from the one that comes later in the image.
+bool LightmapTexels::hasCloseCharts() const noexcept {
+    for (int row = 0; row < height; ++row) {
+        for (int column = 0; column < width; ++column) {
+            const std::uint32_t chart = getCovering(column, row);
+            if (chart == kNoChart) {
+                continue;
+            }
+
+            for (int above = std::max(row - kFree, 0); above <= row; ++above) {
+                const int right = above == row ? column : std::min(column + kFree + 1, width);
+                for (int beside = std::max(column - kFree, 0); beside < right; ++beside) {
+                    const std::uint32_t other = getCovering(beside, above);
+                    if (other != kNoChart && other != chart) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
 std::size_t LightmapTexels::collect(std::size_t texel, std::array<Surface, kPoints>& surfaces) const {
     const math::Vec2 corner{static_cast<float>(texel % static_cast<std::size_t>(width)), static_cast<float>(texel / static_cast<std::size_t>(width))};
     if (outside[texel]) {

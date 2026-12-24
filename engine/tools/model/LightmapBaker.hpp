@@ -87,6 +87,9 @@ class LightmapBaker final {
         std::vector<ProbeBaker::Grid> grids{};
         std::vector<ProbeBaker::Reflection> reflections{};
         std::vector<LightmapCopies::Skipped> skipped{};
+
+        // The nodes whose light may run from one part of the mesh into another.
+        std::vector<std::string> crowded{};
         std::size_t bytes = 0;
     };
 

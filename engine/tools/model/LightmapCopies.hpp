@@ -15,7 +15,7 @@
 
 namespace haylen::tools::model {
 
-// Finds what takes a lightmap in the scene that a glTF file shows: every copy of a mesh with a lit material that stands still. It keeps the second texture coordinates of a mesh that serve a lightmap, makes them for every other mesh, and gives each copy as many texels as it is large in the scene.
+// Finds what takes a lightmap in the scene that a glTF file shows: every copy of a mesh with a lit material that stands still. It keeps the second texture coordinates of a mesh that serve a lightmap of its size, makes them for every other mesh, and gives each copy as many texels as it is large in the scene.
 class LightmapCopies final {
   public:
     // The texels for each meter of a surface and the longest side of a page.
@@ -62,6 +62,11 @@ class LightmapCopies final {
         return skipped;
     }
 
+    // The names of the nodes whose materials need the coordinates of the file, in which the parts of the mesh lie too close for the texels of a copy.
+    [[nodiscard]] std::span<const std::string> getCrowded() const noexcept {
+        return crowded;
+    }
+
   private:
     // The texels between the charts of the coordinates that the bake makes, which two charts share, and the shortest side of a region.
     static constexpr int kPadding = 4;
@@ -82,6 +87,9 @@ class LightmapCopies final {
     // The coordinates that the bake makes give the copy that shrinks the mesh most the texels that the density asks for, and return the size of its region with the scale of that copy.
     void unwrap(graphics3d::MeshData3D& mesh, std::size_t source, std::span<Node> users) const;
     void measure(const graphics3d::MeshData3D& mesh, std::size_t source, std::span<Node> users) const;
+
+    // Whether the parts of the mesh lie too close in the texels of a measured copy.
+    [[nodiscard]] static bool isCrowded(const graphics3d::MeshData3D& mesh, const Node& user);
     [[nodiscard]] LightmapPages::Size getSize(double width, double height, std::size_t mesh) const;
     [[nodiscard]] std::string describe(std::size_t mesh) const;
     [[noreturn]] void refuse(std::size_t mesh) const;
@@ -92,6 +100,7 @@ class LightmapCopies final {
     std::vector<Mesh> meshes;
     std::vector<Node> nodes;
     std::vector<Skipped> skipped;
+    std::vector<std::string> crowded;
 };
 
 } // namespace haylen::tools::model

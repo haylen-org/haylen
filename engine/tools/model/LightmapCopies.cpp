@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "model/LightmapCoordinates.hpp"
+#include "model/LightmapTexels.hpp"
 #include "model/MeshRepacker.hpp"
 
 namespace haylen::tools::model {
@@ -70,7 +72,12 @@ void LightmapCopies::addMesh(std::size_t mesh, std::vector<Node> users) {
 
     if (own) {
         measure(data, mesh, users);
-    } else {
+    }
+
+    const bool close = own && std::ranges::any_of(users, [&data](const Node& user) { return isCrowded(data, user); });
+    if (close && readsSecondSet(mesh)) {
+        std::ranges::transform(users, std::back_inserter(crowded), [this](const Node& user) { return model.nodes[user.source].name; });
+    } else if (close || !own) {
         unwrap(data, mesh, users);
     }
 
@@ -164,6 +171,10 @@ void LightmapCopies::measure(const graphics3d::MeshData3D& mesh, std::size_t sou
             }
         }
     }
+}
+
+bool LightmapCopies::isCrowded(const graphics3d::MeshData3D& mesh, const Node& user) {
+    return std::ranges::any_of(user.copies, [&mesh](const Copy& copy) { return copy.matrix.getDeterminant() != 0.0F && LightmapTexels(mesh, copy.matrix, copy.size.width, copy.size.height).hasCloseCharts(); });
 }
 
 // A side that lies just past a whole number of texels by the rounding of its scale takes no texel more.

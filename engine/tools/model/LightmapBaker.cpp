@@ -81,7 +81,7 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
     ProbeBaker::Result probes = probeBaker.bake([&baker](std::size_t finished) { baker.report(finished); });
     GltfFileWriter original(*package, request.model);
     GltfRepacker::File file = LightmapFile::write(document, original.getJson(), {.meshes = copies.getMeshes(), .nodes = copies.getNodes(), .layout = layout, .pages = pages, .grids = probes.grids, .reflections = probes.reflections, .lights = lights.nodes, .mixed = lights.mixed, .bicubic = request.options.bicubic});
-    Result result{.lights = lights.nodes.size(), .mixed = lights.mixed.size(), .texels = baker.texels, .pages = layout.pages, .skipped = {copies.getSkipped().begin(), copies.getSkipped().end()}};
+    Result result{.lights = lights.nodes.size(), .mixed = lights.mixed.size(), .texels = baker.texels, .pages = layout.pages, .skipped = {copies.getSkipped().begin(), copies.getSkipped().end()}, .crowded = {copies.getCrowded().begin(), copies.getCrowded().end()}};
     result.grids = std::move(probes.grids);
     result.reflections = std::move(probes.reflections);
     for (const LightmapCopies::Node& node : copies.getNodes()) {

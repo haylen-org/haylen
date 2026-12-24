@@ -44,6 +44,9 @@ class LightmapTexels final {
     // The chart of a texel, or `kNoChart` for a texel that no filter reads.
     [[nodiscard]] std::uint32_t getChart(std::size_t texel) const noexcept;
 
+    // Whether two charts lie so close that a filter reads the light of one along the edge of the other.
+    [[nodiscard]] bool hasCloseCharts() const noexcept;
+
     // Writes the points of a texel and returns how many it has.
     [[nodiscard]] std::size_t collect(std::size_t texel, std::array<Surface, kPoints>& surfaces) const;
 
@@ -56,9 +59,15 @@ class LightmapTexels final {
     // How far outside a chart, in texels from the middle of a texel, a filter that blends neighbors reads.
     static constexpr float kReach = 1.5F;
 
+    // The free texels between two charts that keep them apart for the cubic filter, which reads two texels to each side.
+    static constexpr int kFree = 3;
+
     void joinCharts();
     void cover(std::uint32_t triangle);
     void surround(std::uint32_t triangle, std::vector<float>& distances);
+
+    // The chart that covers a point of the texel, or `kNoChart` for a texel outside every triangle.
+    [[nodiscard]] std::uint32_t getCovering(int column, int row) const noexcept;
     [[nodiscard]] std::array<math::Vec2, 3> getCorners(std::uint32_t triangle) const noexcept;
 
     // The shares of the corners at a place, or nothing for a place outside the triangle.

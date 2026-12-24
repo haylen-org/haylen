@@ -139,6 +139,10 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
         output << std::format("Left out the node \"{}\", since {}.\n", node.name, node.reason);
     }
 
+    for (const std::string& node : result.crowded) {
+        output << std::format("The light of the node \"{}\" may run from one part of its mesh into another, since the parts lie too close in the second texture coordinates that its material reads. Raise \"--density\", or give the parts more room in that set.\n", node);
+    }
+
     output << std::format("Baked {} lights into {} texels for {} copies of meshes.\n", result.lights, result.texels, result.copies);
     if (result.mixed > 0) {
         output << std::format("Baked the shadows and the bounced light of {} mixed lights.\n", result.mixed);

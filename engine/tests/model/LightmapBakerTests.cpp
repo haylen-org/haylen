@@ -98,8 +98,8 @@ class LightmapBakerTest : public ::testing::Test {
         return walls;
     }
 
-    // Writes a room of the squares as the mesh of node 0, with the light at the place of node 1. The squares give off light of the glow, and the rotation turns the node of the room.
-    void write(const std::vector<Square>& squares, math::Vec3 light, float glow = 0.0F, const math::Quat& rotation = math::Quat::identity()) {
+    // Writes a room of the squares as the mesh of node 0, with the light at the place of node 1. The squares give off light of the glow, and the rotation turns the node of the room. The places, a corner and a size for each square, are both sets of texture coordinates of the file.
+    void write(const std::vector<Square>& squares, math::Vec3 light, float glow = 0.0F, const math::Quat& rotation = math::Quat::identity(), const std::vector<math::Vec4>& places = {}) {
         std::vector<float> positions;
         std::vector<float> normals;
         std::vector<std::uint16_t> indices;
@@ -133,6 +133,16 @@ class LightmapBakerTest : public ::testing::Test {
         file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", indices.size() * 2}});
         file.document["accessors"].push_back({{"bufferView", file.document["bufferViews"].size() - 1}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}});
         file.document["meshes"] = {{{"primitives", {{{"attributes", {{"POSITION", position}, {"NORMAL", normal}}}, {"indices", file.document["accessors"].size() - 1}, {"material", 0}}}}}};
+        if (!places.empty()) {
+            std::vector<float> coordinates;
+            for (const math::Vec4& place : places) {
+                coordinates.insert(coordinates.end(), {place.x, place.y, place.x + place.z, place.y, place.x, place.y + place.w, place.x + place.z, place.y + place.w});
+            }
+
+            const std::size_t second = test::GltfFiles::addAccessor(file, coordinates, "VEC2", coordinates.size() / 2);
+            file.document["meshes"][0]["primitives"][0]["attributes"].update({{"TEXCOORD_0", second}, {"TEXCOORD_1", second}});
+        }
+
         file.document["buffers"] = {{{"byteLength", file.binary.size()}}};
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
         app.write("content/models/room.glb", std::string(glb.begin(), glb.end()));
@@ -216,6 +226,20 @@ TEST_F(LightmapBakerTest, RunsOnAcrossTheEdgeBetweenTwoCharts) {
     // The point under the light takes one candela from one meter away.
     EXPECT_NEAR(lit.read(1, 0.5F, 0.15F), 1.0F, 0.02F);
     EXPECT_NEAR(lit.read(0, 0.5F, 0.35F), 0.1489F, 0.005F);
+}
+
+// A floor under the lamp and the ceiling of the room below it touch in the coordinates of the file, in the middle of a texel, so the ceiling would take the light of the floor along that edge.
+TEST_F(LightmapBakerTest, KeepsPartsApartThatTouchInTheCoordinatesOfTheFile) {
+    static constexpr float kSide = 2.03F;
+    const Square floor{.corner = {-1.0F, 0.0F, -1.0F}, .across = {0.0F, 0.0F, kSide}, .down = {kSide, 0.0F, 0.0F}};
+    const Square ceiling{.corner = {-1.0F, -0.5F, -1.0F}, .across = {kSide, 0.0F, 0.0F}, .down = {0.0F, 0.0F, kSide}};
+    write({floor, ceiling}, {0.0F, 1.0F, 0.0F}, 0.0F, math::Quat::identity(), {{0.0F, 0.0F, 0.5F, 1.0F}, {0.5F, 0.0F, 0.5F, 1.0F}});
+    ASSERT_EQ(run("models/lit.glb", {"--bounces", "0"}), 0) << errors.str();
+    const Lit lit = read("models/lit.glb");
+    EXPECT_GT(lit.read(0, 0.995F, 0.5F), 0.2F);
+    for (const float down : {0.2F, 0.5F, 0.8F}) {
+        EXPECT_EQ(lit.read(1, 0.005F, down), 0.0F) << down;
+    }
 }
 
 // A mixed lamp stays in the file and names the channel that holds its shadows, and the lightmap keeps none of its own light, only what bounces.

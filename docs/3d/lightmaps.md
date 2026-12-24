@@ -65,7 +65,7 @@ What stays out throws no baked shadow and no baked light either, since it will s
 
 A light whose intensity, color or place an animation changes stays in real time by itself. Name a light that the app switches with `--real-time`, such as `--real-time Lamp`.
 
-A mesh needs a second set of texture coordinates in which no two triangles share a place. The bake keeps the set of the file when it is good, with every triangle inside the image and none over another, and makes one for every other mesh. A surface that shows both sides takes the light of its front on both.
+A mesh needs a second set of texture coordinates in which no two triangles share a place. The bake keeps the set of the file when it is good: every triangle lies inside the image, none lies over another, and the parts of the mesh keep at least three texels between them at the density of the bake, so no light runs from one part into another. It makes a set for every other mesh. A material that reads the second set for its own textures keeps the set of the file. The command then leaves out a mesh whose triangles overlap in it, and names one whose parts lie too close. A surface that shows both sides takes the light of its front on both.
 
 ## Mixed lights
 
