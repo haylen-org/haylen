@@ -260,11 +260,15 @@ class CityLayout3D::GroundBuilder final {
     }
 
     void addSidewalk(const Block& block) {
-        std::vector<std::vector<math::Vec2>> shape{block.outline};
-        if (!block.yard.empty()) {
-            shape.emplace_back(block.yard.rbegin(), block.yard.rend());
+        // A city without sidewalks keeps the curbs around its yards, and a yard that fills its block leaves no ring for the ground.
+        if (block.yard != block.outline) {
+            std::vector<std::vector<math::Vec2>> shape{block.outline};
+            if (!block.yard.empty()) {
+                shape.emplace_back(block.yard.rbegin(), block.yard.rend());
+            }
+            addFlat(shape);
         }
-        addFlat(shape);
+
         for (std::size_t corner = 0; corner < block.outline.size(); ++corner) {
             addCurb(block.outline[corner], block.outline[(corner + 1) % block.outline.size()]);
         }

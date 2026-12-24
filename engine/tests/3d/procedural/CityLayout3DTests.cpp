@@ -8,8 +8,10 @@
 #include <vector>
 
 #include "haylen/3d/procedural/CityLayout3D.hpp"
+#include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::procedural3d {
 
@@ -56,6 +58,19 @@ TEST_F(CityLayout3DTest, SharesTheGroundAmongStreetsBlocksAndLots) {
     }
     for (const float left : yards) {
         EXPECT_NEAR(left, 0.0F, 1.0F);
+    }
+}
+
+// Two triangles of the ground over the same place would flicker through each other.
+TEST_F(CityLayout3DTest, BuildsTheGroundOnceWithAndWithoutSidewalks) {
+    for (const float sidewalk : {0.0F, 3.0F}) {
+        const Geometry3D ground = CityLayout3D::plan({.outline = kOutline, .sidewalk = sidewalk}, random).buildGround({});
+        float area = 0.0F;
+        for (std::size_t corner = 0; corner < ground.indices.size(); corner += 3) {
+            const math::Vec3 start = ground.positions[ground.indices[corner]];
+            area += math::Vec3::cross(ground.positions[ground.indices[corner + 1]] - start, ground.positions[ground.indices[corner + 2]] - start).y * 0.5F;
+        }
+        EXPECT_NEAR(area / math::Geometry2D::signedArea(kOutline), 1.0F, 1.0e-3F) << "Sidewalks of " << sidewalk << " meters.";
     }
 }
 

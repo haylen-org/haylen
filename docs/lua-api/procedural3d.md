@@ -771,7 +771,7 @@ Plans a city inside an outline and returns its `CityLayout3D`. Streets cut the o
 | `blockArea` | number | `9000` | The largest area of a block in square meters. |
 | `streetWidth`, `avenueWidth` | number | `9`, `18` | The widths of streets and avenues in meters, 1 at least. |
 | `avenues` | integer | `1` | How many levels of the cuts are avenues, from 0 to 16. One level makes one avenue, and two levels make up to three. |
-| `sidewalk` | number | `3` | The width of the sidewalk around each block, and 0 for none. |
+| `sidewalk` | number | `3` | The width of the sidewalk around each block, and 0 for none, which leaves only the curbs around the yards. |
 | `lotArea` | number | `600` | The largest area of a lot in square meters. |
 | `minLotWidth` | number | `10` | The narrowest a lot and its front get, 1 at least. It goes before the area, so a lot that no cut fits stays larger than `lotArea`. |
 | `variation` | number | `0.4` | How much smaller than the areas the blocks and the lots may turn out, as a share from 0 to below 1. |

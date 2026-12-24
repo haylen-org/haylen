@@ -616,7 +616,7 @@ The generators have their own costs. The times are those of a desktop processor,
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TreeSkeleton3D` with the `LSystem3D` and the `SpaceColonization3D` that grow it and the `TreeMesher3D` that wraps it, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D`, `TexturePattern3D`, which gives images, and `Geometry3D`, the plain triangles that the generators of meshes return, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TreeSkeleton3D` with the `LSystem3D` and the `SpaceColonization3D` that grow it and the `TreeMesher3D` that wraps it, `TileGrid3D`, `WaveFunctionCollapse3D`, `CityLayout3D`, `BuildingMesher3D`, `Metaballs3D`, `TexturePattern3D`, which gives images, and `Geometry3D`, the plain triangles that the generators of meshes return, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"
