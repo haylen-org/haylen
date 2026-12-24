@@ -1930,6 +1930,8 @@ The web module of a plugin exports the class of the plugin with `export default 
 | `context.openAudioStream(name, options)` | Opens the [audio stream](#streams) `name` of the plugin, with `options.sampleRate`, `options.channels` and `options.capacity` in frames, once the runtime is ready, and returns `{push(samples)}`. |
 | `context.overlay.add(element, placement)` | Places an HTML element over the canvas and returns `{update(placement), setVisible(visible), remove()}`, as [web overlays](#web-overlays) describes. |
 | `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
+| `context.xr.addFeatures(names, {required})` | Adds features of WebXR to every session that the page asks for, and returns a connection whose `disconnect()` takes them out, as the [WebXR guide](../xr/webxr.md) describes. |
+| `context.xr.on('frame', listener)` | Calls the listener in every animation frame of a WebXR session, and returns a connection whose `disconnect()` ends it. |
 | `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the cover. |
 | `context.on(event, handler)` | Calls `handler(fields)` with the fields of every [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, and returns a connection whose `disconnect()` ends it. |
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |

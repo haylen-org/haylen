@@ -1035,12 +1035,8 @@ class HaylenPluginContext {
         this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "remove") };
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as the estimate of the light or the depth.
         this.xr = {
-            addFeatures: (names, options) => {
-                this.held.keep(this.page.xr.addFeatures(id, names, options), "disconnect");
-            },
-            on: (event, listener) => {
-                this.held.keep(this.page.xr.on(id, event, listener), "disconnect");
-            },
+            addFeatures: (names, options) => this.held.keep(this.page.xr.addFeatures(id, names, options), "disconnect"),
+            on: (event, listener) => this.held.keep(this.page.xr.on(id, event, listener), "disconnect"),
         };
     }
 
