@@ -72,7 +72,11 @@ int XrBinding::requestSession(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    promise.tie(L, 1, "xr.requestSessionAsync");
+    if (!promise.begin(L, 1, "xr.requestSessionAsync")) {
+        promise.push(L);
+        return 1;
+    }
+
     // clang-format off
     xr.requestSession(std::move(options), lifetime, [promise](haylen::xr::Xr::Opening opening) {
         if (opening.session && promise.isSettled()) {

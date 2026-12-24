@@ -381,7 +381,7 @@ TEST(StorageTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
     EXPECT_NE(fixture.lua("storage.readTextAsync()").find("error: "), std::string::npos);
 }
 
-// An operation that its owner or its cancellation gives up rejects as cancelled, while one that reached the queue still runs, so a write still lands.
+// An operation that its owner or its cancellation gives up rejects as cancelled, while one that reached the queue still runs, so a write still lands, and a cancellation that was cancelled before starts nothing.
 TEST(StorageTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
     test::LuaFixture fixture;
     std::promise<void> gate;
@@ -405,14 +405,16 @@ TEST(StorageTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
         owner = nil
         collectgarbage()
         cancellation:cancel()
+        watch('late', storage.writeTextAsync('late.txt', 'never', {cancel = cancellation}))
     )");
     // clang-format on
     gate.set_value();
-    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.written ~= nil and failures.read ~= nil") == "true"; }));
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.written ~= nil and failures.read ~= nil and failures.late ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return failures.written"), "cancelled The call \"storage.writeTextAsync\" was cancelled.");
     EXPECT_EQ(fixture.lua("return failures.read"), "cancelled The call \"storage.readTextAsync\" was cancelled.");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return storage.exists('notes.txt')") == "true"; }));
     EXPECT_EQ(fixture.lua("return storage.readText('notes.txt')"), "kept");
+    EXPECT_EQ(fixture.lua("return failures.late .. ' ' .. tostring(storage.exists('late.txt'))"), "cancelled The call \"storage.writeTextAsync\" was cancelled. false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("storage.readTextAsync('notes.txt', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }

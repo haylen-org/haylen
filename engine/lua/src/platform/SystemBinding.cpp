@@ -93,8 +93,10 @@ int SystemBinding::clipboard(lua_State* L) {
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
-    engine.getSystem().readClipboard([&engine, promise](haylen::platform::SystemAnswer answer, std::string text) { SystemAnswerBinding::settle(engine, promise, answer, std::move(text)); });
-    promise.tie(L, 1, "system.readClipboardAsync");
+    if (promise.begin(L, 1, "system.readClipboardAsync")) {
+        engine.getSystem().readClipboard([&engine, promise](haylen::platform::SystemAnswer answer, std::string text) { SystemAnswerBinding::settle(engine, promise, answer, std::move(text)); });
+    }
+
     promise.push(L);
     return 1;
 }
@@ -106,8 +108,10 @@ int SystemBinding::setClipboard(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
 
     const lua::Promise promise(engine);
-    engine.getSystem().setClipboard(text, [&engine, promise](haylen::platform::SystemAnswer answer) { SystemAnswerBinding::settle(engine, promise, answer); });
-    promise.tie(L, 2, "system.writeClipboardAsync");
+    if (promise.begin(L, 2, "system.writeClipboardAsync")) {
+        engine.getSystem().setClipboard(text, [&engine, promise](haylen::platform::SystemAnswer answer) { SystemAnswerBinding::settle(engine, promise, answer); });
+    }
+
     promise.push(L);
     return 1;
 }

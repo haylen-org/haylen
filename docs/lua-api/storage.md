@@ -97,7 +97,7 @@ Every function whose name ends in `Async` takes an optional table `options` as i
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-A call that its owner or its cancellation gives up rejects with the message `The call "<function>" was cancelled.`, such as `The call "storage.writeSlotAsync" was cancelled.`. The work that reached the queue still runs to its end, so a write may still complete after the call gave up, and its events still come.
+A call that its owner or its cancellation gives up rejects with the message `The call "<function>" was cancelled.`, such as `The call "storage.writeSlotAsync" was cancelled.`. A cancellation that was cancelled before the call starts no work. The work that reached the queue still runs to its end, so a write may still complete after the call gave up, and its events still come.
 
 ```lua
 local async = require('async')

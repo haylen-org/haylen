@@ -50,6 +50,11 @@ void Promise::tie(lua_State* L, int options, std::string_view function, std::fun
     Cancellation::tie(L, options, call);
 }
 
+bool Promise::begin(lua_State* L, int options, std::string_view function) const {
+    tie(L, options, function);
+    return !isSettled();
+}
+
 bool Promise::claim() const noexcept {
     return call->finish();
 }

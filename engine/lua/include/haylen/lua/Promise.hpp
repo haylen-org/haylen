@@ -45,6 +45,9 @@ class Promise final {
     // Ties the promise to the `owner` and the `cancel` of the options table at index, or to the default owner when the table names none, before the work starts. When either ends it first, `stop` stops the work, if the work can stop, and the promise rejects with the code `cancelled` and a message that names the function, which never stops the app. The index may hold `nil`, and the binding checks the other keys of the table.
     void tie(lua_State* L, int options, std::string_view function, std::function<void()> stop = {}) const;
 
+    // Ties the promise as `tie` does, for work that goes on once it started, such as a write or a request to the system, and returns whether the work starts, which it does not for a cancellation that was cancelled before the call.
+    [[nodiscard]] bool begin(lua_State* L, int options, std::string_view function) const;
+
     // Rejects the promise instead when Lua cannot hold the value, which JSON nested more than 128 levels deep cannot.
     void resolve(haylen::core::Json value) const;
 

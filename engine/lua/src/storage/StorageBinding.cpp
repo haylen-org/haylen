@@ -367,8 +367,10 @@ template <StorageBinding::Target Where> int StorageBinding::readTextAsync(lua_St
     const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = located.storage.readTextAsync(lua::Stack::read<std::string>(L, located.first), answer<std::string>(L, promise, &pushText));
-    promise.tie(L, located.first + 1, describe(Where, "storage.readTextAsync", "SharedStorage:readTextAsync"));
+    if (promise.begin(L, located.first + 1, describe(Where, "storage.readTextAsync", "SharedStorage:readTextAsync"))) {
+        std::ignore = located.storage.readTextAsync(lua::Stack::read<std::string>(L, located.first), answer<std::string>(L, promise, &pushText));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -377,8 +379,10 @@ template <StorageBinding::Target Where> int StorageBinding::writeTextAsync(lua_S
     const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = located.storage.writeTextAsync(lua::Stack::read<std::string>(L, located.first), lua::Stack::read<std::string>(L, located.first + 1), answer(promise));
-    promise.tie(L, located.first + 2, describe(Where, "storage.writeTextAsync", "SharedStorage:writeTextAsync"));
+    if (promise.begin(L, located.first + 2, describe(Where, "storage.writeTextAsync", "SharedStorage:writeTextAsync"))) {
+        std::ignore = located.storage.writeTextAsync(lua::Stack::read<std::string>(L, located.first), lua::Stack::read<std::string>(L, located.first + 1), answer(promise));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -387,8 +391,10 @@ template <StorageBinding::Target Where> int StorageBinding::readJsonAsync(lua_St
     const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = located.storage.readJsonAsync(lua::Stack::read<std::string>(L, located.first), answer<haylen::core::Json>(L, promise, &pushJson));
-    promise.tie(L, located.first + 1, describe(Where, "storage.readJsonAsync", "SharedStorage:readJsonAsync"));
+    if (promise.begin(L, located.first + 1, describe(Where, "storage.readJsonAsync", "SharedStorage:readJsonAsync"))) {
+        std::ignore = located.storage.readJsonAsync(lua::Stack::read<std::string>(L, located.first), answer<haylen::core::Json>(L, promise, &pushJson));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -398,8 +404,10 @@ template <StorageBinding::Target Where> int StorageBinding::writeJsonAsync(lua_S
     const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = located.storage.writeJsonAsync(lua::Stack::read<std::string>(L, located.first), lua::JsonConverter::read(L, located.first + 1), answer(promise));
-    promise.tie(L, located.first + 2, describe(Where, "storage.writeJsonAsync", "SharedStorage:writeJsonAsync"));
+    if (promise.begin(L, located.first + 2, describe(Where, "storage.writeJsonAsync", "SharedStorage:writeJsonAsync"))) {
+        std::ignore = located.storage.writeJsonAsync(lua::Stack::read<std::string>(L, located.first), lua::JsonConverter::read(L, located.first + 1), answer(promise));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -408,8 +416,10 @@ template <StorageBinding::Target Where> int StorageBinding::removeAsync(lua_Stat
     const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = located.storage.removeAsync(lua::Stack::read<std::string>(L, located.first), answer<bool>(L, promise, &pushBoolean));
-    promise.tie(L, located.first + 1, describe(Where, "storage.removeAsync", "SharedStorage:removeAsync"));
+    if (promise.begin(L, located.first + 1, describe(Where, "storage.removeAsync", "SharedStorage:removeAsync"))) {
+        std::ignore = located.storage.removeAsync(lua::Stack::read<std::string>(L, located.first), answer<bool>(L, promise, &pushBoolean));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -421,8 +431,10 @@ template <StorageBinding::Target Where> int StorageBinding::listAsync(lua_State*
     lua::Promise::checkOptions(L, options);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::string directory = options == located.first || lua_isnoneornil(L, located.first) ? std::string() : lua::Stack::read<std::string>(L, located.first);
-    std::ignore = located.storage.listAsync(std::move(directory), answer<std::vector<std::string>>(L, promise, &pushFiles));
-    promise.tie(L, options, describe(Where, "storage.listAsync", "SharedStorage:listAsync"));
+    if (promise.begin(L, options, describe(Where, "storage.listAsync", "SharedStorage:listAsync"))) {
+        std::ignore = located.storage.listAsync(std::move(directory), answer<std::vector<std::string>>(L, promise, &pushFiles));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -431,8 +443,10 @@ int StorageBinding::writeSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 4);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 3);
-    std::ignore = getSaveSlots(L).writeAsync(lua::Stack::read<std::string>(L, 1), lua::JsonConverter::read(L, 2), std::move(summary), answer<haylen::storage::SaveSlots::Info>(L, promise, &pushWritten));
-    promise.tie(L, 4, "storage.writeSlotAsync");
+    if (promise.begin(L, 4, "storage.writeSlotAsync")) {
+        std::ignore = getSaveSlots(L).writeAsync(lua::Stack::read<std::string>(L, 1), lua::JsonConverter::read(L, 2), std::move(summary), answer<haylen::storage::SaveSlots::Info>(L, promise, &pushWritten));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -453,8 +467,10 @@ int StorageBinding::readSlotAsync(lua_State* L) {
         migrate(state, slot, stored->info.version);
     };
     // clang-format on
-    std::ignore = getSaveSlots(L).readStoredAsync(std::move(slot), answer<std::optional<haylen::storage::SaveSlots::Stored>>(L, promise, pushSlot));
-    promise.tie(L, 2, "storage.readSlotAsync");
+    if (promise.begin(L, 2, "storage.readSlotAsync")) {
+        std::ignore = getSaveSlots(L).readStoredAsync(std::move(slot), answer<std::optional<haylen::storage::SaveSlots::Stored>>(L, promise, pushSlot));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -462,8 +478,10 @@ int StorageBinding::readSlotAsync(lua_State* L) {
 int StorageBinding::slotInfoAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = getSaveSlots(L).getInfoAsync(lua::Stack::read<std::string>(L, 1), answer<std::optional<haylen::storage::SaveSlots::Info>>(L, promise, &pushOptionalInfo));
-    promise.tie(L, 2, "storage.slotInfoAsync");
+    if (promise.begin(L, 2, "storage.slotInfoAsync")) {
+        std::ignore = getSaveSlots(L).getInfoAsync(lua::Stack::read<std::string>(L, 1), answer<std::optional<haylen::storage::SaveSlots::Info>>(L, promise, &pushOptionalInfo));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -471,8 +489,10 @@ int StorageBinding::slotInfoAsync(lua_State* L) {
 int StorageBinding::removeSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = getSaveSlots(L).removeAsync(lua::Stack::read<std::string>(L, 1), answer<bool>(L, promise, &pushBoolean));
-    promise.tie(L, 2, "storage.removeSlotAsync");
+    if (promise.begin(L, 2, "storage.removeSlotAsync")) {
+        std::ignore = getSaveSlots(L).removeAsync(lua::Stack::read<std::string>(L, 1), answer<bool>(L, promise, &pushBoolean));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -480,8 +500,10 @@ int StorageBinding::removeSlotAsync(lua_State* L) {
 int StorageBinding::listSlotsAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    std::ignore = getSaveSlots(L).listAsync(answer<std::vector<haylen::storage::SaveSlots::Info>>(L, promise, &pushInfoList));
-    promise.tie(L, 1, "storage.listSlotsAsync");
+    if (promise.begin(L, 1, "storage.listSlotsAsync")) {
+        std::ignore = getSaveSlots(L).listAsync(answer<std::vector<haylen::storage::SaveSlots::Info>>(L, promise, &pushInfoList));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -490,8 +512,10 @@ int StorageBinding::listSlotsAsync(lua_State* L) {
 int StorageBinding::pushSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    getCloudSaves(L).push(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer(promise));
-    promise.tie(L, 3, "storage.pushSlotAsync");
+    if (promise.begin(L, 3, "storage.pushSlotAsync")) {
+        getCloudSaves(L).push(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer(promise));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -500,8 +524,10 @@ int StorageBinding::pushSlotAsync(lua_State* L) {
 int StorageBinding::pullSlotAsync(lua_State* L) {
     const haylen::storage::SaveSlots::ImportPolicy policy = readImportPolicy(L, 3, {kImportOptions, lua::Promise::kTieOptions});
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    getCloudSaves(L).pull(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), policy, answer<bool>(L, promise, &pushBoolean));
-    promise.tie(L, 3, "storage.pullSlotAsync");
+    if (promise.begin(L, 3, "storage.pullSlotAsync")) {
+        getCloudSaves(L).pull(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), policy, answer<bool>(L, promise, &pushBoolean));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -510,8 +536,10 @@ int StorageBinding::pullSlotAsync(lua_State* L) {
 int StorageBinding::listRemoteSlotsAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    getCloudSaves(L).listRemote(lua::Stack::read<std::string_view>(L, 1), answer<std::vector<std::string>>(L, promise, &pushFiles));
-    promise.tie(L, 2, "storage.listRemoteSlotsAsync");
+    if (promise.begin(L, 2, "storage.listRemoteSlotsAsync")) {
+        getCloudSaves(L).listRemote(lua::Stack::read<std::string_view>(L, 1), answer<std::vector<std::string>>(L, promise, &pushFiles));
+    }
+
     promise.push(L);
     return 1;
 }
@@ -520,8 +548,10 @@ int StorageBinding::listRemoteSlotsAsync(lua_State* L) {
 int StorageBinding::removeRemoteSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    getCloudSaves(L).removeRemote(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer(promise));
-    promise.tie(L, 3, "storage.removeRemoteSlotAsync");
+    if (promise.begin(L, 3, "storage.removeRemoteSlotAsync")) {
+        getCloudSaves(L).removeRemote(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer(promise));
+    }
+
     promise.push(L);
     return 1;
 }

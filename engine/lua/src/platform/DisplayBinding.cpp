@@ -97,6 +97,11 @@ int DisplayBinding::requestEveryScreen(lua_State* L) {
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
+    if (!promise.begin(L, 1, "display.requestEveryScreenAsync")) {
+        promise.push(L);
+        return 1;
+    }
+
     // clang-format off
     engine.getDisplays().requestEveryScreen(engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) {
         if (answer.state == haylen::platform::SystemAnswer::State::Granted) {
@@ -106,7 +111,6 @@ int DisplayBinding::requestEveryScreen(lua_State* L) {
         SystemAnswerBinding::settle(engine, promise, answer);
     }));
     // clang-format on
-    promise.tie(L, 1, "display.requestEveryScreenAsync");
     promise.push(L);
     return 1;
 }
