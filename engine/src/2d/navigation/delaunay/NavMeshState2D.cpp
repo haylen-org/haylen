@@ -66,18 +66,19 @@ std::unique_ptr<NavMeshState2D> NavMeshState2D::bake(const SourceGeometry2D& sou
     return state;
 }
 
-void NavMeshState2D::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback) {
+void NavMeshState2D::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback, core::Lifetime owner) {
     auto bake = std::make_shared<Bake>();
     bake->jobs = &jobs;
     bake->state = start(*source, settings);
     bake->source = std::move(source);
     bake->callback = std::move(callback);
+    bake->owner = std::move(owner);
 
     // The job of the last tile takes the state away, so the loop counts the tiles before it posts the first job.
     const std::size_t tileCount = bake->state->tiles.size();
     bake->remaining = tileCount;
     for (std::size_t tile = 0; tile < tileCount; ++tile) {
-        jobs.schedule([bake, tile] { bakeTile(bake, tile); });
+        jobs.schedule([bake, tile] { bakeTile(bake, tile); }, {.owner = bake->owner});
     }
 }
 
@@ -109,7 +110,7 @@ void NavMeshState2D::deliverBake(const std::shared_ptr<Bake>& bake) {
         result->error = bake->error;
     }
 
-    bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); });
+    bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); }, bake->owner);
 }
 
 std::unique_ptr<NavMeshState2D> NavMeshState2D::make(NavMeshFile2D::Contents contents) {
@@ -249,9 +250,11 @@ void NavMeshState2D::place(std::size_t index, Built built) {
 }
 
 void NavMeshState2D::notify(const std::string& error) {
-    const std::vector<std::function<void(std::string)>> waiting = std::exchange(waiters, {});
-    for (const std::function<void(std::string)>& waiter : waiting) {
-        waiter(error);
+    const std::vector<Waiter> waiting = std::exchange(waiters, {});
+    for (const Waiter& waiter : waiting) {
+        if (!waiter.owner.isEnded()) {
+            waiter.callback(error);
+        }
     }
 }
 
@@ -268,6 +271,8 @@ void NavMeshState2D::finish(std::size_t index, core::JobSystem::Result<Built> re
     }
 
     if (!error.empty()) {
+        // A failure that only ended owners waited for still reaches the engine.
+        std::erase_if(waiters, [](const Waiter& waiter) { return waiter.owner.isEnded(); });
         if (waiters.empty()) {
             throw std::runtime_error(error);
         }

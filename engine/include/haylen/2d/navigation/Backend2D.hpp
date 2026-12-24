@@ -26,8 +26,8 @@ class Backend2D : public std::enable_shared_from_this<Backend2D> {
     // Bakes checked settings from geometry that holds polygons, on the calling thread, which may be any thread. Throws `std::invalid_argument` with a sentence for geometry that the backend cannot bake.
     [[nodiscard]] virtual std::unique_ptr<NavMeshBackend2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) const = 0;
 
-    // Bakes on the task pool and calls back on the frame thread with the mesh or the error. The backend bakes in one job of the task pool unless it spreads the bake over jobs of its own.
-    virtual void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BakeCallback callback) const;
+    // Bakes on the task pool and calls back on the frame thread with the mesh or the error. The backend bakes in one job of the task pool unless it spreads the bake over jobs of its own. The end of the owner cancels what has not started and drops the call.
+    virtual void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BakeCallback callback, core::Lifetime owner = {}) const;
 
     // Reads the bytes of a file that `NavMeshBackend2D::encode` of this backend wrote. Throws `content::Error` with a sentence that names the file for bytes that are damaged or that another backend or version wrote.
     [[nodiscard]] virtual std::unique_ptr<NavMeshBackend2D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const = 0;

@@ -22,6 +22,7 @@
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
@@ -329,6 +330,27 @@ TEST_F(WorldQueries2DTest, CastsBatchesOnTheJobSystemLikeOneByOne) {
     EXPECT_EQ(refusal<std::out_of_range>([&] { static_cast<void>(batch.getRay(2)); }), "The ray batch holds no ray at that index.");
     EXPECT_EQ(refusal<std::out_of_range>([&] { batch.setRay(2, kAcross); }), "The ray batch holds no ray at that index.");
     EXPECT_EQ(refusal<std::length_error>([&] { batch.resize(RayBatch2D::kMaxRays + 1); }), "A ray batch holds at most 1048576 rays.");
+}
+
+// The end of the owner of a batch drops the answer alone, so the batch still ends its cast and takes changes again.
+TEST_F(WorldQueries2DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
+    core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
+    Range range(&jobs);
+    auto batch = std::make_shared<RayBatch2D>();
+    batch->resize(1);
+    batch->setRay(0, kAcross);
+
+    bool answered = false;
+    core::LifetimeSource owner;
+    range.world.raycastBatchAsync(batch, {}, [&answered] { answered = true; }, owner.getLifetime());
+    owner.end();
+    for (int poll = 0; poll < 10000 && batch->isCasting(); ++poll) {
+        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
+    }
+
+    EXPECT_FALSE(batch->isCasting());
+    EXPECT_FALSE(answered);
+    EXPECT_TRUE(batch->getHit(0));
 }
 
 TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsFor) {

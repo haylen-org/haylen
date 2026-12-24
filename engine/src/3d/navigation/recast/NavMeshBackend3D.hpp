@@ -52,7 +52,7 @@ class NavMeshBackend3D final : public navigation3d::NavMeshBackend3D {
 
     void rebuild(std::shared_ptr<const SourceGeometry3D> source, const math::Box3D& area) override;
     void update(core::JobSystem* jobs) override;
-    void whenUpToDate(std::function<void(std::string)> callback) override;
+    void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) override;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept override;
     [[nodiscard]] bool isUpToDate() const noexcept override;
 

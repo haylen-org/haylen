@@ -14,8 +14,8 @@ std::unique_ptr<navigation3d::NavMeshBackend3D> Backend3D::bake(const SourceGeom
     return std::make_unique<NavMeshBackend3D>(NavMeshState::bake(source, settings));
 }
 
-void Backend3D::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BakeCallback callback) const {
-    NavMeshState::bakeAsync(jobs, std::move(source), settings, std::move(callback));
+void Backend3D::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BakeCallback callback, core::Lifetime owner) const {
+    NavMeshState::bakeAsync(jobs, std::move(source), settings, std::move(callback), std::move(owner));
 }
 
 std::unique_ptr<navigation3d::NavMeshBackend3D> Backend3D::decode(std::span<const std::uint8_t> bytes, std::string_view file) const {

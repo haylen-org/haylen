@@ -33,7 +33,7 @@ NavMesh3D NavMesh3D::build(const Backend3D& backend, const SourceGeometry3D& sou
     return NavMesh3D(backend.bake(source, settings));
 }
 
-void NavMesh3D::buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback) {
+void NavMesh3D::buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback, core::Lifetime owner) {
     requireBake(*source, settings);
 
     // clang-format off
@@ -45,7 +45,7 @@ void NavMesh3D::buildAsync(core::JobSystem& jobs, const Backend3D& backend, std:
         }
 
         callback(std::move(result));
-    });
+    }, std::move(owner));
     // clang-format on
 }
 
@@ -225,8 +225,10 @@ void NavMesh3D::update(core::JobSystem* jobs) {
     backend->update(jobs);
 }
 
-void NavMesh3D::whenUpToDate(std::function<void(std::string)> callback) {
-    backend->whenUpToDate(std::move(callback));
+void NavMesh3D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
+    if (!owner.isEnded()) {
+        backend->whenUpToDate(std::move(callback), std::move(owner));
+    }
 }
 
 bool NavMesh3D::isUpToDate() const noexcept {

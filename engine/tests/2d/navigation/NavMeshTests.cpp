@@ -18,6 +18,7 @@
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/debug/DebugDrawProvider.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Random.hpp"
@@ -483,6 +484,34 @@ TEST_F(NavMesh2DTest, BuildsTheSameMeshInJobsAsOnOneThread) {
     ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
     ASSERT_TRUE(built->isOk()) << built->error;
     EXPECT_EQ(built->value->getTriangles().corners, serial.getTriangles().corners);
+}
+
+// Work whose owner ended answers nobody, while the owners that live still hear theirs.
+TEST_F(NavMesh2DTest, AnswersOnlyTheOwnersThatLive) {
+    test::EngineFixture fixture;
+    core::LifetimeSource gone;
+    const core::LifetimeSource alive;
+    std::vector<std::string> answers;
+    std::optional<core::JobSystem::Result<NavMesh2D>> built;
+    const auto source = std::make_shared<const SourceGeometry2D>(floor(300.0F, 200.0F));
+
+    // clang-format off
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&answers](core::JobSystem::Result<NavMesh2D>) {
+        answers.emplace_back("the build of the ended owner");
+    }, gone.getLifetime());
+    // clang-format on
+    gone.end();
+    NavMesh2D::buildAsync(fixture.engine().getJobs(), test::NavMeshBackends2D::getDelaunay(), source, settings(), [&built](core::JobSystem::Result<NavMesh2D> value) { built = std::move(value); }, alive.getLifetime());
+    ASSERT_TRUE(fixture.frameUntil([&built] { return built.has_value(); }));
+    ASSERT_TRUE(built->isOk()) << built->error;
+
+    NavMesh2D& mesh = *built->value;
+    static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({150.0F, 100.0F}, 10.0F)));
+    mesh.whenUpToDate([&answers](const std::string&) { answers.emplace_back("the update of the ended owner"); }, gone.getLifetime());
+    mesh.whenUpToDate([&answers](const std::string& error) { answers.push_back("up to date" + error); }, alive.getLifetime());
+    mesh.update(&fixture.engine().getJobs());
+    ASSERT_TRUE(fixture.frameUntil([&mesh] { return mesh.isUpToDate(); }));
+    EXPECT_EQ(answers, std::vector<std::string>{"up to date"});
 }
 
 TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {

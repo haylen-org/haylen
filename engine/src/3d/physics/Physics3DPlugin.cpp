@@ -149,25 +149,25 @@ std::shared_ptr<const CollisionShape3D> Physics3DPlugin::createShape(const Colli
     return backends.getSelected().createShape(settings);
 }
 
-void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion) const {
-    createShapeAsync(std::move(settings), backends.getSelected(), std::move(completion));
+void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion, core::Lifetime owner) const {
+    createShapeAsync(std::move(settings), backends.getSelected(), std::move(completion), std::move(owner));
 }
 
 // The pools of the engine stop before its plugins, so the backend outlives every shape that builds on them.
-void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion) const {
-    running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createShape(settings); }, std::move(completion));
+void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion, core::Lifetime owner) const {
+    running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createShape(settings); }, std::move(completion), {.owner = std::move(owner)});
 }
 
 std::shared_ptr<const SoftBodyShape3D> Physics3DPlugin::createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const {
     return backends.getSelected().createSoftBodyShape(settings);
 }
 
-void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const {
-    createSoftBodyShapeAsync(std::move(settings), backends.getSelected(), std::move(completion));
+void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion, core::Lifetime owner) const {
+    createSoftBodyShapeAsync(std::move(settings), backends.getSelected(), std::move(completion), std::move(owner));
 }
 
-void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion) const {
-    running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
+void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion, core::Lifetime owner) const {
+    running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion), {.owner = std::move(owner)});
 }
 
 std::shared_ptr<World> Physics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {

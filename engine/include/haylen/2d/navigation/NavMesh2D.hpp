@@ -93,8 +93,8 @@ class NavMesh2D final {
     // Builds the geometry with the settings and the backend on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without polygons or more tiles than a mesh holds.
     [[nodiscard]] static NavMesh2D build(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings);
 
-    // Builds on the task pool with the backend, which `delaunay` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. Settings out of their range and geometry without polygons throw at once.
-    static void buildAsync(core::JobSystem& jobs, const Backend2D& backend, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback);
+    // Builds on the task pool with the backend, which `delaunay` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. The end of the owner cancels the build and drops the call. Settings out of their range and geometry without polygons throw at once.
+    static void buildAsync(core::JobSystem& jobs, const Backend2D& backend, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback, core::Lifetime owner = {});
 
     // Writes the mesh as the bytes of a `.navmesh2d` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
@@ -147,8 +147,8 @@ class NavMesh2D final {
     // Starts the rebuild of every tile that changed, each in a job of its own on the task pool, or on the calling thread without jobs, and puts the tiles that finished in place, which ends the polygon references of the tiles they replace.
     void update(core::JobSystem* jobs);
 
-    // Calls back on the frame thread once no tile waits for its rebuild and every link joined the mesh, at once when nothing waits, with an empty message or the error of a rebuild that failed. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
-    void whenUpToDate(std::function<void(std::string)> callback);
+    // Calls back on the frame thread once no tile waits for its rebuild and every link joined the mesh, at once when nothing waits, with an empty message or the error of a rebuild that failed. The end of the owner drops the call, so it waits no more. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
+    void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner = {});
     [[nodiscard]] bool isUpToDate() const noexcept;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept;
 

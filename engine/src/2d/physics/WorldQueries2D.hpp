@@ -15,6 +15,7 @@
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -47,7 +48,7 @@ class WorldQueries2D final {
     void queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
     void pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
     void raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter);
-    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion);
+    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner);
 
   private:
     // The hits that one cast gathers, as the simulation finds them and as the cast returns them.

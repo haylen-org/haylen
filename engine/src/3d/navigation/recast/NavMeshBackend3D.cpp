@@ -364,13 +364,13 @@ void NavMeshBackend3D::update(core::JobSystem* jobs) {
     }
 }
 
-void NavMeshBackend3D::whenUpToDate(std::function<void(std::string)> callback) {
+void NavMeshBackend3D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
     if (state->pending == 0) {
         callback({});
         return;
     }
 
-    state->waiters.push_back(std::move(callback));
+    state->waiters.push_back({.callback = std::move(callback), .owner = std::move(owner)});
 }
 
 std::size_t NavMeshBackend3D::getPendingTileCount() const noexcept {

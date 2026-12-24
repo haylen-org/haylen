@@ -192,13 +192,13 @@ void NavMeshBackend2D::update(core::JobSystem* jobs) {
     }
 }
 
-void NavMeshBackend2D::whenUpToDate(std::function<void(std::string)> callback) {
+void NavMeshBackend2D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
     if (isUpToDate()) {
         callback({});
         return;
     }
 
-    state->waiters.push_back(std::move(callback));
+    state->waiters.push_back({.callback = std::move(callback), .owner = std::move(owner)});
 }
 
 std::size_t NavMeshBackend2D::getPendingTileCount() const noexcept {

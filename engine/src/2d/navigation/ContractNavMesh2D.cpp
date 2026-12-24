@@ -1,5 +1,7 @@
 #include "2d/navigation/ContractNavMesh2D.hpp"
 
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -152,10 +154,15 @@ void ContractNavMesh2D::update(core::JobSystem*) {
     client.update();
 }
 
-void ContractNavMesh2D::whenUpToDate(std::function<void(std::string)> callback) {
+// A failure that the ended owner no longer hears becomes an error of the engine, as one that nothing waits for does.
+void ContractNavMesh2D::whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) {
     // clang-format off
-    std::function<void(const NavMesh2DClient::Settled&)> settle = [callback = std::move(callback)](const NavMesh2DClient::Settled& settled) {
-        callback(std::string(settled.failure));
+    std::function<void(const NavMesh2DClient::Settled&)> settle = [callback = std::move(callback), owner = std::move(owner)](const NavMesh2DClient::Settled& settled) {
+        if (!owner.isEnded()) {
+            callback(std::string(settled.failure));
+        } else if (!settled.failure.empty()) {
+            throw std::runtime_error(std::string(settled.failure));
+        }
     };
     // clang-format on
     client.whenUpToDate(core::ContractCallback::make(std::move(settle)));

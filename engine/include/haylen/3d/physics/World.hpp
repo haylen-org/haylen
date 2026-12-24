@@ -29,6 +29,7 @@
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -210,8 +211,8 @@ class World final {
     // Casts every ray of the batch and keeps the closest hit of each. The rays spread over the workers of the job system, with the thread of the call taking its share. Throws as `raycast` does for a ray of the batch, and `std::logic_error` while a world casts the batch in the background.
     void raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter = {});
 
-    // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
-    void raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion);
+    // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast, unless the owner ended by then. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
+    void raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion, core::Lifetime owner = {});
 
     // The settings that change while the world lives. Each setter throws `std::invalid_argument` for a value out of its range, as `WorldSettings::validate` checks it.
     void setGravity(math::Vec3 value);

@@ -95,8 +95,8 @@ class NavMesh3D final {
     // Bakes the geometry with the settings and the backend on the calling thread. Throws `std::invalid_argument` for settings out of their range, geometry without triangles or a tile whose polygons do not fit in one tile.
     [[nodiscard]] static NavMesh3D build(const Backend3D& backend, const SourceGeometry3D& source, const NavMeshSettings3D& settings);
 
-    // Bakes on the task pool with the backend, which `recast` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. Settings out of their range and geometry without triangles throw at once.
-    static void buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback);
+    // Bakes on the task pool with the backend, which `recast` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. The end of the owner cancels the build and drops the call. Settings out of their range and geometry without triangles throw at once.
+    static void buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback, core::Lifetime owner = {});
 
     // Writes the mesh as the bytes of a `.navmesh` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
@@ -148,8 +148,8 @@ class NavMesh3D final {
     // Starts the rebuild of every tile that changed, each in a job of its own on the task pool, or on the calling thread without jobs, and puts the tiles that finished in place, which ends the polygon references of the tiles they replace.
     void update(core::JobSystem* jobs);
 
-    // Calls back on the frame thread once no tile waits for its rebuild, at once when none does, with an empty message or the error of a rebuild that failed. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
-    void whenUpToDate(std::function<void(std::string)> callback);
+    // Calls back on the frame thread once no tile waits for its rebuild, at once when none does, with an empty message or the error of a rebuild that failed. The end of the owner drops the call, so it waits no more. A rebuild that fails while nothing waits throws its error on the frame thread, where it becomes an error of the engine.
+    void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner = {});
     [[nodiscard]] bool isUpToDate() const noexcept;
     [[nodiscard]] std::size_t getPendingTileCount() const noexcept;
 

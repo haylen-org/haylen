@@ -77,14 +77,15 @@ std::unique_ptr<NavMeshState> NavMeshState::bake(const SourceGeometry3D& source,
     return state;
 }
 
-void NavMeshState::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, navigation3d::Backend3D::BakeCallback callback) {
+void NavMeshState::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, navigation3d::Backend3D::BakeCallback callback, core::Lifetime owner) {
     auto bake = std::make_shared<Bake>();
     bake->jobs = &jobs;
     bake->source = std::move(source);
     bake->callback = std::move(callback);
+    bake->owner = std::move(owner);
     bake->state = std::make_unique<NavMeshState>();
     bake->state->settings = settings;
-    jobs.schedule([bake] { indexBake(bake); });
+    jobs.schedule([bake] { indexBake(bake); }, {.owner = bake->owner});
 }
 
 void NavMeshState::indexBake(const std::shared_ptr<Bake>& bake) {
@@ -105,7 +106,7 @@ void NavMeshState::indexBake(const std::shared_ptr<Bake>& bake) {
     const std::size_t columnCount = bake->state->columns.size();
     bake->remaining = columnCount;
     for (std::size_t column = 0; column < columnCount; ++column) {
-        bake->jobs->schedule([bake, column] { bakeColumn(bake, column); });
+        bake->jobs->schedule([bake, column] { bakeColumn(bake, column); }, {.owner = bake->owner});
     }
 }
 
@@ -144,7 +145,7 @@ void NavMeshState::deliverBake(const std::shared_ptr<Bake>& bake) {
         result->error = bake->error;
     }
 
-    bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); });
+    bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); }, bake->owner);
 }
 
 void NavMeshState::addSourceLinks(const SourceGeometry3D& source) {
@@ -300,6 +301,15 @@ void NavMeshState::place(std::size_t index, Built built) {
     }
 }
 
+void NavMeshState::notify(const std::string& error) {
+    const std::vector<Waiter> waiting = std::exchange(waiters, {});
+    for (const Waiter& waiter : waiting) {
+        if (!waiter.owner.isEnded()) {
+            waiter.callback(error);
+        }
+    }
+}
+
 void NavMeshState::finish(std::size_t index, core::JobSystem::Result<Built> result) {
     Column& column = columns[index];
     column.building = false;
@@ -317,22 +327,18 @@ void NavMeshState::finish(std::size_t index, core::JobSystem::Result<Built> resu
     }
 
     if (!error.empty()) {
+        // A failure that only ended owners waited for still reaches the engine.
+        std::erase_if(waiters, [](const Waiter& waiter) { return waiter.owner.isEnded(); });
         if (waiters.empty()) {
             throw std::runtime_error(error);
         }
 
-        const std::vector<std::function<void(std::string)>> waiting = std::exchange(waiters, {});
-        for (const std::function<void(std::string)>& waiter : waiting) {
-            waiter(error);
-        }
+        notify(error);
         return;
     }
 
     if (pending == 0) {
-        const std::vector<std::function<void(std::string)>> waiting = std::exchange(waiters, {});
-        for (const std::function<void(std::string)>& waiter : waiting) {
-            waiter({});
-        }
+        notify({});
     }
 }
 

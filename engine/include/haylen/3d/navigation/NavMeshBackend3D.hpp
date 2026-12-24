@@ -64,7 +64,7 @@ class NavMeshBackend3D {
 
     virtual void rebuild(std::shared_ptr<const SourceGeometry3D> source, const math::Box3D& area) = 0;
     virtual void update(core::JobSystem* jobs) = 0;
-    virtual void whenUpToDate(std::function<void(std::string)> callback) = 0;
+    virtual void whenUpToDate(std::function<void(std::string)> callback, core::Lifetime owner) = 0;
     [[nodiscard]] virtual std::size_t getPendingTileCount() const noexcept = 0;
     // Tells whether no tile waits for its rebuild and every link joined the mesh.
     [[nodiscard]] virtual bool isUpToDate() const noexcept = 0;

@@ -23,6 +23,7 @@
 #include "3d/navigation/recast/TileMesh.hpp"
 #include "haylen/3d/navigation/Backend3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/core/Lifetime.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -57,6 +58,12 @@ struct NavMeshState {
         std::vector<TileAssembler::Tile> tiles;
     };
 
+    // Who hears once the mesh is up to date, until its owner ends.
+    struct Waiter {
+        std::function<void(std::string)> callback;
+        core::Lifetime owner;
+    };
+
     // The bake that every column shares: the first job indexes the geometry and posts a job for each column, and the job of the last column to finish makes the mesh.
     struct Bake {
         core::JobSystem* jobs = nullptr;
@@ -67,6 +74,7 @@ struct NavMeshState {
         std::mutex mutex;
         std::string error;
         navigation3d::Backend3D::BakeCallback callback;
+        core::Lifetime owner;
     };
 
     static constexpr std::size_t kLayerHeadroom = 4;
@@ -84,7 +92,7 @@ struct NavMeshState {
     std::map<std::uint32_t, NavObstacle3D> obstacles;
     std::uint32_t nextObstacle = 1;
     std::size_t pending = 0;
-    std::vector<std::function<void(std::string)>> waiters;
+    std::vector<Waiter> waiters;
     std::vector<std::size_t> dirtyColumns;
 
     // The buffers of the queries of the frame thread, which grow to the largest query and then stay.
@@ -97,7 +105,7 @@ struct NavMeshState {
 
     // Bakes every column of the geometry, one after the other or in jobs, and makes the mesh from what they made.
     [[nodiscard]] static std::unique_ptr<NavMeshState> bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
-    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, navigation3d::Backend3D::BakeCallback callback);
+    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, navigation3d::Backend3D::BakeCallback callback, core::Lifetime owner);
     static void indexBake(const std::shared_ptr<Bake>& bake);
     static void bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t index);
     static void deliverBake(const std::shared_ptr<Bake>& bake);
@@ -114,6 +122,7 @@ struct NavMeshState {
     void start();
     void place(std::size_t column, Built built);
     [[nodiscard]] Work prepare(std::size_t column);
+    void notify(const std::string& error);
     void finish(std::size_t column, core::JobSystem::Result<Built> result);
     void markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry3D>& source = {});
     void markColumn(std::size_t index);

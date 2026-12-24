@@ -242,7 +242,7 @@ void WorldQueries2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter
 }
 
 // The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
-void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion) {
+void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner) {
     core::JobSystem* jobs = world.getJobs();
     if (jobs == nullptr) {
         throw std::logic_error("A 2D physics world casts a ray batch in the background only with the job system of the engine.");
@@ -255,9 +255,11 @@ void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch,
     batch->casting = true;
 
     // clang-format off
-    std::function<void()> deliver = [batch, completion = std::move(completion)] {
+    std::function<void()> deliver = [batch, completion = std::move(completion), owner = std::move(owner)] {
         batch->casting = false;
-        completion();
+        if (!owner.isEnded()) {
+            completion();
+        }
     };
     // clang-format on
     QueryJobs2D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };

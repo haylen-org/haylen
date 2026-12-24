@@ -18,7 +18,7 @@ class Backend3D final : public navigation3d::Backend3D {
         return kName;
     }
     [[nodiscard]] std::unique_ptr<navigation3d::NavMeshBackend3D> bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings) const override;
-    void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BakeCallback callback) const override;
+    void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BakeCallback callback, core::Lifetime owner) const override;
     [[nodiscard]] std::unique_ptr<navigation3d::NavMeshBackend3D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override;
 };
 

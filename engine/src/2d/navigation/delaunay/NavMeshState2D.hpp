@@ -19,6 +19,7 @@
 #include "2d/navigation/delaunay/TileGrid2D.hpp"
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/core/Lifetime.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -50,6 +51,12 @@ struct NavMeshState2D {
         bool carved = false;
     };
 
+    // Who hears once the mesh is up to date, until its owner ends.
+    struct Waiter {
+        std::function<void(std::string)> callback;
+        core::Lifetime owner;
+    };
+
     // The build that every tile shares, whose last tile to finish makes the mesh.
     struct Bake {
         core::JobSystem* jobs = nullptr;
@@ -59,6 +66,7 @@ struct NavMeshState2D {
         std::mutex mutex;
         std::string error;
         navigation2d::Backend2D::BakeCallback callback;
+        core::Lifetime owner;
     };
 
     NavMeshSettings2D settings;
@@ -73,7 +81,7 @@ struct NavMeshState2D {
     std::size_t pending = 0;
     bool linksChanged = false;
     bool stale = true;
-    std::vector<std::function<void(std::string)>> waiters;
+    std::vector<Waiter> waiters;
     std::vector<std::size_t> dirtyTiles;
     NavGraph2D graph;
 
@@ -82,7 +90,7 @@ struct NavMeshState2D {
     NavMeshQuery2D query;
 
     [[nodiscard]] static std::unique_ptr<NavMeshState2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
-    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback);
+    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, navigation2d::Backend2D::BakeCallback callback, core::Lifetime owner);
     static void bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index);
     static void deliverBake(const std::shared_ptr<Bake>& bake);
     [[nodiscard]] static std::unique_ptr<NavMeshState2D> start(const SourceGeometry2D& source, const NavMeshSettings2D& settings);

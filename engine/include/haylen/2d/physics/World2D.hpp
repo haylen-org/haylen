@@ -27,6 +27,7 @@
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/2d/physics/WorldStats2D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -236,8 +237,8 @@ class World2D final {
     // Casts every ray of the batch and keeps the closest hit of each. The rays spread over the workers of the job system of the world, with the thread of the call taking its share. Throws as `raycast` does for a ray of the batch, `std::invalid_argument` for a filter with an `accept` function, which the workers cannot run, and `std::logic_error` while a world casts the batch in the background.
     void raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter = {});
 
-    // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
-    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion);
+    // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast, unless the owner ended by then. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
+    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner = {});
 
     // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body, the time it still drops through one-way platforms, the loads of every joint and the state of every helper, in an order that the same steps always give, so two runs or two players that should match compare one number.
     [[nodiscard]] std::uint64_t computeStateHash() const;

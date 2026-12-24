@@ -13,6 +13,7 @@
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/localization/Catalog.hpp"
@@ -50,8 +51,8 @@ class LocalizationPlugin final : public core::Plugin {
     // Adds every JSON file of a content folder as the language its file is named after, such as `locale/pt-BR.json` or `locale/pt_BR.json`, and returns those languages in their canonical form. Throws before it adds any file when a file of the folder is not on the device, since a synchronous load never waits for a download.
     std::vector<std::string> loadFolder(std::string_view folder);
 
-    // Loads the files of a folder as `loadFolder` does, after the files that are not on the device came down, and answers on the frame thread. The languages join the catalog however long the caller waits.
-    void loadFolderAsync(std::string_view folder, FolderCallback callback);
+    // Loads the files of a folder as `loadFolder` does, after the files that are not on the device came down, and answers on the frame thread. The languages join the catalog however long the caller waits, and the end of the lifetime drops only the answer.
+    void loadFolderAsync(std::string_view folder, FolderCallback callback, core::Lifetime lifetime = {});
 
     // Returns `i18n/<language>/<path>` for the first of the current language and the tags without its last subtags whose asset exists, such as `i18n/pt-BR/voice/intro.ogg` and then `i18n/pt/voice/intro.ogg`, and the path itself otherwise.
     [[nodiscard]] std::string getAssetPath(const assets::Manager& assets, std::string_view path) const;

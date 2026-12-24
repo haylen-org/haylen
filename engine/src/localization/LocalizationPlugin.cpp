@@ -198,9 +198,16 @@ std::vector<std::string> LocalizationPlugin::loadFolder(std::string_view folder)
     return addFiles(folder, paths, loaded);
 }
 
-void LocalizationPlugin::loadFolderAsync(std::string_view folder, FolderCallback callback) {
+void LocalizationPlugin::loadFolderAsync(std::string_view folder, FolderCallback callback, core::Lifetime lifetime) {
     const std::vector<std::string> paths = getLanguageFiles(folder);
-    auto load = std::make_shared<FolderLoad>(FolderLoad{.folder = std::string(folder), .paths = paths, .handles = {}, .remaining = paths.size(), .callback = std::move(callback)});
+    // clang-format off
+    FolderCallback answer = [callback = std::move(callback), lifetime = std::move(lifetime)](std::vector<std::string> languages, const assets::LoadError* error) {
+        if (!lifetime.isEnded()) {
+            callback(std::move(languages), error);
+        }
+    };
+    // clang-format on
+    auto load = std::make_shared<FolderLoad>(FolderLoad{.folder = std::string(folder), .paths = paths, .handles = {}, .remaining = paths.size(), .callback = std::move(answer)});
     if (paths.empty()) {
         load->callback({}, nullptr);
         return;

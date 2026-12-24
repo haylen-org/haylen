@@ -645,9 +645,9 @@ void World2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter) {
     queries->raycastBatch(batch, filter);
 }
 
-void World2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion) {
+void World2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner) {
     checkLive();
-    queries->raycastBatchAsync(batch, filter, std::move(completion));
+    queries->raycastBatchAsync(batch, filter, std::move(completion), std::move(owner));
 }
 
 std::uint64_t World2D::computeStateHash() const {

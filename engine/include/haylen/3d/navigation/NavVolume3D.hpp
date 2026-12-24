@@ -87,8 +87,8 @@ class NavVolume3D final {
     // Bakes the geometry with the settings, on the calling thread or, with a job system, with the parts of the space side by side on the task pool. Throws `std::invalid_argument` for settings out of their range, for a volume without bounds or with more voxels on a side than `Settings::kMaxSideCells`, and past the areas a volume holds.
     [[nodiscard]] static NavVolume3D build(const SourceGeometry3D& source, const Settings& settings, core::JobSystem* jobs = nullptr);
 
-    // Bakes on the task pool, with the parts of the space side by side, and calls back on the frame thread with the volume or the error. Settings out of their range throw at once.
-    static void buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const Settings& settings, BuildCallback callback);
+    // Bakes on the task pool, with the parts of the space side by side, and calls back on the frame thread with the volume or the error. The end of the owner cancels the bake and drops the call. Settings out of their range throw at once.
+    static void buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const Settings& settings, BuildCallback callback, core::Lifetime owner = {});
 
     [[nodiscard]] const Settings& getSettings() const noexcept;
 
@@ -106,8 +106,8 @@ class NavVolume3D final {
     // Searches a path with a search of its own, which allocates. A `VolumeSearch3D` keeps its buffers between searches.
     [[nodiscard]] Path findPath(math::Vec3 start, math::Vec3 goal, const QueryOptions& options = kDefaultQuery) const;
 
-    // Searches a path on the task pool and calls back on the frame thread, so a long search never holds a frame. The search reads a copy of the filter of the options.
-    void findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback) const;
+    // Searches a path on the task pool and calls back on the frame thread, so a long search never holds a frame. The search reads a copy of the filter of the options, and the end of the owner cancels it and drops the call.
+    void findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback, core::Lifetime owner = {}) const;
 
     // Casts a straight line from the start toward the end and returns nothing when it reaches the end, or where it met closed space or an area that the filter excludes, with the normal of the face it met. A start outside open space that the filter passes is a hit at the start.
     [[nodiscard]] std::optional<math::RayHit3D> raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options = kDefaultQuery) const;

@@ -43,12 +43,12 @@ NavVolume3D NavVolume3D::build(const SourceGeometry3D& source, const Settings& s
     return NavVolume3D(VolumeBaker3D::bake(source, settings, jobs));
 }
 
-void NavVolume3D::buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const Settings& settings, BuildCallback callback) {
+void NavVolume3D::buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const Settings& settings, BuildCallback callback, core::Lifetime owner) {
     settings.validate();
     // clang-format off
     jobs.run([&jobs, source = std::move(source), settings] {
         return build(*source, settings, &jobs);
-    }, std::move(callback));
+    }, std::move(callback), {.owner = std::move(owner)});
     // clang-format on
 }
 
@@ -90,7 +90,7 @@ NavVolume3D::Path NavVolume3D::findPath(math::Vec3 start, math::Vec3 goal, const
     return path;
 }
 
-void NavVolume3D::findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback) const {
+void NavVolume3D::findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback, core::Lifetime owner) const {
     options.validate();
     const NavQueryFilter3D filter = options.filter != nullptr ? *options.filter : NavQueryFilter3D{};
     // clang-format off
@@ -98,7 +98,7 @@ void NavVolume3D::findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::V
         QueryOptions own = options;
         own.filter = &filter;
         return volume.findPath(start, goal, own);
-    }, std::move(callback));
+    }, std::move(callback), {.owner = std::move(owner)});
     // clang-format on
 }
 

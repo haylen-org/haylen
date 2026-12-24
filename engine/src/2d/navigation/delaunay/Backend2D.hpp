@@ -18,7 +18,7 @@ class Backend2D final : public navigation2d::Backend2D {
         return kName;
     }
     [[nodiscard]] std::unique_ptr<navigation2d::NavMeshBackend2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) const override;
-    void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BakeCallback callback) const override;
+    void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BakeCallback callback, core::Lifetime owner) const override;
     [[nodiscard]] std::unique_ptr<navigation2d::NavMeshBackend2D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override;
 };
 

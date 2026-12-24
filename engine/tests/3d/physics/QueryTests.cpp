@@ -21,6 +21,7 @@
 #include "haylen/3d/physics/ShapeCast3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/PhysicsQuery3DInputs.hpp"
 
@@ -325,6 +326,28 @@ TEST_F(PhysicsQuery3DTest, CastsABatchOfRaysAndMovesThemThroughFloats) {
 
     EXPECT_EQ(refusal<std::invalid_argument>([&] { batch.writeRays(std::vector<float>(6)); }), "The rays of a ray batch take seven floats for each ray: the origin, the direction and the length.");
     EXPECT_EQ(refusal<std::length_error>([&] { batch.resize(RayBatch3D::kMaxRays + 1); }), "A ray batch holds at most 1048576 rays.");
+}
+
+// The end of the owner of a batch drops the answer alone, so the batch still ends its cast and takes changes again.
+TEST_F(PhysicsQuery3DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
+    core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
+    World world({}, backend, &jobs);
+    addFloor(world);
+    auto batch = std::make_shared<RayBatch3D>();
+    batch->resize(1);
+    batch->setRay(0, down({0.0F, 10.0F, 0.0F}));
+
+    bool answered = false;
+    core::LifetimeSource owner;
+    world.raycastBatchAsync(batch, {}, [&answered] { answered = true; }, owner.getLifetime());
+    owner.end();
+    for (int poll = 0; poll < 10000 && batch->isCasting(); ++poll) {
+        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
+    }
+
+    EXPECT_FALSE(batch->isCasting());
+    EXPECT_FALSE(answered);
+    EXPECT_TRUE(batch->getHit(0));
 }
 
 // A batch in the background reads the world while frames go on, and a call that changes the world first ends those reads, so the batch sees the world as it was when it began.
