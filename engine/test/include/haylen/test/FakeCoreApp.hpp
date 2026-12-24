@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8fd76e6d64d3e2ab68ec4a8e42dd44be7b10493caf50d963b02870274d4464d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65c064800dfd48e589677d7d2ab2a40d94a5ffa5e56807554e29dc4d833de413`.
 #pragma once
 
 #include <functional>
@@ -20,6 +20,9 @@ class FakeCoreApp final : public haylen::core::AppProvider {
         std::function<bool()> isPaused;
         std::function<void(double scale)> setTimeScale;
         std::function<double()> getTimeScale;
+        std::function<void(const haylen::core::AppClient::Launch& launch)> launch;
+        std::function<bool()> isLaunched;
+        std::function<bool()> hasNativeAccess;
         std::function<void(HaylenSink arguments)> listArguments;
     };
 
@@ -74,6 +77,29 @@ class FakeCoreApp final : public haylen::core::AppProvider {
         calls.emplace_back("getTimeScale");
         if (answers.getTimeScale) {
             return answers.getTimeScale();
+        }
+        return {};
+    }
+
+    void launch(const haylen::core::AppClient::Launch& launch) override {
+        calls.emplace_back("launch");
+        if (answers.launch) {
+            answers.launch(launch);
+        }
+    }
+
+    [[nodiscard]] bool isLaunched() noexcept override {
+        calls.emplace_back("isLaunched");
+        if (answers.isLaunched) {
+            return answers.isLaunched();
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool hasNativeAccess() noexcept override {
+        calls.emplace_back("hasNativeAccess");
+        if (answers.hasNativeAccess) {
+            return answers.hasNativeAccess();
         }
         return {};
     }

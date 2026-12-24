@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `89869e76b939ca8c2750e901a138b1bbcaef208327024449fa53d8cbdfcf7b80`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `121efe5bccc062a242473ef2b00218838a4500553da77f1144ec0fc836af33c0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -99,6 +99,48 @@ typedef struct HaylenCorePluginsInfo {
 
 // The id of the type of `HaylenCorePluginsInfo`, the hash of `haylen.core.Plugins.Info`.
 static const uint64_t HAYLEN_CORE_PLUGINS_INFO_TYPE = 0x7175892B14356917ULL;
+
+// The colors of the panel that shows while the person holds the gesture that leaves a launched app.
+typedef struct HaylenCoreAppReturnOverlay {
+    HaylenStruct header;
+    bool restyled;
+    HaylenColor panel;
+    HaylenColor border;
+    HaylenColor text;
+    HaylenColor track;
+    HaylenColor progress;
+} HaylenCoreAppReturnOverlay;
+
+// The id of the type of `HaylenCoreAppReturnOverlay`, the hash of `haylen.core.App.ReturnOverlay`.
+static const uint64_t HAYLEN_CORE_APP_RETURN_OVERLAY_TYPE = 0xF15A869B8ABA4CFCULL;
+
+// The gestures whose hold leaves a launched app, which that app turns on or off in `input.returnHold` of its `haylen.json`.
+typedef struct HaylenCoreAppReturnHold {
+    HaylenStruct header;
+    bool chosen;
+    bool escape;
+    bool playPause;
+    bool gamepad;
+    bool fingers;
+    bool back;
+} HaylenCoreAppReturnHold;
+
+// The id of the type of `HaylenCoreAppReturnHold`, the hash of `haylen.core.App.ReturnHold`.
+static const uint64_t HAYLEN_CORE_APP_RETURN_HOLD_TYPE = 0xCE069EAEB4A1B4E9ULL;
+
+// An app that runs in place of this one.
+typedef struct HaylenCoreAppLaunch {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenString address;
+    HaylenString developmentServer;
+    bool withholdNativeAccess;
+    HaylenCoreAppReturnOverlay returnOverlay;
+    HaylenCoreAppReturnHold returnHold;
+} HaylenCoreAppLaunch;
+
+// The id of the type of `HaylenCoreAppLaunch`, the hash of `haylen.core.App.Launch`.
+static const uint64_t HAYLEN_CORE_APP_LAUNCH_TYPE = 0x55AF59B185E2559DULL;
 
 // An argument that the launch of the process gave the app.
 typedef struct HaylenCoreAppArgument {
@@ -579,7 +621,7 @@ typedef struct HaylenCorePluginsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreAppTable`.
 static const char HAYLEN_CORE_APP_SERVICE[] = "haylen.core.App";
 
-// The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down.
+// The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down, and from which they launch other apps.
 typedef struct HaylenCoreAppTable {
     // Stops the app and asks the platform to close it, so no more frames run. Where `canQuit` answers `false` the app only stops.
     HaylenResult (*quit)(void* self, uint32_t status, HaylenError* error);
@@ -595,6 +637,12 @@ typedef struct HaylenCoreAppTable {
     HaylenResult (*setTimeScale)(void* self, double scale, HaylenError* error);
     // Returns how fast the time of the app runs.
     double (*getTimeScale)(void* self);
+    // Runs another app in place of this one once the frame ends, and starts this app again when that app quits. Fails with `notFound` when nothing is at the path and with `invalid` for an address that is none.
+    HaylenResult (*launch)(void* self, const HaylenCoreAppLaunch* launch, HaylenError* error);
+    // Returns whether another app launched this one, which then starts again when this one quits.
+    bool (*isLaunched)(void* self);
+    // Returns whether the scripts of the app reach native code, which those of an app that another app launched or runs without native access do not. A plugin whose functions hand scripts native code, such as the calls of a system library or the start of a program, refuses them to such an app.
+    bool (*hasNativeAccess)(void* self);
     // Writes the arguments that the launch of the process gave the app, in their order. An app that another app launched has none.
     HaylenResult (*listArguments)(void* self, HaylenSink arguments, HaylenError* error);
 } HaylenCoreAppTable;

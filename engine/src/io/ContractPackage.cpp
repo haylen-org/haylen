@@ -9,7 +9,7 @@
 
 namespace haylen::io {
 
-ContractPackage::ContractPackage(PackageClient files, std::string label) noexcept : client(files), name(std::move(label)) {}
+ContractPackage::ContractPackage(PackageClient files, std::string label, std::optional<std::string> origin) noexcept : client(files), name(std::move(label)), location(std::move(origin)) {}
 
 ContractPackage::~ContractPackage() {
     client.release();

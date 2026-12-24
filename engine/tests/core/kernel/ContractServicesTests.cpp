@@ -63,10 +63,12 @@
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
+#include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 #include "support/TestPaths.hpp"
 
@@ -852,6 +854,32 @@ TEST_F(ContractServicesTest, APluginPausesSlowsRestartsAndQuitsTheApp) {
     app.quit(3);
     EXPECT_FALSE(engine.isRunning());
     EXPECT_EQ(engine.getExitStatus(), 3);
+}
+
+// A launch without any choice takes what a launch of a script without options takes.
+TEST_F(ContractServicesTest, APluginLaunchesAnotherApp) {
+    const test::TemporaryDirectory folder;
+    const std::string path = folder.getPath().string();
+    test::EngineFixture fixture;
+    Engine& engine = fixture.engine();
+    const auto app = engine.getClient<AppClient>();
+    EXPECT_FALSE(app.isLaunched());
+    EXPECT_TRUE(app.hasNativeAccess());
+
+    app.launch({.path = path});
+    ASSERT_TRUE(engine.getLaunchRequest().has_value());
+    EXPECT_TRUE(engine.getLaunchRequest()->nativeAccess);
+    EXPECT_TRUE(engine.getLaunchRequest()->returnHold.escape);
+    EXPECT_EQ(engine.getLaunchRequest()->returnOverlay.panel, platform::ReturnOverlayStyle{}.panel);
+
+    app.launch({.path = path, .address = "https://example.com/garden.zip", .withholdNativeAccess = true, .returnHold = {.chosen = true, .back = true}});
+    EXPECT_EQ(engine.getLaunchRequest()->address, "https://example.com/garden.zip");
+    EXPECT_FALSE(engine.getLaunchRequest()->nativeAccess);
+    EXPECT_FALSE(engine.getLaunchRequest()->returnHold.escape);
+    EXPECT_TRUE(engine.getLaunchRequest()->returnHold.back);
+
+    EXPECT_THROW(app.launch({.path = path + "/missing"}), ContractError);
+    EXPECT_THROW(app.launch({.path = path, .address = "garden.zip"}), ContractError);
 }
 
 // The events that a plugin publishes every frame, which a plugin of C and a plugin of C++ hear and read through the type registry, allocate nothing once the frame repeats.

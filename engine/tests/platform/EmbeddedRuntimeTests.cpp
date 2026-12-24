@@ -16,8 +16,11 @@
 #include "CounterPlugin.h"
 #include "gpu/NullDevice.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppClient.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -38,20 +41,24 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureSimulation.hpp"
+#include "haylen/graphics/TexturesClient.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/EmbeddedAppsClient.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
 #include "haylen/platform/EmbeddedRecording.hpp"
 #include "haylen/platform/EmbeddedRuntime.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/HostAppClient.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/PluginPackage.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::platform {
@@ -104,6 +111,22 @@ class EmbeddedRuntimeTest : public ::testing::Test {
         };
         // clang-format on
         return app.engine().getService<EmbeddedRuntimesPlugin>().create(std::move(options));
+    }
+
+    [[nodiscard]] static std::shared_ptr<io::MemoryPackage> makePackage() {
+        const std::string manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})";
+        auto package = std::make_shared<io::MemoryPackage>("child");
+        package->setFile("haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end()));
+        return package;
+    }
+
+    // Lets the program play every app that names no application with the plugin of the test.
+    void useProgramApplication() {
+        // clang-format off
+        app.engine().getKernel().getProgram().createApplication = [this] {
+            return std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) { set.add(std::make_unique<Child>(*this)); });
+        };
+        // clang-format on
     }
 
     // The updates that the engine part of C counted in the engine of an embedded app that lists it.
@@ -210,16 +233,8 @@ TEST_F(EmbeddedRuntimeTest, ShowsTheReasonWhenItsManifestIsInvalid) {
 
 // The application of the program plays an app whose options name none, and a program without one says what the app needs.
 TEST_F(EmbeddedRuntimeTest, PlaysWithTheApplicationOfTheProgram) {
-    std::function<std::unique_ptr<core::Application>()>& program = app.engine().getKernel().getProgram().createApplication;
-    // clang-format off
-    program = [this] {
-        return std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) { set.add(std::make_unique<Child>(*this)); });
-    };
-    // clang-format on
-    const std::string manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})";
-    auto package = std::make_shared<io::MemoryPackage>("child");
-    package->setFile("haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end()));
-    const std::shared_ptr<EmbeddedRuntime> runtime = app.engine().getService<EmbeddedRuntimesPlugin>().create({.package = std::move(package)});
+    useProgramApplication();
+    const std::shared_ptr<EmbeddedRuntime> runtime = app.engine().getService<EmbeddedRuntimesPlugin>().create({.package = makePackage()});
     std::string message;
     runtime->failed.connect([&message](const core::AppError& error, std::string_view) { message = error.getMessage(); });
     runtime->start();
@@ -228,7 +243,7 @@ TEST_F(EmbeddedRuntimeTest, PlaysWithTheApplicationOfTheProgram) {
     EXPECT_EQ(message, "");
 
     runtime->stop();
-    program = {};
+    app.engine().getKernel().getProgram().createApplication = {};
     runtime->start();
     ASSERT_TRUE(app.frameUntil([&message] { return !message.empty(); }));
     EXPECT_NE(message.find("This program has no application that plays an embedded app."), std::string::npos) << message;
@@ -274,6 +289,99 @@ TEST_F(EmbeddedRuntimeTest, ExchangesMessagesWithTheApp) {
 
     ASSERT_TRUE(app.frameUntil([&answer] { return answer.has_value(); }));
     EXPECT_EQ((*answer)["count"], 2);
+}
+
+// A plugin runs the app of a package that it keeps itself, hears what the app tells, shows its texture and talks to a plugin of the app, through the contract alone.
+TEST_F(EmbeddedRuntimeTest, RunsForAPluginThroughTheContract) {
+    useProgramApplication();
+    HostAppClient host;
+    // clang-format off
+    onStart = [&host](core::Engine& engine) {
+        host = engine.getClient<HostAppClient>();
+        static_cast<void>(host.listen(core::ContractCallback::make<HostAppClient::Message>([&host](const HostAppClient::Message& message) { host.send("pong", message.data); }), 0));
+    };
+    std::vector<std::string> heard;
+    const HaylenCallback listener = core::ContractCallback::make<EmbeddedAppsClient::Event>([&heard](const EmbeddedAppsClient::Event& event) {
+        if (event.kind == EmbeddedAppsClient::EventKind::Message) {
+            heard.push_back(std::string(event.name) + ' ' + std::string(event.data));
+        } else if (event.kind == EmbeddedAppsClient::EventKind::Quit) {
+            heard.emplace_back("quit");
+        }
+    });
+    // clang-format on
+    const std::shared_ptr<io::MemoryPackage> files = makePackage();
+    test::PluginPackage package(*files);
+    const auto apps = app.engine().getClient<EmbeddedAppsClient>();
+    const HaylenHandle child = apps.open({.package = package.getClient(), .surface = {.size = {320.0F, 180.0F}, .density = 2.0F}}, listener, 0);
+    EXPECT_EQ(apps.getState(child).status, EmbeddedAppsClient::Status::Stopped);
+
+    apps.start(child);
+    apps.send(child, "ping", R"({"count":2})");
+    ASSERT_TRUE(app.frameUntil([&heard] { return !heard.empty(); }));
+    EXPECT_EQ(heard.front(), R"(pong {"count":2})");
+    EXPECT_EQ(apps.getState(child).status, EmbeddedAppsClient::Status::Running);
+
+    const auto textures = app.engine().getClient<graphics::TexturesClient>();
+    const HaylenHandle texture = apps.getTexture(child, 0);
+    EXPECT_EQ(textures.describe(texture).width, 640U);
+    EXPECT_EQ(textures.describe(texture).height, 360U);
+    textures.release(texture);
+
+    onUpdate = [](core::Engine& engine) { engine.quit(3); };
+    ASSERT_TRUE(app.frameUntil([&heard] { return heard.back() == "quit"; }));
+    EXPECT_EQ(apps.getState(child).exitStatus, 3U);
+
+    apps.close(child);
+    EXPECT_EQ(package.getReleases(), 1);
+    EXPECT_THROW(static_cast<void>(apps.getState(child)), core::ContractError);
+}
+
+TEST_F(EmbeddedRuntimeTest, RefusesTheOptionsOfAPluginThatNoAppRunsWith) {
+    const auto apps = app.engine().getClient<EmbeddedAppsClient>();
+    // clang-format off
+    const auto refuse = [&apps](const EmbeddedAppsClient::Options& options) -> HaylenResult {
+        try {
+            static_cast<void>(apps.open(options, {}, 0));
+        } catch (const core::ContractError& failure) {
+            return failure.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    };
+    // clang-format on
+    EXPECT_EQ(refuse({}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.path = "/no/such/app"}), HAYLEN_RESULT_NOT_FOUND);
+
+    const std::shared_ptr<io::MemoryPackage> files = makePackage();
+    test::PluginPackage package(*files);
+    EXPECT_EQ(refuse({.package = package.getClient(), .executionBudget = 1e300}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 1}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.package = package.getClient(), .bus = "missing"}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(package.getReleases(), 3);
+}
+
+// An app without native access gives none to the apps that it runs, whoever asks for it.
+TEST_F(EmbeddedRuntimeTest, GivesNoNativeAccessThatTheAppAroundItLacks) {
+    useProgramApplication();
+    const std::shared_ptr<io::MemoryPackage> files = makePackage();
+    test::PluginPackage package(*files);
+    // clang-format off
+    const auto reaches = [&package](core::Engine& around) {
+        const auto apps = around.getClient<EmbeddedAppsClient>();
+        const HaylenHandle opened = apps.open({.package = package.getClient(), .nativeAccess = true}, {}, 0);
+        apps.start(opened);
+        const bool native = around.getService<EmbeddedRuntimesPlugin>().getRuntimes().back()->getEngine()->hasNativeAccess();
+        apps.close(opened);
+        return native;
+    };
+    // clang-format on
+    EXPECT_TRUE(reaches(app.engine()));
+
+    const std::shared_ptr<EmbeddedRuntime> closed = create();
+    closed->start();
+    core::Engine& child = *closed->getEngine();
+    EXPECT_FALSE(child.getClient<core::AppClient>().hasNativeAccess());
+    EXPECT_FALSE(reaches(child));
 }
 
 TEST_F(EmbeddedRuntimeTest, HearsOnlyTheLinesOfTheApp) {

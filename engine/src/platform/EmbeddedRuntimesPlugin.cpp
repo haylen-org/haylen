@@ -1,5 +1,4 @@
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
-#include "haylen/input/Input.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -10,13 +9,21 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/platform/EmbeddedAppsClient.hpp"
+#include "platform/EmbeddedAppsService.hpp"
 
 namespace haylen::platform {
+
+EmbeddedRuntimesPlugin::EmbeddedRuntimesPlugin() : apps(std::make_unique<EmbeddedAppsService>()) {}
+
+EmbeddedRuntimesPlugin::~EmbeddedRuntimesPlugin() = default;
 
 void EmbeddedRuntimesPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform.embedded-runtimes");
     definition.setName("Embedded runtimes");
     definition.provide(*this);
+    definition.provide(EmbeddedAppsClient::kName, apps->getObject());
     definition.require(input::Input::kService, inputObject);
     definition.hook<&EmbeddedRuntimesPlugin::run>(core::Stages::kPreUpdate);
     definition.hook<&EmbeddedRuntimesPlugin::complete>(core::Stages::kEndFrame);
@@ -25,6 +32,7 @@ void EmbeddedRuntimesPlugin::define(core::PluginDefinition& definition) {
 // The embedded apps go to the background with the app and come back with it, besides those that the app paused itself.
 void EmbeddedRuntimesPlugin::start(core::Engine& engine) {
     owner = &engine;
+    apps->start(engine, *this);
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options options{.priority = core::EventBus::kBeforeApp, .owner = getLifetime()};
     background = core::ScopedConnection(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { setBackground(true); }, options));
@@ -38,6 +46,7 @@ void EmbeddedRuntimesPlugin::stop(core::Engine&) {
     active.disconnect();
     focusGained.disconnect();
     focusLost.disconnect();
+    apps->stop();
     for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
         if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
             runtime->destroy();
@@ -54,6 +63,7 @@ std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::create(EmbeddedRuntime:
     }
 
     std::erase_if(runtimes, [](const std::weak_ptr<EmbeddedRuntime>& entry) { return entry.expired(); });
+    options.nativeAccess = options.nativeAccess && owner->hasNativeAccess();
     auto runtime = std::make_shared<EmbeddedRuntime>(*owner, ++lastId, std::move(options));
     runtime->setBackground(inBackground);
 

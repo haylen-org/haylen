@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8458acfdf15a7f564ae0265fded96a2a23d073e4aca066095684c960ef8a6109`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b5ac461a489b9bff515319eb90dc519fc214084eed34b7ad927af45974815a08`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/contract/c/HaylenIo.h"
 
@@ -946,6 +947,92 @@ typedef struct HaylenPlatformBridgeEvent {
 
 // The id of the type of `HaylenPlatformBridgeEvent`, the hash of `haylen.platform.Bridge.Event`.
 static const uint64_t HAYLEN_PLATFORM_BRIDGE_EVENT_TYPE = 0xB4276DDC332C6F76ULL;
+
+// Whether an embedded app runs.
+enum HaylenPlatformEmbeddedAppsStatus { HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_STOPPED = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_RUNNING = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_PAUSED = 2 };
+
+// Whether the console of an embedded app takes lines.
+enum HaylenPlatformEmbeddedAppsConsole { HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_AUTOMATIC = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_ON = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_OFF = 2 };
+
+// What an embedded app tells this app.
+enum HaylenPlatformEmbeddedAppsEventKind { HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_STATUS = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_LOG = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_ERROR = 2, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_MESSAGE = 3, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_WINDOW = 4, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_QUIT = 5 };
+
+// The surface that an embedded app draws into and sees as its window.
+typedef struct HaylenPlatformEmbeddedAppsSurface {
+    HaylenStruct header;
+    HaylenVec2 size;
+    float density;
+    HaylenPlatformEdgeInsets safeArea;
+} HaylenPlatformEmbeddedAppsSurface;
+
+// The id of the type of `HaylenPlatformEmbeddedAppsSurface`, the hash of `haylen.platform.EmbeddedApps.Surface`.
+static const uint64_t HAYLEN_PLATFORM_EMBEDDED_APPS_SURFACE_TYPE = 0x97ECBBB7EBF4C04AULL;
+
+// How an embedded app runs.
+typedef struct HaylenPlatformEmbeddedAppsOptions {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenObject package;
+    HaylenString location;
+    HaylenPlatformEmbeddedAppsSurface surface;
+    const HaylenString* arguments;
+    size_t argumentsCount;
+    bool nativeAccess;
+    double executionBudget;
+    uint64_t memoryBudget;
+    HaylenString bus;
+    HaylenString developmentServer;
+    uint32_t console;
+} HaylenPlatformEmbeddedAppsOptions;
+
+// The id of the type of `HaylenPlatformEmbeddedAppsOptions`, the hash of `haylen.platform.EmbeddedApps.Options`.
+static const uint64_t HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE = 0x835B64830527D72BULL;
+
+// What an embedded app tells this app, whose fields beyond `kind` carry what the kind tells. Its texts are valid while the listener runs.
+typedef struct HaylenPlatformEmbeddedAppsEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString text;
+    uint32_t level;
+    HaylenString code;
+    HaylenString phase;
+    HaylenString file;
+    uint32_t line;
+    HaylenString traceback;
+    HaylenString name;
+    HaylenString data;
+} HaylenPlatformEmbeddedAppsEvent;
+
+// The id of the type of `HaylenPlatformEmbeddedAppsEvent`, the hash of `haylen.platform.EmbeddedApps.Event`.
+static const uint64_t HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_TYPE = 0x89B4388F5EDB5BEDULL;
+
+// What an embedded app is now. Its texts are valid until the next call.
+typedef struct HaylenPlatformEmbeddedAppsState {
+    HaylenStruct header;
+    uint32_t status;
+    uint64_t id;
+    HaylenPlatformEmbeddedAppsSurface surface;
+    bool focused;
+    uint32_t exitStatus;
+    HaylenString title;
+    bool fullscreen;
+    uint32_t cursor;
+    uint32_t mouseMode;
+    uint32_t orientation;
+} HaylenPlatformEmbeddedAppsState;
+
+// The id of the type of `HaylenPlatformEmbeddedAppsState`, the hash of `haylen.platform.EmbeddedApps.State`.
+static const uint64_t HAYLEN_PLATFORM_EMBEDDED_APPS_STATE_TYPE = 0x0B90EE8AE7A32DE0ULL;
+
+// A message of the app around this one, valid while the listener runs.
+typedef struct HaylenPlatformHostAppMessage {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString data;
+} HaylenPlatformHostAppMessage;
+
+// The id of the type of `HaylenPlatformHostAppMessage`, the hash of `haylen.platform.HostApp.Message`.
+static const uint64_t HAYLEN_PLATFORM_HOST_APP_MESSAGE_TYPE = 0x349BEF3792C0D3BBULL;
 
 // The pixel formats of video streams, four bytes per pixel.
 enum HaylenPlatformStreamsPixelFormat { HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8 = 1 };
@@ -1936,6 +2023,56 @@ typedef struct HaylenPlatformBridgeTable {
     // Removes a listener.
     HaylenResult (*removeListener)(void* self, HaylenHandle listener, HaylenError* error);
 } HaylenPlatformBridgeTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformEmbeddedAppsTable`.
+static const char HAYLEN_PLATFORM_EMBEDDED_APPS_SERVICE[] = "haylen.platform.EmbeddedApps";
+
+// The apps that this app runs inside it, each with an engine, a package, services and storage of its own over a surface that this app shows as a texture, such as the preview of an editor, a mini game or an app that a plugin downloaded. An error, a code that never ends or a quit of an embedded app stops it alone.
+typedef struct HaylenPlatformEmbeddedAppsTable {
+    // Opens an app package as an embedded app, which stays stopped until `start`. It ends with its owner, with `close` and with this app. Fails with `notFound` when nothing is at the path and with `invalid` for a surface, a budget, a bus or an address that no embedded app takes.
+    HaylenResult (*open)(void* self, const HaylenPlatformEmbeddedAppsOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Starts the app from its package, which it reads again. A package that cannot run shows the error screen of the app in its texture. Fails with `invalid` while the app runs.
+    HaylenResult (*start)(void* self, HaylenHandle app, HaylenError* error);
+    // Stops the app, whose texture keeps its last frame.
+    HaylenResult (*stop)(void* self, HaylenHandle app, HaylenError* error);
+    // Stops the app when it runs and starts it again from its package.
+    HaylenResult (*restart)(void* self, HaylenHandle app, HaylenError* error);
+    // Sends the app to the background, where it runs as its `haylen.json` says that an app in the background runs.
+    HaylenResult (*pause)(void* self, HaylenHandle app, HaylenError* error);
+    // Brings an app that `pause` sent to the background back.
+    HaylenResult (*resume)(void* self, HaylenHandle app, HaylenError* error);
+    // Gives the app another surface, which the app hears as a resize of its window. A surface of another size in pixels draws into another texture, which `getTexture` returns from then on.
+    HaylenResult (*setSurface)(void* self, HaylenHandle app, const HaylenPlatformEmbeddedAppsSurface* surface, HaylenError* error);
+    // Gives the app the input of the player, as a window that gains the focus. A `runtimeView` of the UI does it for the app that it shows.
+    HaylenResult (*focus)(void* self, HaylenHandle app, HaylenError* error);
+    // Takes the input of the player away from the app, which lets go of every key, button and finger that went down in it.
+    HaylenResult (*blur)(void* self, HaylenHandle app, HaylenError* error);
+    // Tells where this app shows the surface, which places the text field that the app edits for the input methods and the on-screen keyboard of the system.
+    HaylenResult (*setPlacement)(void* self, HaylenHandle app, HaylenRect area, HaylenError* error);
+    // Hands the app an event of the player in the pixels of its surface, which it hears at the start of its next frame. An app that does not run hears none.
+    HaylenResult (*postInput)(void* self, HaylenHandle app, const HaylenPlatformEventQueueEvent* event, HaylenError* error);
+    // Sends the app a message, which it hears at the start of its next frame through `embedded.on` or `haylen.platform.HostApp`. Fails with `invalid` while the app does not run.
+    HaylenResult (*send)(void* self, HaylenHandle app, HaylenString name, HaylenString data, HaylenError* error);
+    // Returns what the app is now.
+    HaylenResult (*getState)(void* self, HaylenHandle app, HaylenPlatformEmbeddedAppsState* result, HaylenError* error);
+    // Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.
+    HaylenResult (*getTexture)(void* self, HaylenHandle app, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Ends the app and lets go of its texture.
+    HaylenResult (*close)(void* self, HaylenHandle app, HaylenError* error);
+} HaylenPlatformEmbeddedAppsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformHostAppTable`.
+static const char HAYLEN_PLATFORM_HOST_APP_SERVICE[] = "haylen.platform.HostApp";
+
+// The app that runs this app inside it, with which this app exchanges messages.
+typedef struct HaylenPlatformHostAppTable {
+    // Sends the app around this one a message, which it hears once the frame of this app ended.
+    HaylenResult (*send)(void* self, HaylenString name, HaylenString data, HaylenError* error);
+    // Listens to the messages of the app around this one, which arrive at the start of a frame.
+    HaylenResult (*listen)(void* self, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a listener.
+    HaylenResult (*removeListener)(void* self, HaylenHandle listener, HaylenError* error);
+} HaylenPlatformHostAppTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeHandlersTable`.
 static const char HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE[] = "haylen.platform.BridgeHandlers";

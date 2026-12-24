@@ -87,7 +87,6 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    options.nativeAccess = options.nativeAccess && engine.hasNativeAccess();
     options.package = haylen::io::Package::open(path);
     std::shared_ptr<EmbeddedRuntime> runtime = engine.getService<haylen::platform::EmbeddedRuntimesPlugin>().create(std::move(options));
     if (owner != 0) {

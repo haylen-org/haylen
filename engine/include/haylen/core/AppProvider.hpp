@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `819d1a68e4ae95d65487c0a0ccb65b3366aacc76864c91c66e54b3606a1bedcf`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `32a6f8a73078df06c7b7da8055368b0f7c6814fa72cee9124bcf8cf6d97c2a19`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppClient.hpp"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
@@ -45,6 +46,9 @@ class AppProvider {
     [[nodiscard]] virtual bool isPaused() noexcept = 0;
     virtual void setTimeScale(double scale) = 0;
     [[nodiscard]] virtual double getTimeScale() noexcept = 0;
+    virtual void launch(const AppClient::Launch& launch) = 0;
+    [[nodiscard]] virtual bool isLaunched() noexcept = 0;
+    [[nodiscard]] virtual bool hasNativeAccess() noexcept = 0;
     virtual void listArguments(HaylenSink arguments) = 0;
 
   protected:
@@ -79,12 +83,29 @@ class AppProvider {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AppClient::kName, "getTimeScale", {}}, [&]() noexcept { return static_cast<AppProvider*>(self)->getTimeScale(); });
     }
 
+    static HaylenResult launchEntry(void* self, const HaylenCoreAppLaunch* launch, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AppClient::kName, "launch", {{launch == nullptr ? nullptr : &launch->header, HAYLEN_CORE_APP_LAUNCH_TYPE, "haylen.core.App.Launch"}}}, [&] {
+            core::ContractChain::requireKnown(launch->header.next, static_cast<AppProvider*>(self)->getKnownChains(), AppClient::kName, "launch");
+            static_cast<AppProvider*>(self)->launch(AppClient::Launch::fromC(*launch));
+        });
+        // clang-format on
+    }
+
+    static bool isLaunchedEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AppClient::kName, "isLaunched", {}}, [&]() noexcept { return static_cast<AppProvider*>(self)->isLaunched(); });
+    }
+
+    static bool hasNativeAccessEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AppClient::kName, "hasNativeAccess", {}}, [&]() noexcept { return static_cast<AppProvider*>(self)->hasNativeAccess(); });
+    }
+
     static HaylenResult listArgumentsEntry(void* self, HaylenSink arguments, HaylenError* error) noexcept {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, AppClient::kName, "listArguments", {}}, [&] { static_cast<AppProvider*>(self)->listArguments(arguments); });
     }
 
     [[nodiscard]] static const HaylenCoreAppTable& getTable() noexcept {
-        static constexpr HaylenCoreAppTable table{.quit = &AppProvider::quitEntry, .canQuit = &AppProvider::canQuitEntry, .restart = &AppProvider::restartEntry, .setPaused = &AppProvider::setPausedEntry, .isPaused = &AppProvider::isPausedEntry, .setTimeScale = &AppProvider::setTimeScaleEntry, .getTimeScale = &AppProvider::getTimeScaleEntry, .listArguments = &AppProvider::listArgumentsEntry};
+        static constexpr HaylenCoreAppTable table{.quit = &AppProvider::quitEntry, .canQuit = &AppProvider::canQuitEntry, .restart = &AppProvider::restartEntry, .setPaused = &AppProvider::setPausedEntry, .isPaused = &AppProvider::isPausedEntry, .setTimeScale = &AppProvider::setTimeScaleEntry, .getTimeScale = &AppProvider::getTimeScaleEntry, .launch = &AppProvider::launchEntry, .isLaunched = &AppProvider::isLaunchedEntry, .hasNativeAccess = &AppProvider::hasNativeAccessEntry, .listArguments = &AppProvider::listArgumentsEntry};
         return table;
     }
 };

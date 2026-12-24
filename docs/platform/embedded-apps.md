@@ -59,7 +59,7 @@ It shares with the host the services of the process that every app shares: the s
 
 Each change of these requests reaches the host as the event `window` of the runtime, with every request in one table, so the host follows a fullscreen without reading the properties in every frame.
 
-An embedded app reaches native code through `ffi`, `process` and `haylen.native` only when the option `nativeAccess` asks for it and the host reaches native code itself, as `haylen.launch` does for the apps it launches.
+An embedded app reaches native code through `ffi`, `process` and `haylen.native` only when the option `nativeAccess` asks for it and the host reaches native code itself, in every language of the host, as `haylen.launch` does for the apps it launches.
 
 ## Showing it in a GUI
 
@@ -210,6 +210,33 @@ void PreviewPlugin::start(haylen::core::Engine& engine) {
     preview->start();
 }
 ```
+
+## From a plugin
+
+A plugin of any language runs apps through the service `haylen.platform.EmbeddedApps` of the [plugin contract](../tools/contract.md), whose C++ client is `platform::EmbeddedAppsClient`. The function `open` takes the path of a package or the package itself as a `haylen.io.Package`, such as one that the plugin keeps in memory, with the options of `embedded.newRuntime`, and a listener that hears the status, the lines, the errors, the messages, the requests of the window and the quit of the app as one struct. The handle that it returns goes to `start`, `stop`, `restart`, `pause`, `resume`, `setSurface`, `send` and `close`, and `getState` tells what the app is now. The scripts of the app reach native code only when the plugin asks for it and those of the app around it do, as in Lua.
+
+The function `getTexture` returns the texture of the app as a handle of `haylen.graphics.Textures`, which a draw list draws and which `getInstance` hands to a script. A new size gives the app a new texture. The UI shows the app with its input in a `runtimeView` whose property `runtime` is the `id` of the state, and a plugin that shows the app itself hands it the input with `focus`, `blur`, `setPlacement` and `postInput`.
+
+```cpp
+using haylen::platform::EmbeddedAppsClient;
+
+void MiniGames::play(std::string_view path) {
+    apps = engine.getClient<EmbeddedAppsClient>();
+    game = apps.open({.path = path, .surface = {.size = {360.0F, 640.0F}, .density = 2.0F}}, haylen::core::ContractCallback::make<EmbeddedAppsClient::Event>([this](const EmbeddedAppsClient::Event& event) { hear(event); }), owner);
+    apps.start(game);
+    texture = apps.getTexture(game, owner);
+}
+
+void MiniGames::hear(const EmbeddedAppsClient::Event& event) {
+    if (event.kind == EmbeddedAppsClient::EventKind::Message && event.name == "score") {
+        saveScore(event.data);
+    }
+}
+```
+
+A plugin of the embedded app talks to the app around it through `haylen.platform.HostApp`, with `send` and `listen`. No plugin provides that service in an app that no other app runs, so a plugin that also works alone requires it as [optional](../core/plugins.md#services).
+
+A plugin whose functions hand native code to scripts, such as the calls of a system library, asks `hasNativeAccess` of `haylen.core.App` first and refuses them to an app without that access, as the engine refuses `ffi`, `process` and `haylen.native`.
 
 ## Limits
 

@@ -953,6 +953,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ContractClipboard.cpp
   src/platform/ContractDesktop.cpp
   src/platform/ContractDisplays.cpp
+  src/platform/ContractEvents.cpp
+  src/platform/ContractJson.cpp
   src/platform/ContractGamepads.cpp
   src/platform/ContractOutputs.cpp
   src/platform/ContractWindow.cpp
@@ -1029,6 +1031,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/EmbeddedRecording.cpp
   src/platform/EmbeddedRuntime.cpp
   src/platform/EmbeddedRuntimesPlugin.cpp
+  src/platform/EmbeddedAppsService.cpp
+  src/platform/HostAppService.cpp
   src/platform/EmbeddedScope.cpp
   src/platform/EmbeddedTextInput.cpp
   src/platform/EmbeddedWindow.cpp

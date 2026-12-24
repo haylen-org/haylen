@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 360 of the contract.
+The engine follows version 361 of the contract.
 
 ## The context ai
 
@@ -2533,9 +2533,9 @@ What the plugin set knows of a plugin, whose texts stay valid while its engine l
 
 ### `haylen.core.App`
 
-A singleton service. The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down. The C++ layer calls it through `core::AppClient` and implements it through `core::AppProvider`.
+A singleton service. The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down, and from which they launch other apps. The C++ layer calls it through `core::AppClient` and implements it through `core::AppProvider`.
 
-In Lua: Scripts do the same through `haylen.quit`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`.
+In Lua: Scripts do the same through `haylen.quit`, `haylen.launch`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -2546,7 +2546,49 @@ In Lua: Scripts do the same through `haylen.quit`, `haylen.requestRestart`, `hay
 | `isPaused()` | `bool` | `frame` | None | Returns whether the game is paused. |
 | `setTimeScale(scale: f64)` | Nothing | `frame` | `invalid` | Sets how fast the time of the app runs, such as 0.5 for slow motion. A negative scale counts as 0, which freezes the time of the app. |
 | `getTimeScale()` | `f64` | `frame` | None | Returns how fast the time of the app runs. |
+| `launch(launch: struct<Launch>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Runs another app in place of this one once the frame ends, and starts this app again when that app quits. Fails with `notFound` when nothing is at the path and with `invalid` for an address that is none. |
+| `isLaunched()` | `bool` | `frame` | None | Returns whether another app launched this one, which then starts again when this one quits. |
+| `hasNativeAccess()` | `bool` | `frame` | None | Returns whether the scripts of the app reach native code, which those of an app that another app launched or runs without native access do not. A plugin whose functions hand scripts native code, such as the calls of a system library or the start of a program, refuses them to such an app. |
 | `listArguments(arguments: sink<Argument>)` | Nothing | `frame` | `failed` | Writes the arguments that the launch of the process gave the app, in their order. An app that another app launched has none. |
+
+#### The struct `App.ReturnOverlay` of core
+
+The colors of the panel that shows while the person holds the gesture that leaves a launched app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `restyled` | `bool` | Whether the panel takes the colors of this struct instead of those of the engine. |
+| `panel` | `color` | The panel. |
+| `border` | `color` | The border of the panel. |
+| `text` | `color` | The text. |
+| `track` | `color` | The track of the progress. |
+| `progress` | `color` | The progress. |
+
+#### The struct `App.ReturnHold` of core
+
+The gestures whose hold leaves a launched app, which that app turns on or off in `input.returnHold` of its `haylen.json`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `chosen` | `bool` | Whether the app takes the gestures of this struct instead of those of the engine, which are all but `back`. |
+| `escape` | `bool` | Escape held on a keyboard. |
+| `playPause` | `bool` | Play and pause held on a TV remote. |
+| `gamepad` | `bool` | Menu and Options of a gamepad held together. |
+| `fingers` | `bool` | Three fingers held still. |
+| `back` | `bool` | The back button of a TV remote held. |
+
+#### The struct `App.Launch` of core
+
+An app that runs in place of this one.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the app package on the file system, a folder or a zip file that holds `haylen.json`. |
+| `address` | `string` | The address that the package came from, such as `https://example.com/apps/garden.zip`, which names an app whose `haylen.json` names no identifier, or an empty text for a package that its path names. |
+| `developmentServer` | `string` | The address of the development server that plays the app in development, or an empty text for an app that plays as it is. |
+| `withholdNativeAccess` | `bool` | Whether the scripts of the app and of every app that it launches reach no native code. They reach none either when those of this app do not. |
+| `returnOverlay` | `struct<ReturnOverlay>` | The colors of the panel of the hold that leaves the app. |
+| `returnHold` | `struct<ReturnHold>` | The gestures of the hold that leaves the app. |
 
 #### The struct `App.Argument` of core
 
@@ -14220,6 +14262,148 @@ An event of a plugin, valid while the listener runs.
 | `payload` | `string` | The payload as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to as `{"$bytes": N}`. |
 | `views` | `list<view>` | The data views that the JSON names by their tokens, in their order. |
+
+### `haylen.platform.EmbeddedApps`
+
+A singleton service. The apps that this app runs inside it, each with an engine, a package, services and storage of its own over a surface that this app shows as a texture, such as the preview of an editor, a mini game or an app that a plugin downloaded. An error, a code that never ends or a quit of an embedded app stops it alone. The C++ layer calls it through `platform::EmbeddedAppsClient` and implements it through `platform::EmbeddedAppsProvider`.
+
+In Lua: Scripts do the same through `haylen.embedded`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(options: struct<Options>, listener: callback<Event>, owner: owner)` | `handle<App>` | `frame` | `invalid`, `notFound`, `stale`, `failed`, `unsupported` | Opens an app package as an embedded app, which stays stopped until `start`. It ends with its owner, with `close` and with this app. Fails with `notFound` when nothing is at the path and with `invalid` for a surface, a budget, a bus or an address that no embedded app takes. |
+| `start(app: handle<App>)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Starts the app from its package, which it reads again. A package that cannot run shows the error screen of the app in its texture. Fails with `invalid` while the app runs. |
+| `stop(app: handle<App>)` | Nothing | `frame` | `stale`, `failed` | Stops the app, whose texture keeps its last frame. |
+| `restart(app: handle<App>)` | Nothing | `frame` | `stale`, `failed` | Stops the app when it runs and starts it again from its package. |
+| `pause(app: handle<App>)` | Nothing | `frame` | `stale` | Sends the app to the background, where it runs as its `haylen.json` says that an app in the background runs. |
+| `resume(app: handle<App>)` | Nothing | `frame` | `stale` | Brings an app that `pause` sent to the background back. |
+| `setSurface(app: handle<App>, surface: struct<Surface>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Gives the app another surface, which the app hears as a resize of its window. A surface of another size in pixels draws into another texture, which `getTexture` returns from then on. |
+| `focus(app: handle<App>)` | Nothing | `frame` | `stale` | Gives the app the input of the player, as a window that gains the focus. A `runtimeView` of the UI does it for the app that it shows. |
+| `blur(app: handle<App>)` | Nothing | `frame` | `stale` | Takes the input of the player away from the app, which lets go of every key, button and finger that went down in it. |
+| `setPlacement(app: handle<App>, area: rect)` | Nothing | `frame` | `stale` | Tells where this app shows the surface, which places the text field that the app edits for the input methods and the on-screen keyboard of the system. |
+| `postInput(app: handle<App>, event: struct<EventQueue.Event>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands the app an event of the player in the pixels of its surface, which it hears at the start of its next frame. An app that does not run hears none. |
+| `send(app: handle<App>, name: string, data: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the app a message, which it hears at the start of its next frame through `embedded.on` or `haylen.platform.HostApp`. Fails with `invalid` while the app does not run. |
+| `getState(app: handle<App>)` | `struct<State>` | `frame` | `stale` | Returns what the app is now. |
+| `getTexture(app: handle<App>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `stale`, `failed`, `unsupported` | Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped. |
+| `close(app: handle<App>)` | Nothing | `frame` | `stale` | Ends the app and lets go of its texture. |
+
+#### The enum `EmbeddedApps.Status` of platform
+
+Whether an embedded app runs.
+
+| Value | Description |
+| --- | --- |
+| `stopped` | It did not start yet, or it quit, failed to start or was stopped. |
+| `running` | It runs. |
+| `paused` | It runs as an app in the background. |
+
+#### The enum `EmbeddedApps.Console` of platform
+
+Whether the console of an embedded app takes lines.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | While the console of this app takes them. |
+| `on` | It takes them. |
+| `off` | It takes none. |
+
+#### The enum `EmbeddedApps.EventKind` of platform
+
+What an embedded app tells this app.
+
+| Value | Description |
+| --- | --- |
+| `status` | Its status changed, which `getState` tells. |
+| `log` | It wrote the line `text` to the log with its `level`. |
+| `error` | An error stopped it, whose sentence is `text`. |
+| `message` | It sent the message `name` with its `data`. |
+| `window` | It asked something of its window, such as a cursor or fullscreen, which `getState` tells. |
+| `quit` | It quit, with the status that `getState` tells. |
+
+#### The struct `EmbeddedApps.Surface` of platform
+
+The surface that an embedded app draws into and sees as its window.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `size` | `vec2` | The size in points, or zero for 640 by 360 points. |
+| `density` | `f32` | The pixels in each point, or 0 for 1. A side holds at most 8192 pixels. |
+| `safeArea` | `struct<EdgeInsets>` | The insets of its safe area in points. |
+
+#### The struct `EmbeddedApps.Options` of platform
+
+How an embedded app runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the app package on the file system, a folder or a zip file that holds `haylen.json`, or an empty text for a package of `package`. |
+| `package` | `taken object<io.Package> or none` | The files of the app package, such as those that a plugin keeps in memory, or none for a package at `path`. |
+| `location` | `string` | Where the package comes from, such as the address that it was downloaded from, which names an app whose `haylen.json` names no identifier, or an empty text for a package on disk that its path names. |
+| `surface` | `struct<Surface>` | The surface of the app. |
+| `arguments` | `list<string>` | The launch arguments of the app. |
+| `nativeAccess` | `bool` | Whether the scripts of the app reach native code. They do only when those of this app do too. |
+| `executionBudget` | `f64` | The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0 for 5. |
+| `memoryBudget` | `u64` | The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0 for 256 megabytes. |
+| `bus` | `string` | The bus of the mixer of this app that the sound of the app plays through, or an empty text for `master`. |
+| `developmentServer` | `string` | The address of the development server that gives the app a development session of its own, or an empty text for none. |
+| `console` | `enum<Console>` | Whether the console of the app takes lines. |
+
+#### The struct `EmbeddedApps.Event` of platform
+
+What an embedded app tells this app, whose fields beyond `kind` carry what the kind tells. Its texts are valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `text` | `string` | The line of the log or the sentence of the error. |
+| `level` | `enum<core.Log.Level>` | The level of the line of the log. |
+| `code` | `string` | The kind of the error, such as `runtime`, `package`, `executionBudget` or `memory`. |
+| `phase` | `string` | What the app did as the error happened, such as `startup`, `lifecycle` or `frame`. |
+| `file` | `string` | The file of the error, or an empty text. |
+| `line` | `u32` | The line of the error in its file, or 0. |
+| `traceback` | `string` | The stack of the error, or an empty text. |
+| `name` | `string` | The name of the message. |
+| `data` | `string` | The data of the message as JSON text. |
+
+#### The struct `EmbeddedApps.State` of platform
+
+What an embedded app is now. Its texts are valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `enum<Status>` | Whether the app runs. |
+| `id` | `u64` | The number of the app among those that this app runs, which the property `runtime` of a `runtimeView` of the UI names. |
+| `surface` | `struct<Surface>` | The surface of the app. |
+| `focused` | `bool` | Whether the app has the input of the player. |
+| `exitStatus` | `u32` | The status that the app quit with, or 0. |
+| `title` | `string` | The title that the app gave its window. |
+| `fullscreen` | `bool` | Whether the app asked for fullscreen, which holds for its surface alone. |
+| `cursor` | `enum<Window.Cursor>` | The cursor that the app shows over its surface. |
+| `mouseMode` | `enum<Window.MouseMode>` | Whether the app hides the pointer over its surface, `normal` or `hidden`. |
+| `orientation` | `enum<DeviceScreen.Orientation>` | The orientation that the app asks for. |
+
+### `haylen.platform.HostApp`
+
+A singleton service. The app that runs this app inside it, with which this app exchanges messages. The C++ layer calls it through `platform::HostAppClient` and implements it through `platform::HostAppProvider`.
+
+Without a provider: No other app runs this app inside it.
+
+In Lua: Scripts do the same through `embedded.send` and `embedded.on` of `haylen.embedded`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `send(name: string, data: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sends the app around this one a message, which it hears once the frame of this app ended. |
+| `listen(listener: callback<Message>, owner: owner)` | `handle<Listener>` | `frame` | `invalid`, `stale`, `unsupported` | Listens to the messages of the app around this one, which arrive at the start of a frame. |
+| `removeListener(listener: handle<Listener>)` | Nothing | `frame` | `stale`, `unsupported` | Removes a listener. |
+
+#### The struct `HostApp.Message` of platform
+
+A message of the app around this one, valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the message. |
+| `data` | `string` | The data of the message as JSON text. |
 
 ### `haylen.platform.BridgeHandlers`
 

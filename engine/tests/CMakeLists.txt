@@ -618,7 +618,6 @@ set(HAYLEN_TEST_SOURCES
   runtime/android/KeyClaimsTests.cpp
   runtime/android/YuvImageTests.cpp
   runtime/cldr/FormatterTests.cpp
-  runtime/EventQueueServiceTests.cpp
   runtime/PluginViewsTests.cpp
   runtime/FrameTimerTests.cpp
   runtime/GraphicsStartupTests.cpp
@@ -638,6 +637,7 @@ set(HAYLEN_TEST_SOURCES
   platform/SystemDisplaysTests.cpp
   platform/BackgroundHoldsServiceTests.cpp
   platform/ClipboardTests.cpp
+  platform/ContractEventsTests.cpp
   platform/DesktopTests.cpp
   platform/MainThreadServiceTests.cpp
   platform/NativeHandlesTests.cpp

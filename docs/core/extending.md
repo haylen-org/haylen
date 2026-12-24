@@ -657,9 +657,10 @@ A plugin or a [language runtime](languages.md) that calls only C uses the app th
 | --- | --- |
 | `haylen.assets.Assets` | [Loads assets](../content/loading.md#asset-types-of-plugins) of any type. |
 | `haylen.content.Downloads` | [Brings content](../content/content.md#the-downloads-from-a-plugin) and installs its updates. |
-| `haylen.core.App` | [Quits, restarts, pauses and slows down](lifecycle.md#the-app-from-a-plugin) the app. |
+| `haylen.core.App` | [Quits, restarts, pauses and slows down](lifecycle.md#the-app-from-a-plugin) the app and launches other apps. |
 | `haylen.io.Files` | [Reads the files](architecture.md#reading-files-from-a-plugin) of the app and of its plugins. |
 | `haylen.platform.Bridge` | [Calls other plugins](../platform/platform-bridge.md#calls-from-a-plugin), opens their screens and hears their events. |
+| `haylen.platform.EmbeddedApps` | [Runs apps inside the app](../platform/embedded-apps.md#from-a-plugin) and shows their textures. |
 | `haylen.storage.Files`, `SaveSlots` and `FileCodec` | [Keeps files and saves](storage.md#services-of-the-contract) and changes how they reach the disk. |
 
 A plugin also extends the tooling with [tool extensions](../tools/extensions.md) and a web editor with an [editor module](../tools/build.md#extending-the-editor).

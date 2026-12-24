@@ -7,10 +7,11 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "platform/ContractBuffers.hpp"
+#include "platform/ContractJson.hpp"
 
 namespace haylen::platform {
 
@@ -34,7 +35,7 @@ void BridgeService::stop() noexcept {
 HaylenHandle BridgeService::call(const BridgeClient::Call& call, HaylenCallback answer) {
     // clang-format off
     return begin(false, answer, call.owner, [&](Bridge::Callback done) {
-        const Bridge::Payload params{.json = parse(call.params, "The parameters of a call to a plugin"), .buffers = ContractBuffers::copy(call.buffers)};
+        const Bridge::Payload params{.json = ContractJson::parse(call.params, "The parameters of a call to a plugin"), .buffers = ContractBuffers::copy(call.buffers)};
         return bridge->call(call.method, params, std::move(done), readTimeout(call.timeout), alive.getLifetime());
     });
     // clang-format on
@@ -43,8 +44,8 @@ HaylenHandle BridgeService::call(const BridgeClient::Call& call, HaylenCallback 
 HaylenHandle BridgeService::openScreen(const BridgeClient::Screen& screen, HaylenCallback answer) {
     // clang-format off
     return begin(true, answer, screen.owner, [&](Bridge::Callback done) {
-        Bridge::Payload params{.json = parse(screen.params, "The parameters of the screen of a plugin"), .buffers = ContractBuffers::copy(screen.buffers)};
-        Screens::Options options{.state = parse(screen.state, "The state of the screen of a plugin"), .opaque = !screen.translucent, .timeout = readTimeout(screen.timeout)};
+        Bridge::Payload params{.json = ContractJson::parse(screen.params, "The parameters of the screen of a plugin"), .buffers = ContractBuffers::copy(screen.buffers)};
+        Screens::Options options{.state = ContractJson::parse(screen.state, "The state of the screen of a plugin"), .opaque = !screen.translucent, .timeout = readTimeout(screen.timeout)};
         return screens->open(std::string(screen.plugin), std::string(screen.screen), std::move(params), std::move(options), std::move(done), alive.getLifetime());
     });
     // clang-format on
@@ -83,18 +84,6 @@ HaylenHandle BridgeService::listen(std::string_view event, HaylenCallback listen
 
 void BridgeService::removeListener(HaylenHandle listener) {
     listeners.remove(listener, std::format("The listener {} to the events of a plugin", listener));
-}
-
-core::Json BridgeService::parse(std::string_view text, std::string_view subject) {
-    if (text.empty()) {
-        return nullptr;
-    }
-
-    try {
-        return core::Json::parse(text);
-    } catch (const core::Json::exception& failure) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, core::JsonValidator::describe(failure, text, subject));
-    }
 }
 
 BridgeService::Timeout BridgeService::readTimeout(double seconds) {

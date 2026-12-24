@@ -187,9 +187,45 @@
     {
       "name": "App",
       "kind": "singleton",
-      "documentation": "The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down.",
-      "lua": {"reason": "Scripts do the same through `haylen.quit`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`."},
+      "documentation": "The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down, and from which they launch other apps.",
+      "lua": {"reason": "Scripts do the same through `haylen.quit`, `haylen.launch`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`."},
       "structs": [
+        {
+          "name": "ReturnOverlay",
+          "documentation": "The colors of the panel that shows while the person holds the gesture that leaves a launched app.",
+          "fields": [
+            {"name": "restyled", "type": "bool", "documentation": "Whether the panel takes the colors of this struct instead of those of the engine."},
+            {"name": "panel", "type": "color", "documentation": "The panel."},
+            {"name": "border", "type": "color", "documentation": "The border of the panel."},
+            {"name": "text", "type": "color", "documentation": "The text."},
+            {"name": "track", "type": "color", "documentation": "The track of the progress."},
+            {"name": "progress", "type": "color", "documentation": "The progress."}
+          ]
+        },
+        {
+          "name": "ReturnHold",
+          "documentation": "The gestures whose hold leaves a launched app, which that app turns on or off in `input.returnHold` of its `haylen.json`.",
+          "fields": [
+            {"name": "chosen", "type": "bool", "documentation": "Whether the app takes the gestures of this struct instead of those of the engine, which are all but `back`."},
+            {"name": "escape", "type": "bool", "documentation": "Escape held on a keyboard."},
+            {"name": "playPause", "type": "bool", "documentation": "Play and pause held on a TV remote."},
+            {"name": "gamepad", "type": "bool", "documentation": "Menu and Options of a gamepad held together."},
+            {"name": "fingers", "type": "bool", "documentation": "Three fingers held still."},
+            {"name": "back", "type": "bool", "documentation": "The back button of a TV remote held."}
+          ]
+        },
+        {
+          "name": "Launch",
+          "documentation": "An app that runs in place of this one.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path of the app package on the file system, a folder or a zip file that holds `haylen.json`."},
+            {"name": "address", "type": "string", "documentation": "The address that the package came from, such as `https://example.com/apps/garden.zip`, which names an app whose `haylen.json` names no identifier, or an empty text for a package that its path names."},
+            {"name": "developmentServer", "type": "string", "documentation": "The address of the development server that plays the app in development, or an empty text for an app that plays as it is."},
+            {"name": "withholdNativeAccess", "type": "bool", "documentation": "Whether the scripts of the app and of every app that it launches reach no native code. They reach none either when those of this app do not."},
+            {"name": "returnOverlay", "type": "struct<ReturnOverlay>", "documentation": "The colors of the panel of the hold that leaves the app."},
+            {"name": "returnHold", "type": "struct<ReturnHold>", "documentation": "The gestures of the hold that leaves the app."}
+          ]
+        },
         {
           "name": "Argument",
           "documentation": "An argument that the launch of the process gave the app.",
@@ -256,6 +292,31 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "f64", "documentation": "The scale of the time."}
+        },
+        {
+          "name": "launch",
+          "documentation": "Runs another app in place of this one once the frame ends, and starts this app again when that app quits. Fails with `notFound` when nothing is at the path and with `invalid` for an address that is none.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "unsupported"],
+          "parameters": [
+            {"name": "launch", "type": "struct<Launch>", "documentation": "The app."}
+          ]
+        },
+        {
+          "name": "isLaunched",
+          "documentation": "Returns whether another app launched this one, which then starts again when this one quits.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether another app launched this one."}
+        },
+        {
+          "name": "hasNativeAccess",
+          "documentation": "Returns whether the scripts of the app reach native code, which those of an app that another app launched or runs without native access do not. A plugin whose functions hand scripts native code, such as the calls of a system library or the start of a program, refuses them to such an app.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the scripts reach native code."}
         },
         {
           "name": "listArguments",

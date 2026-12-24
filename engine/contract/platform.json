@@ -2992,6 +2992,301 @@
       ]
     },
     {
+      "name": "EmbeddedApps",
+      "kind": "singleton",
+      "documentation": "The apps that this app runs inside it, each with an engine, a package, services and storage of its own over a surface that this app shows as a texture, such as the preview of an editor, a mini game or an app that a plugin downloaded. An error, a code that never ends or a quit of an embedded app stops it alone.",
+      "lua": {"reason": "Scripts do the same through `haylen.embedded`."},
+      "enums": [
+        {
+          "name": "Status",
+          "documentation": "Whether an embedded app runs.",
+          "values": [
+            {"name": "stopped", "documentation": "It did not start yet, or it quit, failed to start or was stopped."},
+            {"name": "running", "documentation": "It runs."},
+            {"name": "paused", "documentation": "It runs as an app in the background."}
+          ]
+        },
+        {
+          "name": "Console",
+          "documentation": "Whether the console of an embedded app takes lines.",
+          "values": [
+            {"name": "automatic", "documentation": "While the console of this app takes them."},
+            {"name": "on", "documentation": "It takes them."},
+            {"name": "off", "documentation": "It takes none."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What an embedded app tells this app.",
+          "values": [
+            {"name": "status", "documentation": "Its status changed, which `getState` tells."},
+            {"name": "log", "documentation": "It wrote the line `text` to the log with its `level`."},
+            {"name": "error", "documentation": "An error stopped it, whose sentence is `text`."},
+            {"name": "message", "documentation": "It sent the message `name` with its `data`."},
+            {"name": "window", "documentation": "It asked something of its window, such as a cursor or fullscreen, which `getState` tells."},
+            {"name": "quit", "documentation": "It quit, with the status that `getState` tells."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Surface",
+          "documentation": "The surface that an embedded app draws into and sees as its window.",
+          "fields": [
+            {"name": "size", "type": "vec2", "documentation": "The size in points, or zero for 640 by 360 points."},
+            {"name": "density", "type": "f32", "documentation": "The pixels in each point, or 0 for 1. A side holds at most 8192 pixels."},
+            {"name": "safeArea", "type": "struct<EdgeInsets>", "documentation": "The insets of its safe area in points."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How an embedded app runs.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path of the app package on the file system, a folder or a zip file that holds `haylen.json`, or an empty text for a package of `package`."},
+            {"name": "package", "type": "object<io.Package>", "optional": true, "taken": true, "documentation": "The files of the app package, such as those that a plugin keeps in memory, or none for a package at `path`."},
+            {"name": "location", "type": "string", "documentation": "Where the package comes from, such as the address that it was downloaded from, which names an app whose `haylen.json` names no identifier, or an empty text for a package on disk that its path names."},
+            {"name": "surface", "type": "struct<Surface>", "documentation": "The surface of the app."},
+            {"name": "arguments", "type": "list<string>", "documentation": "The launch arguments of the app."},
+            {"name": "nativeAccess", "type": "bool", "documentation": "Whether the scripts of the app reach native code. They do only when those of this app do too."},
+            {"name": "executionBudget", "type": "f64", "documentation": "The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0 for 5."},
+            {"name": "memoryBudget", "type": "u64", "documentation": "The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0 for 256 megabytes."},
+            {"name": "bus", "type": "string", "documentation": "The bus of the mixer of this app that the sound of the app plays through, or an empty text for `master`."},
+            {"name": "developmentServer", "type": "string", "documentation": "The address of the development server that gives the app a development session of its own, or an empty text for none."},
+            {"name": "console", "type": "enum<Console>", "documentation": "Whether the console of the app takes lines."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "What an embedded app tells this app, whose fields beyond `kind` carry what the kind tells. Its texts are valid while the listener runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "text", "type": "string", "documentation": "The line of the log or the sentence of the error."},
+            {"name": "level", "type": "enum<core.Log.Level>", "documentation": "The level of the line of the log."},
+            {"name": "code", "type": "string", "documentation": "The kind of the error, such as `runtime`, `package`, `executionBudget` or `memory`."},
+            {"name": "phase", "type": "string", "documentation": "What the app did as the error happened, such as `startup`, `lifecycle` or `frame`."},
+            {"name": "file", "type": "string", "documentation": "The file of the error, or an empty text."},
+            {"name": "line", "type": "u32", "documentation": "The line of the error in its file, or 0."},
+            {"name": "traceback", "type": "string", "documentation": "The stack of the error, or an empty text."},
+            {"name": "name", "type": "string", "documentation": "The name of the message."},
+            {"name": "data", "type": "string", "documentation": "The data of the message as JSON text."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What an embedded app is now. Its texts are valid until the next call.",
+          "fields": [
+            {"name": "status", "type": "enum<Status>", "documentation": "Whether the app runs."},
+            {"name": "id", "type": "u64", "documentation": "The number of the app among those that this app runs, which the property `runtime` of a `runtimeView` of the UI names."},
+            {"name": "surface", "type": "struct<Surface>", "documentation": "The surface of the app."},
+            {"name": "focused", "type": "bool", "documentation": "Whether the app has the input of the player."},
+            {"name": "exitStatus", "type": "u32", "documentation": "The status that the app quit with, or 0."},
+            {"name": "title", "type": "string", "documentation": "The title that the app gave its window."},
+            {"name": "fullscreen", "type": "bool", "documentation": "Whether the app asked for fullscreen, which holds for its surface alone."},
+            {"name": "cursor", "type": "enum<Window.Cursor>", "documentation": "The cursor that the app shows over its surface."},
+            {"name": "mouseMode", "type": "enum<Window.MouseMode>", "documentation": "Whether the app hides the pointer over its surface, `normal` or `hidden`."},
+            {"name": "orientation", "type": "enum<DeviceScreen.Orientation>", "documentation": "The orientation that the app asks for."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens an app package as an embedded app, which stays stopped until `start`. It ends with its owner, with `close` and with this app. Fails with `notFound` when nothing is at the path and with `invalid` for a surface, a budget, a bus or an address that no embedded app takes.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Options>", "documentation": "How the app runs."},
+            {"name": "listener", "type": "callback<Event>", "documentation": "Hears what the app tells on the frame thread, outside the frame of the app, so it may stop, restart or close the app."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end closes the app, or 0 for an app that lasts until it is closed."}
+          ],
+          "returns": {"type": "handle<App>", "documentation": "The handle of the embedded app."}
+        },
+        {
+          "name": "start",
+          "documentation": "Starts the app from its package, which it reads again. A package that cannot run shows the error screen of the app in its texture. Fails with `invalid` while the app runs.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops the app, whose texture keeps its last frame.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Stops the app when it runs and starts it again from its package.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Sends the app to the background, where it runs as its `haylen.json` says that an app in the background runs.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "resume",
+          "documentation": "Brings an app that `pause` sent to the background back.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "setSurface",
+          "documentation": "Gives the app another surface, which the app hears as a resize of its window. A surface of another size in pixels draws into another texture, which `getTexture` returns from then on.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."},
+            {"name": "surface", "type": "struct<Surface>", "documentation": "The surface."}
+          ]
+        },
+        {
+          "name": "focus",
+          "documentation": "Gives the app the input of the player, as a window that gains the focus. A `runtimeView` of the UI does it for the app that it shows.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "blur",
+          "documentation": "Takes the input of the player away from the app, which lets go of every key, button and finger that went down in it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        },
+        {
+          "name": "setPlacement",
+          "documentation": "Tells where this app shows the surface, which places the text field that the app edits for the input methods and the on-screen keyboard of the system.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."},
+            {"name": "area", "type": "rect", "documentation": "The area in the pixels of the framebuffer of this app."}
+          ]
+        },
+        {
+          "name": "postInput",
+          "documentation": "Hands the app an event of the player in the pixels of its surface, which it hears at the start of its next frame. An app that does not run hears none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."},
+            {"name": "event", "type": "struct<EventQueue.Event>", "documentation": "The event."}
+          ]
+        },
+        {
+          "name": "send",
+          "documentation": "Sends the app a message, which it hears at the start of its next frame through `embedded.on` or `haylen.platform.HostApp`. Fails with `invalid` while the app does not run.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."},
+            {"name": "name", "type": "string", "documentation": "The name of the message."},
+            {"name": "data", "type": "string", "documentation": "The data as JSON text, or an empty text for none."}
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns what the app is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ],
+          "returns": {"type": "struct<State>", "documentation": "The state of the app."}
+        },
+        {
+          "name": "getTexture",
+          "documentation": "Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.",
+          "thread": "frame",
+          "errors": ["stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the texture, or 0 for one that lasts until it is released."}
+          ],
+          "returns": {"type": "handle<graphics.Textures.Texture>", "documentation": "The texture of `haylen.graphics.Textures`, which its caller releases there."}
+        },
+        {
+          "name": "close",
+          "documentation": "Ends the app and lets go of its texture.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "app", "type": "handle<App>", "documentation": "The handle of the embedded app."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HostApp",
+      "kind": "singleton",
+      "documentation": "The app that runs this app inside it, with which this app exchanges messages.",
+      "lua": {"reason": "Scripts do the same through `embedded.send` and `embedded.on` of `haylen.embedded`."},
+      "absent": "No other app runs this app inside it.",
+      "structs": [
+        {
+          "name": "Message",
+          "documentation": "A message of the app around this one, valid while the listener runs.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the message."},
+            {"name": "data", "type": "string", "documentation": "The data of the message as JSON text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "send",
+          "documentation": "Sends the app around this one a message, which it hears once the frame of this app ended.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the message."},
+            {"name": "data", "type": "string", "documentation": "The data as JSON text, or an empty text for none."}
+          ]
+        },
+        {
+          "name": "listen",
+          "documentation": "Listens to the messages of the app around this one, which arrive at the start of a frame.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "listener", "type": "callback<Message>", "documentation": "Hears each message on the frame thread."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as this app."}
+          ],
+          "returns": {"type": "handle<Listener>", "documentation": "The handle of the listener, which `removeListener` takes."}
+        },
+        {
+          "name": "removeListener",
+          "documentation": "Removes a listener.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "listener", "type": "handle<Listener>", "documentation": "The handle of the listener."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "BridgeHandlers",
       "kind": "registry",
       "documentation": "The handlers of the calls of apps that plugins add in any language that calls C, such as the engine part of a plugin on a desktop, which answer before the native parts of the platform on every platform. A method holds one handler at a time.",

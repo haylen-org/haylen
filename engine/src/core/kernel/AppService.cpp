@@ -1,9 +1,13 @@
 #include "core/kernel/AppService.hpp"
 
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <limits>
+#include <stdexcept>
 #include <string>
+#include <system_error>
+#include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -46,6 +50,44 @@ void AppService::setTimeScale(double scale) {
 
 double AppService::getTimeScale() noexcept {
     return engine.getClock().getTimeScale();
+}
+
+// The engine refuses what `haylen.launch` refuses and keeps the native access that both apps have.
+void AppService::launch(const AppClient::Launch& launch) {
+    const std::filesystem::path path(launch.path);
+    std::error_code error;
+    if (!std::filesystem::exists(path, error)) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No app package is at \"{}\". Launch a folder or a zip file that holds \"haylen.json\".", launch.path));
+    }
+
+    Engine::Launch request{.package = path, .developmentServer = std::string(launch.developmentServer), .nativeAccess = !launch.withholdNativeAccess};
+    if (!launch.address.empty()) {
+        request.address = std::string(launch.address);
+    }
+
+    if (launch.returnOverlay.restyled) {
+        const AppClient::ReturnOverlay& overlay = launch.returnOverlay;
+        request.returnOverlay = {.panel = overlay.panel, .border = overlay.border, .text = overlay.text, .track = overlay.track, .progress = overlay.progress};
+    }
+
+    if (launch.returnHold.chosen) {
+        const AppClient::ReturnHold& hold = launch.returnHold;
+        request.returnHold = {.escape = hold.escape, .playPause = hold.playPause, .gamepad = hold.gamepad, .fingers = hold.fingers, .back = hold.back};
+    }
+
+    try {
+        engine.requestLaunch(std::move(request));
+    } catch (const std::invalid_argument& failure) {
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+bool AppService::isLaunched() noexcept {
+    return engine.isLaunched();
+}
+
+bool AppService::hasNativeAccess() noexcept {
+    return engine.hasNativeAccess();
 }
 
 void AppService::listArguments(HaylenSink arguments) {
