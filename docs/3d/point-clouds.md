@@ -91,7 +91,7 @@ A point is as wide as the gap to its neighbors, so the surface of a scan closes 
 local survey = world:addPointCloud({data = data, size = 3, screenSize = true, shape = 'square'})
 ```
 
-The points are round, or square with `shape = 'square'`, which is a little cheaper. They hide what lies behind them and never blend, so a point whose alpha, multiplied by that of the `color` of the cloud, is below one half does not draw.
+The points are round, or square with `shape = 'square'`, which is a little cheaper. In a view with several samples in each pixel, a round point of up to about nine pixels keeps a part of the corners of its square, more of them the smaller it is, so no hole opens where the points meet. The points hide what lies behind them and never blend, so a point whose alpha, multiplied by that of the `color` of the cloud, is below one half does not draw.
 
 ## Light and shape
 

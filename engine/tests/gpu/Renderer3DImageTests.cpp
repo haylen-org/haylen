@@ -11126,6 +11126,11 @@ TEST_P(GpuRenderer3DTest, ClosesTheSurfaceOfAPointCloudAtEveryDistance) {
         }
     }
 
+    // The alpha of the cloud picks the points that draw, so a cloud above one half closes as an opaque one does.
+    const std::vector<float> faint = readMiddle({.data = plain, .color = math::Color{1.0F, 1.0F, 1.0F, 0.6F}}, 2.0F);
+    const auto closed = std::ranges::count_if(faint, [](float value) { return std::abs(value - 1.0F) < kLightTolerance; });
+    EXPECT_GE(static_cast<double>(closed), 0.99 * static_cast<double>(faint.size()));
+
     // No light of the world reaches the wall with normals, which the one without them does not need.
     const std::vector<float> dark = readMiddle({.data = facing}, 2.0F);
     EXPECT_LT(std::ranges::max(dark), kLightTolerance);

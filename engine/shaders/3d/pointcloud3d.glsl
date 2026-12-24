@@ -107,10 +107,17 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.base_color = f.color.rgb;
     s.roughness = 1.0;
 
-    // Round points take the variants of `mask`, whose cutoff of one half runs along their edge.
+    // Round points take the variants of `mask`, whose cutoff of one half runs along their edge, and the alpha of the cloud picks the points that draw and never how wide they are.
     s.alpha = 1.0;
 #ifdef HAYLEN_MASK
-    s.alpha = clamp(f.custom0.z - length(f.custom0.xy) + 0.5, 0.0, 1.0);
+    float inside = f.custom0.z - length(f.custom0.xy) + 0.5;
+
+    // The points that meet in a pixel cover the same samples by their edges, so a pixel fills only where one point covers all of it. The points of up to about nine pixels keep the more of the corners of their square the smaller they are, which closes the cloud without a point wider than its square, and larger ones overlap by more than their edges.
+    if (haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5) {
+        inside += max(1.35 - 0.285 * f.custom0.z, 0.0);
+    }
+
+    s.alpha = inside / f.tint.a;
 #endif
     if (dot(f.custom1.xyz, f.custom1.xyz) > 0.0) {
         s.normal = normalize(f.custom1.xyz);
