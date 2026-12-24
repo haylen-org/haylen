@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -27,9 +28,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/io/Package.hpp"
+#include "support/ArrivingShadersPackage.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -154,6 +157,72 @@ TEST_F(Shaders3DTest, ReadsNoPackageBeforeTheFirstViewAndReadsThemOffTheFrameThr
     for (const auto& [path, thread] : recording->getReads()) {
         EXPECT_FALSE(path.starts_with("haylen-shaders/") && thread == frameThread) << path;
     }
+}
+
+// The shader packages of a page come from the network, where a call never waits. The app starts once their index arrived, from which every shader answers before any frame, while the views wait for the code of what the app draws with, and the code of a surface shader comes only for an app that asks for it, also while it plays.
+TEST_F(Shaders3DTest, WaitsForThePackagesOfThePageWithoutHoldingACall) {
+    using Stage = test::ArrivingShadersPackage::Stage;
+    std::shared_ptr<test::ArrivingShadersPackage> arriving;
+    // clang-format off
+    test::EngineFixture fixture({}, nullptr, {.wrapPackage = [&arriving](std::shared_ptr<io::Package> package) {
+        arriving = std::make_shared<test::ArrivingShadersPackage>(std::move(package));
+        return arriving;
+    }});
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_TRUE(fixture.engine().getStartHolds().isHeld());
+    arriving->setStage(Stage::Index);
+    fixture.frames(2);
+    EXPECT_FALSE(fixture.engine().getStartHolds().isHeld());
+
+    const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
+    for (const auto& [name, needed] : Features3D::kPackages) {
+        if (name != "mesh3d") {
+            EXPECT_TRUE(shaders.getDeclared(name).isValid()) << name;
+        }
+    }
+
+    const Material3D water = Material3D::create({.shader = shaders.getSurface("water")});
+    const Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
+    drawMesh(fixture, makeMesh(fixture.engine(), false));
+    fixture.frames(5);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(renderer.getStats().views, 0U);
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+
+    arriving->setStage(Stage::Code);
+    ASSERT_TRUE(fixture.frameUntil([&renderer] { return renderer.getStats().views == 1; }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    const std::set<std::string> asked = arriving->getAsked();
+    EXPECT_TRUE(asked.contains("mesh3d"));
+    EXPECT_TRUE(asked.contains("water3d"));
+    EXPECT_FALSE(asked.contains("retro3d"));
+
+    arriving->setStage(Stage::Index);
+    static_cast<void>(shaders.getSurface("retro"));
+    fixture.frames(2);
+    EXPECT_EQ(renderer.getStats().views, 0U);
+    arriving->setStage(Stage::Code);
+    EXPECT_TRUE(fixture.frameUntil([&renderer] { return renderer.getStats().views == 1; }));
+}
+
+// Packages that could not come fail the first view with the reason, and an app that draws nothing in 3D starts and plays without them.
+TEST_F(Shaders3DTest, FailsTheFirstViewWhenThePackagesOfThePageCouldNotCome) {
+    std::shared_ptr<test::ArrivingShadersPackage> arriving;
+    // clang-format off
+    test::EngineFixture fixture({}, nullptr, {.wrapPackage = [&arriving](std::shared_ptr<io::Package> package) {
+        arriving = std::make_shared<test::ArrivingShadersPackage>(std::move(package));
+        return arriving;
+    }});
+    // clang-format on
+    arriving->setStage(test::ArrivingShadersPackage::Stage::Failed);
+    fixture.frames(3);
+    EXPECT_FALSE(fixture.engine().getStartHolds().isHeld());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    drawMesh(fixture, makeMesh(fixture.engine(), false));
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), test::ArrivingShadersPackage::kFailure);
 }
 
 TEST_F(Shaders3DTest, GivesNoPackageOfAFeatureThatTheAppDidNotDeclare) {
