@@ -48,7 +48,6 @@ class SampleView3D final {
     static constexpr float kFieldOfView = 0.7F;
     static constexpr float kMargin = 1.05F;
 
-    void holdFirstClip(const std::string& clip, float duration);
     void frame(const math::Box3D& bounds);
     [[nodiscard]] static lighting3d::Environment3D makeStudio();
 
