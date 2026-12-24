@@ -4152,11 +4152,13 @@ class HaylenWakeLock {
     taken(lock) {
         this.lock = lock;
         lock.addEventListener("release", () => {
-            this.lock = null;
+            if (this.lock === lock) {
+                this.lock = null;
+            }
         });
 
         if (!this.kept) {
-            lock.release();
+            this.release();
         }
 
         return { state: "granted" };
@@ -4179,11 +4181,13 @@ class HaylenWakeLock {
         });
     }
 
-    // Lets the screen turn off, also when the page shows again.
+    // Lets the screen turn off, also when the page shows again. A lock counts as gone from here on, since a browser may tell its end only later, when the app already keeps the screen on again with a lock of its own.
     release() {
         this.kept = false;
-        if (this.lock) {
-            this.lock.release();
+        const lock = this.lock;
+        this.lock = null;
+        if (lock !== null) {
+            lock.release();
         }
     }
 }
