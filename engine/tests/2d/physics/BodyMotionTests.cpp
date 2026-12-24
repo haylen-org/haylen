@@ -114,6 +114,25 @@ TEST_F(BodyMotion2DTest, KeepsItsShapeAndItsMassWhenANewShapeIsRefused) {
     EXPECT_NO_THROW(world.restore(state));
 }
 
+TEST_F(BodyMotion2DTest, KeepsItsVelocityWhileItIsNotEnabled) {
+    world.setGravity({});
+    Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 60.0F}}), .linearVelocity = {120.0F, 0.0F}, .angularVelocity = 1.0F});
+    crate.setEnabled(false);
+    simulate(1.0F);
+    EXPECT_NEAR(crate.getPosition().x, 0.0F, 1e-4F);
+    EXPECT_NEAR(crate.getLinearVelocity().x, 120.0F, 1e-3F);
+
+    crate.setLinearVelocity({60.0F, 0.0F});
+    World2D::State state;
+    world.save(state);
+    crate.setLinearVelocity({});
+    world.restore(state);
+    crate.setEnabled(true);
+    simulate(1.0F);
+    EXPECT_NEAR(crate.getPosition().x, 60.0F, 0.1F);
+    EXPECT_NEAR(crate.getAngularVelocity(), 1.0F, 1e-3F);
+}
+
 TEST_F(BodyMotion2DTest, RollingResistanceStopsBalls) {
     floor(100.0F);
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});

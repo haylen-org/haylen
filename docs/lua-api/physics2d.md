@@ -2246,7 +2246,7 @@ scene.push({
 | `awake` | boolean | read and write | Whether the body is awake. The solver skips sleeping bodies until something touches them. Writing `true` wakes the body. |
 | `sleepEnabled` | boolean | read and write | Lets the body fall asleep when it comes to rest. |
 | `sleepVelocity` | number | read and write | Speed in units per second below which the body may fall asleep. |
-| `enabled` | boolean | read and write | A disabled body leaves the simulation and stops colliding until it is enabled again. |
+| `enabled` | boolean | read and write | A disabled body leaves the simulation and stops colliding until it is enabled again. It keeps its velocity for that moment. |
 | `linearDamping` | number | read and write | Slows the linear velocity over time. It must be finite and not negative. |
 | `angularDamping` | number | read and write | Slows the spin over time. It must be finite and not negative. |
 | `gravityScale` | number | read and write | Multiplies the world gravity for this body. |

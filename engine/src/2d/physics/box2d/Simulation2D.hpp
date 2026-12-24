@@ -191,6 +191,13 @@ class Simulation2D final : public physics2d::Simulation2D {
         float seconds = 0.0F;
     };
 
+    // The velocities of a body that is not enabled, which Box2D forgets, so the body keeps them and takes them back once it is enabled again.
+    struct HeldVelocity {
+        std::uint64_t body = 0;
+        b2Vec2 linear{};
+        float angular = 0.0F;
+    };
+
     // A part of a body with what it keeps for the simulation, the child of a compound that it belongs to.
     struct KeptPart {
         b2ShapeId part{};
@@ -208,8 +215,16 @@ class Simulation2D final : public physics2d::Simulation2D {
     void keepParts();
     void giveBackParts();
 
-    // Takes the time left of the bodies that drop through one-way platforms from the bytes, or returns false for bytes that do not hold it to their end.
-    [[nodiscard]] bool readDroppingBodies(std::span<const std::byte> bytes);
+    // Take the time left of the bodies that drop through one-way platforms and the velocities of the bodies that are not enabled from the front of the bytes, or return false for bytes that do not hold them.
+    [[nodiscard]] bool readDroppingBodies(std::span<const std::byte>& bytes);
+    [[nodiscard]] bool readHeldVelocities(std::span<const std::byte>& bytes);
+
+    // The velocities of a body, whether it is enabled or not.
+    [[nodiscard]] HeldVelocity getVelocity(BodyId id) const;
+    void setLinearVelocity(BodyId id, b2Vec2 value);
+    void setAngularVelocity(BodyId id, float value);
+    void enable(BodyId id);
+    void disable(BodyId id);
 
     // Box2D builds target joints as motor joints, so the simulation remembers which motor joints are target joints.
     [[nodiscard]] bool isTargetJoint(std::uint64_t joint) const noexcept {
@@ -258,6 +273,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     // The pre-solve callback of Box2D reads these and the contact handler while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;
     std::vector<DroppingBody> droppingBodies;
+    std::vector<HeldVelocity> heldVelocities;
     std::unordered_map<std::uint64_t, BodyShape> bodyShapes;
 
     // The bodies made with fast rotation, which Box2D does not report.

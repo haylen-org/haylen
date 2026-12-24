@@ -256,10 +256,10 @@ std::uint64_t Simulation2D::computeStateHash() const {
     for (const BodyId body : hashedBodies) {
         const b2BodyId id = b2LoadBodyId(body);
         const b2Transform transform = b2Body_GetTransform(id);
-        const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
+        const HeldVelocity velocity = getVelocity(body);
         hash.mix(toLocalId(body));
         hash.mix(b2Body_IsAwake(id) ? 1U : 0U);
-        for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.x, velocity.y, b2Body_GetAngularVelocity(id)}) {
+        for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.linear.x, velocity.linear.y, velocity.angular}) {
             hash.mix(std::bit_cast<std::uint32_t>(value));
         }
 
@@ -297,7 +297,7 @@ void Simulation2D::readOwnJoints(b2BodyId body) const {
     std::erase_if(hashedJoints, [body](b2JointId joint) { return !B2_ID_EQUALS(b2Joint_GetBodyB(joint), body); });
 }
 
-// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step and the time left of the bodies that drop through one-way platforms.
+// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms and the velocities of the bodies that are not enabled.
 void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     const std::size_t start = bytes.size() + sizeof(std::int32_t);
     const std::int32_t size = writeImage(bytes, start);
@@ -309,6 +309,13 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     for (const DroppingBody& dropping : droppingBodies) {
         StateBytes2D::write(bytes, toLocalId(dropping.body));
         StateBytes2D::write(bytes, dropping.seconds);
+    }
+
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(heldVelocities.size()));
+    for (const HeldVelocity& held : heldVelocities) {
+        StateBytes2D::write(bytes, toLocalId(held.body));
+        StateBytes2D::write(bytes, held.linear);
+        StateBytes2D::write(bytes, held.angular);
     }
 }
 
@@ -352,7 +359,7 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     settings = saved;
     lastStep = step;
     breaks.clear();
-    return readDroppingBodies(bytes);
+    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && bytes.empty();
 }
 
 void Simulation2D::keepParts() {
@@ -378,7 +385,7 @@ void Simulation2D::giveBackParts() {
     }
 }
 
-bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
+bool Simulation2D::readDroppingBodies(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
     if (!StateBytes2D::read(bytes, count)) {
         return false;
@@ -395,7 +402,27 @@ bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
         droppingBodies.push_back({.body = toWorldId(body), .seconds = seconds});
     }
 
-    return bytes.empty();
+    return true;
+}
+
+bool Simulation2D::readHeldVelocities(std::span<const std::byte>& bytes) {
+    std::uint64_t count = 0;
+    if (!StateBytes2D::read(bytes, count)) {
+        return false;
+    }
+
+    heldVelocities.clear();
+    for (std::uint64_t index = 0; index < count; ++index) {
+        HeldVelocity held;
+        if (!StateBytes2D::read(bytes, held.body) || !StateBytes2D::read(bytes, held.linear) || !StateBytes2D::read(bytes, held.angular)) {
+            return false;
+        }
+
+        held.body = toWorldId(held.body);
+        heldVelocities.push_back(held);
+    }
+
+    return true;
 }
 
 std::uint64_t Simulation2D::toWorldId(std::uint64_t local) const noexcept {
@@ -470,6 +497,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
 void Simulation2D::destroyBody(BodyId id) {
     b2DestroyBody(b2LoadBodyId(id));
     std::erase_if(droppingBodies, [id](const DroppingBody& dropping) { return dropping.body == id; });
+    std::erase_if(heldVelocities, [id](const HeldVelocity& held) { return held.body == id; });
     fastBodies.erase(id);
     bodyShapes.erase(id);
 }
@@ -495,7 +523,15 @@ Body2D::Type Simulation2D::getBodyType(BodyId id) const {
 }
 
 void Simulation2D::setBodyType(BodyId id, Body2D::Type value) {
-    b2Body_SetType(b2LoadBodyId(id), Converter2D::toBodyType(value));
+    const b2BodyId body = b2LoadBodyId(id);
+    b2Body_SetType(body, Converter2D::toBodyType(value));
+    if (b2Body_IsEnabled(body) || value != Body2D::Type::Static) {
+        return;
+    }
+
+    if (const auto held = std::ranges::find(heldVelocities, id, &HeldVelocity::body); held != heldVelocities.end()) {
+        *held = {.body = id};
+    }
 }
 
 Body2D::Transform Simulation2D::getBodyTransform(BodyId id) const {
@@ -513,10 +549,10 @@ void Simulation2D::moveBody(BodyId id, const Body2D::Transform& target, float se
     const b2Transform current = b2Body_GetTransform(body);
     const b2Transform goal{Converter2D::toMeters(target.position, getScale()), b2MakeRot(target.rotation)};
     const b2Vec2 center = b2Body_GetLocalCenter(body);
-    b2Body_SetLinearVelocity(body, b2MulSV(1.0F / seconds, b2Sub(b2TransformPoint(goal, center), b2TransformPoint(current, center))));
+    setLinearVelocity(id, b2MulSV(1.0F / seconds, b2Sub(b2TransformPoint(goal, center), b2TransformPoint(current, center))));
 
     if (!b2Body_GetMotionLocks(body).angularZ) {
-        b2Body_SetAngularVelocity(body, b2RelativeAngle(current.q, goal.q) / seconds);
+        setAngularVelocity(id, b2RelativeAngle(current.q, goal.q) / seconds);
     }
 }
 
@@ -524,7 +560,7 @@ math::Vec2 Simulation2D::getBodyVector(BodyId id, BodyVector which) const {
     const b2BodyId body = b2LoadBodyId(id);
     switch (which) {
     case BodyVector::LinearVelocity:
-        return Converter2D::toPixels(b2Body_GetLinearVelocity(body), getScale());
+        return Converter2D::toPixels(getVelocity(id).linear, getScale());
     case BodyVector::WorldCenter:
         return Converter2D::toPixels(b2Body_GetWorldCenter(body), getScale());
     }
@@ -533,14 +569,73 @@ math::Vec2 Simulation2D::getBodyVector(BodyId id, BodyVector which) const {
 }
 
 void Simulation2D::setBodyLinearVelocity(BodyId id, math::Vec2 value) {
-    b2Body_SetLinearVelocity(b2LoadBodyId(id), Converter2D::toMeters(value, getScale()));
+    setLinearVelocity(id, Converter2D::toMeters(value, getScale()));
+}
+
+// Box2D answers for an enabled body, so only the bodies that are not enabled search the velocities that the simulation holds for them.
+Simulation2D::HeldVelocity Simulation2D::getVelocity(BodyId id) const {
+    const b2BodyId body = b2LoadBodyId(id);
+    if (b2Body_IsEnabled(body)) {
+        return {.body = id, .linear = b2Body_GetLinearVelocity(body), .angular = b2Body_GetAngularVelocity(body)};
+    }
+
+    const auto held = std::ranges::find(heldVelocities, id, &HeldVelocity::body);
+    return held != heldVelocities.end() ? *held : HeldVelocity{.body = id};
+}
+
+// Box2D ignores the velocity of a static body, so a static body that is not enabled holds none either.
+void Simulation2D::setLinearVelocity(BodyId id, b2Vec2 value) {
+    const b2BodyId body = b2LoadBodyId(id);
+    if (b2Body_IsEnabled(body)) {
+        b2Body_SetLinearVelocity(body, value);
+        return;
+    }
+
+    if (const auto held = std::ranges::find(heldVelocities, id, &HeldVelocity::body); held != heldVelocities.end() && getBodyType(id) != Body2D::Type::Static) {
+        held->linear = value;
+    }
+}
+
+void Simulation2D::setAngularVelocity(BodyId id, float value) {
+    const b2BodyId body = b2LoadBodyId(id);
+    if (b2Body_IsEnabled(body)) {
+        b2Body_SetAngularVelocity(body, value);
+        return;
+    }
+
+    if (const auto held = std::ranges::find(heldVelocities, id, &HeldVelocity::body); held != heldVelocities.end() && getBodyType(id) != Body2D::Type::Static) {
+        held->angular = value;
+    }
+}
+
+void Simulation2D::enable(BodyId id) {
+    const b2BodyId body = b2LoadBodyId(id);
+    if (b2Body_IsEnabled(body)) {
+        return;
+    }
+
+    const HeldVelocity held = getVelocity(id);
+    std::erase_if(heldVelocities, [id](const HeldVelocity& each) { return each.body == id; });
+    b2Body_Enable(body);
+    b2Body_SetLinearVelocity(body, held.linear);
+    b2Body_SetAngularVelocity(body, held.angular);
+}
+
+void Simulation2D::disable(BodyId id) {
+    const b2BodyId body = b2LoadBodyId(id);
+    if (!b2Body_IsEnabled(body)) {
+        return;
+    }
+
+    heldVelocities.push_back(getVelocity(id));
+    b2Body_Disable(body);
 }
 
 float Simulation2D::getBodyValue(BodyId id, BodyValue which) const {
     const b2BodyId body = b2LoadBodyId(id);
     switch (which) {
     case BodyValue::AngularVelocity:
-        return b2Body_GetAngularVelocity(body);
+        return getVelocity(id).angular;
     case BodyValue::LinearDamping:
         return b2Body_GetLinearDamping(body);
     case BodyValue::AngularDamping:
@@ -560,7 +655,7 @@ void Simulation2D::setBodyValue(BodyId id, BodyValue which, float value) {
     const b2BodyId body = b2LoadBodyId(id);
     switch (which) {
     case BodyValue::AngularVelocity:
-        b2Body_SetAngularVelocity(body, value);
+        setAngularVelocity(id, value);
         return;
     case BodyValue::LinearDamping:
         b2Body_SetLinearDamping(body, value);
@@ -610,11 +705,11 @@ void Simulation2D::setBodyFlag(BodyId id, BodyFlag which, bool value) {
         return;
     case BodyFlag::Enabled:
         if (value) {
-            b2Body_Enable(body);
-            return;
+            enable(id);
+        } else {
+            disable(id);
         }
 
-        b2Body_Disable(body);
         return;
     }
 }
@@ -645,7 +740,9 @@ void Simulation2D::resetMass(BodyId id) {
 
 math::Vec2 Simulation2D::getVelocityAt(BodyId id, math::Vec2 point) const {
     const float scale = getScale();
-    return Converter2D::toPixels(b2Body_GetWorldPointVelocity(b2LoadBodyId(id), Converter2D::toMeters(point, scale)), scale);
+    const HeldVelocity velocity = getVelocity(id);
+    const b2Vec2 arm = b2Sub(Converter2D::toMeters(point, scale), b2Body_GetWorldCenter(b2LoadBodyId(id)));
+    return Converter2D::toPixels(b2Add(velocity.linear, b2CrossSV(velocity.angular, arm)), scale);
 }
 
 void Simulation2D::pushBody(BodyId id, Push which, math::Vec2 value, std::optional<math::Vec2> point, bool wake) {
