@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <type_traits>
 #include <vector>
 
@@ -18,7 +19,7 @@
 
 namespace haylen::platform::windows {
 
-// The child windows of the native views of the engine parts of plugins, which lie in the window that shows their GUIs over its swapchain, the window of the app or of an output. Each frame of a view gives its child the translation and the scale of the transform of its node in whole pixels, a region of the window cut to the clip, the rounded corners and the regions that the GUI takes the pointer in, and the opacity of a layered window. With Direct3D the GUIs over a child draw into an overlay, a child window of its own with a visual of DirectComposition, which lies right over the child of its layer with the same region and lets every pointer through. The children and the overlays of each window stack in the order in which the GUIs drew their views, the first at the bottom. The places of a frame apply together once the frame of the engine ended, in one batch of `DeferWindowPos`, and a window whose place and order did not change crosses nothing. It lives on the frame thread.
+// The child windows of the native views of the engine parts of plugins, which lie in the window that shows their GUIs over its swapchain, the window of the app or of an output. Each frame of a view gives its child the translation and the scale of the transform of its node in whole pixels, a region of the window cut to the clip, the rounded corners and the regions that the GUI takes the pointer in, and the opacity of a layered window. With Direct3D the GUIs over a child draw into an overlay, a child window of its own with a visual of DirectComposition, which lies right over the child of its layer with the same region and lets every pointer through. The children and the overlays of each window stack in the order in which the GUIs drew their views, the first at the bottom. The places of a frame apply together once the frame of the engine ended, in one batch of `DeferWindowPos` for each output, and a window whose place and order did not change crosses nothing. It lives on the frame thread.
 class ChildWindows final {
   public:
     // The window of the output 0 of the app or of an output, or 0 while the output shows no window.
@@ -79,6 +80,8 @@ class ChildWindows final {
 
     // The windows of each output from the top down: the views that the GUIs drew later over the ones they drew before, and the overlay of each view over it.
     [[nodiscard]] std::vector<HWND> getStacking() const;
+    [[nodiscard]] const Child& getChild(HWND window) const;
+    void moveWindows(std::span<const HWND> siblings, bool restacked) const;
 
     static void applyRegion(HWND window, const Placed& placed);
     void applyAlpha(HWND window, Child& child);

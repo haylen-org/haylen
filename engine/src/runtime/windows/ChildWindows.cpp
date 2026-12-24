@@ -169,7 +169,7 @@ void ChildWindows::blur(std::uint32_t output) const {
     }
 }
 
-// The overlays that changed join the composition, the bounds and the order of every window that moved apply in one batch, and then the regions, the opacities and the input of the windows that changed. A change of the order restacks every window, each one right under the window above it among the children of the window of its output.
+// The overlays that changed join the composition, the bounds and the order of the windows that moved apply in one batch for each output, and then the regions, the opacities and the input of the windows that changed. A change of the order restacks every window, each one right under the window above it among the children of the window of its output.
 void ChildWindows::commit() {
     if (composed) {
         composed = false;
@@ -182,33 +182,15 @@ void ChildWindows::commit() {
     ++currentFrame;
     const std::vector<HWND> stacking = getStacking();
     const bool restacked = stacking != stacked;
-    const auto moved = restacked ? static_cast<std::ptrdiff_t>(children.size()) : std::ranges::count_if(children, [](const auto& entry) { return entry.second.pending; });
-    if (moved == 0) {
+    if (!restacked && std::ranges::none_of(children, [](const auto& entry) { return entry.second.pending; })) {
         return;
     }
 
-    HDWP batch = BeginDeferWindowPos(static_cast<int>(moved));
-    HWND above = HWND_TOP;
-    std::uint32_t aboveOutput = 0;
-    for (const HWND window : stacking) {
-        const Child& child = children.at(reinterpret_cast<std::uint64_t>(window));
-        if (child.output != aboveOutput) {
-            above = HWND_TOP;
-            aboveOutput = child.output;
-        }
-
-        if (batch != nullptr && (restacked || child.pending)) {
-            const Placed& next = child.next;
-            const UINT shown = next.visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
-            const UINT order = restacked ? 0U : static_cast<UINT>(SWP_NOZORDER);
-            batch = DeferWindowPos(batch, window, above, next.bounds[0], next.bounds[1], next.bounds[2], next.bounds[3], SWP_NOACTIVATE | SWP_NOOWNERZORDER | order | shown);
-        }
-
-        above = window;
-    }
-
-    if (batch == nullptr || EndDeferWindowPos(batch) == FALSE) {
-        core::Log::error("Windows could not move the child windows of the native views of plugins. The system says: error {}.", GetLastError());
+    for (auto first = stacking.begin(); first != stacking.end();) {
+        const std::uint32_t output = getChild(*first).output;
+        const auto last = std::find_if(first, stacking.end(), [this, output](HWND window) { return getChild(window).output != output; });
+        moveWindows(std::span(first, last), restacked);
+        first = last;
     }
 
     stacked = stacking;
@@ -238,6 +220,36 @@ void ChildWindows::commit() {
     }
 }
 
+// Windows takes the windows of one parent alone in a batch, so the children of each window of the app or of an output move in a batch of their own.
+void ChildWindows::moveWindows(std::span<const HWND> siblings, bool restacked) const {
+    const auto moved = std::ranges::count_if(siblings, [this, restacked](HWND window) { return restacked || getChild(window).pending; });
+    if (moved == 0) {
+        return;
+    }
+
+    HDWP batch = BeginDeferWindowPos(static_cast<int>(moved));
+    HWND above = HWND_TOP;
+    for (const HWND window : siblings) {
+        const Child& child = getChild(window);
+        if (batch != nullptr && (restacked || child.pending)) {
+            const Placed& next = child.next;
+            const UINT shown = next.visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
+            const UINT order = restacked ? 0U : static_cast<UINT>(SWP_NOZORDER);
+            batch = DeferWindowPos(batch, window, above, next.bounds[0], next.bounds[1], next.bounds[2], next.bounds[3], SWP_NOACTIVATE | SWP_NOOWNERZORDER | order | shown);
+        }
+
+        above = window;
+    }
+
+    if (batch == nullptr || EndDeferWindowPos(batch) == FALSE) {
+        core::Log::error("Windows could not move the child windows of the native views of plugins. The system says: error {}.", GetLastError());
+    }
+}
+
+const ChildWindows::Child& ChildWindows::getChild(HWND window) const {
+    return children.at(reinterpret_cast<std::uint64_t>(window));
+}
+
 std::vector<HWND> ChildWindows::getStacking() const {
     std::vector<HWND> stacking;
     stacking.reserve(children.size());
@@ -247,8 +259,8 @@ std::vector<HWND> ChildWindows::getStacking() const {
 
     // clang-format off
     std::ranges::stable_sort(stacking, [this](HWND first, HWND second) {
-        const Child& upper = children.at(reinterpret_cast<std::uint64_t>(first));
-        const Child& lower = children.at(reinterpret_cast<std::uint64_t>(second));
+        const Child& upper = getChild(first);
+        const Child& lower = getChild(second);
         if (upper.output != lower.output) {
             return upper.output < lower.output;
         }
