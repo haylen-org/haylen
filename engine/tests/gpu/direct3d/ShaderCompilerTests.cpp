@@ -80,7 +80,7 @@ TEST_F(ShaderCompilerTest, ReleasesTheBytecodeThatNoProgramTookWhileItsLibrarySt
     static constexpr std::chrono::seconds kCompileTime{2};
     for (int round = 0; round < 4; ++round) {
         auto compiler = std::make_unique<ShaderCompiler>(false, std::nullopt, Api::Direct3D11);
-        compiler->prepare({.vertex = {.source = kSource, .entry = "main", .profile = "vs_5_0"}});
+        static_cast<void>(compiler->prepare({.vertex = {.source = kSource, .entry = "main", .profile = "vs_5_0"}}));
         std::this_thread::sleep_for(kCompileTime);
         compiler.reset();
     }
@@ -98,7 +98,7 @@ TEST_F(ShaderCompilerTest, TakesTheBytecodeThatAnEarlierRunKept) {
     std::vector<std::byte> made;
     {
         ShaderCompiler compiler(false, location, Api::Direct3D11);
-        compiler.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}});
+        static_cast<void>(compiler.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}}));
         for (const std::string& source : sources) {
             made = toBytes(*compiler.compile({.source = source, .entry = "main", .profile = "vs_5_0"}, "kept").Get());
         }
@@ -109,7 +109,7 @@ TEST_F(ShaderCompilerTest, TakesTheBytecodeThatAnEarlierRunKept) {
     }
 
     ShaderCompiler next(false, location, Api::Direct3D11);
-    next.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}});
+    static_cast<void>(next.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}}));
     ASSERT_NE(next.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept"), nullptr);
     EXPECT_EQ(toBytes(*next.compile({.source = sources[1], .entry = "main", .profile = "vs_5_0"}, "kept").Get()), made);
     EXPECT_EQ(next.getCounts(), (Device::PipelineCounts{.compiled = 0, .restored = 2}));
@@ -146,7 +146,7 @@ TEST_F(ShaderCompilerTest, DropsTheCompilationsThatWaitOnceItGoes) {
     sources.pop_back();
 
     for (const std::string& source : sources) {
-        compiler->prepare({.vertex = {.source = source, .entry = "main", .profile = "vs_5_0"}});
+        static_cast<void>(compiler->prepare({.vertex = {.source = source, .entry = "main", .profile = "vs_5_0"}}));
     }
 
     compiler.reset();

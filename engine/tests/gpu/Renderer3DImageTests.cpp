@@ -1032,8 +1032,8 @@ TEST_P(GpuRenderer3DTest, LaysTheFogOnceInFrontOfBlendedAndTransmissiveSurfaces)
         world = std::make_shared<graphics3d::RenderWorld3D>();
         world->setFog(lighting3d::Fog3D::create({.color = makeGray(kFog, 1.0F), .density = 0.25F}));
         addAt(wall, 0.0F, makeGray(kWall, 1.0F));
-        const Material surface = Material::create({.model = Material::Model::Unlit, .baseColor = makeGray(kSurface, kAlpha), .alphaMode = Material::AlphaMode::Blend, .blend = blend});
-        static_cast<void>(world->add({.mesh = wall, .materials = {surface}, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        const Material blended = Material::create({.model = Material::Model::Unlit, .baseColor = makeGray(kSurface, kAlpha), .alphaMode = Material::AlphaMode::Blend, .blend = blend});
+        static_cast<void>(world->add({.mesh = wall, .materials = {blended}, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
         EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance);
     }
 
