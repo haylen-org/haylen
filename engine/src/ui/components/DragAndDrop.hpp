@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -7,12 +8,12 @@
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/ItemStack.hpp"
 
 namespace haylen::ui {
-
-class Component;
-class Context;
 
 // Moves the entries of slot grids and lists, in one GUI or between GUIs, through the drag session of the UI. The pointer drags an entry of a draggable node once the gesture arena gives the press of the entry to the drag of its node, which the mouse and a pen win past the slop and a finger after a long press, and the keyboard, gamepads, remotes and screen readers carry it: accept picks the focused entry up, the focus moves, and accept drops it. An entry drops only on a node whose `accepts` names its type. Components only report the move, so the app changes its own data.
 class DragAndDrop final {
@@ -30,6 +31,19 @@ class DragAndDrop final {
 
     // Takes the payloads of a type that the component accepts on a part of it: those that the pointer drops over the bounds, and the one that the focus carries once accept presses the part, which a place for the pointer alone gives as 0.
     [[nodiscard]] static Result receive(Context& context, const Component& component, ItemStack::Id part, const math::Rect2D& bounds);
+
+    // Puts back the entry that the focus carries from the component once the component no longer has it, such as an item that the app took out of a chest meanwhile, so nothing drops an entry that is gone.
+    template <typename Entries> static void keepCarried(Context& context, const Component& component, const Entries& entries) {
+        DragSession& drag = context.getDrag();
+        if (!drag.isCarried() || !drag.isFrom(component.getId())) {
+            return;
+        }
+
+        const std::string& carried = drag.getPayload().item;
+        if (std::ranges::none_of(entries, [&carried](const auto& entry) { return entry.id == carried; })) {
+            drag.cancel();
+        }
+    }
 
     // Marks the place that takes what is carried or dragged over it.
     static void drawMark(Context& context, const math::Rect2D& bounds, float radius);

@@ -67,6 +67,8 @@ void List::render(Context& context, const math::Rect2D& bounds) {
         dragging.clear();
     }
 
+    DragAndDrop::keepCarried(context, *this, items);
+
     const std::string_view focused = findFocusedRow(context);
     const auto focusedIndex = focused.empty() ? items.end() : std::ranges::find(items, focused, &ChoiceItem::id);
 

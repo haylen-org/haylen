@@ -1714,7 +1714,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 - A finger picks a row up once it held it for the theme `longPressDuration`, since a finger that moves at once scrolls.
 - A dragged row near an end of a `scroll` or a `collection` around it scrolls that area, faster the closer it gets, so it reaches any row.
 - The keyboard, gamepads and remotes carry a row with accept. Accept on a row that is not selected selects it and reports `select`. Accept on the selected row picks it up. So players without a pointer can both choose rows and carry them.
-- While a row is carried, accept on another row drops it there. The free room under the last row of a list that accepts the row takes the focus then too, so accept there drops the row at the end of the list. A list as tall as its rows has no such room. Accept on the carried row, or `uiCancel`, puts it back.
+- While a row is carried, accept on another row drops it there. The free room under the last row of a list that accepts the row takes the focus then too, so accept there drops the row at the end of the list. A list as tall as its rows has no such room. Accept on the carried row, or `uiCancel`, puts it back, and so does a list that no longer has the row.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1817,7 +1817,7 @@ A slot grid is a grid of square slots that hold pictures and counts, such as an 
 - The pointer drags the item of a slot onto another slot, or onto any slot grid or draggable list, in the same GUI or another one.
 - A finger picks an item up once it held it for the theme `longPressDuration`.
 - A dragged item near an end of a `scroll` or a `collection` around it scrolls that area.
-- The keyboard, gamepads and remotes carry an item. Accept picks the focused slot up, the focus moves, and accept drops it on another slot. Accept on the carried slot, or `uiCancel`, puts it back.
+- The keyboard, gamepads and remotes carry an item. Accept picks the focused slot up, the focus moves, and accept drops it on another slot. Accept on the carried slot, or `uiCancel`, puts it back, and so does a grid that no longer has the slot.
 
 The grid only reports moves, so the app moves its items and sets the new slots. Picking up reports `dragStart`, with the slot id as `item`. A drop reports `drop` on the node it lands on. Its `item` is the slot or row it lands on, which the end of a list leaves out. Its `source` is the id of the node the item left, and `sourceItem` is its slot or row there.
 

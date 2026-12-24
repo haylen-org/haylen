@@ -485,7 +485,15 @@ TEST_F(GameComponentTest, DragsAndCarriesItemsBetweenSlotsAndLists) {
     EXPECT_FALSE(getUi().getDrag().isCarried());
     EXPECT_EQ(count("cancel"), 0U);
 
+    // An item that the app takes out of the grid while the keyboard carries it drops nowhere.
+    key(input::Key::Enter);
+    ASSERT_TRUE(getUi().getDrag().isCarried());
+    gui->set("bag", {{"slots", {{{"id", "s1"}}, {{"id", "s4"}}}}});
+    frames(2);
+    EXPECT_FALSE(getUi().getDrag().isCarried());
+
     // An item carried from a node that stops drawing goes back.
+    focus(*gui, "bag");
     key(input::Key::Enter);
     ASSERT_TRUE(getUi().getDrag().isCarried());
     gui->set("bag", {{"visible", false}});

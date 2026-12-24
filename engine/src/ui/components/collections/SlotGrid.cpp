@@ -123,6 +123,8 @@ void SlotGrid::render(Context& context, const math::Rect2D& bounds) {
         dragging.clear();
     }
 
+    DragAndDrop::keepCarried(context, *this, slots);
+
     // The focus goes to the selected slot, or to the first slot that can take it.
     const bool focusing = takeFocusRequest();
     const auto target = std::ranges::find_if(slots, [this](const Slot& slot) { return slot.id == selected && slot.enabled; });
