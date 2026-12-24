@@ -11,7 +11,7 @@ from haylen.core.repository import Repository
 
 @pytest.mark.compiler_cache
 class ContractHeaderDependenciesTest:
-    """The C plugin of the engine tests follows the generated headers of the contract that it includes, so a change of the contract, such as a new version, compiles the plugin again instead of linking the plugin of the earlier contract into the tests. It reads the Debug tree of this machine that `haylen engine test` built, whose objects may come from the compiler cache, so it runs only when asked for with `-m compiler_cache` after that build, as the job `tests` of CI does on Linux and macOS."""
+    """The C plugin of the engine tests follows the generated headers of the contract that it includes, so a change of the contract, such as a new version, compiles the plugin again instead of linking the plugin of the earlier contract into the tests. It reads the Debug tree of this machine that `haylen engine test` built, whose objects may come from the compiler cache, so it runs only when asked for with `-m compiler_cache` after that build, as the job `linux-tests` of CI does."""
 
     TIMEOUT = 300
     TARGET = "haylen-test-c-plugin"

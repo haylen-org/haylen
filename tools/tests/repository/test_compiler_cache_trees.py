@@ -10,7 +10,7 @@ import pytest
 
 @pytest.mark.compiler_cache
 class CompilerCacheTreesTest:
-    """Two build trees share the objects of sccache through `SCCACHE_BASEDIRS`, as the worktrees of the lines and the jobs of CI do, and an object that the second tree takes from the cache still follows the headers of that tree, so an edit of a header of the second tree compiles the object again with it. It runs the sccache of the build, which `SCCACHE_PATH` names in CI or the path holds, with a cache of its own on disk, so it runs only when asked for with `-m compiler_cache`, as the job `tests` of CI does on Linux and macOS."""
+    """Two build trees share the objects of sccache through `SCCACHE_BASEDIRS`, as the worktrees of the lines and the jobs of CI do, and an object that the second tree takes from the cache still follows the headers of that tree, so an edit of a header of the second tree compiles the object again with it. It runs the sccache of the build, which `SCCACHE_PATH` names in CI or the path holds, with a cache of its own on disk, so it runs only when asked for with `-m compiler_cache`, as the job `linux-tests` of CI does."""
 
     TIMEOUT = 300
     OBJECT = Path("CMakeFiles") / "proof.dir" / "proof.cpp.o"
