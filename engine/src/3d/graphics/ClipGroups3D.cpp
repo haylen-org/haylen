@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::graphics3d {
 
@@ -11,7 +12,8 @@ ClipGroups3D::ClipGroups3D() {
     world = ++lastWorld;
 }
 
-ClipGroup3D ClipGroups3D::add(const Options& options) {
+// The options come as a copy, since they may be those of another group, which moves as the groups grow.
+ClipGroup3D ClipGroups3D::add(Options options) {
     check(options);
     checkMember(options.parent);
     if (freeSlots.empty()) {
@@ -21,8 +23,8 @@ ClipGroup3D ClipGroups3D::add(const Options& options) {
 
     const std::uint32_t slot = freeSlots.back();
     Group& group = groups[slot];
-    group.options = options;
-    group.frame.now = place(options.frame);
+    group.options = std::move(options);
+    group.frame.now = place(group.options.frame);
     group.frame.before = group.frame.now;
     group.version = ++lastVersion;
     group.used = true;

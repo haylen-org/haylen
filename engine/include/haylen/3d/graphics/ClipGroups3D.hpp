@@ -55,7 +55,7 @@ class ClipGroups3D final {
     ClipGroups3D();
 
     // Adds a group. Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses, a cap that `Material3D::checkClipCap` refuses, a frame that is no affine matrix with an inverse and a parent that does not exist.
-    ClipGroup3D add(const Options& options);
+    ClipGroup3D add(Options options);
 
     // Removes a group, whose instances and groups then show as if they had none, and does nothing for a handle that names none.
     void remove(ClipGroup3D group);
