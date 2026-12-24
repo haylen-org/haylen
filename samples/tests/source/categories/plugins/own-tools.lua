@@ -50,7 +50,7 @@ function OwnTools:enter()
         focus = 'inspector',
         content = {layout.columns{
             layout.section('An editor of the app', {grow = 1, align = 'stretch',
-                ui.inspector{id = 'inspector', height = 200, labelWidth = 140, properties = OwnTools.properties, values = self.lamp, onEdit = function(event) self:edit(event) end},
+                ui.inspector{id = 'inspector', grow = 1, minHeight = 240, labelWidth = 140, properties = OwnTools.properties, values = self.lamp, onEdit = function(event) self:edit(event) end},
                 ui.toggle{id = 'editor', text = 'Editor of the app', checked = true, onChange = function(event) self:useEditor(event.checked) end},
                 ui.row{gap = 16, alignItems = 'center',
                     ui.circularProgress{id = 'light', value = self.lamp.brightness, size = 64},

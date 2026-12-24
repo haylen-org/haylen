@@ -29,8 +29,8 @@ PreparedWorlds.surprises = {
     {pair = 'late', mesh = 'ball', at = m.vec3(1.8, 0.3, 0), material = {model = 'blinnPhong', baseColor = '#B09B6FE0', alphaMode = 'blend'}},
 }
 
--- What the label of each pair says before and after its count.
-PreparedWorlds.names = {ahead = 'Prepared ahead', late = 'Not prepared'}
+-- What the label of each pair says before its count of late frames.
+PreparedWorlds.names = {ahead = 'Prepared', late = 'Not prepared'}
 
 PreparedWorlds.code = [[
 local surprise = world:add({mesh = mesh, materials = {material}, visible = false})
@@ -126,7 +126,7 @@ function PreparedWorlds:count(name, pair)
     if pair.counted < PreparedWorlds.countedFrames then
         return
     end
-    Stage3D.setLabel(pair.label, string.format('%s, %d frames late', PreparedWorlds.names[name], pair.late))
+    Stage3D.setLabel(pair.label, string.format('%s, %d late', PreparedWorlds.names[name], pair.late))
     if name == 'ahead' then
         self.results:set('ahead', pair.late == 0 and 'pass' or 'fail', 'A prepared surprise comes at once', string.format('The surprises came %d frames late.', pair.late))
         self.results:flush()

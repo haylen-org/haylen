@@ -1,4 +1,4 @@
--- A language of an app: the invented tongue of an island, which writes its words without spaces and counts one, a pair, a full hand and the rest in forms of their own. The app adds a segmenter that knows the words, so the lines of the paragraph break between them, and the plural rules of the language, so every count picks its form. Without them the engine knows neither, so the whole paragraph is one word that no line can break and every count takes one form.
+-- A language of an app: the invented tongue of an island, which writes its words without spaces and counts one, a pair, a full hand and the rest in forms of their own. The app adds a segmenter that knows the words, so the lines of the paragraph break between them, and the plural rules of the language, so every count picks its form. Without them the engine knows neither, so the whole paragraph is one word, which breaks wherever a line ends, and every count takes one form.
 local haylen = require('haylen')
 local localization = require('haylen.localization')
 local texts = require('haylen.text')
@@ -63,14 +63,14 @@ function OwnLanguage:enter()
         meanings[#meanings + 1] = ui.badge{text = word .. ', ' .. OwnLanguage.words[word]}
     end
     self:frame({
-        hint = 'Change the width of the paragraph and look at the ends of its lines, then turn the rules of the app off: the paragraph becomes one long word on one line, cut at the edge of its page, and every count takes the same form.',
+        hint = 'Change the width of the paragraph and look at the ends of its lines, then turn the rules of the app off: the paragraph becomes one long word, whose lines end in the middle of the words of the island, and every count takes the same form.',
         code = OwnLanguage.code,
         focus = 'rules',
         content = {
             ui.toggle{id = 'rules', text = 'Rules of the app', checked = true, onChange = function(event) self:useRules(event.checked) end},
             layout.columns{
                 layout.section('Lines of words without spaces', {grow = 1, align = 'stretch',
-                    ui.formField{label = 'Width of the paragraph', ui.slider{id = 'width', min = 160, max = 460, step = 10, value = self.width, showValue = true, onChange = function(event) self:set('page', {width = event.value}) end}},
+                    ui.formField{label = 'Width of the paragraph', ui.slider{id = 'width', min = 160, max = 460, step = 10, value = self.width, showValue = true, decimals = 0, onChange = function(event) self:set('page', {width = event.value}) end}},
                     ui.panel{id = 'page', width = self.width, padding = 16, overflow = 'clip', ui.label{id = 'paragraph', text = table.concat(OwnLanguage.sentence), font = 'heading', wrap = true}},
                     ui.row{gap = 8, wrap = true, children = meanings},
                 }),

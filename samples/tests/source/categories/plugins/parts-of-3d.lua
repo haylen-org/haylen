@@ -30,7 +30,7 @@ PartsOf3D.gardenFile = 'plugins/garden.gltf'
 PartsOf3D.extension = 'SAMPLE_plant'
 
 -- How the pass draws the walker, and the color of its shape.
-PartsOf3D.shapeItems = {{id = 'overlay', text = 'Through the wall'}, {id = 'surfaces', text = 'Only what shows'}, {id = 'paused', text = 'Paused'}}
+PartsOf3D.shapeItems = {{id = 'overlay', text = 'Behind the wall'}, {id = 'surfaces', text = 'Where it shows'}, {id = 'paused', text = 'Paused'}}
 PartsOf3D.shapeColor = '#FF59E6FF'
 PartsOf3D.shapeOpacity = 0.5
 
@@ -120,7 +120,7 @@ function PartsOf3D:makeWall(world, stone)
     world:add({mesh = Props.roundedBox(m.vec3(width + 0.08, 0.08, size.z + 0.08), 0.025), materials = {stone}, transform = m.compose(place + m.vec3(0, height + 0.04, 0))})
 end
 
--- The materials of the walker carry the tag that the pass picks its surfaces by. The base clip gives the layers their step, and the script node blends them over it.
+-- The materials of the walker carry the tag that the pass picks its surfaces by, and mark the pixels that the walker shows in after everything else drew, so the pass tells them from the pixels that the wall hides. The base clip gives the layers their step, and the script node blends them over it.
 function PartsOf3D:makeWalker()
     local skeleton = Puppet.skeleton()
     self.walker = self.tree:add({name = 'Walker', position = m.vec3(PartsOf3D.ends[2], 0, -0.25)})
@@ -137,7 +137,7 @@ function PartsOf3D:makeWalker()
 
     local materials = {}
     for _, limb in ipairs(Puppet.limbs) do
-        materials[limb.color] = materials[limb.color] or parts.material(limb.color, {tags = {'walker'}})
+        materials[limb.color] = materials[limb.color] or parts.material(limb.color, {tags = {'walker'}, renderOrder = 1, stencil = {pass = 'replace', reference = 1}})
     end
     Puppet.dress(self.walker, self.meshes, skeleton, materials)
 end
@@ -147,10 +147,10 @@ function PartsOf3D:gaitWeights()
     return math.max(0, 1 - self.pace), 1 - math.abs(self.pace - 1), math.max(0, self.pace - 1)
 end
 
--- Adds the pass at the point of the frame that the person picked.
+-- Adds the pass at the point of the frame that the person picked. Over the surfaces it keeps out of the pixels that the walker marked, so its shape shows only where something hides the walker, and it marks what it draws, so no limb shows through another.
 function PartsOf3D:addShapePass()
     local tone = m.color(PartsOf3D.shapeColor)
-    self.shapeMaterial = self.shapeMaterial or graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = PartsOf3D.shapeOpacity}, roughness = 1, emissiveColor = tone, emissiveStrength = 2.6, alphaMode = 'blend', depthBias = 1})
+    self.shapeMaterial = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = PartsOf3D.shapeOpacity}, roughness = 1, emissiveColor = tone, emissiveStrength = 2.6, alphaMode = 'blend', depthBias = 1, stencil = self.point == 'overlay' and {compare = 'notEqual', pass = 'replace', reference = 1} or nil})
     self.shapePass = graphics3d.addPass('walkerShape', {material = self.shapeMaterial, point = self.point, layers = 1, tags = {'walker'}}, {owner = self})
 end
 
@@ -286,7 +286,8 @@ end
 -- The calls that add the three parts, with the choices of the controls.
 function PartsOf3D:source()
     local lines = {
-        "local walker = graphics3d.newMaterial({baseColor = coral, tags = {'walker'}})",
+        "local walker = graphics3d.newMaterial({baseColor = coral, tags = {'walker'}, renderOrder = 1, stencil = {pass = 'replace', reference = 1}})",
+        self.point == 'overlay' and "shape.stencil = {compare = 'notEqual', pass = 'replace', reference = 1}  -- Only where the walker is hidden." or 'shape.stencil = nil',
         string.format("local pass = graphics3d.addPass('walkerShape', {material = shape, point = '%s', layers = 1, tags = {'walker'}}, {owner = self})", self.point),
         string.format("local plants = gltf.addExtension('%s', {owner = self, read = function(data, node)", PartsOf3D.extension),
         '    return {kind = data.kind, sway = m.clamp(data.sway, 0, 1)}',

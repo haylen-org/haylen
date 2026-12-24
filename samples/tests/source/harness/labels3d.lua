@@ -216,7 +216,7 @@ function Labels3D.sideOrder(first)
     return order
 end
 
--- Places the labels of the pane `pane` inside the rectangle `free` of the screen, the part of the view that the overlays leave, and hides the labels whose point lies outside it: first the place of the last frame while it stays clear, then every place from the nearest out, on each side from the side of the label on, and else the place inside the free view that lies least over the others, which marks the label crowded.
+-- Places the labels of the pane `pane` inside the rectangle `free` of the screen, the part of the view that the overlays leave, and hides the labels whose point lies outside it: first the place of the last frame while it stays clear and came from the size of the text, then every place from the nearest out, on each side from the side of the label on, and else the place inside the free view that lies least over the others, which marks the label crowded.
 function Labels3D:place(pane, free)
     local shown = {}
     for _, label in ipairs(self.labels) do
@@ -261,7 +261,7 @@ function Labels3D.placeOne(entry, free, taken)
     local search = {entry = entry, free = free, taken = taken, width = bounds and bounds.width or Labels3D.width, height = bounds and bounds.height or 32, best = nil, bestArea = math.huge}
 
     local last = label.place
-    local chosen = last and Labels3D.try(search, last.side, last.distance, last.shift)
+    local chosen = last and last.measured and Labels3D.try(search, last.side, last.distance, last.shift)
     if not chosen then
         chosen = Labels3D.search(search, Labels3D.sideOrder(label.side))
     end
@@ -271,6 +271,7 @@ function Labels3D.placeOne(entry, free, taken)
     if not chosen then
         return nil
     end
+    chosen.measured = bounds ~= nil
     label.place = chosen
     Labels3D.pin(label, entry.point, chosen)
     return chosen.rect

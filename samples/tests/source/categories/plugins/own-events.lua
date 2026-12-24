@@ -65,7 +65,7 @@ function OwnEvents:enter()
     self:look({bounds = OwnEvents.bounds, yaw = OwnEvents.yaw, pitch = OwnEvents.pitch})
     self:ground()
     for index, x in ipairs(OwnEvents.places) do
-        self:label({text = 'Gate ' .. index, at = m.vec3(x, OwnEvents.wall.max.y, 0), around = OwnEvents.wall, side = 'above'})
+        self:label({text = 'Gate ' .. index, at = m.vec3(x, OwnEvents.wall.max.y, 0), around = m.box3d({x - OwnEvents.opening.x / 2, 0, OwnEvents.wall.min.z}, {x + OwnEvents.opening.x / 2, OwnEvents.bounds.max.y, OwnEvents.wall.max.z}), side = 'above'})
     end
     self:frame({
         hint = 'Tap a gate, and its lever swings, its door slides up and its lamp lights, on the wall in 3D and on the plan in 2D at once. The door and the lamp only name the event "pulled" of the type "lever". The script of the test hears the levers of the wall the same way and counts their pulls until you end its listeners.',
@@ -245,7 +245,7 @@ function OwnEvents:update(dt)
         gate.dark.visible = not gate.glow.visible
         open = open + (gate.wall:component('door'):get('open') and 1 or 0)
     end
-    self:status(string.format('Levers pulled %d times, %d of %d doors open, the script counted %d pulls', self.pulls, open, #self.gates, self.counted))
+    self:status(string.format('Pulls %d, open doors %d of %d, pulls that the script counted %d', self.pulls, open, #self.gates, self.counted))
 end
 
 -- The components move their nodes in the update of the trees, so the meshes follow them just before the frame draws.

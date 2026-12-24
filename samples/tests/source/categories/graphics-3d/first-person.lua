@@ -128,7 +128,7 @@ function FirstPerson:light(world, layer)
     end
 end
 
--- The screwdriver, whose parts the eyes place in front of them every frame, drawn in the layer of the tool.
+-- The screwdriver, whose parts the eyes place in front of them every frame, drawn in the layer of the tool. Close to a wall it reaches past it, where the wall would shade it whole, so no shadow falls on it.
 function FirstPerson:buildTool(world)
     local primitives = graphics3d.primitives
     local round = graphics3d.newMesh(primitives.cylinder({topRadius = 1, bottomRadius = 1, height = 1, radialSegments = 32}))
@@ -139,7 +139,7 @@ function FirstPerson:buildTool(world)
     for index, part in ipairs(FirstPerson.toolParts) do
         local shape = part.size and m.compose({0, 0, -part.ahead}, nil, part.size) or m.compose({0, 0, -part.ahead}, along, {part.radius, part.length, part.radius})
         local mesh = part.size and flat or round
-        self.toolParts[index] = {item = world:add({mesh = mesh, materials = {self:material(part.material)}, castsShadows = false, layers = FirstPerson.toolLayer}), shape = turn * shape}
+        self.toolParts[index] = {item = world:add({mesh = mesh, materials = {self:material(part.material)}, castsShadows = false, receivesShadows = false, layers = FirstPerson.toolLayer}), shape = turn * shape}
     end
 end
 
