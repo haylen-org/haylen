@@ -40,6 +40,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/TileLayer.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -502,6 +503,46 @@ TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
         for (std::size_t index = 0; index < count; ++index) {
             const math::Vec2 center = cellCenter(index);
             EXPECT_EQ(image->getPixel(static_cast<int>(center.x), static_cast<int>(center.y)).toHex(), colors[index].toHex()) << "The sprite of the texture " << index << " of " << count << " drew the wrong color.";
+        }
+    }
+}
+
+// The cells of a tile layer share their edges to the pixel at any zoom, turn and place of the camera, so nothing of the background shows between them, and the linear filter never reads the next tile of the image.
+TEST_P(GpuRenderer2DTest, DrawsTilesWithoutLinesBetweenThem) {
+    constexpr int kCells = 48;
+    constexpr float kCell = 8.0F;
+    const math::Color tile{0.0F, 1.0F, 0.0F, 1.0F};
+    graphics::Image sheet(16, 8, math::Color{0.0F, 0.0F, 1.0F, 1.0F});
+    sheet.fill({0, 0, 8, 8}, tile);
+    graphics2d::TileLayer layer({fixture->engine().getGraphics().createTexture(std::move(sheet), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false})}, {.cellSize = {kCell, kCell}, .chunkSize = 8});
+    layer.defineFrame(1, {.source = {0.0F, 0.0F, kCell, kCell}});
+    const std::vector<float> cells(static_cast<std::size_t>(kCells * kCells), 1.0F);
+    layer.setCells(0, 0, kCells, cells);
+
+    for (const float zoom : {0.73F, 1.0F, 1.37F, 2.61F}) {
+        for (const float turn : {0.0F, 0.3F}) {
+            graphics2d::Camera camera;
+            camera.position = {static_cast<float>(kCells) * kCell * 0.5F + 0.37F, static_cast<float>(kCells) * kCell * 0.5F + 0.61F};
+            camera.setZoom({zoom, zoom});
+            camera.rotation = turn;
+
+            std::optional<graphics::Image> image;
+            // clang-format off
+            readScene("tiles", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+                renderer.beginTarget(into, camera, {.clear = math::Color{1.0F, 0.0F, 0.0F, 1.0F}});
+                layer.draw(renderer);
+            }, image);
+            // clang-format on
+            ASSERT_TRUE(image.has_value());
+
+            int wrong = 0;
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    wrong += image->getPixel(x, y).toHex() == tile.toHex() ? 0 : 1;
+                }
+            }
+
+            EXPECT_EQ(wrong, 0) << "Pixels between the tiles show at a zoom of " << zoom << " and a turn of " << turn << ".";
         }
     }
 }
