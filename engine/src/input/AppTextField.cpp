@@ -1,73 +1,63 @@
 #include "haylen/input/AppTextField.hpp"
 
-#include <algorithm>
-#include <cstddef>
 #include <utility>
 
-#include "haylen/core/Utf8.hpp"
-#include "haylen/text/ChangeSet.hpp"
-#include "haylen/text/Document.hpp"
-#include "haylen/text/Transaction.hpp"
-#include "text/SpanDiff.hpp"
+#include "input/FieldAnswer.hpp"
+#include "input/FieldEditor.hpp"
 
 namespace haylen::input {
+
+AppTextField::AppTextField(platform::TextInput& input) : textInput(input), editor(std::make_unique<FieldEditor>(input)) {}
 
 AppTextField::~AppTextField() {
     finish();
 }
 
+// The event of a selection tells no direction, so an app that shows the selection back leaves the one that the person gave it.
 void AppTextField::edit(State state) {
-    const bool backward = state.selectionBackward && state.selectionStart != state.selectionEnd;
-    const bool rewritten = state.text != field.text;
-    const bool changed = rewritten || state.selectionStart != field.selectionStart || state.selectionEnd != field.selectionEnd || backward != field.selectionBackward;
-    if (changed) {
-        ++field.revision;
-    }
+    const platform::TextInput::Field& shown = editor->getField();
+    const bool rewritten = !editing || state.text != shown.text || state.keepsHistory != keepsHistory;
+    const bool reselected = state.selectionStart != shown.selectionStart || state.selectionEnd != shown.selectionEnd;
+    const bool kept = !rewritten && !reselected && shown.selectionBackward;
+    const bool backward = state.selectionStart != state.selectionEnd && (state.selectionBackward || kept);
+    const bool changed = rewritten || reselected || backward != shown.selectionBackward;
+    const math::Rect2D bounds = shown.bounds;
+    const platform::TextInput::Options options = shown.options;
 
-    // The app owns the text, so only what the person typed since the app wrote it last can be taken back.
-    if (!editing || rewritten || state.keepsHistory != keepsHistory) {
-        keepsHistory = state.keepsHistory;
-        startHistory(state.text, state.selectionStart, state.selectionEnd);
-    } else if (changed && !keepsHistory) {
-        steps.setSelection(toSelection(state.text, state.selectionStart, state.selectionEnd));
-    }
-
-    // A native field that composes hears about its steps once the composition ends.
-    if (!keepsHistory) {
-        state.options.canUndo = composing ? field.options.canUndo : steps.getHistory().canUndo();
-        state.options.canRedo = composing ? field.options.canRedo : steps.getHistory().canRedo();
-    }
-
-    const bool moved = state.bounds != field.bounds || state.options != field.options;
-    field.text = std::move(state.text);
-    field.selectionStart = state.selectionStart;
-    field.selectionEnd = state.selectionEnd;
-    field.selectionBackward = backward;
-    field.bounds = state.bounds;
+    platform::TextInput::Field field{.id = kField, .text = std::move(state.text), .selectionStart = state.selectionStart, .selectionEnd = state.selectionEnd, .selectionBackward = backward, .bounds = state.bounds, .options = state.options};
     field.caret = {state.bounds.getRight(), state.bounds.y, 0.0F, state.bounds.height};
-    field.options = state.options;
+    keepsHistory = state.keepsHistory;
     editing = true;
 
+    // The app owns the text, so only what the person typed since the app wrote it last can be taken back.
+    if (rewritten) {
+        editor->begin(std::move(field), keepsHistory);
+    } else {
+        // The text is the one that the field has, so nothing takes a step of the history at a time.
+        editor->follow(std::move(field), keepsHistory, changed, 0.0);
+    }
+
+    const bool moved = shown.bounds != bounds || shown.options != options;
     if (!takenOver && (!published || changed || moved)) {
-        textInput.edit(field);
+        editor->publish();
         published = true;
     }
 }
 
+// The field of a plugin may have taken the text input meanwhile, which goes on editing then.
 void AppTextField::finish() {
     if (std::exchange(editing, false)) {
-        startHistory({}, 0, 0);
+        editor->clear();
     }
 
-    if (std::exchange(published, false)) {
+    if (std::exchange(published, false) && editor->isHeld()) {
         textInput.finish();
     }
 }
 
 void AppTextField::publishAgain() {
     if (published) {
-        ++field.revision;
-        textInput.edit(field);
+        editor->publishAgain();
     }
 }
 
@@ -78,119 +68,75 @@ void AppTextField::setTakenOver(bool value) {
 
     published = false;
     if (!value && editing) {
-        textInput.edit(field);
+        editor->publish();
         published = true;
     }
 }
 
-void AppTextField::receive(const platform::TextInput::Edit& edit, double time) {
-    if (edit.field != kField) {
-        return;
-    }
+const platform::Event* AppTextField::hear(const platform::Event& event, platform::System& system, double time) {
+    using Type = platform::Event::Type;
+    switch (event.type) {
+    case Type::TextEdited:
+        if (editing && event.textEdit.field == kField) {
+            editor->take(event.textEdit, time);
+        }
 
-    field.text = edit.text;
-    field.selectionStart = edit.selectionStart;
-    field.selectionEnd = edit.selectionEnd;
-
-    // A caret has no direction, so typing over a backward selection leaves none for the app to repeat.
-    field.selectionBackward = field.selectionBackward && edit.selectionStart != edit.selectionEnd;
-
-    if (!editing || keepsHistory) {
-        return;
-    }
-
-    record(edit, time);
-    if (!composing && offerHistory() && published) {
-        textInput.edit(field);
-    }
-}
-
-bool AppTextField::isStep(std::uint64_t id, platform::TextInput::Action action) const noexcept {
-    return id == kField && !keepsHistory && (action == platform::TextInput::Action::Undo || action == platform::TextInput::Action::Redo);
-}
-
-std::optional<platform::TextInput::Edit> AppTextField::travel(platform::TextInput::Action action) {
-    setComposing(false);
-    const bool stepped = action == platform::TextInput::Action::Undo ? steps.undo() : steps.redo();
-    if (!stepped) {
-        return std::nullopt;
-    }
-
-    using Unit = text::Document::Unit;
-    const text::Document& document = steps.getDocument();
-    const text::Selection::Range& range = steps.getSelection().getMain();
-    field.text = document.getText();
-    field.selectionStart = static_cast<int>(document.convert(range.getFrom(), Unit::Byte, Unit::CodePoint));
-    field.selectionEnd = static_cast<int>(document.convert(range.getTo(), Unit::Byte, Unit::CodePoint));
-    field.selectionBackward = false;
-    static_cast<void>(offerHistory());
-    ++field.revision;
-    if (published) {
-        textInput.edit(field);
-    }
-
-    return platform::TextInput::Edit{.field = kField, .revision = field.revision, .text = field.text, .selectionStart = field.selectionStart, .selectionEnd = field.selectionEnd};
-}
-
-text::Selection AppTextField::toSelection(std::string_view value, int start, int end) {
-    const std::size_t anchor = core::Utf8::getOffset(value, static_cast<std::size_t>(std::max(start, 0)));
-    const std::size_t head = core::Utf8::getOffset(value, static_cast<std::size_t>(std::max(end, 0)));
-    return text::Selection({{.anchor = anchor, .head = head}});
-}
-
-// A field whose app keeps the history has no steps here, so its text stays out of them.
-void AppTextField::startHistory(std::string_view value, int selectionStart, int selectionEnd) {
-    setComposing(false);
-    if (keepsHistory) {
-        steps.reset(text::Document());
-        return;
-    }
-
-    const std::string valid = core::Utf8::toValid(value);
-    steps.reset(text::Document(valid));
-    steps.setSelection(toSelection(valid, selectionStart, selectionEnd));
-}
-
-// The native field reports the whole text, so the step holds only what differs from the text before.
-void AppTextField::record(const platform::TextInput::Edit& edit, double time) {
-    if (edit.isComposing()) {
-        setComposing(true);
-    }
-
-    const std::string typed = core::Utf8::toValid(edit.text);
-    text::Selection after = toSelection(typed, edit.selectionStart, edit.selectionEnd);
-    const std::size_t size = steps.getDocument().size();
-    text::ChangeSet::Change change = text::SpanDiff::find(steps.getDocument(), 0, size, typed);
-    if (change.from != change.to || !change.text.empty()) {
-        const text::Transaction::Kind kind = change.text.empty() ? text::Transaction::Kind::Deleting : text::Transaction::Kind::Typing;
-        steps.apply({.changes = text::ChangeSet(size, {std::move(change)}), .selectionBefore = steps.getSelection(), .selectionAfter = std::move(after), .kind = kind, .time = time});
-    } else if (after != steps.getSelection()) {
-        steps.setSelection(std::move(after));
-    }
-
-    if (!edit.isComposing()) {
-        setComposing(false);
+        return &event;
+    case Type::TextAction:
+        return editing && event.textEdit.field == kField ? answer(event, editor->act(event.textAction, time)) : &event;
+    case Type::Character:
+        return isHeld() ? answer(event, editor->type(event.character, event.posted, time)) : &event;
+    case Type::KeyDown:
+    case Type::KeyUp:
+        return hearKey(event, system, time);
+    default:
+        return &event;
     }
 }
 
-void AppTextField::setComposing(bool value) {
-    if (std::exchange(composing, value) == value) {
-        return;
+// The back of the platform arrives as escape and stays with the app, which a field that the person cannot leave would trap.
+const platform::Event* AppTextField::hearKey(const platform::Event& event, platform::System& system, double time) {
+    if (event.type == platform::Event::Type::KeyUp) {
+        return std::erase(heldKeys, event.key) > 0 ? nullptr : &event;
     }
 
-    if (value) {
-        steps.getHistory().beginGroup();
-    } else {
-        steps.getHistory().endGroup();
+    std::erase(heldKeys, event.key);
+    if (!isHeld() || event.fromBackButton) {
+        return &event;
     }
+
+    FieldAnswer made = editor->press({.key = event.key, .modifiers = event.modifiers, .repeat = event.repeat, .posted = event.posted}, system, time);
+    if (made.taken) {
+        heldKeys.push_back(event.key);
+    }
+
+    return answer(event, std::move(made));
 }
 
-bool AppTextField::offerHistory() {
-    const text::History& history = steps.getHistory();
-    const bool changed = field.options.canUndo != history.canUndo() || field.options.canRedo != history.canRedo();
-    field.options.canUndo = history.canUndo();
-    field.options.canRedo = history.canRedo();
-    return changed;
+const platform::Event* AppTextField::answer(const platform::Event& event, FieldAnswer made) {
+    if (!made.taken) {
+        return &event;
+    }
+
+    if (!made.edit && !made.action) {
+        return nullptr;
+    }
+
+    heard = event;
+    if (made.edit) {
+        heard.type = platform::Event::Type::TextEdited;
+        heard.textEdit = std::move(*made.edit);
+        return &heard;
+    }
+
+    heard.type = platform::Event::Type::TextAction;
+    heard.textEdit = {.field = kField};
+    heard.textAction = *made.action;
+    return &heard;
+}
+
+bool AppTextField::isHeld() const noexcept {
+    return editing && published && editor->isHeld();
 }
 
 } // namespace haylen::input

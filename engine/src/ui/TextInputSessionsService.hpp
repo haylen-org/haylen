@@ -12,7 +12,8 @@
 #include "haylen/ui/TextInputSessionClient.hpp"
 #include "haylen/ui/TextInputSessionsProvider.hpp"
 #include "haylen/ui/layers/Layer.hpp"
-#include "ui/editing/TextEditing.hpp"
+#include "input/FieldAnswer.hpp"
+#include "input/FieldEditor.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -75,20 +76,8 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
     // Takes the field that the plugin gave and hands it to the platform, with what the plugin or the session can undo and redo in it.
     void follow(const platform::TextInputClient::Field& field);
 
-    // Takes an edit of the native field into the text that the session keeps, whose history is the only one of the field.
-    void followNative(const platform::TextInput::Edit& edit);
-
-    // Tells the native field when what the session can undo or redo changed.
-    void offerHistory();
-
-    // Hands the undo or the redo to the plugin that keeps the history of its field, or steps through the history of the session, which the native field and the plugin hear as a new text.
-    void travel(const TextInputSessionClient& client, TextEditing::Command command);
-
-    // Hands the native field the text of the session.
-    void publish();
-
-    // Hands the plugin the text and the selection of the field once an edit of the session changed them.
-    void report(const TextEditing::Result& result);
+    // Tells the plugin of a session what an input made in its field, which may end the session.
+    void answer(const TextInputSessionClient& client, const input::FieldAnswer& made);
 
     // Ends the current session, and tells its plugin when the plugin did not end it itself.
     void leave(bool pluginEnded);
@@ -101,15 +90,13 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
     core::Engine* engine = nullptr;
     core::SlotMap<Session> sessions;
     HaylenHandle current = 0;
-    platform::TextInput::Field edited;
-    TextEditing editing;
+    std::optional<input::FieldEditor> editor;
 
     // Whether the plugin told what it can undo or redo in the field, so it keeps the history.
     bool pluginKeepsHistory = false;
 
-    // The revision that the plugin gave last, and the one that the platform has, which goes on from session to session.
+    // The revision that the plugin gave last, which numbers the changes that the plugin makes itself.
     std::optional<std::uint64_t> given;
-    std::uint64_t revision = 0;
     core::Lifetime pluginLifetime;
     std::shared_ptr<Listener> listener;
 };

@@ -1,21 +1,15 @@
 #include "ui/TextInputSessionsService.hpp"
 
-#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <optional>
-#include <string>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
-#include "haylen/core/Utf8.hpp"
-#include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/text/Document.hpp"
-#include "haylen/text/Selection.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
@@ -27,12 +21,14 @@ void TextInputSessionsService::start(core::Engine& owner, core::Lifetime lifetim
     engine = &owner;
     pluginLifetime = std::move(lifetime);
     listener = std::make_shared<Listener>(*this);
+    editor.emplace(getInput());
 }
 
 void TextInputSessionsService::stop() {
     sessions.clear();
     current = 0;
     listener.reset();
+    editor.reset();
     pluginLifetime = {};
 }
 
@@ -109,7 +105,7 @@ void TextInputSessionsService::leave(bool pluginEnded) {
 std::optional<TextInputSessionsService::Session> TextInputSessionsService::take() {
     std::optional<Session> left = sessions.remove(current);
     current = 0;
-    editing = {};
+    editor->clear();
     if (!left) {
         return left;
     }
@@ -142,52 +138,29 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
         return false;
     }
 
-    // Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them. A native field types its own characters, while the characters that the app posts never reach it.
-    if (event.kind == TextEvent::Kind::Character) {
-        if ((getInput().isNative() && !event.posted) || event.character < U' ' || event.character == U'\x7F') {
-            return false;
-        }
-
-        std::string typed;
-        core::Utf8::append(typed, event.character);
-        report(editing.insert(typed, ui.getContext().getTime()));
-        return true;
-    }
-
-    if (event.edit.field != session->field) {
-        return false;
-    }
-
     const TextInputSessionClient client = session->client;
-    switch (event.kind) {
-    case TextEvent::Kind::Edit:
-    case TextEvent::Kind::Autofill:
-        followNative(event.edit);
-        client.edit(event.edit.text, event.edit.selectionStart, event.edit.selectionEnd);
-        offerHistory();
-        return true;
-    case TextEvent::Kind::Action:
-        if (event.action == platform::TextInput::Action::Undo || event.action == platform::TextInput::Action::Redo) {
-            travel(client, event.action == platform::TextInput::Action::Undo ? TextEditing::Command::Undo : TextEditing::Command::Redo);
-            return true;
-        }
+    const double time = ui.getContext().getTime();
+    if (event.kind == TextEvent::Kind::Character) {
+        const input::FieldAnswer made = editor->type(event.character, event.posted, time);
+        answer(client, made);
+        return made.taken;
+    }
 
-        if (event.action == platform::TextInput::Action::Submit || event.action == platform::TextInput::Action::Next) {
-            client.submit();
-            return true;
-        }
-
-        leave(false);
-        return true;
-    case TextEvent::Kind::Command:
-    case TextEvent::Kind::Character:
+    if (event.edit.field != session->field || event.kind == TextEvent::Kind::Command) {
         return false;
     }
 
-    return false;
+    if (event.kind == TextEvent::Kind::Action) {
+        answer(client, editor->act(event.action, time));
+        return true;
+    }
+
+    editor->take(event.edit, time);
+    client.edit(event.edit.text, event.edit.selectionStart, event.edit.selectionEnd);
+    return true;
 }
 
-// A key goes up wherever the focus went. A native field types and moves the caret itself and reports its return key, tab and escape as actions, and elsewhere and for the keys that the app posts the session edits by the keys, where escape ends the editing and return submits a field of one line.
+// A key goes up wherever the focus went.
 bool TextInputSessionsService::hearKey(const KeyEvent& event) {
     const Session* session = findLiveSession();
     if (session == nullptr) {
@@ -198,50 +171,39 @@ bool TextInputSessionsService::hearKey(const KeyEvent& event) {
         return true;
     }
 
-    if (getInput().isNative() && !event.posted) {
-        return TextEditing::isNativeKey(event.key);
+    const TextInputSessionClient client = session->client;
+    const input::FieldAnswer made = editor->press({.key = event.key, .modifiers = event.modifiers, .repeat = event.repeat, .posted = event.posted}, engine->getSystem(), ui.getContext().getTime());
+    answer(client, made);
+    return made.taken;
+}
+
+// An action that neither submits nor steps through a history ends the editing, such as escape or the keyboard that the person closed.
+void TextInputSessionsService::answer(const TextInputSessionClient& client, const input::FieldAnswer& made) {
+    using Action = platform::TextInput::Action;
+    if (made.edit) {
+        client.edit(made.edit->text, made.edit->selectionStart, made.edit->selectionEnd);
+        return;
     }
 
-    if (event.key == input::Key::Escape) {
-        if (!event.repeat) {
-            leave(false);
-        }
-
-        return true;
+    if (!made.action) {
+        return;
     }
 
-    const double time = ui.getContext().getTime();
-    if (event.key == input::Key::Enter || event.key == input::Key::KeypadEnter) {
-        if (editing.getOptions().multiline) {
-            report(editing.insert("\n", time));
-        } else if (!event.repeat) {
-            const TextInputSessionClient client = session->client;
-            client.submit();
-        }
-
-        return true;
+    switch (*made.action) {
+    case Action::Submit:
+    case Action::Next:
+        client.submit();
+        break;
+    case Action::Undo:
+        client.undo();
+        break;
+    case Action::Redo:
+        client.redo();
+        break;
+    default:
+        leave(false);
+        break;
     }
-
-    platform::System& system = engine->getSystem();
-    const std::optional<TextEditing::Binding> binding = TextEditing::findBinding(event, TextEditing::getKeys(system.getInfo().os));
-    if (!binding) {
-        return false;
-    }
-
-    if (binding->command == TextEditing::Command::Undo || binding->command == TextEditing::Command::Redo) {
-        const TextInputSessionClient client = session->client;
-        travel(client, binding->command);
-        return true;
-    }
-
-    const std::string clipboard = binding->command == TextEditing::Command::Paste ? system.getClipboard() : std::string();
-    const TextEditing::Result result = editing.run(binding->command, binding->extend, {.clipboard = clipboard, .time = time});
-    if (result.copied) {
-        system.setClipboard(*result.copied, {});
-    }
-
-    report(result);
-    return true;
 }
 
 void TextInputSessionsService::checkSelection(const platform::TextInputClient::Field& field) {
@@ -250,103 +212,19 @@ void TextInputSessionsService::checkSelection(const platform::TextInputClient::F
     }
 }
 
-// The text that a field begins with is no step to take back. The plugin numbers the changes that it makes itself, while the session also changes the text with an undo and a redo, so the platform hears the numbers of the session.
+// The text that a field begins with is no step to take back.
 void TextInputSessionsService::follow(const platform::TextInputClient::Field& field) {
-    platform::ContractTextInput::read(field, edited);
-    const bool begins = !given.has_value();
-    if (given != field.revision) {
-        given = field.revision;
-        ++revision;
-    }
-
-    edited.revision = revision;
+    platform::TextInput::Field value;
+    platform::ContractTextInput::read(field, value);
     pluginKeepsHistory = pluginKeepsHistory || field.canUndo || field.canRedo;
-    const platform::TextInput::Options& options = edited.options;
-    editing.setOptions({.multiline = options.keyboard == platform::TextInput::Keyboard::Multiline, .secret = options.keyboard == platform::TextInput::Keyboard::Password, .maxLength = static_cast<std::size_t>(std::max(options.maxLength, 0))});
-    if (begins) {
-        editing.reset(edited.text);
+    const std::optional<std::uint64_t> before = std::exchange(given, field.revision);
+    if (before) {
+        editor->follow(std::move(value), pluginKeepsHistory, before != given, ui.getContext().getTime());
+    } else {
+        editor->begin(std::move(value), pluginKeepsHistory);
     }
 
-    editing.take(edited.text, static_cast<std::size_t>(edited.selectionStart), static_cast<std::size_t>(edited.selectionEnd), ui.getContext().getTime());
-    if (!pluginKeepsHistory) {
-        edited.options.canUndo = editing.getHistory().canUndo();
-        edited.options.canRedo = editing.getHistory().canRedo();
-    }
-
-    getInput().edit(edited);
-}
-
-void TextInputSessionsService::followNative(const platform::TextInput::Edit& edit) {
-    const bool composes = edit.isComposing();
-    if (composes) {
-        editing.setComposing(true);
-    }
-
-    editing.take(edit.text, static_cast<std::size_t>(std::max(edit.selectionStart, 0)), static_cast<std::size_t>(std::max(edit.selectionEnd, 0)), ui.getContext().getTime());
-    if (!composes) {
-        editing.setComposing(false);
-    }
-}
-
-// The plugin may have ended the session as it heard the edit, and a field that composes waits until the composition ends.
-void TextInputSessionsService::offerHistory() {
-    const text::History& history = editing.getHistory();
-    const bool offered = edited.options.canUndo == history.canUndo() && edited.options.canRedo == history.canRedo();
-    if (offered || pluginKeepsHistory || editing.isComposing() || findLiveSession() == nullptr) {
-        return;
-    }
-
-    publish();
-}
-
-void TextInputSessionsService::travel(const TextInputSessionClient& client, TextEditing::Command command) {
-    if (pluginKeepsHistory && command == TextEditing::Command::Undo) {
-        client.undo();
-        return;
-    }
-
-    if (pluginKeepsHistory) {
-        client.redo();
-        return;
-    }
-
-    const TextEditing::Result result = editing.run(command, false, {.time = ui.getContext().getTime()});
-    if (!result.isChanged()) {
-        return;
-    }
-
-    ++revision;
-    publish();
-    report(result);
-}
-
-void TextInputSessionsService::publish() {
-    const text::Document& document = editing.getDocument();
-    const text::Selection::Range& range = editing.getSelection().getMain();
-    edited.revision = revision;
-    edited.text = document.getText();
-    edited.selectionStart = static_cast<int>(document.convert(range.getFrom(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
-    edited.selectionEnd = static_cast<int>(document.convert(range.getTo(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
-    edited.selectionBackward = range.head < range.anchor;
-    edited.options.canUndo = editing.getHistory().canUndo();
-    edited.options.canRedo = editing.getHistory().canRedo();
-    getInput().edit(edited);
-}
-
-// The selection reaches the plugin in code points, from its first to the one after its last, whichever way the person extended it.
-void TextInputSessionsService::report(const TextEditing::Result& result) {
-    const Session* session = findLiveSession();
-    if (session == nullptr || !result.isChanged()) {
-        return;
-    }
-
-    const text::Document& document = editing.getDocument();
-    const text::Selection::Range& range = editing.getSelection().getMain();
-    const std::size_t start = document.convert(std::min(range.anchor, range.head), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
-    const std::size_t end = document.convert(std::max(range.anchor, range.head), text::Document::Unit::Byte, text::Document::Unit::CodePoint);
-    const std::string text = document.getText();
-    const TextInputSessionClient client = session->client;
-    client.edit(text, static_cast<std::int32_t>(start), static_cast<std::int32_t>(end));
+    editor->publish();
 }
 
 platform::TextInput& TextInputSessionsService::getInput() const {

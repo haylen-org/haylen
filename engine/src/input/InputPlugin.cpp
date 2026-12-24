@@ -34,6 +34,7 @@
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 
 namespace haylen::input {
@@ -207,40 +208,20 @@ void InputPlugin::beginStep(core::Engine&, const core::Plugin::StageContext& con
     actions.beginStep(context.step);
 }
 
-// Every input reaches the listeners also when a listener of an earlier one failed.
+// Every input reaches the listeners also when a listener of an earlier one failed. The text field that the app draws takes what it edits with first, which the listeners hear as the edits and the actions of the field.
 void InputPlugin::deliverInput(core::Engine& owner) {
     std::swap(queuedInput, deliveredInput);
     for (const platform::Event& event : deliveredInput) {
         try {
-            deliver(event, owner.getFrames().getTime());
+            if (const platform::Event* heard = appTextField.hear(event, owner.getSystem(), owner.getFrames().getTime())) {
+                input.dispatch(*heard);
+            }
         } catch (const std::exception& exception) {
             owner.reportError(exception);
         }
     }
 
     deliveredInput.clear();
-}
-
-// The text field that the app draws takes its edits first, and an undo or a redo of the history that it keeps reaches the listeners as the edit that it makes.
-void InputPlugin::deliver(const platform::Event& event, double time) {
-    if (event.type == platform::Event::Type::TextEdited) {
-        appTextField.receive(event.textEdit, time);
-    }
-
-    if (event.type != platform::Event::Type::TextAction || !appTextField.isStep(event.textEdit.field, event.textAction)) {
-        input.dispatch(event);
-        return;
-    }
-
-    std::optional<platform::TextInput::Edit> step = appTextField.travel(event.textAction);
-    if (!step) {
-        return;
-    }
-
-    platform::Event edited = event;
-    edited.type = platform::Event::Type::TextEdited;
-    edited.textEdit = std::move(*step);
-    input.dispatch(edited);
 }
 
 // A gamepad that failed to stop its motors as the app left tells the error screen once the input goes on. The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, or reads them again after a lost GPU device, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.

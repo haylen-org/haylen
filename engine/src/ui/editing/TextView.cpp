@@ -138,9 +138,9 @@ std::size_t TextView::findParagraph(std::size_t position) const noexcept {
     return found != paragraphs.end() ? static_cast<std::size_t>(found - paragraphs.begin()) : paragraphs.size() - 1;
 }
 
-TextView::Caret TextView::getCaret(CaretPlace place) const {
+TextView::Caret TextView::getCaret(text::CaretPlace place) const {
     const Paragraph& paragraph = paragraphs[findParagraph(place.position)];
-    const CaretPlace local = getLocal(paragraph, place);
+    const text::CaretPlace local = getLocal(paragraph, place);
     Caret caret{.main = paragraph.layout.getCaret(local).translated({0.0F, paragraph.top})};
     if (const std::optional<math::Rect2D> split = paragraph.layout.getSplitCaret(local)) {
         caret.split = split->translated({0.0F, paragraph.top});
@@ -149,12 +149,12 @@ TextView::Caret TextView::getCaret(CaretPlace place) const {
     return caret;
 }
 
-CaretPlace TextView::getLocal(const Paragraph& paragraph, CaretPlace place) noexcept {
+text::CaretPlace TextView::getLocal(const Paragraph& paragraph, text::CaretPlace place) noexcept {
     return {.position = std::min(place.position, paragraph.end) - paragraph.begin, .endsRow = place.endsRow};
 }
 
 // A point above the text hits its first paragraph and a point below it the last one.
-CaretPlace TextView::hitTest(math::Vec2 point) const {
+text::CaretPlace TextView::hitTest(math::Vec2 point) const {
     for (const Paragraph& paragraph : paragraphs) {
         const float bottom = paragraph.top + paragraph.layout.getLayout().size.y;
         if (point.y < bottom || &paragraph == &paragraphs.back()) {
@@ -165,11 +165,11 @@ CaretPlace TextView::hitTest(math::Vec2 point) const {
     return {};
 }
 
-CaretPlace TextView::moveAcross(CaretPlace place, bool right) const {
+text::CaretPlace TextView::moveAcross(text::CaretPlace place, bool right) const {
     const std::size_t index = findParagraph(place.position);
     const Paragraph& paragraph = paragraphs[index];
-    const CaretPlace local = getLocal(paragraph, place);
-    const CaretPlace moved = paragraph.layout.moveAcross(local, right);
+    const text::CaretPlace local = getLocal(paragraph, place);
+    const text::CaretPlace moved = paragraph.layout.moveAcross(local, right);
     if (moved != local) {
         return moved.shifted(paragraph.begin);
     }
@@ -187,10 +187,10 @@ CaretPlace TextView::moveAcross(CaretPlace place, bool right) const {
 }
 
 // The caret leaves the paragraph from its first or last line for the nearest line of the paragraph next to it.
-CaretPlace TextView::moveAlong(CaretPlace place, bool down, float x) const {
+text::CaretPlace TextView::moveAlong(text::CaretPlace place, bool down, float x) const {
     const std::size_t index = findParagraph(place.position);
     const Paragraph& paragraph = paragraphs[index];
-    const CaretPlace local = getLocal(paragraph, place);
+    const text::CaretPlace local = getLocal(paragraph, place);
     const math::Rect2D caret = paragraph.layout.getCaret(local);
     const text::Layout& laid = paragraph.layout.getLayout();
     const bool firstLine = laid.lines.empty() || caret.y <= laid.lines.front().box.y + 0.5F;
@@ -216,7 +216,7 @@ CaretPlace TextView::moveAlong(CaretPlace place, bool down, float x) const {
     return paragraph.layout.moveAlong(local, down, x).shifted(paragraph.begin);
 }
 
-CaretPlace TextView::getRowEdge(CaretPlace place, bool end) const {
+text::CaretPlace TextView::getRowEdge(text::CaretPlace place, bool end) const {
     const Paragraph& paragraph = paragraphs[findParagraph(place.position)];
     return paragraph.layout.getRowEdge(getLocal(paragraph, place), end).shifted(paragraph.begin);
 }

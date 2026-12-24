@@ -23,9 +23,9 @@
 #include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
+#include "text/EditingWindow.hpp"
 #include "ui/editing/TextHandles.hpp"
 #include "ui/editing/TextSession.hpp"
-#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
@@ -417,7 +417,7 @@ TEST_F(TextEditorTest, HandsTheNativeFieldAWindowOfALongDocument) {
     ASSERT_FALSE(input.getPublished().empty());
 
     const platform::TextInput::Field published = input.getPublished().back();
-    EXPECT_LE(core::Utf8::countCodePoints(published.text), TextWindow::kMaxCodePoints);
+    EXPECT_LE(core::Utf8::countCodePoints(published.text), text::EditingWindow::kMaxCodePoints);
     const std::size_t caret = core::Utf8::getOffset(published.text, static_cast<std::size_t>(published.selectionStart));
     ASSERT_TRUE(published.text.substr(caret).starts_with("Line 50000\n"));
 

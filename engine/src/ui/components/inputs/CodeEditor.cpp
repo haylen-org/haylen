@@ -265,10 +265,10 @@ CodeTyping::Options CodeEditor::getTypingOptions() const noexcept {
 }
 
 // The characters that code typing shapes type one at a time on the document as the ones before left it, a closer typed over only moves the carets, and the others type together as plain text. The services of the language hear the last character, which may ask for suggestions or a signature.
-TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
-    TextEditing& edits = getEditing();
+text::Editing::Result CodeEditor::type(Context&, std::string_view typed) {
+    text::Editing& edits = getEditing();
     const CodeTyping::Options options = getTypingOptions();
-    TextEditing::Result result;
+    text::Editing::Result result;
     std::size_t plainStart = 0;
     std::size_t at = 0;
     char32_t last = 0;
@@ -310,9 +310,9 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
     return result;
 }
 
-TextEditing::Result CodeEditor::runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around) {
-    TextEditing& edits = getEditing();
-    if (command == TextEditing::Command::DeleteBackward) {
+text::Editing::Result CodeEditor::runCommand(text::Editing::Command command, bool extend, const text::Editing::Surroundings& around) {
+    text::Editing& edits = getEditing();
+    if (command == text::Editing::Command::DeleteBackward) {
         std::optional<CodeTyping::Edit> edit = CodeTyping::erasePair(edits.getDocument(), edits.getSelection(), getTypingOptions());
         if (edit) {
             return edits.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Backspacing, around.time);
@@ -323,7 +323,7 @@ TextEditing::Result CodeEditor::runCommand(TextEditing::Command command, bool ex
 }
 
 // The native field types one character at a time, so a lone character before the caret gets the edit that typing it in the editor would have made.
-TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result& taken) {
+text::Editing::Result CodeEditor::followNative(Context&, const text::Editing::Result& taken) {
     if (!taken.changes || taken.changes->getChanges().size() != 1) {
         return {};
     }
@@ -338,7 +338,7 @@ TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result
         return {};
     }
 
-    TextEditing& edits = getEditing();
+    text::Editing& edits = getEditing();
     std::optional<CodeTyping::Edit> edit = CodeTyping::follow(edits.getDocument(), edits.getSelection(), static_cast<unsigned char>(inserted.front()), getTypingOptions());
     if (!edit) {
         return {};
@@ -693,7 +693,7 @@ bool CodeEditor::handleKey(InputContext& input, const KeyEvent& event) {
     return true;
 }
 
-TextEditing::Result CodeEditor::choose(Context&, Choice choice) {
+text::Editing::Result CodeEditor::choose(Context&, Choice choice) {
     switch (choice) {
     case Choice::Previous:
         services.move(-1);
@@ -718,7 +718,7 @@ void CodeEditor::renderPopups(Context& context) {
     services.notePointer(onPopups ? std::nullopt : findRestingOffset(context), getNow());
 
     const LanguageServices::Subject subject{.document = getDocumentName(), .language = getLanguageName(), .editing = isEditingNow() && !isReadOnly()};
-    TextEditing::Result formatted = services.update(context, getEditing(), subject, getNow());
+    text::Editing::Result formatted = services.update(context, getEditing(), subject, getNow());
     if (services.takeDiagnosticsChanged()) {
         joinDiagnostics();
         DiagnosticsChanged counts;

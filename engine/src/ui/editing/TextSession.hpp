@@ -14,11 +14,12 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/KeyState.hpp"
+#include "input/EditingKeys.hpp"
+#include "text/Editing.hpp"
+#include "text/EditingWindow.hpp"
 #include "ui/editing/LateEdit.hpp"
 #include "ui/editing/LoupeSource.hpp"
-#include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
-#include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
 
@@ -169,13 +170,13 @@ class TextSession final {
     }
 
     // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next command that `takeNativeCommand` hands out, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
-    TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
+    text::Editing::Result synchronize(ItemStack::Id id, text::Editing& editing, bool changed, double time);
 
     // Returns the next command that the person asked of the native field and that the UI carries out, a move of the caret between the rows, an undo or a redo, once `synchronize` applied the edits before it. The field runs it on the text as it shows and then synchronizes again. A command while nothing waits is nothing.
-    [[nodiscard]] std::optional<TextEditing::Binding> takeNativeCommand(ItemStack::Id id);
+    [[nodiscard]] std::optional<input::EditingKeys::Binding> takeNativeCommand(ItemStack::Id id);
 
     // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, also after the field changed its text itself, with each undo and redo in its place, and drops the moves between the rows.
-    TextEditing::Result takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time);
+    text::Editing::Result takeLastEdit(ItemStack::Id id, text::Editing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
     void notePress() noexcept {
@@ -242,7 +243,7 @@ class TextSession final {
     }
 
     // The part of the text that the native field holds.
-    [[nodiscard]] const TextWindow& getWindow() const noexcept {
+    [[nodiscard]] const text::EditingWindow& getWindow() const noexcept {
         return window;
     }
 
@@ -279,31 +280,28 @@ class TextSession final {
     static constexpr float kKeyboardSpeed = 14.0F;
 
     // The code points that the window keeps on each side of the main range where the text goes on past the window, so the person reaches past its edge through the native field without waiting for the UI.
-    static constexpr std::size_t kWindowMargin = TextWindow::kMaxCodePoints / 4;
+    static constexpr std::size_t kWindowMargin = text::EditingWindow::kMaxCodePoints / 4;
 
     // Every session of the process draws its revisions from one sequence, so an edit made for an app that restarted never matches the field of the new one.
     static std::uint64_t lastRevision;
 
-    [[nodiscard]] static TextEditing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
-
-    // The command that an action asks the UI to run on the text, or nothing for an action that ends the editing or picks a choice.
-    [[nodiscard]] static std::optional<TextEditing::Binding> findNativeCommand(platform::TextInput::Action value) noexcept;
+    [[nodiscard]] static text::Editing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
 
     // Applies the edits that came before the next command.
-    TextEditing::Result takeEdits(TextEditing& editing, double time);
+    text::Editing::Result takeEdits(text::Editing& editing, double time);
 
     // Puts the text and the selection that the native field reported into the window of the field, at the selection of the UI when it moved since the revision that the edit answers.
-    TextEditing::Result takeEdit(TextEditing& editing, platform::TextInput::Edit edit, double time);
+    text::Editing::Result takeEdit(text::Editing& editing, platform::TextInput::Edit edit, double time);
 
     // Takes the text and the selection that the UI changed itself, as a revision of its own.
-    void advance(TextEditing& editing);
-    void startRevision(TextEditing& editing);
+    void advance(text::Editing& editing);
+    void startRevision(text::Editing& editing);
     void keepBase(LateEdit::Base base);
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.
-    [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);
+    [[nodiscard]] text::Editing::Result runCommand(text::Editing& editing, double time);
     // Keeps the window around the main range, at once when `placed` tells that the UI moved the text or the selection, and otherwise after the edit of the platform, which changed only the window.
-    void keepText(const TextEditing& editing, bool placed);
+    void keepText(const text::Editing& editing, bool placed);
     void takeBack(const std::string& typed) noexcept;
     void keepPublished(const math::Rect2D& fieldBounds, const math::Rect2D& caret);
     [[nodiscard]] bool isNearWindowEdge(const text::Document& document, const text::Selection::Range& range) const;
@@ -327,7 +325,7 @@ class TextSession final {
     float sentTapSlop = 0.0F;
     bool onWindow = true;
     std::optional<platform::TextInput::Field> published;
-    std::vector<std::variant<platform::TextInput::Edit, TextEditing::Binding>> incoming;
+    std::vector<std::variant<platform::TextInput::Edit, input::EditingKeys::Binding>> incoming;
     std::vector<LateEdit::Base> bases;
     std::optional<SelectionRequest> selectionRequest;
     std::optional<Replacement> replacement;
@@ -352,7 +350,7 @@ class TextSession final {
     std::uint64_t revision = 0;
     std::uint64_t textRevision = 0;
     std::string text;
-    TextWindow window;
+    text::EditingWindow window;
     std::size_t windowedSize = 0;
     int windowStart = 0;
     bool selectsAll = false;

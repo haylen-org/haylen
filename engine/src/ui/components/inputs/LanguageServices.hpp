@@ -15,9 +15,9 @@
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Transaction.hpp"
 #include "haylen/ui/LanguageProvider.hpp"
+#include "text/Editing.hpp"
 #include "ui/components/inputs/LanguagePopups.hpp"
 #include "ui/editing/LanguageClient.hpp"
-#include "ui/editing/TextEditing.hpp"
 
 namespace haylen::ui {
 
@@ -46,7 +46,7 @@ class LanguageServices final {
     };
 
     // Follows the provider of the language, takes the answers that arrived, asks what is due and returns the edits of a formatting that arrived, which the editor takes as one step of undo.
-    [[nodiscard]] TextEditing::Result update(Context& context, TextEditing& editing, const Subject& subject, double now);
+    [[nodiscard]] text::Editing::Result update(Context& context, text::Editing& editing, const Subject& subject, double now);
 
     // Hears the last character that the person typed, every edit of the text and a text that replaced the one shown.
     void noteTyped(char32_t typed) noexcept {
@@ -70,7 +70,7 @@ class LanguageServices final {
     void move(int step) {
         popups.move(step);
     }
-    [[nodiscard]] TextEditing::Result accept(TextEditing& editing, double now);
+    [[nodiscard]] text::Editing::Result accept(text::Editing& editing, double now);
 
     // Closes the list and the cards.
     void close();
@@ -104,20 +104,20 @@ class LanguageServices final {
   private:
     static constexpr std::size_t kServiceCount = 6;
 
-    [[nodiscard]] LanguageProvider::Request makeRequest(Context& context, const TextEditing& editing, const Subject& subject, std::size_t from, std::size_t to, std::optional<char32_t> trigger) const;
-    void takeAnswers(TextEditing& editing, const Subject& subject, TextEditing::Result& result, double now);
-    void followTyping(Context& context, const TextEditing& editing, const Subject& subject);
-    void followCaret(const TextEditing& editing, const Subject& subject);
-    void serveWanted(Context& context, const TextEditing& editing, const Subject& subject);
-    void askDue(Context& context, const TextEditing& editing, const Subject& subject, double now);
-    void askSuggestions(Context& context, const TextEditing& editing, const Subject& subject, std::optional<char32_t> trigger);
+    [[nodiscard]] LanguageProvider::Request makeRequest(Context& context, const text::Editing& editing, const Subject& subject, std::size_t from, std::size_t to, std::optional<char32_t> trigger) const;
+    void takeAnswers(text::Editing& editing, const Subject& subject, text::Editing::Result& result, double now);
+    void followTyping(Context& context, const text::Editing& editing, const Subject& subject);
+    void followCaret(const text::Editing& editing, const Subject& subject);
+    void serveWanted(Context& context, const text::Editing& editing, const Subject& subject);
+    void askDue(Context& context, const text::Editing& editing, const Subject& subject, double now);
+    void askSuggestions(Context& context, const text::Editing& editing, const Subject& subject, std::optional<char32_t> trigger);
 
     // The start of the word that ends at an offset, on its line, and the word itself in the buffer.
     [[nodiscard]] std::size_t findWordStart(const text::Document& document, std::size_t offset);
     [[nodiscard]] std::pair<std::size_t, std::size_t> findWord(const text::Document& document, std::size_t offset);
 
     // Applies the edits of a provider to the text as one step of undo, with the carets moved with them.
-    [[nodiscard]] static TextEditing::Result applyEdits(TextEditing& editing, const std::vector<LanguageProvider::Edit>& edits, text::Transaction::Kind kind, double now);
+    [[nodiscard]] static text::Editing::Result applyEdits(text::Editing& editing, const std::vector<LanguageProvider::Edit>& edits, text::Transaction::Kind kind, double now);
     void colorSignature();
 
     LanguageClient client;

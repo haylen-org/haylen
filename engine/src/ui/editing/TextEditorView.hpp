@@ -16,8 +16,8 @@
 #include "haylen/text/LineHeights.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "ui/editing/CaretPlace.hpp"
-#include "ui/editing/ShownText.hpp"
+#include "text/CaretPlace.hpp"
+#include "text/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
 
 namespace haylen::ui {
@@ -25,7 +25,7 @@ namespace haylen::ui {
 class Context;
 
 // The lines of a long document as an editor shows them: only the lines in the band that shows, and a few past each of its edges, are laid out, while the heights of the other lines are estimated, so a document of any length lays out in the time of a screen of lines. A line wraps at the width of the style when the style wraps. The view keeps the measured height of every line that it laid out until an edit changes it, so the tops of the lines settle as the person scrolls. Positions are code points of the document, and points are relative to the top-left of the document.
-class TextEditorView final : public ShownText {
+class TextEditorView final : public text::ShownText {
   public:
     // A line that the view laid out, from the byte `begin` to the byte `end` before its line feed and from the code point `first`, at `top` below the top of the document.
     struct Line {
@@ -112,11 +112,11 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] std::size_t findLine(double top) const;
     [[nodiscard]] double getTop(std::size_t line) const;
 
-    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace place) const override;
-    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const override;
-    [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
-    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down, float x) const override;
-    [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
+    [[nodiscard]] math::Rect2D getCaretBox(text::CaretPlace place) const override;
+    [[nodiscard]] text::CaretPlace hitTest(math::Vec2 point) const override;
+    [[nodiscard]] text::CaretPlace moveAcross(text::CaretPlace place, bool right) const override;
+    [[nodiscard]] text::CaretPlace moveAlong(text::CaretPlace place, bool down, float x) const override;
+    [[nodiscard]] text::CaretPlace getRowEdge(text::CaretPlace place, bool end) const override;
 
     // Appends the boxes that a selection covers on the lines that the view laid out to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
@@ -128,7 +128,7 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] const Line* findLaid(std::size_t line) const noexcept;
 
     // The place in the layout of the line that holds it.
-    [[nodiscard]] static CaretPlace getLocal(const Line& line, CaretPlace place) noexcept;
+    [[nodiscard]] static text::CaretPlace getLocal(const Line& line, text::CaretPlace place) noexcept;
 
     [[nodiscard]] const Hidden* findHidden(std::size_t line) const noexcept;
     [[nodiscard]] std::size_t findGap(std::size_t line) const noexcept;
@@ -141,7 +141,7 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] static bool isRightToLeft(const Line& line) noexcept;
 
     // The position on a line nearest to a distance across it, through its layout when the view laid it out and by its columns otherwise.
-    [[nodiscard]] CaretPlace findOnLine(std::size_t line, float x, bool fromBottom) const;
+    [[nodiscard]] text::CaretPlace findOnLine(std::size_t line, float x, bool fromBottom) const;
 
     text::Document document;
     text::LineHeights heights;

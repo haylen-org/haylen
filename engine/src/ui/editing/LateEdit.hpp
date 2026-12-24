@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/platform/TextInput.hpp"
-#include "ui/editing/TextEditing.hpp"
+#include "text/Editing.hpp"
 
 namespace haylen::ui {
 
@@ -24,7 +24,7 @@ class LateEdit final {
     };
 
     // Applies what an edit changed since its base to a field, at the selection that the field has now.
-    static TextEditing::Result apply(TextEditing& editing, const Base& base, const platform::TextInput::Edit& edit, double time);
+    static text::Editing::Result apply(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, double time);
 
   private:
     // The code points of the base that the edit replaced, and the text it put there.
@@ -45,11 +45,11 @@ class LateEdit final {
     [[nodiscard]] static Change findChange(const Base& base, const platform::TextInput::Edit& edit, std::u32string_view before, std::u32string_view after);
 
     // The place of the document that the change edits, or nothing when it corrects a text that the document holds nowhere near.
-    [[nodiscard]] static std::optional<Place> findPlace(const TextEditing& editing, const Base& base, const Change& change, const Place& selection);
+    [[nodiscard]] static std::optional<Place> findPlace(const text::Editing& editing, const Base& base, const Change& change, const Place& selection);
 
     [[nodiscard]] static bool holds(const text::Document& document, const Place& place, std::u32string_view text);
-    [[nodiscard]] static std::string prepare(const TextEditing& editing, const Place& place, std::u32string_view inserted);
-    static TextEditing::Result select(TextEditing& editing, const Base& base, const platform::TextInput::Edit& edit, const Place& selection);
+    [[nodiscard]] static std::string prepare(const text::Editing& editing, const Place& place, std::u32string_view inserted);
+    static text::Editing::Result select(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, const Place& selection);
 };
 
 } // namespace haylen::ui

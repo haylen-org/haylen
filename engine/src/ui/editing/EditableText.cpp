@@ -37,7 +37,7 @@ bool EditableText::handleKey(const KeyEvent& event) {
 
     // The native field types and moves the caret itself, and reports its return key, tab and escape as actions of the platform, while the keys that the app posts never reach it.
     if (nativeInput && !event.posted) {
-        return TextEditing::isNativeKey(event.key);
+        return input::EditingKeys::isNativeKey(event.key);
     }
 
     if (leadsList && (event.key == input::Key::Up || event.key == input::Key::Down)) {
@@ -63,7 +63,7 @@ bool EditableText::handleKey(const KeyEvent& event) {
         return true;
     }
 
-    const std::optional<TextEditing::Binding> binding = TextEditing::findBinding(event, keys);
+    const std::optional<input::EditingKeys::Binding> binding = input::EditingKeys::find(event.key, event.modifiers, keys);
     if (!binding) {
         return false;
     }
@@ -197,7 +197,7 @@ std::size_t EditableText::toView(std::size_t offset) const {
 }
 
 // The place of the head of a range.
-CaretPlace EditableText::toView(const text::Selection::Range& range) const {
+text::CaretPlace EditableText::toView(const text::Selection::Range& range) const {
     return {.position = toView(range.head), .endsRow = range.endsRow};
 }
 
@@ -207,8 +207,8 @@ std::size_t EditableText::toDocument(std::size_t position) const {
     return document.convert(clamped, text::Document::Unit::CodePoint, text::Document::Unit::Byte);
 }
 
-CaretPlace EditableText::hitTest(math::Vec2 point) const {
-    const CaretPlace hit = view.hitTest(point - origin);
+text::CaretPlace EditableText::hitTest(math::Vec2 point) const {
+    const text::CaretPlace hit = view.hitTest(point - origin);
     return {.position = toDocument(hit.position), .endsRow = hit.endsRow};
 }
 
@@ -290,7 +290,7 @@ void EditableText::end(Context& context) {
     }
 }
 
-void EditableText::note(Context& context, const TextEditing::Result& result) {
+void EditableText::note(Context& context, const text::Editing::Result& result) {
     if (result.copied) {
         context.getBackend().getSystem().setClipboard(*result.copied, {});
     }
@@ -316,7 +316,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     if (menuPoint) {
         handles.hide();
         session.notePress();
-        const CaretPlace at = hitTest(*menuPoint);
+        const text::CaretPlace at = hitTest(*menuPoint);
         const text::Selection::Range& range = editing.getSelection().getMain();
         if (menuStarts || range.empty() || at.position < range.getFrom() || at.position > range.getTo()) {
             note(context, editing.press(at, 1, false));
@@ -327,7 +327,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     }
 
     if (const std::optional<TextHandles::Target> target = handles.takeTarget()) {
-        const CaretPlace at = hitTest(target->point);
+        const text::CaretPlace at = hitTest(target->point);
         const text::Selection::Range& range = editing.getSelection().getMain();
         const bool start = target->handle == TextHandles::Handle::Start;
         const std::size_t stays = start ? range.getTo() : range.getFrom();
@@ -369,9 +369,9 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
 
 // Each command runs on the text as it shows after the edits before it, and the edits after it land where it left the caret.
 void EditableText::runNativeCommands(Context& context, TextSession& session) {
-    while (const std::optional<TextEditing::Binding> wanted = session.takeNativeCommand(item)) {
-        if (leadsList && (wanted->command == TextEditing::Command::MoveUp || wanted->command == TextEditing::Command::MoveDown)) {
-            listSteps += wanted->command == TextEditing::Command::MoveUp ? -1 : 1;
+    while (const std::optional<input::EditingKeys::Binding> wanted = session.takeNativeCommand(item)) {
+        if (leadsList && (wanted->command == text::Editing::Command::MoveUp || wanted->command == text::Editing::Command::MoveDown)) {
+            listSteps += wanted->command == text::Editing::Command::MoveUp ? -1 : 1;
             note(context, session.synchronize(item, editing, false, now));
             continue;
         }
@@ -382,7 +382,7 @@ void EditableText::runNativeCommands(Context& context, TextSession& session) {
         }
 
         session.getHandles().hide();
-        const TextEditing::Result ran = editing.run(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
+        const text::Editing::Result ran = editing.run(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
         note(context, ran);
         note(context, session.synchronize(item, editing, ran.isChanged(), now));
     }
@@ -422,8 +422,8 @@ void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled
             restore(context);
             cancelled = true;
         } else {
-            const std::string clipboard = step.command == TextEditing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
-            const TextEditing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
+            const std::string clipboard = step.command == text::Editing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
+            const text::Editing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
             note(context, editing.run(step.command, step.extend, around));
         }
     }
@@ -606,7 +606,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     item = id;
     multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
     leadsList = options.leadsList;
-    keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
+    keys = input::EditingKeys::getConvention(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
     changedThisFrame = false;
     textChanged = false;

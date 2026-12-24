@@ -672,8 +672,8 @@ void RichTextEditor::formatLists(Context& context, ListKind kind) {
 
 // The step of undo holds no text, and the editor takes it as a change of its text, so it draws again and tells the app that the document changed.
 void RichTextEditor::commitFormat(Context& context) {
-    TextEditing& edits = getEditing();
-    TextEditing::Result result = edits.replace(std::vector<text::ChangeSet::Change>{}, edits.getSelection(), text::Transaction::Kind::Format, context.getTime());
+    text::Editing& edits = getEditing();
+    text::Editing::Result result = edits.replace(std::vector<text::ChangeSet::Change>{}, edits.getSelection(), text::Transaction::Kind::Format, context.getTime());
     record();
     result.textChanged = true;
     note(context, std::move(result));

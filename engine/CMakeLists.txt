@@ -727,6 +727,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/ActionSources.cpp
   src/input/ActionSourcesService.cpp
   src/input/AppTextField.cpp
+  src/input/EditingKeys.cpp
+  src/input/FieldEditor.cpp
   src/input/ControlPath.cpp
   src/input/Filters.cpp
   src/input/GestureRecognizer.cpp
@@ -1130,6 +1132,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/CoverageField.cpp
   src/text/DistanceField.cpp
   src/text/Document.cpp
+  src/text/Editing.cpp
+  src/text/EditingWindow.cpp
   src/text/Effect.cpp
   src/text/EffectsService.cpp
   src/text/FaceGlyphImage.cpp
@@ -1172,7 +1176,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Shapers.cpp
   src/text/ShapersService.cpp
   src/text/SystemFonts.cpp
-  src/text/SpanDiff.cpp
   src/text/Fit.cpp
   src/text/TextPlugin.cpp
   src/text/ThaiSegmenter.cpp
@@ -1329,7 +1332,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/LanguageClient.cpp
   src/ui/editing/LateEdit.cpp
   src/ui/editing/TextEditMenuView.cpp
-  src/ui/editing/TextEditing.cpp
   src/ui/editing/TextEditorView.cpp
   src/ui/editing/TextFieldLayout.cpp
   src/ui/editing/TextHandles.cpp
@@ -1337,7 +1339,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/TextSession.cpp
   src/ui/editing/TextValue.cpp
   src/ui/editing/TextView.cpp
-  src/ui/editing/TextWindow.cpp
   src/ui/EngineTexts.cpp
   src/ui/EventQueue.cpp
   src/ui/FilePreviewsService.cpp

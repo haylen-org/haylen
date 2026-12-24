@@ -11,8 +11,8 @@
 
 namespace haylen::ui {
 
-TextEditing::Result LanguageServices::update(Context& context, TextEditing& editing, const Subject& subject, double now) {
-    TextEditing::Result result;
+text::Editing::Result LanguageServices::update(Context& context, text::Editing& editing, const Subject& subject, double now) {
+    text::Editing::Result result;
     std::shared_ptr<LanguageProvider> provider = subject.language.empty() ? nullptr : context.findLanguageProvider(subject.language);
     if (client.follow(std::move(provider))) {
         close();
@@ -39,7 +39,7 @@ TextEditing::Result LanguageServices::update(Context& context, TextEditing& edit
 }
 
 // An answer counts only while the editor still wants it: suggestions while the caret stays at the end of their word, and actions while the person edits.
-void LanguageServices::takeAnswers(TextEditing& editing, const Subject& subject, TextEditing::Result& result, double now) {
+void LanguageServices::takeAnswers(text::Editing& editing, const Subject& subject, text::Editing::Result& result, double now) {
     const text::Document& document = editing.getDocument();
     const std::size_t caret = editing.getSelection().getMain().head;
     if (std::optional<std::vector<LanguageProvider::Suggestion>> answered = client.takeSuggestions()) {
@@ -87,7 +87,7 @@ void LanguageServices::takeAnswers(TextEditing& editing, const Subject& subject,
 }
 
 // A trigger character asks for suggestions from the caret and the first characters of a word ask for those that complete it, while any other character closes the list, and the triggers of signatures ask for the signature of the call.
-void LanguageServices::followTyping(Context& context, const TextEditing& editing, const Subject& subject) {
+void LanguageServices::followTyping(Context& context, const text::Editing& editing, const Subject& subject) {
     const std::optional<char32_t> typed = std::exchange(typedLast, std::nullopt);
     if (!typed || !subject.editing || editing.getSelection().size() != 1) {
         return;
@@ -116,7 +116,7 @@ void LanguageServices::followTyping(Context& context, const TextEditing& editing
 }
 
 // The list follows the word at the caret, ranked again as the word grows or shrinks, and closes once the caret leaves the word, the editing ends or a second caret joins.
-void LanguageServices::followCaret(const TextEditing& editing, const Subject& subject) {
+void LanguageServices::followCaret(const text::Editing& editing, const Subject& subject) {
     const text::Document& document = editing.getDocument();
     const std::size_t caret = editing.getSelection().getMain().head;
     if (signature && (!subject.editing || document.getLineOf(caret) != signatureLine)) {
@@ -145,7 +145,7 @@ void LanguageServices::followCaret(const TextEditing& editing, const Subject& su
 }
 
 // What a key or a command asked for runs once the editor has its text of this frame, and the services that need the person to edit wait for the editing.
-void LanguageServices::serveWanted(Context& context, const TextEditing& editing, const Subject& subject) {
+void LanguageServices::serveWanted(Context& context, const text::Editing& editing, const Subject& subject) {
     const text::Selection::Range& main = editing.getSelection().getMain();
     for (std::size_t index = 0; index < kServiceCount; ++index) {
         if (!std::exchange(wanted[index], false)) {
@@ -189,7 +189,7 @@ void LanguageServices::serveWanted(Context& context, const TextEditing& editing,
 }
 
 // The diagnostics wait for a pause in the edits, and a hint for a pointer that rests, each asking for the frames that end its wait.
-void LanguageServices::askDue(Context& context, const TextEditing& editing, const Subject& subject, double now) {
+void LanguageServices::askDue(Context& context, const text::Editing& editing, const Subject& subject, double now) {
     if (client.offers(Service::Diagnostics) && diagnosedRevision != client.getRevision() && !client.isWaiting(Service::Diagnostics)) {
         if (diagnoseAtOnce || now - editedAt >= kDiagnoseDelay) {
             diagnoseAtOnce = false;
@@ -214,14 +214,14 @@ void LanguageServices::askDue(Context& context, const TextEditing& editing, cons
     client.ask(Service::Hover, makeRequest(context, editing, subject, *restOffset, *restOffset, std::nullopt));
 }
 
-void LanguageServices::askSuggestions(Context& context, const TextEditing& editing, const Subject& subject, std::optional<char32_t> trigger) {
+void LanguageServices::askSuggestions(Context& context, const text::Editing& editing, const Subject& subject, std::optional<char32_t> trigger) {
     const std::size_t caret = editing.getSelection().getMain().head;
     popups.close();
     suggestFrom = findWordStart(editing.getDocument(), caret);
     client.ask(Service::Suggestions, makeRequest(context, editing, subject, caret, caret, trigger));
 }
 
-LanguageProvider::Request LanguageServices::makeRequest(Context& context, const TextEditing& editing, const Subject& subject, std::size_t from, std::size_t to, std::optional<char32_t> trigger) const {
+LanguageProvider::Request LanguageServices::makeRequest(Context& context, const text::Editing& editing, const Subject& subject, std::size_t from, std::size_t to, std::optional<char32_t> trigger) const {
     const text::Document& document = editing.getDocument();
     return {
         .id = context.makeRequestId(),
@@ -270,7 +270,7 @@ void LanguageServices::notePointer(std::optional<std::size_t> offset, double now
 }
 
 // A suggestion replaces the word before the caret with its text, and an action applies its edits, each as one step of undo, while a caret that left the word since the list showed accepts nothing.
-TextEditing::Result LanguageServices::accept(TextEditing& editing, double now) {
+text::Editing::Result LanguageServices::accept(text::Editing& editing, double now) {
     if (!popups.isOpen()) {
         return {};
     }
@@ -343,7 +343,7 @@ void LanguageServices::colorSignature() {
     signatureColors.push_back({.begin = begin, .end = begin + core::Utf8::countCodePoints(parameter)});
 }
 
-TextEditing::Result LanguageServices::applyEdits(TextEditing& editing, const std::vector<LanguageProvider::Edit>& edits, text::Transaction::Kind kind, double now) {
+text::Editing::Result LanguageServices::applyEdits(text::Editing& editing, const std::vector<LanguageProvider::Edit>& edits, text::Transaction::Kind kind, double now) {
     const text::Document& document = editing.getDocument();
     std::vector<text::ChangeSet::Change> changes;
     changes.reserve(edits.size());

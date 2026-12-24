@@ -9,7 +9,7 @@
 
 namespace haylen::ui {
 
-TextEditing::Result LateEdit::apply(TextEditing& editing, const Base& base, const platform::TextInput::Edit& edit, double time) {
+text::Editing::Result LateEdit::apply(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, double time) {
     using Unit = text::Document::Unit;
     const text::Document& document = editing.getDocument();
     const text::Selection::Range& range = editing.getSelection().getMain();
@@ -72,7 +72,7 @@ LateEdit::Change LateEdit::findChange(const Base& base, const platform::TextInpu
     return {.from = static_cast<std::ptrdiff_t>(from), .to = static_cast<std::ptrdiff_t>(to), .removed = before.substr(from, to - from), .inserted = after.substr(from, end - from)};
 }
 
-std::optional<LateEdit::Place> LateEdit::findPlace(const TextEditing& editing, const Base& base, const Change& change, const Place& selection) {
+std::optional<LateEdit::Place> LateEdit::findPlace(const text::Editing& editing, const Base& base, const Change& change, const Place& selection) {
     const text::Document& document = editing.getDocument();
     const auto size = static_cast<std::ptrdiff_t>(document.count(text::Document::Unit::CodePoint));
     const std::ptrdiff_t selectedFrom = std::min(base.selectionStart, base.selectionEnd);
@@ -110,7 +110,7 @@ bool LateEdit::holds(const text::Document& document, const Place& place, std::u3
 }
 
 // The field takes no more characters than its limit leaves room for.
-std::string LateEdit::prepare(const TextEditing& editing, const Place& place, std::u32string_view inserted) {
+std::string LateEdit::prepare(const text::Editing& editing, const Place& place, std::u32string_view inserted) {
     std::string encoded;
     for (const char32_t codePoint : inserted) {
         core::Utf8::append(encoded, codePoint);
@@ -126,7 +126,7 @@ std::string LateEdit::prepare(const TextEditing& editing, const Place& place, st
 }
 
 // A selection that moved keeps the distance of each of its ends.
-TextEditing::Result LateEdit::select(TextEditing& editing, const Base& base, const platform::TextInput::Edit& edit, const Place& selection) {
+text::Editing::Result LateEdit::select(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, const Place& selection) {
     using Unit = text::Document::Unit;
     const text::Document& document = editing.getDocument();
     const auto size = static_cast<std::ptrdiff_t>(document.count(Unit::CodePoint));

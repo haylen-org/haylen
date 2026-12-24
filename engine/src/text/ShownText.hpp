@@ -4,9 +4,9 @@
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "ui/editing/CaretPlace.hpp"
+#include "text/CaretPlace.hpp"
 
-namespace haylen::ui {
+namespace haylen::text {
 
 // The text of an editor as it shows on screen, through which the caret moves by what the person sees: across the characters of a line in the order they show, and along the lines that a paragraph wraps into. Positions are code points of the document, and points are relative to the top-left of the text.
 class ShownText {
@@ -34,4 +34,4 @@ class ShownText {
     ShownText& operator=(ShownText&&) = default;
 };
 
-} // namespace haylen::ui
+} // namespace haylen::text

@@ -151,17 +151,17 @@ core::Json TextEditor::writeSearch(std::string_view) const {
     return core::Json{{"query", query->text}, {"matchCase", query->options.matchCase}, {"wholeWord", query->options.wholeWord}, {"regex", query->options.regex}};
 }
 
-bool TextEditor::isEditingCommand(TextEditing::Command command) noexcept {
+bool TextEditor::isEditingCommand(text::Editing::Command command) noexcept {
     switch (command) {
-    case TextEditing::Command::DeleteBackward:
-    case TextEditing::Command::DeleteForward:
-    case TextEditing::Command::DeleteWordBackward:
-    case TextEditing::Command::DeleteWordForward:
-    case TextEditing::Command::DeleteLineBackward:
-    case TextEditing::Command::Cut:
-    case TextEditing::Command::Paste:
-    case TextEditing::Command::Undo:
-    case TextEditing::Command::Redo:
+    case text::Editing::Command::DeleteBackward:
+    case text::Editing::Command::DeleteForward:
+    case text::Editing::Command::DeleteWordBackward:
+    case text::Editing::Command::DeleteWordForward:
+    case text::Editing::Command::DeleteLineBackward:
+    case text::Editing::Command::Cut:
+    case text::Editing::Command::Paste:
+    case text::Editing::Command::Undo:
+    case text::Editing::Command::Redo:
         return true;
     default:
         return false;
@@ -193,7 +193,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
         }
 
         const std::string& replacement = text->get_ref<const std::string&>();
-        note(context, readOnly ? TextEditing::Result{} : name == "replace" ? replaceMatch(replacement) : replaceMatches(replacement));
+        note(context, readOnly ? text::Editing::Result{} : name == "replace" ? replaceMatch(replacement) : replaceMatches(replacement));
         following = true;
         invalidatePaint();
         return;
@@ -219,7 +219,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
         return;
     }
 
-    TextEditing::Result result;
+    text::Editing::Result result;
     if (searching) {
         result = name == "selectMatches" ? selectMatches() : findMatch(name == "findPrevious");
     } else if (name == "addCaretAbove" || name == "addCaretBelow") {
@@ -229,7 +229,7 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
 
         result = addCaret(name == "addCaretBelow");
     } else {
-        const TextEditing::Command run = name == "undo" ? TextEditing::Command::Undo : name == "redo" ? TextEditing::Command::Redo : TextEditing::Command::SelectAll;
+        const text::Editing::Command run = name == "undo" ? text::Editing::Command::Undo : name == "redo" ? text::Editing::Command::Redo : text::Editing::Command::SelectAll;
         result = editing.run(run, false, {.time = context.getTime()});
     }
 
@@ -300,7 +300,7 @@ std::size_t TextEditor::toView(std::size_t offset) const {
 }
 
 // The place of the head of a range.
-CaretPlace TextEditor::toView(const text::Selection::Range& range) const {
+text::CaretPlace TextEditor::toView(const text::Selection::Range& range) const {
     return {.position = toView(range.head), .endsRow = range.endsRow};
 }
 
@@ -314,12 +314,12 @@ math::Vec2 TextEditor::getOrigin() const noexcept {
     return {area.x - static_cast<float>(scrollX), area.y - static_cast<float>(scrollY)};
 }
 
-CaretPlace TextEditor::hitTest(math::Vec2 point) const {
-    const CaretPlace hit = view.hitTest(point - getOrigin());
+text::CaretPlace TextEditor::hitTest(math::Vec2 point) const {
+    const text::CaretPlace hit = view.hitTest(point - getOrigin());
     return {.position = toDocument(hit.position), .endsRow = hit.endsRow};
 }
 
-math::Rect2D TextEditor::getCaretBox(CaretPlace target) const {
+math::Rect2D TextEditor::getCaretBox(text::CaretPlace target) const {
     return view.getCaretBox({.position = toView(target.position), .endsRow = target.endsRow}).translated(getOrigin());
 }
 
@@ -331,7 +331,7 @@ std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const
     }
 
     // The hit test answers the nearest character, which a pointer below the last line or beside the end of its line is far from.
-    const CaretPlace hit = hitTest(*position);
+    const text::CaretPlace hit = hitTest(*position);
     const math::Rect2D caret = getCaretBox(hit);
     const bool beside = position->y < caret.y || position->y > caret.getBottom() || std::fabs(position->x - caret.x) > caret.height;
     return beside ? std::nullopt : std::optional(hit.position);
@@ -379,7 +379,7 @@ void TextEditor::end(Context& context) {
 }
 
 // The changes of every edit wait for the view, which takes them before it lays the document out again.
-void TextEditor::note(Context& context, TextEditing::Result result) {
+void TextEditor::note(Context& context, text::Editing::Result result) {
     if (result.copied) {
         context.getBackend().getSystem().setClipboard(*result.copied, {});
     }
@@ -497,7 +497,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     if (menuPoint && !readOnly) {
         handles.hide();
         session.notePress();
-        const CaretPlace at = hitTest(*menuPoint);
+        const text::CaretPlace at = hitTest(*menuPoint);
         const text::Selection::Range& range = editing.getSelection().getMain();
         if (range.empty() || at.position < range.getFrom() || at.position > range.getTo()) {
             note(context, editing.press(at, 1, false));
@@ -509,7 +509,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
     // A handle that a finger drags moves the end of the main range that it holds, or the caret, which then stays the one range.
     if (const std::optional<TextHandles::Target> target = handles.takeTarget()) {
-        const CaretPlace at = hitTest(target->point);
+        const text::CaretPlace at = hitTest(target->point);
         const text::Selection::Range& range = editing.getSelection().getMain();
         const bool start = target->handle == TextHandles::Handle::Start;
         const std::size_t stays = start ? range.getTo() : range.getFrom();
@@ -552,7 +552,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
         const input::KeyModifiers& modifiers = button.modifiers;
-        const CaretPlace at = hitTest(point);
+        const text::CaretPlace at = hitTest(point);
         rectangleAnchor.reset();
         if (!finger && clicks == 1 && modifiers.alt && modifiers.shift) {
             const text::Document& document = editing.getDocument();
@@ -591,7 +591,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     handles.hide();
-    const CaretPlace at = hitTest(frame.getLastPosition());
+    const text::CaretPlace at = hitTest(frame.getLastPosition());
     if (!rectangleAnchor) {
         note(context, editing.drag(at));
         return;
@@ -604,12 +604,12 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 }
 
-TextEditing::Result TextEditor::addCaret(bool down) {
+text::Editing::Result TextEditor::addCaret(bool down) {
     const text::Selection& selection = editing.getSelection();
     const std::vector<text::Selection::Range>& ranges = selection.getRanges();
     const text::Selection::Range& edge = down ? ranges.back() : ranges.front();
-    const CaretPlace head = toView(edge);
-    const CaretPlace reached = view.moveAlong(head, down, view.getCaretBox(head).x);
+    const text::CaretPlace head = toView(edge);
+    const text::CaretPlace reached = view.moveAlong(head, down, view.getCaretBox(head).x);
     const std::size_t moved = toDocument(reached.position);
     if (moved == edge.head) {
         return {};
@@ -621,11 +621,11 @@ TextEditing::Result TextEditor::addCaret(bool down) {
     return editing.select(text::Selection(std::move(next), added));
 }
 
-TextEditing::Result TextEditor::type(Context&, std::string_view typed) {
+text::Editing::Result TextEditor::type(Context&, std::string_view typed) {
     return editing.insert(typed, now);
 }
 
-TextEditing::Result TextEditor::runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around) {
+text::Editing::Result TextEditor::runCommand(text::Editing::Command command, bool extend, const text::Editing::Surroundings& around) {
     return editing.run(command, extend, around);
 }
 
@@ -664,8 +664,8 @@ void TextEditor::applySteps(Context& context) {
         } else if (step.kind == Step::Kind::AddCaret) {
             note(context, addCaret(step.down));
         } else if (!readOnly || !isEditingCommand(step.command)) {
-            const std::string clipboard = step.command == TextEditing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
-            const TextEditing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
+            const std::string clipboard = step.command == text::Editing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
+            const text::Editing::Surroundings around{.view = &view, .page = area.height, .clipboard = clipboard, .time = now};
             note(context, runCommand(step.command, step.extend, around));
         }
     }
@@ -673,7 +673,7 @@ void TextEditor::applySteps(Context& context) {
     following = following || changedThisFrame;
 }
 
-void TextEditor::takeNative(Context& context, const TextEditing::Result& taken) {
+void TextEditor::takeNative(Context& context, const text::Editing::Result& taken) {
     // The kind hears of what was typed while the document holds it, before the edit that follows it.
     note(context, taken);
     if (taken.textChanged) {
@@ -683,13 +683,13 @@ void TextEditor::takeNative(Context& context, const TextEditing::Result& taken) 
 
 // Each command runs on the lines as they show after the edits before it, and the edits after it land where it left the carets.
 void TextEditor::runNativeCommands(Context& context, TextSession& session, ItemStack::Id editorId) {
-    while (const std::optional<TextEditing::Binding> wanted = session.takeNativeCommand(editorId)) {
+    while (const std::optional<input::EditingKeys::Binding> wanted = session.takeNativeCommand(editorId)) {
         if (viewStale) {
             refresh(context);
         }
 
         session.getHandles().hide();
-        TextEditing::Result ran = runCommand(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
+        text::Editing::Result ran = runCommand(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
         const bool changed = ran.isChanged();
         note(context, std::move(ran));
         takeNative(context, session.synchronize(editorId, editing, changed, now));
@@ -744,7 +744,7 @@ void TextEditor::revealCaret(Context& context) {
 void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const ItemStack::Id editorId = context.getId("##editor");
     item = editorId;
-    keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
+    keys = input::EditingKeys::getConvention(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
     editingNow = context.getItems().getActive() == editorId;
     TextSession& session = context.getBackend().getTextSession();
@@ -1157,7 +1157,7 @@ const TextEditor::Query& TextEditor::requireQuery(std::string_view command) cons
 }
 
 // The next match starts at the end of the main range or after it, and the previous one ends at its start or before it, and both go on from the other end of the document.
-TextEditing::Result TextEditor::findMatch(bool backward) {
+text::Editing::Result TextEditor::findMatch(bool backward) {
     const Query& searched = requireQuery(backward ? "findPrevious" : "findNext");
     if (!isSearchable(searched)) {
         return {};
@@ -1174,7 +1174,7 @@ TextEditing::Result TextEditor::findMatch(bool backward) {
 }
 
 // Every match takes a range of its own, and the main range is the first match from the main caret on.
-TextEditing::Result TextEditor::selectMatches() {
+text::Editing::Result TextEditor::selectMatches() {
     if (!isSearchable(requireQuery("selectMatches"))) {
         return {};
     }
@@ -1197,7 +1197,7 @@ TextEditing::Result TextEditor::selectMatches() {
 }
 
 // A main range that holds a match takes its replacement, with the groups of a regular expression, and the next match is selected after it. A main range that holds none moves to the next match first, so the person sees what a replace changes.
-TextEditing::Result TextEditor::replaceMatch(std::string_view replacement) {
+text::Editing::Result TextEditor::replaceMatch(std::string_view replacement) {
     const Query& searched = requireQuery("replace");
     if (!isSearchable(searched)) {
         return {};
@@ -1212,13 +1212,13 @@ TextEditing::Result TextEditor::replaceMatch(std::string_view replacement) {
 
     const std::string text = text::Search::expand(document, searched.text, searched.options, *held, replacement);
     const std::size_t end = held->from + text.size();
-    TextEditing::Result result = editing.replace(held->from, held->to, text, text::Selection::cursor(end), text::Transaction::Kind::Command, now);
+    text::Editing::Result result = editing.replace(held->from, held->to, text, text::Selection::cursor(end), text::Transaction::Kind::Command, now);
     result.merge(findMatch(false));
     return result;
 }
 
 // Every match takes its replacement in one step of undo, and the carets follow the text they stood in.
-TextEditing::Result TextEditor::replaceMatches(std::string_view replacement) {
+text::Editing::Result TextEditor::replaceMatches(std::string_view replacement) {
     const Query& searched = requireQuery("replaceAll");
     if (!isSearchable(searched)) {
         return {};
@@ -1423,7 +1423,7 @@ bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
 
     // The native field types and moves the caret itself, while the keys that the app posts never reach it.
     if (nativeInput && !event.posted) {
-        return TextEditing::isNativeKey(event.key);
+        return input::EditingKeys::isNativeKey(event.key);
     }
 
     if (const std::optional<Choice> choice = isChoosing() ? findChoice(event) : std::nullopt) {
@@ -1452,14 +1452,14 @@ bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
     }
 
     const bool vertical = event.key == input::Key::Up || event.key == input::Key::Down;
-    const bool appleCaret = keys != TextEditing::Keys::Standard && modifiers.super && modifiers.alt && !modifiers.control;
-    const bool standardCaret = keys != TextEditing::Keys::Apple && modifiers.control && modifiers.alt && !modifiers.super;
+    const bool appleCaret = keys != input::EditingKeys::Convention::Standard && modifiers.super && modifiers.alt && !modifiers.control;
+    const bool standardCaret = keys != input::EditingKeys::Convention::Apple && modifiers.control && modifiers.alt && !modifiers.super;
     if (vertical && !modifiers.shift && (appleCaret || standardCaret)) {
         steps.push_back({.kind = Step::Kind::AddCaret, .down = event.key == input::Key::Down});
         return true;
     }
 
-    const std::optional<TextEditing::Binding> binding = TextEditing::findBinding(event, keys);
+    const std::optional<input::EditingKeys::Binding> binding = input::EditingKeys::find(event.key, event.modifiers, keys);
     if (!binding) {
         return false;
     }

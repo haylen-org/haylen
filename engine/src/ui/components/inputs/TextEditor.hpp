@@ -30,10 +30,11 @@
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/editing/CaretPlace.hpp"
+#include "input/EditingKeys.hpp"
+#include "text/CaretPlace.hpp"
+#include "text/Editing.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/LoupeSource.hpp"
-#include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextEditorView.hpp"
 
 namespace haylen::ui {
@@ -135,13 +136,13 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     }
 
     // Types the text of keys over every range, which a kind over the editor turns into the edits of its own, such as the pairs of brackets of code.
-    [[nodiscard]] virtual TextEditing::Result type(Context& context, std::string_view typed);
+    [[nodiscard]] virtual text::Editing::Result type(Context& context, std::string_view typed);
 
     // Runs a command of a key, which a kind over the editor may run its own way, such as a backspace between an empty pair of brackets.
-    [[nodiscard]] virtual TextEditing::Result runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around);
+    [[nodiscard]] virtual text::Editing::Result runCommand(text::Editing::Command command, bool extend, const text::Editing::Surroundings& around);
 
     // Follows an edit that the native field of the platform made, with the edits of its own that a kind over the editor adds after it, such as the indentation of a new line.
-    [[nodiscard]] virtual TextEditing::Result followNative(Context&, const TextEditing::Result&) {
+    [[nodiscard]] virtual text::Editing::Result followNative(Context&, const text::Editing::Result&) {
         return {};
     }
 
@@ -222,7 +223,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     [[nodiscard]] virtual bool isChoosing() const {
         return false;
     }
-    [[nodiscard]] virtual TextEditing::Result choose(Context&, Choice) {
+    [[nodiscard]] virtual text::Editing::Result choose(Context&, Choice) {
         return {};
     }
 
@@ -242,10 +243,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         view.setGaps(gaps);
     }
 
-    [[nodiscard]] TextEditing& getEditing() noexcept {
+    [[nodiscard]] text::Editing& getEditing() noexcept {
         return editing;
     }
-    [[nodiscard]] const TextEditing& getEditing() const noexcept {
+    [[nodiscard]] const text::Editing& getEditing() const noexcept {
         return editing;
     }
     [[nodiscard]] const TextEditorView& getView() const noexcept {
@@ -272,11 +273,11 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     }
 
     // The box of the caret at a position of the document, in UI coordinates, and the position under the pointer while it rests over the text of a line, which a finger never does.
-    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace target) const;
+    [[nodiscard]] math::Rect2D getCaretBox(text::CaretPlace target) const;
     [[nodiscard]] std::optional<std::size_t> findRestingOffset(Context& context) const;
 
     // Takes what an edit or a move of the carets changed: the clipboard, the view, the search and the events of the frame.
-    void note(Context& context, TextEditing::Result result);
+    void note(Context& context, text::Editing::Result result);
 
     // Puts the caret at a position of the document and scrolls it into the area.
     void goTo(Context& context, std::size_t offset);
@@ -290,7 +291,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // The positions of the document as the view counts them, in code points, and back, and where the top-left of the document lies in UI coordinates.
     [[nodiscard]] std::size_t toView(std::size_t offset) const;
-    [[nodiscard]] CaretPlace toView(const text::Selection::Range& range) const;
+    [[nodiscard]] text::CaretPlace toView(const text::Selection::Range& range) const;
     [[nodiscard]] std::size_t toDocument(std::size_t position) const;
     [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
@@ -314,7 +315,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         };
 
         Kind kind = Kind::Command;
-        TextEditing::Command command = TextEditing::Command::MoveLeft;
+        text::Editing::Command command = text::Editing::Command::MoveLeft;
         bool extend = false;
         bool down = false;
         char32_t character = 0;
@@ -339,7 +340,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // The state of a document that the editor stopped showing, with the place it showed from.
     struct Kept {
-        TextEditing::State state;
+        text::Editing::State state;
         Place place;
     };
 
@@ -436,12 +437,12 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void applySteps(Context& context);
 
     // Notes what the native field typed, with what the kind over the editor adds to it.
-    void takeNative(Context& context, const TextEditing::Result& taken);
+    void takeNative(Context& context, const text::Editing::Result& taken);
     // Runs the moves by rows, the undo and the redo that the person asked of the native field.
     void runNativeCommands(Context& context, TextSession& session, ItemStack::Id editorId);
 
     // Adds a caret on the line above the first caret or below the last one.
-    [[nodiscard]] TextEditing::Result addCaret(bool down);
+    [[nodiscard]] text::Editing::Result addCaret(bool down);
 
     // Moves the scroll so the main caret shows inside the area, across and along.
     void followCaret(Context& context);
@@ -465,10 +466,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void settleMatches();
 
     // Runs the commands that follow the search.
-    [[nodiscard]] TextEditing::Result findMatch(bool backward);
-    [[nodiscard]] TextEditing::Result selectMatches();
-    [[nodiscard]] TextEditing::Result replaceMatch(std::string_view replacement);
-    [[nodiscard]] TextEditing::Result replaceMatches(std::string_view replacement);
+    [[nodiscard]] text::Editing::Result findMatch(bool backward);
+    [[nodiscard]] text::Editing::Result selectMatches();
+    [[nodiscard]] text::Editing::Result replaceMatch(std::string_view replacement);
+    [[nodiscard]] text::Editing::Result replaceMatches(std::string_view replacement);
 
     // Returns the query of the search, and throws for a command that needs one while the editor has none.
     const Query& requireQuery(std::string_view command) const;
@@ -480,7 +481,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
 
     // The position under a point in UI coordinates.
-    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const;
+    [[nodiscard]] text::CaretPlace hitTest(math::Vec2 point) const;
 
     // Places the handles of touch editing at the ends of the main range, or at the main caret, inside the box of the lines.
     void placeHandles(TextSession& session, const Geometry& geometry) const;
@@ -492,7 +493,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 
-    [[nodiscard]] static bool isEditingCommand(TextEditing::Command command) noexcept;
+    [[nodiscard]] static bool isEditingCommand(text::Editing::Command command) noexcept;
 
     std::string documentName;
     std::map<std::string, Kept, std::less<>> documents;
@@ -519,7 +520,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     // Where a press with Shift and Alt started a rectangular selection, as the line and the column that its drag selects from.
     std::optional<std::pair<std::size_t, std::size_t>> rectangleAnchor;
 
-    TextEditing editing{TextEditing::Options{.multiline = true}};
+    text::Editing editing{text::Editing::Options{.multiline = true}};
     TextEditorView view;
     std::optional<text::ChangeSet> unseen;
     bool viewStale = false;
@@ -529,7 +530,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // What the editor ran with in the frame it last drew, which the keys it hears before the next frame read.
     ItemStack::Id item = 0;
-    TextEditing::Keys keys = TextEditing::Keys::Standard;
+    input::EditingKeys::Convention keys = input::EditingKeys::Convention::Standard;
     bool editingNow = false;
     std::optional<text::Selection> keptSelection;
     bool nativeInput = false;

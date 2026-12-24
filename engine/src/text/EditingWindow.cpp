@@ -1,14 +1,13 @@
-#include "ui/editing/TextWindow.hpp"
+#include "text/EditingWindow.hpp"
 
 #include <algorithm>
+#include <string>
 
-#include "text/SpanDiff.hpp"
-
-namespace haylen::ui {
+namespace haylen::text {
 
 // The window starts with the paragraphs of the selection and takes the paragraph before it and the one after it in turn while they fit, so the caret keeps the text around it on both sides. Paragraphs that are longer than the bound together keep the selection with as much text on each side as the bound leaves.
-TextWindow TextWindow::find(const text::Document& document, std::size_t from, std::size_t to, std::size_t limit) {
-    using Unit = text::Document::Unit;
+EditingWindow EditingWindow::find(const Document& document, std::size_t from, std::size_t to, std::size_t limit) {
+    using Unit = Document::Unit;
     if (document.count(Unit::CodePoint) <= limit) {
         return {0, document.size()};
     }
@@ -46,13 +45,43 @@ TextWindow TextWindow::find(const text::Document& document, std::size_t from, st
     return {start, stop};
 }
 
-text::ChangeSet::Change TextWindow::diff(const text::Document& document, std::string_view edited) const {
-    return text::SpanDiff::find(document, begin, end, edited);
+ChangeSet::Change EditingWindow::diff(const Document& document, std::string_view edited) const {
+    const std::string current = document.getText(begin, end);
+    const std::size_t shorter = std::min(current.size(), edited.size());
+
+    std::size_t prefix = 0;
+    while (prefix < shorter && current[prefix] == edited[prefix]) {
+        ++prefix;
+    }
+
+    prefix = toBoundary(document, begin + prefix) - begin;
+
+    std::size_t suffix = 0;
+    while (suffix < shorter - prefix && current[current.size() - 1 - suffix] == edited[edited.size() - 1 - suffix]) {
+        ++suffix;
+    }
+
+    // The common end starts on a character of the window, which starts the same character of the edited text, since their bytes are the same from there.
+    while (suffix > 0 && !document.isBoundary(end - suffix)) {
+        --suffix;
+    }
+
+    const std::string_view inserted = edited.substr(prefix, edited.size() - suffix - prefix);
+    return {.from = begin + prefix, .to = end - suffix, .text = std::string(inserted)};
 }
 
-std::size_t TextWindow::measure(const text::Document& document, std::size_t first, std::size_t last) {
-    using Unit = text::Document::Unit;
+std::size_t EditingWindow::measure(const Document& document, std::size_t first, std::size_t last) {
+    using Unit = Document::Unit;
     return document.convert(last, Unit::Byte, Unit::CodePoint) - document.convert(first, Unit::Byte, Unit::CodePoint);
 }
 
-} // namespace haylen::ui
+std::size_t EditingWindow::toBoundary(const Document& document, std::size_t offset) {
+    std::size_t at = offset;
+    while (at > 0 && !document.isBoundary(at)) {
+        --at;
+    }
+
+    return at;
+}
+
+} // namespace haylen::text

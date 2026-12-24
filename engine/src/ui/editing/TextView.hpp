@@ -11,8 +11,8 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Style.hpp"
-#include "ui/editing/CaretPlace.hpp"
-#include "ui/editing/ShownText.hpp"
+#include "text/CaretPlace.hpp"
+#include "text/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
 
 namespace haylen::ui {
@@ -20,7 +20,7 @@ namespace haylen::ui {
 class Context;
 
 // The text of a field as it shows: one layout for each paragraph of its document, stacked from the top, where a secret shows one bullet for each character so positions stay the same. It finds the carets of a position, splits the caret where the direction of the text changes, hit tests points, moves the caret on screen across paragraphs and finds the boxes of a selection. Positions are code points of the document, and points are relative to the top-left of the text block.
-class TextView final : public ShownText {
+class TextView final : public text::ShownText {
   public:
     // The caret where the next character goes, and where the direction of the text changes the second caret at the end of the character before it.
     struct Caret {
@@ -61,16 +61,16 @@ class TextView final : public ShownText {
     // The direction of the first paragraph, which places a field of one line from the side its text starts.
     [[nodiscard]] bool isRightToLeft() const noexcept;
 
-    [[nodiscard]] Caret getCaret(CaretPlace place) const;
-    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace place) const override {
+    [[nodiscard]] Caret getCaret(text::CaretPlace place) const;
+    [[nodiscard]] math::Rect2D getCaretBox(text::CaretPlace place) const override {
         return getCaret(place).main;
     }
-    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const override;
-    [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
+    [[nodiscard]] text::CaretPlace hitTest(math::Vec2 point) const override;
+    [[nodiscard]] text::CaretPlace moveAcross(text::CaretPlace place, bool right) const override;
 
     // The line above or below is in the paragraph before or after when the line is the first or the last of its paragraph.
-    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down, float x) const override;
-    [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
+    [[nodiscard]] text::CaretPlace moveAlong(text::CaretPlace place, bool down, float x) const override;
+    [[nodiscard]] text::CaretPlace getRowEdge(text::CaretPlace place, bool end) const override;
 
     // Appends the boxes a selection covers to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
@@ -98,7 +98,7 @@ class TextView final : public ShownText {
     [[nodiscard]] std::size_t findParagraph(std::size_t position) const noexcept;
 
     // The place in the layout of the paragraph that holds it.
-    [[nodiscard]] static CaretPlace getLocal(const Paragraph& paragraph, CaretPlace place) noexcept;
+    [[nodiscard]] static text::CaretPlace getLocal(const Paragraph& paragraph, text::CaretPlace place) noexcept;
 
     std::string shown;
     std::u32string codePoints;

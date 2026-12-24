@@ -527,6 +527,7 @@ set(HAYLEN_TEST_SOURCES
   input/ContractActionsTests.cpp
   input/GlyphSetsTests.cpp
   input/RecordingTests.cpp
+  input/EditingKeysTests.cpp
   input/InputPluginTests.cpp
   input/InputTests.cpp
   input/PointerEmulationTests.cpp
@@ -749,6 +750,8 @@ set(HAYLEN_TEST_SOURCES
   text/ChangeSetTests.cpp
   text/ColorGlyphTests.cpp
   text/DocumentTests.cpp
+  text/EditingTests.cpp
+  text/EditingWindowTests.cpp
   text/EffectsServiceTests.cpp
   text/FontFormatsTests.cpp
   text/FontLibraryTests.cpp
@@ -792,12 +795,10 @@ set(HAYLEN_TEST_SOURCES
   ui/DisplayListTests.cpp
   ui/editing/CodeTypingTests.cpp
   ui/editing/EditableTextTests.cpp
-  ui/editing/TextEditingTests.cpp
   ui/editing/TextFieldLayoutTests.cpp
   ui/editing/TextHandlesTests.cpp
   ui/editing/TextHandlesViewTests.cpp
   ui/editing/TextSessionTests.cpp
-  ui/editing/TextWindowTests.cpp
   ui/FilePreviewsServiceTests.cpp
   ui/FocusRingTests.cpp
   ui/FocusSearchTests.cpp

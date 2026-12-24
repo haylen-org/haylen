@@ -134,9 +134,9 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] core::Json writeCompare(std::string_view name) const;
 
   protected:
-    [[nodiscard]] TextEditing::Result type(Context& context, std::string_view typed) override;
-    [[nodiscard]] TextEditing::Result runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around) override;
-    [[nodiscard]] TextEditing::Result followNative(Context& context, const TextEditing::Result& taken) override;
+    [[nodiscard]] text::Editing::Result type(Context& context, std::string_view typed) override;
+    [[nodiscard]] text::Editing::Result runCommand(text::Editing::Command command, bool extend, const text::Editing::Surroundings& around) override;
+    [[nodiscard]] text::Editing::Result followNative(Context& context, const text::Editing::Result& taken) override;
     void noteEdit(const text::ChangeSet& changes) override;
     void noteReplaced() override;
     void noteSelection() override;
@@ -158,7 +158,7 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] bool isChoosing() const override {
         return services.isChoosing();
     }
-    [[nodiscard]] TextEditing::Result choose(Context& context, Choice choice) override;
+    [[nodiscard]] text::Editing::Result choose(Context& context, Choice choice) override;
     void renderPopups(Context& context) override;
     [[nodiscard]] bool holdsPoint(math::Vec2 point) const override {
         return services.contains(point);

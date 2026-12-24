@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,8 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::input {
@@ -641,6 +644,82 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_NE(lua("input.editText({text = 'A', keyboard = 'emoji'})").find("The option \"keyboard\" of a text field must be \"text\", \"multiline\""), std::string::npos);
     EXPECT_NE(lua("input.editText({})").find("A text field needs its \"text\" as a string."), std::string::npos);
     EXPECT_NE(lua("input.editText({text = 'A', colour = 1})").find("Unknown option \"colour\""), std::string::npos);
+}
+
+// The same app edits its field where the platform has a native field, which reports what it did, and where it has none, as on Windows and Linux, from the characters and the keys of the window. It hears the same text, selection and actions, and never the keys.
+TEST(InputAppTest, EditsATextFieldTheAppDrawsTheSameWithAndWithoutANativeField) {
+    using haylen::platform::Event;
+    using haylen::platform::TextInput;
+    struct Step {
+        TextInput::Edit edit{};
+        std::optional<TextInput::Action> action{};
+        char32_t character = 0;
+        haylen::input::Key key = haylen::input::Key::Unknown;
+        haylen::input::KeyModifiers modifiers{};
+    };
+
+    // clang-format off
+    const auto play = [](bool native) {
+        test::LuaFixture fixture;
+        fixture.device().setNativeTextInput(native);
+        fixture.runLua(R"(
+            local input = require('haylen.input')
+            heard = {}
+            local function show(text, first, last)
+                input.editText({text = text, selectionStart = first, selectionEnd = last, width = 400, height = 60})
+            end
+            input.on('textEdited', function(e)
+                heard[#heard + 1] = e.text .. '|' .. e.selectionStart .. '-' .. e.selectionEnd
+                show(e.text, e.selectionStart, e.selectionEnd)
+            end)
+            input.on('textAction', function(e)
+                heard[#heard + 1] = e.action
+                if e.action == 'submit' then input.finishText() end
+            end)
+            for _, kind in ipairs({'keyDown', 'keyUp', 'character'}) do
+                input.on(kind, function() heard[#heard + 1] = kind end)
+            end
+            show('', 0, 0)
+        )");
+        const bool apple = fixture.engine().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
+        const haylen::input::KeyModifiers primary{.control = !apple, .super = apple};
+        const std::vector<Step> steps{
+            {.edit = {.text = "Z", .selectionStart = 1, .selectionEnd = 1}, .character = U'Z'},
+            {.edit = {.text = "Z\xC3\xB3", .selectionStart = 2, .selectionEnd = 2}, .character = U'\u00F3'},
+            {.edit = {.text = "Z\xC3\xB3!", .selectionStart = 3, .selectionEnd = 3}, .character = U'!'},
+            {.edit = {.text = "Z\xC3\xB3", .selectionStart = 2, .selectionEnd = 2}, .key = haylen::input::Key::Backspace},
+            {.edit = {.text = "Z\xC3\xB3", .selectionStart = 1, .selectionEnd = 2}, .key = haylen::input::Key::Left, .modifiers = {.shift = true}},
+            {.edit = {.text = "Z\xC3\xB3", .selectionStart = 0, .selectionEnd = 2}, .key = haylen::input::Key::Left, .modifiers = {.shift = true}},
+            {.edit = {.text = "A", .selectionStart = 1, .selectionEnd = 1}, .character = U'A'},
+            {.action = TextInput::Action::Undo, .key = haylen::input::Key::Z, .modifiers = primary},
+            {.action = TextInput::Action::Next, .key = haylen::input::Key::Tab},
+            {.action = TextInput::Action::Previous, .key = haylen::input::Key::Tab, .modifiers = {.shift = true}},
+            {.action = TextInput::Action::Cancel, .key = haylen::input::Key::Escape},
+            {.action = TextInput::Action::Submit, .key = haylen::input::Key::Enter},
+        };
+        for (const Step& step : steps) {
+            Event event{.type = Event::Type::Character, .character = step.character};
+            if (native) {
+                event = {.type = step.action ? Event::Type::TextAction : Event::Type::TextEdited, .textEdit = step.edit, .textAction = step.action.value_or(TextInput::Action::Submit)};
+                event.textEdit.field = haylen::input::AppTextField::kField;
+            } else if (step.character == 0) {
+                event = {.type = Event::Type::KeyDown, .key = step.key, .modifiers = step.modifiers};
+            }
+
+            fixture.engine().handleEvent(event);
+            if (event.type == Event::Type::KeyDown) {
+                event.type = Event::Type::KeyUp;
+                fixture.engine().handleEvent(event);
+            }
+
+            fixture.frames(60);
+        }
+
+        return fixture.lua("return table.concat(heard, ' ')");
+    };
+    // clang-format on
+    EXPECT_EQ(play(true), "Z|1-1 Z\xC3\xB3|2-2 Z\xC3\xB3!|3-3 Z\xC3\xB3|2-2 Z\xC3\xB3|1-2 Z\xC3\xB3|0-2 A|1-1 Z\xC3\xB3|0-2 next previous cancel submit");
+    EXPECT_EQ(play(false), play(true));
 }
 
 // An app that only shows back what it hears gets undo and redo for its field, as an edit like any other and never as an action.

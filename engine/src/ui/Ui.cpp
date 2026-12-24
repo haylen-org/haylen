@@ -724,13 +724,13 @@ ui::FocusNavigator::Owner Ui::getFocusOwner() const noexcept {
     return getKeysFocus().getOwner();
 }
 
-// A text field that edits takes every key, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself. The GUIs of the surface that holds the keys take them the same way in place of those of the screen.
+// A text field that edits takes every key, also one that the app draws, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself. The GUIs of the surface that holds the keys take them the same way in place of those of the screen.
 input::ActionMap::Capture Ui::getCapture() const {
     using Action = ui::NavigationInput::Action;
     const ui::GuiLayer& layer = focusedSurface != nullptr ? focusedSurface->getGuiLayer() : *guiLayer;
     const ui::GuiLayer::Focused focused = layer.findFocused();
     const bool holding = focused.node != nullptr && focused.node->holdsKeysAndGamepads();
-    input::ActionMap::Capture capture{.keyboard = holding || getKeysContext().getBackend().isEditingText()};
+    input::ActionMap::Capture capture{.keyboard = holding || getKeysContext().getBackend().isEditingText() || owner->getService<input::AppTextField>().isEditing()};
     // A node that holds the keys and the gamepads, such as a key capture that listens or the view of an embedded app, hears every gamepad, and the navigation the gamepads that the UI hears.
     if (holding) {
         capture.buttons.set();

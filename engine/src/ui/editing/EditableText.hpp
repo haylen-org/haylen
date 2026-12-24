@@ -22,10 +22,11 @@
 #include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
+#include "input/EditingKeys.hpp"
+#include "text/CaretPlace.hpp"
+#include "text/Editing.hpp"
 #include "ui/ClampedScroll.hpp"
-#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/LoupeSource.hpp"
-#include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
 #include "ui/editing/TextView.hpp"
 
@@ -35,7 +36,7 @@ class Context;
 class Painter;
 class TextSession;
 
-// A themed text field of one line, or of many lines that wrap at its width, over the document of `TextEditing` and the view of `TextView`, which the place that shows the field keeps for as long as the field lives. The keys and the text that the field hears while it edits wait until it draws next, where it applies them in the order they came, together with the presses of the mouse and the finger, the edits of the native field of the platform through the text session, and the commands of an edit menu. What the field shows lands in a look that its node paints: the field and its text into the paint of the node, the selection and the caret into their layers and the scroll bar into its highlight, so a caret that blinks records only its layer.
+// A themed text field of one line, or of many lines that wrap at its width, over the document of `text::Editing` and the view of `TextView`, which the place that shows the field keeps for as long as the field lives. The keys and the text that the field hears while it edits wait until it draws next, where it applies them in the order they came, together with the presses of the mouse and the finger, the edits of the native field of the platform through the text session, and the commands of an edit menu. What the field shows lands in a look that its node paints: the field and its text into the paint of the node, the selection and the caret into their layers and the scroll bar into its highlight, so a caret that blinks records only its layer.
 class EditableText final : public LoupeSource {
   public:
     // The scroll of the lines of a field of many lines, and its scroll bar, which shows while its text is taller than its area when the app asks for it.
@@ -195,7 +196,7 @@ class EditableText final : public LoupeSource {
         };
 
         Kind kind = Kind::Command;
-        TextEditing::Command command = TextEditing::Command::MoveLeft;
+        text::Editing::Command command = text::Editing::Command::MoveLeft;
         bool extend = false;
         char32_t character = 0;
     };
@@ -245,15 +246,15 @@ class EditableText final : public LoupeSource {
     void restore(Context& context);
 
     // Notes the result of an edit: what changed for the platform and the blink, the handles that typing hides, and the text that a copy or a cut put on the clipboard.
-    void note(Context& context, const TextEditing::Result& result);
+    void note(Context& context, const text::Editing::Result& result);
 
     // The positions of the document as the view counts them, in code points, and back.
     [[nodiscard]] std::size_t toView(std::size_t offset) const;
-    [[nodiscard]] CaretPlace toView(const text::Selection::Range& range) const;
+    [[nodiscard]] text::CaretPlace toView(const text::Selection::Range& range) const;
     [[nodiscard]] std::size_t toDocument(std::size_t position) const;
 
     // The position of the document under a point in UI coordinates.
-    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const;
+    [[nodiscard]] text::CaretPlace hitTest(math::Vec2 point) const;
 
     // Puts the text that a screen reader asked for in place of its characters, through the editing while the field edits and into the value otherwise, and returns whether the value changed.
     [[nodiscard]] bool replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);
@@ -271,7 +272,7 @@ class EditableText final : public LoupeSource {
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, ItemStack::Id id, math::Vec2 offset);
     void placeHandles(TextSession& session, ItemStack::Id id, const Geometry& geometry);
 
-    TextEditing editing;
+    text::Editing editing;
     TextView view;
     Look look;
     std::vector<Step> steps;
@@ -288,7 +289,7 @@ class EditableText final : public LoupeSource {
 
     // What the field ran with in the frame it last drew, which the keys it hears before the next frame read.
     ItemStack::Id item = 0;
-    TextEditing::Keys keys = TextEditing::Keys::Standard;
+    input::EditingKeys::Convention keys = input::EditingKeys::Convention::Standard;
     bool editingNow = false;
     std::optional<text::Selection> keptSelection;
     bool multiline = false;
