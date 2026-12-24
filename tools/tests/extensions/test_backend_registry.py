@@ -1,5 +1,7 @@
 import dataclasses
 import re
+import types
+from importlib import metadata
 
 import pytest
 
@@ -35,7 +37,14 @@ class BackendRegistryTest:
 
     def test_an_extension_that_does_not_load_stops_the_commands_that_need_targets(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry([FakeBackend, FakeBackend.variant("BrokenBackend", FAILURE="its module needs a newer tooling")])
-        with pytest.raises(IncompatibleExtensionError, match=re.escape('The backend "BrokenBackend" does not load, since it is not a backend of Haylen or it fails as it starts.')):
+        with pytest.raises(IncompatibleExtensionError, match=re.escape('The backend "BrokenBackend" does not load, since it fails with "RuntimeError: its module needs a newer tooling".')):
+            registry.target("fake")
+
+    def test_refuses_two_packages_that_bring_a_backend_of_one_name(self, tmp_path, monkeypatch):
+        points = [types.SimpleNamespace(name="fake", load=lambda: FakeBackend), types.SimpleNamespace(name="fake", load=lambda: FakeBackend.variant("Twin"))]
+        monkeypatch.setattr(metadata, "entry_points", lambda group: points if group == Contract.BACKEND_GROUP else [])
+        registry = BackendRegistry.discover(ToolingFixture(tmp_path).context)
+        with pytest.raises(IncompatibleExtensionError, match=re.escape('2 installed packages bring the backend "fake", so nothing tells which one serves its targets.')):
             registry.target("fake")
 
     def test_refuses_two_backends_of_one_target(self, tmp_path):
@@ -71,5 +80,5 @@ class BackendRegistryTest:
         registry = BackendRegistry(fixture.context, [("fake", lambda: FakeBackend)], [("limited", lambda: limited)])
         target = registry.target("fake")
         assert limited(fixture.context).describe().targets[0].mismatch(target) == 'It lacks the capabilities "dynamicLibraries" that the backend needs.'
-        with pytest.raises(UnsupportedTargetError, match=re.escape('No installed engine port builds the engine for "fake"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('The installed engine port "limited" builds for that system, but does not match. It lacks the capabilities "dynamicLibraries"')):
             registry.port_for(target)

@@ -1,3 +1,5 @@
+import operator
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
@@ -62,18 +64,17 @@ class BackendRegistry:
         """Finds every backend and engine port that the Python environment of the tooling has installed."""
         backends = [(point.name, point.load) for point in metadata.entry_points(group=Contract.BACKEND_GROUP)]
         ports = [(point.name, point.load) for point in metadata.entry_points(group=Contract.ENGINE_PORT_GROUP)]
-        return BackendRegistry(context, sorted(backends), sorted(ports))
+        return BackendRegistry(context, sorted(backends, key=operator.itemgetter(0)), sorted(ports, key=operator.itemgetter(0)))
 
     def load_backend(self, name: str, loader: Callable[[], type]) -> BackendRegistry.Entry | None:
         try:
             backend = loader()(self.context)
             description = backend.describe() if isinstance(backend, PlatformBackend) else None
-        except Exception:
-            description = None
+        except Exception as error:
+            self.problems.append(f'The backend "{name}" does not load, since it fails with "{BackendRegistry.reason(error)}". Install a version of it that works with this tooling, or uninstall it.')
+            return None
         if description is None:
-            self.problems.append(
-                f'The backend "{name}" does not load, since it is not a backend of Haylen or it fails as it starts. Install a version of it that works with this tooling, or uninstall it.'
-            )
+            self.problems.append(f'The backend "{name}" does not load, since it is not a backend of Haylen. Install a version of it that works with this tooling, or uninstall it.')
             return None
         if description.contract != Contract.BACKEND:
             self.problems.append(
@@ -86,12 +87,13 @@ class BackendRegistry:
         try:
             port = loader()(self.context)
             description = port.describe() if isinstance(port, EnginePort) else None
-        except Exception:
-            description = None
-        if description is None:
+        except Exception as error:
             self.problems.append(
-                f'The engine port "{name}" does not load, since it is not an engine port of Haylen or it fails as it starts. Install a version of it that works with this tooling, or uninstall it.'
+                f'The engine port "{name}" does not load, since it fails with "{BackendRegistry.reason(error)}". Install a version of it that works with this tooling, or uninstall it.'
             )
+            return None
+        if description is None:
+            self.problems.append(f'The engine port "{name}" does not load, since it is not an engine port of Haylen. Install a version of it that works with this tooling, or uninstall it.')
             return None
         if description.contract != Contract.ENGINE_PORT:
             self.problems.append(
@@ -101,6 +103,12 @@ class BackendRegistry:
         return BackendRegistry.Port(name, port, description)
 
     @staticmethod
+    def reason(error: Exception) -> str:
+        """What an extension that does not load failed with, which tells its author what to change, such as the field that its description lacks."""
+        text = str(error).strip()
+        return f"{type(error).__name__}: {text}" if text else type(error).__name__
+
+    @staticmethod
     def type_prefix(backend: str) -> str:
         """The name of a backend in camelCase, which the contribution types of the backend take in front, such as `testPort` for `test-port`."""
         first, *others = backend.split("-")
@@ -108,6 +116,10 @@ class BackendRegistry:
 
     def check_names(self) -> None:
         """Refuses a contribution type that is neither a type of the core nor named after its backend, and two extensions that declare one target, one section of `haylen.json` or one contribution type of a platform, since nothing could tell which one serves it."""
+        for kind, installed in (("backend", self.entries), ("engine port", self.ports)):
+            for name, count in Counter(extension.name for extension in installed).items():
+                if count > 1:
+                    self.problems.append(f'{count} installed packages bring the {kind} "{name}", so nothing tells which one serves its targets. Keep one of them.')
         seen: dict[str, str] = {}
         for entry in self.entries:
             prefix = BackendRegistry.type_prefix(entry.description.name)
@@ -175,13 +187,17 @@ class BackendRegistry:
     def port_for(self, target: AppTarget) -> tuple[BackendRegistry.Port, EngineTarget]:
         """Returns the engine port that builds the engine for a backend target, which it finds by the system, environment, toolchain, binary interfaces and capabilities of its targets, never by their names."""
         self.require_healthy()
+        system = target.target
+        reasons = []
         for port in self.ports:
             for candidate in port.description.targets:
-                if candidate.mismatch(target) is None:
+                reason = candidate.mismatch(target)
+                if reason is None:
                     return port, candidate
-        system = target.target
+                if (candidate.target.system, candidate.target.environment) == (system.system, system.environment):
+                    reasons.append(f'The installed engine port "{port.name}" builds for that system, but does not match. {reason}')
         raise UnsupportedTargetError(
-            f'No installed engine port builds the engine for "{target.name}", which runs on "{system.system}" on "{system.environment.value}" with "{system.toolchain}". Install the port of that target into the environment of the tooling.'
+            f'No installed engine port builds the engine for "{target.name}", which runs on "{system.system}" on "{system.environment.value}" with "{system.toolchain}". {" ".join(reasons) or "Install the port of that target into the environment of the tooling."}'
         )
 
     def override_sections(self) -> Mapping[str, OverrideSection]:
