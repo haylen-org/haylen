@@ -808,6 +808,20 @@ TEST_F(ModuleReloadTest, KeepsTheOldModuleAfterASyntaxErrorAndResumesOnceFixed) 
     EXPECT_EQ(lua("return counter.update()"), "v2");
 }
 
+// Two modules that require each other put their values in `package.loaded` before they end, and such a module reloads in place like any other, also after a reload of it failed.
+TEST_F(ModuleReloadTest, ReloadsAModuleThatPutsItselfInTheLoadedModules) {
+    const std::string head = "local M = {hits = 0} package.loaded[...] = M ";
+    for (const std::string& tail : {std::string(" return M"), std::string()}) {
+        SCOPED_TRACE(tail);
+        start({{"source/world.lua", head + "function M.hit() M.hits = M.hits + 1 return M.hits end" + tail}, {"source/main.lua", "world = require('world') world.hit()"}});
+        edit({{"source/world.lua", head + "error('The module failed.')"}});
+        EXPECT_NE(fixture->engine().getError(), nullptr);
+        edit({{"source/world.lua", head + "function M.hit() M.hits = M.hits + 10 return M.hits end" + tail}});
+        EXPECT_FALSE(restarted());
+        EXPECT_EQ(lua("return world.hit() .. ' ' .. tostring(world == require('world'))"), "11 true");
+    }
+}
+
 TEST_F(ModuleReloadTest, UndoesRegistrationsOfAFailedRun) {
     start({{"source/radio.lua", "local events = require('haylen.events') events.on('ping', function() heard = (heard or 0) + 1 end) return {}"},
         {"source/main.lua", "events = require('haylen.events') require('radio')"}});

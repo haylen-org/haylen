@@ -49,6 +49,10 @@ class ModuleReloader final {
 
     [[nodiscard]] static std::string_view getKind(lua_State* L, int index) noexcept;
 
+    // Push and set the value of the module in `package.loaded`.
+    void pushLoaded();
+    void setLoaded(int index);
+
     // Leaves the value that the field keeps on the stack, from the value of the last load at `base`, the live value and the value of the new load.
     void pushMerged(int base, int live, int fresh, const std::string& field);
     void mergeTable(int live, int fresh, int base, const std::string& field);

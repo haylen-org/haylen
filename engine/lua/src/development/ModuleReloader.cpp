@@ -78,6 +78,9 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     };
     // clang-format on
 
+    // A module may put its value in `package.loaded` itself before it ends, for the modules that require it back, so the live value stands there again after the run.
+    pushLoaded();
+    const int live = top + 4;
     graph.beginLoad(state, file, owner);
     lua_pushvalue(state, chunk);
     lua_pushstring(state, name.c_str());
@@ -87,6 +90,7 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
         Runtime::protectedCall(state, 2, 1);
     } catch (const haylen::core::AppError& error) {
         graph.endLoad(state, false);
+        setLoaded(live);
         abandon();
         return {.status = Status::Failed, .error = error};
     }
@@ -95,17 +99,17 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
 
     if (lua_isnil(state, -1)) {
         lua_pop(state, 1);
-        lua_pushboolean(state, 1);
+        pushLoaded();
+        if (lua_isnil(state, -1) || lua_rawequal(state, -1, live) != 0) {
+            lua_pop(state, 1);
+            lua_pushboolean(state, 1);
+        }
     }
 
-    const int fresh = top + 4;
+    const int fresh = top + 5;
+    setLoaded(live);
     lua_pushnil(state);
     lua_setmetatable(state, staging);
-
-    lua_getfield(state, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
-    lua_getfield(state, -1, name.c_str());
-    lua_remove(state, -2);
-    const int live = top + 5;
     ModuleGraph::pushSnapshot(state, file);
 
     if (!lua_istable(state, -1)) {
@@ -175,6 +179,20 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     module.source = source;
     lua_settop(state, top);
     return {.status = Status::Patched};
+}
+
+void ModuleReloader::pushLoaded() {
+    lua_getfield(state, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    lua_getfield(state, -1, name.c_str());
+    lua_remove(state, -2);
+}
+
+void ModuleReloader::setLoaded(int index) {
+    const int value = lua_absindex(state, index);
+    lua_getfield(state, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+    lua_pushvalue(state, value);
+    lua_setfield(state, -2, name.c_str());
+    lua_pop(state, 1);
 }
 
 void ModuleReloader::finish() {
