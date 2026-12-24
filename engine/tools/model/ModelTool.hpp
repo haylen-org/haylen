@@ -1,17 +1,20 @@
 #pragma once
 
+#include <optional>
 #include <ostream>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "common/CommandLine.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "model/ClipPreparer.hpp"
+#include "model/NavMeshBaker.hpp"
 #include "model/ProbeRooms.hpp"
 
 namespace haylen::tools::model {
 
-// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models and textures of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files, bakes the light of the scenes that they show into lightmaps and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
+// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models and textures of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files, bakes the light of the scenes that they show into lightmaps, bakes the ground of those scenes into navigation meshes and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
 class ModelTool final {
   public:
     ModelTool(std::ostream& output, std::ostream& errors);
@@ -29,6 +32,13 @@ class ModelTool final {
 
     // Where the probes of a room stand and how large their box is, as the end of a sentence.
     [[nodiscard]] static std::string describeRoom(const ProbeRooms::Room& room);
+    void runNavMesh(common::CommandLine& arguments);
+
+    // Reads the areas of `--areas`, each the name of a node and an area apart by an equals sign, such as `Lake=water`.
+    [[nodiscard]] static std::vector<NavMeshBaker::Area> takeAreas(common::CommandLine& arguments);
+
+    // Reads the box of `--bounds`, six numbers in meters, or nothing without the option.
+    [[nodiscard]] static std::optional<math::Box3D> takeBounds(common::CommandLine& arguments);
     void runPrepare(common::CommandLine& arguments);
     void runTexture(common::CommandLine& arguments);
     void runVertexAnimation(common::CommandLine& arguments);

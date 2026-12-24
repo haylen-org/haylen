@@ -250,7 +250,7 @@ scene.push(level)
 
 ### navigation3d.decodeNavMesh(bytes, name)
 
-Reads the bytes of a `.navmesh` file, a Lua string that [`mesh:encode`](#meshencode) wrote, such as one read from the storage of the app, and returns a [`NavMesh3D`](#navmesh3d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh3d`.
+Reads the bytes of a `.navmesh` file, a Lua string that [`mesh:encode`](#meshencode) or the command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) wrote, such as one read from the storage of the app, and returns a [`NavMesh3D`](#navmesh3d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh3d`.
 
 ```lua
 local assets = require('haylen.assets')

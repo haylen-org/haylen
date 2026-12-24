@@ -555,6 +555,7 @@ set(HAYLEN_TEST_SOURCES
   model/ImpostorBakerTests.cpp
   model/LightmapBakerTests.cpp
   model/ModelPreparerTests.cpp
+  model/NavMeshBakerTests.cpp
   model/TextureEncoderTests.cpp
   model/VertexAnimationBakerTests.cpp
   net/BitStreamTests.cpp

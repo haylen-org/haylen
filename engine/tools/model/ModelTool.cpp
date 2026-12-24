@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "model/BooleanBaker.hpp"
 #include "model/CollisionBaker.hpp"
 #include "model/FractureBaker.hpp"
@@ -16,6 +17,7 @@
 #include "model/LightmapCopies.hpp"
 #include "model/LightmapPages.hpp"
 #include "model/ModelPreparer.hpp"
+#include "model/NavMeshBaker.hpp"
 #include "model/TextureEncoder.hpp"
 #include "model/VertexAnimationBaker.hpp"
 
@@ -29,7 +31,7 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"prepare\", \"texture\" or \"vertex-animation\".");
+        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" or \"vertex-animation\".");
     }
 
     const std::string& command = arguments.front();
@@ -44,6 +46,8 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
         runImpostors(rest);
     } else if (command == "lightmaps") {
         runLightmaps(rest);
+    } else if (command == "navmesh") {
+        runNavMesh(rest);
     } else if (command == "prepare") {
         runPrepare(rest);
     } else if (command == "texture") {
@@ -51,7 +55,7 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
     } else if (command == "vertex-animation") {
         runVertexAnimation(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"prepare\", \"texture\" and \"vertex-animation\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" and \"vertex-animation\".");
     }
 }
 
@@ -169,6 +173,26 @@ std::string ModelTool::describeRoom(const ProbeRooms::Room& room) {
     return std::format("{}, a box of {:.1f} by {:.1f} by {:.1f} meters", place, room.size.x, room.size.y, room.size.z);
 }
 
+void ModelTool::runNavMesh(common::CommandLine& arguments) {
+    NavMeshBaker::Request request;
+    request.app = arguments.takeOption("app");
+    request.model = arguments.takeOption("model");
+    request.output = arguments.takeOption("output");
+    request.moving = arguments.takeList("moving");
+    request.areas = takeAreas(arguments);
+    request.options = arguments.takeOptions<NavMeshBaker::Options>();
+    request.options.settings.bounds = takeBounds(arguments);
+    arguments.finish();
+
+    const NavMeshBaker::Result result = NavMeshBaker::bake(request);
+    for (const std::string& node : result.leftOut) {
+        output << std::format("Left out the node \"{}\", since it moves or the file hides it.\n", node);
+    }
+
+    output << std::format("Baked {} triangles into {} tiles with {} polygons.\n", result.triangles, result.tiles, result.polygons);
+    output << std::format("Wrote the navigation mesh into \"{}\" in {} bytes.\n", request.output, result.bytes);
+}
+
 void ModelTool::runPrepare(common::CommandLine& arguments) {
     ModelPreparer::Request request;
     request.app = arguments.takeOption("app");
@@ -251,6 +275,35 @@ std::vector<ClipPreparer::Cut> ModelTool::takeClips(common::CommandLine& argumen
         clips.push_back({.name = text.substr(0, start), .start = common::CommandLine::parseDecimal("clips", text.substr(start + 1, end - start - 1)), .end = common::CommandLine::parseDecimal("clips", text.substr(end + 1))});
     }
     return clips;
+}
+
+// The name of a node may hold an equals sign, so the area is what follows the last one.
+std::vector<NavMeshBaker::Area> ModelTool::takeAreas(common::CommandLine& arguments) {
+    std::vector<NavMeshBaker::Area> areas;
+    for (const std::string& text : arguments.takeList("areas")) {
+        const std::size_t middle = text.rfind('=');
+        if (middle == std::string::npos || middle == 0 || middle + 1 == text.size()) {
+            throw std::invalid_argument(std::format("The option \"--areas\" takes nodes with their areas such as \"Lake=water\", not \"{}\".", text));
+        }
+
+        areas.push_back({.node = text.substr(0, middle), .name = text.substr(middle + 1)});
+    }
+
+    return areas;
+}
+
+std::optional<math::Box3D> ModelTool::takeBounds(common::CommandLine& arguments) {
+    const std::vector<double> numbers = arguments.takeDecimals("bounds");
+    if (numbers.empty()) {
+        return std::nullopt;
+    }
+
+    if (numbers.size() != 6) {
+        throw std::invalid_argument(std::format("The option \"--bounds\" takes the smallest and the largest corner of a box in meters, six numbers such as \"-20,0,-20,20,3,20\", not {}.", numbers.size()));
+    }
+
+    const auto read = [&numbers](std::size_t first) { return math::Vec3{static_cast<float>(numbers[first]), static_cast<float>(numbers[first + 1]), static_cast<float>(numbers[first + 2])}; };
+    return math::Box3D{read(0), read(3)};
 }
 
 void ModelTool::runTexture(common::CommandLine& arguments) {

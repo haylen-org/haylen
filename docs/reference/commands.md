@@ -11,7 +11,7 @@ haylen plugin add|update|remove|list|new|package|run|test
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
-haylen app bake boolean|collision|fracture|impostors|lightmaps|vertex-animation
+haylen app bake boolean|collision|fracture|impostors|lightmaps|navmesh|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -289,6 +289,44 @@ Bakes the light of the scene that a glTF file of the content of the app shows, s
 A file that holds lightmaps already, one where nothing takes a lightmap, a mesh that does not fit a page, a panorama of another shape, a fifth mixed light over one place, a mixed light that the file moves, a room that moves, that holds no mesh or that takes more probes than a grid holds, a `--room` without probes to bake or a name without a node fails with a sentence that says what to change.
 
 Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each node that takes no lightmap with its reason, one for each image and one for the probes of each room.
+
+### app bake navmesh
+
+```sh
+haylen app bake navmesh [app] --model <file> [--output <file>] [--agent-radius <meters>] [--agent-height <meters>] [--agent-max-climb <meters>] [--agent-max-slope <radians>] [--area <node>=<area>] [--moving <node>] [--obstacles] [--max-obstacles <count>] [--bounds <six numbers>] [--cell-size <meters>] [--cell-height <meters>] [--tile-size <meters>] [--partition watershed|monotone|layers] [--region-min-area <area>] [--region-merge-area <area>] [--edge-max-length <meters>] [--edge-max-error <meters>] [--polygon-max-vertices <count>] [--detail-sample-distance <meters>] [--detail-sample-max-error <meters>] [--no-filter-low-obstacles] [--no-filter-ledges] [--no-filter-low-ceilings]
+```
+
+Bakes the ground of the scene that a glTF file of the content of the app shows, such as `levels/harbor.glb`, into a `.navmesh` file, which the app loads as the asset `navMesh3d` and moves agents over, as the [navigation guide](../3d/navigation.md#a-mesh-in-the-content-of-the-app) describes. It writes the file beside the model with its name, `levels/harbor.navmesh`, unless `--output` names another one of the content, and the model stays as it is. The meshes that stand still make the ground, and a node that a clip of the file moves stays out with everything under it. Its options are:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--agent-radius` | `0.6` | The radius of the agent in meters, which the mesh keeps from walls and ledges. |
+| `--agent-height` | `2` | The height in meters that the agent needs above the ground. |
+| `--agent-max-climb` | `0.9` | The highest step in meters that the agent climbs. |
+| `--agent-max-slope` | `0.785398` | The steepest slope in radians that the agent walks. |
+| `--area` | `ground` for every node | The [area](../3d/navigation.md#areas-and-filters) of a node with everything under it, such as `Lake=water`, or `Roof=none` for ground that nobody walks. The option repeats, and the area named later wins where two surfaces meet. |
+| `--moving` | None | The name of a node that the app moves, such as a door, which stays out of the mesh with everything under it. The option repeats. |
+| `--obstacles` | Off | Lets [obstacles](../3d/navigation.md#obstacles) carve the mesh while the app runs. |
+| `--max-obstacles` | `256` | How many obstacles the mesh holds at once, from 1 to 65536. |
+| `--bounds` | The whole scene | The smallest and the largest corner of the box to bake in meters, such as `-20 0 -20 20 3 20`. |
+| `--cell-size` | `0.3` | The side of a voxel on the ground in meters, from 0.01 to 100. Smaller voxels follow the model closer and bake slower. |
+| `--cell-height` | `0.2` | The height of a voxel in meters, from 0.01 to 100. |
+| `--tile-size` | `32` | The side of a tile on the ground in meters. |
+| `--partition` | `watershed` | How the ground of a tile [splits into regions](../3d/navigation.md#partitions), `watershed`, `monotone` or `layers`. |
+| `--region-min-area` | `6` | The smallest island of ground that stays, in square meters. |
+| `--region-merge-area` | `36` | Regions smaller than this many square meters merge into larger neighbors. |
+| `--edge-max-length` | `12` | The longest edge of a polygon along a wall in meters, `0` for no limit. |
+| `--edge-max-error` | `0.4` | How far the outline of a polygon may stray from the voxels in meters. |
+| `--polygon-max-vertices` | `6` | The most corners of a polygon, from 3 to 6. |
+| `--detail-sample-distance` | `1.8` | The spacing in meters of the samples that follow the height of the ground. |
+| `--detail-sample-max-error` | `0.2` | How far the detail of the ground may stray from the voxels in height, in meters. |
+| `--no-filter-low-obstacles` | Off | Lets obstacles lower than the climb, such as curbs, stop the agent. |
+| `--no-filter-ledges` | Off | Keeps the ground at ledges higher than the climb. |
+| `--no-filter-low-ceilings` | Off | Keeps the ground under ceilings lower than the agent. |
+
+The settings mean what the [settings of `navigation3d.buildNavMesh`](../lua-api/navigation3d.md#settings) mean. A model without a mesh that stands still, a name that no node or several nodes of the file have, a scene where the agent finds no ground or a setting out of its range fails with a sentence that says what to change.
+
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each node that it left out and the triangles, tiles and polygons of the mesh.
 
 ### app bake vertex-animation
 

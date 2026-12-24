@@ -34,7 +34,19 @@ print(#path.points .. ' points, ' .. string.format('%.1f', path.length) .. ' met
 
 The bake of a level of many tiles takes long, so [`navigation3d.buildNavMeshAsync`](../lua-api/navigation3d.md#navigation3dbuildnavmeshasyncgeometry-settings) bakes every tile in a job of its own on the task pool and hands the mesh to the frame thread whole. A query never waits for a bake and never sees half of one.
 
-A mesh that a level always uses bakes once. Its bytes, from [`mesh:encode`](../lua-api/navigation3d.md#meshencode), go into a `.navmesh` file of the content of the app, which `assets.load` reads on a worker thread. The reader treats every byte as hostile: it checks every count, index, area and voxel of the file, that each tile sits on its own column, that every polygon is convex and meets its neighbors edge to edge, that every polygon marks the edges of its outline and that no point lies so far away that its distances overflow, before the mesh takes any of it. The polygons that the voxels of an obstacle layer make pass the same checks of shape and neighbors before they reach the mesh. A file that breaks a rule fails with the sentence that it is damaged, so no file makes a query run forever or read past the mesh.
+### A mesh in the content of the app
+
+A mesh that a level always uses bakes once, before the app ships. The command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) reads the glTF file of the level and writes its mesh into a `.navmesh` file of the content, beside the model unless `--output` names another place:
+
+```sh
+haylen app bake navmesh my-app --model levels/harbor.glb --agent-radius 0.4 --area Lake=water --moving Gate
+```
+
+The meshes that stand still make the ground, each in the area that `--area` gives its node or a node above it. What the file animates and what `--moving` names stay out, so a gate that opens leaves its way free in the mesh, and an [obstacle](#obstacles) of a mesh baked with `--obstacles` closes the way while the gate is shut. The app adds its [links](#links) after it loads the mesh. Run the command again whenever the model changes, since no build bakes it.
+
+A level that the app makes itself, such as one of its generators, bakes in Lua instead: the bytes of [`mesh:encode`](../lua-api/navigation3d.md#meshencode) are the same file, which the app keeps in its storage and [`navigation3d.decodeNavMesh`](../lua-api/navigation3d.md#navigation3ddecodenavmeshbytes-name) reads back. The command and both functions use the format of the built-in backend `recast`, so an app whose plugin brings another backend bakes with that backend in Lua.
+
+The function `assets.load` reads the file on a worker thread. The reader treats every byte as hostile: it checks every count, index, area and voxel of the file, that each tile sits on its own column, that every polygon is convex and meets its neighbors edge to edge, that every polygon marks the edges of its outline and that no point lies so far away that its distances overflow, before the mesh takes any of it. The polygons that the voxels of an obstacle layer make pass the same checks of shape and neighbors before they reach the mesh. A file that breaks a rule fails with the sentence that it is damaged, so no file makes a query run forever or read past the mesh.
 
 ```lua
 local assets = require('haylen.assets')
