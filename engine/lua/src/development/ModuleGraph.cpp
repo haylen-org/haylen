@@ -120,12 +120,16 @@ void ModuleGraph::pushKept(lua_State* L, const std::string& key, int create) {
     const std::string path = loading.back().path;
     pushModuleTable(L, "kept", path);
     const int values = lua_gettop(L);
-    if (lua_getfield(L, values, key.c_str()) != LUA_TNIL) {
+
+    // A kept value may be `nil`, such as the one of a function that only registers listeners, so its owner tells that the function ran.
+    pushModuleTable(L, "keptOwners", path);
+    const bool kept = lua_getfield(L, -1, key.c_str()) != LUA_TNIL;
+    lua_settop(L, values);
+    if (kept) {
+        lua_getfield(L, values, key.c_str());
         lua_remove(L, values);
         return;
     }
-
-    lua_pop(L, 1);
 
     lua_newtable(L);
     const int owner = lua_gettop(L);

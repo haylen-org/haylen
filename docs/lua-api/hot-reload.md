@@ -35,7 +35,7 @@ print('Changed modules apply by ' .. hotReload.mode())
 
 ### hotReload.keep(key, create)
 
-Keeps one value of a module across its reloads. The first time, it calls `create()`, keeps the result under the string `key` and returns it. On every later load of the same module, it returns the value that the previous load kept under that key, without calling `create`. So a reload hands the module the same value, such as a table with signals that other code connected to, and a connection that the new load makes lands on the value that lives on.
+Keeps one value of a module across its reloads. The first time, it calls `create()`, keeps the result under the string `key` and returns it. On every later load of the same module, it returns the value that the previous load kept under that key, without calling `create`, also when that value is `nil`. So a reload hands the module the same value, such as a table with signals that other code connected to, and a connection that the new load makes lands on the value that lives on.
 
 What `create()` registers without an `owner`, such as a listener of `haylen.events`, belongs to the kept value, so it outlives the reloads of the module. A load of the module that fails drops the values that it kept first, and ends what they registered. In an app that ships, every call returns a fresh result of `create()`.
 

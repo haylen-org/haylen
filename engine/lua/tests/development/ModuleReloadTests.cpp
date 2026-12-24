@@ -1191,6 +1191,14 @@ end)
     EXPECT_EQ(lua("return radio.heard"), "1");
 }
 
+TEST_F(ModuleReloadTest, RunsACreateThatReturnsNothingOnce) {
+    const std::string setup = "require('haylen.hotReload').keep('setup', function() require('haylen.events').on('ping', function() heard = heard + 1 end) end) return {}";
+    start({{"source/setup.lua", setup}, {"source/main.lua", "heard = 0 require('setup')"}});
+    edit({{"source/setup.lua", setup + " -- Edited."}});
+    fixture->runLua("require('haylen.events').emit('ping')");
+    EXPECT_EQ(lua("return heard"), "1");
+}
+
 TEST_F(ModuleReloadTest, DropsTheValuesThatAFailedLoadKept) {
     const std::string radio = R"(
 local events = require('haylen.events')
