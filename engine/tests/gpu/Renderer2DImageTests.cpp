@@ -274,18 +274,23 @@ TEST_P(GpuRenderer2DTest, DrawsTheFillOutlineAndGlowOfADistanceFieldByItsDistanc
     // clang-format on
     ASSERT_TRUE(image.has_value());
 
-    // The pixels of the two fades of one pixel, along the edges of the shapes and of the outline, hold a mix that each API rounds in its own way.
+    // The pixels of the two fades of one pixel, along the edges of the shapes and of the outline, hold a mix that each API rounds in its own way, and the fill and the outline together cover those of the edges of the shapes.
     for (int y = 0; y < kSize; ++y) {
         for (int x = 0; x < kSize; ++x) {
             const float gap = findGap({static_cast<float>(x) + 0.5F, static_cast<float>(y) + 0.5F}, circle, box);
-            if (std::abs(gap) < 1.25F || std::abs(gap - kOutline) < 1.25F) {
+            const math::Color color = image->getPixel(x, y);
+            if (std::abs(gap) < 1.25F) {
+                EXPECT_NEAR(color.r + color.g, 1.0F, 0.03F) << "The background shows between the fill and the outline at " << x << ", " << y << ".";
+                continue;
+            }
+
+            if (std::abs(gap - kOutline) < 1.25F) {
                 continue;
             }
 
             const float reach = std::clamp(gap / kGlow, 0.0F, 1.0F);
             const float glow = 1.0F - reach * reach * (3.0F - 2.0F * reach);
             const bool outlined = gap > 0.0F && gap < kOutline;
-            const math::Color color = image->getPixel(x, y);
             EXPECT_NEAR(color.r, gap < 0.0F ? 1.0F : 0.0F, 0.02F) << "The fill at " << x << ", " << y << ".";
             EXPECT_NEAR(color.g, outlined ? 1.0F : 0.0F, 0.02F) << "The outline at " << x << ", " << y << ".";
             EXPECT_NEAR(color.b, gap > kOutline ? glow * glow : 0.0F, 0.05F) << "The glow at " << x << ", " << y << ".";
