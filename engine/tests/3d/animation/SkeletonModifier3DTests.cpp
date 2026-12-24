@@ -505,6 +505,18 @@ TEST_F(SkeletonModifier3DTest, MovesTheBonesOfAFaceByTheExpressionsAndTheHeadTha
     tracked.apply(guessed);
     expectNear(posed.positionOf(2), {0.0F, 1.5F, 1.0F}, 1e-6F);
 
+    // A head that its rig stretches along one axis moves its bones by the offsets of the drives in the space of the skeleton.
+    Posed stretched(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+        {.name = "Head", .rest = {.scale = {1.0F, 2.0F, 1.0F}}},
+        {.name = "Prop", .parent = 0, .rest = {.position = {0.0F, 0.0F, 1.0F}}},
+    }));
+    TrackedFace3D jaw({.drives = {{.expression = Expression::JawOpen, .bone = "Prop", .axis = {1.0F, 0.0F, 0.0F}, .angle = 0.4F, .offset = {0.0F, -0.02F, 0.0F}}}});
+    jaw.bind(stretched.pose.getSkeleton());
+    person.lowerConfidence = 1.0F;
+    ModifierPose3D opened(stretched.pose, stretched.room, math::Transform3D{}, 1.0F / 60.0F, {.face = &person});
+    jaw.apply(opened);
+    expectNear(stretched.positionOf(1), {0.0F, -0.01F, 1.0F}, 1e-4F);
+
     EXPECT_THROW(TrackedFace3D({}), std::invalid_argument);
     EXPECT_THROW(TrackedFace3D({.drives = {{.bone = "Head", .axis = {}}}}), std::invalid_argument);
     EXPECT_THROW(TrackedFace3D({.head = "Head", .minConfidence = -0.1F}), std::invalid_argument);

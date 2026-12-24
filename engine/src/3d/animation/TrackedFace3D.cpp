@@ -42,9 +42,8 @@ void TrackedFace3D::bind(const Skeleton3D& skeleton) {
     for (const Drive& drive : settings.drives) {
         const std::size_t bone = requireBone(skeleton, drive.bone);
         const std::optional<std::size_t> parent = skeleton.getBones()[bone].parent;
-        const math::Transform3D inward = parent ? rest.getModel(*parent).getInverse() : math::Transform3D{};
-        const math::Vec3 offset = inward.apply(drive.offset) - inward.apply({});
-        found.push_back({.expression = drive.expression, .bone = bone, .axis = inward.rotation.rotate(drive.axis), .angle = drive.angle, .offset = offset});
+        const math::Transform3D above = parent ? rest.getModel(*parent) : math::Transform3D{};
+        found.push_back({.expression = drive.expression, .bone = bone, .axis = above.rotation.getInverse().rotate(drive.axis), .angle = drive.angle, .offset = above.applyInverseVector(drive.offset)});
     }
 
     std::optional<Head> turned;
