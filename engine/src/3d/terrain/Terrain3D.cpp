@@ -488,29 +488,39 @@ void Terrain3D::restore(const Edit& edit) {
     }
 }
 
-// Raises the weight of the layer by the amount of what it lacks and scales the other layers down, so the weights of the sample still add up to 255.
-void Terrain3D::paint(std::size_t sample, int layer, float amount) {
+// Raises the weight of the layer by the amount of what it lacks and lowers the other layers by their shares, so the weights of the sample still add up to 255. The place where the shares round moves from stroke to stroke, so many weak strokes take from every layer alike.
+void Terrain3D::paint(std::size_t sample, int layer, float amount, math::Random& random) {
     const auto layers = static_cast<std::size_t>(options.layers);
     const std::span<std::uint8_t> values(weights.data() + sample * layers, layers);
     const int before = values[static_cast<std::size_t>(layer)];
-    const int after = before + static_cast<int>(std::lround(static_cast<float>(kFullWeight - before) * amount));
-    const int restBefore = kFullWeight - before;
-    if (restBefore == 0 || after == before) {
+    const int lacking = kFullWeight - before;
+    const int gained = roundShare(static_cast<float>(lacking) * amount, random);
+    if (gained == 0) {
         return;
     }
 
-    const float scale = static_cast<float>(kFullWeight - after) / static_cast<float>(restBefore);
-    int others = 0;
+    const int left = lacking - gained;
+    const auto offset = static_cast<int>(random.nextU64() % static_cast<std::uint64_t>(lacking));
+    int passed = 0;
+    int shared = 0;
     for (std::size_t index = 0; index < layers; ++index) {
         if (index == static_cast<std::size_t>(layer)) {
             continue;
         }
 
-        values[index] = static_cast<std::uint8_t>(std::lround(static_cast<float>(values[index]) * scale));
-        others += values[index];
+        passed += values[index];
+        const int reached = (passed * left + offset) / lacking;
+        values[index] = static_cast<std::uint8_t>(reached - shared);
+        shared = reached;
     }
 
-    values[static_cast<std::size_t>(layer)] = static_cast<std::uint8_t>(kFullWeight - others);
+    values[static_cast<std::size_t>(layer)] = static_cast<std::uint8_t>(before + gained);
+}
+
+// Rounds a value up as often as its fraction says and down otherwise, so weak strokes that each change a byte by less than one step add up to what they ask for. A whole number stays as it is.
+int Terrain3D::roundShare(float value, math::Random& random) noexcept {
+    constexpr double step = 1.0 / 4294967296.0;
+    return static_cast<int>(std::floor(static_cast<double>(value) + static_cast<double>(random.nextU64() >> 32U) * step));
 }
 
 Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
@@ -536,6 +546,7 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
 
     Edit edit = capture(firstColumn, firstRow, lastColumn - firstColumn + 1, lastRow - firstRow + 1);
     const float flatHeight = brush.target - options.position.y;
+    math::Random random(revision);
     for (int row = firstRow; row <= lastRow; ++row) {
         for (int column = firstColumn; column <= lastColumn; ++column) {
             const math::Vec2 point{options.position.x + static_cast<float>(column) * spacing, options.position.z + static_cast<float>(row) * spacing};
@@ -560,12 +571,12 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
                 height += (std::clamp(flatHeight, -kMaxHeight, kMaxHeight) - height) * brush.strength * share;
                 break;
             case BrushKind::Paint:
-                paint(sample, brush.layer, brush.strength * share);
+                paint(sample, brush.layer, brush.strength * share, random);
                 break;
             case BrushKind::Density: {
                 std::uint8_t& value = density[sample * static_cast<std::size_t>(options.densityMaps) + static_cast<std::size_t>(brush.layer)];
                 const float room = brush.strength > 0.0F ? static_cast<float>(kFullWeight - value) : static_cast<float>(value);
-                value = static_cast<std::uint8_t>(std::clamp(static_cast<int>(value) + static_cast<int>(std::lround(room * brush.strength * share)), 0, kFullWeight));
+                value = static_cast<std::uint8_t>(std::clamp(static_cast<int>(value) + roundShare(room * brush.strength * share, random), 0, kFullWeight));
                 break;
             }
             case BrushKind::Hole:
