@@ -139,6 +139,9 @@ TEST_F(ExpressionTest, ReadsAndComputesIntegersAsLuaDoes) {
     EXPECT_EQ(Expression::parse("-(0 - 9223372036854775807 - 1)").evaluate(lookup, noCall), std::numeric_limits<std::int64_t>::min());
     EXPECT_EQ(Expression::parse("4294967296 * 4294967296").evaluate(lookup, noCall), 0);
     EXPECT_EQ(Expression::parse("99999999999999999999").evaluate(lookup, noCall), 1e20);
+    EXPECT_FALSE(Expression::parse("9007199254740993 == 9007199254740992").test(lookup, noCall));
+    EXPECT_TRUE(Expression::parse("9007199254740993 > 9007199254740992").test(lookup, noCall));
+    EXPECT_TRUE(Expression::parse("1 == 1.0").test(lookup, noCall));
 }
 
 // Reading and evaluating keep their place in lists instead of recursing, so an expression of any depth stays within the smallest native stack, the one of a Windows thread.

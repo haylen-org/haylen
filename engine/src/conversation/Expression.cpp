@@ -116,14 +116,28 @@ core::Json Expression::negate(const core::Json& value) const {
     return -number(value, "-");
 }
 
+// Whole numbers of 64 bits compare with every digit, which a double could not hold, and any other pair compares as doubles.
+std::partial_ordering Expression::compare(const core::Json& left, const core::Json& right) {
+    // clang-format off
+    const auto fits = [](const core::Json& value) {
+        return value.is_number_integer() && (!value.is_number_unsigned() || std::in_range<std::int64_t>(value.get<std::uint64_t>()));
+    };
+    // clang-format on
+    if (fits(left) && fits(right)) {
+        return left.get<std::int64_t>() <=> right.get<std::int64_t>();
+    }
+
+    return left.get<double>() <=> right.get<double>();
+}
+
 // Integers stay integers through addition, subtraction and multiplication, so counters keep their type, and they wrap around past the range of 64 bits, as in Lua.
 core::Json Expression::combine(const std::string& operation, const core::Json& left, const core::Json& right) const {
     if (operation == "==") {
-        return left.is_number() && right.is_number() ? left.get<double>() == right.get<double>() : left == right;
+        return left.is_number() && right.is_number() ? compare(left, right) == 0 : left == right;
     }
 
     if (operation == "~=") {
-        return left.is_number() && right.is_number() ? left.get<double>() != right.get<double>() : left != right;
+        return left.is_number() && right.is_number() ? compare(left, right) != 0 : left != right;
     }
 
     if ((operation == "+" || operation == "-" || operation == "*") && left.is_number_integer() && right.is_number_integer()) {
@@ -150,19 +164,20 @@ core::Json Expression::combine(const std::string& operation, const core::Json& l
         return a / b;
     }
 
+    const std::partial_ordering order = compare(left, right);
     if (operation == "<") {
-        return a < b;
+        return order < 0;
     }
 
     if (operation == "<=") {
-        return a <= b;
+        return order <= 0;
     }
 
     if (operation == ">") {
-        return a > b;
+        return order > 0;
     }
 
-    return a >= b;
+    return order >= 0;
 }
 
 void Expression::Reader::finish() {

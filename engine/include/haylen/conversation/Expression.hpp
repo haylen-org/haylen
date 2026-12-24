@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -121,6 +122,7 @@ class Expression final {
     };
 
     [[nodiscard]] core::Json negate(const core::Json& value) const;
+    [[nodiscard]] static std::partial_ordering compare(const core::Json& left, const core::Json& right);
     [[nodiscard]] core::Json combine(const std::string& operation, const core::Json& left, const core::Json& right) const;
     [[nodiscard]] double number(const core::Json& value, std::string_view operation) const;
 
