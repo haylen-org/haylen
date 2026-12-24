@@ -1,6 +1,5 @@
 #include "platform/BridgeService.hpp"
 
-#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -99,15 +98,15 @@ core::Json BridgeService::parse(std::string_view text, std::string_view subject)
 }
 
 BridgeService::Timeout BridgeService::readTimeout(double seconds) {
-    if (!std::isfinite(seconds) || seconds < 0.0) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The timeout of a call to a plugin is a positive number of seconds, or 0 for a call without one.");
-    }
-
     if (seconds == 0.0) {
         return std::nullopt;
     }
 
-    return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
+    try {
+        return Bridge::makeTimeout(seconds, "a call to a plugin");
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
 }
 
 std::string BridgeService::describe(const Bridge::Error& error) {

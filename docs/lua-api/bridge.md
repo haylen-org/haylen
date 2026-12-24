@@ -42,7 +42,7 @@ The table `options` is optional:
 
 A call that gives up fails with the code `cancelled` at the start of the next frame, and the native handler hears that the app gave the call up, so it may stop its work. A call that fails with `cancelled` never stops the app, while a call that fails any other way while nothing awaits its promise stops the app, as an [unobserved rejection](../core/lua.md#asynchronous-code) does.
 
-An empty method name raises `A platform call needs a method name.`. A timeout that is not a positive number raises `The timeout of a bridge call is a positive number of seconds.`, a `cancel` that is no cancellation raises `The option "cancel" takes a "haylen.Cancellation", which "haylen.newCancellation" makes, not a <type>.` before the call starts, and an unknown option raises `Unknown option "<key>".`.
+An empty method name raises `A platform call needs a method name.`. A timeout that is not a positive number or that passes a year raises `The timeout of a bridge call is a positive number of seconds, at most a year.`, a `cancel` that is no cancellation raises `The option "cancel" takes a "haylen.Cancellation", which "haylen.newCancellation" makes, not a <type>.` before the call starts, and an unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local async = require('async')
@@ -261,7 +261,7 @@ When the app restarts under a screen, or the process ends while it shows, the en
 | `result` | The result of the screen, when it ended well. |
 | `error` | A table with `message`, `code` and `data`, when the screen failed. |
 
-An empty name raises `A screen of the plugin "<id>" needs a name.`. A timeout that is not a positive number raises `The timeout of a screen is a positive number of seconds.`. A state with bytes raises `The state of a screen is JSON without bytes.`, and an unknown option raises `Unknown option "<key>".`.
+An empty name raises `A screen of the plugin "<id>" needs a name.`. A timeout that is not a positive number or that passes a year raises `The timeout of a screen is a positive number of seconds, at most a year.`. A state with bytes raises `The state of a screen is JSON without bytes.`, and an unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local async = require('async')
@@ -410,7 +410,7 @@ These messages are raised by the functions and methods of the module.
 | Message | Cause |
 | --- | --- |
 | `A platform call needs a method name.` | The method name of `bridge.callAsync`, `bridge.send` or a handle is empty. |
-| `The timeout of a bridge call is a positive number of seconds.` | The option `timeout` of a call is not a positive number. |
+| `The timeout of a bridge call is a positive number of seconds, at most a year.` | The option `timeout` of a call is not a positive number or passes a year. |
 | `A <type> cannot be converted to JSON.` | A parameter, a result or a payload holds a value that JSON cannot hold. |
 | `A <type> key cannot be converted to JSON.` | A table has a key that is neither a string nor a number. |
 | `Value is nested too deeply to convert to JSON.` | A table is nested deeper than 128 levels. |
@@ -420,5 +420,5 @@ These messages are raised by the functions and methods of the module.
 | `The file "<path>" of the package has no version.` | A `plugin.json` of the package has no `version`. |
 | `A method or event of the plugin "<id>" needs a name.` | The name given to a method of a handle is empty. |
 | `A screen of the plugin "<id>" needs a name.` | The name of `handle:openScreenAsync` is empty. |
-| `The timeout of a screen is a positive number of seconds.` | The option `timeout` of a screen is not a positive number. |
+| `The timeout of a screen is a positive number of seconds, at most a year.` | The option `timeout` of a screen is not a positive number or passes a year. |
 | `The state of a screen is JSON without bytes.` | The option `state` of a screen holds bytes. |

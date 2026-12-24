@@ -1,6 +1,7 @@
 #include "haylen/platform/Bridge.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -391,6 +392,15 @@ Bridge::Error Bridge::readFailure(core::Json payload) {
     }
 
     return error;
+}
+
+std::chrono::steady_clock::duration Bridge::makeTimeout(double seconds, std::string_view subject) {
+    constexpr std::chrono::duration<double> kLongest = kMaxTimeout;
+    if (!std::isfinite(seconds) || seconds <= 0.0 || seconds > kLongest.count()) {
+        throw std::invalid_argument(std::format("The timeout of {} is a positive number of seconds, at most a year.", subject));
+    }
+
+    return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
 }
 
 Bridge::Result Bridge::parseResult(bool ok, std::string_view json, std::vector<std::vector<std::byte>> buffers) {

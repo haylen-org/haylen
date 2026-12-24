@@ -157,7 +157,8 @@ TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
     EXPECT_EQ(fixture.engine().getPlatform().getPendingCallCount(), 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {timeout = 0})").find("The timeout of a bridge call is a positive number of seconds."), std::string::npos);
+    EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {timeout = 0})").find("The timeout of a bridge call is a positive number of seconds, at most a year."), std::string::npos);
+    EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {timeout = 1e300})").find("The timeout of a bridge call is a positive number of seconds, at most a year."), std::string::npos);
     EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {timeout = 'soon'})").find("timeout"), std::string::npos);
     EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {deadline = 1})").find("Unknown option \"deadline\"."), std::string::npos);
     EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {cancel = 1})").find("haylen.Cancellation"), std::string::npos);

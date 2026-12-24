@@ -381,7 +381,7 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     // Options are checked like the options of every call.
     EXPECT_NE(fixture.lua("return shop:openScreenAsync('')").find("A screen of the plugin \"shop\" needs a name."), std::string::npos);
     EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {modal = true})").find("modal"), std::string::npos);
-    EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {timeout = 0})").find("The timeout of a screen is a positive number of seconds."), std::string::npos);
+    EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {timeout = 0})").find("The timeout of a screen is a positive number of seconds, at most a year."), std::string::npos);
     EXPECT_NE(fixture.lua("return shop:openScreenAsync('paywall', nil, {state = {image = bridge.bytes('x')}})").find("The state of a screen is JSON without bytes."), std::string::npos);
     EXPECT_FALSE(fixture.engine().getScreens().isShowing());
 }

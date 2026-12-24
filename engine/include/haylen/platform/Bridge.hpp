@@ -37,6 +37,9 @@ class Bridge final {
     // How many retained events of one name wait for a listener. A newer one drops the oldest.
     static constexpr std::size_t kRetainedLimit = 32;
 
+    // The longest timeout of a call or of a screen, which the clock of the deadlines always counts.
+    static constexpr std::chrono::hours kMaxTimeout{24 * 365};
+
     // JSON with the byte buffers it refers to as `{"$bytes": N}`, so binary data such as images and audio never turns into text, and the data views that its tokens name, which the bridge fills at every boundary so the payload keeps them alive for as long as it lives.
     struct Payload {
         core::Json json;
@@ -117,6 +120,9 @@ class Bridge final {
     // Delivers what arrived since the last pump and fails the calls whose time ran out, and returns whether it delivered or failed anything. A listener or a callback that throws keeps none of the others from hearing theirs, and the pump throws the first failure at its end.
     bool pump();
     [[nodiscard]] std::size_t getPendingCallCount() const;
+
+    // The timeout of a count of seconds that code of the app gives. Throws `std::invalid_argument` for a count that is not positive or passes `kMaxTimeout`, with a sentence that names the subject, such as `a bridge call`.
+    [[nodiscard]] static std::chrono::steady_clock::duration makeTimeout(double seconds, std::string_view subject);
 
     // Reads an answer of native code the way `resolve` does: JSON that is not valid fails with the code `invalidJson`, JSON that refers to a buffer it lacks fails with the code `invalidBytes`, a token that names no live view fails with the code `invalidView`, and a failure keeps its message, code and data but drops its buffers and views.
     [[nodiscard]] static Result parseResult(bool ok, std::string_view json, std::vector<std::vector<std::byte>> buffers);

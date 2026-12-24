@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -47,11 +46,7 @@ std::optional<std::chrono::steady_clock::duration> BridgeBinding::readTimeout(co
         return std::nullopt;
     }
 
-    if (!std::isfinite(*seconds) || *seconds <= 0.0) {
-        throw std::invalid_argument("The timeout of " + std::string(what) + " is a positive number of seconds.");
-    }
-
-    return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(*seconds));
+    return haylen::platform::Bridge::makeTimeout(*seconds, what);
 }
 
 // The call settles on the frame thread, and once it settled the end of its owner or its cancellation gives up nothing. Its owner and its cancellation are checked before it starts, so a wrong option never leaves a call of the platform running.
