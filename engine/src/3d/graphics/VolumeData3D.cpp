@@ -38,8 +38,12 @@ void VolumeData3D::check(Size size, std::size_t given) {
     }
 }
 
+bool VolumeData3D::areValid(std::span<const float> values) noexcept {
+    return std::ranges::all_of(values, [](float value) { return std::abs(value) <= kLargest; });
+}
+
 void VolumeData3D::check(std::span<const float> values) {
-    if (std::ranges::any_of(values, [](float value) { return !(std::abs(value) <= kLargest); })) {
+    if (!areValid(values)) {
         throw std::invalid_argument(std::format("The values of a volume must be finite numbers from {} to {}.", -kLargest, kLargest));
     }
 }
@@ -82,6 +86,10 @@ std::shared_ptr<VolumeData3D> VolumeData3D::fromImage(const graphics::TextureIma
         std::vector<std::uint16_t> read(values.size());
         std::memcpy(read.data(), level.data(), read.size() * sizeof(std::uint16_t));
         std::ranges::transform(read, values.begin(), math::HalfFloat::toFloat);
+    }
+
+    if (!areValid(values)) {
+        throw std::invalid_argument(std::format("The file \"{}\" holds a volume with values that are not finite numbers from {} to {}. Scale its values into that range and save it again.", file, -kLargest, kLargest));
     }
 
     return fromValues(size, values);

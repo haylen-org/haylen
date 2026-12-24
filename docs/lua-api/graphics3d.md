@@ -8139,6 +8139,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The volume of a node needs a component of the type "volume3d".` | Raised by `graphics3d.setVolumeData`, as its section explains. |
 | `The transfer function of a "volume3d" component needs one color in "transferColors" for each value in "transferValues".` | Raised by the [volume component](#the-volume-component), as its section explains. |
 | `The file "<file>" holds no volume of one number for each cell. Save it as a KTX2 file of a 3D texture in the format "r8", "r16Float" or "r32Float".` | Raised by a load of a `volume3d` asset from any other image. |
+| `The file "<file>" holds a volume with values that are not finite numbers from -65504 to 65504. Scale its values into that range and save it again.` | Raised by a load of a `volume3d` asset whose values a volume cannot hold. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |
 | `The size of a panel of the world must be two finite numbers of meters above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |

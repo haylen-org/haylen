@@ -53,7 +53,7 @@ class VolumeData3D final {
     // Every byte is a value from 0 to 1. Throws `std::invalid_argument` as `fromValues` does.
     [[nodiscard]] static std::shared_ptr<VolumeData3D> fromBytes(Size size, std::span<const std::uint8_t> values);
 
-    // Takes the first level of a volume of a KTX2 file in the format `r8`, `r16Float` or `r32Float`. Throws `std::invalid_argument`, naming the file, for any other image.
+    // Takes the first level of a volume of a KTX2 file in the format `r8`, `r16Float` or `r32Float`. Throws `std::invalid_argument`, naming the file, for any other image and for values that `fromValues` refuses.
     [[nodiscard]] static std::shared_ptr<VolumeData3D> fromImage(const graphics::TextureImage& image, std::string_view file);
 
     [[nodiscard]] Size getSize() const noexcept {
@@ -105,6 +105,7 @@ class VolumeData3D final {
     VolumeData3D(Size counts, Format kept);
 
     static void check(Size size, std::size_t given);
+    [[nodiscard]] static bool areValid(std::span<const float> values) noexcept;
     static void check(std::span<const float> values);
     [[nodiscard]] static std::uint64_t count(Size size) noexcept;
 
