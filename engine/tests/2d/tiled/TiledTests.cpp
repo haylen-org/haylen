@@ -711,6 +711,14 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
     EXPECT_TRUE(infinite.infinite);
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(-1, 1), 4U);
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(1, 0), 6U);
+
+    // The Tiled editor gives a cell to the last chunk that holds it, so every chunk over one cell writes the same tile.
+    Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
+    streamed.setChunk("ground", 1, 1, spatial2d::CellGrid(2, 2, 2), 1);
+    const haylen::core::Json chunks = MapWriter::write(streamed, "maps/infinite.tmj")["layers"][0]["chunks"];
+    ASSERT_EQ(chunks.size(), 3U);
+    EXPECT_EQ(chunks[0]["data"], haylen::core::Json({3, 3, 3, 3}));
+    EXPECT_EQ(chunks[2]["data"], haylen::core::Json({5, 6, 7, 3}));
 }
 
 // A project fills in the members the map leaves at their defaults, in the properties of its class and in class values, nested classes and the class items of lists alike, and keeps what the map sets.

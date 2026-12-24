@@ -31,6 +31,7 @@ class MapWriter final {
     [[nodiscard]] static core::Json writeProperties(const Properties& properties, std::string_view directory);
     [[nodiscard]] static core::Json writeObject(const Object& object, std::string_view directory);
     [[nodiscard]] static core::Json writeTileset(const Tileset& tileset, std::uint32_t firstGid, std::string_view directory);
+    [[nodiscard]] static core::Json writeChunks(const Layer& layer);
     [[nodiscard]] static core::Json writeLayer(const Layer& layer, std::string_view directory);
     static void collectIds(const Layer& layer, std::uint32_t& layerId, std::uint32_t& objectId) noexcept;
 };

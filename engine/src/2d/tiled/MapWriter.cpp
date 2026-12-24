@@ -233,6 +233,28 @@ core::Json MapWriter::writeTileset(const Tileset& tileset, std::uint32_t firstGi
     return entry;
 }
 
+// A cell under several chunks belongs to the first one here and to the last one in the Tiled editor, so each of them writes the tile of the first.
+core::Json MapWriter::writeChunks(const Layer& layer) {
+    core::Json chunks = core::Json::array();
+    for (auto chunk = layer.chunks.begin(); chunk != layer.chunks.end(); ++chunk) {
+        std::vector<std::uint32_t> gids = chunk->gids;
+        for (auto owner = layer.chunks.begin(); owner != chunk; ++owner) {
+            const int left = std::max(chunk->x, owner->x);
+            const int right = std::min(chunk->x + chunk->width, owner->x + owner->width);
+            const int bottom = std::min(chunk->y + chunk->height, owner->y + owner->height);
+            for (int row = std::max(chunk->y, owner->y); row < bottom; ++row) {
+                for (int column = left; column < right; ++column) {
+                    gids[static_cast<std::size_t>((row - chunk->y) * chunk->width + (column - chunk->x))] = layer.getGid(column, row);
+                }
+            }
+        }
+
+        chunks.push_back({{"x", chunk->x}, {"y", chunk->y}, {"width", chunk->width}, {"height", chunk->height}, {"data", std::move(gids)}});
+    }
+
+    return chunks;
+}
+
 core::Json MapWriter::writeLayer(const Layer& layer, std::string_view directory) {
     static constexpr std::array<std::string_view, 4> kKinds{"tilelayer", "objectgroup", "imagelayer", "group"};
     core::Json entry{
@@ -259,12 +281,7 @@ core::Json MapWriter::writeLayer(const Layer& layer, std::string_view directory)
         if (!layer.infinite) {
             entry["data"] = layer.gids;
         } else {
-            core::Json chunks = core::Json::array();
-            for (const Layer::Chunk& chunk : layer.chunks) {
-                chunks.push_back({{"x", chunk.x}, {"y", chunk.y}, {"width", chunk.width}, {"height", chunk.height}, {"data", chunk.gids}});
-            }
-
-            entry["chunks"] = std::move(chunks);
+            entry["chunks"] = writeChunks(layer);
         }
 
         break;
