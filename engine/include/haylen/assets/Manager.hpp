@@ -46,6 +46,10 @@ class EventBus;
 
 namespace haylen::assets {
 
+class AssetsService;
+class ContractAsset;
+class TypesService;
+
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
@@ -178,6 +182,32 @@ class Manager final {
     template <typename T, typename Decoded, typename Resource> core::Connection replaceType(Type<T, Decoded, Resource> type, core::Lifetime owner) {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), true);
     }
+
+    // Lets the types of plugins hand out the value of a type of the engine, such as a `graphics::Texture` of the type `texture`, for as long as that type stays, so every part of the engine and every script takes the assets of a plugin as it takes those of the type. The registry holds `T`, whose name a type of a plugin gives as its `value` through `haylen.assets.Types`, and `resource` returns the resource behind a value that a plugin made for a request, or nothing for a value that holds none. A load that names the type of the engine for a file whose extension belongs to a type of a plugin with the same value loads through that type. Throws `std::invalid_argument` for a name that no type has and for a type that hands out another kind of value than `T`.
+    template <typename T, typename Resource> void addKind(std::string_view type, const core::TypeRegistry& registry, std::function<std::shared_ptr<Resource>(const T&, const Request&)> resource) {
+        const core::TypeDescriptor& described = registry.get<T>();
+        Kind kind{.type = std::string(type), .value = std::string(described.getName()), .valueId = described.getId()};
+        // clang-format off
+        kind.adopt = [resource = std::move(resource)](std::shared_ptr<void> keeper, const void* value, const Request& request) -> std::shared_ptr<void> {
+            // The resource goes before the asset of the plugin that made it.
+            struct Kept {
+                std::shared_ptr<void> keeper;
+                std::shared_ptr<Resource> resource;
+            };
+
+            auto kept = std::make_shared<Kept>(Kept{.keeper = std::move(keeper), .resource = resource(*static_cast<const T*>(value), request)});
+            Resource* made = kept->resource.get();
+            return made == nullptr ? nullptr : std::shared_ptr<void>(std::move(kept), made);
+        };
+        kind.view = [](const std::shared_ptr<const void>& view, const std::shared_ptr<void>& asset) -> std::shared_ptr<const void> {
+            return std::make_shared<const T>((*std::static_pointer_cast<const View<T>>(view))(asset));
+        };
+        // clang-format on
+        enterKind(std::move(kind), typeid(T));
+    }
+
+    // Returns the type of the engine whose value the loads of a type hand out, such as `texture` for the type of a plugin whose loads hand out a texture, or the type itself. Throws `LoadError` for a name that no type has.
+    [[nodiscard]] std::string getKind(std::string_view type) const;
 
     // Makes the files of more extensions load as a type when a load names no type, until the owner ends or the connection is disconnected, such as the files of a format that the decoder of a plugin reads as `sound`. The extensions added last answer first, before the extensions of the types. Throws `std::invalid_argument` for a type that does not exist and for an extension that is not one dot followed by a name.
     core::Connection addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner);
@@ -367,8 +397,10 @@ class Manager final {
     }
 
   private:
-    // The engine drops the callbacks of the loads when it shuts down, which no app does.
+    // The engine drops the callbacks of the loads when it shuts down, which no app does, and the services of the plugin contract add the types of plugins and read the values of the engine.
     friend class core::Engine;
+    friend class AssetsService;
+    friend class TypesService;
 
     static constexpr double kDefaultUploadBudget = 0.004;
 
@@ -446,12 +478,40 @@ class Manager final {
         return loader;
     }
 
+    // A value of a type of the engine that the types of plugins hand out too, with how the type of the engine reads its options, hands out its resource and gives a live one new contents.
+    struct Kind {
+        std::string type;
+        std::string value;
+        std::uint32_t valueId = 0;
+
+        // Makes the resource of a load from the value that a plugin made, which keeps the asset of the plugin, or nothing for a value that holds none.
+        std::function<std::shared_ptr<void>(std::shared_ptr<void>, const void*, const Request&)> adopt{};
+
+        // Makes the value of an asset with the view of its type.
+        std::function<std::shared_ptr<const void>(const std::shared_ptr<const void>&, const std::shared_ptr<void>&)> view{};
+        Loader loader{};
+        std::type_index held = typeid(void);
+    };
+
+    // The assets of the types of plugins, which `haylen.assets.Types` adds.
+    using ContractLoader = Type<std::shared_ptr<ContractAsset>, std::shared_ptr<ContractAsset>, ContractAsset>;
+
+    // The value of an asset as the type registry names it, with what keeps it, or an empty one for an asset whose type hands out no registered value.
+    struct Value {
+        std::uint32_t type = 0;
+        std::shared_ptr<const void> object{};
+    };
+
     // A type that a plugin added, which ends with its owner, when the type that it replaced loads again.
     struct TypeEntry final : core::Connection::Link {
         Loader type;
         // The place of the type among those added, so the last one answers for an extension that several load.
         std::uint64_t order = 0;
         std::type_index held = typeid(void);
+
+        // The kind whose value the loads hand out, if any, and whether the type makes each asset again for a changed file and gives the live one its contents.
+        std::shared_ptr<const Kind> kind{};
+        bool renews = false;
         core::Lifetime owner;
         bool connected = true;
         bool blocked = false;
@@ -598,6 +658,9 @@ class Manager final {
     // Publishes the asset events from any thread for as long as the manager lives, because the last holder of an asset may let go anywhere.
     struct Publisher;
 
+    // Lets the assets of plugins whose loads handed out an object of the engine go on the frame thread, where a plugin releases the handles of that object, whatever thread let go of the object last.
+    struct Releases;
+
     // A source as the manager holds it, which stops answering once it is disconnected or its owner ends.
     class SourceLink final : public core::Connection::Link {
       public:
@@ -695,6 +758,21 @@ class Manager final {
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
     core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
+    std::shared_ptr<TypeEntry> enterLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
+    void enterKind(Kind kind, std::type_index held);
+
+    // The kind whose value the type registry names so, or nothing.
+    [[nodiscard]] std::shared_ptr<const Kind> findKind(std::string_view value) const;
+
+    // Adds a type of a plugin whose loads hand out a value of the type registry that a kind names, or its own assets for an empty name.
+    core::Connection addContractType(ContractLoader type, std::string_view value, core::Lifetime owner, bool replacing);
+
+    // Makes the loader of a type of a plugin hand out the value of a kind, with the options of the kind besides its own.
+    void shareKind(Loader& loader, const std::shared_ptr<const Kind>& kind) const;
+    [[nodiscard]] Value getValue(std::string_view type, const std::shared_ptr<void>& asset) const;
+
+    // The type that loads a file for a load that names a type: the type itself, or the type of a plugin with the same kind that the extension of the file belongs to.
+    [[nodiscard]] std::string resolveType(std::string_view type, std::string_view path) const;
 
     // Whether the pending load of a key waits for the load of another one, itself or through the loads that it waits for.
     [[nodiscard]] bool waitsFor(const std::string& key, const std::string& other) const;
@@ -867,11 +945,15 @@ class Manager final {
     std::vector<Parked> resuming;
     std::vector<std::shared_ptr<Reading>> parkedReadings;
     std::uint64_t typesAdded = 0;
+
+    // Whether a type of a plugin hands out the value of a kind, before which no load looks for one.
+    bool kindsShared = false;
     std::uint64_t loadsApart = 0;
     std::size_t restoring = 0;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;
     std::shared_ptr<Publisher> publisher;
+    std::shared_ptr<Releases> releases;
 };
 
 } // namespace haylen::assets

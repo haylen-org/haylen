@@ -56,6 +56,11 @@ HaylenInstance AssetsService::getValue(HaylenHandle asset) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The asset {} was released or its owner ended.", asset));
     }
 
+    // A plugin changes no object through its address, so the instance hands it out as the contract types it.
+    if (held->value) {
+        return {.type = held->valueType, .pointer = const_cast<void*>(held->value.get())};
+    }
+
     if (held->contract == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The asset \"{}\" is of the type \"{}\" of the engine, whose value is no object of the type registry.", held->path, held->type));
     }
@@ -91,9 +96,10 @@ AssetsService::Load AssetsService::start(const Asked& asked, const core::Lifetim
 }
 
 // The resource of a type of a plugin is its `ContractAsset`, which the loads of the type hand out as it is.
-AssetsService::Held AssetsService::makeHeld(const Asked& asked, std::shared_ptr<void> asset) {
+AssetsService::Held AssetsService::makeHeld(const Asked& asked, std::shared_ptr<void> asset) const {
     const ContractAsset* contract = asked.contract ? static_cast<const ContractAsset*>(asset.get()) : nullptr;
-    return {.asset = std::move(asset), .contract = contract, .type = asked.type, .path = asked.path};
+    Manager::Value value = assets.getValue(asked.type, asset);
+    return {.asset = std::move(asset), .contract = contract, .valueType = value.type, .value = std::move(value.object), .type = asked.type, .path = asked.path};
 }
 
 core::ContractError AssetsService::toContractError(const LoadError& failure) {

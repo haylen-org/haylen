@@ -40,10 +40,12 @@ class AssetsService final : public AssetsProvider {
   private:
     using Load = Handle<std::shared_ptr<void>>;
 
-    // An asset that a plugin holds, with the asset of a plugin that its type made, or null for a type of the engine.
+    // An asset that a plugin holds, with the asset of a plugin that its type made, or null for one whose type hands out an object of the engine, and with that object where the type registry names it.
     struct Held {
         std::shared_ptr<void> asset;
         const ContractAsset* contract = nullptr;
+        std::uint32_t valueType = 0;
+        std::shared_ptr<const void> value{};
         std::string type;
         std::string path;
     };
@@ -59,7 +61,7 @@ class AssetsService final : public AssetsProvider {
     // Finds the type of a load, the type of the extension of the file for an empty name, and reads its options. Throws `ContractError` for a type that does not exist or for options that are no map.
     [[nodiscard]] Asked ask(std::string_view type, std::string_view path, const core::Variant& options) const;
     [[nodiscard]] Load start(const Asked& asked, const core::Lifetime& cancellation);
-    [[nodiscard]] static Held makeHeld(const Asked& asked, std::shared_ptr<void> asset);
+    [[nodiscard]] Held makeHeld(const Asked& asked, std::shared_ptr<void> asset) const;
     [[nodiscard]] static core::ContractError toContractError(const LoadError& failure);
 
     // Hands the end of a load in the background to the callback of the plugin, unless its owner ended, which gave the load up.

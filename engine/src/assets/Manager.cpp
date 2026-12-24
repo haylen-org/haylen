@@ -12,8 +12,11 @@
 #include <string>
 #include <utility>
 
+#include "haylen/assets/ContractAsset.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
@@ -40,7 +43,33 @@ struct Manager::Publisher {
     core::EventBus* events;
 };
 
-Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), publisher(std::make_shared<Publisher>(eventBus)) {
+struct Manager::Releases {
+    // Takes the asset of a plugin, which goes at once on the frame thread and once nothing drains anymore, or waits for the next drain.
+    void letGo(std::shared_ptr<ContractAsset> asset) {
+        if (core::FrameThread::isCurrent()) {
+            return;
+        }
+
+        const std::scoped_lock lock(mutex);
+        if (!ended) {
+            waiting.push_back(std::move(asset));
+        }
+    }
+
+    // The assets go outside the lock, since the plugin may let more of them go.
+    void drain(bool last = false) {
+        std::vector<std::shared_ptr<ContractAsset>> gone;
+        const std::scoped_lock lock(mutex);
+        gone.swap(waiting);
+        ended = ended || last;
+    }
+
+    std::mutex mutex;
+    std::vector<std::shared_ptr<ContractAsset>> waiting;
+    bool ended = false;
+};
+
+Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), publisher(std::make_shared<Publisher>(eventBus)), releases(std::make_shared<Releases>()) {
     ids.read(package);
 }
 
@@ -57,6 +86,10 @@ Manager::~Manager() {
 }
 
 core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing) {
+    return core::Connection(enterLoader(std::move(type), held, std::move(owner), replacing));
+}
+
+std::shared_ptr<Manager::TypeEntry> Manager::enterLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing) {
     if (type.name.empty() || !type.normalize || !type.decode || !type.finalize || !type.view) {
         throw std::invalid_argument("An asset type needs a name, an option normalizer, a decoder, a finalizer and the view of the value that its loads hand out.");
     }
@@ -91,12 +124,127 @@ core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lif
     auto entry = std::make_shared<TypeEntry>();
     entry->order = ++typesAdded;
     entry->held = held;
+    entry->kind = replacing ? current->kind : nullptr;
     entry->owner = std::move(owner);
     std::vector<std::shared_ptr<TypeEntry>>& stack = types[type.name];
     entry->type = std::move(type);
     std::erase_if(stack, [](const std::shared_ptr<TypeEntry>& added) { return !added->isConnected(); });
     stack.push_back(entry);
+    return entry;
+}
+
+// The kind keeps how the type of the engine loads now, so a type that a plugin puts in its place still finds it.
+void Manager::enterKind(Kind kind, std::type_index held) {
+    const auto found = types.find(kind.type);
+    if (found == types.end() || found->second.empty() || !found->second.back()->isConnected()) {
+        throw std::invalid_argument("No asset type is named \"" + kind.type + "\", so no type of a plugin can hand out its value.");
+    }
+
+    TypeEntry& entry = *found->second.back();
+    if (entry.held != held) {
+        throw std::invalid_argument("The asset type \"" + kind.type + "\" makes another kind of object, so a type of a plugin cannot hand it out as \"" + kind.value + "\".");
+    }
+
+    kind.loader = entry.type;
+    kind.held = held;
+    entry.kind = std::make_shared<const Kind>(std::move(kind));
+}
+
+std::shared_ptr<const Manager::Kind> Manager::findKind(std::string_view value) const {
+    for (const auto& [name, stack] : types) {
+        const std::shared_ptr<const TypeEntry> entry = findType(name);
+        if (entry && entry->kind && entry->kind->value == value) {
+            return entry->kind;
+        }
+    }
+
+    return nullptr;
+}
+
+std::string Manager::getKind(std::string_view type) const {
+    const std::shared_ptr<const TypeEntry> entry = getType(type);
+    return entry->kind ? entry->kind->type : entry->type.name;
+}
+
+core::Connection Manager::addContractType(ContractLoader type, std::string_view value, core::Lifetime owner, bool replacing) {
+    if (value.empty()) {
+        return addLoader(erase(std::move(type)), typeid(std::shared_ptr<ContractAsset>), std::move(owner), replacing);
+    }
+
+    const std::shared_ptr<const Kind> kind = findKind(value);
+    if (!kind) {
+        throw std::invalid_argument("The asset type \"" + type.name + "\" hands out the value \"" + std::string(value) + "\", which no asset type of the engine shares. Name a type such as \"Texture\", or none for a value of the plugin.");
+    }
+
+    if (type.reload) {
+        throw std::invalid_argument("The asset type \"" + type.name + "\" hands out the value \"" + kind->value + "\" of the engine, which the engine reloads in place from an asset that the type decodes again. Leave its \"reloads\" false.");
+    }
+
+    Loader loader = erase(std::move(type));
+    shareKind(loader, kind);
+    const bool renews = loader.restore != nullptr;
+    const std::shared_ptr<TypeEntry> entry = enterLoader(std::move(loader), kind->held, std::move(owner), replacing);
+    entry->kind = kind;
+    entry->renews = renews;
+    kindsShared = true;
     return core::Connection(entry);
+}
+
+void Manager::shareKind(Loader& loader, const std::shared_ptr<const Kind>& kind) const {
+    for (const std::string& option : kind->loader.options) {
+        if (std::ranges::find(loader.options, option) == loader.options.end()) {
+            loader.options.push_back(option);
+        }
+    }
+
+    // clang-format off
+    loader.normalize = [kind](const core::Json& given) {
+        const std::vector<std::string>& shared = kind->loader.options;
+        core::Json own = core::Json::object();
+        core::Json ofKind = core::Json::object();
+        for (const auto& [key, value] : given.items()) {
+            (std::ranges::find(shared, key) == shared.end() ? own : ofKind)[key] = value;
+        }
+
+        core::Json normalized = kind->loader.normalize(ofKind);
+        normalized.update(own);
+        return normalized;
+    };
+    loader.finalize = [kind, freed = releases, finalize = std::move(loader.finalize)](std::shared_ptr<void> decoded, const Request& request) {
+        auto asset = std::static_pointer_cast<ContractAsset>(finalize(std::move(decoded), request));
+        ContractAsset* made = asset.get();
+        const std::shared_ptr<void> keeper(made, [asset = std::move(asset), freed](void*) mutable { freed->letGo(std::move(asset)); });
+        const HaylenInstance value = made->getValue();
+        std::shared_ptr<void> resource = value.pointer != nullptr && value.type == kind->valueId ? kind->adopt(keeper, value.pointer, request) : nullptr;
+        if (!resource) {
+            throw std::runtime_error("The asset type \"" + request.type + "\" of a plugin made no object of the type \"" + kind->value + "\" for the asset \"" + request.path + "\". Report it to the author of the plugin.");
+        }
+
+        return resource;
+    };
+    // clang-format on
+    loader.view = kind->loader.view;
+    loader.restore = kind->loader.restore;
+}
+
+Manager::Value Manager::getValue(std::string_view type, const std::shared_ptr<void>& asset) const {
+    const std::shared_ptr<const TypeEntry> entry = findType(type);
+    if (!entry || !entry->kind) {
+        return {};
+    }
+
+    return {.type = entry->kind->valueId, .object = entry->kind->view(entry->kind->loader.view, asset)};
+}
+
+std::string Manager::resolveType(std::string_view type, std::string_view path) const {
+    const std::shared_ptr<const TypeEntry> asked = kindsShared ? findType(type) : nullptr;
+    if (!asked || !asked->kind || asked->kind->type != type) {
+        return std::string(type);
+    }
+
+    std::string found = findTypeForExtension(io::Path::lowercaseExtension(path));
+    const std::shared_ptr<const TypeEntry> loading = findType(found);
+    return loading && loading->kind == asked->kind ? found : std::string(type);
 }
 
 std::shared_ptr<const Manager::TypeEntry> Manager::findType(std::string_view name) const {
@@ -349,7 +497,7 @@ std::vector<Manager::Outcome> Manager::reloadFiles(std::span<const std::string> 
         const std::string path = found->second.path;
         const std::shared_ptr<void> asset = found->second.asset.lock();
         const std::shared_ptr<const TypeEntry> source = findType(type);
-        if (!asset || !source || !source->type.reload) {
+        if (!asset || !source || (!source->type.reload && !source->renews)) {
             gone.emplace(key, *file);
             cache.erase(found);
             if (asset) {
@@ -416,7 +564,11 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
         const Recording recording(recordings, uses);
         fresh.converter = findConverter(fresh.type, fresh.path);
         readFile(fresh, isStreamed(fresh, source.type));
-        readConverted(fresh, source.type, [&] { source.type.reload(asset, fresh); });
+        if (source.renews) {
+            source.type.restore(asset, makeResource(fresh, source.type, uses));
+        } else {
+            readConverted(fresh, source.type, [&] { source.type.reload(asset, fresh); });
+        }
     } catch (const std::exception& failure) {
         const std::vector<std::string> companions = listCompanions(fresh);
         if (const auto found = cache.find(key); found != cache.end()) {
@@ -582,15 +734,21 @@ std::string Manager::cacheKey(std::string_view type, std::string_view path, cons
 }
 
 Manager::Request Manager::makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const {
-    return {.type = std::string(typeName), .path = locate(path), .options = normalizeOptions(typeName, options)};
+    std::string located = locate(path);
+    std::string type = resolveType(typeName, located);
+    core::Json normalized = normalizeOptions(type, options);
+    return {.type = std::move(type), .path = std::move(located), .options = std::move(normalized)};
 }
 
 // The name of bytes in memory stands for the path of a file, never for an id.
 Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const {
-    Request request{.type = std::string(typeName), .path = io::Path::normalizeAsset(name), .options = normalizeOptions(typeName, options)};
+    std::string path = io::Path::normalizeAsset(name);
+    std::string type = resolveType(typeName, path);
+    core::Json normalized = normalizeOptions(type, options);
+    Request request{.type = std::move(type), .path = std::move(path), .options = std::move(normalized)};
     request.inMemory = true;
     request.converter = findConverter(request.type, request.path);
-    if (isStreamed(request, getType(typeName)->type)) {
+    if (isStreamed(request, getType(request.type)->type)) {
         request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
         return request;
     }
@@ -668,9 +826,9 @@ core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json
 }
 
 std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::string_view path, const core::Json& options) {
-    const std::shared_ptr<const TypeEntry> source = getType(typeName);
-    const Loader& assetType = source->type;
     Request loading = makeRequest(typeName, path, options);
+    const std::shared_ptr<const TypeEntry> source = getType(loading.type);
+    const Loader& assetType = source->type;
     const std::string key = cacheKey(loading.type, loading.path, loading.options);
     recordUse(key, loading);
     if (std::shared_ptr<void> cached = findCached(key)) {
@@ -1684,6 +1842,7 @@ std::size_t Manager::releaseUnused() {
 }
 
 bool Manager::finalizePending() {
+    releases->drain();
     resumeParked();
     resumeReadings();
     const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(uploadBudget);
@@ -1752,6 +1911,7 @@ void Manager::cancelAll() noexcept {
     parked.clear();
     parkedReadings.clear();
     restoring = 0;
+    releases->drain(true);
 
     for (auto& [name, group] : groups) {
         group.progressListeners.clear();

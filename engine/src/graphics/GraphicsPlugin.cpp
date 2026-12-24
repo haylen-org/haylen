@@ -70,6 +70,15 @@ void GraphicsPlugin::start(core::Engine& engine) {
     readbacks.start(engine, textures, renderTargets);
     device.follow({.refill = [this, &device] { externalTextures.refill(device); }}, getLifetime());
     addTextures(assets, device);
+    // clang-format off
+    assets.addKind<Texture, TextureResource>("texture", engine.getTypes(), [&device](const Texture& texture, const assets::Manager::Request& request) {
+        if (texture.isValid()) {
+            device.setTextureLabel(texture, request.path);
+        }
+
+        return texture.getResource();
+    });
+    // clang-format on
     addImages(assets);
     addColorLuts(assets, device);
     addShaders(assets, device);

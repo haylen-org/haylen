@@ -11,11 +11,12 @@
 
 namespace haylen::assets {
 
-ContractType::ContractType(TypeClient type) : client(type) {
+ContractType::ContractType(TypeClient type, bool replacing) : client(type) {
     const TypeClient::Description description = client.describe();
     name = std::string(description.name);
     reloads = description.reloads;
-    if (!isTypeName(name)) {
+    value = std::string(description.value);
+    if (!replacing && !isTypeName(name)) {
         throw std::invalid_argument("The asset type \"" + name + "\" of a plugin needs a name that starts with the id of its plugin and a dot, followed by a name in \"camelCase\", such as \"audio-sofa.hrtfSet\".");
     }
 

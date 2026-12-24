@@ -11,16 +11,21 @@
 
 namespace haylen::assets {
 
-// An asset type that a plugin adds through `haylen.assets.Types`, as the asset manager adds it next to the types of the engine. Its loads hand out `std::shared_ptr<ContractAsset>`, decode on the task pool from a reader of the bytes that the manager read on the I/O pool, and finalize on the frame thread.
+// An asset type that a plugin adds through `haylen.assets.Types`, as the asset manager adds it next to the types of the engine. Its loads hand out `std::shared_ptr<ContractAsset>` or the object of the engine that its value names, decode on the task pool from a reader of the bytes that the manager read on the I/O pool, and finalize on the frame thread.
 class ContractType final {
   public:
     using Description = Manager::Type<std::shared_ptr<ContractAsset>, std::shared_ptr<ContractAsset>, ContractAsset>;
 
-    // Reads what the type is once. Throws `std::invalid_argument` for a name without the id of a plugin and a dot in front of a name in `camelCase`.
-    explicit ContractType(TypeClient type);
+    // Reads what the type is once. Throws `std::invalid_argument` for a type that replaces none and whose name is not the id of a plugin and a dot in front of a name in `camelCase`.
+    ContractType(TypeClient type, bool replacing);
 
     [[nodiscard]] const std::string& getName() const noexcept {
         return name;
+    }
+
+    // The registered type of the engine whose objects the loads hand out, or an empty name for the objects of the plugin.
+    [[nodiscard]] const std::string& getValue() const noexcept {
+        return value;
     }
 
     // The type as the asset manager adds it.
@@ -39,6 +44,7 @@ class ContractType final {
 
     TypeClient client;
     std::string name;
+    std::string value;
     bool reloads = false;
     std::vector<std::string> extensions;
     std::vector<std::string> options;

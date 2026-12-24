@@ -4,6 +4,7 @@
 #include <string>
 
 #include "NotesPlugin.h"
+#include "TilesPlugin.h"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -20,7 +21,7 @@ class PluginAssetsTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
-    test::LuaFixture fixture{{{"content/notes/two.note", "a\nb\n"}}, nullptr, {.appPlugins = {{.id = "c-notes", .entry = &haylen_plugin_c_notes}}}};
+    test::LuaFixture fixture{{{"content/art/tile.tile", "3 2"}, {"content/notes/two.note", "a\nb\n"}}, nullptr, {.appPlugins = {{.id = "c-notes", .entry = &haylen_plugin_c_notes}, {.id = "c-tiles", .entry = &haylen_plugin_c_tiles}}}};
 };
 
 TEST_F(PluginAssetsTest, LoadsAndReloadsTheAssetsOfATypeOfAPlugin) {
@@ -34,6 +35,11 @@ TEST_F(PluginAssetsTest, LoadsAndReloadsTheAssetsOfATypeOfAPlugin) {
 
     fixture.package().setFile("content/notes/two.note", test::TestFiles::bytes("a\nb\nc\n"));
     EXPECT_EQ(lua("local reloaded = assets.reload('notes/two.note') return reloaded.inPlace .. ' ' .. note.value.lines"), "1 3");
+}
+
+// A type of a plugin whose value is a texture of the engine reaches scripts as the texture, also under the name of the type of the engine.
+TEST_F(PluginAssetsTest, ATextureOfAPluginIsATextureOfScripts) {
+    EXPECT_EQ(lua("local tile = assets.load('art/tile.tile') return tile.width .. ' ' .. tile.height .. ' ' .. tostring(tile == assets.load('art/tile.tile', 'texture'))"), "3 2 true");
 }
 
 } // namespace haylen::lua::assets

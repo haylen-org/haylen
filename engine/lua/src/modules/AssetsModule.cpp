@@ -93,8 +93,11 @@ void AssetsModule::addForm(std::string type, Form form) {
 }
 
 const AssetsModule::Form& AssetsModule::getForm(const haylen::assets::Manager& assets, std::string_view type) const {
-    const auto found = forms.find(std::string(type));
-    if (found != forms.end()) {
+    if (const auto found = forms.find(std::string(type)); found != forms.end()) {
+        return found->second;
+    }
+
+    if (const auto found = forms.find(assets.getKind(type)); found != forms.end()) {
         return found->second;
     }
 

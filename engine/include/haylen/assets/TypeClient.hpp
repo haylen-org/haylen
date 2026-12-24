@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3f3d85edc6ca8575b0d9555da27ebac0c2d46be7f5ba4a28e9ddb2fa48cc8b04`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `5f7182e7aa972065af5793d58438d69dd04447f11853a9eda66c3221fc89d4a6`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,7 @@ class TypeClient final {
     struct Description {
         std::string_view name{};
         bool reloads{};
+        std::string_view value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsTypeDescription toC(const Description& value) noexcept {
@@ -28,12 +29,14 @@ class TypeClient final {
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.reloads = value.reloads;
+            result.value = haylen::core::ContractValues::toC(value.value);
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenAssetsTypeDescription& value) noexcept {
             Description result;
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.reloads = value.reloads;
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.next = value.header.next;
             return result;
         }

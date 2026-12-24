@@ -189,9 +189,9 @@ end)
 
 A plugin of any language adds an asset type through the registry `haylen.assets.Types` of the [plugin contract](../tools/contract.md), such as the engine part of a plugin that reads a format of its own. Its type implements the interface `haylen.assets.Type`. The function `describe` gives its name, which is the id of the plugin, a dot and a `camelCase` word, such as `maps.heightMap`, and whether its assets reload in place. The functions `listExtensions` and `listOptions` give the extensions whose files load as the type and the options that its loads take. The asset manager reads the file on the I/O pool and calls `decode` on the task pool with a reader of its bytes, which reads them in ranges, and the path and options of the load. The asset that `decode` returns implements `haylen.assets.Asset`: `listDependencies` names the assets it needs, which load through the cache first, `finalize` finishes it on the frame thread, `reload` reads a changed file into it in place, `getValue` hands out its value as an object of a type that the plugin registered in the [type registry](../core/types.md#types-of-plugins), and `release` frees it once the cache lets it go. The type ends with the owner that `add` takes, and an asset of the type then leaves the cache like any asset of a removed type.
 
-The function `replace` of the registry puts a type of the plugin in the place of a type of another plugin with the same name, such as a faster reader of `maps.heightMap`, and the type that it replaced answers again once the owner of the replacement ends. A replacement without extensions keeps the ones of the type that it replaces. The types of the engine, whose names have no dot, are replaced by a C++ plugin with `assets::Manager::replaceType`. The function `addExtensions` makes the files of more extensions load as a type that exists, such as `.hmap` files as `maps.heightMap`, until its owner ends or `remove` takes its handle.
+The function `replace` of the registry puts a type of the plugin in the place of a type of another plugin with the same name, such as a faster reader of `maps.heightMap`, and the type that it replaced answers again once the owner of the replacement ends. A replacement without extensions keeps the ones of the type that it replaces. A type of the engine, such as `texture`, takes a replacement whose loads hand out the same kind of object, as [objects of the engine](#objects-of-the-engine-from-a-plugin) describes, and a C++ plugin also replaces it with `assets::Manager::replaceType`. The function `addExtensions` makes the files of more extensions load as a type that exists, such as `.hmap` files as `maps.heightMap`, until its owner ends or `remove` takes its handle.
 
-Such a type joins the delivery, the cache, the preload groups and the hot reload of every other asset type. Scripts load its files with `assets.load` and read its value through the property `value` of the [`Asset`](../lua-api/assets.md#asset) that the load hands out, with the properties that the plugin registered. A plugin loads the assets of any type, its own and those of the engine, through the service `haylen.assets.Assets`, which holds each asset under an owner until `release` or the end of the owner, and reads the value of an asset of a type of a plugin with `getValue`. A name without the id of its plugin, a name that another type has and an extension without its dot fail `add` with `invalid` and a sentence that names the type.
+Such a type joins the delivery, the cache, the preload groups and the hot reload of every other asset type. Scripts load its files with `assets.load` and read its value through the property `value` of the [`Asset`](../lua-api/assets.md#asset) that the load hands out, with the properties that the plugin registered. A plugin loads the assets of any type, its own and those of the engine, through the service `haylen.assets.Assets`, which holds each asset under an owner until `release` or the end of the owner, and reads the value of an asset with `getValue`: the object of a type of a plugin, or the texture of an asset of `texture`, which `Textures.fromInstance` turns into a handle. A name without the id of its plugin, a name that another type has and an extension without its dot fail `add` with `invalid` and a sentence that names the type.
 
 ```c
 static void typeDescribe(void* self, HaylenAssetsTypeDescription* result) {
@@ -224,14 +224,48 @@ local island = assets.load('maps/island.heights')
 print(island.type, island.value.width)
 ```
 
+### Objects of the engine from a plugin
+
+The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture. Every load then hands out a texture like any other, to scripts, the UI and every renderer.
+
+The type `texture` of the engine shares its value this way. These rules hold for such a type:
+
+- A load that names the type of the engine finds the type of the plugin by the extension. So `ui.image('art/floor.tile')` and a material that names `art/floor.tile` work. When two types claim one extension, the one added last answers.
+- The loads take the options of the type of the engine, such as `filter`, besides the options of the plugin. The engine checks them, and the plugin reads them from the request and makes its object with them.
+- The engine reloads the asset. A changed file decodes again, and the new object gives the live one its contents, so the type leaves `reloads` false. A lost GPU device brings the object back the same way.
+- The object keeps the asset of the plugin until nothing holds it. The engine then calls `release` on the frame thread, where the plugin releases its handle.
+- A type with the name of the type of the engine takes its place through `replace`, until the owner ends. It loads every file of that type, so a replacement of `texture` also decodes the PNG images of the app.
+
+```c
+static void typeDescribe(void* self, HaylenAssetsTypeDescription* result) {
+    (void)self;
+    memset(result, 0, sizeof *result);
+    result->header.type = HAYLEN_ASSETS_TYPE_DESCRIPTION_TYPE;
+    result->name = tilesText("tiles.tile");
+    result->value = tilesText("Texture");
+}
+
+// The function "tileFinalize" made the texture with "Textures.create" on the frame thread.
+static HaylenInstance tileGetValue(void* self) {
+    const TilesAsset* asset = (const TilesAsset*)self;
+    const HaylenGraphicsTexturesTable* textures = (const HaylenGraphicsTexturesTable*)asset->state->textures.table;
+    HaylenInstance value = {0, NULL};
+    (void)textures->getInstance(asset->state->textures.self, asset->texture, &value, NULL);
+    return value;
+}
+```
+
+A plugin of C++ adds a type whose loads hand out a `graphics::Texture` with `addType`. The plugin that owns a kind of object shares it with the types of plugins through `assets::Manager::addKind`.
+
 ### Files of other formats
 
-A plugin brings files of a format that the engine does not read in one of three ways. Pick the first one that fits.
+A plugin brings files of a format that the engine does not read in one of four ways. Pick the first one that fits.
 
 | What the plugin has | What it adds | What a load hands out |
 | --- | --- | --- |
 | A decoder of an image, a sound, a font, a video or a vector image | The decoder, in the registry of its kind, such as `haylen.audio.Decoders`, and the extension with `addExtensions` | The value of the type of the engine, such as a Sound |
 | A way to turn its files into files that an asset type reads, such as a scene of an editor into a GLB model | A converter, with `addConverter` | The value of that type, such as a Model3D |
+| An object of the engine that it makes itself, such as a texture that it paints from its file | An asset type with a [`value`](#objects-of-the-engine-from-a-plugin), with `add` | The object of the engine, such as a Texture |
 | Data that no type of the engine holds | An asset type of its own, with `add` | An [`Asset`](../lua-api/assets.md#asset) with the value of the plugin |
 
 A converter runs before the reader of an existing asset type. It receives the bytes of the source file and writes the bytes of the converted file, and the load goes on as if the package held that file. So the options, the cache, the preload groups, the hot reload and the value are those of the type, and `assets.load('props/lamp.scene')` returns a model that every function of 3D takes. The converter runs on the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3b251b926b7b30a9754cc2b35cacc5a88e2900c71f283d09f3e4c989f41f75ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `6835128880ec76bdb2c467d4cdd3559be6e437ccb2cca46a05efd0b85f31ebd7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,6 +25,7 @@ typedef struct HaylenAssetsTypeDescription {
     HaylenStruct header;
     HaylenString name;
     bool reloads;
+    HaylenString value;
 } HaylenAssetsTypeDescription;
 
 // The id of the type of `HaylenAssetsTypeDescription`, the hash of `haylen.assets.Type.Description`.
@@ -104,9 +105,9 @@ typedef struct HaylenAssetsAssetTable {
     HaylenResult (*finalize)(void* self, HaylenError* error);
     // Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails.
     HaylenResult (*reload)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error);
-    // Returns the value of the asset, an object of a type that its plugin added to `haylen.core.Types`, which stays usable while the asset lives and which scripts and plugins read and call through the type registry.
+    // Returns the value of the asset, which stays usable while the asset lives: an object of a type that its plugin added to `haylen.core.Types`, which scripts and plugins read and call through the type registry, or the object of the engine that the `value` of its type names, such as the texture that `Textures.getInstance` returns. An object of the engine lives as long as a load holds it, and it keeps the asset until then.
     HaylenInstance (*getValue)(void* self);
-    // Lets the asset go once nothing holds it.
+    // Lets the asset go once nothing holds it, on the frame thread for an asset of a type with a `value`, which releases the handle of its object here.
     void (*release)(void* self);
 } HaylenAssetsAssetTable;
 
@@ -115,9 +116,9 @@ static const char HAYLEN_ASSETS_TYPES_SERVICE[] = "haylen.assets.Types";
 
 // The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `audio-sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
 typedef struct HaylenAssetsTypesTable {
-    // Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself.
+    // Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, a `value` that no asset type of the engine shares, an extension without its dot and an option that every load keeps for itself.
     HaylenResult (*add)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Puts an asset type in the place of the type of the same name that another plugin added through this registry, until its owner ends or it is removed, when the type it replaced loads again, failing with `invalid` for a name that no type has, for the name of a type of the engine, whose loads hand out the objects of the engine and which a plugin of C++ replaces, and for what `add` refuses. The assets already in the cache stay as their type made them.
+    // Puts an asset type in the place of the type of the same name, until its owner ends or it is removed, when the type it replaced loads again. The name is that of a type that another plugin added through this registry, or of a type of the engine whose objects the `value` of the replacement names, such as `texture` with the value `Texture`. It fails with `invalid` for a name that no type has, for a type whose loads hand out another kind of object and for what `add` refuses. The assets already in the cache stay as their type made them.
     HaylenResult (*replace)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name.
     HaylenResult (*addExtensions)(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
@@ -138,7 +139,7 @@ typedef struct HaylenAssetsAssetsTable {
     HaylenResult (*preload)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenCallback loaded, HaylenError* error);
     // Lets an asset go, which leaves the cache once nothing else holds it.
     HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
-    // Returns the value of an asset of a type of a plugin, failing with `unsupported` for an asset of a type of the engine, whose value is no object of the type registry.
+    // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine.
     HaylenResult (*getValue)(void* self, HaylenHandle asset, HaylenInstance* result, HaylenError* error);
 } HaylenAssetsAssetsTable;
 

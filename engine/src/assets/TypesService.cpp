@@ -21,7 +21,7 @@ HaylenHandle TypesService::add(TypeClient type, HaylenOwner owner) {
     return enter(type, owner, false);
 }
 
-// A replacement hands out the assets of the contract, so the manager takes it only in the place of another type of a plugin.
+// The manager takes a replacement only in the place of a type whose loads hand out the same kind of object.
 HaylenHandle TypesService::replace(TypeClient type, HaylenOwner owner) {
     return enter(type, owner, true);
 }
@@ -72,8 +72,8 @@ HaylenHandle TypesService::enter(TypeClient type, HaylenOwner owner, bool replac
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
     core::Connection added;
     try {
-        const ContractType contracted(type);
-        added = replacing ? assets.replaceType(contracted.describe(), {}) : assets.addType(contracted.describe(), {});
+        const ContractType contracted(type, replacing);
+        added = assets.addContractType(contracted.describe(), contracted.getValue(), {}, replacing);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
