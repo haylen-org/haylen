@@ -310,9 +310,13 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
 // Screen readers read the text of the markup without its tags, where the escapes `[lb]` and `[rb]` read as brackets.
 bool RichText::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     const std::string_view markup = context.getText(text);
-    const bool read = richText != nullptr && richText->getMarkup() == markup;
     element.role = platform::AccessibilityElement::Role::Text;
-    element.label = read ? labels.text : readLabels(text::RichText::parse(markup)).text;
+    if (richText != nullptr && richText->getMarkup() == markup) {
+        element.label.assign(labels.text);
+    } else {
+        element.label = readLabels(text::RichText::parse(markup)).text;
+    }
+
     return true;
 }
 
