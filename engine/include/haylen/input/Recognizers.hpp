@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Gesture.hpp"
 
@@ -34,9 +35,9 @@ class Recognizers final {
     // Adds a gesture to the gestures of the frame that updates next, or of the frame that updates now while a recognizer emits it. Throws `std::invalid_argument` for a gesture of a type that no recognizer names.
     void emit(const Gesture& gesture);
 
-    // Runs the recognizers and makes what they emitted since the last update the gestures of the frame. A recognizer that fails emits nothing more in that frame, and `takeFailure` hands over the first failure.
+    // Runs the recognizers and makes what they emitted since the last update the gestures of the frame. A recognizer that fails emits nothing more in that frame, and `takeFailures` hands over every failure.
     void update(const Input& input);
-    [[nodiscard]] std::exception_ptr takeFailure() noexcept;
+    [[nodiscard]] std::vector<std::exception_ptr> takeFailures() noexcept;
 
     // Tells every recognizer to drop what it tracks. A cancel that follows another with no update between them does nothing, such as the loss of the focus and the inactive app that one switch of apps brings.
     void cancel() noexcept;
@@ -84,7 +85,7 @@ class Recognizers final {
     std::vector<std::shared_ptr<Entry>> entries;
     std::vector<Gesture> gestures;
     std::vector<Gesture> emitted;
-    std::exception_ptr failure;
+    core::FailureList failures;
     bool cancelled = false;
 };
 

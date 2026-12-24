@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/Event.hpp"
@@ -24,9 +25,9 @@ class Filters final {
     // Adds a filter after the filters that are already there, until the owner ends or the connection is disconnected. A filter added while an input is filtered hears the next input.
     core::Connection add(Filter filter, core::Lifetime owner);
 
-    // Runs the filters on one input and returns what passes on to the input, the UI and the app, which is the input itself, a copy without the fingers that filters hold, or null when the filters took all of it. A filter that fails counts as one that let the input pass, and `takeFailure` hands over the first failure.
+    // Runs the filters on one input and returns what passes on to the input, the UI and the app, which is the input itself, a copy without the fingers that filters hold, or null when the filters took all of it. A filter that fails counts as one that let the input pass, and `takeFailures` hands over every failure.
     [[nodiscard]] const platform::Event* apply(const platform::Event& event);
-    [[nodiscard]] std::exception_ptr takeFailure() noexcept;
+    [[nodiscard]] std::vector<std::exception_ptr> takeFailures() noexcept;
 
     // Lets go of every press that a filter holds, which the engine does when the window loses the focus, since the platform may never report their releases.
     void releaseAll() noexcept;
@@ -74,7 +75,7 @@ class Filters final {
     std::vector<std::pair<std::uint64_t, Holder>> touchHolders;
     platform::Event passed;
     platform::Event oneTouch;
-    std::exception_ptr failure;
+    core::FailureList failures;
 };
 
 } // namespace haylen::input

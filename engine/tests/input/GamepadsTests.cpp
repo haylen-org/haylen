@@ -147,7 +147,7 @@ TEST_F(GamepadsTest, StopsEveryGamepadWhenOneOfThemFails) {
     engine->handleEvent({.type = platform::Event::Type::FocusLost});
     EXPECT_FALSE(input().isKeyDown(Key::A));
     ASSERT_EQ(remote.rumbles.size(), 2U);
-    EXPECT_NE(gamepads.takeFailure(), nullptr);
+    EXPECT_EQ(gamepads.takeFailures().size(), 1U);
 }
 
 // A gamepad leaves with its owner, and a state with an axis outside its range, more buttons than a gamepad has or a gamepad that left is refused.

@@ -74,9 +74,7 @@ void Recognizers::update(const Input& input) {
         try {
             entry->recognizer.update(input);
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
@@ -84,11 +82,11 @@ void Recognizers::update(const Input& input) {
     emitted.clear();
 }
 
-std::exception_ptr Recognizers::takeFailure() noexcept {
-    return std::exchange(failure, nullptr);
+std::vector<std::exception_ptr> Recognizers::takeFailures() noexcept {
+    return failures.take();
 }
 
-// A recognizer that fails to cancel keeps the failure for `takeFailure`, as one that fails to update does.
+// A recognizer that fails to cancel keeps the failure for `takeFailures`, as one that fails to update does.
 void Recognizers::cancel() noexcept {
     if (std::exchange(cancelled, true)) {
         return;
@@ -104,9 +102,7 @@ void Recognizers::cancel() noexcept {
         try {
             entry->recognizer.cancel();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 

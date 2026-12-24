@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <exception>
 #include <optional>
 #include <span>
 #include <string>
@@ -59,6 +60,7 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
     void beginStep(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    static void report(core::Engine& engine, const std::vector<std::exception_ptr>& failures);
     void deliverInput(core::Engine& engine);
     void readGamepads(core::Engine& engine);
     void publishGamepadChanges(core::Engine& engine);

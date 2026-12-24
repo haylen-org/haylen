@@ -9,6 +9,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/TypeAccessorsClient.hpp"
 #include "haylen/core/TypeAccessorsProvider.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/platform/Event.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
@@ -333,18 +335,24 @@ TEST(AutoloadTest, DrawsItsOverlayInEveryFrameUntilTheErrorScreenShows) {
     EXPECT_EQ(fixture.lua("return overlays"), "0");
 }
 
-TEST(AutoloadTest, StopsEveryAutoloadWhenOneFails) {
+// The failure that comes first reaches the error screen, and the log holds the ones after it.
+TEST(AutoloadTest, StopsEveryAutoloadWhenSomeFail) {
     // clang-format off
     test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["first", "second"]}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["first", "second", "third"]}})"},
         {"source/first.lua", "return {stop = function() stopped = 'first' end}"},
         {"source/second.lua", "return {stop = function() error('second cannot stop') end}"},
+        {"source/third.lua", "return {stop = function() error('third cannot stop') end}"},
     });
     // clang-format on
+    std::string logged;
+    test::LogListener listener([&logged](haylen::core::Log::Level, std::string_view line) { logged.append(line); });
     fixture.engine().stop();
+    listener.stop();
     EXPECT_EQ(fixture.lua("return stopped"), "first");
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("second cannot stop"), std::string::npos);
+    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("third cannot stop"), std::string::npos);
+    EXPECT_NE(logged.find("second cannot stop"), std::string::npos);
 }
 
 TEST(AutoloadTest, ReportsModulesThatAreNotTables) {

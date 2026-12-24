@@ -85,15 +85,13 @@ void Gamepads::stopRumbles() noexcept {
         try {
             rumbleHolder(index, 0.0F, 0.0F, 0.0F);
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 }
 
-std::exception_ptr Gamepads::takeFailure() noexcept {
-    return std::exchange(failure, nullptr);
+std::vector<std::exception_ptr> Gamepads::takeFailures() noexcept {
+    return failures.take();
 }
 
 void Gamepads::clear() {

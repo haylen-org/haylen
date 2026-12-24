@@ -11,6 +11,7 @@
 #include "core/ScriptedScene.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/Owners.hpp"
@@ -277,20 +278,18 @@ void Autoloads::remove(haylen::core::Engine& engine, std::string_view name) {
     }
 }
 
-// Every autoload stops even when an earlier one fails, and the first failure is raised again at the end.
+// Every autoload stops even when an earlier one fails, and the first failure is raised again at the end, after the others went to the log.
 void Autoloads::stop(haylen::core::Engine& engine) {
     const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Lifecycle);
     std::vector<Entry> stopping = std::exchange(entries, {});
     std::erase_if(stopping, [](const Entry& entry) { return entry.stopped; });
-    std::exception_ptr failure;
+    haylen::core::FailureList failures;
     // clang-format off
-    const auto attempt = [&failure](const auto& step) {
+    const auto attempt = [&failures](const auto& step) {
         try {
             step();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     };
     // clang-format on
@@ -300,9 +299,7 @@ void Autoloads::stop(haylen::core::Engine& engine) {
         attempt([&engine, &entry] { engine.getEvents().emit(AutoloadStopped{.name = entry->name}); });
     }
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 } // namespace haylen::lua

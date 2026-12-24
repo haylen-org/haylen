@@ -8,6 +8,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Json.hpp"
@@ -119,9 +120,9 @@ void InputPlugin::stop(core::Engine&) {
         settings.reset();
     }
 
-    if (const std::exception_ptr failure = gamepads.takeFailure()) {
-        std::rethrow_exception(failure);
-    }
+    core::FailureList failures;
+    failures.add(gamepads.takeFailures());
+    failures.raise();
 }
 
 // The scroll speed of the app scales every scroll.
@@ -145,8 +146,12 @@ void InputPlugin::receive(const platform::Event& event) {
         queuedInput.push_back(*passed);
     }
 
-    if (const std::exception_ptr failure = input.getFilters().takeFailure()) {
-        engine->runReporting([&failure] { std::rethrow_exception(failure); });
+    report(*engine, input.getFilters().takeFailures());
+}
+
+void InputPlugin::report(core::Engine& owner, const std::vector<std::exception_ptr>& failures) {
+    for (const std::exception_ptr& failure : failures) {
+        owner.runReporting([&failure] { std::rethrow_exception(failure); });
     }
 }
 
@@ -167,9 +172,7 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     input.advance(delta);
     actions.update(input, virtualInput, blocked);
     input.getRecognizers().update(input);
-    if (const std::exception_ptr failure = input.getRecognizers().takeFailure()) {
-        owner.runReporting([&failure] { std::rethrow_exception(failure); });
-    }
+    report(owner, input.getRecognizers().takeFailures());
 
     publishGamepadChanges(owner);
     actions.getUsers().update(input);
@@ -203,9 +206,7 @@ void InputPlugin::deliverInput(core::Engine& owner) {
 
 // A gamepad that failed to stop its motors as the app left tells the error screen once the input goes on. The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, or reads them again after a lost GPU device, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.
 void InputPlugin::readGamepads(core::Engine& owner) {
-    if (const std::exception_ptr failure = gamepads.takeFailure()) {
-        owner.runReporting([&failure] { std::rethrow_exception(failure); });
-    }
+    report(owner, gamepads.takeFailures());
 
     gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
     gamepads.update(gamepadStates);

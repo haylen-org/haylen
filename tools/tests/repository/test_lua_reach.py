@@ -79,7 +79,6 @@ class LuaReachTest:
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
             "haylen/core/Applications.hpp": "A language runtime is a plugin of the process that adds the kind of its apps before any app runs, and a Lua app is of the kind of the program itself.",
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
-            "haylen/core/FailureList.hpp": "C++ code that calls several listeners keeps the failure of each one with it, and a failure of Lua reaches the error screen and the log by itself.",
             "haylen/core/NamedRegistry.hpp": "The services of C++ keep the entries that plugins add by name with it, and Lua names those entries in the options of what uses them.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",

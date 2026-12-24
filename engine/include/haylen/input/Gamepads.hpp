@@ -12,7 +12,9 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadLabels.hpp"
@@ -63,9 +65,9 @@ class Gamepads final {
     // Runs the low and the high frequency motors of a gamepad of the app, each from 0 to 1, for the seconds, where the gamepad rumbles. Throws `std::invalid_argument` for a gamepad outside `Input::kMaxGamepads`, an intensity outside 0 to 1 or seconds that are not positive.
     void rumble(std::size_t index, float low, float high, float seconds);
 
-    // Stops every gamepad that rumbles, which the input plugin does when the window loses the focus, the app leaves the foreground or the app stops. A gamepad that fails to stop keeps no other one rumbling, and `takeFailure` hands over the first failure.
+    // Stops every gamepad that rumbles, which the input plugin does when the window loses the focus, the app leaves the foreground or the app stops. A gamepad that fails to stop keeps no other one rumbling, and `takeFailures` hands over every failure.
     void stopRumbles() noexcept;
-    [[nodiscard]] std::exception_ptr takeFailure() noexcept;
+    [[nodiscard]] std::vector<std::exception_ptr> takeFailures() noexcept;
 
     // Removes every virtual gamepad and lets go of every gamepad of the app at once, which the input plugin does as the app stops, after it stopped their rumbles, so the functions of the rumbles go before the runtime of the scripts that made them.
     void clear();
@@ -105,7 +107,7 @@ class Gamepads final {
     std::map<std::uint64_t, Entry> entries;
     std::uint64_t next = 1;
     std::bitset<Input::kMaxGamepads> rumbling;
-    std::exception_ptr failure;
+    core::FailureList failures;
 
     // The states that writers wrote since the last update, which any thread writes and the frame thread reads.
     mutable std::mutex mutex;

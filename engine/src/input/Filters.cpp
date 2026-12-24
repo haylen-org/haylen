@@ -39,8 +39,8 @@ const platform::Event* Filters::apply(const platform::Event& event) {
     }
 }
 
-std::exception_ptr Filters::takeFailure() noexcept {
-    return std::exchange(failure, nullptr);
+std::vector<std::exception_ptr> Filters::takeFailures() noexcept {
+    return failures.take();
 }
 
 void Filters::releaseAll() noexcept {
@@ -170,9 +170,7 @@ bool Filters::call(Entry& entry, const platform::Event& event) {
     try {
         taken = entry.filter(event);
     } catch (...) {
-        if (!failure) {
-            failure = std::current_exception();
-        }
+        failures.add(std::current_exception());
     }
 
     return taken;
