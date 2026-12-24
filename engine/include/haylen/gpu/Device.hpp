@@ -1101,6 +1101,19 @@ class Device {
             return {left, top, right - left, bottom - top};
         }
 
+        // The pixels that both regions hold, a region without pixels when they are apart.
+        [[nodiscard]] constexpr Region intersected(Region other) const noexcept {
+            const int left = std::max(x, other.x);
+            const int top = std::max(y, other.y);
+            const int right = std::min(x + width, other.x + other.width);
+            const int bottom = std::min(y + height, other.y + other.height);
+            return {left, top, std::max(right - left, 0), std::max(bottom - top, 0)};
+        }
+
+        [[nodiscard]] constexpr bool isEmpty() const noexcept {
+            return width <= 0 || height <= 0;
+        }
+
         friend bool operator==(Region, Region) = default;
     };
 
@@ -1288,7 +1301,7 @@ class Device {
     // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies` or into a shading rate image, whose blocks are its bytes, at any point between passes, which the passes after it read. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
     virtual void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) = 0;
 
-    // Replaces the pixels of regions of mip levels and layers of dynamic images, none of them in a block compressed format, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. Each mip level and layer of an image takes at most one write in the call, whose region lies inside it, so a device copies only the pixels that changed and no copy of the call waits for another.
+    // Replaces the pixels of regions of mip levels and layers of dynamic images, none of them in a block compressed format, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. The region of each write lies inside its mip level and layer, and no two writes of the call reach the same pixel, so a device copies only the pixels that changed, in any order, and no copy of the call waits for another.
     virtual void writeImages(std::span<const ImageWrite> writes) = 0;
 
     // Fills every smaller mip level of every layer of a dynamic image or a render target from its first level, each level a box filter of the level above it, outside a pass, which the passes after it read. The format of the image takes `FormatSupport::mipmaps`, and the image has more than one mip level and one sample.

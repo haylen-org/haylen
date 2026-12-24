@@ -87,8 +87,12 @@ TEST_F(NullDeviceTest, WritesOneRegionInsideEachDynamicImage) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(tooFewPixels)); }), gpu::ContractError::Rule::ImageWrite);
     device.commit();
 
-    const std::array<Device::ImageWrite, 2> twice{{{.image = image, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = image, .region = {1, 1, 1, 1}, .pixels = texel}}};
+    const std::array<Device::ImageWrite, 2> twice{{{.image = image, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = image, .region = {0, 0, 1, 1}, .pixels = texel}}};
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(twice)); }), gpu::ContractError::Rule::ImageWrite);
+    device.commit();
+
+    const std::array<Device::ImageWrite, 2> apart{{{.image = image, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = image, .region = {1, 1, 1, 1}, .pixels = texel}}};
+    EXPECT_NO_THROW(device.writeImages(apart));
 }
 
 // The device holds room for a bounded number of objects of each kind, like a real one, and reports it.

@@ -841,6 +841,50 @@ TEST(DeviceTest, UploadsOnlyTheRegionOfADynamicTextureThatChanged) {
     EXPECT_THROW(device.updateTexture(texture, small, {-1, 0, 1, 1}), std::invalid_argument);
 }
 
+// An update that brings the pixels of its region alone never touches a pixel outside it, however the regions of one frame lie, so the writes of the frame leave the texture as the updates in their order do.
+TEST(DeviceTest, UploadsRegionsFromTheirOwnPixelsAlone) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    gpu::NullDevice& gpu = fixture.device().getGpu();
+    gpu.setRecordingWrites(true);
+    const graphics::Texture texture = device.createDynamicTexture(8, 8, math::Color::white());
+    fixture.frames(1);
+
+    constexpr std::uint8_t kUntouched = 255;
+    const std::array<graphics::Device::Region, 4> regions{{{0, 0, 3, 3}, {5, 5, 2, 2}, {1, 1, 6, 5}, {2, 2, 1, 1}}};
+    std::vector<std::uint8_t> expected(64, kUntouched);
+    std::uint8_t value = 0;
+    for (const graphics::Device::Region region : regions) {
+        ++value;
+        device.updateTextureRegion(texture, 0, std::vector<std::uint8_t>(static_cast<std::size_t>(region.width) * static_cast<std::size_t>(region.height) * 4, value), region);
+        for (int y = region.y; y < region.y + region.height; ++y) {
+            std::fill_n(expected.begin() + y * 8 + region.x, region.width, value);
+        }
+    }
+
+    fixture.frames(1);
+    std::vector<std::uint8_t> written(64, kUntouched);
+    for (const gpu::NullDevice::WrittenRegion& write : gpu.getLastWrites()) {
+        for (int index = 0; index < write.region.width * write.region.height; ++index) {
+            const int x = write.region.x + index % write.region.width;
+            const int y = write.region.y + index / write.region.width;
+            written[static_cast<std::size_t>(y * 8 + x)] = std::to_integer<std::uint8_t>(write.pixels[static_cast<std::size_t>(index) * 4]);
+        }
+    }
+
+    EXPECT_EQ(written, expected);
+    EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 37U * 4U);
+
+    // The rows of a region may lie inside wider rows, as those of a picture that a plugin cuts out of a larger one.
+    const std::vector<std::uint8_t> rows{1, 1, 1, 1, 9, 9, 9, 9, 2, 2, 2, 2};
+    device.updateTextureRegion(texture, 0, rows, {4, 4, 1, 2}, 8);
+    fixture.frames(1);
+    ASSERT_EQ(gpu.getLastWrites().size(), 1U);
+    const std::array<std::uint8_t, 8> column{1, 1, 1, 1, 2, 2, 2, 2};
+    EXPECT_TRUE(std::ranges::equal(gpu.getLastWrites().front().pixels, std::as_bytes(std::span(column))));
+    EXPECT_THROW(device.updateTextureRegion(texture, 0, rows, {4, 4, 1, 3}, 8), std::invalid_argument);
+}
+
 TEST(DeviceTest, ReportsAFullTexturePool) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();

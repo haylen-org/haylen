@@ -554,14 +554,14 @@ print(texture == assets.texture('sprites/knight/run.png', {filter = 'linear'}))
 
 ### texture:update(pixels, options)
 
-Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. It is a string, a [float buffer](collections.md#collectionsnewfloatbuffersize-value), whose floats are four bytes each, or a [data view](bridge.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string, a float buffer or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
+Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. With a `region` it may hold the pixels of the region alone instead, `region.width * region.height * 4` bytes, and its length tells which one it is. It is a string, a [float buffer](collections.md#collectionsnewfloatbuffersize-value), whose floats are four bytes each, or a [data view](bridge.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string, a float buffer or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `region` | rectangle | the whole texture | The part of the texture that changed since its last update, as `{x, y, width, height}` or a table with those fields, in whole pixels from the top left corner. Only the pixels of the region go to the GPU, so a sprite that a paint app adds to a big canvas sends only its own pixels. |
-| `layer` | integer | `0` | The layer of an array, the face of a cube or a cube array, or the slice of a volume, from 0, whose pixels `pixels` holds, every pixel of that layer. A layer that the texture lacks raises `The dynamic texture has <n> layers from 0, so it has no layer <layer>.`. |
+| `layer` | integer | `0` | The layer of an array, the face of a cube or a cube array, or the slice of a volume, from 0, whose pixels `pixels` holds. A layer that the texture lacks raises `The dynamic texture has <n> layers from 0, so it has no layer <layer>.`. |
 
-A dynamic texture with `mipmaps = true` has the GPU generate its smaller levels from the new pixels before the frame draws. A texture that changes several times in one frame sends once, before the frame draws, the smallest region of each layer that holds every change, taken from its last pixels, which `graphics2d.stats().uploadedBytes` counts. A texture that is not dynamic raises `Only a dynamic texture changes its pixels in place.`, and pixels of another length raise `The pixels do not match the size of the dynamic texture.`. A region outside the texture or without a pixel raises `The region of a texture update must lie inside the dynamic texture and hold at least one pixel.`, and a region of fractions of a pixel raises `The region of "texture:update" must hold whole pixels.`.
+A dynamic texture with `mipmaps = true` has the GPU generate its smaller levels from the new pixels before the frame draws. A texture that changes several times in one frame sends its changes once, before the frame draws: updates with every pixel send the smallest region of each layer that holds them all, taken from the last pixels, and updates with the pixels of a region alone send each region on its own. The value `graphics2d.stats().uploadedBytes` counts what they send. A texture that is not dynamic raises `Only a dynamic texture changes its pixels in place.`, and pixels of another length raise `The pixels do not match the size of the dynamic texture.`. A region outside the texture or without a pixel raises `The region of a texture update must lie inside the dynamic texture and hold at least one pixel.`, and a region of fractions of a pixel raises `The region of "texture:update" must hold whole pixels.`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -604,6 +604,17 @@ local function paintRow(y, from, to)
 end
 
 paintRow(64, 32, 96)
+```
+
+A texture that holds many small pictures, such as an atlas that fills while the app runs, sends the pixels of each picture alone, so nothing keeps a copy of the whole texture.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local atlas = graphics.newTexture(1024, 1024, {dynamic = true, fill = '#00000000'})
+local red = string.rep(string.char(220, 60, 50, 255), 32 * 32)
+
+atlas:update(red, {region = {64, 0, 32, 32}})
 ```
 
 ### texture:view(options)

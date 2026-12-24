@@ -1443,6 +1443,43 @@ void Device::updateTexture(const Texture& texture, std::span<const std::uint8_t>
 
 void Device::updateTexture(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region changed) {
     checkThread();
+    checkUpdate(texture, layer, changed);
+    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    if (pixels.size() != DeviceState::getImageBytes(resource->width, resource->height, resource->format)) {
+        throw std::invalid_argument("The pixels do not match the size of the dynamic texture.");
+    }
+
+    state->uploads.stage(resource, layer, pixels, changed);
+    resource->emptied = false;
+    ++resource->revision;
+}
+
+void Device::updateTextureRegion(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region region, std::size_t rowBytes) {
+    checkThread();
+    checkUpdate(texture, layer, region);
+    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    const std::size_t regionRow = gpu::ImageInfo::getRowBytes(resource->format, region.width);
+    const std::size_t row = rowBytes != 0 ? rowBytes : regionRow;
+    if (row < regionRow) {
+        throw std::invalid_argument(std::format("A row of the region of the texture update takes {} bytes, so its rows cannot start {} bytes apart.", regionRow, rowBytes));
+    }
+
+    const auto rowsBefore = static_cast<std::size_t>(region.height - 1);
+    const bool holds = pixels.size() >= regionRow && (rowsBefore == 0 || row <= (pixels.size() - regionRow) / rowsBefore);
+    if (!holds) {
+        throw std::invalid_argument("The pixels of the texture update end before the last row of its region does.");
+    }
+
+    state->uploads.stageRegion(resource, layer, pixels, row, region);
+    resource->emptied = resource->emptied && !TextureUploads::isWaitingWhole(*resource);
+    ++resource->revision;
+}
+
+std::size_t Device::getRegionBytes(const Texture& texture, Region region) noexcept {
+    return region.isEmpty() ? 0 : gpu::ImageInfo::getRegionBytes(texture.getFormat(), region.width, region.height);
+}
+
+void Device::checkUpdate(const Texture& texture, int layer, Region region) {
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     if (!resource || !resource->dynamic) {
         throw std::logic_error("Only a dynamic texture changes its pixels in place.");
@@ -1456,21 +1493,13 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
         throw std::invalid_argument(std::format("The dynamic texture has {} layers from 0, so it has no layer {}.", resource->layers, layer));
     }
 
-    if (pixels.size() != DeviceState::getImageBytes(resource->width, resource->height, resource->format)) {
-        throw std::invalid_argument("The pixels do not match the size of the dynamic texture.");
-    }
-
-    const bool inside = changed.x >= 0 && changed.y >= 0 && changed.width > 0 && changed.height > 0 && changed.x + changed.width <= resource->width && changed.y + changed.height <= resource->height;
+    const bool inside = region.x >= 0 && region.y >= 0 && region.width > 0 && region.height > 0 && region.width <= resource->width - region.x && region.height <= resource->height - region.y;
     if (!inside) {
         throw std::invalid_argument("The region of a texture update must lie inside the dynamic texture and hold at least one pixel.");
     }
-
-    state->uploads.stage(resource, layer, pixels, changed);
-    resource->emptied = false;
-    ++resource->revision;
 }
 
-// Every texture uploads the region that changed since the last upload, from the last pixels it received.
+// Every texture uploads the regions that changed since the last upload, from the last pixels it received.
 std::size_t Device::gatherUploads(std::vector<gpu::Device::ImageWrite>& writes) {
     return state->uploads.gather(writes);
 }

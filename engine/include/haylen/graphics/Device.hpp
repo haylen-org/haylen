@@ -237,6 +237,12 @@ class Device final {
     // Takes every pixel of one layer of a dynamic texture, a layer of an array, a face of a cube or a slice of a volume, of which only the region changed, the way the other forms take the pixels of a flat texture.
     void updateTexture(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region changed);
 
+    // Replaces the pixels of a region of one layer of a dynamic texture from the pixels of the region alone, such as a glyph or a tile that a plugin holds without the image around it. The rows of the region start `rowBytes` apart, 0 for rows without a gap between them. Regions that change before the next upload go to the GPU each on its own. Throws as `updateTexture` does, and `std::invalid_argument` for rows shorter than the region and for pixels that end before its last row does.
+    void updateTextureRegion(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region region, std::size_t rowBytes = 0);
+
+    // The bytes of the pixels of a region of the first mip level of the texture, whose rows follow each other without a gap.
+    [[nodiscard]] static std::size_t getRegionBytes(const Texture& texture, Region region) noexcept;
+
     // Adds the regions of the dynamic textures that changed since the last upload to the writes of the frame and returns how many bytes they take. The frame composer calls it once per frame, before the passes, and hands the GPU device every write of the frame in one call, since the device takes the images of a frame at once. The pixels of the writes stay until `finishUploads`.
     std::size_t gatherUploads(std::vector<gpu::Device::ImageWrite>& writes);
 
@@ -500,6 +506,9 @@ class Device final {
 
     // Throws `std::logic_error` when another thread than the one of the frames makes, changes or reads an object of the GPU.
     static void checkThread();
+
+    // Throws unless the texture is dynamic, takes pixels and has the layer, and the region holds pixels inside it.
+    static void checkUpdate(const Texture& texture, int layer, Region region);
 
     static void validateSize(int width, int height, int limit);
     static void validateReadTarget(const RenderTarget& target);

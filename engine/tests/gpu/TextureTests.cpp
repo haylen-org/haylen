@@ -749,7 +749,7 @@ TEST_P(GpuTextureTest, SamplesTheNewPixelsOfDynamicImagesEachFrame) {
     }
 }
 
-// A write of a region of a dynamic image replaces the pixels of the region and keeps the others, the way a glyph atlas sends only the glyphs it added.
+// A write of a region of a dynamic image replaces the pixels of the region and keeps the others, the way a glyph atlas sends only the glyphs it added, and several regions of one image change in one call.
 TEST_P(GpuTextureTest, KeepsThePixelsOutsideTheRegionThatAWriteReplaces) {
     const Device::Image texture = makeImage({.width = 4, .height = 1, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-dynamic"});
     const Device::Sampler sampler = makeSampler(kNearest);
@@ -768,6 +768,17 @@ TEST_P(GpuTextureTest, KeepsThePixelsOutsideTheRegionThatAWriteReplaces) {
     EXPECT_TRUE(isNear(pixels.at(1, 0), red));
     EXPECT_TRUE(isNear(pixels.at(2, 0), green));
     EXPECT_TRUE(isNear(pixels.at(3, 0), green));
+
+    const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
+    const std::vector<std::byte> left = fill(std::span(&blue, 1), 1);
+    const std::vector<std::byte> right = fill(std::span(&red, 1), 1);
+    const std::array<Device::ImageWrite, 2> apart{{{.image = texture, .region = {0, 0, 1, 1}, .pixels = left}, {.image = texture, .region = {3, 0, 1, 1}, .pixels = right}}};
+    device().writeImages(apart);
+    const Pixels both = sample("textured", texture, sampler, {0.0F, 0.0F, 0.0F, 1.0F}, 4, 1);
+    EXPECT_TRUE(isNear(both.at(0, 0), blue));
+    EXPECT_TRUE(isNear(both.at(1, 0), red));
+    EXPECT_TRUE(isNear(both.at(2, 0), green));
+    EXPECT_TRUE(isNear(both.at(3, 0), red));
 }
 
 // Each cube of a cube array reads the face that a draw asks for, on a device with cube arrays, and a device without them refuses one.

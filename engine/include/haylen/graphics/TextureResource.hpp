@@ -158,9 +158,16 @@ class TextureResource final {
     friend class TextureUploads;
     friend struct DeviceState;
 
-    // The pixels of the region of the first mip level of one layer that changed since the last upload, row after row, while the layer waits for it.
+    // Pixels that changed, row after row from an offset of the staged pixels of their layer on.
+    struct StagedPatch {
+        gpu::Device::Region region{};
+        std::size_t offset = 0;
+    };
+
+    // The pixels of the first mip level of one layer that changed since the last upload, in patches that share no pixel, and the smallest region that holds them all, while the layer waits for it.
     struct StagedLayer {
         gpu::Device::Region region{};
+        std::vector<StagedPatch> patches;
         std::vector<std::uint8_t> pixels;
         bool pending = false;
     };

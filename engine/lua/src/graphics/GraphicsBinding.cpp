@@ -409,7 +409,7 @@ void GraphicsBinding::pushImageTexture(lua_State* L) {
     lua::Stack::push(L, dynamic ? device.createDynamicTexture(image.getImage(), options) : device.createTexture(image, options));
 }
 
-// Replaces the pixels of a layer of a dynamic texture with `texture:update(pixels, {region, layer})`, every RGBA byte of the layer in a string or a data view, which the upload reads in place, of which only the region, a rectangle in whole pixels, changed. Without a region every pixel changed, and without a layer the first one.
+// Replaces the pixels of a layer of a dynamic texture with `texture:update(pixels, {region, layer})`, the bytes of the layer in a string or a data view, which the upload reads in place, of which only the region, a rectangle in whole pixels, changed. The bytes are those of the whole layer or of the region alone, which their count tells apart. Without a region every pixel changed, and without a layer the first one.
 int GraphicsBinding::updateTexture(lua_State* L) {
     const haylen::graphics::Texture& texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
@@ -439,7 +439,13 @@ int GraphicsBinding::updateTexture(lua_State* L) {
         throw std::invalid_argument("The region of \"texture:update\" must hold whole pixels.");
     }
 
-    device.updateTexture(texture, layer, pixels, {static_cast<int>(region.x), static_cast<int>(region.y), static_cast<int>(region.width), static_cast<int>(region.height)});
+    const haylen::graphics::Device::Region changed{static_cast<int>(region.x), static_cast<int>(region.y), static_cast<int>(region.width), static_cast<int>(region.height)};
+    if (pixels.size() == haylen::graphics::Device::getRegionBytes(texture, changed)) {
+        device.updateTextureRegion(texture, layer, pixels, changed);
+    } else {
+        device.updateTexture(texture, layer, pixels, changed);
+    }
+
     return 0;
 }
 

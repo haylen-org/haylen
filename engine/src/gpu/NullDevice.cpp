@@ -574,7 +574,7 @@ void NullDevice::writeImages(std::span<const ImageWrite> writes) {
         bytes += write.pixels.size();
     }
 
-    ImageRules::checkDistinctWrites(writes);
+    ImageRules::checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return getImage(image); });
     if (!recordingWrites) {
         return;
     }

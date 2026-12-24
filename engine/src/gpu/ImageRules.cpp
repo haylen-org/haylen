@@ -173,13 +173,20 @@ void ImageRules::checkWrite(const Description& image, const Device::ImageWrite& 
     }
 }
 
-void ImageRules::checkDistinctWrites(std::span<const Device::ImageWrite> writes) {
+std::span<const Device::ImageWrite>::iterator ImageRules::findRepeatedWrite(std::span<const Device::ImageWrite> writes) noexcept {
     for (auto write = writes.begin(); write != writes.end(); ++write) {
-        const bool repeated = std::any_of(writes.begin(), write, [&write](const Device::ImageWrite& earlier) { return earlier.image == write->image && earlier.mipLevel == write->mipLevel && earlier.layer == write->layer; });
-        if (repeated) {
-            throw ContractError(ContractError::Rule::ImageWrite);
+        // clang-format off
+        const auto overlaps = [&write](const Device::ImageWrite& earlier) {
+            const bool sameLayer = earlier.image == write->image && earlier.mipLevel == write->mipLevel && earlier.layer == write->layer;
+            return sameLayer && !earlier.region.intersected(write->region).isEmpty();
+        };
+        // clang-format on
+        if (std::any_of(writes.begin(), write, overlaps)) {
+            return write;
         }
     }
+
+    return writes.end();
 }
 
 void ImageRules::checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities) {

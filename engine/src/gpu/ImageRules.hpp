@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu {
@@ -88,8 +90,14 @@ class ImageRules final {
     // Throws `ContractError` of the rule `ImageWrite` for a write into an image that is not dynamic or holds blocks, at a mip level or a layer it lacks, of a region outside that level or without a pixel, or with pixels of another size than the region.
     static void checkWrite(const Description& image, const Device::ImageWrite& write);
 
-    // Throws `ContractError` of the rule `ImageWrite` when two writes of one call reach the same mip level and layer of an image.
-    static void checkDistinctWrites(std::span<const Device::ImageWrite> writes);
+    // Throws `ContractError` of the rule `ImageWrite` with the hazard of a write after a write and the label of the image when two writes of one call reach the same pixel of a mip level and layer of an image, whose description `findImage` returns.
+    template <typename FindImage> static void checkDistinctWrites(std::span<const Device::ImageWrite> writes, FindImage&& findImage) {
+        const auto repeated = findRepeatedWrite(writes);
+        if (repeated != writes.end()) {
+            const Description& image = std::forward<FindImage>(findImage)(repeated->image);
+            throw ContractError(ContractError::Rule::ImageWrite, ContractError::Hazard::WriteAfterWrite, {}, image.label);
+        }
+    }
 
     // Throws `ContractError` of the rule `ImageWrite` for a copy of blocks from a buffer that is no storage buffer or no copy source, from an offset that is no multiple of `Device::kBlockOffsetAlignment` or with fewer bytes after it than the rows of the level take, into an image that is neither a shading rate image nor a dynamic image of a format whose `FormatSupport::blockCopies` the device has, or at a mip level or a layer it lacks.
     static void checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities);
@@ -110,6 +118,9 @@ class ImageRules final {
     [[nodiscard]] static bool reaches(Device::Image sampled, const Description& description, Device::Image image, int mipLevel, int layer) noexcept;
 
   private:
+    // The first write that reaches a pixel of an earlier one, or the end.
+    [[nodiscard]] static std::span<const Device::ImageWrite>::iterator findRepeatedWrite(std::span<const Device::ImageWrite> writes) noexcept;
+
     static void checkShape(const Device::ImageDesc& desc, const Device::Capabilities& capabilities);
     static void checkKind(const Device::ImageDesc& desc, const Device::Capabilities& capabilities);
     static void checkLevels(const Device::ImageDesc& desc);

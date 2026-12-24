@@ -1557,7 +1557,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) try {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
     }
 
-    ImageRules::checkDistinctWrites(writes);
+    ImageRules::checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
 
     for (const ImageWrite& write : writes) {
         stageRegion(images.get(write.image.id), write);
