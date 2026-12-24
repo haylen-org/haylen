@@ -265,10 +265,10 @@ vec4 water3d_pattern(vec2 point, float travel, float coverage) {
     float shown = dot(octaves, vec3(wide.w, threads.w, fine.w));
     float web = mix(0.38, dot(octaves, vec3(wide.x, ridges * ridges)), shown);
 
-    // The wide octave eats into the rim of the foam, so no smooth outline follows a crest. A thin film that the water shows through starts the foam, and its threads grow opaque over a wide band of the web as the coverage rises, until dense foam keeps only its deepest cells open. Where the web is finer than the pixels, the foam shows the mean of both as an even tone, so far foam keeps still.
+    // The wide octave eats into the rim of the foam, so no smooth outline follows a crest. A thin film that the water shows through starts the foam, and its threads grow opaque over a wide band of the web as the coverage rises, until dense foam keeps only its deepest cells open. Where the web is finer than the pixels, the band grows until its mean gives the foam as much cover as its threads and cells have up close, so far foam keeps still and never thins out as the view moves away.
     float covered = max(coverage - 0.7 * (1.0 - mix(0.5, wide.x, wide.w)) * (1.0 - min(coverage, 1.0)), 0.0);
     float film = 0.5 * smoothstep(0.0, 1.0, covered) * mix(0.6, mix(0.15, 1.0, ridges.x), threads.w);
-    float body = 0.94 * smoothstep(0.0, 0.42, web - 0.86 + covered * 0.76);
+    float body = 0.94 * smoothstep(mix(-0.42, 0.0, shown), mix(0.58, 0.42, shown), web - 0.86 + covered * 0.76);
     float foam = (1.0 - (1.0 - body) * (1.0 - film)) * min(covered * 8.0, 1.0);
 
     // The threads stand over the water, round on their top, so the light shades them as the rough surface they are, and less of it reaches the cells between them.

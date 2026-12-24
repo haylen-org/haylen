@@ -8586,6 +8586,59 @@ TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     EXPECT_LT(foamPixels[1], kSize * kSize * 9 / 10);
 }
 
+// The threads of the foam are finer than the pixels of a far view, which then shows their mean, so the same stretch of sea holds as much foam from far as from close up and never loses it as the camera moves away.
+TEST_P(GpuRenderer3DTest, KeepsTheFoamOfTheSeaAsTheCameraMovesAway) {
+    constexpr float kFar = 12.0F;
+    constexpr float kNear = 3.0F;
+    graphics3d::Material3D sea = addSea(16, 80.0F);
+    const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
+    const std::array still{0.1F, 0.0F, 2.0F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_surface", still);
+    static_cast<void>(addWater(sea));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+
+    // The mean light that the foam of a mild crest adds to the water that a camera sees around a point from a height.
+    // clang-format off
+    const auto readFoam = [&](math::Vec3 point, float height) {
+        camera.position = point + math::Vec3{0.0F, height, height * 0.25F};
+        camera.lookAt(point);
+        const std::array never{1.0F, 1.0F, 1.0F, 10.0F};
+        sea.set("water_foam", never);
+        const graphics::Image unfoamed = readScene();
+        const std::array mild{1.0F, 1.0F, 1.0F, -0.12F};
+        sea.set("water_foam", mild);
+        const graphics::Image foamed = readScene();
+
+        float light = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                light += readLight(foamed, x, y) - readLight(unfoamed, x, y);
+            }
+        }
+
+        return light / static_cast<float>(kSize * kSize);
+    };
+    // clang-format on
+
+    // The sixteen close views stand side by side over the stretch of sea that the far one shows.
+    constexpr int kViews = 4;
+    constexpr float kStep = 3.6F;
+    float near = 0.0F;
+    for (int row = 0; row < kViews; ++row) {
+        for (int column = 0; column < kViews; ++column) {
+            near += readFoam({(static_cast<float>(column) - 1.5F) * kStep, 0.0F, (static_cast<float>(row) - 1.5F) * kStep}, kNear);
+        }
+    }
+
+    // One level of the 8 bits of the image is 0.0015 at the light of this water, so foam that adds less than that level over the tolerance would pass or fail by rounding alone.
+    near /= static_cast<float>(kViews * kViews);
+    constexpr float kTolerance = 0.2F;
+    constexpr float kLevel = 0.0015F;
+    ASSERT_GT(near, kLevel / kTolerance);
+    EXPECT_NEAR(readFoam({}, kFar) / near, 1.0F, kTolerance);
+}
+
 // The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
 TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheShallows) {
     graphics3d::MeshData3D shallowData;
