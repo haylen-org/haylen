@@ -5,7 +5,6 @@ local ui = require('haylen.ui')
 
 local Panels = require('categories.sprites.panels')
 local SpriteTest = require('categories.sprites.sprite-test')
-local Test = require('harness.test')
 
 local Paths = haylen.class('Paths', SpriteTest)
 

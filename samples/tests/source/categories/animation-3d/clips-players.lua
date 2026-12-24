@@ -71,7 +71,7 @@ function ClipsPlayers:enter()
         self.ripples[index] = {instance = world:add({mesh = disc, materials = {water}, castsShadows = false, visible = false}), age = math.huge}
     end
     self.firefly = world:addLight({type = 'point', color = {r = 1, g = 0.85, b = 0.4, a = 1}, intensity = 3, range = 5, position = m.vec3(0, 1.6, 0)})
-    self.fireflyBody = world:add({mesh = sphere, materials = {graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.sun})}, castsShadows = false, transform = m.compose({0, 1.6, 0}, nil, {0.07, 0.07, 0.07})})
+    world:add({mesh = sphere, materials = {graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.sun})}, castsShadows = false, transform = m.compose({0, 1.6, 0}, nil, {0.07, 0.07, 0.07})})
 
     self.player = animation3d.newClipPlayer(self:buildClip(), {loop = 'loop'})
     self.player:on('event', function(event) self:land(event.data.pad) end, {owner = self})

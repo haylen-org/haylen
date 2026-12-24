@@ -14,11 +14,9 @@ Town.houses = {
     ['stone-house'] = {windows = {{108, 369, 49, 127}, {207, 166, 61, 125}, {319, 369, 49, 127}}, chimney = {360, 10}},
 }
 
--- The lamp post and the trees of the props tileset, with the glass of the lantern, in pixels of its tile.
-Town.lampTiles = 'tiled/tiles/props.png'
-Town.postSource = {336, 16, 128, 256}
+-- The trees of the props tileset, in pixels of its tile.
+Town.propTiles = 'tiled/tiles/props.png'
 Town.treeSources = {tree = {16, 16, 128, 256}, pine = {176, 16, 128, 256}}
-Town.lantern = {110, 137}
 
 Town.glass = {night = '#FFFFC870', day = '#FF33465E'}
 
@@ -28,7 +26,7 @@ Town.soil = '#FF81401F'
 
 function Town:init()
     self.scenery = assets.load(Town.atlas, 'spriteAtlas2d', {filter = 'linear'})
-    self.lamps = assets.texture(Town.lampTiles, {filter = 'linear'})
+    self.props = assets.texture(Town.propTiles, {filter = 'linear'})
     self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear', wrap = 'repeat'})
     self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear', wrap = 'repeat'})
 
@@ -67,7 +65,7 @@ end
 -- Draws a tree of the props tileset, `'tree'` or `'pine'`, standing on `ground` with the height `height`.
 function Town:tree(kind, x, ground, height, layer, flip)
     local source = Town.treeSources[kind]
-    graphics2d.draw(self.lamps, x, ground, {source = source, width = source[3] * height / source[4], height = height, pivotY = 0.94, layer = layer, flipHorizontal = flip})
+    graphics2d.draw(self.props, x, ground, {source = source, width = source[3] * height / source[4], height = height, pivotY = 0.94, layer = layer, flipHorizontal = flip})
 end
 
 -- Returns where the chimney of a house drawn by `house` ends, in world units.
@@ -75,19 +73,6 @@ function Town:chimney(name, x, ground, scale)
     local width, height = self:size(name)
     local chimney = Town.houses[name].chimney
     return x - width * scale / 2 + chimney[1] * scale, ground - height * scale + chimney[2] * scale
-end
-
--- Draws a lamp post standing on `ground`, whose lantern glows by `glow`, and returns where its lantern is.
-function Town:lampPost(x, ground, height, layer, glow)
-    local scale = height / Town.postSource[4]
-    graphics2d.draw(self.lamps, x, ground, {source = Town.postSource, width = Town.postSource[3] * scale, height = height, pivotY = 1, layer = layer})
-    local lanternX = x + (Town.lantern[1] - Town.postSource[3] / 2) * scale
-    local lanternY = ground - height + Town.lantern[2] * scale
-    if glow > 0 then
-        graphics2d.drawCircle(lanternX, lanternY, 7 * scale, '#B0FFE2A0', {layer = layer + 1, emission = 1.6 * glow})
-        graphics2d.draw(graphics2d.lightTexture(), lanternX, lanternY, {width = 120 * scale, height = 120 * scale, color = '#70FFC870', layer = layer + 1, emission = 0.8 * glow})
-    end
-    return lanternX, lanternY
 end
 
 -- Fills the canvas with a sky that runs from `zenith` at the top to `horizon` at `bottom` and keeps `horizon` below it, behind the hills, whose painted strip starts transparent above their tops. The sky keeps its colors whatever the light.

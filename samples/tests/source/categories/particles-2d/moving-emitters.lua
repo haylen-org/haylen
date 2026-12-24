@@ -1,5 +1,4 @@
 -- Moving emitters: an emitter measures how fast it moves between updates, so the exhaust of a spaceship takes the share `inheritVelocity` of that velocity, a trail with `rateOverDistance` spawns along the way it moved and leaves no gaps where a trail with only a `rate` does, and its `scale` and `rotation` resize and turn what it spawns from then on. The ship flies a figure eight on its autopilot until the cursor moves.
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')

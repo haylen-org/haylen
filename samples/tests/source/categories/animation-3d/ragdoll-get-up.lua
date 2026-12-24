@@ -12,7 +12,6 @@ local Puppet = require('categories.animation-3d.puppet')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local GetUp = haylen.class('RagdollGetUp3D', Stage3D)
 

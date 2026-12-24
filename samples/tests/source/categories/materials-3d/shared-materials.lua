@@ -25,7 +25,6 @@ shared.roughness = 0.2]]
 function SharedMaterials:enter()
     self:look({bounds = SharedMaterials.bounds, yaw = SharedMaterials.yaw, pitch = SharedMaterials.pitch})
     self:ground()
-    local world = self:renderWorld()
     local primitives = graphics3d.primitives
     self.shared = SharedMaterials.newLook('body')
     self.own = SharedMaterials.newLook('accent')

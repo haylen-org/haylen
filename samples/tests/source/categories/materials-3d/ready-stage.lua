@@ -10,11 +10,10 @@ local ReadyStage = haylen.class('ReadyStage', Stage3D)
 ReadyStage.yaw = math.rad(-12)
 ReadyStage.pitch = math.rad(18)
 
--- The shelf, its middle and its size, and the depth of the middle of the front row, all in meters.
+-- The shelf, its middle, its size and its top, all in meters.
 ReadyStage.shelfAt = m.vec3(0, 0.2, -0.65)
 ReadyStage.shelfSize = m.vec3(3.9, 0.4, 0.9)
 ReadyStage.shelfTop = 0.4
-ReadyStage.frontDepth = 0.5
 
 -- The room of the subject, with space for the names over the shelf and in front of the front row.
 ReadyStage.bounds = m.box3d({-1.95, 0, -1.1}, {1.95, 1.2, 1})

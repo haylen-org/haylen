@@ -8,7 +8,6 @@ local ui = require('haylen.ui')
 local Panels = require('categories.sprites.panels')
 local SpriteTest = require('categories.sprites.sprite-test')
 local Terrain = require('categories.sprites.terrain')
-local Test = require('harness.test')
 
 local GroupsMasks = haylen.class('GroupsMasks', SpriteTest)
 

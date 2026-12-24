@@ -1,5 +1,4 @@
 -- Sprite materials: eight custom fragment shaders, each shading a painted sprite through `graphics2d.newMaterial` and the `material` key of the draw: a crate that burns away, a hero picked out by an outline, a bat that blinks white as it takes a hit, a flag in the wind, a hero in the colors of another team, a knight projected as a hologram, a planet that breaks into big pixels and a dragon that shines in a rainbow.
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
