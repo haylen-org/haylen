@@ -489,7 +489,7 @@ class Manager final {
         }
         if constexpr (std::is_base_of_v<SharedAsset<Resource>, Resource>) {
             loader.hold = [](const std::shared_ptr<void>& asset) {
-                static_cast<Resource*>(asset.get())->setHolder(asset);
+                static_cast<Resource*>(asset.get())->addHolder(asset);
             };
         }
         if (type.dependencies) {
