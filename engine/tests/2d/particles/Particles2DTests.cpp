@@ -791,6 +791,63 @@ TEST_F(Particles2DTest, MovingEmittersInheritVelocityAndEmitOverDistance) {
     EXPECT_NEAR(particle.sprite.rotation, 1.5707964F, 1e-5F);
 }
 
+// A mirrored emitter shows the picture of the same emitter in a mirror: every particle stands, moves, turns and draws on the other side.
+TEST_F(Particles2DTest, MirrorsAnEmitter) {
+    const EmitterConfig base{
+        .texture = texture(),
+        .rate = 0.0F,
+        .lifetime = {10.0F, 10.0F},
+        .speed = {20.0F, 60.0F},
+        .direction = -1.1F,
+        .spread = 0.8F,
+        .gravity = {15.0F, 30.0F},
+        .tangentialAcceleration = {10.0F, 20.0F},
+        .attractors = {{.position = {30.0F, -40.0F}, .strength = 50.0F, .radius = 200.0F}},
+        .bounds = math::Rect2D{-20.0F, -400.0F, 90.0F, 800.0F},
+        .boundsMode = EmitterConfig::BoundsMode::Wrap,
+        .rotation = {0.2F, 0.9F},
+        .spin = {0.5F, 1.5F},
+        .shape = EmitterConfig::Shape::Rectangle,
+        .shapeSize = {30.0F, 10.0F},
+        .shapeAngle = 0.4F,
+        .localSpace = true,
+    };
+    using Mode = EmitterConfig::DirectionMode;
+    for (const Mode mode : {Mode::Fixed, Mode::Outward, Mode::Inward, Mode::Tangent}) {
+        for (const bool aligned : {false, true}) {
+            SCOPED_TRACE(testing::Message() << "mode " << static_cast<int>(mode) << ", aligned " << aligned);
+            EmitterConfig config = base;
+            config.directionMode = mode;
+            config.alignToVelocity = aligned;
+            Emitter plain(config, 5);
+            Emitter mirrored(config, 5);
+            mirrored.mirrored = true;
+            for (Emitter* emitter : {&plain, &mirrored}) {
+                emitter->burst(8);
+                for (int step = 0; step < 30; ++step) {
+                    emitter->update(1.0F / 60.0F);
+                }
+            }
+
+            ASSERT_EQ(plain.getCount(), 8U);
+            ASSERT_EQ(mirrored.getCount(), 8U);
+            for (std::size_t index = 0; index < plain.getCount(); ++index) {
+                const Emitter::Particle left = plain.getParticle(index);
+                const Emitter::Particle right = mirrored.getParticle(index);
+                EXPECT_NEAR(right.position.x, -left.position.x, 1e-2F);
+                EXPECT_NEAR(right.position.y, left.position.y, 1e-2F);
+
+                // The right side of the picture, which its flip swaps, points to the other side.
+                const float leftSide = left.sprite.flip.horizontal ? -1.0F : 1.0F;
+                const float rightSide = right.sprite.flip.horizontal ? -1.0F : 1.0F;
+                EXPECT_NEAR(std::cos(right.sprite.rotation) * rightSide, -std::cos(left.sprite.rotation) * leftSide, 1e-3F);
+                EXPECT_NEAR(std::sin(right.sprite.rotation) * rightSide, std::sin(left.sprite.rotation) * leftSide, 1e-3F);
+                EXPECT_NE(right.sprite.flip, left.sprite.flip);
+            }
+        }
+    }
+}
+
 TEST_F(Particles2DTest, DelaysAndRicherBurstsTimeTheEmission) {
     Emitter delayed({.texture = texture(), .rate = 10.0F, .delay = 0.5F, .lifetime = {10.0F, 10.0F}});
     delayed.update(0.3F);

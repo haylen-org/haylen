@@ -441,6 +441,7 @@ print(rain.simulation)
 | `position` | Vec2 | read and write | The same position as a vector. Reading returns a copy. |
 | `scale` | number | read and write | The scale of the particles it spawns from now on: their spawn area, speeds, sizes, gravity and accelerations. |
 | `rotation` | number | read and write | Turns the direction, the spawn area and the particles it spawns from now on, in radians. |
+| `mirrored` | boolean | read and write | Swaps left and right before the emitter turns, `false` at first: the direction, the spawn area, the rotation, the spin and the picture of the particles it spawns from now on, its bounds, its local attractors, its light and, in local space, its gravity. |
 | `emitting` | boolean | read and write | Whether the emitter spawns particles. Live particles keep moving when it is `false`. |
 | `count` | integer | read | The number of live particles. An emitter on the GPU reads it back from the GPU, so it shows the particles of a few frames ago. |
 | `alive` | boolean | read | The value is `true` while the emitter emits, waits for its delay, or it or its sub-emitters have live particles. Remove a finished one-shot effect when it turns `false`. |
@@ -547,7 +548,7 @@ print(count) -- 400
 
 ### emitter:particle(index)
 
-Returns the live particle at `index`, from 1 to `count` in the order the particles were born. The table has `x` and `y` in world coordinates, the velocity `vx` and `vy` it moves with, which the `speedCurve` scales, and `age` and `lifetime` in seconds. It also has the sprite the particle draws as in this frame: `width`, `height`, `rotation`, `color` and `source`. An index outside the particles raises an argument error that says `the emitter has no live particle at this index`.
+Returns the live particle at `index`, from 1 to `count` in the order the particles were born. The table has `x` and `y` in world coordinates, the velocity `vx` and `vy` it moves with, which the `speedCurve` scales, and `age` and `lifetime` in seconds. It also has the sprite the particle draws as in this frame: `width`, `height`, `rotation`, `flipHorizontal`, `flipVertical`, `color` and `source`. An index outside the particles raises an argument error that says `the emitter has no live particle at this index`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -723,6 +724,7 @@ explosion.position = {400, 300}
 | `x`, `y` | number | read and write | The position of the system in world coordinates. |
 | `position` | Vec2 | read and write | The same position as a vector. |
 | `scale`, `rotation` | number | read and write | The scale and the rotation that every emitter takes, with its own scale on top. |
+| `mirrored` | boolean | read and write | Whether the system swaps left and right before it turns, `false` at first: the offsets of its emitters, and every emitter with its `mirrored`. |
 | `emitting` | boolean | read and write | Whether any emitter emits. Setting it starts or stops them all. |
 | `count` | integer | read | The live particles of every emitter. |
 | `alive` | boolean | read | The value is `true` while any emitter is alive. |

@@ -301,10 +301,10 @@ void Emitter::prepare() {
     follow(particles.spins, true, 0.0F);
     follow(particles.radial, true, 0.0F);
     follow(particles.tangential, true, 0.0F);
+    follow(particles.flags, true, std::uint8_t{0});
     follow(particles.tints, usesTints, math::Color::white());
     follow(particles.aspects, usesAspects, 1.0F);
     follow(particles.frames, usesFrameStarts, std::uint32_t{0});
-    follow(particles.flags, usesHits, std::uint8_t{0});
     follow(particles.trailCounts, config.trail.length > 0, std::uint16_t{0});
 
     if (particles.trails.size() != count * config.trail.length) {
@@ -313,6 +313,14 @@ void Emitter::prepare() {
     }
 
     particles.trails.reserve(capacity * config.trail.length);
+
+    // Particles that stuck go on once nothing collides.
+    if (!usesHits) {
+        for (std::uint8_t& flags : particles.flags) {
+            flags &= kMirrored;
+        }
+    }
+
     prepareModuleViews();
 }
 
@@ -355,7 +363,7 @@ void Emitter::writeGpuInputs() {
 }
 
 void Emitter::placeOnGpu() const {
-    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .clock = clock, .center = getCenter(), .origin = getOrigin()});
+    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .mirrored = mirrored, .clock = clock, .center = getCenter(), .origin = getOrigin()});
 }
 
 EmitterConfig::Simulation Emitter::getSimulation() const noexcept {
@@ -691,12 +699,13 @@ Emitter::Spawn Emitter::pickSpawn() {
     using Mode = EmitterConfig::DirectionMode;
     Spawn result;
     const math::Vec2 point = pickShapePoint(result.pixel);
-    result.offset = point.rotated(config.shapeAngle + rotation) * scale;
-    const float jitter = random.range(-config.spread, config.spread) * 0.5F;
-    const float outward = result.offset.isZero() ? random.range(0.0F, math::Math::kTau) : result.offset.getAngle();
+    const float side = getSide();
+    result.offset = mirror(point).rotated(config.shapeAngle * side + rotation) * scale;
+    const float jitter = random.range(-config.spread, config.spread) * 0.5F * side;
+    const float outward = result.offset.isZero() ? mirror(random.range(0.0F, math::Math::kTau)) : result.offset.getAngle();
     switch (config.directionMode) {
     case Mode::Fixed:
-        result.angle = config.direction + rotation + jitter;
+        result.angle = mirror(config.direction) + rotation + jitter;
         break;
     case Mode::Outward:
         result.angle = outward + jitter;
@@ -705,7 +714,7 @@ Emitter::Spawn Emitter::pickSpawn() {
         result.angle = outward + math::Math::kPi + jitter;
         break;
     case Mode::Tangent:
-        result.angle = outward + math::Math::kPi * 0.5F + jitter;
+        result.angle = outward + math::Math::kPi * 0.5F * side + jitter;
         break;
     }
 
@@ -744,6 +753,7 @@ float Emitter::getCycleProgress() const noexcept {
 
 void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color tint) {
     const Spawn placed = pickSpawn();
+    const float side = getSide();
     const float speed = pick(config.speed) * scale;
     const float startSize = pick(config.startSize) * scale;
     particles.positions.push_back(config.localSpace ? placed.offset : origin + placed.offset);
@@ -753,10 +763,11 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
     particles.startSizes.push_back(startSize);
     particles.endSizes.push_back(config.endSizeScale ? startSize * pick(*config.endSizeScale) : pick(config.endSize) * scale);
     // The motion of an aligned particle turns with the emitter already.
-    particles.rotations.push_back(pick(config.rotation) + (config.alignToVelocity ? 0.0F : rotation));
-    particles.spins.push_back(pick(config.spin));
+    particles.rotations.push_back(pick(config.rotation) * side + (config.alignToVelocity ? 0.0F : rotation));
+    particles.spins.push_back(pick(config.spin) * side);
     particles.radial.push_back(pick(config.radialAcceleration) * scale);
-    particles.tangential.push_back(pick(config.tangentialAcceleration) * scale);
+    particles.tangential.push_back(pick(config.tangentialAcceleration) * scale * side);
+    particles.flags.push_back(mirrored ? kMirrored : std::uint8_t{0});
 
     if (usesTints) {
         particles.tints.push_back(pickTint(placed.pixel) * tint);
@@ -768,10 +779,6 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
 
     if (usesFrameStarts) {
         particles.frames.push_back(frames.empty() ? 0U : static_cast<std::uint32_t>(random.nextU64() % frames.size()));
-    }
-
-    if (usesHits) {
-        particles.flags.push_back(0);
     }
 
     if (config.trail.length > 0) {
@@ -825,11 +832,12 @@ void Emitter::trigger(std::size_t subEmitter, std::size_t index, float lived) {
     child.spawn(count, at, at, inherited, tint, 0.0F, lived);
 }
 
-// The sub-emitters scale and turn with this emitter.
+// The sub-emitters scale, turn and mirror with this emitter.
 void Emitter::placeChildren() noexcept {
     for (const std::unique_ptr<Emitter>& child : children) {
         child->scale = scale;
         child->rotation = rotation;
+        child->mirrored = mirrored;
         child->placeChildren();
     }
 }
@@ -960,12 +968,14 @@ void Emitter::spawnGpuBirths(const GpuEmitter2D& parent, std::size_t subEmitter)
 void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) noexcept {
     const float damping = std::exp(-config.damping * deltaSeconds);
     const math::Vec2 center = getCenter();
-    const math::Vec2 gravity = config.gravity * scale;
+    const math::Vec2 gravity = (config.localSpace ? mirror(config.gravity) : config.gravity) * scale;
     const EmitterConfig::Turbulence& turbulence = config.turbulence;
     const float flow = clock * turbulence.speed;
     const bool sticks = usesHits;
     const EmitterConfig::Collision& collision = config.collision;
     const graphics2d::DistanceField2D* field = collision.type == EmitterConfig::Collision::Type::Field ? collisionField.get() : nullptr;
+    const math::Rect2D walls = mirror(collision.area);
+    const math::Rect2D bounds = mirror(config.bounds.value_or(math::Rect2D{}));
     const math::Vec2 origin = getOrigin();
     for (std::size_t index = begin; index < end; ++index) {
         particles.ages[index] += deltaSeconds;
@@ -991,7 +1001,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
         }
 
         for (const EmitterConfig::Attractor& attractor : config.attractors) {
-            const math::Vec2 world = attractor.space == EmitterConfig::Attractor::Space::World ? attractor.position : position + attractor.position.rotated(rotation) * scale;
+            const math::Vec2 world = attractor.space == EmitterConfig::Attractor::Space::World ? attractor.position : position + mirror(attractor.position).rotated(rotation) * scale;
             const math::Vec2 toward = world - (config.localSpace ? position : math::Vec2{}) - point;
             const float distance = toward.getLength();
             if (attractor.killRadius > 0.0F && distance <= attractor.killRadius * scale) {
@@ -1017,7 +1027,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
             }
         } else if (collision.type == EmitterConfig::Collision::Type::Bounds) {
             const float reach = getContactRadius(index, life);
-            const math::Rect2D area{center.x + collision.area.x * scale + reach, center.y + collision.area.y * scale + reach, collision.area.width * scale - reach * 2.0F, collision.area.height * scale - reach * 2.0F};
+            const math::Rect2D area{center.x + walls.x * scale + reach, center.y + walls.y * scale + reach, walls.width * scale - reach * 2.0F, walls.height * scale - reach * 2.0F};
             if (point.x < area.getLeft()) {
                 collide(index, {area.getLeft(), point.y}, {1.0F, 0.0F});
             } else if (point.x > area.getRight()) {
@@ -1040,7 +1050,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
         }
 
         if (config.bounds) {
-            const math::Rect2D area{center.x + config.bounds->x * scale, center.y + config.bounds->y * scale, config.bounds->width * scale, config.bounds->height * scale};
+            const math::Rect2D area{center.x + bounds.x * scale, center.y + bounds.y * scale, bounds.width * scale, bounds.height * scale};
             if (!area.contains(point)) {
                 if (config.boundsMode == EmitterConfig::BoundsMode::Kill) {
                     particles.ages[index] = particles.lifetimes[index];
@@ -1407,7 +1417,10 @@ graphics2d::SpriteInstance Emitter::spriteAt(std::size_t index) const noexcept {
         at = math::Vec2{std::round(at.x / config.pixelSnap), std::round(at.y / config.pixelSnap)} * config.pixelSnap;
     }
 
-    return {.position = at, .size = {width, size}, .source = frameAt(index, life), .rotation = angle, .tilt = config.tilt, .color = particleColor(index)};
+    // The motion of an aligned particle turns it to the other side already, so its picture only swaps the sides of the motion.
+    const bool turned = (particles.flags[index] & kMirrored) != 0;
+    const graphics2d::SpriteFlip flip{.horizontal = turned && !config.alignToVelocity, .vertical = turned && config.alignToVelocity};
+    return {.position = at, .size = {width, size}, .source = frameAt(index, life), .rotation = angle, .tilt = config.tilt, .color = particleColor(index), .flip = flip};
 }
 
 float Emitter::sizeAt(std::size_t index, float life) const noexcept {
@@ -1421,6 +1434,22 @@ float Emitter::getContactRadius(std::size_t index, float life) const noexcept {
 
 bool Emitter::castsRays() const noexcept {
     return config.collision.type == EmitterConfig::Collision::Type::World && collisionWorld != nullptr;
+}
+
+float Emitter::getSide() const noexcept {
+    return mirrored ? -1.0F : 1.0F;
+}
+
+math::Vec2 Emitter::mirror(math::Vec2 point) const noexcept {
+    return mirrored ? math::Vec2{-point.x, point.y} : point;
+}
+
+float Emitter::mirror(float angle) const noexcept {
+    return mirrored ? math::Math::kPi - angle : angle;
+}
+
+math::Rect2D Emitter::mirror(const math::Rect2D& area) const noexcept {
+    return mirrored ? math::Rect2D{-area.getRight(), area.y, area.width, area.height} : area;
 }
 
 // Lays a point of the simulation on the tilted plane of the emitter, which passes through the emitter and shortens every height above or below it.
@@ -1525,7 +1554,7 @@ void Emitter::drawLights(graphics2d::Renderer2D& renderer) const {
         }
 
         if (strength > 0.0F) {
-            renderer.drawLight({.type = glow.type, .position = position + glow.offset.rotated(rotation) * scale, .radius = glow.radius * scale, .color = glow.color, .intensity = strength});
+            renderer.drawLight({.type = glow.type, .position = position + mirror(glow.offset).rotated(rotation) * scale, .radius = glow.radius * scale, .color = glow.color, .intensity = strength});
         }
     }
 

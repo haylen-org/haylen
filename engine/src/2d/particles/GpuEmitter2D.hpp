@@ -39,11 +39,12 @@ class GpuEmitter2D final {
     static constexpr std::size_t kParticleBytes = 64;
     static constexpr std::size_t kTrailVertices = 4;
 
-    // Where the emitter stands as it steps or draws: its position, scale and rotation, the clock of its turbulence, its position in the space of its particles and the point of the world that the positions of its particles are relative to.
+    // Where the emitter stands as it steps or draws: its position, scale, rotation and mirror, the clock of its turbulence, its position in the space of its particles and the point of the world that the positions of its particles are relative to.
     struct Place {
         math::Vec2 position{};
         float scale = 1.0F;
         float rotation = 0.0F;
+        bool mirrored = false;
         float clock = 0.0F;
         math::Vec2 center{};
         math::Vec2 origin{};

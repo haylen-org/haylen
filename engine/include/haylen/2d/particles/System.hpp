@@ -21,7 +21,7 @@ class Renderer2D;
 
 namespace haylen::particles2d {
 
-// The emitters of an effect, which update, draw, move, scale, turn and restart together, such as the flash, fireball, smoke and debris of an explosion. Every emitter sits at its offset from the position of the system and draws in the order the effect lists it.
+// The emitters of an effect, which update, draw, move, scale, turn, mirror and restart together, such as the flash, fireball, smoke and debris of an explosion. Every emitter sits at its offset from the position of the system and draws in the order the effect lists it.
 class System final {
     // A component whose node comes on again starts from where the node stands.
     friend class ParticlesComponent2D;
@@ -53,6 +53,7 @@ class System final {
     math::Vec2 position{};
     float scale = 1.0F;
     float rotation = 0.0F;
+    bool mirrored = false;
 
   private:
     struct Part {
@@ -62,7 +63,7 @@ class System final {
         std::shared_ptr<Emitter> emitter;
     };
 
-    // Places every emitter at its offset, turned and scaled with the system.
+    // Places every emitter at its offset, mirrored, turned and scaled with the system.
     void place();
 
     // Places the emitters without spawning anything along the way they went while the system rested.

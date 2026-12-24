@@ -242,7 +242,7 @@ local circle = particles2d.newEmitter({texture = assets.texture('effects/rune.pn
 
 A sub-emitter spawns the particles of another effect at the particles of its emitter. It can spawn them where particles are born, where they die, where they hit something, or at a rate while they live. A raindrop that splashes where it dies is a sub-emitter, and so is a firework that bursts into sparks.
 
-Each sub-emitter keeps one emitter for all its particles. It takes the scale and the rotation of its parent, so its effect turns with it. It hits the physics world, with its mask, or the distance field of its parent when its own effect collides with `world` or `field`. It updates with its parent, before it, and draws with it, after it. So a rain of thousands of drops that splash costs two emitters, not thousands, and the particles that a parent spawns in it start at the moment that spawned them. A living particle fires the `alive` trigger at moments spread over each update, where the particle was at each moment, so a fast rocket leaves a smooth trail of smoke, not a clump every frame.
+Each sub-emitter keeps one emitter for all its particles. It takes the scale, the rotation and the mirror of its parent, so its effect turns with it. It hits the physics world, with its mask, or the distance field of its parent when its own effect collides with `world` or `field`. It updates with its parent, before it, and draws with it, after it. So a rain of thousands of drops that splash costs two emitters, not thousands, and the particles that a parent spawns in it start at the moment that spawned them. A living particle fires the `alive` trigger at moments spread over each update, where the particle was at each moment, so a fast rocket leaves a smooth trail of smoke, not a clump every frame.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -421,7 +421,19 @@ local torch = particles2d.newEmitter({
 
 ## Moving, turning and scaling effects
 
-Move an emitter or a system with `x`, `y` or `position`. The `scale` and `rotation` apply to the particles it spawns from then on: the scale multiplies their spawn area, speeds, sizes, gravity and accelerations, and the rotation turns their direction and spawn area. So one effect serves several sizes, both sides of a character, and a muzzle that aims.
+Move an emitter or a system with `x`, `y` or `position`. The `scale` and `rotation` apply to the particles it spawns from then on: the scale multiplies their spawn area, speeds, sizes, gravity and accelerations, and the rotation turns their direction and spawn area. So one effect serves several sizes, and a muzzle that aims.
+
+Set `mirrored` to `true` for the other side of a character. A mirrored emitter or system swaps left and right before it turns. The direction, the spawn area, the rotation, the spin and the picture of the particles it spawns swap sides, and so do its bounds, its local attractors and its light. A fountain that leans to the right still sprays up and leans to the left. The gravity swaps sides only for an emitter in local space, because the gravity of the world is the same for everyone. Live particles keep the picture they were born with.
+
+```lua
+local graphics = require('haylen.graphics')
+local particles2d = require('haylen.particles2d')
+
+local dust = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 30, direction = -0.6, speed = {40, 80}, startSize = 4})
+dust.mirrored = true -- The dust now flies up and to the left.
+```
+
+A node with a negative scale mirrors the particles of its `particles2d` component by itself.
 
 Set `emitting` to `false` to stop spawning. Live particles keep moving until they die. Call `clear` to remove every live particle, and `restart` to play the effect again from the start.
 
@@ -530,7 +542,7 @@ The file `samples/tests/tools/particles-2d/effect-library.json` defines every ef
 
 1. Copy the effect files you need into the `content` folder of your app, keeping their category folders, and copy the `textures` folder next to them, such as `content/effects/hits/hit-rays.particles` and `content/effects/textures/`. The effects draw from three atlases: `../textures/effects.png` for the painted pieces, `../textures/sequences.png` for the painted frame sequences and `../textures/pixel.png` for the pixel art. They name the `frames` of their pieces as rectangles of the atlas, so the folders must keep their places relative to each other, and the emitters of an effect batch together. The files `effects.json`, `sequences.json` and `pixel.json` name every piece of the atlases for code that builds emitters. A ribbon and the sheet of runes that `frameGrid` cuts stay images of their own. A composite effect that names other effect files, such as the full pixel art explosion, needs those files too, and so does an effect with sub-emitters.
 2. Load an effect with `assets.load('effects/fire/campfire-realistic.particles')`. Create it with `particles2d.newEmitter(effect)`, or with `particles2d.newSystem(effect)` for a composite effect. The effects of the painted atlas name the filter `linear` in the file, and the pixel effects keep `nearest`.
-3. Place it with `position`, `scale` and `rotation`. Adjust it with the overrides of `particles2d.newEmitter` or with `emitter:configure`, such as other `colors`. Restart a one-shot effect with `restart` when it fires again.
+3. Place it with `position`, `scale`, `rotation` and `mirrored`. Adjust it with the overrides of `particles2d.newEmitter` or with `emitter:configure`, such as other `colors`. Restart a one-shot effect with `restart` when it fires again.
 
 The values of the library use the scale of the test project. They are world units at a design resolution of 1920 by 1080 with a camera zoom of 1. A character is about 128 units tall, and an art pixel of the pixel art is 4 units. Effects such as rain and snow cover the width of that view from just above it, and the app moves them with its camera.
 

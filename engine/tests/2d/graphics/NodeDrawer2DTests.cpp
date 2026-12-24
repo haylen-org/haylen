@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/animation/Animator2D.hpp"
@@ -198,7 +200,6 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
     EXPECT_EQ(stats.sprites, 9U);
 }
 
-// The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
 // A skeleton draws the pose of the animator of its node, and a node without a pose draws nothing.
 TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
@@ -223,6 +224,7 @@ TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
     EXPECT_EQ(stats.vertices, 12U);
 }
 
+// The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
 TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
@@ -253,6 +255,25 @@ TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     node.setEnabled(true);
     fixture.frames(2);
     EXPECT_EQ(plugin.getEmitter(particles)->getCount(), 0U);
+}
+
+// A fountain on a node that turned to its other side still sprays up and leans to that side, and one on a node upside down sprays down.
+TEST_F(NodeDrawer2DTest, MirrorsParticlesWithTheirNode) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    const std::array<std::pair<math::Vec2, math::Vec2>, 3> cases{{{{1.0F, 1.0F}, {30.0F, -40.0F}}, {{-1.0F, 1.0F}, {-30.0F, -40.0F}}, {{1.0F, -1.0F}, {30.0F, 40.0F}}}};
+    for (const auto& [scale, velocity] : cases) {
+        const nodes2d::Node2D node = tree->add({.scale = scale});
+        const nodes::Component particles = add(node, "particles2d");
+        plugin.setEmitter(particles, {.texture = texture, .rate = 600.0F, .speed = {50.0F, 50.0F}, .direction = std::atan2(-40.0F, 30.0F), .spread = 0.0F});
+        fixture.frames(3);
+        const std::shared_ptr<particles2d::Emitter> emitter = plugin.getEmitter(particles);
+        ASSERT_GT(emitter->getCount(), 0U);
+        EXPECT_NEAR(emitter->getParticle(0).velocity.x, velocity.x, 1e-2F);
+        EXPECT_NEAR(emitter->getParticle(0).velocity.y, velocity.y, 1e-2F);
+    }
 }
 
 } // namespace haylen::graphics2d

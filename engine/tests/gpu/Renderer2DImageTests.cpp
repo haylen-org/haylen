@@ -590,12 +590,36 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         }
     }
 
+    // A mirrored pair flies to the other side with everything that a mirror swaps, and its picture has a dark side.
+    graphics::Image sides(4, 4, math::Color::white());
+    for (int y = 0; y < 4; ++y) {
+        sides.setPixel(0, y, math::Color::black());
+        sides.setPixel(1, y, math::Color::black());
+    }
+
+    particles2d::EmitterConfig swapped{.texture = fixture->engine().getGraphics().createTexture(sides), .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {40.0F, 40.0F}, .direction = 0.3F, .spread = 0.0F, .gravity = {20.0F, 10.0F}, .tangentialAcceleration = {20.0F, 20.0F}, .startSize = {24.0F, 24.0F}, .endSize = {24.0F, 24.0F}, .rotation = {0.4F, 0.4F}, .spin = {1.0F, 1.0F}, .localSpace = true};
+    particles2d::Emitter mirroredCpu(swapped, 7);
+    swapped.simulation = particles2d::EmitterConfig::Simulation::Gpu;
+    particles2d::Emitter mirroredGpu(swapped, 7, plugin.getGpuSimulation());
+    mirroredCpu.position = {48.0F, 24.0F};
+    mirroredGpu.position = {112.0F, 24.0F};
+    for (particles2d::Emitter* emitter : {&mirroredCpu, &mirroredGpu}) {
+        emitter->mirrored = true;
+        emitter->rotation = 0.2F;
+        emitter->burst(1);
+        for (int step = 0; step < 30; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("gpu-particles", [&cpu, &gpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
         cpu.draw(renderer);
         gpu.draw(renderer);
+        mirroredCpu.draw(renderer);
+        mirroredGpu.draw(renderer);
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());

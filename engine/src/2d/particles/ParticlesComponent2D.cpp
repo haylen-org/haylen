@@ -8,6 +8,7 @@
 #include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::particles2d {
@@ -133,9 +134,14 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
         const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
         const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
         const float scale = std::sqrt(std::fabs(world.getDeterminant()));
+
+        // The placement keeps a mirror on its height, and an emitter swaps left and right, which is the same mirror half a turn further.
+        const bool mirrored = placement.scale.y < 0.0F;
+        const float rotation = mirrored ? math::Math::wrapAngle(placement.rotation + math::Math::kPi) : placement.rotation;
         if (entry.system) {
             entry.system->position = placement.position;
-            entry.system->rotation = placement.rotation;
+            entry.system->rotation = rotation;
+            entry.system->mirrored = mirrored;
             entry.system->scale = scale;
             if (rested) {
                 entry.system->hold();
@@ -144,7 +150,8 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             entry.system->update(batch.deltaSeconds, jobs);
         } else if (entry.emitter) {
             entry.emitter->position = placement.position;
-            entry.emitter->rotation = placement.rotation;
+            entry.emitter->rotation = rotation;
+            entry.emitter->mirrored = mirrored;
             entry.emitter->scale = scale;
             if (rested) {
                 entry.emitter->hold();

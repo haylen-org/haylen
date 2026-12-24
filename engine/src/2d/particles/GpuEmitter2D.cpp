@@ -478,7 +478,7 @@ GpuEmitter2D::Block GpuEmitter2D::makeBlock() const {
     Block block;
     block.update = {0.0F, place.center.x, place.center.y, place.clock};
     block.place = {place.position.x, place.position.y, place.scale, place.rotation};
-    block.origin = {place.origin.x, place.origin.y, 0.0F, 0.0F};
+    block.origin = {place.origin.x, place.origin.y, 0.0F, place.mirrored ? -1.0F : 1.0F};
     block.counts = {static_cast<std::int32_t>(trailRegion), 0, static_cast<std::int32_t>(trailSlot), static_cast<std::int32_t>(layout.trailLength)};
     if (usesField && collisionField != nullptr) {
         const math::Rect2D& area = collisionField->getArea();

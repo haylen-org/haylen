@@ -3,7 +3,7 @@
 @include haylen/particles2d.glsl
 
 @block particles2d_params
-// A step of an emitter: the seconds, its center in the space of its particles and its clock, where it stands in the world with its scale and its rotation, the point of the world that the positions of its particles are relative to with the size of a pixel of a draw, which of the two regions of the trails holds the trails of the particles with the seed of the step, the slot of the ring of the trails and the length of the trails, the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice, and for each request of the emission the segment it spawns along, the velocity it passes on, the seconds of the step its births spread over and the seconds after them, its tint, its count and the share of the emission cycle it starts at, then the area of the distance field that the particles collide with and its columns and rows.
+// A step of an emitter: the seconds, its center in the space of its particles and its clock, where it stands in the world with its scale and its rotation, the point of the world that the positions of its particles are relative to with the size of a pixel of a draw and its side, which is negative while it is mirrored, which of the two regions of the trails holds the trails of the particles with the seed of the step, the slot of the ring of the trails and the length of the trails, the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice, and for each request of the emission the segment it spawns along, the velocity it passes on, the seconds of the step its births spread over and the seconds after them, its tint, its count and the share of the emission cycle it starts at, then the area of the distance field that the particles collide with and its columns and rows.
 layout(binding=0) uniform particles2d_params {
     vec4 step_update;
     vec4 step_place;
@@ -113,6 +113,9 @@ const uint kColorFromImage = 256u;
 const uint kHasEndSizeScale = 512u;
 const uint kNewestFirst = 1024u;
 
+// The bit of the flags of a particle that a mirrored emitter spawned.
+const uint kMirrored = 4u;
+
 // The words of the arguments.
 const int kParticleGroups = 0;
 const int kBirthGroups = 3;
@@ -155,6 +158,19 @@ vec2 rotate(vec2 point, float angle) {
     float c = cos(angle);
     float s = sin(angle);
     return vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+}
+
+// Swaps the left and the right of a point, an angle or an area around the emitter while it is mirrored, as `Emitter::mirror` does.
+vec2 mirror_point(vec2 point) {
+    return vec2(point.x * step_origin.w, point.y);
+}
+
+float mirror_angle(float angle) {
+    return step_origin.w < 0.0 ? kPi - angle : angle;
+}
+
+vec4 mirror_area(vec4 area) {
+    return step_origin.w < 0.0 ? vec4(-(area.x + area.z), area.yzw) : area;
 }
 
 vec2 from_angle(float angle, float length_value) {
@@ -314,7 +330,8 @@ void simulate(inout Particle2D particle, float seconds) {
         return;
     }
 
-    vec2 acceleration = setting_pair(kGravity) * scale;
+    vec2 gravity = setting_pair(kGravity);
+    vec2 acceleration = (local_space ? mirror_point(gravity) : gravity) * scale;
     vec2 away = particle.position - center;
     if ((particle.radial != 0.0 || particle.tangential != 0.0) && (away.x != 0.0 || away.y != 0.0)) {
         vec2 outward = normalize(away);
@@ -333,7 +350,7 @@ void simulate(inout Particle2D particle, float seconds) {
     for (int index = 0; index < attractors; ++index) {
         int at = attractor_first + index * 6;
         vec2 placed = setting_pair(at);
-        vec2 world = setting_word(at + 5) != 0u ? placed : position + rotate(placed, rotation) * scale;
+        vec2 world = setting_word(at + 5) != 0u ? placed : position + rotate(mirror_point(placed), rotation) * scale;
         vec2 toward = world - (local_space ? position : vec2(0.0)) - particle.position;
         float distance_value = length(toward);
         if (setting(at + 4) > 0.0 && distance_value <= setting(at + 4) * scale) {
@@ -361,8 +378,9 @@ void simulate(inout Particle2D particle, float seconds) {
         }
     } else if (collision == kCollisionBounds) {
         float reach = contact_radius(particle, life);
-        vec2 low = center + setting_pair(kCollisionArea) * scale + vec2(reach);
-        vec2 high = low + setting_pair(kCollisionArea + 2) * scale - vec2(reach * 2.0);
+        vec4 walls = mirror_area(vec4(setting_pair(kCollisionArea), setting_pair(kCollisionArea + 2)));
+        vec2 low = center + walls.xy * scale + vec2(reach);
+        vec2 high = low + walls.zw * scale - vec2(reach * 2.0);
         if (particle.position.x < low.x) {
             collide(particle, vec2(low.x, particle.position.y), vec2(1.0, 0.0));
         } else if (particle.position.x > high.x) {
@@ -385,8 +403,9 @@ void simulate(inout Particle2D particle, float seconds) {
     }
 
     if (has_flag(kHasBounds)) {
-        vec2 low = center + setting_pair(kBounds) * scale;
-        vec2 size = setting_pair(kBounds + 2) * scale;
+        vec4 bounds = mirror_area(vec4(setting_pair(kBounds), setting_pair(kBounds + 2)));
+        vec2 low = center + bounds.xy * scale;
+        vec2 size = bounds.zw * scale;
         vec2 high = low + size;
         bool inside = particle.position.x >= low.x && particle.position.y >= low.y && particle.position.x < high.x && particle.position.y < high.y;
         if (!inside) {
@@ -808,13 +827,14 @@ vec4 pick_tint(inout uint seed, int pixel, uint spawned, float cycle) {
 Particle2D spawn_particle(inout uint seed, vec2 origin, vec2 inherited, vec4 tint, uint spawned, float cycle) {
     float scale = step_place.z;
     float rotation = step_place.w;
+    float side = step_origin.w;
     int pixel;
     vec2 point = pick_shape_point(seed, pixel);
-    vec2 offset = rotate(point, setting(kShapeAngle) + rotation) * scale;
-    float jitter = next_range(seed, -setting(kSpread), setting(kSpread)) * 0.5;
-    float outward = offset.x == 0.0 && offset.y == 0.0 ? next_range(seed, 0.0, kTau) : atan(offset.y, offset.x);
+    vec2 offset = rotate(mirror_point(point), setting(kShapeAngle) * side + rotation) * scale;
+    float jitter = next_range(seed, -setting(kSpread), setting(kSpread)) * 0.5 * side;
+    float outward = offset.x == 0.0 && offset.y == 0.0 ? mirror_angle(next_range(seed, 0.0, kTau)) : atan(offset.y, offset.x);
     uint mode = setting_word(kDirectionMode);
-    float angle = mode == 0u ? setting(kDirection) + rotation + jitter : (mode == 1u ? outward + jitter : (mode == 2u ? outward + kPi + jitter : outward + kPi * 0.5 + jitter));
+    float angle = mode == 0u ? mirror_angle(setting(kDirection)) + rotation + jitter : (mode == 1u ? outward + jitter : (mode == 2u ? outward + kPi + jitter : outward + kPi * 0.5 * side + jitter));
     if (setting_word(kShape) == kShapeCone) {
         offset = from_angle(angle, setting(kShapeSize) * scale * sqrt(next_float(seed)));
     }
@@ -828,15 +848,15 @@ Particle2D spawn_particle(inout uint seed, vec2 origin, vec2 inherited, vec4 tin
     particle.lifetime = pick(seed, kLifetime);
     particle.start_size = start_size;
     particle.end_size = has_flag(kHasEndSizeScale) ? start_size * pick(seed, kEndSizeScale) : pick(seed, kEndSize) * scale;
-    particle.rotation = pick(seed, kRotation) + (has_flag(kAlignToVelocity) ? 0.0 : rotation);
-    particle.spin = pick(seed, kSpin);
+    particle.rotation = pick(seed, kRotation) * side + (has_flag(kAlignToVelocity) ? 0.0 : rotation);
+    particle.spin = pick(seed, kSpin) * side;
     particle.radial = pick(seed, kRadial) * scale;
-    particle.tangential = pick(seed, kTangential) * scale;
+    particle.tangential = pick(seed, kTangential) * scale * side;
     particle.tint = packUnorm4x8(pick_tint(seed, pixel, spawned, cycle) * tint);
     particle.aspect = pick(seed, kAspect);
     int frames = int(setting_word(kFrames));
     particle.frame = frames > 0 ? next_word(seed) % uint(frames) : 0u;
-    particle.flags = 0u;
+    particle.flags = side < 0.0 ? kMirrored : 0u;
     return particle;
 }
 
@@ -1498,7 +1518,10 @@ void main() {
     instance_words[word + 6] = packUnorm4x8(particle_color(particle));
     instance_words[word + 7] = 0u;
     instance_words[word + 8] = floatBitsToUint(angle);
-    instance_words[word + 9] = setting_word(entry + 2);
+
+    // The motion of an aligned particle turns it to the other side already, so its picture only swaps the sides of the motion, through the bits of the flips of a sprite.
+    uint flip = has_flag(kAlignToVelocity) ? 2u : 1u;
+    instance_words[word + 9] = setting_word(entry + 2) ^ ((particle.flags & kMirrored) != 0u ? flip : 0u);
     instance_words[word + 10] = floatBitsToUint(0.5);
     instance_words[word + 11] = floatBitsToUint(0.5);
 }

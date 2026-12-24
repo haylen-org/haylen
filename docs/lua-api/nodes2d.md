@@ -114,7 +114,7 @@ Draws the pose of the [`animator2d`](#animator2d) of its node in the space of th
 
 #### particles2d
 
-The particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The draw never leaves them out. A clone of the node plays particles of its own.
+The particles of an effect or of one emitter, born at the place of their node, turned, scaled and mirrored with it, which advance after the scenes update while their node is on. The draw never leaves them out. A clone of the node plays particles of its own.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

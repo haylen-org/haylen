@@ -114,10 +114,11 @@ class Emitter final {
     // Gives field collision the shapes of a distance field in world coordinates, or none, and keeps the field alive while it uses it. The sub-emitters take the same. The particles read the field on the threads of the step, so it builds again only between steps.
     void setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field);
 
-    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles. The scale and the rotation reach the sub-emitters too.
+    // The position, scale, rotation and mirror apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles. A mirrored emitter swaps left and right before it turns: the direction, the spawn area, the rotation, the spin and the picture of its particles, its bounds, its attractors and its light, and the gravity of a local space, while the gravity of the world stays. The scale, the rotation and the mirror reach the sub-emitters too.
     math::Vec2 position{};
     float scale = 1.0F;
     float rotation = 0.0F;
+    bool mirrored = false;
     bool emitting = true;
 
   private:
@@ -132,12 +133,12 @@ class Emitter final {
         std::vector<float> spins;
         std::vector<float> radial;
         std::vector<float> tangential;
+        std::vector<std::uint8_t> flags;
 
         // The arrays of optional features stay empty when the configuration leaves the feature out.
         std::vector<math::Color> tints;
         std::vector<float> aspects;
         std::vector<std::uint32_t> frames;
-        std::vector<std::uint8_t> flags;
 
         // The trail of each particle takes a block of points, the newest first.
         std::vector<math::Vec2> trails;
@@ -166,9 +167,10 @@ class Emitter final {
         std::size_t pixel = 0;
     };
 
-    // A particle that hit something stops when it sticks, and reports the hit to the collision sub-emitters of its step.
+    // A particle that hit something stops when it sticks, and reports the hit to the collision sub-emitters of its step. A particle keeps the mirror of the emitter it was born from.
     static constexpr std::uint8_t kStuck = 1;
     static constexpr std::uint8_t kHit = 2;
+    static constexpr std::uint8_t kMirrored = 4;
 
     // Hits slower than this only stop a particle against the surface, so particles that rest on a floor neither bounce nor report hits.
     static constexpr float kRestingSpeed = 30.0F;
@@ -286,6 +288,13 @@ class Emitter final {
     // The point of the world that particle positions are relative to, the emitter position for local space emitters.
     [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
+    // Negative for a mirrored emitter, whose turns run the other way.
+    [[nodiscard]] float getSide() const noexcept;
+
+    // Swaps the left and the right of a point, an angle or an area around the emitter while it is mirrored.
+    [[nodiscard]] math::Vec2 mirror(math::Vec2 point) const noexcept;
+    [[nodiscard]] float mirror(float angle) const noexcept;
+    [[nodiscard]] math::Rect2D mirror(const math::Rect2D& area) const noexcept;
     [[nodiscard]] math::Vec2 placeOnPlane(math::Vec2 at) const noexcept;
     void drawTrails(graphics2d::Renderer2D& renderer) const;
     void drawLights(graphics2d::Renderer2D& renderer) const;

@@ -21,9 +21,11 @@ System::System(const Effect& effect, std::uint64_t seed, const std::shared_ptr<G
 
 void System::place() {
     for (const Part& part : parts) {
-        part.emitter->position = position + part.offset.rotated(rotation) * scale;
+        const math::Vec2 offset{mirrored ? -part.offset.x : part.offset.x, part.offset.y};
+        part.emitter->position = position + offset.rotated(rotation) * scale;
         part.emitter->scale = scale * part.scale;
         part.emitter->rotation = rotation;
+        part.emitter->mirrored = mirrored;
     }
 }
 

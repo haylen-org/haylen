@@ -391,7 +391,7 @@ end
 
 ## Nodes with particles
 
-A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned and scaled with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
+A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned, scaled and mirrored with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
 
 ```lua
 local nodes = require('haylen.nodes')
