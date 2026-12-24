@@ -1,14 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `9a06e7d21dd65f84d8aeeac9f069c2aadcbef2ab72e5b5d7bd75698167c37066`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `afa79e0dd8a274b376d73997a27a17c87db26ae1863ff44566e7cf9f0266d80a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenProcedural3D.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.
+
+// Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.
+enum HaylenParticles3DSimulation3D { HAYLEN_PARTICLES3D_SIMULATION3D_GPU = 0, HAYLEN_PARTICLES3D_SIMULATION3D_CPU = 1 };
 
 // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.
 typedef struct HaylenParticles3DModuleStep {
@@ -24,6 +28,67 @@ typedef struct HaylenParticles3DModuleStep {
 
 // The id of the type of `HaylenParticles3DModuleStep`, the hash of `haylen.particles3d.Module.Step`.
 static const uint64_t HAYLEN_PARTICLES3D_MODULE_STEP_TYPE = 0x600F8A38AAA0037CULL;
+
+// How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.
+typedef struct HaylenParticles3DCloths3DOptions {
+    HaylenStruct header;
+    HaylenHandle mesh;
+    const uint32_t* pinned;
+    size_t pinnedCount;
+    bool hasPinnedBox;
+    HaylenBox3D pinnedBox;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    uint32_t simulation;
+    uint32_t substeps;
+    uint32_t iterations;
+    float stiffness;
+    float foldStiffness;
+    float damping;
+    float drag;
+    HaylenVec3 gravity;
+    HaylenVec3 wind;
+    float gusts;
+    float gustLength;
+    float thickness;
+    float friction;
+    bool hasBox;
+    HaylenBox3D box;
+    bool motion;
+} HaylenParticles3DCloths3DOptions;
+
+// The id of the type of `HaylenParticles3DCloths3DOptions`, the hash of `haylen.particles3d.Cloths3D.Options`.
+static const uint64_t HAYLEN_PARTICLES3D_CLOTHS3D_OPTIONS_TYPE = 0x5C15B3C9ABFD97E6ULL;
+
+// A ball that a cloth lies on, or a capsule, such as an arm. A plugin that covers a body of 3D physics reads its place and its speed from `haylen.physics3d.Bodies3D`.
+typedef struct HaylenParticles3DCloths3DObstacle {
+    HaylenStruct header;
+    HaylenVec3 position;
+    bool isCapsule;
+    HaylenVec3 tip;
+    float radius;
+    HaylenVec3 velocity;
+} HaylenParticles3DCloths3DObstacle;
+
+// The id of the type of `HaylenParticles3DCloths3DObstacle`, the hash of `haylen.particles3d.Cloths3D.Obstacle`.
+static const uint64_t HAYLEN_PARTICLES3D_CLOTHS3D_OBSTACLE_TYPE = 0xA483D6F7596C2609ULL;
+
+// What a cloth is now.
+typedef struct HaylenParticles3DCloths3DDescription {
+    HaylenStruct header;
+    uint32_t vertexCount;
+    uint32_t pointCount;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    bool held;
+    HaylenVec3 gravity;
+    HaylenVec3 wind;
+    float gusts;
+    uint32_t simulation;
+} HaylenParticles3DCloths3DDescription;
+
+// The id of the type of `HaylenParticles3DCloths3DDescription`, the hash of `haylen.particles3d.Cloths3D.Description`.
+static const uint64_t HAYLEN_PARTICLES3D_CLOTHS3D_DESCRIPTION_TYPE = 0xEEECD99878B976B2ULL;
 
 // What the emitters of a component do.
 typedef struct HaylenParticles3DEmitters3DFacts {
@@ -59,6 +124,49 @@ typedef struct HaylenParticles3DModulesTable {
     // Finds a module by its name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenParticles3DModulesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DCloths3DTable`.
+static const char HAYLEN_PARTICLES3D_CLOTHS3D_SERVICE[] = "haylen.particles3d.Cloths3D";
+
+// The cloths of plugins, such as flags, curtains, capes and tablecloths: meshes whose vertices hold each other, which the wind and the gravity move, which hang from their pinned vertices and which lie on moving balls and capsules, a solid and the walls of a box. A cloth is for the eyes alone and pushes nothing, while a cloth that pushes bodies is a soft body of `haylen.physics3d`. A plugin makes one from a mesh, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world. Every place is in meters in the space of the mesh, so an instance at the origin shows the cloth where it stands in the world. When another GPU device replaces a lost one, a cloth that moved there starts again from the shape of its mesh.
+typedef struct HaylenParticles3DCloths3DTable {
+    // Returns the options of a cloth without a mesh and pinned vertices that moves on the GPU in still air, which a plugin changes before it makes one.
+    void (*getDefaults)(void* self, HaylenParticles3DCloths3DOptions* result);
+    // Makes a cloth, whose mesh shows it at rest until the first update.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenParticles3DCloths3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns what a cloth is now.
+    HaylenResult (*describe)(void* self, HaylenHandle cloth, HaylenParticles3DCloths3DDescription* result, HaylenError* error);
+    // Moves a cloth and gives its mesh the new shape, once in each frame before the frame renders. The cloth moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile.
+    HaylenResult (*update)(void* self, HaylenHandle cloth, float deltaSeconds, HaylenError* error);
+    // Moves the pinned vertices, such as a cape with the shoulders that wear it, and the next update draws the cloth after them. A plugin calls `restart` after a jump to a far place.
+    HaylenResult (*setPose)(void* self, HaylenHandle cloth, HaylenVec3 position, HaylenQuat rotation, HaylenError* error);
+    // Lets go of the pinned vertices, so the cloth falls until `restart` pins them again. It fails with `invalid` for a cloth without a box, which would fall forever.
+    HaylenResult (*releasePins)(void* self, HaylenHandle cloth, HaylenError* error);
+    // Puts a cloth back in the shape of its mesh at its pose, at rest and pinned, in the next update.
+    HaylenResult (*restart)(void* self, HaylenHandle cloth, HaylenError* error);
+    // Places the balls and the capsules that a cloth lies on from the next update on, in the place of those before. They stand where they are until another call.
+    HaylenResult (*setObstacles)(void* self, HaylenHandle cloth, const HaylenParticles3DCloths3DObstacle* obstacles, size_t obstaclesCount, HaylenError* error);
+    // Gives a cloth a solid of any form to lie on, such as a table or the back of an animal, in the place of the one before. A point that lies deeper in the solid than the `band` of the field stays there.
+    HaylenResult (*setCollisionField)(void* self, HaylenHandle cloth, const HaylenProcedural3DGenerators3DField* field, HaylenVec3 position, HaylenError* error);
+    // Takes the solid away.
+    HaylenResult (*clearCollisionField)(void* self, HaylenHandle cloth, HaylenError* error);
+    // Changes the acceleration of a cloth.
+    HaylenResult (*setGravity)(void* self, HaylenHandle cloth, HaylenVec3 gravity, HaylenError* error);
+    // Changes the wind that blows on a cloth.
+    HaylenResult (*setWind)(void* self, HaylenHandle cloth, HaylenVec3 wind, HaylenError* error);
+    // Changes how much the gusts of the wind sway a cloth.
+    HaylenResult (*setGusts)(void* self, HaylenHandle cloth, float gusts, HaylenError* error);
+    // Returns a handle of the mesh of a cloth, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself.
+    HaylenResult (*getMesh)(void* self, HaylenHandle cloth, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Writes where every vertex stands as the mesh shows it, in the order of the mesh, in one call. It fails with `unsupported` for a cloth that moves on the GPU, whose vertices the CPU never reads, so make the cloth with the simulation `cpu`.
+    HaylenResult (*readPositions)(void* self, HaylenHandle cloth, varn_dataview* positions, uint32_t* result, HaylenError* error);
+    // Returns a cloth as an object of the registered type `Cloth3D`, which reaches a script as a cloth of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the cloth itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle cloth, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a cloth that a script or another plugin hands over as an object of the registered type `Cloth3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the cloth takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a cloth go. Its mesh stays as it is for whatever still draws it.
+    HaylenResult (*release)(void* self, HaylenHandle cloth, HaylenError* error);
+} HaylenParticles3DCloths3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DEmitters3DTable`.
 static const char HAYLEN_PARTICLES3D_EMITTERS3D_SERVICE[] = "haylen.particles3d.Emitters3D";

@@ -13,6 +13,7 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/procedural/DistanceField3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -47,6 +48,11 @@ template <typename T> class ParticleMethods3D final {
     // Adds `setCollisionField`, for whatever stops at the surface of a distance field.
     static void addCollisionField(lua::ClassBuilder<T>& builder) {
         builder.function("setCollisionField", &lua::Binding::native<&setCollisionField>);
+    }
+
+    // Adds `readPositions`, for what copies its places into a float buffer.
+    static void addPositions(lua::ClassBuilder<T>& builder) {
+        builder.function("readPositions", &lua::Binding::native<&readPositions>);
     }
 
     // Adds what one emitter and a system of emitters do.
@@ -131,6 +137,13 @@ template <typename T> class ParticleMethods3D final {
 
         particles.setCollisionField(placed);
         return 0;
+    }
+
+    // Copies the places with `readPositions(buffer[, first])` and returns how many fit.
+    static int readPositions(lua_State* L) {
+        const T& particles = lua::Userdata::check<T>(L, 1);
+        lua::Stack::push(L, particles.readPositions(lua::core::FloatBufferBinding::readRange(L, 2)));
+        return 1;
     }
 
     static int setVectorField(lua_State* L) {

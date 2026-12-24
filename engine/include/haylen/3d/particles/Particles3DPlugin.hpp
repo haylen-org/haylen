@@ -37,11 +37,12 @@ class Package;
 
 namespace haylen::particles3d {
 
+class Cloths3DService;
 class Emitters3DService;
 class ParticleKit3D;
 class ParticlesComponent3D;
 
-// Makes the emitters, the systems, the trails, the fluids and the cloths of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules` of the modules of particles that plugins add by name and the service `haylen.particles3d.Emitters3D`, through which they play effects in the nodes and steer their emitters. An app that redraws on change draws while one of its emitters, systems, trails, fluids or cloths lives.
+// Makes the emitters, the systems, the trails, the fluids and the cloths of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules` of the modules of particles that plugins add by name, the service `haylen.particles3d.Cloths3D`, which makes their cloths, and the service `haylen.particles3d.Emitters3D`, through which they play effects in the nodes and steer their emitters. An app that redraws on change draws while one of its emitters, systems, trails, fluids or cloths lives.
 class Particles3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles3d.Particles3D";
@@ -119,9 +120,11 @@ class Particles3DPlugin final : public core::Plugin {
     std::shared_ptr<ParticleKit3D> kit;
     std::shared_ptr<const ParticlesComponent3D> particles;
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
+    std::unique_ptr<Cloths3DService> clothsService;
     std::unique_ptr<Emitters3DService> emittersService;
     HaylenObject gltfObject{};
     HaylenObject graphicsObject{};
+    HaylenObject meshesObject{};
     HaylenObject physicsObject{};
     HaylenObject mixerObject{};
     HaylenObject nodesObject{};

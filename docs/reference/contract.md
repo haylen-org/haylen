@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 417 of the contract.
+The engine follows version 418 of the contract.
 
 ## The context ai
 
@@ -11796,6 +11796,15 @@ The particles of 3D, which the built-in plugin `haylen.particles3d` provides, wi
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles3d`.
 
+#### The enum `Simulation3D` of particles3d
+
+Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.
+
+| Value | Description |
+| --- | --- |
+| `gpu` | The compute programs of the engine move it, where the device runs them. |
+| `cpu` | The worker threads move it. |
+
 ### `haylen.particles3d.Module`
 
 An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles3d::ModuleClient` and implements it through `particles3d::ModuleProvider`.
@@ -11833,6 +11842,90 @@ In Lua: the module `haylen.particles3d` reaches it.
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
 | `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+
+### `haylen.particles3d.Cloths3D`
+
+A singleton service. The cloths of plugins, such as flags, curtains, capes and tablecloths: meshes whose vertices hold each other, which the wind and the gravity move, which hang from their pinned vertices and which lie on moving balls and capsules, a solid and the walls of a box. A cloth is for the eyes alone and pushes nothing, while a cloth that pushes bodies is a soft body of `haylen.physics3d`. A plugin makes one from a mesh, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world. Every place is in meters in the space of the mesh, so an instance at the origin shows the cloth where it stands in the world. When another GPU device replaces a lost one, a cloth that moved there starts again from the shape of its mesh. The C++ layer calls it through `particles3d::Cloths3DClient` and implements it through `particles3d::Cloths3DProvider`.
+
+In Lua: Scripts make cloths with `particles3d.newCloth`, whose methods and properties do what these functions do.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaults()` | `struct<Options>` | `frame` | None | Returns the options of a cloth without a mesh and pinned vertices that moves on the GPU in still air, which a plugin changes before it makes one. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Cloth3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a cloth, whose mesh shows it at rest until the first update. |
+| `describe(cloth: handle<Cloth3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a cloth is now. |
+| `update(cloth: handle<Cloth3D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a cloth and gives its mesh the new shape, once in each frame before the frame renders. The cloth moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile. |
+| `setPose(cloth: handle<Cloth3D>, position: vec3, rotation: quat)` | Nothing | `frame` | `invalid`, `stale` | Moves the pinned vertices, such as a cape with the shoulders that wear it, and the next update draws the cloth after them. A plugin calls `restart` after a jump to a far place. |
+| `releasePins(cloth: handle<Cloth3D>)` | Nothing | `frame` | `invalid`, `stale` | Lets go of the pinned vertices, so the cloth falls until `restart` pins them again. It fails with `invalid` for a cloth without a box, which would fall forever. |
+| `restart(cloth: handle<Cloth3D>)` | Nothing | `frame` | `stale` | Puts a cloth back in the shape of its mesh at its pose, at rest and pinned, in the next update. |
+| `setObstacles(cloth: handle<Cloth3D>, obstacles: list<struct<Obstacle>>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places the balls and the capsules that a cloth lies on from the next update on, in the place of those before. They stand where they are until another call. |
+| `setCollisionField(cloth: handle<Cloth3D>, field: struct<procedural3d.Generators3D.Field>, position: vec3)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a cloth a solid of any form to lie on, such as a table or the back of an animal, in the place of the one before. A point that lies deeper in the solid than the `band` of the field stays there. |
+| `clearCollisionField(cloth: handle<Cloth3D>)` | Nothing | `frame` | `stale` | Takes the solid away. |
+| `setGravity(cloth: handle<Cloth3D>, gravity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the acceleration of a cloth. |
+| `setWind(cloth: handle<Cloth3D>, wind: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the wind that blows on a cloth. |
+| `setGusts(cloth: handle<Cloth3D>, gusts: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes how much the gusts of the wind sway a cloth. |
+| `getMesh(cloth: handle<Cloth3D>, owner: owner)` | `handle<graphics3d.Meshes3D.Mesh3D>` | `frame` | `stale` | Returns a handle of the mesh of a cloth, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself. |
+| `readPositions(cloth: handle<Cloth3D>, positions: view)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Writes where every vertex stands as the mesh shows it, in the order of the mesh, in one call. It fails with `unsupported` for a cloth that moves on the GPU, whose vertices the CPU never reads, so make the cloth with the simulation `cpu`. |
+| `getInstance(cloth: handle<Cloth3D>)` | `instance` | `frame` | `stale` | Returns a cloth as an object of the registered type `Cloth3D`, which reaches a script as a cloth of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the cloth itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Cloth3D>` | `frame` | `invalid`, `stale` | Returns a handle of a cloth that a script or another plugin hands over as an object of the registered type `Cloth3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the cloth takes its handle here. |
+| `release(cloth: handle<Cloth3D>)` | Nothing | `frame` | `stale` | Lets a cloth go. Its mesh stays as it is for whatever still draws it. |
+
+#### The struct `Cloths3D.Options` of particles3d
+
+How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mesh` | `handle<graphics3d.Meshes3D.Mesh3D>` | The mesh whose vertices and triangles become the cloth, at most 262144 vertices, which was made with `keepData`. The cloth copies them, so the plugin may release the mesh. Vertices at one place move as one point. |
+| `pinned` | `list<u32>` | The vertices that hold the cloth or follow `setPose`, by their places in the mesh from 0 on. |
+| `hasPinnedBox` | `bool` | Whether `pinnedBox` pins more vertices. |
+| `pinnedBox` | `box3d` | The box around more vertices to pin, where the mesh has them, such as the top of a curtain. |
+| `position` | `vec3` | Where the cloth starts. |
+| `rotation` | `quat` | How the cloth turns there. |
+| `simulation` | `enum<Simulation3D>` | Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells. |
+| `substeps` | `u32` | The parts of a step, from 1 to 16. More of them stretch the cloth less and cost more. |
+| `iterations` | `u32` | The passes over the links between the points in each part, from 1 to 16. |
+| `stiffness` | `f32` | The share of its stretch that a step takes back, from 0 to 1. |
+| `foldStiffness` | `f32` | The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends. |
+| `damping` | `f32` | The share of its speed that a step takes away, from 0 to 1. |
+| `drag` | `f32` | How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it. |
+| `gravity` | `vec3` | The acceleration of the cloth in meters per second squared. |
+| `wind` | `vec3` | The speed of the air in meters per second. |
+| `gusts` | `f32` | The share of the wind that its gusts sway to the sides, from 0 to 1. |
+| `gustLength` | `f32` | The length of a gust in meters, above 0. |
+| `thickness` | `f32` | The distance in meters that the cloth keeps from what it touches. |
+| `friction` | `f32` | The friction of what it touches, 0 for none. |
+| `hasBox` | `bool` | Whether the cloth stays inside `box`. A cloth needs a box unless each of its vertices hangs from a pinned one. |
+| `box` | `box3d` | The walls that the cloth stays inside, which are the bounds that views cull it by too. |
+| `motion` | `bool` | Whether the effects that follow the motion of the surfaces, such as temporal antialiasing, follow the cloth as it bends. An app whose features of 3D leave `morphTargets` out takes only cloths without it. |
+
+#### The struct `Cloths3D.Obstacle` of particles3d
+
+A ball that a cloth lies on, or a capsule, such as an arm. A plugin that covers a body of 3D physics reads its place and its speed from `haylen.physics3d.Bodies3D`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The center of the ball, or the center of one end of the capsule. |
+| `isCapsule` | `bool` | Whether the obstacle is a capsule from `position` to `tip`. |
+| `tip` | `vec3` | The center of the other end of the capsule. |
+| `radius` | `f32` | The radius in meters, above 0. |
+| `velocity` | `vec3` | The speed in meters per second, which carries the cloth along. |
+
+#### The struct `Cloths3D.Description` of particles3d
+
+What a cloth is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertexCount` | `u32` | The vertices of its mesh, which is how many places `readPositions` writes. |
+| `pointCount` | `u32` | The points that move, one for all the vertices at one place. |
+| `position` | `vec3` | Where the pinned vertices stand, as `setPose` moved them. |
+| `rotation` | `quat` | How they turn there. |
+| `held` | `bool` | Whether pinned vertices hold the cloth. |
+| `gravity` | `vec3` | The acceleration of the cloth. |
+| `wind` | `vec3` | The speed of the air. |
+| `gusts` | `f32` | The share of the wind that its gusts sway to the sides. |
+| `simulation` | `enum<Simulation3D>` | Where the cloth moves. |
 
 ### `haylen.particles3d.Emitters3D`
 

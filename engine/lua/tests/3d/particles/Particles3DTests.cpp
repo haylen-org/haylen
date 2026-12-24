@@ -234,8 +234,10 @@ TEST_F(Particles3DTest, HangsAClothThatDrawsAsAMesh) {
         local released = cloth.held
         cloth:restart()
         cloth:update(0)
-        return tostring(held) .. ' ' .. tostring(released) .. ' ' .. tostring(cloth.held) .. ' ' .. cloth.pointCount .. ' ' .. cloth.simulation .. ' ' .. cloth.position.y .. ' ' .. cloth.wind.z .. ' ' .. cloth.gusts .. ' ' .. cloth.gravity.y
-    )"), "true false true 9 cpu 1.0 5.0 0.5 -4.0");
+        local places = require('haylen.collections').newFloatBuffer(30)
+        local read = cloth:readPositions(places, 4)
+        return read .. ' ' .. string.format('%.2f', places[5]) .. ' ' .. tostring(held) .. ' ' .. tostring(released) .. ' ' .. tostring(cloth.held) .. ' ' .. cloth.pointCount .. ' ' .. cloth.simulation .. ' ' .. cloth.position.y .. ' ' .. cloth.wind.z .. ' ' .. cloth.gusts .. ' ' .. cloth.gravity.y
+    )"), "9 0.50 true false true 9 cpu 1.0 5.0 0.5 -4.0");
     // clang-format on
 
     EXPECT_NE(lua("particles3d.newCloth(graphics3d.primitives.plane())").find("needs a \"box\" to fall in"), std::string::npos);

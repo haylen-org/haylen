@@ -462,6 +462,83 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 
 The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can, since it draws in every view without them. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
 
+## Cloths of plugins
+
+A plugin of any language that calls C makes cloths through the service `haylen.particles3d.Cloths3D` of the [plugin contract](../tools/contract.md), such as the sails of a ship or the curtain of a stage. A cloth takes the vertices and the triangles of a [mesh of the plugin](rendering.md#scenes-of-plugins) that was made with `keepData`, lives under a handle until `release` or the end of its owner, and moves when the plugin calls `update`, once in each frame. The function `getMesh` returns the mesh that shows it, which `RenderWorlds3D.addMesh` places in a render world.
+
+This class of an engine part hangs a sail from its upper edge and tells where its last vertex is, such as to tie a rope there:
+
+```cpp
+#include <cstdint>
+#include <cstring>
+
+#include "haylen/3d/particles/Cloths3DClient.hpp"
+#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+class Sail final {
+  public:
+    using Cloths = haylen::particles3d::Cloths3DClient;
+
+    Sail(Cloths service, haylen::platform::DataViewsClient memory, HaylenHandle sheet, haylen::math::Box3D edge, HaylenOwner owner) : cloths(service), views(memory) {
+        Cloths::Options options = cloths.getDefaults();
+        options.mesh = sheet;
+        options.hasPinnedBox = true;
+        options.pinnedBox = edge;
+        options.simulation = haylen::particles3d::Simulation3D::Cpu;
+        cloth = cloths.create(owner, options);
+        places = views.allocate(sizeof(haylen::math::Vec3) * cloths.describe(cloth).vertexCount);
+    }
+
+    ~Sail() {
+        views.release(places);
+    }
+
+    void blow(haylen::math::Vec3 wind, float deltaSeconds) const {
+        cloths.setWind(cloth, wind);
+        cloths.update(cloth, deltaSeconds);
+    }
+
+    [[nodiscard]] haylen::math::Vec3 findCorner() const {
+        const std::uint32_t count = cloths.readPositions(cloth, places);
+        haylen::math::Vec3 corner;
+        std::memcpy(&corner, views.read(places).data() + sizeof(corner) * (count - 1), sizeof(corner));
+        return corner;
+    }
+
+  private:
+    Cloths cloths;
+    haylen::platform::DataViewsClient views;
+    varn_dataview* places = nullptr;
+    HaylenHandle cloth = 0;
+};
+```
+
+The function `readPositions` writes the place of every vertex into a data view in one call. It reads a cloth that moves on the CPU, so the plugin asks for the simulation `cpu`, while a cloth that only draws keeps the default `gpu`.
+
+The cloth lies on what the plugin hands it. The function `setObstacles` takes up to 16 balls and capsules, whose places and speeds the plugin reads from the [bodies of 3D physics](physics.md#worlds-and-bodies-from-plugins) in each frame, and `setCollisionField` takes a solid of any form on a grid of samples, such as one that `haylen.procedural3d.Generators3D` joined from shapes.
+
+An obstacle stands in the space of the mesh. This function of an engine part lays the cloth of a render instance without a transform, whose space is the one of the world, on a ball of the physics:
+
+```cpp
+#include <array>
+
+#include "haylen/3d/particles/Cloths3DClient.hpp"
+#include "haylen/3d/physics/Bodies3DClient.hpp"
+
+void Table::follow(HaylenHandle cloth, HaylenHandle world, HaylenHandle ball, float radius) const {
+    const haylen::particles3d::Cloths3DClient cloths(clothsObject);
+    const haylen::physics3d::Bodies3DClient bodies(bodiesObject);
+    haylen::particles3d::Cloths3DClient::Obstacle obstacle{.radius = radius};
+    obstacle.position = bodies.getTransform(world, ball).position;
+    obstacle.velocity = bodies.getLinearVelocity(world, ball);
+    cloths.setObstacles(cloth, std::array{haylen::particles3d::Cloths3DClient::Obstacle::toC(obstacle)});
+}
+```
+
+The functions `getInstance` and `fromInstance` hand a cloth to a script and take one from it as an object of the registered type `Cloth3D`, so a script changes the wind of a sail that a plugin made. Every function is listed in [the contract reference](../reference/contract.md).
+
 ## Emitters of nodes from plugins
 
 A plugin plays particles in the nodes of the app too, such as one that throws sparks where two ships collide. It adds the component `particles3d` to a node through `haylen.nodes.Trees`, and the service `haylen.particles3d.Emitters3D` does the rest by the keys of the tree and of the node:

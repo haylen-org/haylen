@@ -12,7 +12,10 @@
 #include "3d/particles/GpuCloth3D.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
+#include "3d/particles/PlaceWriter3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/UnsupportedError.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::particles3d {
@@ -59,6 +62,12 @@ Cloth3D::Cloth3D(const graphics3d::MeshData3D& source, const Options& settings, 
 }
 
 Cloth3D::~Cloth3D() = default;
+
+void Cloth3D::describe(core::TypeBuilder<Cloth3D>& type) {
+    type.name("Cloth3D");
+    type.property<&Cloth3D::getGravity, &Cloth3D::setGravity>("gravity").property<&Cloth3D::getWind, &Cloth3D::setWind>("wind").property<&Cloth3D::getGusts, &Cloth3D::setGusts>("gusts");
+    type.property<&Cloth3D::getPosition>("position").property<&Cloth3D::getRotation>("rotation").property<&Cloth3D::isHeld>("held").property<&Cloth3D::getPointCount>("pointCount");
+}
 
 // The mesh shows the cloth at rest at its pose until the first update.
 void Cloth3D::makeMesh(const graphics3d::MeshData3D& source, bool compute) {
@@ -137,6 +146,14 @@ void Cloth3D::checkFinite(math::Vec3 value, std::string_view name) {
 
 EmitterConfig3D::Simulation Cloth3D::getSimulation() const noexcept {
     return gpu ? EmitterConfig3D::Simulation::Gpu : EmitterConfig3D::Simulation::Cpu;
+}
+
+std::size_t Cloth3D::readPositions(std::span<float> values) const {
+    if (gpu) {
+        throw graphics::UnsupportedError("A cloth that moves on the GPU keeps its vertices there, so the CPU reads none of them. Make the cloth with the simulation \"cpu\" to read its vertices.");
+    }
+
+    return PlaceWriter3D::write(values, data.positions.size(), [this](std::size_t vertex) { return data.positions[vertex]; });
 }
 
 void Cloth3D::setPose(math::Vec3 position, const math::Quat& rotation) {

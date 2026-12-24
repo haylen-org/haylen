@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/particles/Cloths3DService.hpp"
 #include "3d/particles/Emitters3DService.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
@@ -14,8 +15,10 @@
 #include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Meshes3DClient.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/particles/Cloths3DClient.hpp"
 #include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
@@ -35,7 +38,7 @@
 
 namespace haylen::particles3d {
 
-Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), emittersService(std::make_unique<Emitters3DService>(*this)) {}
+Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), clothsService(std::make_unique<Cloths3DService>(*this)), emittersService(std::make_unique<Emitters3DService>(*this)) {}
 
 Particles3DPlugin::~Particles3DPlugin() = default;
 
@@ -44,10 +47,12 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D particles");
     definition.provide(*this);
     definition.provide(ModulesClient::kName, modules->getObject());
+    definition.provide(Cloths3DClient::kName, clothsService->getObject());
     definition.provide(Emitters3DClient::kName, emittersService->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(gltf::GltfPlugin::kService, gltfObject);
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
+    definition.require(graphics3d::Meshes3DClient::kName, meshesObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject);
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
@@ -61,6 +66,7 @@ void Particles3DPlugin::start(core::Engine& engine) {
     kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), graphics.getShaders()), engine.findClient<audio::MixerClient>());
     jobs = &engine.getJobs();
     addEffectType(engine);
+    clothsService->start(engine, meshesObject);
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     particles = std::make_shared<ParticlesComponent3D>(engine.getTypes(), ParticlesComponent3D::Services{.assets = engine.getAssets(), .jobs = engine.getJobs(), .graphics = graphics, .physics = engine.getService<physics3d::Physics3DPlugin>(), .kit = kit});
@@ -73,6 +79,7 @@ void Particles3DPlugin::start(core::Engine& engine) {
 }
 
 void Particles3DPlugin::stop(core::Engine&) {
+    clothsService->stop();
     emitters.clear();
     systems.clear();
     trails.clear();

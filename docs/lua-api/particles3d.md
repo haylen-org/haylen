@@ -893,6 +893,24 @@ Lets go of the pinned vertices, so the cloth falls until `restart` pins them aga
 
 Puts the cloth back in the shape of its mesh at its pose, at rest and pinned, in the next update.
 
+### cloth:readPositions(buffer, first)
+
+Copies the `x`, `y` and `z` of every vertex, where the mesh shows it, into a [float buffer](collections.md#float-buffers), three values for each vertex in the order of the mesh from the value at `first`, which defaults to 1, and returns how many vertices fit. A cloth whose property `simulation` is `'gpu'` raises an error, so make the cloth that a script reads with `simulation = 'cpu'`, such as a flag whose corner drops a spark:
+
+```lua
+local collections = require('haylen.collections')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local particles3d = require('haylen.particles3d')
+
+local sheet = graphics3d.primitives.plane({size = m.vec2(1.5, 1), widthSegments = 30, depthSegments = 20})
+local flag = particles3d.newCloth(sheet, {simulation = 'cpu', pinnedBox = m.box3d({-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}), wind = {7, 0, 0}})
+local positions = collections.newFloatBuffer(3 * sheet.vertexCount)
+flag:update(1 / 60)
+local count = flag:readPositions(positions)
+print(positions[3 * count - 2], positions[3 * count - 1], positions[3 * count]) -- The last corner of the flag.
+```
+
 ### cloth:setObstacles(obstacles)
 
 Places the balls and the capsules that the cloth lies on from the next update on, at most 16, and an empty list takes them away. Each one is a table of `position`, `radius`, which is `0.25` by default, `velocity`, which carries the cloth along, and `tip`, the other end of a capsule, such as an arm or a leg. Call it in each frame that moves them:
@@ -1063,5 +1081,6 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A cloth lies on at most 16 obstacles.` | Raised by `cloth:setObstacles`. |
 | `The radius of an obstacle of a cloth is above 0.` | Raised by `cloth:setObstacles`. |
 | `The time of the update of a cloth is at least 0.` | Raised by `cloth:update`. |
+| `A cloth that moves on the GPU keeps its vertices there, so the CPU reads none of them. Make the cloth with the simulation "cpu" to read its vertices.` | Raised by `cloth:readPositions`. |
 | `An observer needs "<key>" in its table.` | An entry of the `observers` of an emitter lacks its `condition` or its `action`. |
 | `A sub-emitter cannot take as its overrides an options table that holds it.` | The `overrides` of a sub-emitter hold the table that the sub-emitter belongs to. |

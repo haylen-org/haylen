@@ -2346,6 +2346,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/Cloth3D.cpp
     src/3d/particles/ClothShape3D.cpp
     src/3d/particles/ClothSolver3D.cpp
+    src/3d/particles/Cloths3DService.cpp
     src/3d/particles/Effect3D.cpp
     src/3d/particles/EmissionClock3D.cpp
     src/3d/particles/Emitter3D.cpp

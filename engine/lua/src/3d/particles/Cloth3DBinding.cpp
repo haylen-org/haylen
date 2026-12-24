@@ -12,6 +12,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -94,6 +95,7 @@ int Cloth3DBinding::getMesh(lua_State* L) {
 void Cloth3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Cloth3D> builder(L);
     ParticleMethods3D<Cloth3D>::addCollisionField(builder);
+    ParticleMethods3D<Cloth3D>::addPositions(builder);
     // clang-format off
     builder.method<&Cloth3D::update>("update")
         .method<&Cloth3D::release>("release")
@@ -112,6 +114,7 @@ void Cloth3DBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Cloth3D>>)
         .install();
     // clang-format on
+    lua::RegisteredObjects::add<Cloth3D>(L);
 }
 
 } // namespace haylen::lua::particles3d

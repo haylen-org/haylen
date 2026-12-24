@@ -20,7 +20,8 @@
 
 namespace haylen::core {
 class JobSystem;
-}
+template <typename T> class TypeBuilder;
+} // namespace haylen::core
 
 namespace haylen::particles3d {
 
@@ -30,7 +31,7 @@ class ParticleKit3D;
 struct ClothSettings3D;
 
 // A cloth whose points hold each other by positions and constraints, for the eyes alone: the wind and the gravity move it, it hangs from its pinned vertices, lies on moving balls and capsules, a distance field and the walls of a box, and pushes none of them. It is a mesh of the app that takes a new shape in every update and draws with any material. The compute programs of the particles plugin move it on a device that runs them, where the CPU never reads it, and the task pool does the same everywhere else. A cloth that pushes bodies is a soft body of 3D physics. Places are in meters in the space of the mesh. `Particles3DPlugin::makeCloth` makes it.
-class Cloth3D final {
+class Cloth3D final : public std::enable_shared_from_this<Cloth3D> {
   public:
     struct Options {
         // The vertices that hold still or follow `setPose`, by their places in the data of the mesh. Vertices at one place move together, so one of them pins them all.
@@ -92,6 +93,8 @@ class Cloth3D final {
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kMaxSteps = 4;
 
+    static void describe(core::TypeBuilder<Cloth3D>& type);
+
     // Takes the vertices, the triangles and the submeshes of the data, and makes its normals new. The jobs outlive the cloth. Throws `std::invalid_argument` for data that does not hold together, more than `kMaxVertices` vertices, options out of their ranges, which the sentence names, the option `motion` in an app whose features of 3D leave `morphTargets` out, and a cloth without a box whose vertices do not all hang from a pinned one.
     Cloth3D(const graphics3d::MeshData3D& source, const Options& settings, core::JobSystem& workers, std::shared_ptr<ParticleKit3D> sharedKit);
     ~Cloth3D();
@@ -146,6 +149,9 @@ class Cloth3D final {
     [[nodiscard]] const graphics3d::Mesh3D& getMesh() const noexcept {
         return mesh;
     }
+
+    // Writes where the vertices of the mesh stand, three floats each in the order of the mesh, and returns how many fit. Throws `graphics::UnsupportedError` for a cloth that moves on the GPU, whose vertices the CPU never reads.
+    std::size_t readPositions(std::span<float> values) const;
 
     // The points that move, one for all the vertices at one place.
     [[nodiscard]] std::size_t getPointCount() const noexcept {

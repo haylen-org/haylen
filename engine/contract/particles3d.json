@@ -51,6 +51,16 @@
       ]
     }
   ],
+  "enums": [
+    {
+      "name": "Simulation3D",
+      "documentation": "Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.",
+      "values": [
+        {"name": "gpu", "documentation": "The compute programs of the engine move it, where the device runs them."},
+        {"name": "cpu", "documentation": "The worker threads move it."}
+      ]
+    }
+  ],
   "services": [
     {
       "name": "Modules",
@@ -88,6 +98,250 @@
             {"name": "name", "type": "string", "documentation": "The name of the module."}
           ],
           "returns": {"type": "object<Module>", "documentation": "The module."}
+        }
+      ]
+    },
+    {
+      "name": "Cloths3D",
+      "kind": "singleton",
+      "documentation": "The cloths of plugins, such as flags, curtains, capes and tablecloths: meshes whose vertices hold each other, which the wind and the gravity move, which hang from their pinned vertices and which lie on moving balls and capsules, a solid and the walls of a box. A cloth is for the eyes alone and pushes nothing, while a cloth that pushes bodies is a soft body of `haylen.physics3d`. A plugin makes one from a mesh, updates it once in each frame, such as in a hook of `haylen.stage.update`, and places its mesh in a render world. Every place is in meters in the space of the mesh, so an instance at the origin shows the cloth where it stands in the world. When another GPU device replaces a lost one, a cloth that moved there starts again from the shape of its mesh.",
+      "lua": {"reason": "Scripts make cloths with `particles3d.newCloth`, whose methods and properties do what these functions do."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.",
+          "fields": [
+            {"name": "mesh", "type": "handle<graphics3d.Meshes3D.Mesh3D>", "documentation": "The mesh whose vertices and triangles become the cloth, at most 262144 vertices, which was made with `keepData`. The cloth copies them, so the plugin may release the mesh. Vertices at one place move as one point."},
+            {"name": "pinned", "type": "list<u32>", "documentation": "The vertices that hold the cloth or follow `setPose`, by their places in the mesh from 0 on."},
+            {"name": "hasPinnedBox", "type": "bool", "documentation": "Whether `pinnedBox` pins more vertices."},
+            {"name": "pinnedBox", "type": "box3d", "documentation": "The box around more vertices to pin, where the mesh has them, such as the top of a curtain."},
+            {"name": "position", "type": "vec3", "documentation": "Where the cloth starts."},
+            {"name": "rotation", "type": "quat", "documentation": "How the cloth turns there."},
+            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells."},
+            {"name": "substeps", "type": "u32", "documentation": "The parts of a step, from 1 to 16. More of them stretch the cloth less and cost more."},
+            {"name": "iterations", "type": "u32", "documentation": "The passes over the links between the points in each part, from 1 to 16."},
+            {"name": "stiffness", "type": "f32", "documentation": "The share of its stretch that a step takes back, from 0 to 1."},
+            {"name": "foldStiffness", "type": "f32", "documentation": "The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends."},
+            {"name": "damping", "type": "f32", "documentation": "The share of its speed that a step takes away, from 0 to 1."},
+            {"name": "drag", "type": "f32", "documentation": "How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration of the cloth in meters per second squared."},
+            {"name": "wind", "type": "vec3", "documentation": "The speed of the air in meters per second."},
+            {"name": "gusts", "type": "f32", "documentation": "The share of the wind that its gusts sway to the sides, from 0 to 1."},
+            {"name": "gustLength", "type": "f32", "documentation": "The length of a gust in meters, above 0."},
+            {"name": "thickness", "type": "f32", "documentation": "The distance in meters that the cloth keeps from what it touches."},
+            {"name": "friction", "type": "f32", "documentation": "The friction of what it touches, 0 for none."},
+            {"name": "hasBox", "type": "bool", "documentation": "Whether the cloth stays inside `box`. A cloth needs a box unless each of its vertices hangs from a pinned one."},
+            {"name": "box", "type": "box3d", "documentation": "The walls that the cloth stays inside, which are the bounds that views cull it by too."},
+            {"name": "motion", "type": "bool", "documentation": "Whether the effects that follow the motion of the surfaces, such as temporal antialiasing, follow the cloth as it bends. An app whose features of 3D leave `morphTargets` out takes only cloths without it."}
+          ]
+        },
+        {
+          "name": "Obstacle",
+          "documentation": "A ball that a cloth lies on, or a capsule, such as an arm. A plugin that covers a body of 3D physics reads its place and its speed from `haylen.physics3d.Bodies3D`.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The center of the ball, or the center of one end of the capsule."},
+            {"name": "isCapsule", "type": "bool", "documentation": "Whether the obstacle is a capsule from `position` to `tip`."},
+            {"name": "tip", "type": "vec3", "documentation": "The center of the other end of the capsule."},
+            {"name": "radius", "type": "f32", "documentation": "The radius in meters, above 0."},
+            {"name": "velocity", "type": "vec3", "documentation": "The speed in meters per second, which carries the cloth along."}
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a cloth is now.",
+          "fields": [
+            {"name": "vertexCount", "type": "u32", "documentation": "The vertices of its mesh, which is how many places `readPositions` writes."},
+            {"name": "pointCount", "type": "u32", "documentation": "The points that move, one for all the vertices at one place."},
+            {"name": "position", "type": "vec3", "documentation": "Where the pinned vertices stand, as `setPose` moved them."},
+            {"name": "rotation", "type": "quat", "documentation": "How they turn there."},
+            {"name": "held", "type": "bool", "documentation": "Whether pinned vertices hold the cloth."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration of the cloth."},
+            {"name": "wind", "type": "vec3", "documentation": "The speed of the air."},
+            {"name": "gusts", "type": "f32", "documentation": "The share of the wind that its gusts sway to the sides."},
+            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the cloth moves."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaults",
+          "documentation": "Returns the options of a cloth without a mesh and pinned vertices that moves on the GPU in still air, which a plugin changes before it makes one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Options>", "documentation": "The options."}
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a cloth, whose mesh shows it at rest until the first update.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the cloth, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The mesh, its pinned vertices and how the cloth moves."}
+          ],
+          "returns": {"type": "handle<Cloth3D>", "documentation": "The handle of the cloth."}
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a cloth is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ],
+          "returns": {"type": "struct<Description>", "documentation": "The description."}
+        },
+        {
+          "name": "update",
+          "documentation": "Moves a cloth and gives its mesh the new shape, once in each frame before the frame renders. The cloth moves in steps of 1/60 of a second, at most four in one update, and waits while its compute programs compile.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds since the last update, at least 0."}
+          ]
+        },
+        {
+          "name": "setPose",
+          "documentation": "Moves the pinned vertices, such as a cape with the shoulders that wear it, and the next update draws the cloth after them. A plugin calls `restart` after a jump to a far place.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "position", "type": "vec3", "documentation": "Where the pinned vertices stand."},
+            {"name": "rotation", "type": "quat", "documentation": "How they turn there."}
+          ]
+        },
+        {
+          "name": "releasePins",
+          "documentation": "Lets go of the pinned vertices, so the cloth falls until `restart` pins them again. It fails with `invalid` for a cloth without a box, which would fall forever.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Puts a cloth back in the shape of its mesh at its pose, at rest and pinned, in the next update.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ]
+        },
+        {
+          "name": "setObstacles",
+          "documentation": "Places the balls and the capsules that a cloth lies on from the next update on, in the place of those before. They stand where they are until another call.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "obstacles", "type": "list<struct<Obstacle>>", "documentation": "The obstacles, at most 16, or none to take them away."}
+          ]
+        },
+        {
+          "name": "setCollisionField",
+          "documentation": "Gives a cloth a solid of any form to lie on, such as a table or the back of an animal, in the place of the one before. A point that lies deeper in the solid than the `band` of the field stays there.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "field", "type": "struct<procedural3d.Generators3D.Field>", "documentation": "The solid, which the call copies, such as one of `Generators3D.editField`."},
+            {"name": "position", "type": "vec3", "documentation": "Where the origin of the space of the field stands in the space of the mesh."}
+          ]
+        },
+        {
+          "name": "clearCollisionField",
+          "documentation": "Takes the solid away.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ]
+        },
+        {
+          "name": "setGravity",
+          "documentation": "Changes the acceleration of a cloth.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "gravity", "type": "vec3", "documentation": "The acceleration in meters per second squared."}
+          ]
+        },
+        {
+          "name": "setWind",
+          "documentation": "Changes the wind that blows on a cloth.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "wind", "type": "vec3", "documentation": "The speed of the air in meters per second."}
+          ]
+        },
+        {
+          "name": "setGusts",
+          "documentation": "Changes how much the gusts of the wind sway a cloth.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "gusts", "type": "f32", "documentation": "The share of the wind that its gusts sway to the sides, from 0 to 1."}
+          ]
+        },
+        {
+          "name": "getMesh",
+          "documentation": "Returns a handle of the mesh of a cloth, which `RenderWorlds3D.addMesh` draws with any material and which shows each update by itself.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<graphics3d.Meshes3D.Mesh3D>", "documentation": "The handle, which `Meshes3D.release` releases too."}
+        },
+        {
+          "name": "readPositions",
+          "documentation": "Writes where every vertex stands as the mesh shows it, in the order of the mesh, in one call. It fails with `unsupported` for a cloth that moves on the GPU, whose vertices the CPU never reads, so make the cloth with the simulation `cpu`.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."},
+            {"name": "positions", "type": "view", "documentation": "Receives three 32-bit floats for each vertex, in meters in the space of the mesh."}
+          ],
+          "returns": {"type": "u32", "documentation": "How many vertices it wrote, which are all of them when the memory holds three floats for each."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a cloth as an object of the registered type `Cloth3D`, which reaches a script as a cloth of `haylen.particles3d`. The object is valid while the handle is, and a script keeps the cloth itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a cloth that a script or another plugin hands over as an object of the registered type `Cloth3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the cloth takes its handle here.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Cloth3D>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a cloth go. Its mesh stays as it is for whatever still draws it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "cloth", "type": "handle<Cloth3D>", "documentation": "The cloth."}
+          ]
         }
       ]
     },
