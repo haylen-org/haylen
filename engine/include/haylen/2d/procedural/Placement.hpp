@@ -74,10 +74,11 @@ class Placement final {
         std::vector<std::size_t> missing;
     };
 
-    // Throws `std::invalid_argument` for an area without size, a shape without size or with a polygon of fewer than three points, a gap that is negative, attempts below 1, a value that is not finite, or more than `kMaxEntities` entities.
+    // Throws `std::invalid_argument` for an area without size, a shape without size or with a polygon of fewer than three points, a gap that is negative, attempts outside 1 to `kMaxAttempts`, a value that is not finite, or more than `kMaxEntities` entities.
     [[nodiscard]] static Result place(const Options& options, math::Random& random);
 
     static constexpr std::size_t kMaxEntities = 1U << 20U;
+    static constexpr int kMaxAttempts = 1000;
 
   private:
     class Placer;

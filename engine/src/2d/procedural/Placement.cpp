@@ -279,8 +279,8 @@ void Placement::validate(const Options& options) {
         throw std::invalid_argument("A placement needs a finite area with a positive width and height.");
     }
 
-    if (options.attempts < 1) {
-        throw std::invalid_argument("A placement needs at least one attempt for each entity.");
+    if (options.attempts < 1 || options.attempts > kMaxAttempts) {
+        throw std::invalid_argument("A placement needs between 1 and 1000 attempts for each entity.");
     }
 
     std::size_t total = 0;

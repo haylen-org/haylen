@@ -163,7 +163,7 @@ Places a count of entities of several kinds on a map, such as trees, rocks and h
 | `kinds` | list | required | The kinds to place, each a table of the keys below, counted from 1. |
 | `forbidden` | list of shapes | `{}` | Areas of the map that no entity enters, such as a lake, a road or a village, as shapes in map coordinates. |
 | `order` | string | `'shuffled'` | The value `'shuffled'` places the entities of every kind in a random order, so the kinds share what does not fit. The value `'listed'` places every entity of a kind before the next kind, so the kinds listed first take the room first. |
-| `attempts` | integer | `30` | The random positions tried for each entity before it is left out. |
+| `attempts` | integer | `30` | The random positions tried for each entity before it is left out, from 1 to 1000. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
 
 Each kind takes these keys:
@@ -212,7 +212,7 @@ print(map.missing[1] .. ' houses, ' .. map.missing[2] .. ' trees and ' .. map.mi
 These errors come from wrong options:
 
 - An area without a positive width and height, or with a value that is not finite, raises `A placement needs a finite area with a positive width and height.`
-- An `attempts` below 1 raises `A placement needs at least one attempt for each entity.`
+- An `attempts` outside 1 to 1000 raises `A placement needs between 1 and 1000 attempts for each entity.`
 - A shape without a size, with a polygon of fewer than three points around an area, or with a value that is not finite raises `A placement shape needs finite values and a size: a positive radius, a positive width and height, or a polygon of at least three points around an area.`
 - A negative or infinite `spacing` or `margin` raises `A placement kind needs a finite spacing and margin of zero or more.`
 - Counts that add up to more than 1048576 raise `A placement places at most 1048576 entities.`

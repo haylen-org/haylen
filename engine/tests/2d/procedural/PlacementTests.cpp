@@ -180,6 +180,7 @@ TEST_F(Placement2DTest, RejectsOptionsThatCannotPlace) {
     haylen::math::Random random(1);
     EXPECT_THROW(static_cast<void>(Placement::place({.area = {0.0F, 0.0F, 0.0F, 10.0F}}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Placement::place({.area = {0.0F, 0.0F, 10.0F, 10.0F}, .attempts = 0}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Placement::place({.area = {0.0F, 0.0F, 10.0F, 10.0F}, .attempts = 1001}, random)), std::invalid_argument);
 
     Placement::Options options{.area = {0.0F, 0.0F, 10.0F, 10.0F}};
     options.kinds.push_back({.count = 1, .footprint = {.radius = 0.0F}});
