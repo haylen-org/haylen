@@ -34,8 +34,8 @@ int SignInBinding::signInAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto signing = std::make_shared<haylen::core::LifetimeSource>();
-    engine.getService<haylen::net::NetPlugin>().signIn(authenticator, parameters, signing->getLifetime(), [promise](const haylen::net::AuthenticatorClient::SignIn& signIn) { settle(promise, signIn); });
     promise.tie(L, 2, "net.signInAsync", [signing] { signing->end(); });
+    engine.getService<haylen::net::NetPlugin>().signIn(authenticator, parameters, signing->getLifetime(), [promise](const haylen::net::AuthenticatorClient::SignIn& signIn) { settle(promise, signIn); });
     promise.push(L);
     return 1;
 }

@@ -512,8 +512,8 @@ int AssetsBinding::acquireAsync(lua_State* L) {
 
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    engine.getAssets().acquireAsync(std::move(paths), [promise](const haylen::core::Result<void, haylen::assets::LoadError>& brought) { promise.settle(brought); }, cancellation->getLifetime());
     promise.tie(L, 2, "assets.acquireAsync", [cancellation] { cancellation->end(); });
+    engine.getAssets().acquireAsync(std::move(paths), [promise](const haylen::core::Result<void, haylen::assets::LoadError>& brought) { promise.settle(brought); }, cancellation->getLifetime());
     promise.push(L);
     return 1;
 }

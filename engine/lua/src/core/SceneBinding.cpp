@@ -409,6 +409,7 @@ int SceneBinding::loadPreload(lua_State* L) {
     const std::vector<std::string> groups = single ? std::vector<std::string>{lua::Stack::read<std::string>(L, 2)} : lua::Stack::read<std::vector<std::string>>(L, 2);
     lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
+    promise.tie(L, 3, "context:preloadAsync");
     auto remaining = std::make_shared<std::size_t>(groups.size());
     for (const std::string& group : groups) {
         // clang-format off
@@ -429,7 +430,6 @@ int SceneBinding::loadPreload(lua_State* L) {
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
     }
 
-    promise.tie(L, 3, "context:preloadAsync");
     promise.push(L);
     return 1;
 }

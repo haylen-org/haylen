@@ -60,8 +60,8 @@ int LobbyBinding::findLobbiesAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto search = std::make_shared<haylen::core::LifetimeSource>();
-    engine.getService<haylen::net::NetPlugin>().findLobbies(matchmaker, filter, search->getLifetime(), [promise](const haylen::net::MatchmakerClient::Found& found) { settle(promise, found); });
     promise.tie(L, 2, "net.findLobbiesAsync", [search] { search->end(); });
+    engine.getService<haylen::net::NetPlugin>().findLobbies(matchmaker, filter, search->getLifetime(), [promise](const haylen::net::MatchmakerClient::Found& found) { settle(promise, found); });
     promise.push(L);
     return 1;
 }
