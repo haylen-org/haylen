@@ -240,10 +240,10 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
-  web-gpu:
+  # The program of the GPU tests of the web, which builds once for all the shards that run it.
+  web-gpu-program:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
-    name: Web GPU Tests
+    name: Web GPU Program
     runs-on: ubuntu-latest
     timeout-minutes: 200
     steps:
@@ -254,21 +254,55 @@ jobs:
         with:
           emscripten: "true"
           shaders: web-debug
-      - name: Set up the browser
-        uses: ./.github/actions/browser
-      - name: GPU tests on WebGPU
+      - name: Build the GPU tests
         id: shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGpu
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --build-only
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      - name: GPU tests on WebGL2
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGl2
+      - name: Hand over the program
+        uses: ./.github/actions/sdk
+        with:
+          name: web-gpu-program
+          folder: build/engine/web-gpu-tests-debug/bin
+          upload: "true"
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The GPU tests in six shards, in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
+  web-gpu:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
+    name: Web GPU Tests
+    needs: web-gpu-program
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          emscripten: "true"
+      - name: Take the program
+        uses: ./.github/actions/sdk
+        with:
+          name: web-gpu-program
+      - name: Set up the browser
+        uses: ./.github/actions/browser
+      - name: GPU tests on WebGPU
+        run: uv run --locked haylen --verbose engine test --gpu --target web --run-only --graphics-api webGpu --shard ${{ matrix.shard }}
+      - name: GPU tests on WebGL2
+        if: ${{ !cancelled() }}
+        run: uv run --locked haylen --verbose engine test --gpu --target web --run-only --graphics-api webGl2 --shard ${{ matrix.shard }}
       - name: Save the caches
         uses: ./.github/actions/caches
 

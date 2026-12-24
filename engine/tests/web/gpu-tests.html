@@ -7,7 +7,7 @@
 <body>
   <canvas id="canvas" width="64" height="64"></canvas>
   <script>
-    // The GPU tests run in this page on the graphics API that the parameter "api" of the address names, or on every device of the build, and print their output and their result to the console, which the driver of "gpu-tests.mjs" reads.
+    // The GPU tests run in this page on the graphics API that the parameter "api" of the address names, or on every device of the build, in the shard "shard" of the "shards" where the address names them, and print their output and their result to the console, which the driver of "gpu-tests.mjs" reads.
     class GpuTestsPage {
       // The images of the scenes that differ from their references, by their paths inside the folder that the parameter "output" names. The page reads them from its files while the runtime exits, before its files close, and the driver takes them from here, so nothing reaches the runtime once it ended.
       static differences = {};
@@ -42,6 +42,10 @@
           arguments: ["--gtest_color=no"],
           preRun: [() => {
             ENV.HAYLEN_TEST_GRAPHICS_API = api;
+            if (parameters.has("shards")) {
+              ENV.GTEST_TOTAL_SHARDS = parameters.get("shards");
+              ENV.GTEST_SHARD_INDEX = parameters.get("shard");
+            }
             addOnExit(() => {
               if (GpuTestsPage.isFolder(output)) {
                 GpuTestsPage.collect(output, output);

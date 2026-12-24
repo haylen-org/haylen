@@ -1,6 +1,7 @@
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_gpu_tests import WebGpuTests
 
 
@@ -11,6 +12,10 @@ class WebGpuTestsTest:
 
     def test_tests_that_finished_with_the_status_0_in_a_page_that_never_stopped_pass(self):
         WebGpuTests.check({"status": 0, "failures": []}, "")
+
+    def test_the_page_counts_the_shards_from_0(self):
+        assert WebGpuTests.parameters("webGl2", SuiteShard(1, 4)) == {"api": "webGl2", "output": WebGpuTests.PAGE_OUTPUT, "shards": "4", "shard": "0"}
+        assert "shards" not in WebGpuTests.parameters(None, None)
 
     def test_a_page_that_stops_after_the_tests_finished_fails_the_run(self):
         with pytest.raises(BuildError, match="The page of the GPU tests of the web stopped with") as error:

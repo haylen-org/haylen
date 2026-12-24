@@ -47,8 +47,9 @@ class EngineTestCommandTest:
         refusals += [(["--gltf", *words], 'The option "--gltf" runs the proof of glTF alone on this machine') for words in (["--gpu"], ["--target", "web"], ["--sanitizer", "address"])]
         refusals += [
             (["--build-only", *words], 'The option "--build-only" builds the GPU tests of an Apple simulator')
-            for words in (["--gpu"], ["--target", "catalyst"], ["--gpu", "--target", "catalyst", "--graphics-api", "metal"])
+            for words in (["--gpu"], ["--target", "catalyst"], ["--gpu", "--target", "catalyst", "--graphics-api", "metal"], ["--gpu", "--target", "web", "--shard", "1/2"])
         ]
+        refusals += [(["--run-only", *words], 'The option "--run-only" runs the GPU tests of the web') for words in (["--gpu"], ["--target", "web"], ["--gpu", "--target", "catalyst"])]
         for words, reason in refusals:
             with pytest.raises(UnsupportedTargetError, match=reason):
                 EngineTestCommandTest.run(tmp_path, *words)
@@ -63,7 +64,7 @@ class EngineTestCommandTest:
     def test_on_the_web_a_graphics_api_names_the_api_of_the_checks_unless_the_gpu_tests_run(self, tmp_path, monkeypatch):
         called = []
         monkeypatch.setattr(WebChecks, "run", lambda self, api, shard: called.append(("checks", api)) or {})
-        monkeypatch.setattr(WebGpuTests, "run", lambda self, configuration, api: called.append(("gpu", api)) or {})
+        monkeypatch.setattr(WebGpuTests, "run", lambda self, configuration, api, shard: called.append(("gpu", api)) or {})
         EngineTestCommandTest.run(tmp_path, "--target", "web", "--graphics-api", "webGl2")
         EngineTestCommandTest.run(tmp_path, "--gpu", "--target", "web", "--graphics-api", "webGl2")
         assert called == [("checks", "webGl2"), ("gpu", "webGl2")]
@@ -113,6 +114,15 @@ class EngineTestCommandTest:
         EngineTestCommandTest.run(tmp_path, "--sanitizer", "address", "--shard", "2/4")
         assert called == [("address", [], SuiteShard(2, 4))]
         assert SuiteShard(2, 4).ctest_arguments() == ["--tests-information", "2,,4"]
+
+    def test_the_gpu_tests_of_the_web_build_once_and_run_in_shards(self, tmp_path, monkeypatch):
+        called = []
+        monkeypatch.setattr(WebGpuTests, "build", lambda self, configuration: called.append("build") or EngineTree(self.context, "web"))
+        monkeypatch.setattr(WebGpuTests, "run_built", lambda self, configuration, api, shard: called.append((api, shard)) or {})
+        EngineTestCommandTest.run(tmp_path, "--gpu", "--target", "web", "--build-only")
+        assert called == ["build"]
+        EngineTestCommandTest.run(tmp_path, "--gpu", "--target", "web", "--run-only", "--graphics-api", "webGpu", "--shard", "2/4")
+        assert called == ["build", ("webGpu", SuiteShard(2, 4))]
 
     def test_a_shard_names_a_part_that_exists_of_the_engine_tests_alone(self, tmp_path):
         for text, problem in (("0/4", "names no part"), ("5/4", "names no part"), ("2", "is not a part"), ("two/four", "is not a part")):

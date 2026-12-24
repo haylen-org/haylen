@@ -54,7 +54,7 @@ class EngineTestCommand(Command):
             "--shard",
             type=SuiteShard.parse,
             metavar="index/count",
-            help='Run one of the equal parts of the engine tests of this machine, or of the checks of the web with "--target web", such as "2/4", so several machines run them side by side and together run each test once.',
+            help='Run one of the equal parts of the engine tests of this machine, or of the checks of the web with "--target web" and its GPU tests with "--gpu", such as "2/4", so several machines run them side by side and together run each test once.',
         )
         parser.add_argument(
             "--gpu",
@@ -64,7 +64,12 @@ class EngineTestCommand(Command):
         parser.add_argument(
             "--build-only",
             action="store_true",
-            help='Build the GPU tests of an Apple simulator or Mac Catalyst and run none, such as before a Mac that several runs share takes its simulators for the tests. It takes "--gpu" with "--target" and "--config".',
+            help='Build the GPU tests of an Apple simulator, Mac Catalyst or the web and run none, such as before a Mac that several runs share takes its simulators for the tests, or before several machines run the shards of the web. It takes "--gpu" with "--target" and "--config".',
+        )
+        parser.add_argument(
+            "--run-only",
+            action="store_true",
+            help='Run the GPU tests of the web that "--build-only" built, here or on a machine that handed over the folder "bin" of its tree, and build nothing. It takes "--gpu" with "--target web", "--config", "--graphics-api" and "--shard".',
         )
         parser.add_argument(
             "--graphics-api",
@@ -108,10 +113,10 @@ class EngineTestCommand(Command):
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None
         # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
-        shardable = (target == "web" and not arguments.gpu) or (target in EngineTestCommand.DESKTOPS and not gpu)
+        shardable = target == "web" or (target in EngineTestCommand.DESKTOPS and not gpu)
         if arguments.shard and (not shardable or arguments.port):
             raise UnsupportedTargetError(
-                'The option "--shard" splits the engine tests of this machine or the checks of the web, so it takes neither the GPU tests, "--port" nor a "--target" other than a desktop or "web".'
+                'The option "--shard" splits the engine tests of this machine, or the checks or the GPU tests of the web, so it takes neither the GPU tests of another target, "--port" nor a "--target" other than a desktop or "web".'
             )
         if arguments.build_only:
             others = (
@@ -124,13 +129,20 @@ class EngineTestCommand(Command):
                 or arguments.dynamic_runtime
                 or arguments.browser != "chrome"
             )
-            if target not in AppleGpuTests.SLICES or not arguments.gpu or others:
+            if (target not in AppleGpuTests.SLICES and target != "web") or not arguments.gpu or others or arguments.shard or arguments.run_only:
                 raise UnsupportedTargetError(
-                    'The option "--build-only" builds the GPU tests of an Apple simulator or Mac Catalyst, so it takes "--gpu" with "--target" and "--config", and no option of the tests that run.'
+                    'The option "--build-only" builds the GPU tests of an Apple simulator, Mac Catalyst or the web, so it takes "--gpu" with "--target" and "--config", and no option of the tests that run.'
                 )
-            tree = AppleGpuTests(context).build(target, arguments.config)
+            tree = WebGpuTests(context).build(arguments.config) if target == "web" else AppleGpuTests(context).build(target, arguments.config)
             context.terminal.success(f"Built the GPU tests of {target}.")
             return {"tree": str(tree.folder), "target": target}
+        if arguments.run_only:
+            others = arguments.device or arguments.sanitizer or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
+            if target != "web" or not arguments.gpu or others:
+                raise UnsupportedTargetError(
+                    'The option "--run-only" runs the GPU tests of the web that "--build-only" built, so it takes "--gpu" with "--target web", "--config", "--graphics-api" and "--shard", and no other option.'
+                )
+            return WebGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
         if arguments.libraries:
             others = gpu or arguments.port or arguments.sanitizer
             if target != "android" or others:
@@ -158,7 +170,7 @@ class EngineTestCommand(Command):
             return self.run_browser(arguments, session, gpu)
         if target == "web":
             if arguments.gpu:
-                return WebGpuTests(context).run(arguments.config, arguments.graphics_api)
+                return WebGpuTests(context).run(arguments.config, arguments.graphics_api, arguments.shard)
             return WebChecks(context, session.pipeline).run(arguments.graphics_api, arguments.shard)
         if target not in EngineTestCommand.DESKTOPS and not gpu:
             raise UnsupportedTargetError(f'The target "{target}" runs only the GPU tests. Add "--gpu", or name a graphics API such as "vulkan" with "--graphics-api".')
