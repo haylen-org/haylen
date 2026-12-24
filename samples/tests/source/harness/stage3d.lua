@@ -183,20 +183,7 @@ end
 
 -- The rectangle of the screen that the eight corners of a box cover in a pane, or `nil` when a corner lies behind the camera.
 function Stage3D:screenBox(box, pane)
-    local eye = self:eye(pane)
-    local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
-    for _, x in ipairs({box.min.x, box.max.x}) do
-        for _, y in ipairs({box.min.y, box.max.y}) do
-            for _, z in ipairs({box.min.z, box.max.z}) do
-                local sx, sy, depth = eye:project(m.vec3(x, y, z))
-                if depth <= 0 then
-                    return nil
-                end
-                left, top, right, bottom = math.min(left, sx), math.min(top, sy), math.max(right, sx), math.max(bottom, sy)
-            end
-        end
-    end
-    return m.rect2d(left, top, right - left, bottom - top)
+    return Labels3D.screenBox(self:eye(pane), box)
 end
 
 -- Sets every label of each pane beside what it names as the camera sees it now, inside the free part of the pane, with the markers, the gizmo and the names of the handles where the handles stand now.
@@ -315,7 +302,6 @@ function Stage3D:shiftOrigin(offset)
     end
 end
 
--- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the aim cursor. Tests that act override it.
 -- Back first lets go of what the person drags, presses or holds on the stage, such as a grabbed body, and leaves the test only when nothing is held.
 function Stage3D:cancel()
     if self.input:release() then
@@ -333,6 +319,7 @@ function Stage3D:hasPendingSteps()
     return false
 end
 
+-- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the aim cursor. Tests that act override it.
 function Stage3D:act(ray, pane)
 end
 

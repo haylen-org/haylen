@@ -59,7 +59,6 @@ function Test:checkStageCamera()
     end
 end
 
--- Mounts the frame. The table `options` takes the `hint`, the `controls` of the panel and its `panelWidth`, `stage = false` for tests without a play area, `content`, nodes that take the place of the play area in a region that scrolls once they are taller than it, `fixed = true` for content that fills the region as it is and scrolls inside itself, such as a long collection, `code`, the Lua code the test runs, shown in a card under the play area or the content, which defaults to the `code` of the class of the test, where a test keeps it so the page that says why a platform cannot run the test shows it too, `play = true` for tests that read the keyboard, gamepads or remotes as game input, which gives the play area the first focus, the id of another control to `focus` first, `view`, the width and height of a world centered on the origin that the camera fits into the play area, and `overlay`, nodes such as touch controls drawn over the region, which anchor to it with `anchorTo = 'parent'`.
 -- Calls `handler(self, event)` for every input of the kinds, such as `'keyDown'`, while the test is the scene on top, until it unloads.
 function Test:hearInput(kinds, handler)
     for _, kind in ipairs(kinds) do
@@ -67,6 +66,7 @@ function Test:hearInput(kinds, handler)
     end
 end
 
+-- Mounts the frame. The table `options` takes the `hint`, the `controls` of the panel and its `panelWidth`, `stage = false` for tests without a play area, `content`, nodes that take the place of the play area in a region that scrolls once they are taller than it, `fixed = true` for content that fills the region as it is and scrolls inside itself, such as a long collection, `code`, the Lua code the test runs, shown in a card under the play area or the content, which defaults to the `code` of the class of the test, where a test keeps it so the page that says why a platform cannot run the test shows it too, `play = true` for tests that read the keyboard, gamepads or remotes as game input, which gives the play area the first focus, the id of another control to `focus` first, `view`, the width and height of a world centered on the origin that the camera fits into the play area, and `overlay`, nodes such as touch controls drawn over the region, which anchor to it with `anchorTo = 'parent'`.
 function Test:frame(options)
     self:checkStageCamera()
     options = options or {}
