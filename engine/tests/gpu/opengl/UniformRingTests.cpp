@@ -82,6 +82,32 @@ TEST_P(UniformRingTest, BindsARepeatedBlockOnce) {
     EXPECT_EQ(counter.getCalls(), 1);
 }
 
+// On WebGL2 no write of a frame goes into a buffer that a write before it filled, which a draw may read by then, and a later frame of the region takes the same buffers again.
+TEST_P(UniformRingTest, GivesEachWriteOfAPageABufferOfItsOwn) {
+    if (GetParam() != Api::OpenGlEs) {
+        GTEST_SKIP() << "A page draws through OpenGL ES, so a context of OpenGL stands in for none.";
+    }
+
+    Context page;
+    page.gl.load(*context, Api::WebGl2);
+    page.state.reset();
+    UniformRing ring(page, 3, kAlignment);
+    ring.beginFrame(0);
+    std::array<float, 4> values{1.0F, 0.0F, 0.0F, 1.0F};
+    const StateCache::UniformRange first = ring.write(0, std::as_bytes(std::span(values)));
+    values[1] = 1.0F;
+    const StateCache::UniformRange second = ring.write(0, std::as_bytes(std::span(values)));
+    const StateCache::UniformRange large = ring.write(1, std::vector<std::byte>(UniformRing::kSmallestBuffer + 1));
+    EXPECT_NE(second.buffer, first.buffer);
+    EXPECT_NE(large.buffer, second.buffer);
+    EXPECT_EQ(second.offset, 0);
+
+    ring.beginFrame(1);
+    EXPECT_NE(ring.write(0, std::as_bytes(std::span(values))).buffer, first.buffer);
+    ring.beginFrame(3);
+    EXPECT_EQ(ring.write(0, std::as_bytes(std::span(values))).buffer, first.buffer);
+}
+
 INSTANTIATE_TEST_SUITE_P(Flavours, UniformRingTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

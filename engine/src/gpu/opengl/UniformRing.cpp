@@ -1,6 +1,7 @@
 #include "gpu/opengl/UniformRing.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <stdexcept>
 
@@ -14,15 +15,20 @@ UniformRing::~UniformRing() {
     }
 
     for (Region& kept : regions) {
-        for (Chunk& chunk : kept.chunks) {
-            releaseChunk(chunk);
+        for (Shelf& shelf : kept.shelves) {
+            for (Chunk& chunk : shelf.chunks) {
+                releaseChunk(chunk);
+            }
         }
     }
 }
 
 void UniformRing::beginFrame(std::size_t frame) noexcept {
     region = frame % regions.size();
-    regions[region].used = 0;
+    for (Shelf& shelf : regions[region].shelves) {
+        shelf.used = 0;
+    }
+
     cursor = 0;
 
     for (Upload& upload : uploads) {
@@ -36,33 +42,54 @@ StateCache::UniformRange UniformRing::write(std::size_t slot, std::span<const st
         return upload.range;
     }
 
-    const Region& current = regions[region];
-    std::size_t start = (cursor + alignment - 1) / alignment * alignment;
-    if (current.used == 0 || start + data.size() > current.chunks[current.used - 1].size) {
-        advance(data.size());
-        start = 0;
-    }
-
-    const Chunk& chunk = current.chunks[current.used - 1];
-    copy(chunk, start, data);
-    cursor = start + data.size();
+    const Place place = gl.isWeb() ? takeBuffer(data.size()) : takeRange(data.size());
+    copy(place.chunk, place.start, data);
 
     upload.bytes.assign(data.begin(), data.end());
-    upload.range = {.buffer = chunk.buffer, .offset = static_cast<Gl::IntPtr>(start), .size = static_cast<Gl::SizeiPtr>(data.size())};
+    upload.range = {.buffer = place.chunk.buffer, .offset = static_cast<Gl::IntPtr>(place.start), .size = static_cast<Gl::SizeiPtr>(data.size())};
     return upload.range;
 }
 
-// The frame moves on to its next chunk, which an earlier frame of the region made, or which it makes when the region has no more or when the chunk is too small for the bytes. No range of the frame names that chunk yet, so it may be replaced.
-void UniformRing::advance(std::size_t size) {
-    Region& current = regions[region];
-    if (current.used == current.chunks.size()) {
-        current.chunks.push_back(makeChunk(std::max(kChunkSize, size)));
-    } else if (current.chunks[current.used].size < size) {
-        releaseChunk(current.chunks[current.used]);
-        current.chunks[current.used] = makeChunk(size);
+// The range follows the last one of the frame in its chunk, or opens the next chunk when the chunk has no room left.
+UniformRing::Place UniformRing::takeRange(std::size_t size) {
+    Shelf& shelf = getShelf(0);
+    std::size_t start = (cursor + alignment - 1) / alignment * alignment;
+    if (shelf.used == 0 || start + size > shelf.chunks[shelf.used - 1].size) {
+        advance(shelf, size, kChunkSize);
+        start = 0;
     }
 
-    ++current.used;
+    cursor = start + size;
+    return {.chunk = shelf.chunks[shelf.used - 1], .start = start};
+}
+
+// A write into a buffer that the GPU still has to read makes the browser copy the whole buffer first, and every draw reads what was written just before it, so each write takes the next buffer of its size that the frame did not write yet.
+UniformRing::Place UniformRing::takeBuffer(std::size_t size) {
+    const std::size_t room = std::bit_ceil(std::max(size, kSmallestBuffer));
+    Shelf& shelf = getShelf(static_cast<std::size_t>(std::countr_zero(room) - std::countr_zero(kSmallestBuffer)));
+    advance(shelf, size, room);
+    return {.chunk = shelf.chunks[shelf.used - 1], .start = 0};
+}
+
+UniformRing::Shelf& UniformRing::getShelf(std::size_t index) {
+    std::vector<Shelf>& shelves = regions[region].shelves;
+    if (index >= shelves.size()) {
+        shelves.resize(index + 1);
+    }
+
+    return shelves[index];
+}
+
+// The frame moves on to the next chunk of the shelf, which an earlier frame of the region made, or which it makes when the shelf has no more or when the chunk is too small for the bytes. No range of the frame names that chunk yet, so it may be replaced.
+void UniformRing::advance(Shelf& shelf, std::size_t size, std::size_t room) {
+    if (shelf.used == shelf.chunks.size()) {
+        shelf.chunks.push_back(makeChunk(std::max(room, size)));
+    } else if (shelf.chunks[shelf.used].size < size) {
+        releaseChunk(shelf.chunks[shelf.used]);
+        shelf.chunks[shelf.used] = makeChunk(size);
+    }
+
+    ++shelf.used;
 }
 
 UniformRing::Chunk UniformRing::makeChunk(std::size_t size) {
@@ -125,19 +152,23 @@ void UniformRing::copy(const Chunk& chunk, std::size_t offset, std::span<const s
 
 void UniformRing::trim() {
     for (Region& kept : regions) {
-        for (std::size_t index = kept.used; index < kept.chunks.size(); ++index) {
-            releaseChunk(kept.chunks[index]);
-        }
+        for (Shelf& shelf : kept.shelves) {
+            for (std::size_t index = shelf.used; index < shelf.chunks.size(); ++index) {
+                releaseChunk(shelf.chunks[index]);
+            }
 
-        kept.chunks.resize(kept.used);
+            shelf.chunks.resize(shelf.used);
+        }
     }
 }
 
 std::size_t UniformRing::getSpareBytes() const noexcept {
     std::size_t spare = 0;
     for (const Region& kept : regions) {
-        for (std::size_t index = kept.used; index < kept.chunks.size(); ++index) {
-            spare += kept.chunks[index].size;
+        for (const Shelf& shelf : kept.shelves) {
+            for (std::size_t index = shelf.used; index < shelf.chunks.size(); ++index) {
+                spare += shelf.chunks[index].size;
+            }
         }
     }
 

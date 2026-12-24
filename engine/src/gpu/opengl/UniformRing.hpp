@@ -10,10 +10,13 @@
 
 namespace haylen::gpu::opengl {
 
-// The bytes that `applyUniforms` gives the uniform blocks of a frame, which the draws read as ranges of the buffers of the ring at offsets of the alignment of the context. Each frame in flight writes chunks of its own, which a later frame writes again once the fence of the frame that wrote them last passed, through a persistent mapping where the context has buffer storage, through a mapping without synchronization on the other contexts of OpenGL and OpenGL ES, and with `glBufferSubData` on WebGL2, whose browser stages the bytes. A chunk keeps its buffer while its frame runs, so a frame that needs more room moves on to another chunk and the ranges it bound before keep their buffer. A slot whose bytes come again in the frame takes the range they went to, so a frame that repeats a block sends it once.
+// The bytes that `applyUniforms` gives the uniform blocks of a frame, which the draws read as ranges of the buffers of the ring at offsets of the alignment of the context. Each frame in flight writes chunks of its own, which a later frame writes again once the fence of the frame that wrote them last passed, through a persistent mapping where the context has buffer storage, and through a mapping without synchronization on the other contexts of OpenGL and OpenGL ES. On WebGL2, which maps no buffer, each write goes with `glBufferSubData` to a small buffer of its own. A chunk keeps its buffer while its frame runs, so a frame that needs more room moves on to another chunk and the ranges it bound before keep their buffer. A slot whose bytes come again in the frame takes the range they went to, so a frame that repeats a block sends it once.
 class UniformRing final {
   public:
     static constexpr std::size_t kChunkSize = std::size_t{1} << 20U;
+
+    // The smallest buffer of a write on WebGL2, whose buffers take powers of 2.
+    static constexpr std::size_t kSmallestBuffer = 256;
 
     UniformRing(Context& owner, std::size_t regionCount, std::size_t offsetAlignment);
     UniformRing(const UniformRing&) = delete;
@@ -40,10 +43,21 @@ class UniformRing final {
         std::byte* memory = nullptr;
     };
 
-    // The chunks of a frame in flight, and how many of them its last frame wrote.
-    struct Region {
+    // Chunks of one size, and how many of them the last frame wrote.
+    struct Shelf {
         std::vector<Chunk> chunks;
         std::size_t used = 0;
+    };
+
+    // The chunks of a frame in flight: one shelf of large ones, or on WebGL2 one for each size of its buffers.
+    struct Region {
+        std::vector<Shelf> shelves;
+    };
+
+    // The chunk that takes the bytes of a write, and where they start in it.
+    struct Place {
+        const Chunk& chunk;
+        std::size_t start = 0;
     };
 
     // The bytes that a slot took last since the frame began and the range that holds them.
@@ -54,7 +68,10 @@ class UniformRing final {
 
     [[nodiscard]] Chunk makeChunk(std::size_t size);
     void releaseChunk(Chunk& chunk) noexcept;
-    void advance(std::size_t size);
+    void advance(Shelf& shelf, std::size_t size, std::size_t room);
+    [[nodiscard]] Shelf& getShelf(std::size_t index);
+    [[nodiscard]] Place takeRange(std::size_t size);
+    [[nodiscard]] Place takeBuffer(std::size_t size);
     void copy(const Chunk& chunk, std::size_t offset, std::span<const std::byte> data);
 
     const Context& context;

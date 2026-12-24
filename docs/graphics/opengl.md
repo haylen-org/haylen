@@ -47,7 +47,7 @@ On desktops and on Android, the device keeps the binary that the driver gives fo
 
 ## Uniform blocks
 
-A uniform block reads either the range of a uniform buffer of the bindings, which `glBindBufferRange` binds at its offset, or the bytes that `applyUniforms` writes into the uniform ring of the frame. The ring holds chunks for each frame in flight at offsets of `GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT`. A frame that needs more room takes another chunk, so the ranges that the frame bound earlier keep their buffer, and bytes that come again for a slot in the frame reuse their range. The state cache skips the binds of a range that a binding point already holds, and a trim lets go of the chunks that the last frames left empty.
+A uniform block reads either the range of a uniform buffer of the bindings, which `glBindBufferRange` binds at its offset, or the bytes that `applyUniforms` writes into the uniform ring of the frame. The ring holds chunks for each frame in flight at offsets of `GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT`. A frame that needs more room takes another chunk, so the ranges that the frame bound earlier keep their buffer, and bytes that come again for a slot in the frame reuse their range. On WebGL2 each write takes a small buffer of its own, the next one of its size that the frame did not write yet. A browser copies the whole buffer first when a page writes into one that the GPU still has to read, so one large chunk would be copied again before every draw. The state cache skips the binds of a range that a binding point already holds, and a trim lets go of the chunks that the last frames left empty.
 
 ## Storage buffers
 
