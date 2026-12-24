@@ -163,10 +163,11 @@ TEST_F(BatchMathTest, CullsBoxesAsTheClassificationDoes) {
 
     // A box that rests on the near plane from outside still counts, since the tolerance never cuts what touches a plane.
     const Plane3D near = bounded.getPlanes()[4];
-    const Vec3 touching = near.getClosestPoint({0.0F, 0.0F, 0.0F}) - near.normal * 0.5F;
+    const float reach = 0.5F * (std::fabs(near.normal.x) + std::fabs(near.normal.y) + std::fabs(near.normal.z));
+    const Vec3 touching = near.getClosestPoint({3.0F, 2.0F, 10.0F}) - near.normal * reach;
     const std::vector<Box3D> resting{Box3D::fromCenter(touching, {1.0F, 1.0F, 1.0F})};
     std::vector<std::uint32_t> kept(1);
-    EXPECT_EQ(bounded.cull(resting, kept), bounded.classify(resting.front()) != Frustum3D::Containment::Outside ? 1U : 0U);
+    EXPECT_EQ(bounded.cull(resting, kept), 1U);
 
     std::vector<std::uint32_t> tooFew(3);
     EXPECT_THROW(static_cast<void>(bounded.cull(boxes, tooFew)), std::invalid_argument);

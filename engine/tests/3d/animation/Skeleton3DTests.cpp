@@ -24,8 +24,11 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/DualQuat.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -109,17 +112,20 @@ TEST_F(Skeleton3DTest, RefusesBonesThatBreakTheRules) {
     EXPECT_EQ(problemOf([&missing] { static_cast<void>(Skeleton3D::fromGltf(missing, 0)); }), gltf::GltfReadError3D::Problem::InvalidIndex);
 }
 
-// A skin whose inverse bind matrix scales an axis to zero, or so far down or up that the length of the axis is no number above zero, still bends its vertices by matrices, while dual quaternions refuse the joint that holds no rotation.
+// A skin whose inverse bind matrix scales an axis to zero, or so far down or up that the length of the axis is no number above zero, still moves its vertices by matrices, while dual quaternions refuse the joint that holds no rotation.
 TEST_F(Skeleton3DTest, TakesSkinsWhoseInverseBindMatricesFlattenAnAxis) {
     static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
     for (const char* path : {"skin-zero-axis.glb", "skin-tiny-axis.glb", "skin-huge-axis.glb"}) {
         const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*files, path);
         auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(document, 0));
         const Skin3D skin = Skin3D::fromGltf(document, 0, skeleton);
-        const Pose3D pose(skeleton);
+        Pose3D pose(skeleton);
         std::vector<math::Mat4> palette(skin.getJointCount());
         std::vector<math::DualQuat> dualQuats(skin.getJointCount());
+        pose.getLocalTransforms()[0].position = {2.0F, 3.0F, 4.0F};
+        pose.computeModelMatrices();
         skin.computePalette(pose, palette);
+        EXPECT_EQ((palette[0] * math::Vec4{0.0F, 1.0F, 0.0F, 1.0F}).getXyz(), (math::Vec3{2.0F, 4.0F, 4.0F})) << path;
         EXPECT_THROW(skin.computeDualQuatPalette(pose, dualQuats), std::domain_error) << path;
     }
 }

@@ -241,6 +241,15 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     EXPECT_NEAR(threat.sample({155.0F, 55.0F}), 1.0F, 1e-5F);
     EXPECT_EQ(threat.sample({50.0F, 50.0F}), 0.0F);
 
+    // A stamp fades from its center to its radius by its falloff, a third of the way out here.
+    InfluenceMap flat(20, 10, 10.0F, {100.0F, 0.0F});
+    flat.stamp({155.0F, 55.0F}, 1.0F, 30.0F, Falloff::Constant);
+    InfluenceMap steep(20, 10, 10.0F, {100.0F, 0.0F});
+    steep.stamp({155.0F, 55.0F}, 1.0F, 30.0F, Falloff::Quadratic);
+    EXPECT_FLOAT_EQ(flat.get(6, 5), 1.0F);
+    EXPECT_NEAR(threat.get(6, 5), 2.0F / 3.0F, 1e-5F);
+    EXPECT_NEAR(steep.get(6, 5), 4.0F / 9.0F, 1e-5F);
+
     // Spreading carries the influence to cells the stamp never reached, fading with distance.
     threat.propagate(0.5F, 0.5F);
     threat.propagate(0.5F, 0.5F);

@@ -220,11 +220,13 @@ TEST_F(SkeletonModifier3DTest, ReachesWithCyclicCoordinateDescentWithinTheLimits
     posed.run(ik, {1.0F, 1.5F, 0.0F});
     expectNear(posed.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
 
-    // A cone keeps the elbow within its swing from the rest pose.
+    // A cone keeps the elbow, which bends further without it, within its swing from the rest pose, and the arm still reaches.
+    EXPECT_GT(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.35F);
     Posed limited(arm());
     CcdIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50, .limits = ChainLimits3D({{"Elbow", JointLimit3D{.cone = 0.3F}}})});
     limited.run(stiff, {1.0F, 1.5F, 0.0F});
     EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
+    expectNear(limited.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
 }
 
 TEST_F(SkeletonModifier3DTest, ReachesWithForwardAndBackwardPassesAndKeepsTheLengthsOfItsBones) {
@@ -257,11 +259,13 @@ TEST_F(SkeletonModifier3DTest, ReachesWithDampedLeastSquaresByTurningEveryJointA
         EXPECT_NEAR((posed.positionOf(bone) - posed.positionOf(bone - 1)).getLength(), 1.0F, 1e-3F);
     }
 
-    // A cone keeps the elbow within its swing from the rest pose.
+    // A cone keeps the elbow, which bends further without it, within its swing from the rest pose, and the arm still reaches.
+    EXPECT_GT(posed.pose.getLocalTransforms()[1].rotation.getAngle(), 0.35F);
     Posed limited(arm());
     JacobianIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 200, .limits = ChainLimits3D({{"Elbow", JointLimit3D{.cone = 0.3F}}})});
     limited.run(stiff, {1.0F, 1.5F, 0.0F});
     EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
+    expectNear(limited.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
 
     EXPECT_THROW(JacobianIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .damping = 0.001F}), std::invalid_argument);
 }
@@ -336,6 +340,9 @@ TEST_F(SkeletonModifier3DTest, SwingsSpringBonesUnderGravityAndKeepsThemOutOfThe
     for (std::size_t bone = 1; bone < 4; ++bone) {
         EXPECT_GE((blocked.positionOf(bone) - math::Vec3{0.0F, -2.0F, 0.0F}).getLength(), 0.32F - 1e-3F);
     }
+
+    // The arm hangs down beside the sphere.
+    EXPECT_LT(blocked.positionOf(2).y, -1.5F);
 }
 
 TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOfTheClips) {

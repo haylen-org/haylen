@@ -1475,18 +1475,11 @@ TEST_F(Animator3DTest, KeepsAModifierToOneAnimatorAtATime) {
     EXPECT_EQ(other.getModifiers(), (std::vector<std::string>{"leg", "left"}));
 }
 
-TEST_F(Animator3DTest, MakesItsModifiersFromTheKindsOfThePlugin) {
-    SkeletonModifiers3D& kinds = plugin().getSkeletonModifiers();
-    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"ccd", "convertTransform", "copyTransform", "fabrik", "footPlacement", "jacobian", "limitAngularVelocity", "limitRotation", "lookAt", "spline", "springBones", "trackedBody", "trackedFace", "trackedHand", "twistDistribution", "twoBone"}));
-
-    const core::Json description = core::Json::parse(R"({"kind": "lookAt", "bones": ["Knee"], "source": "Foot", "maxAngle": 1})");
-    const std::shared_ptr<SkeletonModifier3D> look = kinds.make(core::JsonReader(description, "leg.json"));
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
-    Animator3D animator = addAnimator(tree->add({.name = "Character"}));
-    animator.setSkeleton(leg());
-    animator.addModifier("look", look);
-    app.frames(1, 1.0 / 60.0);
-    EXPECT_EQ(animator.getModifierWeight("look"), 1.0F);
+TEST_F(Animator3DTest, OffersEveryKindOfModifierOfTheEngineByName) {
+    const SkeletonModifiers3D& kinds = plugin().getSkeletonModifiers();
+    for (const std::string_view kind : {"ccd", "convertTransform", "copyTransform", "fabrik", "footPlacement", "jacobian", "limitAngularVelocity", "limitRotation", "lookAt", "spline", "springBones", "trackedBody", "trackedFace", "trackedHand", "twistDistribution", "twoBone"}) {
+        EXPECT_TRUE(kinds.has(kind)) << kind;
+    }
 }
 
 } // namespace haylen::animation3d

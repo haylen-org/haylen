@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -32,19 +33,20 @@ class Noise3DTest : public ::testing::Test {
     }
 };
 
-// Every noise stays in its range, repeats itself for the same seed and changes with another seed.
+// Every noise stays in its range and takes the most of it, repeats itself for the same seed and changes with another seed.
 TEST_F(Noise3DTest, StaysInRangeAndRepeatsForASeed) {
     const Noise3D noise(7);
     const Noise3D same(7);
     const Noise3D other(8);
-    float spread = 0.0F;
+    std::array<float, 6> spreads{};
     int differences = 0;
     for (const Vec3 point : probes()) {
         const Vec4 point4 = Vec4::fromVec3(point, point.x * 0.5F);
-        for (const float sample : {noise.perlin(point), noise.simplex(point), noise.value(point), noise.perlin(point4), noise.simplex(point4), noise.value(point4)}) {
-            EXPECT_GE(sample, -1.0F);
-            EXPECT_LE(sample, 1.0F);
-            spread = std::max(spread, std::fabs(sample));
+        const std::array<float, 6> samples{noise.perlin(point), noise.simplex(point), noise.value(point), noise.perlin(point4), noise.simplex(point4), noise.value(point4)};
+        for (std::size_t kind = 0; kind < samples.size(); ++kind) {
+            EXPECT_GE(samples[kind], -1.0F);
+            EXPECT_LE(samples[kind], 1.0F);
+            spreads[kind] = std::max(spreads[kind], std::fabs(samples[kind]));
         }
 
         EXPECT_EQ(noise.simplex(point), same.simplex(point));
@@ -52,7 +54,10 @@ TEST_F(Noise3DTest, StaysInRangeAndRepeatsForASeed) {
         differences += noise.simplex(point) != other.simplex(point) ? 1 : 0;
     }
 
-    EXPECT_GT(spread, 0.6F);
+    for (const float spread : spreads) {
+        EXPECT_GT(spread, 0.6F);
+    }
+
     EXPECT_GT(differences, 1900);
 }
 
@@ -71,6 +76,11 @@ TEST_F(Noise3DTest, PassesItsLatticeAndChangesSmoothly) {
 
 TEST_F(Noise3DTest, MeasuresTheCellsOfWorleyNoise) {
     const Noise3D noise(11);
+    float closest = 2.0F;
+    float farthest = 0.0F;
+    float closest4 = 2.0F;
+    float farthest4 = 0.0F;
+    float highest = 0.0F;
     for (const Vec3 point : probes()) {
         const Noise3D::Cellular cell = noise.cellular(point);
         EXPECT_GE(cell.nearest, 0.0F);
@@ -78,11 +88,23 @@ TEST_F(Noise3DTest, MeasuresTheCellsOfWorleyNoise) {
         EXPECT_LT(cell.nearest, std::sqrt(3.0F));
         EXPECT_GE(cell.cell, 0.0F);
         EXPECT_LT(cell.cell, 1.0F);
+        closest = std::min(closest, cell.nearest);
+        farthest = std::max(farthest, cell.nearest);
+        highest = std::max(highest, cell.cell);
 
         const Noise3D::Cellular cell4 = noise.cellular(Vec4::fromVec3(point, 2.5F));
         EXPECT_LE(cell4.nearest, cell4.second);
         EXPECT_LT(cell4.nearest, 2.0F);
+        closest4 = std::min(closest4, cell4.nearest);
+        farthest4 = std::max(farthest4, cell4.nearest);
     }
+
+    // Some points lie near the point of their cell and others far from every one, and the cells take values over the whole range.
+    EXPECT_LT(closest, 0.2F);
+    EXPECT_GT(farthest, 0.8F);
+    EXPECT_LT(closest4, 0.3F);
+    EXPECT_GT(farthest4, 0.8F);
+    EXPECT_GT(highest, 0.9F);
 }
 
 // Each fractal shapes its octaves its own way, and every one stays in its range.
@@ -112,12 +134,16 @@ TEST_F(Noise3DTest, SumsFractalsOfEveryShape) {
 
 TEST_F(Noise3DTest, WarpsPointsWithinTheirAmplitude) {
     const Noise3D noise(9);
+    float moved = 0.0F;
     for (const Vec3 point : probes()) {
         const Vec3 warped = noise.warp(point, 2.0F, 0.1F);
+        moved += (warped - point).getLength();
         EXPECT_LE(std::fabs(warped.x - point.x), 2.0F + 1e-4F);
         EXPECT_LE(std::fabs(warped.y - point.y), 2.0F + 1e-4F);
         EXPECT_LE(std::fabs(warped.z - point.z), 2.0F + 1e-4F);
     }
+
+    EXPECT_GT(moved, 1000.0F);
 
     const Vec3 still{3.0F, 4.0F, 5.0F};
     EXPECT_EQ(noise.warp(still, 0.0F), still);
