@@ -104,7 +104,7 @@ TEST_F(ActionMapsServiceTest, APluginOfCRecordsAndReplaysTheStepsOfItsMap) {
 // The handle 0 is the default map of the app, and the handle of a user reaches the map that the user holds, each with its own devices.
 TEST_F(ActionMapsServiceTest, APluginReachesTheMapsOfTheAppAndOfItsUsers) {
     ActionMaps& maps = engine->getService<ActionMaps>();
-    const std::shared_ptr<ActionMap> seat = maps.create({.keyboard = false, .mouse = false});
+    const std::shared_ptr<ActionMap> seat = maps.create({.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None});
     core::LifetimeSource player;
     const std::uint32_t user = maps.getUsers().add(seat, engine->getService<Input>(), player.getLifetime()).id;
     const HaylenHandle handle = actions.fromUser(user, owner);
