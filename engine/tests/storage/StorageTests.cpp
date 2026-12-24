@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -16,6 +17,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Fnv1a.hpp"
@@ -429,6 +431,27 @@ TEST_F(SaveSlotsForgeryTest, RefusesRevisionsAndVersionsThatNoWriteStores) {
             EXPECT_STREQ(error.what(), "The imported save slot \"slot\" is damaged.");
         }
     }
+}
+
+// A save that a player got from somewhere else may nest without end, which walking it would answer with the end of the process.
+TEST_F(SaveSlotsForgeryTest, RefusesASlotThatNestsWithoutEnd) {
+    const test::TemporaryDirectory directory;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
+    SaveSlots saves(storage);
+    constexpr std::size_t kLevels = 200000;
+    const std::string endless = R"({"checksum":"0","data":)" + std::string(kLevels, '[') + std::string(kLevels, ']') + R"(,"revision":1,"savedAt":5,"summary":{},"version":1})";
+    EXPECT_THROW(static_cast<void>(saves.importSlot("slot", endless, SaveSlots::ImportPolicy::Replace)), std::invalid_argument);
+
+    // A write refuses what a read would take for damage, and keeps the slot that it would have replaced.
+    haylen::core::Json deep = 1;
+    for (int level = 0; level < 300; ++level) {
+        deep = haylen::core::Json::array({std::move(deep)});
+    }
+
+    saves.write("slot", {{"day", 1}});
+    EXPECT_THROW(static_cast<void>(saves.write("slot", deep)), std::invalid_argument);
+    EXPECT_EQ(saves.read("slot"), (haylen::core::Json{{"day", 1}}));
 }
 
 // Each write reads the revision that the write before it stored, so writes of one slot on two threads lose none.

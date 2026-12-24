@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -62,7 +63,7 @@ class SaveSlots final {
     void addMigration(int fromVersion, Migration migration);
     void clearMigrations();
 
-    // Returns what it wrote. Throws `std::invalid_argument` for a bad slot name, a summary that is not an object, and a string or key that is not valid UTF-8 or a number that is not finite, which JSON cannot hold.
+    // Returns what it wrote. Throws `std::invalid_argument` for a bad slot name, a summary that is not an object, and a string or key that is not valid UTF-8 or a number that is not finite, which JSON cannot hold, and for data that nests its lists and objects more than 256 levels deep.
     Info write(std::string_view slot, const core::Json& data, const core::Json& summary = core::Json::object());
 
     // Reads a slot and migrates its data to the version of the app. Throws `std::runtime_error` for a slot whose file and backup are damaged, a slot of a newer version and a version that no chain of migrations reaches.
@@ -104,6 +105,8 @@ class SaveSlots final {
         bool recovered = false;
     };
 
+    // How deep the lists and objects of a slot file nest, more than the values of a script ever do, so a file from somewhere else never makes the reader recurse without bound.
+    static constexpr std::size_t kMaxDepth = 256;
     static constexpr std::string_view kExtension = ".json";
     static constexpr std::string_view kBackupExtension = ".backup.json";
 

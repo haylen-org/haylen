@@ -76,8 +76,12 @@ std::string SaveSlots::checksumOf(const core::Json& saved) {
     return std::format("{:016x}", hash.getValue());
 }
 
-// The checksum only finds damage, since anyone can compute it again, so every field is checked to hold what a write stores.
+// The checksum only finds damage, since anyone can compute it again, so every field is checked to hold what a write stores, and the depth before anything walks the value.
 std::optional<core::Json> SaveSlots::parse(std::string_view text) {
+    if (core::JsonValidator::findTooDeep(text, kMaxDepth)) {
+        return std::nullopt;
+    }
+
     core::Json saved = core::Json::parse(text, nullptr, false);
     if (!saved.is_object()) {
         return std::nullopt;
@@ -186,11 +190,15 @@ SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, 
     // The revision goes on from the copy that a read of the slot takes, so a slot that a write repaired never counts as older than its copy in the cloud.
     const std::optional<Sound> sound = findSound(slot);
     const std::uint64_t revision = sound ? sound->saved.at("revision").get<std::uint64_t>() : 0;
-    keepBackup(slot, sound);
-
     core::Json saved{{"version", getVersion()}, {"revision", revision + 1}, {"savedAt", clock()}, {"summary", summary}, {"data", data}};
     saved["checksum"] = checksumOf(saved);
-    userStorage.writeText(path, saved.dump(), UserStorage::Durability::Durable);
+    const std::string text = saved.dump();
+    if (core::JsonValidator::findTooDeep(text, kMaxDepth)) {
+        throw std::invalid_argument(std::format("The data of the save slot \"{}\" nests its lists and objects more than {} levels deep. Keep it flatter, such as a list of entries that name their parent.", slot, kMaxDepth));
+    }
+
+    keepBackup(slot, sound);
+    userStorage.writeText(path, text, UserStorage::Durability::Durable);
     return infoOf(slot, saved, false);
 }
 
