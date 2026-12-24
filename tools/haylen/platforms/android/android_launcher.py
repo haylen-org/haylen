@@ -22,7 +22,7 @@ from haylen.toolchains.android_virtual_devices import AndroidVirtualDevices
 
 
 class AndroidLauncher:
-    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server and the development environment of the plugins travel as extras of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends. The app stays installed, as the developer expects of a run, and the Wear OS app of a companion installs on the watch that `--watch` names or on the only watch that adb reaches."""
+    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server and the development environment of the plugins travel as extras of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends, as the port of a server that plays beside the app does. The app stays installed, as the developer expects of a run, and the Wear OS app of a companion installs on the watch that `--watch` names or on the only watch that adb reaches."""
 
     ACTIVITY = "dev.haylen.HaylenActivity"
     DEVELOPMENT_EXTRA = "dev.haylen.developmentServer"
@@ -138,11 +138,11 @@ class AndroidLauncher:
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, shipped) as run:
             self.install(product, serial, name)
             self.install_companion(product, serial, launch.watch)
-            forward = f"tcp:{run.port}" if run.port is not None else None
-            if forward is not None:
+            forwards = [f"tcp:{port}" for port in run.ports]
+            for forward in forwards:
                 self.context.process.run(self.bridge.command(serial, "reverse", forward, forward))
             try:
-                self.start(serial, package, run.address, launch.arguments, run.environment)
+                self.start(serial, package, run.address, run.app_arguments, run.environment)
                 pid = self.pid(serial, package)
                 if not pid:
                     raise BuildError(f'The app "{package}" stopped as soon as it started. Its log stays on the device, which "adb -s {serial} logcat" shows.')
@@ -151,7 +151,7 @@ class AndroidLauncher:
                 filters = [f"{AndroidLauncher.LOG_TAG}:V", *(f"{plugin.id}:V" for plugin in resolved.plugins), f"{AndroidLauncher.CRASH_TAG}:E", "*:S"]
                 run.follow(self.bridge.command(serial, "logcat", "-v", "tag", f"--pid={pid}", *filters), line=AndroidLauncher.log_line)
             finally:
-                if forward is not None:
+                for forward in forwards:
                     left = f'The device "{serial}" still forwards "{forward}" to this machine. Remove it with "adb -s {serial} reverse --remove {forward}".'
                     self.context.process.settle(self.bridge.command(serial, "reverse", "--remove", forward), seconds=AndroidLauncher.ANSWER_SECONDS, left=left)
 

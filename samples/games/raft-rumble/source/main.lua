@@ -5,7 +5,8 @@ local scene = require('haylen.scene')
 local LaunchValues = require('systems.launch-values')
 
 if haylen.launchReason() == 'server' then
-    scene.push(require('scenes.server').new(LaunchValues.check(LaunchValues.read(haylen.launchArguments()), 'server')))
+    local values = LaunchValues.read(haylen.launchArguments())
+    scene.push(require('scenes.server').new(tonumber(values.port), LaunchValues.check(values, 'server')))
 else
     require('systems.client').start()
 end

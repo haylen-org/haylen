@@ -1,4 +1,6 @@
 import functools
+import http
+import http.server
 import json
 import re
 import threading
@@ -28,7 +30,9 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
+from haylen.development.local_server import LocalServer
 from haylen.development.run_builds import RunBuilds
+from haylen.development.run_server import RunServer
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.app_manifest import AppManifest
@@ -55,6 +59,7 @@ from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.toolchains.blender import Blender
+from tests.development.development_fixture import DevelopmentFixture
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
 from tests.support.host_tools_fixture import HostToolsFixture
@@ -98,6 +103,38 @@ class CommandsTest:
             if launch.follow_native is not None and CommandsTest.RunningBackend.restarts > 0:
                 CommandsTest.RunningBackend.restarts -= 1
                 launch.follow_native.__self__.rebuild(threading.Event())
+
+    class ServingBackend(FakeBackend):
+        """The backend of the target `server`, whose runs answer their health checks until the command stops them, and which keeps what it launched among the launches of the app."""
+
+        def describe(self) -> PlatformDescription:
+            description = super().describe()
+            server = FakeBackend.target(RunServer.TARGET, TargetEnvironment.DEVICE, {"arm64": "fake-arm64"}, ("arm64",))
+            return replace(
+                description, name="serving", targets=(server,), operations=description.operations | {Operation.RUN}, override_sections=MappingProxyType({}), contribution_types=MappingProxyType({})
+            )
+
+        def run(self, product: object, launch: LaunchRequest) -> None:
+            CommandsTest.RunningBackend.launched.append(product)
+            CommandsTest.RunningBackend.launches.append(launch)
+            words = launch.options[LaunchRequest.SERVER_OPTIONS]
+            health = LocalServer(("127.0.0.1", int(words[words.index("--health-port") + 1])), CommandsTest.HealthHandler)
+            stopped = threading.Event()
+            launch.follow_native(health.shutdown, stopped)
+            health.serve_forever()
+            stopped.set()
+            health.server_close()
+            CommandsTest.RunningBackend.launched.append("The server ended.")
+
+    class HealthHandler(http.server.BaseHTTPRequestHandler):
+        """Answers every request as the health checks of a server whose app plays."""
+
+        def do_GET(self) -> None:
+            self.send_response(http.HTTPStatus.OK)
+            self.end_headers()
+
+        def log_message(self, *_: object) -> None:
+            """The requests of the command reach no log."""
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
@@ -307,6 +344,47 @@ class CommandsTest:
         assert [product.request.spare for product in CommandsTest.RunningBackend.launched] == [False, True]
         with pytest.raises(SystemExit):
             CommandsTest.run(session, ["app", "build", str(app), "--", "--test"])
+
+    def test_a_run_with_the_server_starts_it_first_hands_the_app_its_address_and_ends_it_with_the_app(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.RunningBackend, CommandsTest.ServingBackend])
+        monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
+        monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
+        monkeypatch.setattr(RunBuilds, "digest", staticmethod(lambda product: "stamp"))
+        monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
+        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
+        CommandsTest.RunningBackend.launched.clear()
+        CommandsTest.RunningBackend.launches.clear()
+        CommandsTest.RunningBackend.restarts = 0
+
+        port = str(DevelopmentFixture.free_port())
+        result = CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", "--with-server", "--server-port", port, "--", "--level", "3"])
+        server, client = CommandsTest.RunningBackend.launches
+        assert server.arguments == ("--port", port, "--level", "3")
+        assert client.arguments_at("127.0.0.1") == ("--server", f"127.0.0.1:{port}", "--level", "3")
+        assert client.arguments_at("fd11::1")[1] == f"[fd11::1]:{port}"
+        assert [getattr(launched, "path", launched) for launched in CommandsTest.RunningBackend.launched] == [tmp_path, tmp_path, "The server ended."]
+        assert [launched.request.target for launched in CommandsTest.RunningBackend.launched[:2]] == ["server", "fake"]
+        assert "server" in result
+
+    @pytest.mark.parametrize(
+        ("words", "problem"),
+        [
+            (["--target", "fake", "--with-server", "--config", "Release"], 'so the command takes no "--config Release"'),
+            (["--target", "fake", "--server-port", "7500"], 'Add "--with-server" to the command.'),
+            (["--target", "server", "--with-server"], 'The target "server" is the server itself'),
+        ],
+    )
+    def test_a_run_with_a_server_that_cannot_play_beside_the_app_stops_before_anything_builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, words: list[str], problem: str):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.RunningBackend, CommandsTest.ServingBackend])
+        with pytest.raises(InvalidOptionError, match=re.escape(problem)):
+            CommandsTest.run(session, ["app", "run", str(app), *words])
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

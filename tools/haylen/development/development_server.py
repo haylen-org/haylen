@@ -48,6 +48,8 @@ class DevelopmentServer:
     MAX_FILE = 16 * 1024 * 1024
     SETTLE_SECONDS = 0.05
     WATCH_SECONDS = 0.5
+    # The app and the server that plays beside it have a server of their own each, which write the imported files of one app, so one of them imports at a time.
+    IMPORTS = threading.Lock()
     BACKUP_SUFFIXES = (".swp", ".swo", ".swx", ".tmp", ".bak", ".orig")
 
     def __init__(
@@ -197,12 +199,13 @@ class DevelopmentServer:
     def quoted(names: Iterable[str]) -> str:
         return ", ".join(f'"{name}"' for name in names)
 
-    def start(self, host: str, port: int, debugger_port: int | None) -> threading.Thread:
-        """Starts what the server needs besides its connections: the debugger relay on its port, when the run offers one, the record of the run and the watcher of the package. It returns the thread of the watcher, which ends once the server closes. A debugger port that something else uses stops the start before anything else runs."""
+    def start(self, host: str, port: int, debugger_port: int | None, *, recorded: bool = True) -> threading.Thread:
+        """Starts what the server needs besides its connections: the debugger relay on its port, when the run offers one, the record of the run, which only the app that the developer follows takes when a server plays beside it, and the watcher of the package. It returns the thread of the watcher, which ends once the server closes. A debugger port that something else uses stops the start before anything else runs."""
         if debugger_port is not None:
             self.debugger = DebugRelay(self.layout, debugger_port, self.terminal)
             self.debugger.start()
-        self.record = DevelopmentRecord.write(self.folder, host, port, self.token)
+        if recorded:
+            self.record = DevelopmentRecord.write(self.folder, host, port, self.token)
         watcher = threading.Thread(target=self.watch, daemon=True)
         watcher.start()
         return watcher
@@ -340,13 +343,14 @@ class DevelopmentServer:
 
     def update(self) -> None:
         """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, converts the models of other formats, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the converted models, the prepared assets, the index of the ids and the files of the extensions."""
-        if self.assets is not None:
-            self.extension_import.update(self.layout)
-        self.write_saves()
-        recovered = self.shader_import.update(self.layout)
-        self.model_import.update(self.layout)
-        self.asset_import.update(self.layout)
-        self.id_import.update(self.layout)
+        with DevelopmentServer.IMPORTS:
+            if self.assets is not None:
+                self.extension_import.update(self.layout)
+            self.write_saves()
+            recovered = self.shader_import.update(self.layout)
+            self.model_import.update(self.layout)
+            self.asset_import.update(self.layout)
+            self.id_import.update(self.layout)
         self.push()
         self.answer_saves()
 

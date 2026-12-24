@@ -37,15 +37,17 @@ function Entry:connect(place)
         return socket:addPeer()
     end
 
-    self.session = net.newUdpSession({host = self.server, port = Address[place .. 'Session']})
+    local host, port = Address.session(self.server, place)
+    self.session = net.newUdpSession({host = host, port = port})
     return self.session:addPeer()
 end
 
 function Entry:meet(peer)
+    local host, port = Address.session(self.server, 'lobby')
     self.connection = net.connectLobbies(Entry.lobbies, {
         peer = peer,
         playerName = self.profile.name,
-        iceServers = {{urls = {'stun:' .. Address.host(self.server) .. ':' .. Address.lobbySession}}},
+        iceServers = {{urls = {'stun:' .. Address.join(host, port)}}},
         owner = self.owner,
     })
     if self.request.way == 'join' then

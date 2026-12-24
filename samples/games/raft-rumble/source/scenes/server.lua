@@ -13,20 +13,22 @@ local Modes = require('rules.modes')
 local Server = {}
 Server.__index = Server
 
--- Takes the check that writes what the arena does to the log, when there is one.
-function Server.new(check)
-    return setmetatable({check = check}, Server)
+-- Takes the first port of the server, or nothing for the default one, and the check that writes what the arena does to the log, when there is one.
+function Server.new(firstPort, check)
+    return setmetatable({firstPort = firstPort or Address.firstPort, check = check}, Server)
 end
 
 function Server:enter()
+    local lobbySocket, lobbySession = Address.ports(self.firstPort, 'lobby')
+    local arenaSocket, arenaSession = Address.ports(self.firstPort, 'arena')
     self.lobbies = net.newLobbyServer({maxLobbies = 2000, maxMembers = Modes.party.slots})
-    for _, peer in ipairs(Server.listen(Address.lobbySocket, Address.lobbySession, 1000)) do
+    for _, peer in ipairs(Server.listen(lobbySocket, lobbySession, 1000)) do
         self.lobbies:addPeer(peer)
     end
-    self.arena = Authority.new(Links.new(Server.listen(Address.arenaSocket, Address.arenaSession, 64)), 'arena')
+    self.arena = Authority.new(Links.new(Server.listen(arenaSocket, arenaSession, 64)), 'arena')
     self.arena.watcher = self.check
 
-    log.info('The lobbies listen on the ports ' .. Address.lobbySocket .. ' and ' .. Address.lobbySession .. ', and the arena on ' .. Address.arenaSocket .. ' and ' .. Address.arenaSession .. '.')
+    log.info('The lobbies listen on the ports ' .. lobbySocket .. ' and ' .. lobbySession .. ', and the arena on ' .. arenaSocket .. ' and ' .. arenaSession .. '.')
     timer.every(60, function()
         self:report()
     end, {owner = self})

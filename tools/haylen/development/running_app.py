@@ -1,3 +1,4 @@
+import dataclasses
 import functools
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -33,7 +34,8 @@ class RunningApp:
 
     def __init__(self, context: ToolingContext, product: BuildProduct, launch: LaunchRequest, reach: DevelopmentReach, shipped: Path, peer: str | None = None) -> None:
         """Takes the built product, the launch that `app run` asks for, how the app reaches this machine, with the address of the device on its tunnel for `DevelopmentReach.TUNNEL`, and the package folder as the build ships it, whose files the server compares the saved files with, so the app catches up on what changed since the build."""
-        self.context = context
+        # A run that plays beside another prints into the terminal that the launch names for it.
+        self.context = dataclasses.replace(context, terminal=launch.terminal) if launch.terminal is not None else context
         self.product = product
         self.launch = launch
         self.reach = reach
@@ -41,7 +43,8 @@ class RunningApp:
         self.shipped = shipped
         self.development: DevelopmentServer | None = None
         self.listener: LocalServer | None = None
-        self.session = RunSession(context)
+        self.host = DevelopmentAddress.LOOPBACK
+        self.session = RunSession(self.context, attended=launch.terminal is None)
 
     def __enter__(self) -> RunningApp:
         if not self.launch.development:
@@ -49,6 +52,7 @@ class RunningApp:
 
         resolved = self.product.prepared.product
         address = DevelopmentAddress.of(self.reach, self.launch.host, self.peer)
+        self.host = address.reached
         development = DevelopmentServer(
             self.context,
             resolved.package,
@@ -71,7 +75,7 @@ class RunningApp:
         threading.Thread(target=listener.serve_forever, daemon=True).start()
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
-            development.start(address.listen, port, self.launch.debugger_port if resolved.app.serves_debugger else None)
+            development.start(address.listen, port, self.launch.debugger_port if resolved.app.serves_debugger else None, recorded=self.launch.terminal is None)
         except DevelopmentError:
             listener.shutdown()
             listener.server_close()
@@ -79,7 +83,7 @@ class RunningApp:
 
         self.development = development
         self.listener = listener
-        self.session = RunSession(self.context, development, address.websocket(port, development.token))
+        self.session = RunSession(self.context, development, address.websocket(port, development.token), attended=self.launch.terminal is None)
         if self.launch.follow_native is not None:
             self.launch.follow_native(self.session.quit, development.stopped)
         return self
@@ -113,13 +117,23 @@ class RunningApp:
         return self.session.arguments
 
     @property
+    def app_arguments(self) -> tuple[str, ...]:
+        """The launch arguments of the app, which it reads as `haylen.launchArguments`, with the address of the server that plays beside it when one does, for a backend whose app takes no command line."""
+        return self.launch.arguments_at(self.host)
+
+    @property
     def launch_arguments(self) -> list[str]:
-        """The launch arguments of the app that follow "--" at the end of its command line, which the app reads as `haylen.launchArguments`, or none without them."""
-        return ["--", *self.launch.arguments] if self.launch.arguments else []
+        """The launch arguments of the app that follow "--" at the end of its command line, or none without them."""
+        return ["--", *self.app_arguments] if self.app_arguments else []
+
+    @property
+    def ports(self) -> tuple[int, ...]:
+        """The ports of this machine that the app reaches: the one of the development server and the one of the server that plays beside it, which a backend forwards to an emulator or a device that reaches this machine through its loopback address."""
+        return tuple(port for port in (self.port, self.launch.server_port) if port is not None)
 
     @property
     def port(self) -> int | None:
-        """The port that the development server listens on, which a backend forwards to an emulator or a device that reaches this machine through its loopback address."""
+        """The port that the development server listens on, or nothing without development."""
         return self.listener.server_address[1] if self.listener is not None else None
 
     @property
@@ -141,6 +155,9 @@ class RunningApp:
             rows.append(("Hot reload", "Every file saved in the app reloads in it"))
         if self.development is not None and self.development.debugger is not None:
             rows.append(("Debugger", f"Attach an editor to port {self.development.debugger.port} of this machine"))
+        server = self.launch.server_address(self.host)
+        if server is not None:
+            rows.append(("Server", f'Plays beside the app, which reaches it at "{server}"'))
         return rows
 
     def show(self, device: str, stop: Callable[[], None] | None = None) -> None:

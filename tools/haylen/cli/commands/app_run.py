@@ -1,19 +1,25 @@
 import argparse
+import dataclasses
+import functools
 from collections.abc import Mapping
 
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.server_arguments import ServerArguments
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.development.run_builds import RunBuilds
+from haylen.development.run_server import RunServer
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
 
 
 class AppRunCommand(Command):
     PATH = ("app", "run")
     LAUNCH_ARGUMENTS = True
-    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and builds again while it runs and then starts again when a native part of a plugin or the C++ of the app changes, and a Release app plays as it ships. The arguments after "--" reach the app as "haylen.launchArguments". Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others.'
+    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and builds again while it runs and then starts again when a native part of a plugin or the C++ of the app changes, and a Release app plays as it ships. The arguments after "--" reach the app as "haylen.launchArguments". Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others. With "--with-server" the dedicated server of the app plays beside it.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser)
@@ -22,13 +28,44 @@ class AppRunCommand(Command):
         Arguments.add_watch(parser)
         ServerArguments.add_address(parser)
         ServerArguments.add_debugger(parser)
+        ServerArguments.add_companion(parser)
         ServerArguments.add_open(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
         request = pipeline.run_request(Arguments.request(arguments, session, arguments.previous_release), arguments.device)
-        development = request.configuration is Configuration.DEBUG
-        builds = RunBuilds(pipeline, request)
+        server = AppRunCommand.server(arguments, pipeline, request)
+        if server is None:
+            return AppRunCommand.play(arguments, RunBuilds(pipeline, request), None)
+
+        built = server.build()
+        with server:
+            return {**AppRunCommand.play(arguments, RunBuilds(pipeline, request), server), "server": built.describe()}
+
+    @staticmethod
+    def server(arguments: argparse.Namespace, pipeline: AppPipeline, request: ProductRequest) -> RunServer | None:
+        """The dedicated server that the command plays beside the app, or nothing without `--with-server`, whose options and port are checked before anything builds."""
+        if not arguments.with_server:
+            if arguments.server_port is not None:
+                raise InvalidOptionError('The option "--server-port" names the port of the server that "--with-server" plays beside the app. Add "--with-server" to the command.')
+            return None
+        if request.configuration is not Configuration.DEBUG:
+            raise InvalidOptionError(
+                'The server of "--with-server" plays in development, where the app and the server take the saved files, so the command takes no "--config Release". Build the Release of the server with "haylen app package --target server".'
+            )
+        if request.target == RunServer.TARGET:
+            raise InvalidOptionError('The target "server" is the server itself, so "--with-server" has no app to play it beside. Name the target of a client, or leave out "--with-server".')
+
+        port = ServerArguments.SERVER_PORT if arguments.server_port is None else arguments.server_port
+        RunServer.check_port(port)
+        # The debugger of the server listens on the port after the one of the app, and on any free port when the app does.
+        debugger_port = arguments.debugger_port + 1 if arguments.debugger_port else 0
+        return RunServer(pipeline, request, port, debugger_port, arguments.launch_arguments)
+
+    @staticmethod
+    def play(arguments: argparse.Namespace, builds: RunBuilds, server: RunServer | None) -> Mapping[str, object]:
+        """Builds the app, starts the server that plays beside it once the build passed, and launches the app until it ends."""
+        development = builds.request.configuration is Configuration.DEBUG
         launch = LaunchRequest(
             arguments.device,
             development,
@@ -40,12 +77,9 @@ class AppRunCommand(Command):
             arguments.watch,
             builds.follow if development else None,
         )
-        product, report = builds.build(request)
-        while True:
-            session.terminal.step(f'Launching "{product.prepared.product.app.name}" on "{request.target}"')
-            pipeline.run(product, launch)
-            built = builds.take()
-            if built is None:
-                return {"product": product.describe(), "verification": report.describe()}
-            # A native part changed while the app ran, and its new build passed, so the run stopped the app for the new one.
-            product, report = built
+        built = builds.build(builds.request)
+        if server is not None:
+            server.play()
+            launch = dataclasses.replace(launch, server_port=server.port, follow_native=functools.partial(server.follow_app, builds))
+        product, report = builds.play(*built, launch)
+        return {"product": product.describe(), "verification": report.describe()}

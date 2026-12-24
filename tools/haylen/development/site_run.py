@@ -35,10 +35,13 @@ class SiteRun:
         self.site = site
         self.development: DevelopmentServer | None = None
         self.server: SiteServer | None = None
+        self.host = DevelopmentAddress.LOOPBACK
         self.session = RunSession(context)
 
     def __enter__(self) -> SiteRun:
-        host = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, self.launch.host).listen
+        address = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, self.launch.host)
+        host = address.listen
+        self.host = address.reached
         if not self.launch.development:
             self.server = SiteServer(self.site, host, self.launch.port)
             return self
@@ -85,17 +88,23 @@ class SiteRun:
             rows.append(("Hot reload", "Every file saved in the app reloads in the open pages"))
         if self.development is not None and self.development.debugger is not None:
             rows.append(("Debugger", f"Attach an editor to port {self.development.debugger.port} of this machine, for log points, since a page cannot halt"))
+        server = self.launch.server_address(self.host)
+        if server is not None:
+            rows.append(("Server", f'Plays beside the page, which reaches it at "{server}"'))
         return rows
 
     @property
     def page(self) -> str:
         """The address of the page of the site, with the launch arguments of the app in its `argument` parameters."""
-        parameters = LaunchRequest.address_parameters(self.launch.arguments)
+        parameters = LaunchRequest.address_parameters(self.launch.arguments_at(self.host))
         return self.server.url + (f"?{'&'.join(parameters)}" if parameters else "")
 
     def serve(self) -> None:
         """Prints the summary of the site and the keys, opens the page when the launch asks for it, and serves until the key "q" or Ctrl+C stops the server."""
         self.session.show(self.rows(), self.server.shutdown)
+        # A run that ended before its keys could stop it, such as one whose server failed, serves nothing.
+        if self.session.quitting.is_set():
+            return
         if self.launch.options.get(LaunchRequest.OPEN):
             webbrowser.open(self.page)
         self.server.serve()

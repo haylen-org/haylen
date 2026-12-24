@@ -114,35 +114,104 @@ end
 
 ## Running the server in development
 
-The target `server` builds an app as the dedicated server of this machine, on macOS, Windows or Linux, against the desktop SDK. The command `haylen app run` builds the Debug server and runs it with the development server, so a saved file of the app reloads in the running server as it does in a client. The clients run next to it in another terminal, each with its own target.
+The target `server` builds an app as the dedicated server of this machine, on macOS, Windows or Linux, against the desktop SDK. The option `--with-server` of `haylen app run` plays that server beside a client with one command:
 
 ```sh
-HAYLEN_SERVER_HEALTH_PORT=8081 haylen app run my-game --target server
-haylen app run my-game --target web --open
+haylen app run my-game --target web --open --with-server
 ```
 
-The run hands the server no arguments of its own, so the server takes its options from the environment, as the table of options lists.
+The command builds the server and the client, starts the server, waits until its `/ready` answers and then launches the client. A saved file of the app reloads in both, and a change of a native file builds and starts each of them again. The lines of the server carry the mark `[server]` in the log, and the keys of the terminal act on the client. The server ends with the client, whether the client quits, fails or stops with Ctrl+C. A server that ends first stops the client, and the command fails with the last lines of the server.
+
+The server and the client are the same app, so both read their side of the match from their launch arguments:
+
+| Launch argument | Who gets it | Meaning |
+| --- | --- | --- |
+| `--port <port>` | The server | The port of the match, `7400` or the one that `--server-port` names. An app that needs more ports takes the ones after it. |
+| `--server <host>:<port>` | The client | The address of the server as the device of the client reaches it, with an IPv6 address in brackets. |
+
+The words after `--` reach both, after these. A deployed server takes the same `--port`, so the app reads one argument everywhere:
+
+```lua
+local haylen = require('haylen')
+local net = require('haylen.net')
+
+-- Reads one value of the launch arguments, such as the port that follows `--port`.
+local Launch = {}
+
+function Launch.value(name, default)
+    local arguments = haylen.launchArguments()
+    for index = 1, #arguments - 1 do
+        if arguments[index] == name then
+            return arguments[index + 1]
+        end
+    end
+    return default
+end
+
+if haylen.launchReason() == 'server' then
+    Launch.sockets = net.newWebSocketServer({port = tonumber(Launch.value('--port', '7400'))})
+else
+    Launch.socket = net.connectWebSocket('ws://' .. Launch.value('--server', 'play.example.com:7400'))
+end
+```
+
+The host of the address follows the way in which `app run` reaches the device, and none of them needs a permission of the app:
+
+- A simulator, a browser and an app on this machine reach the server at `127.0.0.1`.
+- An Android device or emulator reaches it at `127.0.0.1` too, through the port that `adb reverse` forwards. That port carries TCP alone, so a client over UDP takes the address of this machine on the network, which `--host` names, such as `--host 192.168.1.20`.
+- A connected Apple device reaches it at the address of this machine on the tunnel of the device. That is an IPv6 address, so the server takes `host = '::'` for its WebSocket server or its UDP session, which listens for IPv4 and IPv6 alike.
+
+The command checks the port before it builds, and one that something else uses stops it. It takes no other port by itself, since the clients of other machines would look for the server at the wrong one. The option plays the Debug server alone, so a command with `--config Release` refuses it. The debugger of the server listens on the port after the one of the client, `4712` by default.
+
+The server also runs alone, with its clients in other terminals, on this machine or on others. It then takes its options from the environment, as the table of options lists, and its launch arguments after `--`:
+
+```sh
+HAYLEN_SERVER_HEALTH_PORT=8081 haylen app run my-game --target server -- --port 7400
+haylen app run my-game --target web --open -- --server 127.0.0.1:7400
+```
+
+The variables of the environment reach the server of `--with-server` too, such as `HAYLEN_SERVER_TICK_RATE=60`.
 
 ## A lobby server
 
-A game whose players host their own matches still needs a place where they meet. The [lobby server](architecture.md#the-lobby-server) of the engine is that place, and a small app serves it. This is its whole `source/main.lua`, which pages reach over WebSocket and native apps over UDP, in the same lobbies.
+A game whose players host their own matches still needs a place where they meet. The [lobby server](architecture.md#the-lobby-server) of the engine is that place, and a small app serves it. Two commands create the app and run it on this machine:
+
+```sh
+haylen app new lobbies --starter lobby-server
+haylen app run lobbies --target server
+```
+
+This is its whole `source/main.lua`, which pages reach over WebSocket and native apps over UDP, in the same lobbies. It takes the port of the pages from `--port` and the one after it for the native apps.
 
 ```lua
+-- The place where the players of a game meet: it keeps their lobbies, carries their messages when they reach each other in no other way and tells each one its own address, so two of them can connect directly. Pages come over WebSocket and native apps over UDP, in the same lobbies.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local net = require('haylen.net')
 local timer = require('haylen.timer')
 
--- Serves the lobbies of the game until the server stops.
-local LobbyApp = {}
+local LobbyApp = {defaultPort = 7400, maxPlayers = 500}
+
+-- Returns the port that the launch argument `--port` names, which the pages use, while the native apps use the one after it.
+function LobbyApp.readPort(arguments)
+    for index, argument in ipairs(arguments) do
+        if argument == '--port' then
+            return tonumber(arguments[index + 1]) or LobbyApp.defaultPort
+        end
+    end
+    return LobbyApp.defaultPort
+end
 
 function LobbyApp.start()
-    LobbyApp.sockets = net.newWebSocketServer({port = 7400})
-    LobbyApp.session = net.newUdpSession({role = 'server', port = 7401, maxClients = 500})
+    local port = LobbyApp.readPort(haylen.launchArguments())
+    LobbyApp.sockets = net.newWebSocketServer({port = port})
+    LobbyApp.session = net.newUdpSession({role = 'server', port = port + 1, maxClients = LobbyApp.maxPlayers})
     LobbyApp.lobbies = net.newLobbyServer({maxLobbies = 2000, maxMembers = 8})
     LobbyApp.lobbies:addPeer(LobbyApp.sockets:addPeer())
     LobbyApp.lobbies:addPeer(LobbyApp.session:addPeer())
+    log.info('The lobbies listen on the port ' .. port .. ' of TCP and ' .. port + 1 .. ' of UDP.')
+
     timer.every(60, LobbyApp.report, {owner = LobbyApp})
     events.on('appQuitRequested', LobbyApp.stop, {owner = LobbyApp})
 end
@@ -152,6 +221,7 @@ function LobbyApp.report()
     log.info(stats.players .. ' players are in ' .. stats.lobbies .. ' lobbies.')
 end
 
+-- Closing the lobbies tells every player that the server leaves.
 function LobbyApp.stop()
     LobbyApp.lobbies:close()
     haylen.quit()
@@ -163,7 +233,7 @@ LobbyApp.start()
 Start it like any server and open both ports, `7400` of TCP and `7401` of UDP. A page that comes from an `https://` address connects only to a `wss://` address, so the WebSocket server takes the `certificateFile` and the `keyFile` of the host or stands behind a proxy that holds them. Behind a proxy every page has the address of the proxy, so give `maxAddressFailedJoinsPerMinute` of the [lobby server](../lua-api/net.md#netnewlobbyserveroptions) room for all of them.
 
 ```sh
-haylen-server lobbies --tick-rate 30 --health-port 8081
+haylen-server lobbies --tick-rate 30 --health-port 8081 -- --port 7400
 ```
 
 The lobbies live in the memory of one server, so every player of a region connects to the same one, and a server that starts again starts empty. The messages between players without a direct connection pass through it too, so its host pays for that traffic, which `relayedBytes` of [`server:stats`](../lua-api/net.md#serverstats) counts.

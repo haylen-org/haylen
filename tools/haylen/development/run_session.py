@@ -38,14 +38,16 @@ class RunSession:
     # How long a process that the session stops takes to end before the session kills it.
     STOP_SECONDS = 10
 
-    def __init__(self, context: ToolingContext, development: DevelopmentServer | None = None, address: str | None = None) -> None:
+    def __init__(self, context: ToolingContext, development: DevelopmentServer | None = None, address: str | None = None, *, attended: bool = True) -> None:
         self.context = context
         self.terminal = context.terminal
         self.development = development
         # The WebSocket address that the app connects to the development server at.
         self.address = address
         self.keys = {key: text for key, text in RunSession.KEYS.items() if development is not None or key not in RunSession.DEVELOPMENT_KEYS}
-        self.reader = KeyReader(sys.stdin) if sys.stdin.isatty() else None
+        # A session that plays beside the one that the developer follows prints no summary and takes no keys.
+        self.attended = attended
+        self.reader = KeyReader(sys.stdin) if attended and sys.stdin.isatty() else None
         self.stop: Callable[[], None] | None = None
         self.process: Child | None = None
         self.quitting = threading.Event()
@@ -59,7 +61,8 @@ class RunSession:
 
     def end(self, failed: bool) -> None:
         """Gives the terminal back, and stops the app that the session follows when a signal or an error ends the session, since the app would otherwise run on with no one to relay its log."""
-        self.terminal.show_prompt(None)
+        if self.attended:
+            self.terminal.show_prompt(None)
         if self.reader is not None:
             self.reader.close()
         if not failed or self.process is None or self.process.poll() is not None:
@@ -73,6 +76,8 @@ class RunSession:
     def show(self, rows: list[tuple[str, str]], stop: Callable[[], None] | None = None) -> None:
         """Prints the summary of the run with its keys, and takes the keys from then on. Quitting calls the stop of the platform, or else ends the process that the session follows."""
         self.stop = stop
+        if not self.attended:
+            return
         self.terminal.group("Running")
         self.terminal.rows(rows)
         self.list_keys()
@@ -184,7 +189,7 @@ class RunSession:
         if self.terminal.verbose:
             self.terminal.command(parts)
         variables = {**self.context.environment, **(environment or {})}
-        self.process = self.context.process.spawn(parts, cwd=cwd or Repository.ROOT, env=variables, errors=Child.Errors.PIPED)
+        self.process = self.context.process.spawn(parts, cwd=cwd or Repository.ROOT, env=variables, errors=Child.Errors.PIPED, session=not self.attended)
         if self.quitting.is_set():
             self.process.terminate()
 

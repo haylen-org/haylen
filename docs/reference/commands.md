@@ -41,7 +41,7 @@ The targets of each backend, with their architectures and the systems they build
 ### app new
 
 ```sh
-haylen app new <folder> [--kind lua|cpp] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
+haylen app new <folder> [--kind lua|cpp] [--starter app|lobby-server] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
 ```
 
 Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the local plugin `app` in `plugins/app/` with the native code of every platform, which the `plugins` of `haylen.json` lists, and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The plugin `app` comes from the template of `haylen plugin new`, with its Kotlin package under the identifier of the app. The app holds no platform project.
@@ -49,6 +49,7 @@ Creates an app in a folder that does not exist or is empty: `haylen.json`, the l
 | Option | Default |
 | --- | --- |
 | `--kind` | `lua`. The value `cpp` makes an app whose C++ code compiles against the engine SDK. |
+| `--starter` | `app`, an app with a first screen and the local plugin `app`. The value `lobby-server` makes the [lobby server](../network/dedicated-server.md#a-lobby-server) where the players of a game meet, a Lua app without a plugin that `haylen app run <folder> --target server` runs. |
 | `--category` | None, so the app names no category. The category that the stores and the app menus show the app in: `game`, `entertainment`, `education`, `productivity`, `utility`, `graphics`, `music`, `video`, `social` or `developer`, as [category](../tools/distribution.md#category) maps them. |
 | `--name` | The display name, made from the folder name. |
 | `--identifier` | None, so the app takes the identifier that the tooling generates for its folder until a Release build, a device or a store needs one of yours, as [identifier](../tools/distribution.md#identifier) describes. It is also the Java package of the app on Android, so no part of it may be a word that Java reserves, such as `new`. |
@@ -89,7 +90,7 @@ Result: `product` and `verification`, as for `app build`.
 ### app run
 
 ```sh
-haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [--device <identifier>] [--watch <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open] [-- <argument>...]
+haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [--device <identifier>] [--watch <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--with-server] [--server-port <port>] [--open] [-- <argument>...]
 ```
 
 Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships. While a Debug app plays, the command watches what the build compiles or packs into its native parts, every file of the folders of its plugins besides their `source`, `content` and `tooling`, the C++ sources of the app and its native libraries: once one changes, it prepares, builds and verifies the app again while the app goes on, then stops it and starts the new build with its development session on the same ports, and on the web it serves the site again, and every page of the run that is open loads again with the new build, at the same address and in development as before. A new build that fails shows its error, the app goes on as it runs, and the next save of such a file builds it again, while a first build that fails ends the command. While a Debug app plays, the development server also brings what the tooling makes from a source as soon as the source is saved, the shader packages of `content/shaders` and the GLB files of the [models of other formats](../3d/models.md#models-of-other-formats) into the import cache of the app, `imported/` of its build folder, the textures of the images of the profiles of `textures` and of OpenEXR images into `prepared/<platform>/` beside it, and the files that the importers and processors of the tool extensions of the plugins write for the target, such as the GLB file of a model, into `processed/` of the folder of the product, and sends them to the app, so no command imports them by hand. The words after `--` reach the app as its launch arguments, which it reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments): after `--` on the command line of the player and of the apps of the desktops and of Apple platforms, in the extra `dev.haylen.arguments` of the intent on Android, and as the `argument` entries of the address of a web page. Any other command refuses words after `--`.
@@ -98,6 +99,7 @@ On a simulator of an Apple platform, the install ends the app when it still runs
 
 ```sh
 haylen app run samples/tests --target android -- --test PLG-030
+haylen app run samples/games/raft-rumble --target web --open --with-server
 ```
 
 | Option | Meaning |
@@ -107,6 +109,8 @@ haylen app run samples/tests --target android -- --test PLG-030
 | `--host` | The address that the development server, and the server of a web page, listen on, `127.0.0.1` by default. For an Apple device, the development server listens on the address of this machine on the CoreDevice tunnel of the device unless `--host` names one. |
 | `--port` | The port of the development server and of a web page, `8000` by default. |
 | `--debugger-port` | The port that an editor attaches its debugger to in Debug, `4711` by default. |
+| `--with-server` | Builds the [dedicated server](../network/dedicated-server.md#running-the-server-in-development) of the app too, starts it first, waits until it takes players and ends it with the app, in Debug alone. The server gets `--port <port>` and the app `--server <host>:<port>` in front of their launch arguments, and the words after `--` reach both. A saved file reloads in both, and a server that ends first stops the app and fails the command. |
+| `--server-port` | The port of the match of the server of `--with-server`, `7400` by default. A port that something else uses fails the command before it builds. |
 | `--open` | Opens a web page in the default browser, which the server sends the headers of the `headers.json` of its site with. |
 
 The keys that act on a running app are listed in [while the app runs](../tools/distribution.md#while-the-app-runs).

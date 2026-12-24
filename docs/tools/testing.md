@@ -950,7 +950,7 @@ A test class starts the app somewhere through its launch arguments, which the ap
 
 ### The server of the tests
 
-A test of a multiplayer app needs the other side of the match. An app brings it as an app package of its own in `ui-tests/server`, with a `haylen.json` and its `source/main.lua`. The command `haylen app test` plays that package with the [dedicated server](../network/dedicated-server.md) of the SDK of this machine, from the end of the build of the app until the tests end, on every target but the devices of Device Farm.
+A test of a multiplayer app needs the other side of the match. An app brings it as an app package of its own in `ui-tests/server`, with a `haylen.json` and its `source/main.lua`. The command `haylen app test` plays that package with the [dedicated server](../network/dedicated-server.md) of the SDK of this machine, from the end of the build of the app until the tests end, and the tests start once its `/ready` answers, on every target but the devices of Device Farm.
 
 ```lua
 -- ui-tests/server/source/main.lua
@@ -975,7 +975,7 @@ end
 scene.push(match)
 ```
 
-The test hands the app the address of the server in its launch arguments. A simulator, a Mac, a Windows or a Linux machine and a browser reach it at `127.0.0.1`, and the Android emulator at `10.0.2.2`. The log of the server is `ui-tests/server/server.log` in the build folder of the app. A server that ends before the tests do fails the run with its exit code.
+The test hands the app the address of the server in its launch arguments. A simulator, a Mac, a Windows or a Linux machine and a browser reach it at `127.0.0.1`, and the Android emulator at `10.0.2.2`. The log of the server is `ui-tests/server/server.log` in the build folder of the app. A server that ends before the tests do fails the run with its exit code, and one that is not ready within 60 seconds fails it before the tests start.
 
 ### Apple platforms
 

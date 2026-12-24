@@ -964,11 +964,10 @@ local match = PredictionClient.new(net.connectWebSocket('wss://eu-1.example.com'
 local faster = PredictionClient.new(net.newUdpSession({host = 'eu-1.example.com', port = 7401}):addPeer())
 ```
 
-Run the server next to the game while you work, each in a terminal of its own. A saved file reloads in both.
+Run the server next to the game while you work, with one command. A saved file reloads in both, and the server ends with the game. The [guide of the dedicated server](dedicated-server.md#running-the-server-in-development) tells how the game reads the address of the server.
 
 ```sh
-haylen app run my-game --target server
-haylen app run my-game --target web --open
+haylen app run my-game --target web --open --with-server
 ```
 
 A Linux machine with Docker builds the server as a container, which any host of containers runs:

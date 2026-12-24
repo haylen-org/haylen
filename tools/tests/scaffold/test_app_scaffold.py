@@ -44,6 +44,15 @@ class AppScaffoldTest:
         assert all((app / name).read_bytes() == (AppScaffoldTest.COMMON / name).read_bytes() for name in AppScaffoldTest.SETTINGS)
         assert AppManifest.load(app).kind is kind
 
+    def test_the_lobby_server_is_a_lua_app_without_native_code_and_refuses_another_kind(self, tmp_path: Path):
+        app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "lobbies"), "--starter", "lobby-server"])
+        layer = Repository.TEMPLATES / "lobby-server"
+        assert AppScaffoldTest.layer(app) == AppScaffoldTest.layer(AppScaffoldTest.COMMON) | AppScaffoldTest.layer(layer)
+        assert (app / "source" / "main.lua").read_bytes() == (layer / "source" / "main.lua").read_bytes()
+        assert AppManifest.load(app).document["plugins"] == {}
+        with pytest.raises(InvalidOptionError, match='The starter "lobby-server" is a Lua app'):
+            AppScaffoldTest.new(tmp_path, [str(tmp_path / "game"), "--starter", "lobby-server", "--kind", "cpp"])
+
     def test_the_kotlin_package_of_an_app_under_the_domain_of_india_keeps_the_reserved_word_between_backticks(self, tmp_path: Path):
         app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "notes"), "--identifier", "in.example.notes"])
         android = app / "plugins" / AppScaffold.PLUGIN / "android"

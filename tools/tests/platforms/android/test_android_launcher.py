@@ -104,7 +104,7 @@ class AndroidLauncherTest:
         fixture.plugin(app, "camera", {})
         prepared = fixture.prepare(fixture.resolve(app, architectures=("x86_64",)))
         product = BuildProduct(prepared=prepared, path=tmp_path / "app.apk", kind="apk", components=(), auxiliary=())
-        launch = LaunchRequest("emulator-5554", False, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030", "a,b"))
+        launch = LaunchRequest("emulator-5554", False, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030", "a,b"), server_port=7400)
         ran: list[list[str]] = []
         followed: list[list[str]] = []
         stops = []
@@ -114,17 +114,18 @@ class AndroidLauncherTest:
         monkeypatch.setattr(AndroidLauncher, "watch", lambda self, run, serial, package, pid: None)
         monkeypatch.setattr(RunningApp, "show", lambda self, device, stop=None: stops.append(stop))
         monkeypatch.setattr(RunningApp, "follow", lambda self, command, **options: followed.append([str(part) for part in command[1:]]))
+        stopped: list[list[str]] = []
+        monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AndroidLauncherTest.record, stopped))
 
         AndroidLauncher(fixture.context).run(product, launch)
 
         assert followed == [["-s", "emulator-5554", "logcat", "-v", "tag", "--pid=4242", "haylen:V", "camera:V", "AndroidRuntime:E", "*:S"]]
         assert ran[0] == ["-s", "emulator-5554", "install", "-r", str(tmp_path / "app.apk")]
-        assert ran[1][-2:] == ["dev.haylen.arguments", "'--test,PLG-030,a\\,b'"]
+        assert ran[1] == ["-s", "emulator-5554", "reverse", "tcp:7400", "tcp:7400"], "The app reaches the server that plays beside it at its loopback address."
+        assert ran[2][-2:] == ["dev.haylen.arguments", "'--server,127.0.0.1:7400,--test,PLG-030,a\\,b'"]
 
         AndroidLauncher(fixture.context).start("emulator-5554", "com.haylen.app.tests", None, (), {"KIT_KEY": "a,b", "KIT_MODE": "test"})
-        assert ran[2][-3:] == ["--esa", "dev.haylen.environment", "'KIT_KEY=a\\,b,KIT_MODE=test'"]
+        assert ran[3][-3:] == ["--esa", "dev.haylen.environment", "'KIT_KEY=a\\,b,KIT_MODE=test'"]
 
-        stopped: list[list[str]] = []
-        monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AndroidLauncherTest.record, stopped))
         stops[0]()
-        assert stopped == [["-s", "emulator-5554", "shell", "am", "force-stop", "com.haylen.app.tests"]]
+        assert stopped == [["-s", "emulator-5554", "reverse", "--remove", "tcp:7400"], ["-s", "emulator-5554", "shell", "am", "force-stop", "com.haylen.app.tests"]]

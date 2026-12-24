@@ -32,6 +32,8 @@ from tests.support.tooling_fixture import ToolingFixture
 class DevelopmentFixture:
     """An app in a temporary folder with Lua modules and content, the context of the tooling with a terminal that prints into a text, the layout of its package and the hashes of its files as they ship. The build folder of the apps moves into the temporary folder, so the record of a run never reaches the build folder of the checkout."""
 
+    # How long a test waits for what another thread or a process does.
+    WAIT_SECONDS = 5
     HELLO_KEY = "dGhlIHNhbXBsZSBub25jZQ=="
     # The files of code that an app of Lua names as it says hello.
     RULES: ClassVar[list[dict[str, str]]] = [{"folder": "", "extension": ".lua"}]
@@ -103,7 +105,7 @@ class DevelopmentFixture:
 
     @staticmethod
     def wait(condition: Callable[[], bool]) -> None:
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + DevelopmentFixture.WAIT_SECONDS
         while not condition():
             assert time.monotonic() < deadline, "The condition did not hold in time."
             time.sleep(0.01)

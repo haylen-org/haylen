@@ -9,6 +9,7 @@ class ServerArguments:
 
     PORT = 8000
     DEBUGGER_PORT = 4711
+    SERVER_PORT = 7400
     EMBEDDER_POLICIES = ("require-corp", "credentialless", SiteServer.NO_POLICY)
     OPENER_POLICIES = (SiteServer.NO_POLICY, "same-origin-allow-popups", "same-origin")
     RUN_HOST_HELP = 'Address that the web server of a web page and the development server of a Debug run listen on, 127.0.0.1 by default. The address of this machine on the local network lets phones and other computers open a page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost". A device on the local network reaches the development server on every address of this machine unless it names one.'
@@ -27,6 +28,20 @@ class ServerArguments:
             type=int,
             default=ServerArguments.DEBUGGER_PORT,
             help=f"Port of this machine that an editor attaches its debugger to with the Debug Adapter Protocol, in the Debug configuration, {ServerArguments.DEBUGGER_PORT} by default. The development server carries the messages of the editor to the app.",
+        )
+
+    @staticmethod
+    def add_companion(parser: argparse.ArgumentParser) -> None:
+        """Adds the dedicated server that plays beside the app, with the port of its match."""
+        parser.add_argument(
+            "--with-server",
+            action="store_true",
+            help='Build the dedicated server of the app too, start it first and end it with the app. The server reads the port of its match from its launch argument "--port", and the app the address of the server from "--server". A saved file reloads in both, and the lines of the server carry a mark in the log.',
+        )
+        parser.add_argument(
+            "--server-port",
+            type=int,
+            help=f'Port of the match of the server of "--with-server", {ServerArguments.SERVER_PORT} by default.',
         )
 
     @staticmethod

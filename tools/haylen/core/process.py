@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import os
 import subprocess
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -309,8 +310,10 @@ class Process:
         errors: Child.Errors = Child.Errors.MERGED,
         session: bool = False,
     ) -> Child:
-        """Starts a long-running child, such as an app or a log stream, whose output goes into the file that `output` names or else into a pipe of its lines, and whose error output goes where `errors` says. A child of its own session ends with every process it starts. The input of the terminal belongs to the tooling, so a child never reads it."""
+        """Starts a long-running child, such as an app or a log stream, whose output goes into the file that `output` names or else into a pipe of its lines, and whose error output goes where `errors` says. A child of its own session ends with every process it starts, and Ctrl+C in the terminal reaches the command alone, which then ends the child. The input of the terminal belongs to the tooling, so a child never reads it."""
         parts = [str(part) for part in command]
+        # Windows has no sessions, and a group of processes of its own keeps Ctrl+C away there.
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP if session and os.name == "nt" else 0
         streams = {Child.Errors.MERGED: subprocess.STDOUT, Child.Errors.PIPED: subprocess.PIPE, Child.Errors.DISCARDED: subprocess.DEVNULL, Child.Errors.SHOWN: None}
         try:
             process = subprocess.Popen(
@@ -324,6 +327,7 @@ class Process:
                 encoding="utf-8",
                 errors="replace",
                 start_new_session=session,
+                creationflags=flags,
             )
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error

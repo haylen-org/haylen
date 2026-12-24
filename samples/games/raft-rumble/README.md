@@ -30,13 +30,19 @@ haylen app run samples/games/raft-rumble --target web --open
 | Browser | `haylen app run samples/games/raft-rumble --target web` |
 | Dedicated server | `HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/raft-rumble --target server` |
 
+The option `--with-server` builds the server too, starts it first and ends it with the game, which plays with it at once, whatever address the settings hold:
+
+```sh
+HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/raft-rumble --target web --open --with-server -- --mode arena --play enter
+```
+
 The settings of the game hold the address of the server, which is `127.0.0.1` until the player changes it. That address is right for apps on the machine of the server. Another device takes the address of that machine in the local network, such as `192.168.1.20`.
 
 To play a duel or a party, one player opens the mode and invites, which shows a code. The other one opens a mode, types the code and joins. The lobby knows its mode, so a code works from both screens.
 
 ### Start a match from the command line
 
-The launch arguments open a match without the menus, which helps to try a change with two players at once. `--mode` takes `duel`, `party` or `arena`, and `--play` takes `practice`, `host`, `join` or `enter`. A join also takes `--code`, and `--server` gives the address of the server for this run alone.
+The launch arguments open a match without the menus, which helps to try a change with two players at once. `--mode` takes `duel`, `party` or `arena`, and `--play` takes `practice`, `host`, `join` or `enter`. A join also takes `--code`, and `--server` gives the address of the server for this run alone, with its first port after a colon when it is not `7400`.
 
 ```sh
 haylen app run samples/games/raft-rumble -- --mode duel --play host
@@ -52,7 +58,7 @@ Apple systems ask the person before an app reaches the local network, and `hayle
 
 ## Running your own server
 
-The same package is the game and its server. The file `source/main.lua` opens `scenes/server.lua` when `haylen.launchReason()` is `server`, and the menu otherwise. The server keeps the lobbies of the duels and the parties and plays the arena, on four ports:
+The same package is the game and its server. The file `source/main.lua` opens `scenes/server.lua` when `haylen.launchReason()` is `server`, and the menu otherwise. The server keeps the lobbies of the duels and the parties and plays the arena, on four ports in a row, from `7400` or from the port that the launch argument `--port` names:
 
 | Port | Protocol | Who comes |
 | --- | --- | --- |

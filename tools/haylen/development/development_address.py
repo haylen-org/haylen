@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_server import DevelopmentServer
+from haylen.model.launch_request import LaunchRequest
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,5 @@ class DevelopmentAddress:
             return probe.getsockname()[0]
 
     def websocket(self, port: int, token: str) -> str:
-        """The address of the development path that the app connects to, with the token of the run, and an IPv6 address in brackets."""
-        host = f"[{self.reached}]" if ":" in self.reached else self.reached
-        return f"ws://{host}:{port}{DevelopmentServer.PATH}?token={token}"
+        """The address of the development path that the app connects to, with the token of the run."""
+        return f"ws://{LaunchRequest.authority(self.reached, port)}{DevelopmentServer.PATH}?token={token}"
