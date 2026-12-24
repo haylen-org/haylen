@@ -1,7 +1,10 @@
 // Shrinks, blurs and copies images over the whole viewport.
 @include haylen/screen.glsl
+@include haylen/tone.glsl
 
 @fs filter_fs
+@include_block haylen_srgb
+@include_block haylen_encode
 layout(binding=0) uniform filter_fs_params {
     vec4 settings;
     vec4 offset;
@@ -18,11 +21,8 @@ vec4 read_source(vec2 point) {
 
 // Takes encoded colors of sRGB, whose curve continues below 0 and above 1 for the colors beyond sRGB, to the encoded colors of Display P3 that a swapchain of that space shows, through the primaries of both spaces in linear light. The columns of the matrix are the primaries of sRGB seen in Display P3.
 vec3 to_display_p3(vec3 encoded) {
-    vec3 size = abs(encoded);
-    vec3 linear = sign(encoded) * mix(pow((size + 0.055) / 1.055, vec3(2.4)), size / 12.92, vec3(lessThanEqual(size, vec3(0.04045))));
     mat3 srgb_to_display_p3 = mat3(0.8224620, 0.0331942, 0.0170826, 0.1775379, 0.9668059, 0.0723974, 0.0, 0.0, 0.9105199);
-    vec3 shown = clamp(srgb_to_display_p3 * linear, 0.0, 1.0);
-    return mix(1.055 * pow(shown, vec3(1.0 / 2.4)) - 0.055, shown * 12.92, vec3(lessThanEqual(shown, vec3(0.0031308))));
+    return haylen_encode_srgb(clamp(srgb_to_display_p3 * haylen_decode_srgb(encoded), 0.0, 1.0));
 }
 
 // Settings: x is 0 to shrink the image to half its size, keeping only what passes the threshold in y when y is not negative, 1 to blur it along `offset.xy` or 2 to copy it, taking its colors to Display P3 when y is 1. A shrink averages the four texels around each point, half a texel away in `offset.zw`, and a blur weighs nine taps of a Gaussian curve. The copy takes premultiplied colors to Display P3 without their alpha.

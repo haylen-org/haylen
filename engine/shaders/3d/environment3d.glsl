@@ -1,5 +1,6 @@
 // The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a gradient, of a studio or of the debug faces, `environment3d_atmosphere` reads the sky of an atmosphere from the table that `atmosphere3d.glsl` drew, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, or lays its share over the cube that it draws into, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, besides the sky of an atmosphere, whose cube holds its light divided by the scale of its table, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
 @include haylen/screen.glsl
+@include haylen/tone.glsl
 @include haylen/3d/air3d.glsl
 @include haylen/3d/clouds3d.glsl
 @include haylen/3d/cubeface3d.glsl
@@ -122,6 +123,7 @@ void main() {
 @end
 
 @fs environment3d_panorama_fs
+@include_block haylen_srgb
 @include_block environment3d_face
 @include_block haylen_cube_face3d
 // The intensity of the sky in its first number, and 1 in its second for a panorama of sRGB values that the sampler does not decode.
@@ -139,13 +141,14 @@ void main() {
     vec2 place = vec2(atan(direction.x, -direction.z) / (2.0 * kPi) + 0.5, acos(clamp(direction.y, -1.0, 1.0)) / kPi);
     vec3 light = textureLod(sampler2D(panorama, panorama_sampler), place, face_level(float(textureSize(sampler2D(panorama, panorama_sampler), 0).x) * 0.25)).rgb;
     if (source_settings.y > 0.5) {
-        light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
+        light = haylen_decode_srgb(light);
     }
     frag_light = vec4(light * source_settings.x, 1.0);
 }
 @end
 
 @fs environment3d_cube_fs
+@include_block haylen_srgb
 @include_block environment3d_face
 @include_block haylen_cube_face3d
 layout(binding=2) uniform environment3d_source_params {
@@ -160,13 +163,14 @@ void main() {
     vec3 direction = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     vec3 light = textureLod(samplerCube(cube, cube_sampler), direction, face_level(float(textureSize(samplerCube(cube, cube_sampler), 0).x))).rgb;
     if (source_settings.y > 0.5) {
-        light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
+        light = haylen_decode_srgb(light);
     }
     frag_light = vec4(light * source_settings.x, source_settings.z);
 }
 @end
 
 @fs environment3d_faces_fs
+@include_block haylen_srgb
 @include_block environment3d_face
 layout(binding=2) uniform environment3d_source_params {
     vec4 source_settings;
@@ -181,7 +185,7 @@ void main() {
     vec2 place = vec2(1.0 - gl_FragCoord.x / face_settings.y, gl_FragCoord.y / face_settings.y);
     vec3 light = textureLod(sampler2D(face_image, face_sampler), place, face_level(float(textureSize(sampler2D(face_image, face_sampler), 0).x))).rgb;
     if (source_settings.y > 0.5) {
-        light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
+        light = haylen_decode_srgb(light);
     }
     frag_light = vec4(light * source_settings.x, 1.0);
 }
