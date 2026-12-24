@@ -361,7 +361,7 @@ The section `tokens` of a theme file sets them, and the theme that the file star
 }
 ```
 
-A style names the tokens in the values they fit: a space or a radius in `padding`, `margin`, the sizes and `radius`, a level in `elevation`, a color of the palette in every color and a step of the type scale in `font`.
+A style names the tokens in the values they fit: a space or a radius in `padding`, `margin`, the sizes and `radius`, a level in `elevation`, a color of the palette in every color and a step of the type scale in `font`. This card needs the theme `brand` above, whose palette holds `brandSoft`, and a name that the theme on screen lacks raises an error that names it:
 
 ```lua
 local ui = require('haylen.ui')
