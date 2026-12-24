@@ -509,7 +509,7 @@
           "name": "list",
           "documentation": "Lists the values at a path, or the roots for an empty path.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "failed"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path, such as `scenes.1`."}
           ],
@@ -519,7 +519,7 @@
           "name": "set",
           "documentation": "Sets the value at a path from text, through the same setter as the scripts, which may refuse it.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "failed"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path, such as `watched.player.speed`."},
             {"name": "value", "type": "string", "documentation": "The value as the console types it, such as `300`, `10, 20` for a vector or `#FF8800` for a color."}

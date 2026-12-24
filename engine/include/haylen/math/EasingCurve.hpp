@@ -34,7 +34,7 @@ class EasingCurve final {
     [[nodiscard]] static EasingCurve steps(int count, Easing::StepPosition position = Easing::StepPosition::End);
     [[nodiscard]] static EasingCurve cubicBezier(float x1, float y1, float x2, float y2);
 
-    // Joins the points with straight lines. Their x coordinates must grow from the first point to the last, and progress outside them takes the value of the nearest end.
+    // Joins the points with straight lines. Their x coordinates never fall from the first point to the last, where two points of one x make a jump, and progress outside them takes the value of the nearest end.
     [[nodiscard]] static EasingCurve points(std::vector<Vec2> values);
 
     // Uses the function, which receives progress in [0, 1], as the curve.

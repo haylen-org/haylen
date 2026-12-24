@@ -65,7 +65,7 @@ class TraceRecorder final {
     [[nodiscard]] std::size_t size() const;
     [[nodiscard]] std::size_t getDropped() const;
 
-    // Writes the spans as `{"traceEvents": [...], "displayTimeUnit": "ms"}`, with a complete event of phase `X` for each span that ended, a begin event of phase `B` for each span that is still open, which trace viewers draw up to the end of the trace, and the names of the lanes as metadata events.
+    // Writes the spans as `{"traceEvents": [...], "displayTimeUnit": "ms", "otherData": {"dropped": 0}}` with the count of the spans it dropped, with a complete event of phase `X` for each span that ended, a begin event of phase `B` for each span that is still open, which trace viewers draw up to the end of the trace, and the names of the lanes as metadata events.
     [[nodiscard]] std::string toJson() const;
 
   private:

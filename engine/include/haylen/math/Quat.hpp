@@ -13,7 +13,7 @@
 
 namespace haylen::math {
 
-// A rotation as a unit quaternion with the components `(x, y, z, w)`, where `w` is the real part. Every function that returns a rotation returns it normalized.
+// A rotation as a unit quaternion with the components `(x, y, z, w)`, where `w` is the real part. The functions that make or blend rotations return them normalized, while a product keeps the rounding of its factors, so a rotation that multiplies again in every frame normalizes now and then.
 struct Quat {
     // The order of the three turns of Euler angles. The order `Yxz` turns an object about its own y axis, then about its own x axis, then about its own z axis, which is the same as the turns about the fixed z, x and y axes in that order, so `fromEuler` of `Yxz` is `qy * qx * qz`.
     enum class EulerOrder : std::uint8_t {

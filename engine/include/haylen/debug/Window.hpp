@@ -15,7 +15,7 @@ class NodeEvent;
 
 namespace haylen::debug {
 
-// A window of the debug tools, such as the statistics and the inspector, which `DebugPlugin::addWindow` adds. The debug plugin shows every window that is shown as a GUI of `haylen.ui` in the theme `debug`, above every GUI of the app and inside the safe area, where the person moves it by its title bar, scrolls its body and closes it. The window gives the nodes of its body once, when it first shows, then changes them on its GUI as it updates, hears the events of its nodes and learns when the person closed it.
+// A window of the debug tools, such as the statistics and the inspector, which `DebugPlugin::addWindow` adds. The debug plugin shows every window that is shown as a GUI of `haylen.ui` in the theme `debug`, above every GUI of the app and inside the safe area, where the person moves it by its title bar, scrolls its body and closes it. The window gives the nodes of its body as it comes to show, then changes them on its GUI as it updates, hears the events of its nodes and learns when the person closed it.
 class Window {
   public:
     // The edge of the safe area that the window first shows along.
@@ -46,7 +46,7 @@ class Window {
         return Side::Start;
     }
 
-    // The nodes of the body, a JSON array of node trees of `haylen.ui`, which the window builds each time it shows again after it closed.
+    // The nodes of the body, a JSON array of node trees of `haylen.ui`, which the window builds each time it shows after it was hidden.
     [[nodiscard]] virtual core::Json buildBody() = 0;
 
     // Changes the nodes of the body on the GUI of the window, `seconds` of real time after the frame that updated it last, in every frame that shows it.

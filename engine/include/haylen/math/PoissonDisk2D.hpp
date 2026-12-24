@@ -23,7 +23,7 @@ class PoissonDisk2D final {
         std::function<float(Vec2)> distance{};
     };
 
-    // Returns evenly spread random points where no two points are closer than the minimum distance. Throws `std::invalid_argument` when a distance or a result of the distance function is not finite, when a distance function comes with a maximum distance below the minimum, when the attempts are not between 1 and 1000, or when the minimum distance is so small for the area that the sampling grid would need more than 16777216 cells.
+    // Returns evenly spread random points where no two points are closer than the minimum distance, and an empty list for an empty area or a minimum distance that is not above 0. Throws `std::invalid_argument` when a distance, an edge of the area or a result of the distance function is not finite, when a distance function comes with a maximum distance below the minimum, when the attempts are not between 1 and 1000, or when the minimum distance is so small for the area that the sampling grid would need more than 16777216 cells.
     [[nodiscard]] static std::vector<Vec2> sample(const Options& options, Random& random);
 
   private:

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 440 of the contract.
+The engine follows version 441 of the contract.
 
 ## The context ai
 
@@ -3956,8 +3956,8 @@ In Lua: the module `haylen.debug` reaches it.
 | --- | --- | --- | --- | --- |
 | `setVisible(visible: bool)` | Nothing | `frame` | `unsupported` | Shows or hides the window of the inspector, which only development runs and the setting `debug.console` of `haylen.json` allow. |
 | `isVisible()` | `bool` | `frame` | None | Returns whether the window of the inspector shows. |
-| `list(path: string)` | `string` | `frame` | `invalid`, `unsupported` | Lists the values at a path, or the roots for an empty path. |
-| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets the value at a path from text, through the same setter as the scripts, which may refuse it. |
+| `list(path: string)` | `string` | `frame` | `invalid`, `unsupported`, `failed` | Lists the values at a path, or the roots for an empty path. |
+| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Sets the value at a path from text, through the same setter as the scripts, which may refuse it. |
 
 ### `haylen.debug.Windows`
 
