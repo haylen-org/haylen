@@ -179,7 +179,7 @@ A Debug build opens the package that the first argument of its command line name
 
 ### Windows
 
-C++ apps and the `haylen` player embed `engine/platform/windows/haylen.manifest`, the application manifest of the engine. The function `haylen_add_app` adds it to the sources of every Windows target, and the SDK installs it with the other platform files. It selects three things:
+C++ apps and the programs of the SDK, its players and its host tools, embed `engine/platform/windows/haylen.manifest`, the application manifest of the engine. The function `haylen_add_app` adds it to the sources of every Windows target, and the SDK installs it with the other platform files. It selects three things:
 
 - Windows 10 and 11, which share one entry of the manifest, as the systems the app supports, so Windows gives the process their behavior, such as the layered child windows that fade the [native views](../ui/native-views.md#windows-and-linux) of plugins, which Windows allows only to an app that declares Windows 8 or later.
 - Version 6 of the Common Controls, which gives the task dialogs and the controls that native libraries show, such as those of [plugins](../platform/plugins.md), the current look of Windows.
