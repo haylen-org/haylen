@@ -147,6 +147,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/GuiPanelShape3DTests.cpp
   3d/graphics/InstanceAssembly3DTests.cpp
   3d/graphics/InstanceAttributes3DTests.cpp
+  3d/graphics/KeptImages3DTests.cpp
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/FogVolumeComponent3DTests.cpp
   3d/graphics/LightProbeGridComponent3DTests.cpp

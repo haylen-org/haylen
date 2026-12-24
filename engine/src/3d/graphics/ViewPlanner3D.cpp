@@ -80,6 +80,7 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
 
     // The renderer counts its frames from 1, so a slot that never drew holds the frame 0 and starts its own count at 0.
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
+    view.effectImages.startFrame();
     view.cuts = camera.cuts;
     view.capture = sight.capture;
     view.settling = false;
