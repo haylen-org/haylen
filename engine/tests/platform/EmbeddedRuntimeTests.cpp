@@ -654,6 +654,9 @@ TEST_F(EmbeddedRuntimeTest, RunsItsQueuedWorkWhileTheAppAroundItDrawsNothing) {
         graphics::TextureSimulation simulation(composer, {.shader = graphics::Shader::parse(test::MaterialShaders::read("simulation"), "shaders/simulation.shader"), .width = 4, .height = 4, .states = {{.name = "position"}, {.name = "velocity"}}});
         ASSERT_TRUE(app.frameUntil([&] { return simulation.isReady(composer); }));
         app.device().setTakingFrames(false);
+
+        // A new simulation clears its images in the first frame that runs work, which the wait above only took when the pipelines were still compiling, so a first step draws what is left of them.
+        simulation.step(composer);
         app.frames(2);
 
         const gpu::NullDevice& device = app.device().getGpu();
