@@ -276,6 +276,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        HaylenOpenedFiles.clear(intent);
         receiveIntent(intent);
     }
 

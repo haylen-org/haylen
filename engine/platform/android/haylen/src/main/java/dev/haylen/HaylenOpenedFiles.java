@@ -25,8 +25,15 @@ final class HaylenOpenedFiles {
 
     private HaylenOpenedFiles() {}
 
+    // Takes the extras of an opened file out of an intent that came from outside the app, since another app could name a file of its own and a place outside the cache with them.
+    static void clear(Intent intent) {
+        intent.removeExtra(FILE_EXTRA);
+        intent.removeExtra(NAME_EXTRA);
+    }
+
     // Opens the file of an intent that views a `content` URI while the activity that received it holds the grant to read it, and keeps it in the intent with its name.
     static void open(Context context, Intent intent) {
+        clear(intent);
         Uri uri = intent.getData();
         if (!Intent.ACTION_VIEW.equals(intent.getAction()) || uri == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
             return;
