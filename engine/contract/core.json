@@ -3201,6 +3201,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Runs once in each frame while the screen shows, after the input of the frame.",
           "thread": "frame",
           "errors": [
@@ -3350,6 +3351,7 @@
         },
         {
           "name": "reload",
+          "optional": {"answers": "restart", "documentation": "Every changed source starts the app again."},
           "documentation": "Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call.",
           "thread": "frame",
           "errors": [
@@ -3371,6 +3373,7 @@
         },
         {
           "name": "receiveDebugMessage",
+          "optional": {"answers": null},
           "documentation": "Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.",
           "thread": "frame",
           "errors": [],
@@ -3384,6 +3387,7 @@
         },
         {
           "name": "disconnectDebugger",
+          "optional": {"answers": null},
           "documentation": "Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go.",
           "thread": "frame",
           "errors": [],
@@ -3391,6 +3395,7 @@
         },
         {
           "name": "isHalted",
+          "optional": {"answers": false, "documentation": "The frames of the app go on, since its code never halts."},
           "documentation": "Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive.",
           "thread": "frame",
           "errors": [],

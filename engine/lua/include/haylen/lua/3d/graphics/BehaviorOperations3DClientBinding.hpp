@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f7a7557e919316783278c1a49f2f85edf698d28e22c7a6256a2e10befdea2fa7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3f5a8b42c991fac5410d76c0502870db471d22148e876d9a5aa87b9b9631bf5e`.
 #pragma once
 
 #include <array>
@@ -65,6 +65,9 @@ class BehaviorOperations3DClientBinding final {
             return haylen::graphics3d::BehaviorOperation3DClient(object);
         }
         if (lua_istable(L, index)) {
+            if (const std::string_view missing = haylen::lua::graphics3d::ScriptedBehaviorOperation3DProvider::findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.graphics3d.BehaviorOperation3D", missing);
+            }
             auto provider = std::make_unique<haylen::lua::graphics3d::ScriptedBehaviorOperation3DProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();

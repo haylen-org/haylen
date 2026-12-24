@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `6c527f149b790159dea558b2024d5b79f6347598e68fb10bd8bcc853cf8d3b99`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `957a98c316fedc4bc2b77b40470104f1792ccef55cc2b5c0a8fbdadc152cd044`.
 #pragma once
 
 #include <cstdint>
@@ -40,8 +40,12 @@ class TweenTrackProvider {
 
     virtual void begin() = 0;
     virtual void render(float progress, std::int32_t loops) = 0;
-    [[nodiscard]] virtual bool isAlive() noexcept = 0;
-    [[nodiscard]] virtual float getDistance() noexcept = 0;
+    [[nodiscard]] virtual bool isAlive() noexcept {
+        return true;
+    }
+    [[nodiscard]] virtual float getDistance() noexcept {
+        return 0.0F;
+    }
     virtual void release() noexcept = 0;
 
   protected:

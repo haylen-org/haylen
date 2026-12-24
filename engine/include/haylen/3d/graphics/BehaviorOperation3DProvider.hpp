@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6d9af152c60e14e5f97750fd0a307a1f5255021484431352621b9c9d4bcd4c4a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `46d87f18ff0ab18783950e5318671daf00f6ce1f8e3a460ea1ac00e1f0bf33c4`.
 #pragma once
 
 #include <cstdint>
@@ -42,9 +42,9 @@ class BehaviorOperation3DProvider {
     }
 
     [[nodiscard]] virtual BehaviorOperation3DClient::Node create(HaylenSink sockets, const BehaviorOperation3DClient::Options& options) = 0;
-    virtual void evaluate(std::uint64_t node, BehaviorCall3DClient call) = 0;
-    virtual void activate(std::uint64_t node, BehaviorCall3DClient call, const BehaviorOperation3DClient::Activation& activation) = 0;
-    virtual void destroy(std::uint64_t node) noexcept = 0;
+    virtual void evaluate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/) {}
+    virtual void activate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/, const BehaviorOperation3DClient::Activation& /*activation*/) {}
+    virtual void destroy(std::uint64_t /*node*/) noexcept {}
 
   protected:
     BehaviorOperation3DProvider() = default;

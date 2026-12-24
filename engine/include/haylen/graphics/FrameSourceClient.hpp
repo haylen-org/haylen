@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c03c42d73011818188b44845683b10cf3041f993b2688682b08a1f2dad87236c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d16562c973d9a065a99d175ef146f69facaea8666634ef63ced6fede9789167c`.
 #pragma once
 
 #include <array>
@@ -120,37 +120,16 @@ class FrameSourceClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->beginFrame == nullptr) {
-            return "the function \"beginFrame\"";
-        }
-        if (table->closeEntry == nullptr) {
-            return "the function \"closeEntry\"";
-        }
-        if (table->prepare == nullptr) {
-            return "the function \"prepare\"";
-        }
-        if (table->upload == nullptr) {
-            return "the function \"upload\"";
-        }
-        if (table->readsScreen == nullptr) {
-            return "the function \"readsScreen\"";
-        }
-        if (table->renderOffscreen == nullptr) {
-            return "the function \"renderOffscreen\"";
-        }
         if (table->composite == nullptr) {
             return "the function \"composite\"";
-        }
-        if (table->endFrame == nullptr) {
-            return "the function \"endFrame\"";
-        }
-        if (table->getStats == nullptr) {
-            return "the function \"getStats\"";
         }
         return {};
     }
 
     void beginFrame(const FrameSourceClient::Frame& frame) const {
+        if (table->beginFrame == nullptr) {
+            return;
+        }
         const HaylenGraphicsFrameSourceFrame frameValue = FrameSourceClient::Frame::toC(frame);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->beginFrame(self, &frameValue, failure.getError());
@@ -158,28 +137,43 @@ class FrameSourceClient final {
     }
 
     void closeEntry() const {
+        if (table->closeEntry == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->closeEntry(self, failure.getError());
         failure.check(code, kName, "closeEntry");
     }
 
     void prepare() const {
+        if (table->prepare == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->prepare(self, failure.getError());
         failure.check(code, kName, "prepare");
     }
 
     void upload() const {
+        if (table->upload == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->upload(self, failure.getError());
         failure.check(code, kName, "upload");
     }
 
     [[nodiscard]] bool readsScreen() const noexcept {
+        if (table->readsScreen == nullptr) {
+            return false;
+        }
         return table->readsScreen(self);
     }
 
     void renderOffscreen(std::uint64_t entry) const {
+        if (table->renderOffscreen == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->renderOffscreen(self, entry, failure.getError());
         failure.check(code, kName, "renderOffscreen");
@@ -193,10 +187,16 @@ class FrameSourceClient final {
     }
 
     void endFrame() const noexcept {
+        if (table->endFrame == nullptr) {
+            return;
+        }
         table->endFrame(self);
     }
 
     [[nodiscard]] FrameSourceClient::Stats getStats() const noexcept {
+        if (table->getStats == nullptr) {
+            return {};
+        }
         HaylenGraphicsFrameSourceStats result{};
         table->getStats(self, &result);
         return FrameSourceClient::Stats::fromC(result);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `b2a10547fef18809d69064dd333254598ab8829b0a120200144f1a3e1f0ae39a`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `b6b43049db50e4b01c1cc8ab81bbe62361a35a04ea1f862f80a96e5f7c332d06`.
 #pragma once
 
 #include <functional>
@@ -26,7 +26,7 @@ class FakeTextLanguageSegmenter final : public haylen::text::LanguageSegmenterPr
         if (answers.segmentScripts) {
             return answers.segmentScripts(text, found, runs);
         }
-        return {};
+        return haylen::text::LanguageSegmenterProvider::segmentScripts(text, found, runs);
     }
 
     [[nodiscard]] bool segmentCharacters(std::string_view text, std::span<const HaylenTextLanguageSegmenterCharacterStart> found, HaylenSink starts) override {
@@ -34,7 +34,7 @@ class FakeTextLanguageSegmenter final : public haylen::text::LanguageSegmenterPr
         if (answers.segmentCharacters) {
             return answers.segmentCharacters(text, found, starts);
         }
-        return {};
+        return haylen::text::LanguageSegmenterProvider::segmentCharacters(text, found, starts);
     }
 
     [[nodiscard]] bool segmentLines(std::string_view text, std::string_view language, std::span<const HaylenTextLanguageSegmenterLineBreak> found, HaylenSink breaks) override {
@@ -42,7 +42,7 @@ class FakeTextLanguageSegmenter final : public haylen::text::LanguageSegmenterPr
         if (answers.segmentLines) {
             return answers.segmentLines(text, language, found, breaks);
         }
-        return {};
+        return haylen::text::LanguageSegmenterProvider::segmentLines(text, language, found, breaks);
     }
 };
 

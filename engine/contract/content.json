@@ -511,6 +511,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Runs once in each frame while the screen shows, with the progress of the content.",
           "thread": "frame",
           "errors": [

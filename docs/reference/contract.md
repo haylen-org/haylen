@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 465 of the contract.
+The engine follows version 466 of the contract.
 
 ## The context ai
 
@@ -1484,8 +1484,8 @@ In Lua: Asset types decode their files on the threads of the workers, where Lua 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `describe()` | `struct<Description>` | `frame` | None | Returns what the type is, which the registry reads once as the type is added. |
-| `listExtensions(extensions: sink<Extension>)` | Nothing | `frame` | None | Writes the extensions of the files that load as the type into the sink, none for a type that every load names. |
-| `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts. |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `frame` | None | Writes the extensions of the files that load as the type into the sink, none for a type that every load names. **Optional.** Without it, a call does nothing. |
+| `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts. **Optional.** Without it, a call does nothing. |
 | `decode(file: taken object<io.PackageReader>, request: struct<Asset.Request>)` | `object<Asset>` | `worker` | `invalid`, `failed`, `unsupported` | Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does. |
 
 #### The struct `Type.Description` of assets
@@ -1522,9 +1522,9 @@ In Lua: The manager releases an asset on whatever thread its last holder lets go
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `listDependencies(dependencies: sink<Dependency>)` | Nothing | `frame` | `failed` | Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded. |
-| `finalize()` | Nothing | `frame` | `failed` | Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out. |
-| `reload(file: taken object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
+| `listDependencies(dependencies: sink<Dependency>)` | Nothing | `frame` | `failed` | Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded. **Optional.** Without it, a call does nothing. |
+| `finalize()` | Nothing | `frame` | `failed` | Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out. **Optional.** Without it, a call does nothing. |
+| `reload(file: taken object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. **Optional.** Without it, a call fails with `unsupported`: "The asset does not reload." |
 | `getValue()` | `instance` | `frame` | None | Returns the value of the asset, which stays usable while the asset lives: an object of a type that its plugin added to `haylen.core.Types`, which scripts and plugins read and call through the type registry, or the object of the engine that the `value` of its type names, such as the texture that `Textures.getInstance` returns. An object of the engine lives as long as a load holds it, and it keeps the asset until then. |
 | `release()` | Nothing | `any` | None | Lets the asset go once nothing holds it, on the frame thread for an asset of a type with a `value`, which releases the handle of its object here. |
 
@@ -1875,8 +1875,8 @@ In Lua: the module `haylen.audio` reaches it.
 | `getFormat()` | `struct<Format>` | `any` | None | Returns what the playback plays. |
 | `start()` | Nothing | `any` | None | Starts reading the mix. |
 | `stop()` | Nothing | `any` | None | Stops reading the mix, which no call of the playback reads after it returns. |
-| `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. |
-| `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. |
+| `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. **Optional.** Without it, a call answers `false`. The sound plays as soon as the output starts. |
+| `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. **Optional.** Without it, a call answers an empty value. The output counts as working. |
 | `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
 
 #### The struct `Playback.Format` of audio
@@ -2500,7 +2500,7 @@ In Lua: The screen shows before the app starts, so no script implements it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `show()` | Nothing | `frame` | `failed` | Shows the screen, once the start of the app waits for content that downloads or that failed to come. |
-| `update(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Runs once in each frame while the screen shows, with the progress of the content. |
+| `update(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Runs once in each frame while the screen shows, with the progress of the content. **Optional.** Without it, a call does nothing. |
 | `render()` | Nothing | `frame` | `failed` | Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`. |
 | `hide()` | Nothing | `frame` | None | Hides the screen, once the content came, or the screen leaves the registry. |
 
@@ -2908,7 +2908,7 @@ In Lua: The screen shows once an error stopped the scripts of the app, so no scr
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `show(stopped: struct<Error>)` | Nothing | `frame` | `failed`, `unsupported` | Shows an error, in place of the error that showed before when one did. |
-| `update()` | Nothing | `frame` | `failed` | Runs once in each frame while the screen shows, after the input of the frame. |
+| `update()` | Nothing | `frame` | `failed` | Runs once in each frame while the screen shows, after the input of the frame. **Optional.** Without it, a call does nothing. |
 | `render()` | Nothing | `frame` | `failed` | Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`, in place of the views of the app. |
 | `hide()` | Nothing | `frame` | None | Hides the screen, once the app goes back, restarts or stops, or the screen leaves the registry. |
 
@@ -2969,10 +2969,10 @@ In Lua: A language runtime is a plugin of the process that adds its kind before 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `start(entry: bytes, form: enum<Form>, engine: kernel)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
-| `reload(path: string, source: bytes)` | `enum<Change>` | `frame` | `failed` | Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call. |
-| `receiveDebugMessage(message: string)` | Nothing | `frame` | None | Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure. |
-| `disconnectDebugger()` | Nothing | `frame` | None | Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go. |
-| `isHalted()` | `bool` | `frame` | None | Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive. |
+| `reload(path: string, source: bytes)` | `enum<Change>` | `frame` | `failed` | Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call. **Optional.** Without it, a call answers `restart`. Every changed source starts the app again. |
+| `receiveDebugMessage(message: string)` | Nothing | `frame` | None | Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure. **Optional.** Without it, a call does nothing. |
+| `disconnectDebugger()` | Nothing | `frame` | None | Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go. **Optional.** Without it, a call does nothing. |
+| `isHalted()` | `bool` | `frame` | None | Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive. **Optional.** Without it, a call answers `false`. The frames of the app go on, since its code never halts. |
 | `stop()` | Nothing | `frame` | None | Stops the app before the plugins of its engine stop, such as before a restart. |
 
 #### The enum `Application.Change` of core
@@ -3865,8 +3865,8 @@ In Lua: Scripts show their values through `debug.watch` under the root `watched`
 | --- | --- | --- | --- | --- |
 | `summarize()` | `string` | `frame` | `failed` | Returns the short text that the list of the roots shows next to the name of the root, such as `3 objects`. |
 | `list(path: string)` | `string` | `frame` | `invalid`, `failed` | Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so. |
-| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `failed` | Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so. |
-| `highlight(path: string)` | Nothing | `frame` | None | Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing. |
+| `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `failed`, `unsupported` | Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so. **Optional.** Without it, a call fails with `unsupported`: "The value is read only." |
+| `highlight(path: string)` | Nothing | `frame` | None | Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing. **Optional.** Without it, a call does nothing. |
 
 ### `haylen.debug.Window`
 
@@ -5739,15 +5739,15 @@ In Lua: A frame source renders inside the passes of the GPU device, which no scr
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `beginFrame(frame: struct<Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Starts a frame, before the app draws it. |
-| `closeEntry()` | Nothing | `frame` | `failed` | Ends the entry that the source has open, as a capture begins or ends, so what the app draws next opens an entry in the new destination. |
-| `prepare()` | Nothing | `frame` | `failed` | Makes what the passes of the frame need, once the app drew the frame and before its textures upload. |
-| `upload()` | Nothing | `frame` | `failed` | Writes the buffers of the frame, once its textures uploaded. |
-| `readsScreen()` | `bool` | `frame` | None | Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first. |
-| `renderOffscreen(entry: u64)` | Nothing | `frame` | `failed` | Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer. |
+| `beginFrame(frame: struct<Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Starts a frame, before the app draws it. **Optional.** Without it, a call does nothing. |
+| `closeEntry()` | Nothing | `frame` | `failed` | Ends the entry that the source has open, as a capture begins or ends, so what the app draws next opens an entry in the new destination. **Optional.** Without it, a call does nothing. |
+| `prepare()` | Nothing | `frame` | `failed` | Makes what the passes of the frame need, once the app drew the frame and before its textures upload. **Optional.** Without it, a call does nothing. |
+| `upload()` | Nothing | `frame` | `failed` | Writes the buffers of the frame, once its textures uploaded. **Optional.** Without it, a call does nothing. |
+| `readsScreen()` | `bool` | `frame` | None | Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first. **Optional.** Without it, a call answers `false`. The screen draws straight into its window, so an entry that samples what lies under it finds nothing there. |
+| `renderOffscreen(entry: u64)` | Nothing | `frame` | `failed` | Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer. **Optional.** Without it, a call does nothing. |
 | `composite(entry: u64, pass: struct<Pass>)` | Nothing | `frame` | `failed`, `unsupported` | Draws an entry into the pass of its destination, which the composer opened. |
-| `endFrame()` | Nothing | `frame` | None | Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean. |
-| `getStats()` | `struct<Stats>` | `frame` | None | Returns what the source did in the last frame. |
+| `endFrame()` | Nothing | `frame` | None | Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean. **Optional.** Without it, a call does nothing. |
+| `getStats()` | `struct<Stats>` | `frame` | None | Returns what the source did in the last frame. **Optional.** Without it, a call answers an empty value. The statistics of the app count no passes and no draw calls of the source. |
 
 #### The enum `FrameSource.PassKind` of graphics
 
@@ -7331,7 +7331,7 @@ In Lua: An antialiasing of a plugin records the commands of the graphics API thr
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Returns what the method reads of a view, which the renderer asks once when the method is added. |
-| `getJitter(frame: u64, enlargement: f32)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. |
+| `getJitter(frame: u64, enlargement: f32)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. **Optional.** Without it, a call answers an empty value. The samples of the view stand at the center of each pixel in every frame. |
 | `render(frame: struct<Frame>)` | `struct<Result>` | `frame` | `failed`, `unsupported` | Smooths the light of the view between the passes of its frame and returns the images that hold the result. |
 
 #### The struct `Antialiasing3D.Needs` of graphics3d
@@ -7443,9 +7443,11 @@ In Lua: the module `haylen.graphics3d` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(sockets: sink<Socket>, options: struct<Options>)` | `struct<Node>` | `frame` | `invalid`, `failed`, `unsupported` | Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing. |
-| `evaluate(node: u64, call: object<BehaviorCall3D>)` | Nothing | `frame` | `failed`, `invalid` | Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed. |
-| `activate(node: u64, call: object<BehaviorCall3D>, activation: struct<Activation>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Runs a node that a flow or its trigger activates. |
-| `destroy(node: u64)` | Nothing | `frame` | None | Lets go of a node once no graph runs it. |
+| `evaluate(node: u64, call: object<BehaviorCall3D>)` | Nothing | `frame` | `failed`, `invalid` | Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed. **Optional.** Without it, a call does nothing. |
+| `activate(node: u64, call: object<BehaviorCall3D>, activation: struct<Activation>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Runs a node that a flow or its trigger activates. **Optional.** Without it, a call does nothing. |
+| `destroy(node: u64)` | Nothing | `frame` | None | Lets go of a node once no graph runs it. **Optional.** Without it, a call does nothing. |
+
+A provider gives at least one of `evaluate`, `activate`.
 
 #### The enum `BehaviorOperation3D.SocketKind` of graphics3d
 
@@ -7518,7 +7520,7 @@ In Lua: A script that moves a camera by rules of its own sets the camera in its 
 | `attach(control: u64, pose: struct<Pose>)` | Nothing | `frame` | `failed`, `unsupported` | Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera. |
 | `shiftOrigin(control: u64, offset: dvec3)` | Nothing | `frame` | `failed`, `unsupported` | Moves the points of the world that a control keeps, such as its position, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves. |
 | `update(control: u64, pose: struct<Pose>, input: struct<Input>, deltaTime: f32)` | `struct<Pose>` | `frame` | `failed`, `unsupported` | Moves the camera of a control by the input of the frame. |
-| `destroy(control: u64)` | Nothing | `frame` | None | Lets go of a control that its app no longer holds. |
+| `destroy(control: u64)` | Nothing | `frame` | None | Lets go of a control that its app no longer holds. **Optional.** Without it, a call does nothing. |
 
 #### The struct `CameraControl3D.Options` of graphics3d
 
@@ -7565,11 +7567,11 @@ In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getSupport(tier: enum<Tier>)` | `struct<Support>` | `frame` | `failed` | Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones. |
-| `getNeeds(tier: enum<Tier>)` | `struct<Needs>` | `frame` | `failed` | Returns what the effect reads of a view beyond its depth and normals. |
+| `getSupport(tier: enum<Tier>)` | `struct<Support>` | `frame` | `failed` | Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones. **Optional.** Without it, a call answers an empty value. The effect runs in full on every device. |
+| `getNeeds(tier: enum<Tier>)` | `struct<Needs>` | `frame` | `failed` | Returns what the effect reads of a view beyond its depth and normals. **Optional.** Without it, a call answers an empty value. The view draws nothing more for the effect than its depth and its normals. |
 | `getOutputs(tier: enum<Tier>)` | `struct<Outputs>` | `frame` | `failed` | Returns the images that the effect writes. |
 | `render(frame: struct<Frame>)` | `bool` | `frame` | `failed`, `unsupported` | Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view. |
-| `listTileChanges(reach: u32, changes: sink<TileChange>)` | Nothing | `frame` | `failed` | Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view. |
+| `listTileChanges(reach: u32, changes: sink<TileChange>)` | Nothing | `frame` | `failed` | Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view. **Optional.** Without it, a call does nothing. |
 
 #### The enum `ViewEffect3D.Tier` of graphics3d
 
@@ -11821,9 +11823,9 @@ In Lua: The values of a component of this interface are objects of a type that a
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Component>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them. When this call takes away the type or the node, or gives the node a component of the type, the new component joins no node and its values end with `destroy`. |
-| `destroy(component: instance)` | Nothing | `frame` | None | Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them. |
-| `run(phase: enum<Phase>, batch: struct<Batch>)` | Nothing | `frame` | `failed`, `unsupported` | Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties. |
-| `isAnimating(components: list<instance>)` | `bool` | `frame` | None | Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves. |
+| `destroy(component: instance)` | Nothing | `frame` | None | Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them. **Optional.** Without it, a call does nothing. |
+| `run(phase: enum<Phase>, batch: struct<Batch>)` | Nothing | `frame` | `failed`, `unsupported` | Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties. **Optional.** Without it, a call does nothing. |
+| `isAnimating(components: list<instance>)` | `bool` | `frame` | None | Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves. **Optional.** Without it, a call answers `false`. An app that redraws on change draws the component again only when something else asks for a frame. |
 
 #### The struct `ComponentType.Component` of nodes
 
@@ -16049,12 +16051,12 @@ In Lua: the module `haylen.ui` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported` | Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it. |
-| `setParams(params: string)` | Nothing | `frame` | None | Hands the view the parameters that its node holds now. |
-| `pointer(pointer: struct<Pointer>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture. |
-| `key(key: struct<Key>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a key while its node holds the focus. |
-| `text(text: string)` | Nothing | `frame` | None | Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus. |
-| `focus(entry: enum<FocusEntry>)` | Nothing | `frame` | None | Gives the view the focus of the keyboard as the focus of the GUI moves onto its node. |
-| `blur()` | Nothing | `frame` | None | Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again. |
+| `setParams(params: string)` | Nothing | `frame` | None | Hands the view the parameters that its node holds now. **Optional.** Without it, a call does nothing. |
+| `pointer(pointer: struct<Pointer>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture. **Optional.** Without it, a call does nothing. |
+| `key(key: struct<Key>)` | Nothing | `frame` | `unsupported` | Hands a view of the `texture` or the `stream` mode a key while its node holds the focus. **Optional.** Without it, a call does nothing. |
+| `text(text: string)` | Nothing | `frame` | None | Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus. **Optional.** Without it, a call does nothing. |
+| `focus(entry: enum<FocusEntry>)` | Nothing | `frame` | None | Gives the view the focus of the keyboard as the focus of the GUI moves onto its node. **Optional.** Without it, a call does nothing. |
+| `blur()` | Nothing | `frame` | None | Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again. **Optional.** Without it, a call does nothing. |
 | `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
 
 #### The enum `NativeView.PointerKind` of platform
@@ -16208,14 +16210,14 @@ In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode. |
-| `getAccessible()` | `string` | `frame` | None | Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made. |
-| `setParams(params: string)` | Nothing | `frame` | None | Takes the parameters that the node holds now, every time the app changes them. |
-| `setVisible(visible: bool)` | Nothing | `frame` | None | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
-| `pointer(pointer: struct<NativeView.Pointer>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view. |
-| `key(key: struct<NativeView.Key>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a key that the node takes while it holds the focus. |
-| `text(text: string)` | Nothing | `frame` | None | In the `stream` mode, takes the text that a key typed while the node holds the focus. |
-| `focus(entry: enum<NativeView.FocusEntry>)` | Nothing | `frame` | None | Takes the focus of the keyboard at the first or the last control of the view. |
+| `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode. **Optional.** Without it, a call answers `0`. The view has no child window, so it shows only in the `stream` mode. |
+| `getAccessible()` | `string` | `frame` | None | Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made. **Optional.** Without it, a call answers an empty value. Screen readers find nothing inside the view. |
+| `setParams(params: string)` | Nothing | `frame` | None | Takes the parameters that the node holds now, every time the app changes them. **Optional.** Without it, a call does nothing. |
+| `setVisible(visible: bool)` | Nothing | `frame` | None | Hears that the view hides or shows again, such as when its node scrolls out of sight. **Optional.** Without it, a call does nothing. |
+| `pointer(pointer: struct<NativeView.Pointer>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view. **Optional.** Without it, a call does nothing. |
+| `key(key: struct<NativeView.Key>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a key that the node takes while it holds the focus. **Optional.** Without it, a call does nothing. |
+| `text(text: string)` | Nothing | `frame` | None | In the `stream` mode, takes the text that a key typed while the node holds the focus. **Optional.** Without it, a call does nothing. |
+| `focus(entry: enum<NativeView.FocusEntry>)` | Nothing | `frame` | None | Takes the focus of the keyboard at the first or the last control of the view. **Optional.** Without it, a call does nothing. |
 | `release()` | Nothing | `frame` | None | Lets the content go, once its node leaves the GUI. |
 
 ### `haylen.platform.VideoReader`
@@ -16230,9 +16232,9 @@ In Lua: the module `haylen.video` reaches it.
 | `readFrame()` | `struct<Frame>` | `any` | `failed` | Decodes the next frame. A reader with a clock of its own hands its newest frame once, and `waiting` until it shows another one. |
 | `readAudio(until: f64)` | `struct<Audio>` | `any` | `failed` | Decodes the audio up to a time. A reader with a clock of its own hands what played since the last call. |
 | `seek(seconds: f64)` | Nothing | `any` | `failed` | Moves the decoding to a time, from where the next frame and the next samples come. |
-| `play(rate: f64)` | Nothing | `frame` | None | Plays a reader with a clock of its own at a rate, while other readers ignore it. |
-| `pause()` | Nothing | `frame` | None | Pauses a reader with a clock of its own, while other readers ignore it. |
-| `getTime()` | `f64` | `frame` | None | Answers the time that a reader with a clock of its own shows, or 0 for other readers. |
+| `play(rate: f64)` | Nothing | `frame` | None | Plays a reader with a clock of its own at a rate, while other readers ignore it. **Optional.** Without it, a call does nothing. |
+| `pause()` | Nothing | `frame` | None | Pauses a reader with a clock of its own, while other readers ignore it. **Optional.** Without it, a call does nothing. |
+| `getTime()` | `f64` | `frame` | None | Answers the time that a reader with a clock of its own shows, or 0 for other readers. **Optional.** Without it, a call answers `0`. The playback keeps the time itself, as for every reader without a clock of its own. |
 | `release()` | Nothing | `any` | None | Lets the reader go, with the reader of its file. |
 
 #### The enum `VideoReader.Read` of platform
@@ -20900,9 +20902,11 @@ In Lua: Faces draw their glyphs on the threads of the workers, where Lua never r
 | `getMetrics()` | `struct<Metrics>` | `any` | `failed` | Returns the size of the face and the heights of its lines. |
 | `findGlyph(codePoint: char)` | `u32` | `any` | `failed` | Returns the glyph of a code point, or 0 for a code point that the face lacks. |
 | `measure(glyph: u32)` | `struct<Glyph>` | `any` | `failed` | Measures a glyph. |
-| `drawOutline(glyph: u32, segments: sink<Segment>)` | Nothing | `any` | `failed` | Writes the segments of the outline of a glyph into the sink in order, each contour from its `move`. |
-| `paint(glyph: u32, width: i32, height: i32, target: view)` | Nothing | `any` | `failed` | Paints a colored glyph so its box fills an image, in RGBA8 pixels of sRGB with straight alpha from the top row. The engine asks for each size that the glyph draws at. |
+| `drawOutline(glyph: u32, segments: sink<Segment>)` | Nothing | `any` | `failed` | Writes the segments of the outline of a glyph into the sink in order, each contour from its `move`. **Optional.** Without it, a call does nothing. |
+| `paint(glyph: u32, width: i32, height: i32, target: view)` | Nothing | `any` | `failed`, `unsupported` | Paints a colored glyph so its box fills an image, in RGBA8 pixels of sRGB with straight alpha from the top row. The engine asks for each size that the glyph draws at. **Optional.** Without it, a call fails with `unsupported`: "The face paints no colored glyphs." |
 | `release()` | Nothing | `any` | None | Lets the face go, after which nothing calls it. |
+
+A provider gives at least one of `drawOutline`, `paint`.
 
 #### The enum `FontFace.Curve` of text
 
@@ -20962,8 +20966,10 @@ In Lua: Formats read files on the threads of the workers, where Lua never runs, 
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
 | `recognizes(file: bytes)` | `bool` | `any` | `failed` | Tells from the bytes of a file whether the format reads it. |
 | `getKind(file: bytes)` | `enum<Kind>` | `any` | `failed` | Tells what the format makes of a file that it recognized. |
-| `unpack(file: bytes, chunks: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes of the OpenType font that a file of the kind `openType` packs into the sink, in order, failing with `failed` for data that does not unpack. |
-| `open(file: bytes, index: u32)` | `object<FontFace>` | `any` | `failed`, `unsupported` | Opens a face of a file of the kind `face`, failing with `failed` for data that does not read or for a face that the file lacks. |
+| `unpack(file: bytes, chunks: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes of the OpenType font that a file of the kind `openType` packs into the sink, in order, failing with `failed` for data that does not unpack. **Optional.** Without it, a call fails with `unsupported`: "The format packs no OpenType font." |
+| `open(file: bytes, index: u32)` | `object<FontFace>` | `any` | `failed`, `unsupported` | Opens a face of a file of the kind `face`, failing with `failed` for data that does not read or for a face that the file lacks. **Optional.** Without it, a call fails with `unsupported`: "The format opens no face." |
+
+A provider gives at least one of `unpack`, `open`.
 
 #### The enum `FontFormat.Kind` of text
 
@@ -20998,9 +21004,11 @@ In Lua: the module `haylen.text` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `segmentScripts(text: string, found: list<struct<ScriptRun>>, runs: sink<ScriptRun>)` | `bool` | `frame` | `failed`, `unsupported` | Changes the scripts of the runs of a paragraph, which pick the rules of its shaping. The runs that the segmenter writes cover the whole text in order. |
-| `segmentCharacters(text: string, found: list<struct<CharacterStart>>, starts: sink<CharacterStart>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the characters of a paragraph start. |
-| `segmentLines(text: string, language: string, found: list<struct<LineBreak>>, breaks: sink<LineBreak>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the lines of a paragraph may break. |
+| `segmentScripts(text: string, found: list<struct<ScriptRun>>, runs: sink<ScriptRun>)` | `bool` | `frame` | `failed`, `unsupported` | Changes the scripts of the runs of a paragraph, which pick the rules of its shaping. The runs that the segmenter writes cover the whole text in order. **Optional.** Without it, a call answers `false`. The runs keep the scripts that Unicode gives their characters. |
+| `segmentCharacters(text: string, found: list<struct<CharacterStart>>, starts: sink<CharacterStart>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the characters of a paragraph start. **Optional.** Without it, a call answers `false`. The characters start where Unicode starts them. |
+| `segmentLines(text: string, language: string, found: list<struct<LineBreak>>, breaks: sink<LineBreak>)` | `bool` | `frame` | `failed`, `unsupported` | Changes where the lines of a paragraph may break. **Optional.** Without it, a call answers `false`. The lines break where the rules of Unicode break them. |
+
+A provider gives at least one of `segmentScripts`, `segmentCharacters`, `segmentLines`.
 
 #### The enum `LanguageSegmenter.BreakKind` of text
 
@@ -21048,7 +21056,7 @@ In Lua: A shaper reads the tables of a font file for every run of text, which is
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `shape(font: struct<Font>, run: struct<Run>, glyphs: sink<Glyph>)` | `bool` | `frame` | `failed`, `unsupported` | Shapes a run, writing its glyphs into the sink from left to right as they show, or returns false to leave the run to the shaper added before, and in the end to the engine. |
-| `releaseFont(font: u64)` | Nothing | `frame` | None | Tells that a font ended or read another file, so the shaper lets go of what it kept under its id, if it kept anything. |
+| `releaseFont(font: u64)` | Nothing | `frame` | None | Tells that a font ended or read another file, so the shaper lets go of what it kept under its id, if it kept anything. **Optional.** Without it, a call does nothing. |
 
 #### The struct `Shaper.Font` of text
 
@@ -21383,8 +21391,8 @@ In Lua: scripts call its objects and implement none. Scripts animate the fields 
 | --- | --- | --- | --- | --- |
 | `begin()` | Nothing | `frame` | `failed` | Reads the start and the end of every value from the target, once, when the tween first renders. |
 | `render(progress: f32, loops: i32)` | Nothing | `frame` | `failed` | Writes the values at the eased progress. |
-| `isAlive()` | `bool` | `frame` | None | Whether the target still takes values, which cancels the tween before it writes again once it answers false. |
-| `getDistance()` | `f32` | `frame` | None | The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed. |
+| `isAlive()` | `bool` | `frame` | None | Whether the target still takes values, which cancels the tween before it writes again once it answers false. **Optional.** Without it, a call answers `true`. The tween runs to its end whatever happens to its target. |
+| `getDistance()` | `f32` | `frame` | None | The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed. **Optional.** Without it, a call answers `0`. A tween that moves at a speed ends at once. |
 | `release()` | Nothing | `frame` | None | Lets go of the track. |
 
 ### `haylen.tweens.Tweens`
@@ -23447,9 +23455,9 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `frame` | None | Returns the name of the extension, which the messages of the engine show. |
 | `listFeatures(runtime: string, mode: enum<Runtime.Mode>, features: sink<Feature>)` | Nothing | `frame` | None | Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime. |
-| `start(session: object<Session>, tracking: object<Tracking>)` | Nothing | `frame` | `failed`, `invalid` | Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them. |
-| `update(session: object<Session>, frame: struct<Session.Frame>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates. |
-| `stop(session: object<Session>)` | Nothing | `frame` | None | Tells that the session ended, so the extension lets go of what it holds of it. |
+| `start(session: object<Session>, tracking: object<Tracking>)` | Nothing | `frame` | `failed`, `invalid` | Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them. **Optional.** Without it, a call does nothing. |
+| `update(session: object<Session>, frame: struct<Session.Frame>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates. **Optional.** Without it, a call does nothing. |
+| `stop(session: object<Session>)` | Nothing | `frame` | None | Tells that the session ended, so the extension lets go of what it holds of it. **Optional.** Without it, a call does nothing. |
 
 #### The struct `Extension.Feature` of xr
 

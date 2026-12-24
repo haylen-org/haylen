@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `ccd43bd12b1d022f1c3af901df83e5b7244e179935dca32325d95f5507e011cd`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `9837ba95cc1bffbc6724111ee6f41b0bffd37e969098eda06f3d06dde602cafc`.
 #pragma once
 
 #include <functional>
@@ -34,14 +34,18 @@ class FakeAssetsType final : public haylen::assets::TypeProvider {
         calls.emplace_back("listExtensions");
         if (answers.listExtensions) {
             answers.listExtensions(extensions);
+            return;
         }
+        haylen::assets::TypeProvider::listExtensions(extensions);
     }
 
     void listOptions(HaylenSink options) noexcept override {
         calls.emplace_back("listOptions");
         if (answers.listOptions) {
             answers.listOptions(options);
+            return;
         }
+        haylen::assets::TypeProvider::listOptions(options);
     }
 
     [[nodiscard]] haylen::assets::AssetClient decode(haylen::io::PackageReaderClient file, const haylen::assets::AssetClient::Request& request) override {

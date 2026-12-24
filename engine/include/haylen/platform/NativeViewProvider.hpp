@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a0ca0e690248c568d748ef2b5c361c8cf2b34657522a4fa997da0805b73b8328`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7a32ea5f8c8b11cdf405db88ac10846a436335d86bb209f648206cad2360fdf3`.
 #pragma once
 
 #include <cstdint>
@@ -42,12 +42,12 @@ class NativeViewProvider {
     }
 
     virtual void update(const NativeViewClient::Frame& frame) = 0;
-    virtual void setParams(std::string_view params) noexcept = 0;
-    virtual void pointer(const NativeViewClient::Pointer& pointer) = 0;
-    virtual void key(const NativeViewClient::Key& key) = 0;
-    virtual void text(std::string_view text) noexcept = 0;
-    virtual void focus(NativeViewClient::FocusEntry entry) noexcept = 0;
-    virtual void blur() noexcept = 0;
+    virtual void setParams(std::string_view /*params*/) noexcept {}
+    virtual void pointer(const NativeViewClient::Pointer& /*pointer*/) {}
+    virtual void key(const NativeViewClient::Key& /*key*/) {}
+    virtual void text(std::string_view /*text*/) noexcept {}
+    virtual void focus(NativeViewClient::FocusEntry /*entry*/) noexcept {}
+    virtual void blur() noexcept {}
     virtual void release() noexcept = 0;
 
   protected:

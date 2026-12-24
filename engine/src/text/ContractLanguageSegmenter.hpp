@@ -1,6 +1,5 @@
 #pragma once
 
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -13,7 +12,7 @@
 
 namespace haylen::text {
 
-// A language segmenter that a plugin or a script adds through `haylen.text.LanguageSegmenters`, which reads the text in UTF-8 with places in bytes. A function that it answers with `unsupported`, such as a method that a script leaves out, changes nothing and is not asked again. A place that is no start of a code point throws `std::runtime_error`, since text cut there would break a letter.
+// A language segmenter that a plugin or a script adds through `haylen.text.LanguageSegmenters`, which reads the text in UTF-8 with places in bytes. A place that is no start of a code point throws `std::runtime_error`, since text cut there would break a letter.
 class ContractLanguageSegmenter final : public LanguageSegmenter {
   public:
     explicit ContractLanguageSegmenter(LanguageSegmenterClient segmenter) noexcept : client(segmenter) {}
@@ -45,9 +44,6 @@ class ContractLanguageSegmenter final : public LanguageSegmenter {
     static void collectStart(void* user, const void* item);
     static void collectBreak(void* user, const void* item);
 
-    // Asks a function of the segmenter unless it answered `unsupported` before, and returns whether what it wrote replaces what was found.
-    template <std::invocable<> Function> [[nodiscard]] static bool ask(bool& supported, Function&& function);
-
     // Writes the text in UTF-8 with the offset of every code point and of the end.
     void encode(std::u32string_view text);
 
@@ -57,9 +53,6 @@ class ContractLanguageSegmenter final : public LanguageSegmenter {
     LanguageSegmenterClient client;
     std::string encoded;
     std::vector<std::uint32_t> offsets;
-    bool changesScripts = true;
-    bool changesCharacters = true;
-    bool changesLines = true;
 };
 
 } // namespace haylen::text

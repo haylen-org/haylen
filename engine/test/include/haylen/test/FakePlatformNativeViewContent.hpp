@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `223fda42082edbcf47edb935ef15086eac090a88b0fcf3703c2bb0d8dcc53650`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00a2cbb4eec7d7f44f7cc337811387da8ed7cdd43a25aae3f449a65fa2a402bb`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,7 @@ class FakePlatformNativeViewContent final : public haylen::platform::NativeViewC
         if (answers.getWindow) {
             return answers.getWindow();
         }
-        return {};
+        return haylen::platform::NativeViewContentProvider::getWindow();
     }
 
     [[nodiscard]] std::string_view getAccessible() noexcept override {
@@ -40,49 +40,61 @@ class FakePlatformNativeViewContent final : public haylen::platform::NativeViewC
         if (answers.getAccessible) {
             return answers.getAccessible();
         }
-        return {};
+        return haylen::platform::NativeViewContentProvider::getAccessible();
     }
 
     void setParams(std::string_view params) noexcept override {
         calls.emplace_back("setParams");
         if (answers.setParams) {
             answers.setParams(params);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::setParams(params);
     }
 
     void setVisible(bool visible) noexcept override {
         calls.emplace_back("setVisible");
         if (answers.setVisible) {
             answers.setVisible(visible);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::setVisible(visible);
     }
 
     void pointer(const haylen::platform::NativeViewClient::Pointer& pointer) override {
         calls.emplace_back("pointer");
         if (answers.pointer) {
             answers.pointer(pointer);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::pointer(pointer);
     }
 
     void key(const haylen::platform::NativeViewClient::Key& key) override {
         calls.emplace_back("key");
         if (answers.key) {
             answers.key(key);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::key(key);
     }
 
     void text(std::string_view text) noexcept override {
         calls.emplace_back("text");
         if (answers.text) {
             answers.text(text);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::text(text);
     }
 
     void focus(haylen::platform::NativeViewClient::FocusEntry entry) noexcept override {
         calls.emplace_back("focus");
         if (answers.focus) {
             answers.focus(entry);
+            return;
         }
+        haylen::platform::NativeViewContentProvider::focus(entry);
     }
 
     void release() noexcept override {

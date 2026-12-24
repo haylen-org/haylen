@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `4ba45f0ae5a03275176173df76219c92423c6f3f76ef74fea45af3ba06b41189`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `27959154a2b980bc6ed74adefcd2f119dc86cdca46720c2f076cdbfd2270e79c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -137,8 +137,10 @@ typedef struct HaylenAssetsTypeTable {
     // Returns what the type is, which the registry reads once as the type is added.
     void (*describe)(void* self, HaylenAssetsTypeDescription* result);
     // Writes the extensions of the files that load as the type into the sink, none for a type that every load names.
+    // The pointer may be null. A call then does nothing.
     void (*listExtensions)(void* self, HaylenSink extensions);
     // Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts.
+    // The pointer may be null. A call then does nothing.
     void (*listOptions)(void* self, HaylenSink options);
     // Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does.
     HaylenResult (*decode)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error);
@@ -147,10 +149,13 @@ typedef struct HaylenAssetsTypeTable {
 // One asset that a type of a plugin decoded from a file. The manager finalizes it once on the frame thread before any load hands it out, keeps it in the cache while something holds it and lets it go once with `release`, on whatever thread its last holder lets go, and no call reaches it after that.
 typedef struct HaylenAssetsAssetTable {
     // Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*listDependencies)(void* self, HaylenSink dependencies, HaylenError* error);
     // Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*finalize)(void* self, HaylenError* error);
     // Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The asset does not reload."
     HaylenResult (*reload)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error);
     // Returns the value of the asset, which stays usable while the asset lives: an object of a type that its plugin added to `haylen.core.Types`, which scripts and plugins read and call through the type registry, or the object of the engine that the `value` of its type names, such as the texture that `Textures.getInstance` returns. An object of the engine lives as long as a load holds it, and it keeps the asset until then.
     HaylenInstance (*getValue)(void* self);

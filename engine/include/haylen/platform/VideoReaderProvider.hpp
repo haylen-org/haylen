@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38cc1174a402f9256f9b9a0b1ae346c918a9ca29c7ecec01cc10be945fc84c5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e89e83b8ce25f14c30488e91f2936139dd9f04db89bac65304a7d962e1d8a7cd`.
 #pragma once
 
 #include <cstdint>
@@ -42,9 +42,11 @@ class VideoReaderProvider {
     [[nodiscard]] virtual VideoReaderClient::Frame readFrame() = 0;
     [[nodiscard]] virtual VideoReaderClient::Audio readAudio(double until) = 0;
     virtual void seek(double seconds) = 0;
-    virtual void play(double rate) noexcept = 0;
-    virtual void pause() noexcept = 0;
-    [[nodiscard]] virtual double getTime() noexcept = 0;
+    virtual void play(double /*rate*/) noexcept {}
+    virtual void pause() noexcept {}
+    [[nodiscard]] virtual double getTime() noexcept {
+        return 0.0;
+    }
     virtual void release() noexcept = 0;
 
   protected:

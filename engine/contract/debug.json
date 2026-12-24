@@ -203,9 +203,10 @@
         },
         {
           "name": "set",
+          "optional": {"fails": "The value is read only."},
           "documentation": "Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so.",
           "thread": "frame",
-          "errors": ["invalid", "failed"],
+          "errors": ["invalid", "failed", "unsupported"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The keys after the name of the root joined by dots."},
             {"name": "value", "type": "string", "documentation": "The text of the value: a number, `true` or `false`, a string, the name of a value of an enum, the numbers of a vector or a rotation as `(1, 2, 3)`, or a color such as `#FF8800`."}
@@ -213,6 +214,7 @@
         },
         {
           "name": "highlight",
+          "optional": {"answers": null},
           "documentation": "Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing.",
           "thread": "frame",
           "errors": [],

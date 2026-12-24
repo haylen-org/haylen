@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `dd22f21457dcb7d8c99349fe24b06a74bb188702f574db1f74dee0dd591dffed`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e011ba15fa792c2f09559a67ce69131a779ef98d9bcca16e1b542a225fff00ad`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -228,8 +228,10 @@ typedef struct HaylenTextFontFaceTable {
     // Measures a glyph.
     HaylenResult (*measure)(void* self, uint32_t glyph, HaylenTextFontFaceGlyph* result, HaylenError* error);
     // Writes the segments of the outline of a glyph into the sink in order, each contour from its `move`.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*drawOutline)(void* self, uint32_t glyph, HaylenSink segments, HaylenError* error);
     // Paints a colored glyph so its box fills an image, in RGBA8 pixels of sRGB with straight alpha from the top row. The engine asks for each size that the glyph draws at.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The face paints no colored glyphs."
     HaylenResult (*paint)(void* self, uint32_t glyph, int32_t width, int32_t height, varn_dataview* target, HaylenError* error);
     // Lets the face go, after which nothing calls it.
     void (*release)(void* self);
@@ -244,18 +246,23 @@ typedef struct HaylenTextFontFormatTable {
     // Tells what the format makes of a file that it recognized.
     HaylenResult (*getKind)(void* self, HaylenBytes file, uint32_t* result, HaylenError* error);
     // Writes the bytes of the OpenType font that a file of the kind `openType` packs into the sink, in order, failing with `failed` for data that does not unpack.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The format packs no OpenType font."
     HaylenResult (*unpack)(void* self, HaylenBytes file, HaylenSink chunks, HaylenError* error);
     // Opens a face of a file of the kind `face`, failing with `failed` for data that does not read or for a face that the file lacks.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The format opens no face."
     HaylenResult (*open)(void* self, HaylenBytes file, uint32_t index, HaylenObject* result, HaylenError* error);
 } HaylenTextFontFormatTable;
 
 // Changes how the engine splits text, by the rules of a language that Unicode leaves to a dictionary, such as where the words of Khmer or Lao break, which `LanguageSegmenters` holds. Each function gets what the engine and the segmenters added before found, and either returns false to leave it as it is or writes the whole list that replaces it and returns true. Every place is an offset in bytes of the UTF-8 text, at the start of a code point.
 typedef struct HaylenTextLanguageSegmenterTable {
     // Changes the scripts of the runs of a paragraph, which pick the rules of its shaping. The runs that the segmenter writes cover the whole text in order.
+    // The pointer may be null. The runs keep the scripts that Unicode gives their characters.
     HaylenResult (*segmentScripts)(void* self, HaylenString text, const HaylenTextLanguageSegmenterScriptRun* found, size_t foundCount, HaylenSink runs, bool* result, HaylenError* error);
     // Changes where the characters of a paragraph start.
+    // The pointer may be null. The characters start where Unicode starts them.
     HaylenResult (*segmentCharacters)(void* self, HaylenString text, const HaylenTextLanguageSegmenterCharacterStart* found, size_t foundCount, HaylenSink starts, bool* result, HaylenError* error);
     // Changes where the lines of a paragraph may break.
+    // The pointer may be null. The lines break where the rules of Unicode break them.
     HaylenResult (*segmentLines)(void* self, HaylenString text, HaylenString language, const HaylenTextLanguageSegmenterLineBreak* found, size_t foundCount, HaylenSink breaks, bool* result, HaylenError* error);
 } HaylenTextLanguageSegmenterTable;
 
@@ -264,6 +271,7 @@ typedef struct HaylenTextShaperTable {
     // Shapes a run, writing its glyphs into the sink from left to right as they show, or returns false to leave the run to the shaper added before, and in the end to the engine.
     HaylenResult (*shape)(void* self, const HaylenTextShaperFont* font, const HaylenTextShaperRun* run, HaylenSink glyphs, bool* result, HaylenError* error);
     // Tells that a font ended or read another file, so the shaper lets go of what it kept under its id, if it kept anything.
+    // The pointer may be null. A call then does nothing.
     void (*releaseFont)(void* self, uint64_t font);
 } HaylenTextShaperTable;
 

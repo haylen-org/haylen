@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ada34971795ab11386080bdaf9b8595039f2eafff2b4fa53a096b3b349354d53`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5da42e061de715ed960bb2155ff7fc4d5ffce5d00bb19a2492b57591606a5a0a`.
 #pragma once
 
 #include <functional>
@@ -28,7 +28,7 @@ class FakeGraphics3DViewEffect3D final : public haylen::graphics3d::ViewEffect3D
         if (answers.getSupport) {
             return answers.getSupport(tier);
         }
-        return {};
+        return haylen::graphics3d::ViewEffect3DProvider::getSupport(tier);
     }
 
     [[nodiscard]] haylen::graphics3d::ViewEffect3DClient::Needs getNeeds(haylen::graphics3d::ViewEffect3DClient::Tier tier) override {
@@ -36,7 +36,7 @@ class FakeGraphics3DViewEffect3D final : public haylen::graphics3d::ViewEffect3D
         if (answers.getNeeds) {
             return answers.getNeeds(tier);
         }
-        return {};
+        return haylen::graphics3d::ViewEffect3DProvider::getNeeds(tier);
     }
 
     [[nodiscard]] haylen::graphics3d::ViewEffect3DClient::Outputs getOutputs(haylen::graphics3d::ViewEffect3DClient::Tier tier) override {
@@ -59,7 +59,9 @@ class FakeGraphics3DViewEffect3D final : public haylen::graphics3d::ViewEffect3D
         calls.emplace_back("listTileChanges");
         if (answers.listTileChanges) {
             answers.listTileChanges(reach, changes);
+            return;
         }
+        haylen::graphics3d::ViewEffect3DProvider::listTileChanges(reach, changes);
     }
 };
 

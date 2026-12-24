@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `0d2a3b1aa5feffd93ee73ca8af2f9da6ce9c3b676ddfa91964e84e8bba0e4157`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `581dc3c539000e3a0873a3fff54d980970cef38730ca52ce9ea34cd95e584910`.
 #pragma once
 
 #include <functional>
@@ -42,14 +42,18 @@ class FakeDebugInspectorRoot final : public haylen::debug::InspectorRootProvider
         calls.emplace_back("set");
         if (answers.set) {
             answers.set(path, value);
+            return;
         }
+        haylen::debug::InspectorRootProvider::set(path, value);
     }
 
     void highlight(std::string_view path) noexcept override {
         calls.emplace_back("highlight");
         if (answers.highlight) {
             answers.highlight(path);
+            return;
         }
+        haylen::debug::InspectorRootProvider::highlight(path);
     }
 };
 

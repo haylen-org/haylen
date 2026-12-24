@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `802bde43e77052c20cd2a3c3e52adac9f4b45cd19203f7558e5e76c14c4eb0be`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `1bf7ee90cf5cbf1106b59d7381bee6f4d2965891b71e41860f4cba7c0eeefdfe`.
 #pragma once
 
 #include <functional>
@@ -33,7 +33,9 @@ class FakeContentUpdateScreen final : public haylen::content::UpdateScreenProvid
         calls.emplace_back("update");
         if (answers.update) {
             answers.update(progress);
+            return;
         }
+        haylen::content::UpdateScreenProvider::update(progress);
     }
 
     void render() override {

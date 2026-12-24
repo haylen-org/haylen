@@ -67,37 +67,13 @@ static HaylenResult tinyStart(void* self, HaylenBytes entry, uint32_t form, cons
     return HAYLEN_RESULT_OK;
 }
 
-// A saved source starts the app again, which is always right. A runtime that can swap code in place answers `HAYLEN_CORE_APPLICATION_CHANGE_IN_PLACE`.
-static HaylenResult tinyReload(void* self, HaylenString path, HaylenBytes source, uint32_t* change, HaylenError* error) {
-    (void)self;
-    (void)path;
-    (void)source;
-    (void)error;
-    *change = HAYLEN_CORE_APPLICATION_CHANGE_RESTART;
-    return HAYLEN_RESULT_OK;
-}
-
-// This runtime has no debugger, so the three functions of one do nothing.
-static void tinyReceiveDebugMessage(void* self, HaylenString message) {
-    (void)self;
-    (void)message;
-}
-
-static void tinyDisconnectDebugger(void* self) {
-    (void)self;
-}
-
-static bool tinyIsHalted(void* self) {
-    (void)self;
-    return false;
-}
-
 static void tinyStop(void* self) {
     (void)self;
 }
 
 static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenCoreApplicationTable table = {tinyStart, tinyReload, tinyReceiveDebugMessage, tinyDisconnectDebugger, tinyIsHalted, tinyStop};
+    // Without `reload` a saved source starts the app again, and a runtime without a debugger leaves its three functions out.
+    static const HaylenCoreApplicationTable table = {.start = tinyStart, .stop = tinyStop};
     TinyState* state = (TinyState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenCoreApplicationsTable* applications = (const HaylenCoreApplicationsTable*)state->applications.table;

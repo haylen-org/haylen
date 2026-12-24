@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `dd4235c47058418143b87ed22e8749b0bca933232cb0c9070ef8c08c5205b3d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1e6abb83b759c72f1c9302f2d1b274db722a5fa3f6b492e736d71dd9b5d6bb59`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -755,10 +755,13 @@ typedef struct HaylenXrExtensionTable {
     // Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime.
     void (*listFeatures)(void* self, HaylenString runtime, uint32_t mode, HaylenSink features);
     // Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*start)(void* self, HaylenObject session, HaylenObject tracking, HaylenError* error);
     // Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*update)(void* self, HaylenObject session, const HaylenXrSessionFrame* frame, HaylenError* error);
     // Tells that the session ended, so the extension lets go of what it holds of it.
+    // The pointer may be null. A call then does nothing.
     void (*stop)(void* self, HaylenObject session);
 } HaylenXrExtensionTable;
 

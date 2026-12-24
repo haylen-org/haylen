@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d96bf548551e950678e1bfc2e6b76f6c2d8594b2bc119065297e8f5eb5e527fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8f94b08624e61c5f8588147b7e2bc4ef82dde96b643e6109b999641bc5fffc4d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -72,8 +72,10 @@ typedef struct HaylenDebugInspectorRootTable {
     // Lists the values under a path inside the root. A path that leads nowhere fails with `invalid` and the sentence that says so.
     HaylenResult (*list)(void* self, HaylenString path, HaylenString* result, HaylenError* error);
     // Sets the value at a path inside the root from text. A path that leads nowhere or a text that the value cannot take fails with `invalid` and the sentence that says so.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The value is read only."
     HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
     // Shows on the screen the value at a path inside the root, which the person selected in the inspector, until another path follows, such as the box of an object of the scene. A root whose values show nowhere does nothing.
+    // The pointer may be null. A call then does nothing.
     void (*highlight)(void* self, HaylenString path);
 } HaylenDebugInspectorRootTable;
 

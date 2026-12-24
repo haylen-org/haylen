@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `9904b3f02d58b9e2f94559373b9ce1915bb100ac217f10d2897cbe28b5c32b7d`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `3d1d1c6b392407cea2ec9ba3663c536fcf78a68590ea0f5d0e2f83b85eae0e11`.
 #pragma once
 
 #include <cstdint>
@@ -40,9 +40,15 @@ class LanguageSegmenterProvider {
         return {};
     }
 
-    [[nodiscard]] virtual bool segmentScripts(std::string_view text, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) = 0;
-    [[nodiscard]] virtual bool segmentCharacters(std::string_view text, std::span<const HaylenTextLanguageSegmenterCharacterStart> found, HaylenSink starts) = 0;
-    [[nodiscard]] virtual bool segmentLines(std::string_view text, std::string_view language, std::span<const HaylenTextLanguageSegmenterLineBreak> found, HaylenSink breaks) = 0;
+    [[nodiscard]] virtual bool segmentScripts(std::string_view /*text*/, std::span<const HaylenTextLanguageSegmenterScriptRun> /*found*/, HaylenSink /*runs*/) {
+        return false;
+    }
+    [[nodiscard]] virtual bool segmentCharacters(std::string_view /*text*/, std::span<const HaylenTextLanguageSegmenterCharacterStart> /*found*/, HaylenSink /*starts*/) {
+        return false;
+    }
+    [[nodiscard]] virtual bool segmentLines(std::string_view /*text*/, std::string_view /*language*/, std::span<const HaylenTextLanguageSegmenterLineBreak> /*found*/, HaylenSink /*breaks*/) {
+        return false;
+    }
 
   protected:
     LanguageSegmenterProvider() = default;

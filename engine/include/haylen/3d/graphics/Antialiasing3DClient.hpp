@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `be2e05c54535c14f35c03edbb44c3a3971da47a138cbf386feb24b637fb9a081`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4a1004eeed2ad9ddce6eb30a3319460fedb5fd6bcd437454624121b096df8147`.
 #pragma once
 
 #include <cstdint>
@@ -177,9 +177,6 @@ class Antialiasing3DClient final {
         if (table->getNeeds == nullptr) {
             return "the function \"getNeeds\"";
         }
-        if (table->getJitter == nullptr) {
-            return "the function \"getJitter\"";
-        }
         if (table->render == nullptr) {
             return "the function \"render\"";
         }
@@ -195,6 +192,9 @@ class Antialiasing3DClient final {
     }
 
     [[nodiscard]] haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) const {
+        if (table->getJitter == nullptr) {
+            return {};
+        }
         HaylenVec2 result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getJitter(self, frame, enlargement, &result, failure.getError());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6eafb5908efd7c974b4ff81e290cee33ec94ebad431f4a5a1614d8b744fbf82b`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1feb577302242fd28e0583190832bbb51f983307f17ca40df435e6c3755fa6ab`.
 #pragma once
 
 #include <cstdint>
@@ -47,9 +47,9 @@ class ExtensionProvider {
 
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
     virtual void listFeatures(std::string_view runtime, RuntimeClient::Mode mode, HaylenSink features) noexcept = 0;
-    virtual void start(SessionClient session, TrackingClient tracking) = 0;
-    virtual void update(SessionClient session, const SessionClient::Frame& frame) = 0;
-    virtual void stop(SessionClient session) noexcept = 0;
+    virtual void start(SessionClient /*session*/, TrackingClient /*tracking*/) {}
+    virtual void update(SessionClient /*session*/, const SessionClient::Frame& /*frame*/) {}
+    virtual void stop(SessionClient /*session*/) noexcept {}
 
   protected:
     ExtensionProvider() = default;

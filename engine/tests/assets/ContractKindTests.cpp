@@ -44,8 +44,6 @@ class ContractKindTest : public ::testing::Test {
         [[nodiscard]] TypeClient::Description describe() noexcept override {
             return {.name = "c-tiles.other", .reloads = reloads, .value = value};
         }
-        void listExtensions(HaylenSink) noexcept override {}
-        void listOptions(HaylenSink) noexcept override {}
         [[nodiscard]] AssetClient decode(io::PackageReaderClient file, const AssetClient::Request&) override {
             file.release();
             throw core::ContractError(HAYLEN_RESULT_FAILED, "The type of the test decodes nothing.");
@@ -72,11 +70,6 @@ class ContractKindTest : public ::testing::Test {
             score->points = points;
         }
 
-        void listDependencies(HaylenSink) noexcept override {}
-        void finalize() noexcept override {}
-        void reload(io::PackageReaderClient file, const AssetClient::Request&) noexcept override {
-            file.release();
-        }
         [[nodiscard]] HaylenInstance getValue() noexcept override {
             return {.type = valueType, .pointer = score.get()};
         }
@@ -101,7 +94,6 @@ class ContractKindTest : public ::testing::Test {
             const HaylenAssetsTypeExtension extension = TypeClient::Extension::toC({.text = ".goals"});
             extensions.write(extensions.user, &extension);
         }
-        void listOptions(HaylenSink) noexcept override {}
         [[nodiscard]] AssetClient decode(io::PackageReaderClient file, const AssetClient::Request&) override {
             const std::uint64_t points = file.getSize();
             file.release();

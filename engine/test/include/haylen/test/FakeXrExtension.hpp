@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `7e41d64650a5b6c53fe02435da29868660c34e7efe7bd05e5ef78b7904ff19e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `22cbfc76ba19aebc92de040caba0fcc95f7a8e5b3b8cad45d2ccea30c043a970`.
 #pragma once
 
 #include <functional>
@@ -42,21 +42,27 @@ class FakeXrExtension final : public haylen::xr::ExtensionProvider {
         calls.emplace_back("start");
         if (answers.start) {
             answers.start(session, tracking);
+            return;
         }
+        haylen::xr::ExtensionProvider::start(session, tracking);
     }
 
     void update(haylen::xr::SessionClient session, const haylen::xr::SessionClient::Frame& frame) override {
         calls.emplace_back("update");
         if (answers.update) {
             answers.update(session, frame);
+            return;
         }
+        haylen::xr::ExtensionProvider::update(session, frame);
     }
 
     void stop(haylen::xr::SessionClient session) noexcept override {
         calls.emplace_back("stop");
         if (answers.stop) {
             answers.stop(session);
+            return;
         }
+        haylen::xr::ExtensionProvider::stop(session);
     }
 };
 

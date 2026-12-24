@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d8a7d1b4b408bc99985448fbc9bce39750e75528c92b7173c3d8dd762e3d0cea`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d7bbaa36947c994a059abe63dcf84a1fc4e12ec67df5ab1eb20da3549b52f0f7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -216,10 +216,13 @@ typedef struct HaylenNodesComponentTypeTable {
     // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them. When this call takes away the type or the node, or gives the node a component of the type, the new component joins no node and its values end with `destroy`.
     HaylenResult (*create)(void* self, const HaylenNodesComponentTypeComponent* options, HaylenInstance* result, HaylenError* error);
     // Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them.
+    // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, HaylenInstance component);
     // Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*run)(void* self, uint32_t phase, const HaylenNodesComponentTypeBatch* batch, HaylenError* error);
     // Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves.
+    // The pointer may be null. An app that redraws on change draws the component again only when something else asks for a frame.
     bool (*isAnimating)(void* self, const HaylenInstance* components, size_t componentsCount);
 } HaylenNodesComponentTypeTable;
 

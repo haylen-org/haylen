@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ad2e21f81f0727b427a5b5007f71d59795976e6208f179c53e6a0df8c7e33b4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `95cf47b5ee0d716c39eb3bedaf6b4838d20f36d550c5667b17b5bbf8500ecefa`.
 #pragma once
 
 #include <cstdint>
@@ -143,9 +143,6 @@ class CameraControl3DClient final {
         if (table->update == nullptr) {
             return "the function \"update\"";
         }
-        if (table->destroy == nullptr) {
-            return "the function \"destroy\"";
-        }
         return {};
     }
 
@@ -183,6 +180,9 @@ class CameraControl3DClient final {
     }
 
     void destroy(std::uint64_t control) const noexcept {
+        if (table->destroy == nullptr) {
+            return;
+        }
         table->destroy(self, control);
     }
 

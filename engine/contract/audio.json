@@ -254,6 +254,7 @@
         },
         {
           "name": "isLocked",
+          "optional": {"answers": false, "documentation": "The sound plays as soon as the output starts."},
           "documentation": "Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.",
           "thread": "any",
           "errors": [],
@@ -262,6 +263,7 @@
         },
         {
           "name": "getFailure",
+          "optional": {"answers": null, "documentation": "The output counts as working."},
           "documentation": "Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.",
           "thread": "any",
           "errors": [],

@@ -44,10 +44,6 @@ class PulledOutputTest : public MixerFixture {
             }
         }
 
-        [[nodiscard]] bool isLocked() noexcept override {
-            return false;
-        }
-
         [[nodiscard]] std::string_view getFailure() noexcept override {
             return unplugged ? "The speakers are unplugged." : std::string_view();
         }

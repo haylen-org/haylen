@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fc6326795bb62cb9e61e8c033b7ce14ecb94c0ef92c6c9aa6cd838b347cab3e2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8c349582ece38ad3b95db07960064ebb972e8763da03b86570a1edee1d7d054`.
 #pragma once
 
 #include <array>
@@ -218,24 +218,6 @@ class NativeViewClient final {
         if (table->update == nullptr) {
             return "the function \"update\"";
         }
-        if (table->setParams == nullptr) {
-            return "the function \"setParams\"";
-        }
-        if (table->pointer == nullptr) {
-            return "the function \"pointer\"";
-        }
-        if (table->key == nullptr) {
-            return "the function \"key\"";
-        }
-        if (table->text == nullptr) {
-            return "the function \"text\"";
-        }
-        if (table->focus == nullptr) {
-            return "the function \"focus\"";
-        }
-        if (table->blur == nullptr) {
-            return "the function \"blur\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -250,10 +232,16 @@ class NativeViewClient final {
     }
 
     void setParams(std::string_view params) const noexcept {
+        if (table->setParams == nullptr) {
+            return;
+        }
         table->setParams(self, haylen::core::ContractValues::toC(params));
     }
 
     void pointer(const NativeViewClient::Pointer& pointer) const {
+        if (table->pointer == nullptr) {
+            return;
+        }
         const HaylenPlatformNativeViewPointer pointerValue = NativeViewClient::Pointer::toC(pointer);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pointer(self, &pointerValue, failure.getError());
@@ -261,6 +249,9 @@ class NativeViewClient final {
     }
 
     void key(const NativeViewClient::Key& key) const {
+        if (table->key == nullptr) {
+            return;
+        }
         const HaylenPlatformNativeViewKey keyValue = NativeViewClient::Key::toC(key);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->key(self, &keyValue, failure.getError());
@@ -268,14 +259,23 @@ class NativeViewClient final {
     }
 
     void text(std::string_view text) const noexcept {
+        if (table->text == nullptr) {
+            return;
+        }
         table->text(self, haylen::core::ContractValues::toC(text));
     }
 
     void focus(NativeViewClient::FocusEntry entry) const noexcept {
+        if (table->focus == nullptr) {
+            return;
+        }
         table->focus(self, static_cast<std::uint32_t>(entry));
     }
 
     void blur() const noexcept {
+        if (table->blur == nullptr) {
+            return;
+        }
         table->blur(self);
     }
 

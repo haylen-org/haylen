@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `343dcde7141eaa469faf5eb326c5813ed0b82a37c53363f7aac3f599f6024def`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9868f6e26ab7d7005ab3276a337f3f751a67c8b3ad516fc03886911282c3837e`.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +45,7 @@ class CameraControl3DProvider {
     virtual void attach(std::uint64_t control, const CameraControl3DClient::Pose& pose) = 0;
     virtual void shiftOrigin(std::uint64_t control, haylen::math::DVec3 offset) = 0;
     [[nodiscard]] virtual CameraControl3DClient::Pose update(std::uint64_t control, const CameraControl3DClient::Pose& pose, const CameraControl3DClient::Input& input, float deltaTime) = 0;
-    virtual void destroy(std::uint64_t control) noexcept = 0;
+    virtual void destroy(std::uint64_t /*control*/) noexcept {}
 
   protected:
     CameraControl3DProvider() = default;

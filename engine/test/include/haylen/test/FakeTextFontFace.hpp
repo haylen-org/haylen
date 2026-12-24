@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `f9361513d9afcd478818c53a946d0129b12634fca2168e7967cc2ed031d56e2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `3196c6dceaf14d720d6a1723307f310c41e0e803c413b1560fbbbc0922346f90`.
 #pragma once
 
 #include <functional>
@@ -52,14 +52,18 @@ class FakeTextFontFace final : public haylen::text::FontFaceProvider {
         calls.emplace_back("drawOutline");
         if (answers.drawOutline) {
             answers.drawOutline(glyph, segments);
+            return;
         }
+        haylen::text::FontFaceProvider::drawOutline(glyph, segments);
     }
 
     void paint(std::uint32_t glyph, std::int32_t width, std::int32_t height, varn_dataview* target) override {
         calls.emplace_back("paint");
         if (answers.paint) {
             answers.paint(glyph, width, height, target);
+            return;
         }
+        haylen::text::FontFaceProvider::paint(glyph, width, height, target);
     }
 
     void release() noexcept override {

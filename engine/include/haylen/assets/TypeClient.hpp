@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `7be16a8774019e2c047cd27b78ff3d8a36d484f6f2e5caae1ca904d6993b4aa7`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `acc80e4b6e799b6e2456262e98adab0b612e5ecffce69d5099b469cc8c8b5953`.
 #pragma once
 
 #include <cstdint>
@@ -100,12 +100,6 @@ class TypeClient final {
         if (table->describe == nullptr) {
             return "the function \"describe\"";
         }
-        if (table->listExtensions == nullptr) {
-            return "the function \"listExtensions\"";
-        }
-        if (table->listOptions == nullptr) {
-            return "the function \"listOptions\"";
-        }
         if (table->decode == nullptr) {
             return "the function \"decode\"";
         }
@@ -119,10 +113,16 @@ class TypeClient final {
     }
 
     void listExtensions(HaylenSink extensions) const noexcept {
+        if (table->listExtensions == nullptr) {
+            return;
+        }
         table->listExtensions(self, extensions);
     }
 
     void listOptions(HaylenSink options) const noexcept {
+        if (table->listOptions == nullptr) {
+            return;
+        }
         table->listOptions(self, options);
     }
 

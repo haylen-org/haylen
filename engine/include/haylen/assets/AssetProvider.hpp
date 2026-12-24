@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `935d334e17dc3f3027572efc503dd28111f42747e6908e47990e91c5673e9eaf`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `87f28df7f38f574f2b9d070a697d3dabdc897e0ad765c00825aa2c74f35e8a7c`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
 
@@ -44,9 +45,12 @@ class AssetProvider {
     // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
-    virtual void listDependencies(HaylenSink dependencies) = 0;
-    virtual void finalize() = 0;
-    virtual void reload(haylen::io::PackageReaderClient file, const AssetClient::Request& request) = 0;
+    virtual void listDependencies(HaylenSink /*dependencies*/) {}
+    virtual void finalize() {}
+    virtual void reload(haylen::io::PackageReaderClient file, const AssetClient::Request& /*request*/) {
+        haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file.getObject());
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The asset does not reload.");
+    }
     [[nodiscard]] virtual HaylenInstance getValue() noexcept = 0;
     virtual void release() noexcept = 0;
 

@@ -72,10 +72,6 @@ class Graphics3DContractTest : public ::testing::Test {
             return {.motion = true, .jitter = true, .reactive = true, .color = true, .upscales = true};
         }
 
-        [[nodiscard]] math::Vec2 getJitter(std::uint64_t, float) override {
-            return {};
-        }
-
         [[nodiscard]] Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) override {
             frames.push_back(frame);
             return {.light = frame.output};

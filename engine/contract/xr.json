@@ -1109,6 +1109,7 @@
         },
         {
           "name": "start",
+          "optional": {"answers": null},
           "documentation": "Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them.",
           "thread": "frame",
           "errors": ["failed", "invalid"],
@@ -1119,6 +1120,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates.",
           "thread": "frame",
           "errors": ["failed", "invalid", "unsupported"],
@@ -1129,6 +1131,7 @@
         },
         {
           "name": "stop",
+          "optional": {"answers": null},
           "documentation": "Tells that the session ended, so the extension lets go of what it holds of it.",
           "thread": "frame",
           "errors": [],

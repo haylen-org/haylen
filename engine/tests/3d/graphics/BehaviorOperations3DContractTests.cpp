@@ -52,8 +52,6 @@ class BehaviorOperations3DContractTest : public ::testing::Test {
             return {.id = ++created, .stateCount = 1};
         }
 
-        void evaluate(std::uint64_t, BehaviorCall3DClient) override {}
-
         void activate(std::uint64_t node, BehaviorCall3DClient call, const BehaviorOperation3DClient::Activation& activation) override {
             last = node;
             step = activation.step;

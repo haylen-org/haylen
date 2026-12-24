@@ -244,20 +244,8 @@ class AppPluginTest : public ::testing::Test {
             throw std::logic_error("The module of the renderer has no objects.");
         }
 
-        void beginFrame(const haylen::graphics::FrameSourceClient::Frame&) override {}
-        void closeEntry() override {}
-        void prepare() override {}
-        void upload() override {}
-        [[nodiscard]] bool readsScreen() noexcept override {
-            return false;
-        }
-        void renderOffscreen(std::uint64_t) override {}
         void composite(std::uint64_t, const haylen::graphics::FrameSourceClient::Pass&) override {
             ++drawn;
-        }
-        void endFrame() noexcept override {}
-        [[nodiscard]] haylen::graphics::FrameSourceClient::Stats getStats() noexcept override {
-            return {};
         }
 
         int drawn = 0;

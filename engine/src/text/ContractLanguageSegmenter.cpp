@@ -5,28 +5,10 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::text {
-
-template <std::invocable<> Function> bool ContractLanguageSegmenter::ask(bool& supported, Function&& function) {
-    if (!supported) {
-        return false;
-    }
-
-    try {
-        return std::forward<Function>(function)();
-    } catch (const core::ContractError& failure) {
-        if (failure.getResult() != HAYLEN_RESULT_UNSUPPORTED) {
-            throw;
-        }
-    }
-
-    supported = false;
-    return false;
-}
 
 void ContractLanguageSegmenter::segmentScripts(std::u32string_view text, std::span<std::uint32_t> scripts) {
     encode(text);
@@ -43,7 +25,7 @@ void ContractLanguageSegmenter::segmentScripts(std::u32string_view text, std::sp
     std::ranges::transform(found, std::back_inserter(given), [](const ScriptRun& run) { return LanguageSegmenterClient::ScriptRun::toC({.from = run.from, .to = run.to, .script = run.script}); });
 
     std::vector<ScriptRun> runs;
-    if (!ask(changesScripts, [&] { return client.segmentScripts(encoded, given, HaylenSink{.write = &ContractLanguageSegmenter::collectScript, .user = &runs}); })) {
+    if (!client.segmentScripts(encoded, given, HaylenSink{.write = &ContractLanguageSegmenter::collectScript, .user = &runs})) {
         return;
     }
 
@@ -74,7 +56,7 @@ void ContractLanguageSegmenter::segmentCharacters(std::u32string_view text, std:
     }
 
     std::vector<std::uint32_t> places;
-    if (!ask(changesCharacters, [&] { return client.segmentCharacters(encoded, found, HaylenSink{.write = &ContractLanguageSegmenter::collectStart, .user = &places}); })) {
+    if (!client.segmentCharacters(encoded, found, HaylenSink{.write = &ContractLanguageSegmenter::collectStart, .user = &places})) {
         return;
     }
 
@@ -97,7 +79,7 @@ void ContractLanguageSegmenter::segmentLines(std::u32string_view text, std::stri
     }
 
     std::vector<LineBreak> places;
-    if (!ask(changesLines, [&] { return client.segmentLines(encoded, language, found, HaylenSink{.write = &ContractLanguageSegmenter::collectBreak, .user = &places}); })) {
+    if (!client.segmentLines(encoded, language, found, HaylenSink{.write = &ContractLanguageSegmenter::collectBreak, .user = &places})) {
         return;
     }
 

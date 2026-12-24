@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9e98ffe578ff39bdf3f13ba46e1b54eb2a0fffd9d454205f070dc33507199d6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `2e5425b559af75f412945ee6472250b3190108913642a329236584cda27485c2`.
 #pragma once
 
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenDebug.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -33,12 +34,6 @@ class InspectorRootClient final {
         if (table->list == nullptr) {
             return "the function \"list\"";
         }
-        if (table->set == nullptr) {
-            return "the function \"set\"";
-        }
-        if (table->highlight == nullptr) {
-            return "the function \"highlight\"";
-        }
         return {};
     }
 
@@ -59,12 +54,18 @@ class InspectorRootClient final {
     }
 
     void set(std::string_view path, std::string_view value) const {
+        if (table->set == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The value is read only.");
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->set(self, haylen::core::ContractValues::toC(path), haylen::core::ContractValues::toC(value), failure.getError());
         failure.check(code, kName, "set");
     }
 
     void highlight(std::string_view path) const noexcept {
+        if (table->highlight == nullptr) {
+            return;
+        }
         table->highlight(self, haylen::core::ContractValues::toC(path));
     }
 

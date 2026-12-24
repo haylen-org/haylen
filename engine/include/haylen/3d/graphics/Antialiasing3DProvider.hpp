@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ed781b5dd0488e9f67cf2991ee4f02153b32d2603eebe2e59b3bca538b026305`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2fef99263ecb7a08c326744cf73970cc21572845cdeac1db8725cb69bd51a272`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,9 @@ class Antialiasing3DProvider {
     }
 
     [[nodiscard]] virtual Antialiasing3DClient::Needs getNeeds() = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 getJitter(std::uint64_t frame, float enlargement) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 getJitter(std::uint64_t /*frame*/, float /*enlargement*/) {
+        return {};
+    }
     [[nodiscard]] virtual Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) = 0;
 
   protected:

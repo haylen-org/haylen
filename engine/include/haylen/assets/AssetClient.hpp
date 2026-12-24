@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `9f7df33fd5c6d1cf77db92c1615425e876800680f6acc1604933a11e73272ac8`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `49326867eaa6bc93524a6bd5e7be2cefd40d966cf96f5b0d77b8633cbf7a9f91`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -77,15 +78,6 @@ class AssetClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->listDependencies == nullptr) {
-            return "the function \"listDependencies\"";
-        }
-        if (table->finalize == nullptr) {
-            return "the function \"finalize\"";
-        }
-        if (table->reload == nullptr) {
-            return "the function \"reload\"";
-        }
         if (table->getValue == nullptr) {
             return "the function \"getValue\"";
         }
@@ -96,12 +88,18 @@ class AssetClient final {
     }
 
     void listDependencies(HaylenSink dependencies) const {
+        if (table->listDependencies == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listDependencies(self, dependencies, failure.getError());
         failure.check(code, kName, "listDependencies");
     }
 
     void finalize() const {
+        if (table->finalize == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->finalize(self, failure.getError());
         failure.check(code, kName, "finalize");
@@ -113,6 +111,9 @@ class AssetClient final {
             haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file.getObject());
         });
         // clang-format on
+        if (table->reload == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The asset does not reload.");
+        }
         const HaylenAssetsAssetRequest requestValue = AssetClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
         handed.pass();

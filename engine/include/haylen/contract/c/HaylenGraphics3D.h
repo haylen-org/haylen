@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6b02d519495e56c50b41ef177ed7e4fae198a1450270268ab6fdf9161041f315`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9acbfc08291a769fd2d00555786e9cecb3f10e307f364685840c48115d13efd0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -950,6 +950,7 @@ typedef struct HaylenGraphics3DAntialiasing3DTable {
     // Returns what the method reads of a view, which the renderer asks once when the method is added.
     HaylenResult (*getNeeds)(void* self, HaylenGraphics3DAntialiasing3DNeeds* result, HaylenError* error);
     // Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center.
+    // The pointer may be null. The samples of the view stand at the center of each pixel in every frame.
     HaylenResult (*getJitter)(void* self, uint64_t frame, float enlargement, HaylenVec2* result, HaylenError* error);
     // Smooths the light of the view between the passes of its frame and returns the images that hold the result.
     HaylenResult (*render)(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error);
@@ -986,10 +987,13 @@ typedef struct HaylenGraphics3DBehaviorOperation3DTable {
     // Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing.
     HaylenResult (*create)(void* self, HaylenSink sockets, const HaylenGraphics3DBehaviorOperation3DOptions* options, HaylenGraphics3DBehaviorOperation3DNode* result, HaylenError* error);
     // Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*evaluate)(void* self, uint64_t node, HaylenObject call, HaylenError* error);
     // Runs a node that a flow or its trigger activates.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*activate)(void* self, uint64_t node, HaylenObject call, const HaylenGraphics3DBehaviorOperation3DActivation* activation, HaylenError* error);
     // Lets go of a node once no graph runs it.
+    // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, uint64_t node);
 } HaylenGraphics3DBehaviorOperation3DTable;
 
@@ -1004,20 +1008,24 @@ typedef struct HaylenGraphics3DCameraControl3DTable {
     // Moves the camera of a control by the input of the frame.
     HaylenResult (*update)(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DInput* input, float deltaTime, HaylenGraphics3DCameraControl3DPose* result, HaylenError* error);
     // Lets go of a control that its app no longer holds.
+    // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, uint64_t control);
 } HaylenGraphics3DCameraControl3DTable;
 
 // An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphics3DViewEffect3DTable {
     // Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones.
+    // The pointer may be null. The effect runs in full on every device.
     HaylenResult (*getSupport)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DSupport* result, HaylenError* error);
     // Returns what the effect reads of a view beyond its depth and normals.
+    // The pointer may be null. The view draws nothing more for the effect than its depth and its normals.
     HaylenResult (*getNeeds)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DNeeds* result, HaylenError* error);
     // Returns the images that the effect writes.
     HaylenResult (*getOutputs)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DOutputs* result, HaylenError* error);
     // Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view.
     HaylenResult (*render)(void* self, const HaylenGraphics3DViewEffect3DFrame* frame, bool* result, HaylenError* error);
     // Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*listTileChanges)(void* self, uint32_t reach, HaylenSink changes, HaylenError* error);
 } HaylenGraphics3DViewEffect3DTable;
 

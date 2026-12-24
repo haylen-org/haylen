@@ -53,14 +53,6 @@ class AudioTapTest : public MixerFixture {
             }
         }
 
-        [[nodiscard]] bool isLocked() noexcept override {
-            return false;
-        }
-
-        [[nodiscard]] std::string_view getFailure() noexcept override {
-            return {};
-        }
-
         void release() noexcept override {
             stop();
             delete this;

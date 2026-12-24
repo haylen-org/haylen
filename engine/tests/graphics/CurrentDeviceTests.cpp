@@ -57,16 +57,10 @@ class CurrentDeviceTest : public ::testing::Test {
             device.popDebugGroup();
         }
 
-        void beginFrame(const FrameSourceClient::Frame&) override {}
-        void closeEntry() override {}
         void prepare() override {
             if (atPrepare) {
                 atPrepare();
             }
-        }
-        void upload() override {}
-        [[nodiscard]] bool readsScreen() noexcept override {
-            return false;
         }
         void renderOffscreen(std::uint64_t) override {
             if (atRender) {
@@ -84,10 +78,6 @@ class CurrentDeviceTest : public ::testing::Test {
             clear(image);
         }
         void composite(std::uint64_t, const FrameSourceClient::Pass&) override {}
-        void endFrame() noexcept override {}
-        [[nodiscard]] FrameSourceClient::Stats getStats() noexcept override {
-            return {};
-        }
 
         test::EngineFixture& fixture;
         gpu::GraphicsDeviceClient device = fixture.engine().getClient<gpu::DeviceClient>().getGraphicsDevice();

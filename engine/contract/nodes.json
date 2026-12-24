@@ -818,6 +818,7 @@
         },
         {
           "name": "destroy",
+          "optional": {"answers": null},
           "documentation": "Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them.",
           "thread": "frame",
           "errors": [],
@@ -827,6 +828,7 @@
         },
         {
           "name": "run",
+          "optional": {"answers": null},
           "documentation": "Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
@@ -837,6 +839,7 @@
         },
         {
           "name": "isAnimating",
+          "optional": {"answers": false, "documentation": "An app that redraws on change draws the component again only when something else asks for a frame."},
           "documentation": "Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves.",
           "thread": "frame",
           "errors": [],

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `25f7b16506e7617cc6ae740170b8861ed0d01b571ebd5344b9587542f9a44ea6`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8f13f10682a8c3e02ada71d81a47cd5d5b9bb336679e9c48379692448cc7e8f1`.
 #pragma once
 
 #include <array>
@@ -48,18 +48,6 @@ class ApplicationClient final {
         if (table->start == nullptr) {
             return "the function \"start\"";
         }
-        if (table->reload == nullptr) {
-            return "the function \"reload\"";
-        }
-        if (table->receiveDebugMessage == nullptr) {
-            return "the function \"receiveDebugMessage\"";
-        }
-        if (table->disconnectDebugger == nullptr) {
-            return "the function \"disconnectDebugger\"";
-        }
-        if (table->isHalted == nullptr) {
-            return "the function \"isHalted\"";
-        }
         if (table->stop == nullptr) {
             return "the function \"stop\"";
         }
@@ -73,6 +61,9 @@ class ApplicationClient final {
     }
 
     [[nodiscard]] ApplicationClient::Change reload(std::string_view path, std::span<const std::byte> source) const {
+        if (table->reload == nullptr) {
+            return ApplicationClient::Change::Restart;
+        }
         uint32_t result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->reload(self, core::ContractValues::toC(path), core::ContractValues::toC(source), &result, failure.getError());
@@ -81,14 +72,23 @@ class ApplicationClient final {
     }
 
     void receiveDebugMessage(std::string_view message) const noexcept {
+        if (table->receiveDebugMessage == nullptr) {
+            return;
+        }
         table->receiveDebugMessage(self, core::ContractValues::toC(message));
     }
 
     void disconnectDebugger() const noexcept {
+        if (table->disconnectDebugger == nullptr) {
+            return;
+        }
         table->disconnectDebugger(self);
     }
 
     [[nodiscard]] bool isHalted() const noexcept {
+        if (table->isHalted == nullptr) {
+            return false;
+        }
         return table->isHalted(self);
     }
 

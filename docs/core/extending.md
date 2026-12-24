@@ -898,7 +898,7 @@ const HaylenHandle added = backends.add("cloud.saves", saves.getClient(), owner)
 
 ### A font format
 
-The format turns its file into an OpenType font, which the engine then draws like any other. A format whose glyphs are no OpenType font answers another kind and gives its faces in `open`.
+The format turns its file into an OpenType font, which the engine then draws like any other. A format whose glyphs are no OpenType font answers another kind and gives its faces in `open` in place of `unpack`.
 
 ```cpp
 #include <algorithm>
@@ -907,7 +907,6 @@ The format turns its file into an OpenType font, which the engine then draws lik
 #include <span>
 #include <vector>
 
-#include "haylen/core/ContractError.hpp"
 #include "haylen/text/FontFormatProvider.hpp"
 #include "haylen/text/FontFormatsClient.hpp"
 
@@ -934,10 +933,6 @@ class SealedFonts final : public haylen::text::FontFormatProvider {
         std::ranges::transform(font, font.begin(), [](std::byte value) { return ~value; });
         const HaylenTextFontFormatChunk chunk = Client::Chunk::toC({.data = font});
         chunks.write(chunks.user, &chunk);
-    }
-
-    haylen::text::FontFaceClient open(std::span<const std::byte>, std::uint32_t) override {
-        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A sealed font holds an OpenType font and no face of its own.");
     }
 
   private:
@@ -1385,18 +1380,9 @@ class MapContent final : public haylen::platform::NativeViewContentProvider {
         return window.getHandle();
     }
 
-    std::string_view getAccessible() noexcept override {
-        return {};
-    }
-
     void setParams(std::string_view params) noexcept override {
         window.show(params);
     }
-
-    void setVisible(bool) noexcept override {}
-    void pointer(const haylen::platform::NativeViewClient::Pointer&) override {}
-    void key(const haylen::platform::NativeViewClient::Key&) override {}
-    void text(std::string_view) noexcept override {}
 
     void focus(haylen::platform::NativeViewClient::FocusEntry) noexcept override {
         window.takeFocus();

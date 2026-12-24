@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `4a5979d5caa2f27a3f25d3288499bfe7d92d1acacb1d748f1d6abd3e8229c4c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e157b8cc14994ace46274268a20eb5de58c61a6948e57f0a0249c3c7fe9d7240`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenText.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -144,14 +145,11 @@ class FontFaceClient final {
         if (table->measure == nullptr) {
             return "the function \"measure\"";
         }
-        if (table->drawOutline == nullptr) {
-            return "the function \"drawOutline\"";
-        }
-        if (table->paint == nullptr) {
-            return "the function \"paint\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
+        }
+        if (table->drawOutline == nullptr && table->paint == nullptr) {
+            return "one of the functions \"drawOutline\" and \"paint\"";
         }
         return {};
     }
@@ -181,12 +179,18 @@ class FontFaceClient final {
     }
 
     void drawOutline(std::uint32_t glyph, HaylenSink segments) const {
+        if (table->drawOutline == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->drawOutline(self, glyph, segments, failure.getError());
         failure.check(code, kName, "drawOutline");
     }
 
     void paint(std::uint32_t glyph, std::int32_t width, std::int32_t height, varn_dataview* target) const {
+        if (table->paint == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The face paints no colored glyphs.");
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->paint(self, glyph, width, height, target, failure.getError());
         failure.check(code, kName, "paint");

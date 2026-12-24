@@ -150,18 +150,9 @@ class Overlay final : public haylen::graphics::FrameSourceProvider {
         static_cast<void>(sources.addEntry(handle, 0, 1));
     }
 
-    void beginFrame(const haylen::graphics::FrameSourceClient::Frame& frame) override {}
-    void closeEntry() override {}
-    void prepare() override {}
-    void upload() override {}
-    [[nodiscard]] bool readsScreen() noexcept override {
-        return false;
-    }
-    void renderOffscreen(std::uint64_t entry) override {}
     void composite(std::uint64_t entry, const haylen::graphics::FrameSourceClient::Pass& pass) override {
         ++drawCalls;
     }
-    void endFrame() noexcept override {}
     [[nodiscard]] haylen::graphics::FrameSourceClient::Stats getStats() noexcept override {
         return {.drawCalls = drawCalls};
     }

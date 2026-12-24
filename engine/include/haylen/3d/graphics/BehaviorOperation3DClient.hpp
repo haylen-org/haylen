@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `feaf879c00c7fdcb890f2214e32df0a49fb660be288b6a8ad994e502f2ababc6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `0931bd012f0723ecb590e8cd673f0735825845342314b6f4cd4e95b65b2fb23b`.
 #pragma once
 
 #include <array>
@@ -149,14 +149,8 @@ class BehaviorOperation3DClient final {
         if (table->create == nullptr) {
             return "the function \"create\"";
         }
-        if (table->evaluate == nullptr) {
-            return "the function \"evaluate\"";
-        }
-        if (table->activate == nullptr) {
-            return "the function \"activate\"";
-        }
-        if (table->destroy == nullptr) {
-            return "the function \"destroy\"";
+        if (table->evaluate == nullptr && table->activate == nullptr) {
+            return "one of the functions \"evaluate\" and \"activate\"";
         }
         return {};
     }
@@ -171,12 +165,18 @@ class BehaviorOperation3DClient final {
     }
 
     void evaluate(std::uint64_t node, BehaviorCall3DClient call) const {
+        if (table->evaluate == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->evaluate(self, node, call.getObject(), failure.getError());
         failure.check(code, kName, "evaluate");
     }
 
     void activate(std::uint64_t node, BehaviorCall3DClient call, const BehaviorOperation3DClient::Activation& activation) const {
+        if (table->activate == nullptr) {
+            return;
+        }
         const HaylenGraphics3DBehaviorOperation3DActivation activationValue = BehaviorOperation3DClient::Activation::toC(activation);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->activate(self, node, call.getObject(), &activationValue, failure.getError());
@@ -184,6 +184,9 @@ class BehaviorOperation3DClient final {
     }
 
     void destroy(std::uint64_t node) const noexcept {
+        if (table->destroy == nullptr) {
+            return;
+        }
         table->destroy(self, node);
     }
 

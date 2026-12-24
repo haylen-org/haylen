@@ -360,6 +360,7 @@
         },
         {
           "name": "isAlive",
+          "optional": {"answers": true, "documentation": "The tween runs to its end whatever happens to its target."},
           "documentation": "Whether the target still takes values, which cancels the tween before it writes again once it answers false.",
           "thread": "frame",
           "errors": [],
@@ -371,6 +372,7 @@
         },
         {
           "name": "getDistance",
+          "optional": {"answers": 0, "documentation": "A tween that moves at a speed ends at once."},
           "documentation": "The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed.",
           "thread": "frame",
           "errors": [],

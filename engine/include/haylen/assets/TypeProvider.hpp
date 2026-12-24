@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `88b47b4bb515bc4b99c5ed084bf80ce342250139f0ce51989fed9f89f5c1551c`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `fa09bf64ddb9031e3e59887c0605f5f1ba0aaecb68b8dd3952f4caba66f6cf34`.
 #pragma once
 
 #include <cstdint>
@@ -46,8 +46,8 @@ class TypeProvider {
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     [[nodiscard]] virtual TypeClient::Description describe() noexcept = 0;
-    virtual void listExtensions(HaylenSink extensions) noexcept = 0;
-    virtual void listOptions(HaylenSink options) noexcept = 0;
+    virtual void listExtensions(HaylenSink /*extensions*/) noexcept {}
+    virtual void listOptions(HaylenSink /*options*/) noexcept {}
     [[nodiscard]] virtual AssetClient decode(haylen::io::PackageReaderClient file, const AssetClient::Request& request) = 0;
 
   protected:

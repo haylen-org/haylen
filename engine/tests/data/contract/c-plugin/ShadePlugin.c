@@ -25,22 +25,6 @@ static HaylenString shadeText(const char* text) {
     return value;
 }
 
-static HaylenResult shadeGetSupport(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DSupport* result, HaylenError* error) {
-    (void)self;
-    (void)tier;
-    (void)error;
-    result->state = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_STATE_SUPPORTED;
-    return HAYLEN_RESULT_OK;
-}
-
-static HaylenResult shadeGetNeeds(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DNeeds* result, HaylenError* error) {
-    (void)self;
-    (void)tier;
-    (void)result;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult shadeGetOutputs(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DOutputs* result, HaylenError* error) {
     (void)self;
     (void)tier;
@@ -75,16 +59,8 @@ static HaylenResult shadeRender(void* self, const HaylenGraphics3DViewEffect3DFr
     return drawn == HAYLEN_RESULT_OK ? device->endPass(state->device.self, error) : drawn;
 }
 
-static HaylenResult shadeListTileChanges(void* self, uint32_t reach, HaylenSink changes, HaylenError* error) {
-    (void)self;
-    (void)reach;
-    (void)changes;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult shadeStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenGraphics3DViewEffect3DTable effectTable = {shadeGetSupport, shadeGetNeeds, shadeGetOutputs, shadeRender, shadeListTileChanges};
+    static const HaylenGraphics3DViewEffect3DTable effectTable = {.getOutputs = shadeGetOutputs, .render = shadeRender};
     ShadeState* state = (ShadeState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenGpuDeviceTable* devices = (const HaylenGpuDeviceTable*)state->devices.table;

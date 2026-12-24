@@ -39,13 +39,6 @@ class FrameSourcesTest : public ::testing::Test {
             framebuffer = frame.framebuffer;
             ++begun;
         }
-        void closeEntry() override {}
-        void prepare() override {}
-        void upload() override {}
-        [[nodiscard]] bool readsScreen() noexcept override {
-            return false;
-        }
-        void renderOffscreen(std::uint64_t) override {}
         void composite(std::uint64_t entry, const FrameSourceClient::Pass& pass) override {
             composites.push_back({.entry = entry, .destination = pass.destination, .drawsBefore = gpu.getCurrentFrame().passes.back().draws});
             if (ending != 0) {

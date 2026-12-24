@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `48d596f0f99a656b5aba4c7ce69b9fad6c5c33d8578952b8375038fc897dfc32`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0bc9d8425db027169157d723d928b238992193854ef590ec92f399ea96e1ed54`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenText.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -88,11 +89,8 @@ class FontFormatClient final {
         if (table->getKind == nullptr) {
             return "the function \"getKind\"";
         }
-        if (table->unpack == nullptr) {
-            return "the function \"unpack\"";
-        }
-        if (table->open == nullptr) {
-            return "the function \"open\"";
+        if (table->unpack == nullptr && table->open == nullptr) {
+            return "one of the functions \"unpack\" and \"open\"";
         }
         return {};
     }
@@ -118,12 +116,18 @@ class FontFormatClient final {
     }
 
     void unpack(std::span<const std::byte> file, HaylenSink chunks) const {
+        if (table->unpack == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The format packs no OpenType font.");
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->unpack(self, haylen::core::ContractValues::toC(file), chunks, failure.getError());
         failure.check(code, kName, "unpack");
     }
 
     [[nodiscard]] FontFaceClient open(std::span<const std::byte> file, std::uint32_t index) const {
+        if (table->open == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The format opens no face.");
+        }
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(file), index, &result, failure.getError());

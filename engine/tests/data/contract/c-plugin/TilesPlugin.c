@@ -38,13 +38,6 @@ static HaylenString tilesText(const char* text) {
     return value;
 }
 
-static HaylenResult tileListDependencies(void* self, HaylenSink dependencies, HaylenError* error) {
-    (void)self;
-    (void)dependencies;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult tileFinalize(void* self, HaylenError* error) {
     TilesAsset* asset = (TilesAsset*)self;
     const HaylenGraphicsTexturesTable* textures = (const HaylenGraphicsTexturesTable*)asset->state->textures.table;
@@ -58,16 +51,6 @@ static HaylenResult tileFinalize(void* self, HaylenError* error) {
     options.settings.header.type = HAYLEN_GRAPHICS_TEXTURES_SETTINGS_TYPE;
     options.settings.quietLoss = true;
     return textures->create(asset->state->textures.self, asset->state->owner, &options, &asset->texture, error);
-}
-
-// The engine reloads the assets of a type that hands out one of its objects.
-static HaylenResult tileReload(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error) {
-    const HaylenIoPackageReaderTable* reader = (const HaylenIoPackageReaderTable*)file.table;
-    (void)self;
-    (void)request;
-    reader->release(file.self);
-    error->write(error->user, tilesText("The tiles reload through the engine."), tilesText(""));
-    return HAYLEN_RESULT_UNSUPPORTED;
 }
 
 static HaylenInstance tileGetValue(void* self) {
@@ -114,17 +97,6 @@ static void typeListExtensions(void* self, HaylenSink extensions) {
     extensions.write(extensions.user, &extension);
 }
 
-// A replacement without extensions loads the files of the type that it replaces.
-static void replacementListExtensions(void* self, HaylenSink extensions) {
-    (void)self;
-    (void)extensions;
-}
-
-static void typeListOptions(void* self, HaylenSink options) {
-    (void)self;
-    (void)options;
-}
-
 // Reads the size of a tile through a data view and releases the file.
 static HaylenResult tilesRead(const TilesState* state, HaylenObject file, uint32_t* width, uint32_t* height, HaylenError* error) {
     const HaylenIoPackageReaderTable* reader = (const HaylenIoPackageReaderTable*)file.table;
@@ -157,7 +129,7 @@ static HaylenResult tilesRead(const TilesState* state, HaylenObject file, uint32
 }
 
 static HaylenResult typeDecode(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error) {
-    static const HaylenAssetsAssetTable tileTable = {tileListDependencies, tileFinalize, tileReload, tileGetValue, tileRelease};
+    static const HaylenAssetsAssetTable tileTable = {.finalize = tileFinalize, .getValue = tileGetValue, .release = tileRelease};
     TilesState* state = (TilesState*)self;
     TilesAsset* asset = NULL;
     uint32_t width = 0;
@@ -193,7 +165,7 @@ static uint32_t tilesGetReleases(void* self) {
 }
 
 static HaylenResult tilesReplaceTextures(void* self, HaylenError* error) {
-    static const HaylenAssetsTypeTable replacementTable = {replacementDescribe, replacementListExtensions, typeListOptions, typeDecode};
+    static const HaylenAssetsTypeTable replacementTable = {.describe = replacementDescribe, .decode = typeDecode};
     TilesState* state = (TilesState*)self;
     const HaylenAssetsTypesTable* assetTypes = (const HaylenAssetsTypesTable*)state->assetTypes.table;
     const HaylenObject replacement = {&replacementTable, state};
@@ -211,7 +183,7 @@ static void tilesRetire(void* self) {
 }
 
 static HaylenResult tilesStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenAssetsTypeTable typeTable = {typeDescribe, typeListExtensions, typeListOptions, typeDecode};
+    static const HaylenAssetsTypeTable typeTable = {.describe = typeDescribe, .listExtensions = typeListExtensions, .decode = typeDecode};
     TilesState* state = (TilesState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenAssetsTypesTable* assetTypes = (const HaylenAssetsTypesTable*)state->assetTypes.table;

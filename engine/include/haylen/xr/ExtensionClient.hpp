@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `dff90a060a35378522a3d228da110711e12730c10f3b925880402d4fb935c070`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `79fe6b5e5e8f514997a01e5625c15c7d068b1bae0dee16d788b2f16bbc3e11d9`.
 #pragma once
 
 #include <cstdint>
@@ -60,15 +60,6 @@ class ExtensionClient final {
         if (table->listFeatures == nullptr) {
             return "the function \"listFeatures\"";
         }
-        if (table->start == nullptr) {
-            return "the function \"start\"";
-        }
-        if (table->update == nullptr) {
-            return "the function \"update\"";
-        }
-        if (table->stop == nullptr) {
-            return "the function \"stop\"";
-        }
         return {};
     }
 
@@ -81,12 +72,18 @@ class ExtensionClient final {
     }
 
     void start(SessionClient session, TrackingClient tracking) const {
+        if (table->start == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->start(self, session.getObject(), tracking.getObject(), failure.getError());
         failure.check(code, kName, "start");
     }
 
     void update(SessionClient session, const SessionClient::Frame& frame) const {
+        if (table->update == nullptr) {
+            return;
+        }
         const HaylenXrSessionFrame frameValue = SessionClient::Frame::toC(frame);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, session.getObject(), &frameValue, failure.getError());
@@ -94,6 +91,9 @@ class ExtensionClient final {
     }
 
     void stop(SessionClient session) const noexcept {
+        if (table->stop == nullptr) {
+            return;
+        }
         table->stop(self, session.getObject());
     }
 

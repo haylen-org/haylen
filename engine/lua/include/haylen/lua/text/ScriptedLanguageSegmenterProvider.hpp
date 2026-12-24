@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38a66c479de4f4a36c17504e77b33e0e0dadb6118e36191c20877f2da2c721e4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8327dfc0198832eee7e1db9fb5d10bc88960bcc6910c4e19b82fccddff5c672`.
 #pragma once
 
 #include <cstddef>
@@ -25,11 +25,19 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
         return getObject();
     }
 
+    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {
+        if (!hasMethod(L, index, "segmentScripts") && !hasMethod(L, index, "segmentCharacters") && !hasMethod(L, index, "segmentLines")) {
+            return "one of the functions \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool segmentScripts(std::string_view text, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) override {
         haylen::lua::ContractValues::Lent lent;
         bool result{};
         // clang-format off
-        runMethod("segmentScripts", [&](lua_State* L) {
+        const bool given = tryMethod("segmentScripts", [&](lua_State* L) {
             haylen::lua::Stack::push(L, text);
             pushTextLanguageSegmenterScriptRunList(L, found);
             haylen::lua::ContractValues::pushSink(L, runs, &writeTextLanguageSegmenterScriptRun, lent);
@@ -37,6 +45,9 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::text::LanguageSegmenterProvider::segmentScripts(text, found, runs);
+        }
         return result;
     }
 
@@ -44,7 +55,7 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
         haylen::lua::ContractValues::Lent lent;
         bool result{};
         // clang-format off
-        runMethod("segmentCharacters", [&](lua_State* L) {
+        const bool given = tryMethod("segmentCharacters", [&](lua_State* L) {
             haylen::lua::Stack::push(L, text);
             pushTextLanguageSegmenterCharacterStartList(L, found);
             haylen::lua::ContractValues::pushSink(L, starts, &writeTextLanguageSegmenterCharacterStart, lent);
@@ -52,6 +63,9 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::text::LanguageSegmenterProvider::segmentCharacters(text, found, starts);
+        }
         return result;
     }
 
@@ -59,7 +73,7 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
         haylen::lua::ContractValues::Lent lent;
         bool result{};
         // clang-format off
-        runMethod("segmentLines", [&](lua_State* L) {
+        const bool given = tryMethod("segmentLines", [&](lua_State* L) {
             haylen::lua::Stack::push(L, text);
             haylen::lua::Stack::push(L, language);
             pushTextLanguageSegmenterLineBreakList(L, found);
@@ -68,6 +82,9 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::text::LanguageSegmenterProvider::segmentLines(text, language, found, breaks);
+        }
         return result;
     }
 

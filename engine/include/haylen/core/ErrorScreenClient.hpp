@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `048370270520ff70cbae16ce9f1befec29b159c95f1c74adc1cd03fae86befd2`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `01e1355374232df4d6b34422bccace4b4c34fa78e6aaacd04bdeda181a40c4db`.
 #pragma once
 
 #include <cstdint>
@@ -75,9 +75,6 @@ class ErrorScreenClient final {
         if (table->show == nullptr) {
             return "the function \"show\"";
         }
-        if (table->update == nullptr) {
-            return "the function \"update\"";
-        }
         if (table->render == nullptr) {
             return "the function \"render\"";
         }
@@ -95,6 +92,9 @@ class ErrorScreenClient final {
     }
 
     void update() const {
+        if (table->update == nullptr) {
+            return;
+        }
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, failure.getError());
         failure.check(code, kName, "update");

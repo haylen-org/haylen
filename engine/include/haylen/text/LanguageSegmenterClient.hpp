@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `5460eecd886b9bfb742b5b7463f7d8d109ce860eebdb015024089e38b7238890`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `86ea236d406af579cc4a6f3d3f96e0ffda2b5ac20cfb214268226a7a05c24e9d`.
 #pragma once
 
 #include <array>
@@ -107,19 +107,16 @@ class LanguageSegmenterClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->segmentScripts == nullptr) {
-            return "the function \"segmentScripts\"";
-        }
-        if (table->segmentCharacters == nullptr) {
-            return "the function \"segmentCharacters\"";
-        }
-        if (table->segmentLines == nullptr) {
-            return "the function \"segmentLines\"";
+        if (table->segmentScripts == nullptr && table->segmentCharacters == nullptr && table->segmentLines == nullptr) {
+            return "one of the functions \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\"";
         }
         return {};
     }
 
     [[nodiscard]] bool segmentScripts(std::string_view text, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) const {
+        if (table->segmentScripts == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->segmentScripts(self, haylen::core::ContractValues::toC(text), found.data(), found.size(), runs, &result, failure.getError());
@@ -128,6 +125,9 @@ class LanguageSegmenterClient final {
     }
 
     [[nodiscard]] bool segmentCharacters(std::string_view text, std::span<const HaylenTextLanguageSegmenterCharacterStart> found, HaylenSink starts) const {
+        if (table->segmentCharacters == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->segmentCharacters(self, haylen::core::ContractValues::toC(text), found.data(), found.size(), starts, &result, failure.getError());
@@ -136,6 +136,9 @@ class LanguageSegmenterClient final {
     }
 
     [[nodiscard]] bool segmentLines(std::string_view text, std::string_view language, std::span<const HaylenTextLanguageSegmenterLineBreak> found, HaylenSink breaks) const {
+        if (table->segmentLines == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->segmentLines(self, haylen::core::ContractValues::toC(text), haylen::core::ContractValues::toC(language), found.data(), found.size(), breaks, &result, failure.getError());

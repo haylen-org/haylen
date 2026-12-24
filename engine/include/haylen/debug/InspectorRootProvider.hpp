@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `87c03862ccfd4dc9542bbd67af6d54506e78a3984f8844d918bd94991060c8aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `bf7a040a025233ee2ad5a6bc379160ee73b55edcab94a23ddb6985001f2e1f06`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/InspectorRootClient.hpp"
@@ -42,8 +43,10 @@ class InspectorRootProvider {
 
     [[nodiscard]] virtual std::string_view summarize() = 0;
     [[nodiscard]] virtual std::string_view list(std::string_view path) = 0;
-    virtual void set(std::string_view path, std::string_view value) = 0;
-    virtual void highlight(std::string_view path) noexcept = 0;
+    virtual void set(std::string_view /*path*/, std::string_view /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The value is read only.");
+    }
+    virtual void highlight(std::string_view /*path*/) noexcept {}
 
   protected:
     InspectorRootProvider() = default;

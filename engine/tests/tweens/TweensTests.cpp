@@ -132,9 +132,6 @@ class TweensTest : public ::testing::Test {
         void render(float value, std::int32_t) override {
             progress = value;
         }
-        [[nodiscard]] bool isAlive() noexcept override {
-            return true;
-        }
         [[nodiscard]] float getDistance() noexcept override {
             return 1.0F;
         }

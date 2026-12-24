@@ -34,10 +34,6 @@ class PluginViewsTest : public ::testing::Test {
             return test.contentWindow;
         }
 
-        [[nodiscard]] std::string_view getAccessible() noexcept override {
-            return {};
-        }
-
         void setParams(std::string_view params) noexcept override {
             test.lastParams = params;
         }
@@ -49,12 +45,6 @@ class PluginViewsTest : public ::testing::Test {
         void pointer(const NativeViewClient::Pointer& pointer) override {
             test.pointers.push_back(pointer.position.x);
         }
-
-        void key(const NativeViewClient::Key&) override {}
-
-        void text(std::string_view) noexcept override {}
-
-        void focus(NativeViewClient::FocusEntry) noexcept override {}
 
         void release() noexcept override {
             test.released = true;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `054faf81df04447f9234dda52bf0da609291c01996bb766b648c68e24df5f669`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5504674e99e95df0d22515329649d9b8cbb455f7e81f08fc3f9338d8c1261a68`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -456,22 +456,30 @@ static const uint64_t HAYLEN_GRAPHICS_VIDEOS_STATE_TYPE = 0x1C6B116192139D14ULL;
 // A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsFrameSourceTable {
     // Starts a frame, before the app draws it.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*beginFrame)(void* self, const HaylenGraphicsFrameSourceFrame* frame, HaylenError* error);
     // Ends the entry that the source has open, as a capture begins or ends, so what the app draws next opens an entry in the new destination.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*closeEntry)(void* self, HaylenError* error);
     // Makes what the passes of the frame need, once the app drew the frame and before its textures upload.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*prepare)(void* self, HaylenError* error);
     // Writes the buffers of the frame, once its textures uploaded.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*upload)(void* self, HaylenError* error);
     // Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first.
+    // The pointer may be null. The screen draws straight into its window, so an entry that samples what lies under it finds nothing there.
     bool (*readsScreen)(void* self);
     // Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*renderOffscreen)(void* self, uint64_t entry, HaylenError* error);
     // Draws an entry into the pass of its destination, which the composer opened.
     HaylenResult (*composite)(void* self, uint64_t entry, const HaylenGraphicsFrameSourcePass* pass, HaylenError* error);
     // Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean.
+    // The pointer may be null. A call then does nothing.
     void (*endFrame)(void* self);
     // Returns what the source did in the last frame.
+    // The pointer may be null. The statistics of the app count no passes and no draw calls of the source.
     void (*getStats)(void* self, HaylenGraphicsFrameSourceStats* result);
 } HaylenGraphicsFrameSourceTable;
 

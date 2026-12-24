@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8a836d7a04105ed22fee1bf80a05e9789a86de6ac22fad1851858bc780bf896a`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5078b77a2a8d5cfe5a49443c67cb975a1172587b3574aad5b7c16775a8be4944`.
 #pragma once
 
 #include <cstdint>
@@ -66,12 +66,6 @@ class PlaybackClient final {
         if (table->stop == nullptr) {
             return "the function \"stop\"";
         }
-        if (table->isLocked == nullptr) {
-            return "the function \"isLocked\"";
-        }
-        if (table->getFailure == nullptr) {
-            return "the function \"getFailure\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -93,10 +87,16 @@ class PlaybackClient final {
     }
 
     [[nodiscard]] bool isLocked() const noexcept {
+        if (table->isLocked == nullptr) {
+            return false;
+        }
         return table->isLocked(self);
     }
 
     [[nodiscard]] std::string_view getFailure() const noexcept {
+        if (table->getFailure == nullptr) {
+            return {};
+        }
         return haylen::core::ContractValues::fromC(table->getFailure(self));
     }
 

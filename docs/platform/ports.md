@@ -303,12 +303,6 @@ class ConsolePlayback final : public haylen::audio::PlaybackProvider {
     }
     void start() noexcept override; // The audio thread of the console copies the samples of "mix.render(256)" into each period.
     void stop() noexcept override;
-    bool isLocked() noexcept override {
-        return false;
-    }
-    std::string_view getFailure() noexcept override {
-        return {};
-    }
     void release() noexcept override {
         stop();
         delete this;

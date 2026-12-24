@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `de1fdd5ca215aaf378270f9e13d32a0489a0944567356ec068a95f8a9cd4a7f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `99753aa07f46d0571e9e871678347c55bd41b0bba571b096c98821f524a41abe`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -207,6 +207,7 @@ typedef struct HaylenContentUpdateScreenTable {
     // Shows the screen, once the start of the app waits for content that downloads or that failed to come.
     HaylenResult (*show)(void* self, HaylenError* error);
     // Runs once in each frame while the screen shows, with the progress of the content.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*update)(void* self, const HaylenContentUpdateScreenProgress* progress, HaylenError* error);
     // Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`.
     HaylenResult (*render)(void* self, HaylenError* error);

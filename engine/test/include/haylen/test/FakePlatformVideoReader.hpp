@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9dfd400c9c261fd971dfec6e1bfaa8a6d3081cc536cbf77a7f5650be6670603e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f217dad95b3a181cc447ed69013ecb60149f1d464e5aaa0f7cf7605fb4e032a4`.
 #pragma once
 
 #include <functional>
@@ -61,14 +61,18 @@ class FakePlatformVideoReader final : public haylen::platform::VideoReaderProvid
         calls.emplace_back("play");
         if (answers.play) {
             answers.play(rate);
+            return;
         }
+        haylen::platform::VideoReaderProvider::play(rate);
     }
 
     void pause() noexcept override {
         calls.emplace_back("pause");
         if (answers.pause) {
             answers.pause();
+            return;
         }
+        haylen::platform::VideoReaderProvider::pause();
     }
 
     [[nodiscard]] double getTime() noexcept override {
@@ -76,7 +80,7 @@ class FakePlatformVideoReader final : public haylen::platform::VideoReaderProvid
         if (answers.getTime) {
             return answers.getTime();
         }
-        return {};
+        return haylen::platform::VideoReaderProvider::getTime();
     }
 
     void release() noexcept override {

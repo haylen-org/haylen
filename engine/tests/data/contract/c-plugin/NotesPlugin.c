@@ -94,13 +94,6 @@ static HaylenResult notesCount(const NotesState* state, HaylenObject file, int64
     return result;
 }
 
-static HaylenResult noteListDependencies(void* self, HaylenSink dependencies, HaylenError* error) {
-    (void)self;
-    (void)dependencies;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult noteFinalize(void* self, HaylenError* error) {
     const NotesAsset* asset = (const NotesAsset*)self;
     (void)error;
@@ -153,14 +146,9 @@ static void typeListExtensions(void* self, HaylenSink extensions) {
     extensions.write(extensions.user, &extension);
 }
 
-static void typeListOptions(void* self, HaylenSink options) {
-    (void)self;
-    (void)options;
-}
-
 // Decodes on a thread of the task pool, so it touches nothing of the state but the services, which any thread calls.
 static HaylenResult typeDecode(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error) {
-    static const HaylenAssetsAssetTable noteTable = {noteListDependencies, noteFinalize, noteReload, noteGetValue, noteRelease};
+    static const HaylenAssetsAssetTable noteTable = {.finalize = noteFinalize, .reload = noteReload, .getValue = noteGetValue, .release = noteRelease};
     NotesState* state = (NotesState*)self;
     NotesAsset* asset = NULL;
     int64_t lines = 0;
@@ -204,7 +192,7 @@ static bool noteIsValid(void* self, HaylenInstance target) {
 // Registers the type of the values and adds the asset type under an owner of the plugin, which ends when the plugin stops or retires its type.
 static HaylenResult notesStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static const HaylenCoreTypeAccessorsTable noteAccessors = {noteRead, NULL, NULL, noteIsValid};
-    static const HaylenAssetsTypeTable typeTable = {typeDescribe, typeListExtensions, typeListOptions, typeDecode};
+    static const HaylenAssetsTypeTable typeTable = {.describe = typeDescribe, .listExtensions = typeListExtensions, .decode = typeDecode};
     NotesState* state = (NotesState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenCoreTypesTable* types = (const HaylenCoreTypesTable*)state->types.table;

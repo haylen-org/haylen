@@ -44,14 +44,6 @@ class SurroundTest : public MixerFixture {
         void start() noexcept override {}
         void stop() noexcept override {}
 
-        [[nodiscard]] bool isLocked() noexcept override {
-            return false;
-        }
-
-        [[nodiscard]] std::string_view getFailure() noexcept override {
-            return {};
-        }
-
         void release() noexcept override {
             delete this;
         }

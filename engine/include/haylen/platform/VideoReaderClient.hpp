@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c2821e631a1d66e3c748052c2a837088436c7c7ac4a351c5c7a568a883d43910`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e74d547b2160ae6d5eb6dbffbe68901ff57492b0affcb691688dedc2563d7806`.
 #pragma once
 
 #include <array>
@@ -156,15 +156,6 @@ class VideoReaderClient final {
         if (table->seek == nullptr) {
             return "the function \"seek\"";
         }
-        if (table->play == nullptr) {
-            return "the function \"play\"";
-        }
-        if (table->pause == nullptr) {
-            return "the function \"pause\"";
-        }
-        if (table->getTime == nullptr) {
-            return "the function \"getTime\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -200,14 +191,23 @@ class VideoReaderClient final {
     }
 
     void play(double rate) const noexcept {
+        if (table->play == nullptr) {
+            return;
+        }
         table->play(self, rate);
     }
 
     void pause() const noexcept {
+        if (table->pause == nullptr) {
+            return;
+        }
         table->pause(self);
     }
 
     [[nodiscard]] double getTime() const noexcept {
+        if (table->getTime == nullptr) {
+            return 0.0;
+        }
         return table->getTime(self);
     }
 

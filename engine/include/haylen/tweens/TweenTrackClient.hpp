@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `9e13dfbacb0cd71f9f0bc1477599a18d05c3a7a1303805a992960a2a1821e838`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `9e9ea7def3fb10687300037b663584c8238a5e3cd36203ead6b2313b5a37bdb4`.
 #pragma once
 
 #include <cstdint>
@@ -33,12 +33,6 @@ class TweenTrackClient final {
         if (table->render == nullptr) {
             return "the function \"render\"";
         }
-        if (table->isAlive == nullptr) {
-            return "the function \"isAlive\"";
-        }
-        if (table->getDistance == nullptr) {
-            return "the function \"getDistance\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -58,10 +52,16 @@ class TweenTrackClient final {
     }
 
     [[nodiscard]] bool isAlive() const noexcept {
+        if (table->isAlive == nullptr) {
+            return true;
+        }
         return table->isAlive(self);
     }
 
     [[nodiscard]] float getDistance() const noexcept {
+        if (table->getDistance == nullptr) {
+            return 0.0F;
+        }
         return table->getDistance(self);
     }
 

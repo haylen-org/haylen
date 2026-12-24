@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0267d3e87c12994b78b4d129fe6f97cf1570ff99a405260e2374cecaa0802325`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `4a96ed5204e4182f9db1abe3cab33d399be691f07f6090fbcca225bcb2723c26`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,9 @@ class FakeTextShaper final : public haylen::text::ShaperProvider {
         calls.emplace_back("releaseFont");
         if (answers.releaseFont) {
             answers.releaseFont(font);
+            return;
         }
+        haylen::text::ShaperProvider::releaseFont(font);
     }
 };
 

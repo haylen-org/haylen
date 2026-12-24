@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2d33502700b369fec5c5ab6ec98db2212e25147dc4062b77e519e80d4c5e7cdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `67a500ad5506035f6027bb6df371846941e2cca00825ad01f2ffd43a23ce224a`.
 #pragma once
 
 #include <cstdint>
@@ -39,11 +39,15 @@ class ViewEffect3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual ViewEffect3DClient::Support getSupport(ViewEffect3DClient::Tier tier) = 0;
-    [[nodiscard]] virtual ViewEffect3DClient::Needs getNeeds(ViewEffect3DClient::Tier tier) = 0;
+    [[nodiscard]] virtual ViewEffect3DClient::Support getSupport(ViewEffect3DClient::Tier /*tier*/) {
+        return {};
+    }
+    [[nodiscard]] virtual ViewEffect3DClient::Needs getNeeds(ViewEffect3DClient::Tier /*tier*/) {
+        return {};
+    }
     [[nodiscard]] virtual ViewEffect3DClient::Outputs getOutputs(ViewEffect3DClient::Tier tier) = 0;
     [[nodiscard]] virtual bool render(const ViewEffect3DClient::Frame& frame) = 0;
-    virtual void listTileChanges(std::uint32_t reach, HaylenSink changes) = 0;
+    virtual void listTileChanges(std::uint32_t /*reach*/, HaylenSink /*changes*/) {}
 
   protected:
     ViewEffect3DProvider() = default;

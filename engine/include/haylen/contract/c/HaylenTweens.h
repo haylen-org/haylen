@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `18009a18899017667fe89bcf55ae0e70b72665a9aa834ec24a0283bd77c7cd0a`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `da5adb1fb25d1b84c265ac9bcdaa34406ac56acc6cddc7d14e49b15a6df475d7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -140,8 +140,10 @@ typedef struct HaylenTweensTweenTrackTable {
     // Writes the values at the eased progress.
     HaylenResult (*render)(void* self, float progress, int32_t loops, HaylenError* error);
     // Whether the target still takes values, which cancels the tween before it writes again once it answers false.
+    // The pointer may be null. The tween runs to its end whatever happens to its target.
     bool (*isAlive)(void* self);
     // The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed.
+    // The pointer may be null. A tween that moves at a speed ends at once.
     float (*getDistance)(void* self);
     // Lets go of the track.
     void (*release)(void* self);

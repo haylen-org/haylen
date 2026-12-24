@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9dce5ca4f2f0b1d3c77dfec2a1d46c646d0f799653a33661fb19ec80b8f88923`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d8c409140421ceed28fbb81e17d227ab1d1ce8e8cfc5719fb8c6424eedb298ff`.
 #pragma once
 
 #include <cstddef>
@@ -42,10 +42,14 @@ class ApplicationProvider {
     }
 
     virtual void start(std::span<const std::byte> entry, ApplicationClient::Form form, const HaylenKernel* engine) = 0;
-    [[nodiscard]] virtual ApplicationClient::Change reload(std::string_view path, std::span<const std::byte> source) = 0;
-    virtual void receiveDebugMessage(std::string_view message) noexcept = 0;
-    virtual void disconnectDebugger() noexcept = 0;
-    [[nodiscard]] virtual bool isHalted() noexcept = 0;
+    [[nodiscard]] virtual ApplicationClient::Change reload(std::string_view /*path*/, std::span<const std::byte> /*source*/) {
+        return ApplicationClient::Change::Restart;
+    }
+    virtual void receiveDebugMessage(std::string_view /*message*/) noexcept {}
+    virtual void disconnectDebugger() noexcept {}
+    [[nodiscard]] virtual bool isHalted() noexcept {
+        return false;
+    }
     virtual void stop() noexcept = 0;
 
   protected:

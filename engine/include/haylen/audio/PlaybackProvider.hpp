@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `3628bc3f8ef509889dffcd9b617161d215c9af4fa11e075f406144c0813712ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2c5569911dc1eb6ee2363b1c837ab9480852c95e7c63fcfdcf741ebab07ceac9`.
 #pragma once
 
 #include <cstdint>
@@ -42,8 +42,12 @@ class PlaybackProvider {
     [[nodiscard]] virtual PlaybackClient::Format getFormat() noexcept = 0;
     virtual void start() noexcept = 0;
     virtual void stop() noexcept = 0;
-    [[nodiscard]] virtual bool isLocked() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getFailure() noexcept = 0;
+    [[nodiscard]] virtual bool isLocked() noexcept {
+        return false;
+    }
+    [[nodiscard]] virtual std::string_view getFailure() noexcept {
+        return {};
+    }
     virtual void release() noexcept = 0;
 
   protected:

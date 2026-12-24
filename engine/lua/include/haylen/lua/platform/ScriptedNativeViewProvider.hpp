@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe49481c30c817facfac61d5bd7b7bd522470346ab12850bb20b8178e0b44bfb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6e9c560aff7569e2be076161fcece01290463ea9669e5b54ab7bbe81bbe596a7`.
 #pragma once
 
 #include <cstddef>
@@ -40,11 +40,14 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
     void setParams(std::string_view params) noexcept override {
         try {
             // clang-format off
-            runMethod("setParams", [&](lua_State* L) {
+            const bool given = tryMethod("setParams", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, params);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::platform::NativeViewProvider::setParams(params);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -52,30 +55,39 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
 
     void pointer(const haylen::platform::NativeViewClient::Pointer& pointer) override {
         // clang-format off
-        runMethod("pointer", [&](lua_State* L) {
+        const bool given = tryMethod("pointer", [&](lua_State* L) {
             pushPlatformNativeViewPointer(L, pointer);
             callMethod(L, 1, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::platform::NativeViewProvider::pointer(pointer);
+        }
     }
 
     void key(const haylen::platform::NativeViewClient::Key& key) override {
         // clang-format off
-        runMethod("key", [&](lua_State* L) {
+        const bool given = tryMethod("key", [&](lua_State* L) {
             pushPlatformNativeViewKey(L, key);
             callMethod(L, 1, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::platform::NativeViewProvider::key(key);
+        }
     }
 
     void text(std::string_view text) noexcept override {
         try {
             // clang-format off
-            runMethod("text", [&](lua_State* L) {
+            const bool given = tryMethod("text", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, text);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::platform::NativeViewProvider::text(text);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -84,11 +96,14 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
     void focus(haylen::platform::NativeViewClient::FocusEntry entry) noexcept override {
         try {
             // clang-format off
-            runMethod("focus", [&](lua_State* L) {
+            const bool given = tryMethod("focus", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, entry);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::platform::NativeViewProvider::focus(entry);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -97,10 +112,13 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
     void blur() noexcept override {
         try {
             // clang-format off
-            runMethod("blur", [&](lua_State* L) {
+            const bool given = tryMethod("blur", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::platform::NativeViewProvider::blur();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }

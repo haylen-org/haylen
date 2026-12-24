@@ -272,7 +272,7 @@ static void typeListExtensions(void* self, HaylenSink extensions) {
 }
 
 // The plugin adds its type in its start, under an owner that ends when it stops.
-static const HaylenAssetsTypeTable typeTable = {typeDescribe, typeListExtensions, typeListOptions, typeDecode};
+static const HaylenAssetsTypeTable typeTable = {.describe = typeDescribe, .listExtensions = typeListExtensions, .decode = typeDecode};
 const HaylenObject type = {&typeTable, state};
 return assetTypes->add(state->assetTypes.self, type, state->owner, &state->heightMaps, error);
 ```

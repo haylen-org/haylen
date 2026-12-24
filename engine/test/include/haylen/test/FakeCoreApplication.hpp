@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3927853055d0226e425465be98811ee5eb12b01d7c8cfa5cab96b866a6b3b8a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5ab3cdc6ab8af571bb0c8ab7c001b9a9a2c669dcc8935336661123c5d31d5d76`.
 #pragma once
 
 #include <functional>
@@ -36,21 +36,25 @@ class FakeCoreApplication final : public haylen::core::ApplicationProvider {
         if (answers.reload) {
             return answers.reload(path, source);
         }
-        return {};
+        return haylen::core::ApplicationProvider::reload(path, source);
     }
 
     void receiveDebugMessage(std::string_view message) noexcept override {
         calls.emplace_back("receiveDebugMessage");
         if (answers.receiveDebugMessage) {
             answers.receiveDebugMessage(message);
+            return;
         }
+        haylen::core::ApplicationProvider::receiveDebugMessage(message);
     }
 
     void disconnectDebugger() noexcept override {
         calls.emplace_back("disconnectDebugger");
         if (answers.disconnectDebugger) {
             answers.disconnectDebugger();
+            return;
         }
+        haylen::core::ApplicationProvider::disconnectDebugger();
     }
 
     [[nodiscard]] bool isHalted() noexcept override {
@@ -58,7 +62,7 @@ class FakeCoreApplication final : public haylen::core::ApplicationProvider {
         if (answers.isHalted) {
             return answers.isHalted();
         }
-        return {};
+        return haylen::core::ApplicationProvider::isHalted();
     }
 
     void stop() noexcept override {

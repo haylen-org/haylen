@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `7cf9d38da01c281f2b46644b30be43e6cc4db73a997fdc7d2f330f33ab520313`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `af4359a0ce059ce1eeca7da5fc8e39f6097f234d17334d6bb99f8bd3c13b09a2`.
 #pragma once
 
 #include <functional>
@@ -34,14 +34,18 @@ class FakeNodesComponentType final : public haylen::nodes::ComponentTypeProvider
         calls.emplace_back("destroy");
         if (answers.destroy) {
             answers.destroy(component);
+            return;
         }
+        haylen::nodes::ComponentTypeProvider::destroy(component);
     }
 
     void run(haylen::nodes::Phase phase, const haylen::nodes::ComponentTypeClient::Batch& batch) override {
         calls.emplace_back("run");
         if (answers.run) {
             answers.run(phase, batch);
+            return;
         }
+        haylen::nodes::ComponentTypeProvider::run(phase, batch);
     }
 
     [[nodiscard]] bool isAnimating(std::span<const HaylenInstance> components) noexcept override {
@@ -49,7 +53,7 @@ class FakeNodesComponentType final : public haylen::nodes::ComponentTypeProvider
         if (answers.isAnimating) {
             return answers.isAnimating(components);
         }
-        return {};
+        return haylen::nodes::ComponentTypeProvider::isAnimating(components);
     }
 };
 

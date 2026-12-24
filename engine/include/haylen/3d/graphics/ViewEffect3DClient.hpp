@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `48d0da513872a859d94d990542dd4de2bb495e732e3ea5d00cbf77ab63a1bf0d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5f9027403db0ce67a8a87aab37f3eb464ba038593901217ff4070bdf7e1e0b75`.
 #pragma once
 
 #include <array>
@@ -396,25 +396,19 @@ class ViewEffect3DClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->getSupport == nullptr) {
-            return "the function \"getSupport\"";
-        }
-        if (table->getNeeds == nullptr) {
-            return "the function \"getNeeds\"";
-        }
         if (table->getOutputs == nullptr) {
             return "the function \"getOutputs\"";
         }
         if (table->render == nullptr) {
             return "the function \"render\"";
         }
-        if (table->listTileChanges == nullptr) {
-            return "the function \"listTileChanges\"";
-        }
         return {};
     }
 
     [[nodiscard]] ViewEffect3DClient::Support getSupport(ViewEffect3DClient::Tier tier) const {
+        if (table->getSupport == nullptr) {
+            return {};
+        }
         HaylenGraphics3DViewEffect3DSupport result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getSupport(self, static_cast<std::uint32_t>(tier), &result, failure.getError());
@@ -423,6 +417,9 @@ class ViewEffect3DClient final {
     }
 
     [[nodiscard]] ViewEffect3DClient::Needs getNeeds(ViewEffect3DClient::Tier tier) const {
+        if (table->getNeeds == nullptr) {
+            return {};
+        }
         HaylenGraphics3DViewEffect3DNeeds result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getNeeds(self, static_cast<std::uint32_t>(tier), &result, failure.getError());
@@ -448,6 +445,9 @@ class ViewEffect3DClient final {
     }
 
     void listTileChanges(std::uint32_t reach, HaylenSink changes) const {
+        if (table->listTileChanges == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listTileChanges(self, reach, changes, failure.getError());
         failure.check(code, kName, "listTileChanges");

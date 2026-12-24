@@ -819,7 +819,7 @@ void HazePlugin::start(haylen::core::Engine& engine) {
 
 ### Effects of plugins of any language
 
-A plugin of any language adds an effect through the service `haylen.graphics3d.ViewEffects3D` of the plugin contract, under a name and an owner. Its object follows the interface `haylen.graphics3d.ViewEffect3D`, which has the functions of the C++ class: `getSupport`, `getNeeds` and `getOutputs` say how the effect runs on the tier, what it reads and which images it writes, `render` draws it, and `listTileChanges` says what it draws differently in the tiles of a capture. A camera names the effect in its `effects` like a built-in one.
+A plugin of any language adds an effect through the service `haylen.graphics3d.ViewEffects3D` of the plugin contract, under a name and an owner. Its object follows the interface `haylen.graphics3d.ViewEffect3D`, which has the functions of the C++ class: `getSupport`, `getNeeds` and `getOutputs` say how the effect runs on the tier, what it reads and which images it writes, `render` draws it, and `listTileChanges` says what it draws differently in the tiles of a capture. Only `getOutputs` and `render` are required, and an effect without `getSupport` runs in full on every device. A camera names the effect in its `effects` like a built-in one.
 
 The frame that `render` receives names every image by its id. The effect draws on the [device of the app](../graphics/rhi.md#the-device-of-the-app), which takes those ids as the images of its passes and its draws. A program of the effect reads the depth and the normals with the numbers of each eye, and a pass covers both eyes of a view of two eyes with `views` set to the count of the eyes. This effect lets a part of the light of the sky reach the surfaces of a view:
 
@@ -840,12 +840,6 @@ class Dusk final : public haylen::graphics3d::ViewEffect3DProvider {
   public:
     explicit Dusk(Graphics value) : device(value) {}
 
-    Effect::Support getSupport(Effect::Tier) override {
-        return {.state = Effect::State::Supported};
-    }
-    Effect::Needs getNeeds(Effect::Tier) override {
-        return {};
-    }
     Effect::Outputs getOutputs(Effect::Tier) override {
         // The red channel, which holds the share of the light of the sky.
         return {.occlusion = 1};
@@ -856,7 +850,6 @@ class Dusk final : public haylen::graphics3d::ViewEffect3DProvider {
         device.endPass();
         return false;
     }
-    void listTileChanges(std::uint32_t, HaylenSink) override {}
 
   private:
     Graphics device;

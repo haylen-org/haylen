@@ -373,6 +373,7 @@
         },
         {
           "name": "setParams",
+          "optional": {"answers": null},
           "documentation": "Hands the view the parameters that its node holds now.",
           "thread": "frame",
           "errors": [],
@@ -382,6 +383,7 @@
         },
         {
           "name": "pointer",
+          "optional": {"answers": null},
           "documentation": "Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture.",
           "thread": "frame",
           "errors": ["unsupported"],
@@ -391,6 +393,7 @@
         },
         {
           "name": "key",
+          "optional": {"answers": null},
           "documentation": "Hands a view of the `texture` or the `stream` mode a key while its node holds the focus.",
           "thread": "frame",
           "errors": ["unsupported"],
@@ -400,6 +403,7 @@
         },
         {
           "name": "text",
+          "optional": {"answers": null},
           "documentation": "Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus.",
           "thread": "frame",
           "errors": [],
@@ -409,6 +413,7 @@
         },
         {
           "name": "focus",
+          "optional": {"answers": null},
           "documentation": "Gives the view the focus of the keyboard as the focus of the GUI moves onto its node.",
           "thread": "frame",
           "errors": [],
@@ -418,6 +423,7 @@
         },
         {
           "name": "blur",
+          "optional": {"answers": null},
           "documentation": "Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again.",
           "thread": "frame",
           "errors": [],
@@ -513,6 +519,7 @@
       "functions": [
         {
           "name": "getWindow",
+          "optional": {"answers": 0, "documentation": "The view has no child window, so it shows only in the `stream` mode."},
           "documentation": "Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode.",
           "thread": "frame",
           "errors": [],
@@ -521,6 +528,7 @@
         },
         {
           "name": "getAccessible",
+          "optional": {"answers": null, "documentation": "Screen readers find nothing inside the view."},
           "documentation": "Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made.",
           "thread": "frame",
           "errors": [],
@@ -529,6 +537,7 @@
         },
         {
           "name": "setParams",
+          "optional": {"answers": null},
           "documentation": "Takes the parameters that the node holds now, every time the app changes them.",
           "thread": "frame",
           "errors": [],
@@ -538,6 +547,7 @@
         },
         {
           "name": "setVisible",
+          "optional": {"answers": null},
           "documentation": "Hears that the view hides or shows again, such as when its node scrolls out of sight.",
           "thread": "frame",
           "errors": [],
@@ -547,6 +557,7 @@
         },
         {
           "name": "pointer",
+          "optional": {"answers": null},
           "documentation": "In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view.",
           "thread": "frame",
           "errors": ["unsupported"],
@@ -556,6 +567,7 @@
         },
         {
           "name": "key",
+          "optional": {"answers": null},
           "documentation": "In the `stream` mode, takes a key that the node takes while it holds the focus.",
           "thread": "frame",
           "errors": ["unsupported"],
@@ -565,6 +577,7 @@
         },
         {
           "name": "text",
+          "optional": {"answers": null},
           "documentation": "In the `stream` mode, takes the text that a key typed while the node holds the focus.",
           "thread": "frame",
           "errors": [],
@@ -574,6 +587,7 @@
         },
         {
           "name": "focus",
+          "optional": {"answers": null},
           "documentation": "Takes the focus of the keyboard at the first or the last control of the view.",
           "thread": "frame",
           "errors": [],
@@ -688,6 +702,7 @@
         },
         {
           "name": "play",
+          "optional": {"answers": null},
           "documentation": "Plays a reader with a clock of its own at a rate, while other readers ignore it.",
           "thread": "frame",
           "errors": [],
@@ -697,6 +712,7 @@
         },
         {
           "name": "pause",
+          "optional": {"answers": null},
           "documentation": "Pauses a reader with a clock of its own, while other readers ignore it.",
           "thread": "frame",
           "errors": [],
@@ -704,6 +720,7 @@
         },
         {
           "name": "getTime",
+          "optional": {"answers": 0, "documentation": "The playback keeps the time itself, as for every reader without a clock of its own."},
           "documentation": "Answers the time that a reader with a clock of its own shows, or 0 for other readers.",
           "thread": "frame",
           "errors": [],

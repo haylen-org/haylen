@@ -117,6 +117,7 @@
         },
         {
           "name": "listExtensions",
+          "optional": {"answers": null},
           "documentation": "Writes the extensions of the files that load as the type into the sink, none for a type that every load names.",
           "thread": "frame",
           "errors": [],
@@ -130,6 +131,7 @@
         },
         {
           "name": "listOptions",
+          "optional": {"answers": null},
           "documentation": "Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts.",
           "thread": "frame",
           "errors": [],
@@ -213,6 +215,7 @@
       "functions": [
         {
           "name": "listDependencies",
+          "optional": {"answers": null},
           "documentation": "Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded.",
           "thread": "frame",
           "errors": [
@@ -228,6 +231,7 @@
         },
         {
           "name": "finalize",
+          "optional": {"answers": null},
           "documentation": "Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out.",
           "thread": "frame",
           "errors": [
@@ -237,6 +241,7 @@
         },
         {
           "name": "reload",
+          "optional": {"fails": "The asset does not reload."},
           "documentation": "Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails.",
           "thread": "frame",
           "errors": [

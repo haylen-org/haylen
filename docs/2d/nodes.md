@@ -493,8 +493,6 @@ class Spinner final : public haylen::nodes::ComponentTypeProvider {
         return {.type = type, .pointer = &spins.back()};
     }
 
-    void destroy(HaylenInstance) noexcept override {}
-
     void run(haylen::nodes::Phase, const haylen::nodes::ComponentTypeClient::Batch& batch) override {
         for (std::size_t index = 0; index < batch.components.size(); ++index) {
             const HaylenInstance node = batch.nodes[index];

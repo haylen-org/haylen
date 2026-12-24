@@ -29,13 +29,6 @@ class NativeInteropTest : public ::testing::Test {
         static constexpr std::uint64_t kScreen = 1;
         static constexpr std::uint64_t kOffscreen = 2;
 
-        void beginFrame(const FrameSourceClient::Frame&) override {}
-        void closeEntry() override {}
-        void prepare() override {}
-        void upload() override {}
-        [[nodiscard]] bool readsScreen() noexcept override {
-            return false;
-        }
         // The composer asks for the images of every entry before the passes of the frame, and only the offscreen entry fills one.
         void renderOffscreen(std::uint64_t entry) override {
             if (entry != kOffscreen) {
@@ -64,10 +57,6 @@ class NativeInteropTest : public ::testing::Test {
             } catch (const core::ContractError& error) {
                 failure = error.getResult();
             }
-        }
-        void endFrame() noexcept override {}
-        [[nodiscard]] FrameSourceClient::Stats getStats() noexcept override {
-            return {};
         }
 
         gpu::NativeInteropClient interop;

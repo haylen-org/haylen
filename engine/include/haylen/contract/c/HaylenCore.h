@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5797b116f3cacfed4313252cd8806d6c9cc9f4a927756eac17c00442d813c024`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4f493b09b94b3c21e44957f3f1dc4a6d841893f28f0993a16a19828e6acbe8be`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -579,6 +579,7 @@ typedef struct HaylenCoreErrorScreenTable {
     // Shows an error, in place of the error that showed before when one did.
     HaylenResult (*show)(void* self, const HaylenCoreErrorScreenError* stopped, HaylenError* error);
     // Runs once in each frame while the screen shows, after the input of the frame.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*update)(void* self, HaylenError* error);
     // Draws the screen in each frame that draws while it shows, through `haylen.graphics2d.Canvases2D`, in place of the views of the app.
     HaylenResult (*render)(void* self, HaylenError* error);
@@ -605,12 +606,16 @@ typedef struct HaylenCoreApplicationTable {
     // Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence.
     HaylenResult (*start)(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error);
     // Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call.
+    // The pointer may be null. Every changed source starts the app again.
     HaylenResult (*reload)(void* self, HaylenString path, HaylenBytes source, uint32_t* result, HaylenError* error);
     // Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.
+    // The pointer may be null. A call then does nothing.
     void (*receiveDebugMessage)(void* self, HaylenString message);
     // Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go.
+    // The pointer may be null. A call then does nothing.
     void (*disconnectDebugger)(void* self);
     // Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive.
+    // The pointer may be null. The frames of the app go on, since its code never halts.
     bool (*isHalted)(void* self);
     // Stops the app before the plugins of its engine stop, such as before a restart.
     void (*stop)(void* self);

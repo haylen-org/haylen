@@ -158,13 +158,6 @@ static HaylenResult leversRun(void* self, uint32_t phase, const HaylenNodesCompo
     return HAYLEN_RESULT_OK;
 }
 
-static bool leversIsAnimating(void* self, const HaylenInstance* components, size_t componentsCount) {
-    (void)self;
-    (void)components;
-    (void)componentsCount;
-    return false;
-}
-
 static HaylenResult leversAddValues(LeversState* state, HaylenError* error) {
     static const HaylenCoreTypeAccessorsTable accessorsTable = {leversRead, leversWrite, leversInvoke, leversIsValid};
     static const uint32_t marks[] = {HAYLEN_CORE_TYPES_MARK_SERIALIZE};
@@ -191,7 +184,7 @@ static HaylenResult leversAddValues(LeversState* state, HaylenError* error) {
 }
 
 static HaylenResult leversStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenNodesComponentTypeTable leverTable = {leversCreate, leversDestroy, leversRun, leversIsAnimating};
+    static const HaylenNodesComponentTypeTable leverTable = {.create = leversCreate, .destroy = leversDestroy, .run = leversRun};
     static const uint32_t dimensions[] = {2, 3};
     static const uint32_t phases[] = {HAYLEN_NODES_PHASE_UPDATE};
     LeversState* state = (LeversState*)self;

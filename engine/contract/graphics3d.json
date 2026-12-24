@@ -4526,6 +4526,7 @@
         },
         {
           "name": "getJitter",
+          "optional": {"answers": null, "documentation": "The samples of the view stand at the center of each pixel in every frame."},
           "documentation": "Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center.",
           "thread": "frame",
           "errors": [
@@ -4970,6 +4971,7 @@
           ]
         }
       ],
+      "requiresOne": [["evaluate", "activate"]],
       "functions": [
         {
           "name": "create",
@@ -4999,6 +5001,7 @@
         },
         {
           "name": "evaluate",
+          "optional": {"answers": null},
           "documentation": "Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.",
           "thread": "frame",
           "errors": [
@@ -5020,6 +5023,7 @@
         },
         {
           "name": "activate",
+          "optional": {"answers": null},
           "documentation": "Runs a node that a flow or its trigger activates.",
           "thread": "frame",
           "errors": [
@@ -5047,6 +5051,7 @@
         },
         {
           "name": "destroy",
+          "optional": {"answers": null},
           "documentation": "Lets go of a node once no graph runs it.",
           "thread": "frame",
           "errors": [],
@@ -5272,6 +5277,7 @@
         },
         {
           "name": "destroy",
+          "optional": {"answers": null},
           "documentation": "Lets go of a control that its app no longer holds.",
           "thread": "frame",
           "errors": [],
@@ -5680,6 +5686,7 @@
       "functions": [
         {
           "name": "getSupport",
+          "optional": {"answers": null, "documentation": "The effect runs in full on every device."},
           "documentation": "Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones.",
           "thread": "frame",
           "errors": [
@@ -5699,6 +5706,7 @@
         },
         {
           "name": "getNeeds",
+          "optional": {"answers": null, "documentation": "The view draws nothing more for the effect than its depth and its normals."},
           "documentation": "Returns what the effect reads of a view beyond its depth and normals.",
           "thread": "frame",
           "errors": [
@@ -5757,6 +5765,7 @@
         },
         {
           "name": "listTileChanges",
+          "optional": {"answers": null},
           "documentation": "Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view.",
           "thread": "frame",
           "errors": [

@@ -899,7 +899,6 @@ class StudioErrorScreen final : public haylen::core::ErrorScreenProvider {
     void show(const haylen::core::ErrorScreenClient::Error& stopped) override {
         report = std::string(stopped.report);
     }
-    void update() override {}
     void render() override {
         // Draw the report through haylen.graphics2d.Canvases2D.
     }

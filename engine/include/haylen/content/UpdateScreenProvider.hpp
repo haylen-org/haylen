@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `84452f0ab5e76ee3b0d30171af1ba2661ace03a4cde5342fc7aac6b11a404cfd`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `059ad740aa1a2e595ec479cc198773017a3d532c0cabf7fbac22de4f091132f1`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class UpdateScreenProvider {
     }
 
     virtual void show() = 0;
-    virtual void update(const UpdateScreenClient::Progress& progress) = 0;
+    virtual void update(const UpdateScreenClient::Progress& /*progress*/) {}
     virtual void render() = 0;
     virtual void hide() noexcept = 0;
 

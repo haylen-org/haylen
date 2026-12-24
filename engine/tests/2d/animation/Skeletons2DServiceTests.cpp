@@ -54,12 +54,8 @@ class Skeletons2DServiceTest : public ::testing::Test {
           public:
             Puppet(Skeletons2DClient skeletonsClient, HaylenHandle puppetAtlas) noexcept : skeletons(skeletonsClient), atlas(puppetAtlas) {}
 
-            void listDependencies(HaylenSink) override {}
             void finalize() override {
                 skeleton = skeletons.create(0, {.document = kPuppet, .atlas = atlas});
-            }
-            void reload(io::PackageReaderClient file, const assets::AssetClient::Request&) override {
-                file.release();
             }
             [[nodiscard]] HaylenInstance getValue() noexcept override {
                 return skeletons.getInstance(skeleton);
@@ -86,7 +82,6 @@ class Skeletons2DServiceTest : public ::testing::Test {
             const HaylenAssetsTypeExtension extension = assets::TypeClient::Extension::toC({.text = ".puppet"});
             extensions.write(extensions.user, &extension);
         }
-        void listOptions(HaylenSink) noexcept override {}
         [[nodiscard]] assets::AssetClient decode(io::PackageReaderClient file, const assets::AssetClient::Request&) override {
             file.release();
             return puppet.getClient();

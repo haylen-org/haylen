@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `937cd9eed58e878c498c4d575b1d98a31c825ab09e3c9ee30f0c139e2fa2e882`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `53c5e49db7baba359de7a5dfcfb4c6f1ccf5cf1562c9b391744dc74a3c6c367a`.
 #pragma once
 
 #include <functional>
@@ -31,28 +31,36 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
         calls.emplace_back("beginFrame");
         if (answers.beginFrame) {
             answers.beginFrame(frame);
+            return;
         }
+        haylen::graphics::FrameSourceProvider::beginFrame(frame);
     }
 
     void closeEntry() override {
         calls.emplace_back("closeEntry");
         if (answers.closeEntry) {
             answers.closeEntry();
+            return;
         }
+        haylen::graphics::FrameSourceProvider::closeEntry();
     }
 
     void prepare() override {
         calls.emplace_back("prepare");
         if (answers.prepare) {
             answers.prepare();
+            return;
         }
+        haylen::graphics::FrameSourceProvider::prepare();
     }
 
     void upload() override {
         calls.emplace_back("upload");
         if (answers.upload) {
             answers.upload();
+            return;
         }
+        haylen::graphics::FrameSourceProvider::upload();
     }
 
     [[nodiscard]] bool readsScreen() noexcept override {
@@ -60,14 +68,16 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
         if (answers.readsScreen) {
             return answers.readsScreen();
         }
-        return {};
+        return haylen::graphics::FrameSourceProvider::readsScreen();
     }
 
     void renderOffscreen(std::uint64_t entry) override {
         calls.emplace_back("renderOffscreen");
         if (answers.renderOffscreen) {
             answers.renderOffscreen(entry);
+            return;
         }
+        haylen::graphics::FrameSourceProvider::renderOffscreen(entry);
     }
 
     void composite(std::uint64_t entry, const haylen::graphics::FrameSourceClient::Pass& pass) override {
@@ -81,7 +91,9 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
         calls.emplace_back("endFrame");
         if (answers.endFrame) {
             answers.endFrame();
+            return;
         }
+        haylen::graphics::FrameSourceProvider::endFrame();
     }
 
     [[nodiscard]] haylen::graphics::FrameSourceClient::Stats getStats() noexcept override {
@@ -89,7 +101,7 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
         if (answers.getStats) {
             return answers.getStats();
         }
-        return {};
+        return haylen::graphics::FrameSourceProvider::getStats();
     }
 };
 

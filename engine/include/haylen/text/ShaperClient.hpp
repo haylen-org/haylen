@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `248dd355cee50f8dc2882aea67ede3aa977e7cb0094cd1057e06104592de0e5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `258ebc413d8fb9a7dc52d9f856cdeb7ebb1f5b75a7f8e24b70484a5b7db92944`.
 #pragma once
 
 #include <cstddef>
@@ -134,9 +134,6 @@ class ShaperClient final {
         if (table->shape == nullptr) {
             return "the function \"shape\"";
         }
-        if (table->releaseFont == nullptr) {
-            return "the function \"releaseFont\"";
-        }
         return {};
     }
 
@@ -151,6 +148,9 @@ class ShaperClient final {
     }
 
     void releaseFont(std::uint64_t font) const noexcept {
+        if (table->releaseFont == nullptr) {
+            return;
+        }
         table->releaseFont(self, font);
     }
 

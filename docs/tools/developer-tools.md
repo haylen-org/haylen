@@ -259,8 +259,6 @@ class TinyValues final : public debug::InspectorRootProvider {
         speed = std::stod(std::string(value));
     }
 
-    void highlight(std::string_view path) noexcept override {}
-
   private:
     double speed = 2.0;
     std::string listed;

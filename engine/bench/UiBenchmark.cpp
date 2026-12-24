@@ -157,12 +157,6 @@ class UiBenchmark final {
             void update(const platform::NativeViewClient::Frame&) override {
                 ++owner.placed;
             }
-            void setParams(std::string_view) noexcept override {}
-            void pointer(const platform::NativeViewClient::Pointer&) override {}
-            void key(const platform::NativeViewClient::Key&) override {}
-            void text(std::string_view) noexcept override {}
-            void focus(platform::NativeViewClient::FocusEntry) noexcept override {}
-            void blur() noexcept override {}
             void release() noexcept override {
                 callback.release();
             }

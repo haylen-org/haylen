@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4f12036681aa2566ca1f189ccd257217062fc27e069bc13192efab4953155068`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b22f37ce43e911beba9f342efc29e8abaa79003271183fcadb36b710f8108b35`.
 #pragma once
 
 #include <functional>
@@ -34,7 +34,7 @@ class FakeGraphics3DAntialiasing3D final : public haylen::graphics3d::Antialiasi
         if (answers.getJitter) {
             return answers.getJitter(frame, enlargement);
         }
-        return {};
+        return haylen::graphics3d::Antialiasing3DProvider::getJitter(frame, enlargement);
     }
 
     [[nodiscard]] haylen::graphics3d::Antialiasing3DClient::Result render(const haylen::graphics3d::Antialiasing3DClient::Frame& frame) override {

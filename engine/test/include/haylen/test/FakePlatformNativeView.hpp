@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f50858f4e6e0a28c0265da8f8952143f5d8ccf9fb8c6097336f1574108affb02`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fce299ec246495110121ad848120279541720171896d8611c096478c43ba1cef`.
 #pragma once
 
 #include <functional>
@@ -37,42 +37,54 @@ class FakePlatformNativeView final : public haylen::platform::NativeViewProvider
         calls.emplace_back("setParams");
         if (answers.setParams) {
             answers.setParams(params);
+            return;
         }
+        haylen::platform::NativeViewProvider::setParams(params);
     }
 
     void pointer(const haylen::platform::NativeViewClient::Pointer& pointer) override {
         calls.emplace_back("pointer");
         if (answers.pointer) {
             answers.pointer(pointer);
+            return;
         }
+        haylen::platform::NativeViewProvider::pointer(pointer);
     }
 
     void key(const haylen::platform::NativeViewClient::Key& key) override {
         calls.emplace_back("key");
         if (answers.key) {
             answers.key(key);
+            return;
         }
+        haylen::platform::NativeViewProvider::key(key);
     }
 
     void text(std::string_view text) noexcept override {
         calls.emplace_back("text");
         if (answers.text) {
             answers.text(text);
+            return;
         }
+        haylen::platform::NativeViewProvider::text(text);
     }
 
     void focus(haylen::platform::NativeViewClient::FocusEntry entry) noexcept override {
         calls.emplace_back("focus");
         if (answers.focus) {
             answers.focus(entry);
+            return;
         }
+        haylen::platform::NativeViewProvider::focus(entry);
     }
 
     void blur() noexcept override {
         calls.emplace_back("blur");
         if (answers.blur) {
             answers.blur();
+            return;
         }
+        haylen::platform::NativeViewProvider::blur();
     }
 
     void release() noexcept override {

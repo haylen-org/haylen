@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `d1676ce7c630e493787fc17d01b1d69b0006a693e56dce26c79d4df5c1fe0d5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e9f460e0c5d8f66d9c40901eea7a8c182c6718bfb99ad282799100d8d24ee933`.
 #pragma once
 
 #include <functional>
@@ -57,7 +57,9 @@ class FakeGraphics3DCameraControl3D final : public haylen::graphics3d::CameraCon
         calls.emplace_back("destroy");
         if (answers.destroy) {
             answers.destroy(control);
+            return;
         }
+        haylen::graphics3d::CameraControl3DProvider::destroy(control);
     }
 };
 

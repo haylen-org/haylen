@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e24e248999e6f926a2f24ff6c55fa4f032d7b6536eb2d14bdf32cda9ac75fce6`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `a304c0788d7bc94bf4453ba972610804c29e0cefb77fdc6f952f60fb73980467`.
 #pragma once
 
 #include <cstddef>
@@ -6,6 +6,7 @@
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/text/FontFaceClient.hpp"
@@ -43,8 +44,12 @@ class FontFormatProvider {
     virtual void listExtensions(HaylenSink extensions) noexcept = 0;
     [[nodiscard]] virtual bool recognizes(std::span<const std::byte> file) = 0;
     [[nodiscard]] virtual FontFormatClient::Kind getKind(std::span<const std::byte> file) = 0;
-    virtual void unpack(std::span<const std::byte> file, HaylenSink chunks) = 0;
-    [[nodiscard]] virtual FontFaceClient open(std::span<const std::byte> file, std::uint32_t index) = 0;
+    virtual void unpack(std::span<const std::byte> /*file*/, HaylenSink /*chunks*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The format packs no OpenType font.");
+    }
+    [[nodiscard]] virtual FontFaceClient open(std::span<const std::byte> /*file*/, std::uint32_t /*index*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The format opens no face.");
+    }
 
   protected:
     FontFormatProvider() = default;

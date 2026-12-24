@@ -307,13 +307,6 @@ static void sceneRetire(void* self) {
     }
 }
 
-static HaylenResult wallListDependencies(void* self, HaylenSink dependencies, HaylenError* error) {
-    (void)self;
-    (void)dependencies;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 // Each square stands under the one before it, one meter to its right.
 static HaylenResult wallFinalize(void* self, HaylenError* error) {
     SceneAsset* asset = (SceneAsset*)self;
@@ -337,16 +330,6 @@ static HaylenResult wallFinalize(void* self, HaylenError* error) {
     options.nodes = nodes;
     options.nodesCount = asset->squares;
     return models->create(state->models.self, state->owner, &options, &asset->model, error);
-}
-
-// The engine reloads the assets of a type that hands out one of its objects.
-static HaylenResult wallReload(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error) {
-    const HaylenIoPackageReaderTable* reader = (const HaylenIoPackageReaderTable*)file.table;
-    (void)self;
-    (void)request;
-    reader->release(file.self);
-    error->write(error->user, sceneText("The walls reload through the engine."), sceneText(""));
-    return HAYLEN_RESULT_UNSUPPORTED;
 }
 
 static HaylenInstance wallGetValue(void* self) {
@@ -387,11 +370,6 @@ static void wallsListExtensions(void* self, HaylenSink extensions) {
     extensions.write(extensions.user, &extension);
 }
 
-static void wallsListOptions(void* self, HaylenSink options) {
-    (void)self;
-    (void)options;
-}
-
 // Reads the digit of a wall through a data view and releases the file.
 static HaylenResult wallsRead(const SceneState* state, HaylenObject file, uint32_t* squares, HaylenError* error) {
     const HaylenIoPackageReaderTable* reader = (const HaylenIoPackageReaderTable*)file.table;
@@ -422,7 +400,7 @@ static HaylenResult wallsRead(const SceneState* state, HaylenObject file, uint32
 }
 
 static HaylenResult wallsDecode(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error) {
-    static const HaylenAssetsAssetTable wallTable = {wallListDependencies, wallFinalize, wallReload, wallGetValue, wallRelease};
+    static const HaylenAssetsAssetTable wallTable = {.finalize = wallFinalize, .getValue = wallGetValue, .release = wallRelease};
     SceneState* state = (SceneState*)self;
     SceneAsset* asset = NULL;
     uint32_t squares = 0;
@@ -451,7 +429,7 @@ static HaylenResult wallsDecode(void* self, HaylenObject file, const HaylenAsset
 }
 
 static HaylenResult sceneAddType(SceneState* state, HaylenError* error) {
-    static const HaylenAssetsTypeTable typeTable = {wallsDescribe, wallsListExtensions, wallsListOptions, wallsDecode};
+    static const HaylenAssetsTypeTable typeTable = {.describe = wallsDescribe, .listExtensions = wallsListExtensions, .decode = wallsDecode};
     const HaylenAssetsTypesTable* assetTypes = (const HaylenAssetsTypesTable*)state->assetTypes.table;
     const HaylenObject type = {&typeTable, state};
     HaylenHandle added = 0;

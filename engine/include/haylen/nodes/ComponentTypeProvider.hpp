@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `c944990ce463c7021e73b70fe50278fee715506cfd37526affb3bb468ea1e4b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2937caaa8f100efb6a5027744050374e94f4cd97609d0d25905dd53b366494d5`.
 #pragma once
 
 #include <cstdint>
@@ -41,9 +41,11 @@ class ComponentTypeProvider {
     }
 
     [[nodiscard]] virtual HaylenInstance create(const ComponentTypeClient::Component& options) = 0;
-    virtual void destroy(HaylenInstance component) noexcept = 0;
-    virtual void run(Phase phase, const ComponentTypeClient::Batch& batch) = 0;
-    [[nodiscard]] virtual bool isAnimating(std::span<const HaylenInstance> components) noexcept = 0;
+    virtual void destroy(HaylenInstance /*component*/) noexcept {}
+    virtual void run(Phase /*phase*/, const ComponentTypeClient::Batch& /*batch*/) {}
+    [[nodiscard]] virtual bool isAnimating(std::span<const HaylenInstance> /*components*/) noexcept {
+        return false;
+    }
 
   protected:
     ComponentTypeProvider() = default;

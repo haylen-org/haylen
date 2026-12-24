@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2bd7d4ddb472751f07adcfd4db09ad370092f2ad956564ce3f4ef8e3cebcdbe0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `544c7099879e65f9a7521a867c5125a35a4b79e5e697ed5a5b0f52c4e316bc47`.
 #pragma once
 
 #include <cstdint>
@@ -29,30 +29,6 @@ class NativeViewContentClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->getWindow == nullptr) {
-            return "the function \"getWindow\"";
-        }
-        if (table->getAccessible == nullptr) {
-            return "the function \"getAccessible\"";
-        }
-        if (table->setParams == nullptr) {
-            return "the function \"setParams\"";
-        }
-        if (table->setVisible == nullptr) {
-            return "the function \"setVisible\"";
-        }
-        if (table->pointer == nullptr) {
-            return "the function \"pointer\"";
-        }
-        if (table->key == nullptr) {
-            return "the function \"key\"";
-        }
-        if (table->text == nullptr) {
-            return "the function \"text\"";
-        }
-        if (table->focus == nullptr) {
-            return "the function \"focus\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -60,22 +36,37 @@ class NativeViewContentClient final {
     }
 
     [[nodiscard]] std::uint64_t getWindow() const noexcept {
+        if (table->getWindow == nullptr) {
+            return 0;
+        }
         return table->getWindow(self);
     }
 
     [[nodiscard]] std::string_view getAccessible() const noexcept {
+        if (table->getAccessible == nullptr) {
+            return {};
+        }
         return haylen::core::ContractValues::fromC(table->getAccessible(self));
     }
 
     void setParams(std::string_view params) const noexcept {
+        if (table->setParams == nullptr) {
+            return;
+        }
         table->setParams(self, haylen::core::ContractValues::toC(params));
     }
 
     void setVisible(bool visible) const noexcept {
+        if (table->setVisible == nullptr) {
+            return;
+        }
         table->setVisible(self, visible);
     }
 
     void pointer(const NativeViewClient::Pointer& pointer) const {
+        if (table->pointer == nullptr) {
+            return;
+        }
         const HaylenPlatformNativeViewPointer pointerValue = NativeViewClient::Pointer::toC(pointer);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pointer(self, &pointerValue, failure.getError());
@@ -83,6 +74,9 @@ class NativeViewContentClient final {
     }
 
     void key(const NativeViewClient::Key& key) const {
+        if (table->key == nullptr) {
+            return;
+        }
         const HaylenPlatformNativeViewKey keyValue = NativeViewClient::Key::toC(key);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->key(self, &keyValue, failure.getError());
@@ -90,10 +84,16 @@ class NativeViewContentClient final {
     }
 
     void text(std::string_view text) const noexcept {
+        if (table->text == nullptr) {
+            return;
+        }
         table->text(self, haylen::core::ContractValues::toC(text));
     }
 
     void focus(NativeViewClient::FocusEntry entry) const noexcept {
+        if (table->focus == nullptr) {
+            return;
+        }
         table->focus(self, static_cast<std::uint32_t>(entry));
     }
 

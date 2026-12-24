@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `10aac945fa40bc7c00dbfe0313b896572c6f15009b16c4537b9626e611c97661`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ac8f5d0405832c5bd406bd6e94a67ef06caa9384a54af94198e2bc46f9f40e65`.
 #pragma once
 
 #include <functional>
@@ -42,7 +42,7 @@ class FakeTweensTweenTrack final : public haylen::tweens::TweenTrackProvider {
         if (answers.isAlive) {
             return answers.isAlive();
         }
-        return {};
+        return haylen::tweens::TweenTrackProvider::isAlive();
     }
 
     [[nodiscard]] float getDistance() noexcept override {
@@ -50,7 +50,7 @@ class FakeTweensTweenTrack final : public haylen::tweens::TweenTrackProvider {
         if (answers.getDistance) {
             return answers.getDistance();
         }
-        return {};
+        return haylen::tweens::TweenTrackProvider::getDistance();
     }
 
     void release() noexcept override {

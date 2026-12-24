@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `53b0c3661ea4b0e1b9b10f688d068f7ef9cb3e39f17ce590ed51e9572485f0ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9f0bfb15a4b11004da23e667be890e6b197afa08648423d6f05340c1533e7a8b`.
 #pragma once
 
 #include <cstdint>
@@ -42,14 +42,18 @@ class NativeViewContentProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::uint64_t getWindow() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getAccessible() noexcept = 0;
-    virtual void setParams(std::string_view params) noexcept = 0;
-    virtual void setVisible(bool visible) noexcept = 0;
-    virtual void pointer(const NativeViewClient::Pointer& pointer) = 0;
-    virtual void key(const NativeViewClient::Key& key) = 0;
-    virtual void text(std::string_view text) noexcept = 0;
-    virtual void focus(NativeViewClient::FocusEntry entry) noexcept = 0;
+    [[nodiscard]] virtual std::uint64_t getWindow() noexcept {
+        return 0;
+    }
+    [[nodiscard]] virtual std::string_view getAccessible() noexcept {
+        return {};
+    }
+    virtual void setParams(std::string_view /*params*/) noexcept {}
+    virtual void setVisible(bool /*visible*/) noexcept {}
+    virtual void pointer(const NativeViewClient::Pointer& /*pointer*/) {}
+    virtual void key(const NativeViewClient::Key& /*key*/) {}
+    virtual void text(std::string_view /*text*/) noexcept {}
+    virtual void focus(NativeViewClient::FocusEntry /*entry*/) noexcept {}
     virtual void release() noexcept = 0;
 
   protected:

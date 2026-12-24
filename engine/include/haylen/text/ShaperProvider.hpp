@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0cd63a90fb4cc6c8dc19bb7d03b64fb4e62a736d74522e540b1e8005d183c6e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e9f0af0be47ad86bd19b7be207c317c63c186c4ec0a020538518b0891d623789`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class ShaperProvider {
     }
 
     [[nodiscard]] virtual bool shape(const ShaperClient::Font& font, const ShaperClient::Run& run, HaylenSink glyphs) = 0;
-    virtual void releaseFont(std::uint64_t font) noexcept = 0;
+    virtual void releaseFont(std::uint64_t /*font*/) noexcept {}
 
   protected:
     ShaperProvider() = default;

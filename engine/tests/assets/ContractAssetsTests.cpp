@@ -42,8 +42,6 @@ class ContractAssetsTest : public ::testing::Test {
         [[nodiscard]] TypeClient::Description describe() noexcept override {
             return {.name = name, .reloads = false};
         }
-        void listExtensions(HaylenSink) noexcept override {}
-        void listOptions(HaylenSink) noexcept override {}
         [[nodiscard]] AssetClient decode(io::PackageReaderClient file, const AssetClient::Request&) override {
             file.release();
             throw core::ContractError(HAYLEN_RESULT_FAILED, "The type of the test decodes nothing.");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `14b8b7b126b720bd67645adbdc5e4ab319a13039e0eba35b7f5291c8fe39ad59`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `5eec0c6e7ce3ba45fa4bd2c5cbb3ccbecc7e1461838ac93fbb4b859accbd7470`.
 #pragma once
 
 #include <functional>
@@ -50,7 +50,9 @@ class FakeTextFontFormat final : public haylen::text::FontFormatProvider {
         calls.emplace_back("unpack");
         if (answers.unpack) {
             answers.unpack(file, chunks);
+            return;
         }
+        haylen::text::FontFormatProvider::unpack(file, chunks);
     }
 
     [[nodiscard]] haylen::text::FontFaceClient open(std::span<const std::byte> file, std::uint32_t index) override {
@@ -58,7 +60,7 @@ class FakeTextFontFormat final : public haylen::text::FontFormatProvider {
         if (answers.open) {
             return answers.open(file, index);
         }
-        return {};
+        return haylen::text::FontFormatProvider::open(file, index);
     }
 };
 

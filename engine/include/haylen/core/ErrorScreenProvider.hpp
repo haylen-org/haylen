@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `881afc80975d7b4efefaa5fd5cffee005b3a7d98afadaf74562370e7f708ea1e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `acc19ca0457d8b94dd8d29b5d45f97f73c1ab5a2b532a399577704503d4ecfde`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class ErrorScreenProvider {
     }
 
     virtual void show(const ErrorScreenClient::Error& stopped) = 0;
-    virtual void update() = 0;
+    virtual void update() {}
     virtual void render() = 0;
     virtual void hide() noexcept = 0;
 

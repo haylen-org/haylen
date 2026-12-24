@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `470549a7c8a27f4b4b293a946d3cc3ec27734964a223578000b7814a9975e3a2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ad5b88e33e5703800334343d50cbfd98dc5f7c36377b69f079f83bc0818b3cd2`.
 #pragma once
 
 #include <cstddef>
@@ -27,6 +27,14 @@ class ScriptedBehaviorOperation3DProvider final : public haylen::graphics3d::Beh
         return getObject();
     }
 
+    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {
+        if (!hasMethod(L, index, "evaluate") && !hasMethod(L, index, "activate")) {
+            return "one of the functions \"evaluate\" and \"activate\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] haylen::graphics3d::BehaviorOperation3DClient::Node create(HaylenSink sockets, const haylen::graphics3d::BehaviorOperation3DClient::Options& options) override {
         haylen::lua::ContractValues::Lent lent;
         haylen::graphics3d::BehaviorOperation3DClient::Node result{};
@@ -44,34 +52,43 @@ class ScriptedBehaviorOperation3DProvider final : public haylen::graphics3d::Beh
     void evaluate(std::uint64_t node, haylen::graphics3d::BehaviorCall3DClient call) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
-        runMethod("evaluate", [&](lua_State* L) {
+        const bool given = tryMethod("evaluate", [&](lua_State* L) {
             haylen::lua::Stack::push(L, node);
             haylen::lua::ContractValues::pushObject(L, call.getObject(), "haylen.graphics3d.BehaviorCall3D", &lent);
             callMethod(L, 2, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::graphics3d::BehaviorOperation3DProvider::evaluate(node, call);
+        }
     }
 
     void activate(std::uint64_t node, haylen::graphics3d::BehaviorCall3DClient call, const haylen::graphics3d::BehaviorOperation3DClient::Activation& activation) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
-        runMethod("activate", [&](lua_State* L) {
+        const bool given = tryMethod("activate", [&](lua_State* L) {
             haylen::lua::Stack::push(L, node);
             haylen::lua::ContractValues::pushObject(L, call.getObject(), "haylen.graphics3d.BehaviorCall3D", &lent);
             pushGraphics3dBehaviorOperation3DActivation(L, activation);
             callMethod(L, 3, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::graphics3d::BehaviorOperation3DProvider::activate(node, call, activation);
+        }
     }
 
     void destroy(std::uint64_t node) noexcept override {
         try {
             // clang-format off
-            runMethod("destroy", [&](lua_State* L) {
+            const bool given = tryMethod("destroy", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, node);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::graphics3d::BehaviorOperation3DProvider::destroy(node);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }

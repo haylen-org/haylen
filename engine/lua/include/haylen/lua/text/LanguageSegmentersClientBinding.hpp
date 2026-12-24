@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba4fee9267caf1595f1672507c9f9ade44f393db25be76c237f947895fb622e0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8649e760d7d1e945c1cdda6b8f760143faca1e73f2d6860b76b461906228ee04`.
 #pragma once
 
 #include <array>
@@ -63,6 +63,9 @@ class LanguageSegmentersClientBinding final {
             return haylen::text::LanguageSegmenterClient(object);
         }
         if (lua_istable(L, index)) {
+            if (const std::string_view missing = haylen::lua::text::ScriptedLanguageSegmenterProvider::findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.text.LanguageSegmenter", missing);
+            }
             auto provider = std::make_unique<haylen::lua::text::ScriptedLanguageSegmenterProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();

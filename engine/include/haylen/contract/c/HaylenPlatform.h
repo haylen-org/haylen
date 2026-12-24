@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `48865f592c6ffed71be247538f0f3739c3ab94113d30ba79ad24d2489af0265b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a9c7ea9e9d104bc9137456ee9800a8620dd59b2745d0b09df87c06d57238b73e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1532,16 +1532,22 @@ typedef struct HaylenPlatformNativeViewTable {
     // Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it.
     HaylenResult (*update)(void* self, const HaylenPlatformNativeViewFrame* frame, HaylenError* error);
     // Hands the view the parameters that its node holds now.
+    // The pointer may be null. A call then does nothing.
     void (*setParams)(void* self, HaylenString params);
     // Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*pointer)(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
     // Hands a view of the `texture` or the `stream` mode a key while its node holds the focus.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*key)(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
     // Hands a view of the `texture` or the `stream` mode the text that a key typed while its node holds the focus.
+    // The pointer may be null. A call then does nothing.
     void (*text)(void* self, HaylenString text);
     // Gives the view the focus of the keyboard as the focus of the GUI moves onto its node.
+    // The pointer may be null. A call then does nothing.
     void (*focus)(void* self, uint32_t entry);
     // Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again.
+    // The pointer may be null. A call then does nothing.
     void (*blur)(void* self);
     // Removes the view without reporting anything more and lets the object go.
     void (*release)(void* self);
@@ -1566,20 +1572,28 @@ typedef struct HaylenPlatformNativeViewMakerTable {
 // The content of one native view that a `haylen.platform.NativeViewMaker` made, which the platform drives on the frame thread and lets go once with `release`, after which no call reaches it.
 typedef struct HaylenPlatformNativeViewContentTable {
     // Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode.
+    // The pointer may be null. The view has no child window, so it shows only in the `stream` mode.
     uint64_t (*getWindow)(void* self);
     // Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made.
+    // The pointer may be null. Screen readers find nothing inside the view.
     HaylenString (*getAccessible)(void* self);
     // Takes the parameters that the node holds now, every time the app changes them.
+    // The pointer may be null. A call then does nothing.
     void (*setParams)(void* self, HaylenString params);
     // Hears that the view hides or shows again, such as when its node scrolls out of sight.
+    // The pointer may be null. A call then does nothing.
     void (*setVisible)(void* self, bool visible);
     // In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*pointer)(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
     // In the `stream` mode, takes a key that the node takes while it holds the focus.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*key)(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
     // In the `stream` mode, takes the text that a key typed while the node holds the focus.
+    // The pointer may be null. A call then does nothing.
     void (*text)(void* self, HaylenString text);
     // Takes the focus of the keyboard at the first or the last control of the view.
+    // The pointer may be null. A call then does nothing.
     void (*focus)(void* self, uint32_t entry);
     // Lets the content go, once its node leaves the GUI.
     void (*release)(void* self);
@@ -1596,10 +1610,13 @@ typedef struct HaylenPlatformVideoReaderTable {
     // Moves the decoding to a time, from where the next frame and the next samples come.
     HaylenResult (*seek)(void* self, double seconds, HaylenError* error);
     // Plays a reader with a clock of its own at a rate, while other readers ignore it.
+    // The pointer may be null. A call then does nothing.
     void (*play)(void* self, double rate);
     // Pauses a reader with a clock of its own, while other readers ignore it.
+    // The pointer may be null. A call then does nothing.
     void (*pause)(void* self);
     // Answers the time that a reader with a clock of its own shows, or 0 for other readers.
+    // The pointer may be null. The playback keeps the time itself, as for every reader without a clock of its own.
     double (*getTime)(void* self);
     // Lets the reader go, with the reader of its file.
     void (*release)(void* self);

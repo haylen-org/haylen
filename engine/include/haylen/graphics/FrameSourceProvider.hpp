@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `17b76eb3b752854284874ef3e007319c7c9b2347f847ec5cc7f2519689af10cd`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8a72d1597d597c8dbd96f1f9f4b74ff9ef8b7ac6a743ee65f8c6131c2312ce29`.
 #pragma once
 
 #include <cstdint>
@@ -39,15 +39,19 @@ class FrameSourceProvider {
         return {};
     }
 
-    virtual void beginFrame(const FrameSourceClient::Frame& frame) = 0;
-    virtual void closeEntry() = 0;
-    virtual void prepare() = 0;
-    virtual void upload() = 0;
-    [[nodiscard]] virtual bool readsScreen() noexcept = 0;
-    virtual void renderOffscreen(std::uint64_t entry) = 0;
+    virtual void beginFrame(const FrameSourceClient::Frame& /*frame*/) {}
+    virtual void closeEntry() {}
+    virtual void prepare() {}
+    virtual void upload() {}
+    [[nodiscard]] virtual bool readsScreen() noexcept {
+        return false;
+    }
+    virtual void renderOffscreen(std::uint64_t /*entry*/) {}
     virtual void composite(std::uint64_t entry, const FrameSourceClient::Pass& pass) = 0;
-    virtual void endFrame() noexcept = 0;
-    [[nodiscard]] virtual FrameSourceClient::Stats getStats() noexcept = 0;
+    virtual void endFrame() noexcept {}
+    [[nodiscard]] virtual FrameSourceClient::Stats getStats() noexcept {
+        return {};
+    }
 
   protected:
     FrameSourceProvider() = default;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f9c20870bf38f50808645c3fa8d378ef8492451c59f9dfa5b9d885d685e2b9a3`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `c2600ba64d60cc0cd233c9bc8996678aca430785e32d41a58ad1781eda1b5f8b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -478,8 +478,10 @@ typedef struct HaylenAudioPlaybackTable {
     // Stops reading the mix, which no call of the playback reads after it returns.
     void (*stop)(void* self);
     // Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.
+    // The pointer may be null. The sound plays as soon as the output starts.
     bool (*isLocked)(void* self);
     // Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.
+    // The pointer may be null. The output counts as working.
     HaylenString (*getFailure)(void* self);
     // Closes the playback, which reads the mix no more.
     void (*release)(void* self);
