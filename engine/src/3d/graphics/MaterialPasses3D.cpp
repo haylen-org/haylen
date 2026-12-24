@@ -166,12 +166,20 @@ std::span<const float> MaterialPasses3D::writeLibrary(const Frame& frame) {
     return std::span<const float>(library).first(eyes > 1 ? kStereoLibraryFloats : kLibraryFloats);
 }
 
-// The blocks that read the parameters of the scene or of the camera take them in place of the values of the material.
+// The blocks that read the parameters of the scene or of the camera take them in place of the values of the material. A shader or a texture that takes new contents keeps its handle, so the values alone do not tell of it.
 std::uint64_t MaterialPasses3D::pack(const graphics::ShaderValues& values, const Parameters3D& ofCamera, const Parameters3D& ofScene) {
     bytes.resize(graphics::ShaderValues::getPackedSize(shader));
     values.pack(shader, bytes);
     const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
     core::Fnv1a<std::uint64_t> digest;
+    digest.mix(static_cast<std::uint64_t>(shader.getVersion()));
+    for (const graphics::Shader::TextureSlot& slot : shader.getTextures()) {
+        if (const graphics::Texture texture = values.getTextureAt(shader, slot.slot); texture.isValid()) {
+            digest.mix(texture.getResource()->getRevision());
+            digest.mix(device.getLastWrite(texture));
+        }
+    }
+
     std::size_t offset = 0;
     for (std::size_t index = 0; index < blocks.size(); ++index) {
         const std::span<std::byte> block = std::span<std::byte>(bytes).subspan(offset, blocks[index].size);

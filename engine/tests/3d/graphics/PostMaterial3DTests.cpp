@@ -167,8 +167,8 @@ TEST_F(PostMaterial3DTest, TakesTheValuesThatACameraGivesIt) {
     EXPECT_EQ(refusal, "The camera gives the effect \"scanlines\" settings that it refuses. The values that the camera gives the post material of the shader \"post-scanlines\" are for another shader.");
 }
 
-// A post material of the scene changes the light of a still view when its values change, which lets the antialiasing gather its frames again.
-TEST_F(PostMaterial3DTest, SettlesTheViewWhenTheValuesOfTheSceneChange) {
+// A post material of the scene changes the light of a still view when its values or the pixels of its textures change, which lets the antialiasing gather its frames again.
+TEST_F(PostMaterial3DTest, SettlesTheViewWhenTheMaterialOfTheSceneChanges) {
     const std::shared_ptr<PostMaterial3D> material = makeMaterial(PostEffect3D::Stage::Scene);
     const core::Connection connection = getRenderer().addPostEffect("scanlines", material);
     camera.post.effects = {{"scanlines"}};
@@ -178,6 +178,17 @@ TEST_F(PostMaterial3DTest, SettlesTheViewWhenTheValuesOfTheSceneChange) {
 
     const std::array<float, 1> strength{0.5F};
     material->set("strength", strength);
+    fixture.frames(1);
+    EXPECT_TRUE(getRenderer().isSettling());
+
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const graphics::Texture pattern = graphics.createDynamicTexture(1, 1, math::Color::white());
+    material->setTexture("pattern", pattern);
+    fixture.frames(3);
+    EXPECT_FALSE(getRenderer().isSettling());
+
+    const std::array<std::uint8_t, 4> pixels{255, 0, 0, 255};
+    graphics.updateTexture(pattern, pixels);
     fixture.frames(1);
     EXPECT_TRUE(getRenderer().isSettling());
 }

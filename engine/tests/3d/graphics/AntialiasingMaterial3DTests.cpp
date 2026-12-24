@@ -69,8 +69,8 @@ class AntialiasingMaterial3DTest : public ::testing::Test {
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
-// A view that holds still draws the pass of the material until its history gathered every frame, then shows the history without it, and gathers again once a value of the material changes.
-TEST_F(AntialiasingMaterial3DTest, KeepsTheHistoryOfAStillViewUntilAValueChanges) {
+// A view that holds still draws the pass of the material until its history gathered every frame, then shows the history without it, and gathers again once a value of the material or the file of its shader changes.
+TEST_F(AntialiasingMaterial3DTest, KeepsTheHistoryOfAStillViewUntilTheMaterialChanges) {
     const std::shared_ptr<AntialiasingMaterial3D> material = makeMaterial("antialiasing-gather", {{-0.25F, 0.25F}, {0.25F, -0.25F}, {0.0F, 0.0F}});
     const core::Connection connection = getRenderer().addAntialiasing("gather", material);
     camera.antialiasing = "gather";
@@ -88,6 +88,12 @@ TEST_F(AntialiasingMaterial3DTest, KeepsTheHistoryOfAStillViewUntilAValueChanges
     fixture.frames(1);
     EXPECT_TRUE(getRenderer().isSettling());
     EXPECT_EQ(countPasses(), gathering);
+
+    fixture.frames(static_cast<int>(ViewEffect3D::kNoiseFrames) + 8);
+    EXPECT_FALSE(getRenderer().isSettling());
+    EXPECT_EQ(fixture.engine().getAssets().reload("shaders/antialiasing-gather.shader").inPlace, 1U);
+    fixture.frames(1);
+    EXPECT_TRUE(getRenderer().isSettling());
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

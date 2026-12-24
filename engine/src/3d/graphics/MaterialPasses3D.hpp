@@ -85,7 +85,7 @@ class MaterialPasses3D final {
     // Whether the program of a pass declares a texture at the slot, read again whenever the shader takes new contents.
     [[nodiscard]] bool declares(int slot);
 
-    // Packs the values and the parameters of the camera and of the scene that the shader reads for the next draws, and returns the digest of the parameters, which tells whether they changed.
+    // Packs the values and the parameters of the camera and of the scene that the shader reads for the next draws, and returns the digest of the parameters, of the contents of the shader and of those of the textures of the values, which tells whether any of them changed.
     [[nodiscard]] std::uint64_t pack(const graphics::ShaderValues& values, const Parameters3D& ofCamera, const Parameters3D& ofScene);
 
     // Draws every pass with the values that `pack` packed, from the source into the target.
