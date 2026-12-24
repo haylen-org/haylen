@@ -1119,9 +1119,11 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     states.play("Held", 0.0F, {.seconds = 1.0F});
     animator.setPaused(false);
     app.frames(1, 0.1);
+
+    // The clip that fades out plays on, from the weights at its half to those a tenth of a second later, and the clip that comes in has a tenth of the share.
     const std::vector<float> mixed = renderWorld->getInstances().morphWeights[0];
-    EXPECT_NEAR(mixed[0], 0.5F + (0.5F * 0.1F), 1e-4F);
-    EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
+    EXPECT_NEAR(mixed[0], (0.9F * 0.6F) + (0.1F * 1.0F), 1e-4F);
+    EXPECT_NEAR(mixed[1], (0.9F * 0.4F) + (0.1F * 1.0F), 1e-4F);
 }
 
 // A character with a skin and a morph target takes both from the one clip of its file, so its instance holds the bent joints and the weight of the target in the same frame.
