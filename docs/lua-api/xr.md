@@ -78,7 +78,7 @@ A session of XR. Its properties are read-only, besides `foveation` and `blendMod
 | `runtime` | string | The name of the runtime that runs it, such as `'inline'`. |
 | `running` | boolean | `true` while the runtime paces its frames, in the states `running`, `visible` and `focused`. |
 | `shown` | boolean | `true` when the person sees the frame that the app updates. |
-| `displayTime` | number | The seconds on the clock of the runtime when the frame that the app updates shows, `0` before the first frame. |
+| `displayTime` | number | The seconds on the clock of the runtime when the frame that the app updates shows, `0` before the first frame and while the session does not run. |
 | `views` | list | The views of the frame that the app updates, each `{position, orientation, fov, width, height, scale}`, with `position` a `Vec3` in meters, `orientation` a `Quat`, `fov` the table `{left, right, top, bottom}` of angles in radians from the direction the view looks along, and the size in pixels. The list is empty while the session does not run. |
 | `frameRate` | number | The frame rate of the session, or `0` where the runtime does not tell it. |
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |

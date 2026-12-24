@@ -1011,6 +1011,7 @@ void Session::apply(const SessionClient::Event& event) {
         views.clear();
         targets.clear();
         shown = false;
+        displayTime = 0.0;
         insideBounds.reset();
         readLayers();
         dropInputs();

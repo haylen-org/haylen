@@ -438,7 +438,7 @@ TEST_F(XrTest, SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits) {
     EXPECT_TRUE(provided->getHitTests().empty());
 }
 
-// The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed.
+// The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed, without the time in which the session did not run.
 TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
     test::TestXrRuntime runtime;
     test::EngineFixture fixture;
@@ -470,6 +470,13 @@ TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
     EXPECT_EQ(session->getFrameStats().frames, 3U);
     EXPECT_EQ(session->getFrameStats().missedFrames, 3U);
     EXPECT_NEAR(session->getFrameStats().frameSeconds, 0.05, 1e-9);
+
+    provided->report(Session::State::Idle);
+    runtime.missed = 1000;
+    provided->report(Session::State::Focused);
+    fixture.frames(2);
+    EXPECT_EQ(session->getFrameStats().frames, 5U);
+    EXPECT_EQ(session->getFrameStats().missedFrames, 3U);
 }
 
 // Each source of input is an input device of its hand that the action map reads in the frame the runtime reports it, which keeps its profile while it stays, rumbles through the motor of the source and leaves with the source, and a session without sources adds no device.
