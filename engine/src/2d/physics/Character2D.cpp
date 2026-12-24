@@ -49,6 +49,7 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
 
     applyState(motion->setPosition(position));
     ending = world.addDestroyHook([this] { destroy(); });
+    following = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { moveBody(deltaSeconds); });
     world.addHelper(*this);
     world.characters.push_back(this);
 }
@@ -67,6 +68,7 @@ void Character2D::destroy() {
     std::erase(world.characters, this);
     world.removeHelper(*this);
     ending.disconnect();
+    following.disconnect();
     body.destroy();
     motion.reset();
     lifetime.end();
@@ -86,6 +88,12 @@ void Character2D::applyState(const CharacterMotion2D::State& state) noexcept {
     grounded = state.grounded;
     onWall = state.onWall;
     onCeiling = state.onCeiling;
+}
+
+void Character2D::moveBody(float deltaSeconds) {
+    if (deltaSeconds > 0.0F && body.isValid()) {
+        body.moveTo(position, 0.0F, deltaSeconds);
+    }
 }
 
 void Character2D::setMaxSlopeAngle(float value) {

@@ -108,6 +108,23 @@ TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
     EXPECT_GT(character.getPosition().x, 200.0F);
 }
 
+TEST_F(Character2DTest, KeepsItsBodyWhenTheGameStopsMovingIt) {
+    // A game that stops calling "move", as in a pause or a cutscene, leaves the body where the character stands.
+    Character2D character(world, {});
+    character.move({5.0F, 0.0F});
+    for (int step = 0; step < 60; ++step) {
+        world.step(1.0F / 60.0F);
+    }
+
+    EXPECT_NEAR(character.getBody().getPosition().x, 5.0F, 0.01F);
+
+    // A respawn right after a move takes the body along and leaves none of the velocity of the move.
+    character.move({5.0F, 0.0F});
+    character.setPosition({1000.0F, 0.0F});
+    world.step(1.0F / 60.0F);
+    EXPECT_NEAR(character.getBody().getPosition().x, 1000.0F, 0.01F);
+}
+
 TEST_F(Character2DTest, RidesMovingPlatforms) {
     // A character standing on a kinematic platform keeps its place on it while the platform moves.
     const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .linearVelocity = {100.0F, -40.0F}});

@@ -114,6 +114,9 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     [[nodiscard]] CharacterMotion2D& changeMotion();
     void applyState(const CharacterMotion2D::State& state) noexcept;
 
+    // Gives the body the velocity that brings it to the character at the end of the step, so it stays with a character that moved, was teleported or stopped.
+    void moveBody(float deltaSeconds);
+
     World2D& world;
     Options options;
     Body2D body;
@@ -123,6 +126,7 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     bool onWall = false;
     bool onCeiling = false;
     core::Connection ending;
+    core::Connection following;
     core::LifetimeSource lifetime;
 };
 
