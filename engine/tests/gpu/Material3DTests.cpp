@@ -941,6 +941,28 @@ TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
     }
 }
 
+// A mirrored map shows the texels beside its edge on both sides of the edge, and none of those at its other end, which the sampler that repeats lies next to them.
+TEST_P(GpuMaterial3DTest, KeepsTheOtherEndOfAMirroredMapOutOfItsEdge) {
+    constexpr std::array<std::array<std::uint8_t, 4>, 4> kTexels{{{255, 0, 0, 255}, {255, 0, 0, 255}, {255, 0, 0, 255}, {0, 255, 0, 255}}};
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kTexels))};
+    graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear};
+    options.setWrap(graphics::Texture::Wrap::Repeat);
+    const graphics::Texture map = fixture->engine().getGraphics().createTexture({.type = Device::TextureType::Array, .width = 4, .height = 1, .layers = 1, .levels = levels}, options);
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .lightMapRange = math::Math::kPi, .mapTexture = map, .lightMap = {.layer = 0, .transform = {.texCoord = 1, .offset = {-0.5F, 0.0F}}, .wrapU = graphics::Texture::Wrap::Mirror}});
+    static_cast<void>(world->add({.mesh = makeLitWall(), .materials = {material}}));
+
+    // The edge lies in the middle of the wall, whose second coordinates run up it over 5 meters, so a texel spans 1.25 meters.
+    const graphics::Device::TargetLight light = readLight(3);
+    int compared = 0;
+    for (int y = 0; y < kSize; ++y) {
+        if (std::abs(findPoint(kSize / 2, y, 0.0F).y) < 1.0F) {
+            expectLight(getLight(light, kSize / 2, y), {1.0F, 0.0F, 0.0F}, 0.005F, kSize / 2, y, "The mirrored map");
+            ++compared;
+        }
+    }
+    EXPECT_GT(compared, 4);
+}
+
 // A normal texture that leans to the right takes more of a baked light from the right than the mesh does and less of one from the left, by the direction map, which lies along coordinates of its own.
 TEST_P(GpuMaterial3DTest, TurnsTheLightOfALightMapByTheNormalsOfTheMaterial) {
     // The light map holds its range everywhere. The light of the lower half comes from the right, against the way that the second coordinate runs down the image, and that of the upper half from the left, both 0.6 along the wall and 0.8 from it.

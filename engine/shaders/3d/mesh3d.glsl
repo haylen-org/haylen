@@ -72,12 +72,12 @@ const int kLayerShadowMask = 28;
 float wrap_map(float coordinate, float mode, float half_texel) {
     if (mode > 1.5) {
         float folded = mod(coordinate, 2.0);
-        return folded > 1.0 ? 2.0 - folded : folded;
+        return clamp(folded > 1.0 ? 2.0 - folded : folded, half_texel, 1.0 - half_texel);
     }
     return mode > 0.5 ? coordinate : clamp(coordinate, half_texel, 1.0 - half_texel);
 }
 
-// The coordinates of a map wrapped by its wraps, with its layer, where a map texture of the size given in texels holds its texel.
+// The coordinates of a map wrapped by its wraps, with its layer, where a map texture of the size given in texels holds its texel. A clamped or mirrored map stays half a texel inside its edges, since the sampler of the maps repeats and would blend the texels of the other side in.
 vec3 wrap_place(vec4 first, vec4 second, vec2 coordinates, vec2 texels) {
     vec2 half_texel = 0.5 / texels;
     float wrap_across = mod(floor(second.w * 0.5), 4.0);
