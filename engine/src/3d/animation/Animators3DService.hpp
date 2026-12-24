@@ -40,6 +40,7 @@ class Animators3DService final : public animation::AnimatorsService<AnimatorType
     void addClip(std::uint64_t tree, std::uint64_t node, HaylenHandle clip) override;
     void removeClip(std::uint64_t tree, std::uint64_t node, std::string_view name) override;
     void crossfade(std::uint64_t tree, std::uint64_t node, std::string_view clip, const Animators3DClient::Crossfade& options) override;
+    void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) override;
     void setRootMotion(std::uint64_t tree, std::uint64_t node, const Animators3DClient::RootMotion& motion) override;
     [[nodiscard]] Animators3DClient::RootDelta getRootDelta(std::uint64_t tree, std::uint64_t node) override;
     void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) override;

@@ -123,6 +123,21 @@ TEST_F(Animators3DServiceTest, APluginCrossfadesBetweenItsClips) {
     EXPECT_FALSE(animator.isPlaying());
 }
 
+// The speed moves evenly, so the clip advances by half of the time that the change takes and then stands still.
+TEST_F(Animators3DServiceTest, APluginSlowsACharacterToAStop) {
+    ASSERT_EQ(getMotions().walk(motionsObject.self, tree->getKey(), hero.getKey(), 0.0F, &failure), HAYLEN_RESULT_OK) << message;
+    app.frames(1, 1.0 / 60.0);
+    const float start = animator.getTime();
+    animators.fadeSpeed(tree->getKey(), hero.getKey(), 0.0F, 0.5F);
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getTime() - start, 0.25F, 0.02F);
+
+    const float rest = animator.getTime();
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_EQ(animator.getTime(), rest);
+    EXPECT_FALSE(readFailure([&] { animators.fadeSpeed(tree->getKey(), hero.getKey(), 1.0F, -1.0F); }).empty());
+}
+
 TEST_F(Animators3DServiceTest, FailsInWordsForWhatItCannotMakeOrReach) {
     const nodes3d::Node3D stone = tree->add({.name = "Stone"});
     EXPECT_EQ(readFailure([&] { animators.setSkeleton(tree->getKey(), stone.getKey(), 0); }), std::format("The node {} holds no component of the type \"animator3d\". Add one to it first.", stone.getKey()));

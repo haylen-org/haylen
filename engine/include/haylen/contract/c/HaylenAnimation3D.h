@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `9ee5d5c1ca8ff3eb6c51b9f918d8c279fba3d43b8b01a921947bf7273892efee`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `fa3bd8970466d896efd9d58c22bde746cd1d180b2bf3c02c3f24a45d13a7614b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -294,6 +294,8 @@ typedef struct HaylenAnimation3DAnimators3DTable {
     HaylenResult (*fadeLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, float weight, float seconds, HaylenError* error);
     // Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer.
     HaylenResult (*getLayerWeight)(void* self, uint64_t tree, uint64_t node, HaylenString name, float* result, HaylenError* error);
+    // Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change.
+    HaylenResult (*fadeSpeed)(void* self, uint64_t tree, uint64_t node, float speed, float seconds, HaylenError* error);
     // Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks.
     HaylenResult (*setBlend)(void* self, uint64_t tree, uint64_t node, HaylenString blendNode, const HaylenString* layers, size_t layersCount, HaylenError* error);
     // Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number.

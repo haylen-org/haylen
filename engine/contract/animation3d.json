@@ -738,6 +738,38 @@
           }
         },
         {
+          "name": "fadeSpeed",
+          "documentation": "Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "speed",
+              "type": "f32",
+              "documentation": "The speed that the animator ends at, negative to play backward."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds of the change, from 0."
+            }
+          ]
+        },
+        {
           "name": "setBlend",
           "documentation": "Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks.",
           "thread": "frame",

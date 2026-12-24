@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2364c3e91608899abd8c374012a2445ad9837addf9c4a09cf205d7ad7e4620c7`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `b263749cf46a7f7bf833f72b0fadd57a667764fb40bb6b1ef651a0028201d4ee`.
 #pragma once
 
 #include <functional>
@@ -22,6 +22,7 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name)> removeLayer;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds)> fadeLayer;
         std::function<float(std::uint64_t tree, std::uint64_t node, std::string_view name)> getLayerWeight;
+        std::function<void(std::uint64_t tree, std::uint64_t node, float speed, float seconds)> fadeSpeed;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view blendNode, std::span<const HaylenString> layers)> setBlend;
         std::function<void(std::uint64_t tree, std::uint64_t node, haylen::math::Vec2 parameter)> setBlendParameter;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::core::Variant& description, const haylen::animation3d::Animators3DClient::ModifierOptions& options)> addModifier;
@@ -94,6 +95,13 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
             return answers.getLayerWeight(tree, node, name);
         }
         return {};
+    }
+
+    void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) override {
+        calls.emplace_back("fadeSpeed");
+        if (answers.fadeSpeed) {
+            answers.fadeSpeed(tree, node, speed, seconds);
+        }
     }
 
     void setBlend(std::uint64_t tree, std::uint64_t node, std::string_view blendNode, std::span<const HaylenString> layers) override {

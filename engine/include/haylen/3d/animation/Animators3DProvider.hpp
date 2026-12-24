@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `d2a03afcedbfe0ac84ee0fd69b22e96f4bec46e54d957ad4de7ce8cdc2548320`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `00c2060d9359c50552286f89f07c9b89d1460b2f9923a692f159b8757cb510d9`.
 #pragma once
 
 #include <cstdint>
@@ -54,6 +54,7 @@ class Animators3DProvider {
     virtual void removeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name) = 0;
     virtual void fadeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds) = 0;
     [[nodiscard]] virtual float getLayerWeight(std::uint64_t tree, std::uint64_t node, std::string_view name) = 0;
+    virtual void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) = 0;
     virtual void setBlend(std::uint64_t tree, std::uint64_t node, std::string_view blendNode, std::span<const HaylenString> layers) = 0;
     virtual void setBlendParameter(std::uint64_t tree, std::uint64_t node, haylen::math::Vec2 parameter) = 0;
     virtual void addModifier(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::core::Variant& description, const Animators3DClient::ModifierOptions& options) = 0;
@@ -111,6 +112,10 @@ class Animators3DProvider {
 
     static HaylenResult getLayerWeightEntry(void* self, uint64_t tree, uint64_t node, HaylenString name, float* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators3DClient::kName, "getLayerWeight", {}}, [&] { *result = static_cast<Animators3DProvider*>(self)->getLayerWeight(tree, node, haylen::core::ContractValues::fromC(name)); });
+    }
+
+    static HaylenResult fadeSpeedEntry(void* self, uint64_t tree, uint64_t node, float speed, float seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators3DClient::kName, "fadeSpeed", {}}, [&] { static_cast<Animators3DProvider*>(self)->fadeSpeed(tree, node, speed, seconds); });
     }
 
     static HaylenResult setBlendEntry(void* self, uint64_t tree, uint64_t node, HaylenString blendNode, const HaylenString* layers, size_t layersCount, HaylenError* error) noexcept {
@@ -172,7 +177,7 @@ class Animators3DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation3DAnimators3DTable& getTable() noexcept {
-        static constexpr HaylenAnimation3DAnimators3DTable table{.setSkeleton = &Animators3DProvider::setSkeletonEntry, .addClip = &Animators3DProvider::addClipEntry, .removeClip = &Animators3DProvider::removeClipEntry, .crossfade = &Animators3DProvider::crossfadeEntry, .addLayer = &Animators3DProvider::addLayerEntry, .removeLayer = &Animators3DProvider::removeLayerEntry, .fadeLayer = &Animators3DProvider::fadeLayerEntry, .getLayerWeight = &Animators3DProvider::getLayerWeightEntry, .setBlend = &Animators3DProvider::setBlendEntry, .setBlendParameter = &Animators3DProvider::setBlendParameterEntry, .addModifier = &Animators3DProvider::addModifierEntry, .removeModifier = &Animators3DProvider::removeModifierEntry, .fadeModifier = &Animators3DProvider::fadeModifierEntry, .getModifierWeight = &Animators3DProvider::getModifierWeightEntry, .setRootMotion = &Animators3DProvider::setRootMotionEntry, .getRootDelta = &Animators3DProvider::getRootDeltaEntry, .getBones = &Animators3DProvider::getBonesEntry, .readPose = &Animators3DProvider::readPoseEntry, .listen = &Animators3DProvider::listenEntry, .makeSnapshotPart = &Animators3DProvider::makeSnapshotPartEntry};
+        static constexpr HaylenAnimation3DAnimators3DTable table{.setSkeleton = &Animators3DProvider::setSkeletonEntry, .addClip = &Animators3DProvider::addClipEntry, .removeClip = &Animators3DProvider::removeClipEntry, .crossfade = &Animators3DProvider::crossfadeEntry, .addLayer = &Animators3DProvider::addLayerEntry, .removeLayer = &Animators3DProvider::removeLayerEntry, .fadeLayer = &Animators3DProvider::fadeLayerEntry, .getLayerWeight = &Animators3DProvider::getLayerWeightEntry, .fadeSpeed = &Animators3DProvider::fadeSpeedEntry, .setBlend = &Animators3DProvider::setBlendEntry, .setBlendParameter = &Animators3DProvider::setBlendParameterEntry, .addModifier = &Animators3DProvider::addModifierEntry, .removeModifier = &Animators3DProvider::removeModifierEntry, .fadeModifier = &Animators3DProvider::fadeModifierEntry, .getModifierWeight = &Animators3DProvider::getModifierWeightEntry, .setRootMotion = &Animators3DProvider::setRootMotionEntry, .getRootDelta = &Animators3DProvider::getRootDeltaEntry, .getBones = &Animators3DProvider::getBonesEntry, .readPose = &Animators3DProvider::readPoseEntry, .listen = &Animators3DProvider::listenEntry, .makeSnapshotPart = &Animators3DProvider::makeSnapshotPartEntry};
         return table;
     }
 };

@@ -53,6 +53,11 @@ void Animators3DService::crossfade(std::uint64_t tree, std::uint64_t node, std::
     core::ContractError::asInvalidResult([&] { animator.crossfade(clip, fade); });
 }
 
+void Animators3DService::fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) {
+    Animator3D animator = find(tree, node);
+    core::ContractError::asInvalidResult([&] { animator.fadeSpeed(speed, seconds); });
+}
+
 void Animators3DService::setRootMotion(std::uint64_t tree, std::uint64_t node, const Animators3DClient::RootMotion& motion) {
     std::optional<Animator3D::RootMotion> root;
     if (!motion.bone.empty()) {

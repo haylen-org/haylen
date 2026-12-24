@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 387 of the contract.
+The engine follows version 388 of the contract.
 
 ## The context ai
 
@@ -870,6 +870,7 @@ In Lua: A script holds the animator itself, the `Animator3D` that `animation3d.a
 | `removeLayer(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names. |
 | `fadeLayer(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds. |
 | `getLayerWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer. |
+| `fadeSpeed(tree: u64, node: u64, speed: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change. |
 | `setBlend(tree: u64, node: u64, blendNode: string, layers: list<string>)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks. |
 | `setBlendParameter(tree: u64, node: u64, parameter: vec2)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number. |
 | `addModifier(tree: u64, node: u64, name: string, description: variant, options: struct<ModifierOptions>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Adds a skeleton modifier after those that the animator holds, made from its description as a script makes one. Fails with `invalid` for a kind that nothing added, a description that the kind refuses, a bone that the skeleton lacks and a name that a modifier holds already. |

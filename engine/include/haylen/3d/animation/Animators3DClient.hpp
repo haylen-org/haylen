@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `04733c79fdfa617839f538a6cbdadd0f4f90070040dfeba12818ff9566c5c9bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `13ffc9a093ecd651316ce40384d2fccbe7862b5f739cd151c509fb66a27718a4`.
 #pragma once
 
 #include <array>
@@ -205,6 +205,12 @@ class Animators3DClient final {
         const HaylenResult code = table->getLayerWeight(self, tree, node, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "getLayerWeight");
         return result;
+    }
+
+    void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fadeSpeed(self, tree, node, speed, seconds, failure.getError());
+        failure.check(code, kName, "fadeSpeed");
     }
 
     void setBlend(std::uint64_t tree, std::uint64_t node, std::string_view blendNode, std::span<const HaylenString> layers) const {
