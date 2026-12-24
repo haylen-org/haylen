@@ -8568,7 +8568,7 @@ TEST_P(GpuRenderer3DTest, DrawsEveryDirectionAroundTheCameraIntoAPanorama) {
     }
 }
 
-// The view measures from the depth of its G-buffer how much of each anchor it sees: an anchor behind a wall reads hidden a frame or more later, while one in front of the wall and one on its surface read seen, and an anchor right of the view and one behind the camera read unseen, since the view cannot see them.
+// The view measures from the depth of its G-buffer how much of each anchor it sees: an anchor behind a wall reads hidden a frame or more later, while one in front of the wall and one on its surface read seen, and an anchor right of the view and one behind the camera read unseen, since the view cannot see them. A crowd of anchors before them leaves none of them out.
 TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     if (!samplesViewDepth()) {
@@ -8582,6 +8582,11 @@ TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
     const auto touching = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.5F, 0.5F, 0.0F}, fading);
     const auto aside = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{20.0F, 0.0F, 1.0F}, fading);
     const auto behind = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.0F, 0.0F, 8.0F}, fading);
+    std::vector<std::shared_ptr<graphics3d::Anchor3D>> crowd;
+    for (int index = 0; index < 100; ++index) {
+        crowd.push_back(std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.0F, 0.0F, -1.0F}, fading));
+        renderer.addAnchor(crowd.back());
+    }
     for (const std::shared_ptr<graphics3d::Anchor3D>& anchor : {hidden, shown, touching, aside, behind}) {
         renderer.addAnchor(anchor);
     }
@@ -8592,6 +8597,7 @@ TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
     EXPECT_FLOAT_EQ(touching->getVisibility(), 1.0F);
     EXPECT_FLOAT_EQ(aside->getVisibility(), 0.0F);
     EXPECT_FLOAT_EQ(behind->getVisibility(), 0.0F);
+    EXPECT_FLOAT_EQ(crowd.front()->getVisibility(), 0.0F);
 }
 
 // A mesh that a skin of two joints bends and a morph target pushes draws on the GPU as the CPU poses it, and so does a mesh whose top follows the last joint of a palette of 300 joints, whose other joints would throw it out of the view.

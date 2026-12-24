@@ -113,13 +113,14 @@ bool AnchorProbes3D::plan(const Plan& request) {
 }
 
 // The image of the texels keeps its size while the anchors of its camera fit in it.
-void AnchorProbes3D::prepareTexels(Slot& slot, int count) {
-    if (slot.texels.isValid() && slot.capacity >= count) {
+void AnchorProbes3D::prepareTexels(Slot& slot) {
+    const int needed = (static_cast<int>(slot.order.size()) + kColumns - 1) / kColumns;
+    if (slot.texels.isValid() && slot.rows >= needed) {
         return;
     }
 
-    slot.capacity = std::max({kMinTexels, count, slot.capacity * 2});
-    slot.texels = device.createRenderTarget(slot.capacity, 1, {}, {.announcesLoss = false});
+    slot.rows = std::max(needed, slot.rows * 2);
+    slot.texels = device.createRenderTarget(kColumns, slot.rows, {}, {.announcesLoss = false});
 }
 
 // Each anchor of the camera measures, in its texel, the share of the points around it where the depth of the view sees past it, and a read hands the texels back in a later frame.
@@ -144,7 +145,7 @@ void AnchorProbes3D::measure(const Measure& request) {
         shader->prepare(device);
     }
 
-    prepareTexels(slot, static_cast<int>(slot.order.size()));
+    prepareTexels(slot);
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = slot.texels.getTexture().getResource()->getImage(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     request.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-anchor3d-pass"});
@@ -158,7 +159,7 @@ void AnchorProbes3D::measure(const Measure& request) {
     for (std::size_t index = 0; index < slot.order.size(); ++index) {
         const std::shared_ptr<Anchor3D> anchor = slot.order[index].lock();
         const math::Vec3 local = request.viewMatrix.apply(*anchor->getWorldPoint());
-        const math::Rect2D texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
+        const math::Rect2D texel{static_cast<float>(index % kColumns), static_cast<float>(index / kColumns), 1.0F, 1.0F};
         gpu.applyViewport(texel);
         gpu.applyScissor(texel);
         const VisibilityBlock block{
@@ -179,7 +180,7 @@ void AnchorProbes3D::measure(const Measure& request) {
     // clang-format on
 }
 
-// A texel without alpha holds no measure, such as on a device that draws nothing, and its anchor keeps the share it had.
+// A texel without alpha holds no measure, such as on a device that draws nothing, and its anchor keeps the share it had. A read that fails measures again in the next frame, since nothing else would ask for it while the view stands still.
 void AnchorProbes3D::deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error) {
     Slot* slot = findSlot(*camera);
     if (slot == nullptr) {
@@ -188,10 +189,16 @@ void AnchorProbes3D::deliver(const Camera3D* camera, const std::optional<graphic
 
     slot->reading = false;
     if (!image) {
-        core::Log::warning("The occlusion of 3D anchors could not be read back from the GPU, so they keep how much of them showed before. {}", error);
+        slot->worldChanged = true;
+        if (!failed) {
+            core::Log::warning("The occlusion of 3D anchors could not be read back from the GPU, so they keep how much of them showed before until a later frame reads it. {}", error);
+        }
+
+        failed = true;
         return;
     }
 
+    failed = false;
     const std::span<const std::uint8_t> pixels = image->getPixels();
     for (std::size_t index = 0; index < slot->order.size(); ++index) {
         const std::shared_ptr<Anchor3D> anchor = slot->order[index].lock();

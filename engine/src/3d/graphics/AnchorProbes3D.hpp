@@ -78,7 +78,7 @@ class AnchorProbes3D final {
         float measuredRadius = 0.0F;
     };
 
-    // What the probes keep for one camera: the frame that its first view planned, the matrix it measured through and the one it plans with, whether the world changed since it measured, whether a read waits, the image of its texels with their count, and the anchors in the order of the texels of the read that waits.
+    // What the probes keep for one camera: the frame that its first view planned, the matrix it measured through and the one it plans with, whether the world changed since it measured, whether a read waits, the image of its texels with its rows, and the anchors in the order of the texels of the read that waits.
     struct Slot {
         const Camera3D* camera = nullptr;
         std::uint64_t plannedFrame = 0;
@@ -87,14 +87,15 @@ class AnchorProbes3D final {
         bool worldChanged = false;
         bool reading = false;
         graphics::RenderTarget texels;
-        int capacity = 0;
+        int rows = 0;
         std::vector<std::weak_ptr<Anchor3D>> order;
     };
 
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr int kSettingsBlock = 0;
     static constexpr int kTurnBlock = 1;
-    static constexpr int kMinTexels = 8;
+    // The texels of a row of the image, whose rows grow with the anchors of the camera.
+    static constexpr int kColumns = 64;
 
     // The share of its distance by which a surface may lie in front of an anchor without covering it, so an anchor on a surface sees past it.
     static constexpr float kDepthTolerance = 0.01F;
@@ -109,7 +110,7 @@ class AnchorProbes3D final {
     [[nodiscard]] Slot* findSlot(const Camera3D& camera) noexcept;
     [[nodiscard]] static bool isMeasured(const Anchor3D& anchor);
     [[nodiscard]] bool isNamed(const Slot& slot) const noexcept;
-    void prepareTexels(Slot& slot, int count);
+    void prepareTexels(Slot& slot);
     void deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error);
 
     graphics::Device& device;
@@ -118,6 +119,8 @@ class AnchorProbes3D final {
     std::optional<graphics::Shader> shader;
     std::vector<Entry> entries;
     std::vector<Slot> slots;
+    // Whether the last read failed, so reads that keep failing report it once.
+    bool failed = false;
     core::LifetimeSource reads;
 };
 
