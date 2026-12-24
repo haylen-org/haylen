@@ -42,15 +42,15 @@ function ReadyLight:addShelfRow()
     local paint = graphics3d.newMaterial({preset = 'flakedPaint'})
     paint.reflectionEnvironment = lighting3d.newEnvironment({sky = 'studio', intensity = 2.5})
     self:show(ReadyStage.ball(0.32), paint, paintAt)
-    self:name('flakedPaint', paintAt, m.vec3(0.32, 0.32, 0.32))
+    self:nameObject('flakedPaint', paintAt, m.vec3(0.32, 0.32, 0.32))
 
     self:show(ReadyStage.ball(0.13), self:material('bad'), iceAt)
     self:show(ReadyStage.block(m.vec3(0.58, 0.58, 0.58), 0.07), graphics3d.newMaterial({preset = 'ice'}), iceAt)
-    self:name('ice', iceAt, m.vec3(0.29, 0.29, 0.29))
+    self:nameObject('ice', iceAt, m.vec3(0.29, 0.29, 0.29))
 
     self:show(ReadyStage.ball(0.19), self:material('accent'), m.vec3(1.42, 0.59, -0.84))
     self:show(ReadyStage.block(m.vec3(0.62, 0.66, 0.03), 0.012), graphics3d.newMaterial({preset = 'frostedGlass'}), glassAt)
-    self:name('frostedGlass', glassAt, m.vec3(0.31, 0.33, 0.02))
+    self:nameObject('frostedGlass', glassAt, m.vec3(0.31, 0.33, 0.02))
 end
 
 function ReadyLight:addShield()
@@ -58,7 +58,7 @@ function ReadyLight:addShield()
     self.shield = graphics3d.newMaterial({preset = 'shield', values = {net_size = 0.13, contact_width = 0.08, hit_speed = 0.9}})
     self:show(graphics3d.primitives.octahedron({radius = 0.17}), self:material('good'), at)
     self:show(ReadyStage.ball(radius), self.shield, at, {castsShadows = false})
-    self:name('shield', at, m.vec3(radius, radius, radius))
+    self:nameObject('shield', at, m.vec3(radius, radius, radius))
 end
 
 function ReadyLight:addHologram()
@@ -66,7 +66,7 @@ function ReadyLight:addHologram()
     local base = graphics3d.primitives.cylinder({topRadius = 0.24, bottomRadius = 0.27, height = 0.05, radialSegments = 64})
     self:show(base, self:material('metal'), m.vec3(0, 0.025, 0.5))
     self.hologram = self:show(ReadyStage.figure(), graphics3d.newMaterial({preset = 'hologram'}), self.hologramAt, {castsShadows = false})
-    self:name('hologram', m.vec3(0, 0.33, 0.5), m.vec3(0.2, 0.3, 0.2))
+    self:nameObject('hologram', m.vec3(0, 0.33, 0.5), m.vec3(0.2, 0.3, 0.2))
 end
 
 -- The figure draws twice, in its own color where nothing hides it and as a silhouette where the wall does.
@@ -78,7 +78,7 @@ function ReadyLight:addWalker()
         self:show(figure, self:material('soft'), self:walkerAt()),
         self:show(figure, graphics3d.newMaterial({preset = 'silhouette'}), self:walkerAt(), {castsShadows = false}),
     }
-    self:name('silhouette', wall, m.vec3(0.52, 0.29, 0.1))
+    self:nameObject('silhouette', wall, m.vec3(0.52, 0.29, 0.1))
 end
 
 function ReadyLight:walkerAt()

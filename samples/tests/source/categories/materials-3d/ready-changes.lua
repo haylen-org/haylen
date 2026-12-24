@@ -38,6 +38,7 @@ function ReadyChanges:enter()
     self:addStones()
     self:addGrass()
     self:addBasin()
+    self:showCode()
     self:frame({
         hint = 'The teapot burns, the melon opens, the wall gives way and the rain falls together. Take hold of the change to stop at any moment of it.',
         controls = {
@@ -51,14 +52,14 @@ function ReadyChanges:addTeapot()
     local data = graphics3d.primitives.teapot({size = 0.46, segments = 24})
     self.burning = graphics3d.newMaterial({preset = 'dissolve', values = {surface_color = {0.08, 0.25, 0.6, 1}, surface_roughness = 0.4, dissolve_size = 0.1}})
     self:show(data, self.burning, m.vec3(-1.3, ReadyStage.shelfTop - data.box.min.y, -0.65))
-    self:name('dissolve', m.vec3(-1.3, 0.63, -0.65), m.vec3(0.4, 0.23, 0.25))
+    self:nameObject('dissolve', m.vec3(-1.3, 0.63, -0.65), m.vec3(0.4, 0.23, 0.25))
 end
 
 function ReadyChanges:addMelon()
     local radius = ReadyChanges.melonRadius
     self.melon = graphics3d.newMaterial({preset = 'cut', values = {surface_color = {0.05, 0.22, 0.05, 1}, surface_roughness = 0.35, cut_inside_color = {0.75, 0.06, 0.05, 1}}})
     self:show(ReadyStage.ball(radius), self.melon, ReadyChanges.melonAt)
-    self:name('cut', ReadyChanges.melonAt, m.vec3(radius, radius, radius))
+    self:nameObject('cut', ReadyChanges.melonAt, m.vec3(radius, radius, radius))
 end
 
 function ReadyChanges:addWall()
@@ -66,14 +67,14 @@ function ReadyChanges:addWall()
     local bricks = {pattern_kind = 4, pattern_first = m.vec3(0.36, 0.1, 0.06), pattern_second = m.vec3(0.42, 0.4, 0.36), pattern_size = m.vec3(0.2, 0.08, 0.2), pattern_gap = 0.012, pattern_variation = 0.35}
     self:show(ReadyStage.ball(0.2), self:material('accent'), ReadyChanges.hiddenAt)
     self:show(ReadyStage.block(m.vec3(0.84, 0.64, 0.12), 0.015), graphics3d.newMaterial({preset = 'seeThrough', values = bricks}), wallAt)
-    self:name('seeThrough', wallAt, m.vec3(0.42, 0.32, 0.06))
+    self:nameObject('seeThrough', wallAt, m.vec3(0.42, 0.32, 0.06))
 end
 
 function ReadyChanges:addStones()
     local at = m.vec3(-1.3, 0.06, 0.5)
     self.stones = graphics3d.newMaterial({preset = 'wet', values = {surface_color = {0.32, 0.3, 0.27, 1}, wet_puddle_size = 0.35}})
     self:show(ReadyStage.block(m.vec3(1.06, 0.12, 0.86), 0.03), self.stones, at)
-    self:name('wet', at, m.vec3(0.53, 0.06, 0.43))
+    self:nameObject('wet', at, m.vec3(0.53, 0.06, 0.43))
 end
 
 -- The blades stand on a round patch of soil at random places, each turned and sized at random, and the ball rolls around among them.
@@ -89,7 +90,7 @@ function ReadyChanges:addGrass()
     local meadow = self:renderWorld():add({mesh = blade, materials = {self.grass}, transform = m.compose(at + m.vec3(0, 0.035, 0))})
     self:renderWorld():setBatch(meadow, ReadyChanges.scatter())
     self.roller = self:show(ReadyStage.ball(0.07), self:material('bad'), at)
-    self:name('foliage', at + m.vec3(0, 0.18, 0), m.vec3(radius, 0.18, radius))
+    self:nameObject('foliage', at + m.vec3(0, 0.18, 0), m.vec3(radius, 0.18, radius))
 end
 
 function ReadyChanges.scatter()
@@ -118,7 +119,7 @@ function ReadyChanges:addBasin()
     local room = size - thickness
     self:show(graphics3d.primitives.plane({size = m.vec2(room, room), widthSegments = 72, depthSegments = 72}), self.water, at + m.vec3(0, ReadyChanges.waterLevel, 0), {castsShadows = false})
     self.float = self:show(ReadyStage.ball(0.08), self:material('accent'), at)
-    self:name('water', at + m.vec3(0, height / 2, 0), m.vec3(size / 2, height / 2, size / 2))
+    self:nameObject('water', at + m.vec3(0, height / 2, 0), m.vec3(size / 2, height / 2, size / 2))
 end
 
 -- The person who moves the slider takes the change over.

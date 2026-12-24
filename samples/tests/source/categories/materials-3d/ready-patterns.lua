@@ -46,7 +46,7 @@ function ReadyPatterns:addSubjects()
             self:show(data, material, subject.at)
             self.solids[#self.solids + 1] = {material = material, pattern = subject.pattern}
         end
-        self:name(subject.preset, subject.at, subject.half)
+        self:nameObject(subject.preset, subject.at, subject.half)
     end
 end
 

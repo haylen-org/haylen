@@ -38,7 +38,7 @@ function ReadyStage:show(data, material, at, options)
 end
 
 -- Names an object with its preset, over the objects of the shelf and under those of the front row.
-function ReadyStage:name(preset, at, half)
+function ReadyStage:nameObject(preset, at, half)
     return self:label({text = preset, at = at, around = m.box3d(at - half, at + half), side = at.z < 0 and 'above' or 'below'})
 end
 
