@@ -231,7 +231,7 @@ class AndroidProject:
             "TARGET_SDK": str(self.target_sdk),
             "MINIFY": "true" if self.product.primary.setting(AndroidContributions.SECTION, "minify", True) else "false",
             "PROPERTIES": self.gradle_properties(),
-            "VERSION_CODE": str(app.build),
+            "VERSION_CODE": str(AndroidFormFactor.of(self.product).version_code(app)),
             "VERSION_NAME": kotlin(app.version),
             "PLACEHOLDERS": self.placeholders(),
             "ABIS": ", ".join(kotlin(abi) for abi in self.native.abis),

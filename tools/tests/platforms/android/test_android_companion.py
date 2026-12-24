@@ -40,7 +40,7 @@ class AndroidCompanionTest:
         assert 'include(":companions:Watch")' in settings
         script = (project / "companions" / "Watch" / "build.gradle.kts").read_text(encoding="utf-8")
         assert script.startswith('plugins {\n    id("com.android.application")\n}\n')
-        assert 'applicationId = "com.haylen.app.notes"\n        versionCode = 9\n        versionName = "2.1.0"' in script
+        assert 'applicationId = "com.haylen.app.notes"\n        versionCode = 700000009\n        versionName = "2.1.0"' in script
         assert 'signingConfig = signingConfigs.findByName("release")' in script
         assert not (project / "companions" / "Watch" / "verification-metadata.xml").exists()
         assert 'name="watch-face"' in (project / "gradle" / "verification-metadata.xml").read_text(encoding="utf-8")
@@ -116,7 +116,7 @@ class AndroidCompanionTest:
         watch = AndroidCompanion.apk(prepared.folders.products, "com.haylen.app.notes")
         watch.parent.mkdir(parents=True)
         watch.write_bytes(b"")
-        identity = {watch: ("com.haylen.app.notes", "9", "2.0.0")}
+        identity = {watch: ("com.haylen.app.notes", "700000009", "2.0.0")}
         signers = {watch: ("aa",), product.path: ("bb",)}
         monkeypatch.setattr(AndroidApk, "identity", lambda apk, context: identity[apk.path])
         monkeypatch.setattr(AndroidApk, "certificates", lambda apk, context: signers[apk.path])
@@ -126,7 +126,7 @@ class AndroidCompanionTest:
         assert 'its manifest does not require "android.hardware.type.watch"' in detail
         assert "the key of the app does not sign it" in detail
 
-        identity[watch] = ("com.haylen.app.notes", "9", "2.1.0")
+        identity[watch] = ("com.haylen.app.notes", "700000009", "2.1.0")
         signers[watch] = ("bb",)
         monkeypatch.setattr(AndroidApk, "required_features", lambda apk, context: {"android.hardware.type.watch"})
         assert verifier.companion(product, companion, phone).outcome is VerificationCheck.Outcome.PASSED

@@ -208,13 +208,13 @@ class AndroidVerifier:
         return VerificationCheck.passed("devices", f'The merged manifest requires "{form_factor.feature}", so Google Play offers the app to {form_factor.devices} alone.', AndroidVerifier.SOURCE)
 
     def companion(self, product: BuildProduct, companion: AndroidCompanion, apk: AndroidApk) -> VerificationCheck:
-        """Checks that the Wear OS app of a companion has the application id, the version and the build of the app, requires a watch and is signed with the key of the app, so the watch takes it as the app of the phone."""
+        """Checks that the Wear OS app of a companion has the application id and the version of the app and the version code of a build for watches, requires a watch and is signed with the key of the app, so the watch takes it as the app of the phone."""
         app = product.prepared.product.app
         path = AndroidCompanion.apk(product.prepared.folders.products, app.identifier)
         if not path.is_file():
             return VerificationCheck.failed("companion", f'The build holds no Wear OS app `{Repository.shown(path)}` of the companion "{companion.name}". Build the app again.', AndroidVerifier.SOURCE)
         watch = AndroidApk(path)
-        wanted = (app.identifier, str(app.build), app.version)
+        wanted = (app.identifier, str(AndroidFormFactor.WEAR.version_code(app)), app.version)
         different = [
             f'its {name} is "{built}" instead of "{value}"'
             for name, built, value in zip(("application id", "version code", "version name"), watch.identity(self.context), wanted, strict=True)

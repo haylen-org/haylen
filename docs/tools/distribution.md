@@ -298,7 +298,7 @@ Every platform takes two numbers from `haylen.json`. The `version`, such as `1.2
 | Linux | The version of the `.deb` package and the AppImage. | Nothing, since the desktop entry and the metainfo carry no build number. |
 | Protected releases | Nothing. | The app build of the release and of the content that `content publish` publishes. |
 
-Google Play refuses an upload whose `versionCode` is not higher than the last one, and takes at most 2100000000, so the `build` is a number from 1 to 2100000000. The App Store refuses a build number that it already received for the same version. A content channel serves the build that published it and every later build, as the [content guide](../content/content.md#publication-trees) explains. So raise the `build` before every upload, and keep the `version` for what people see.
+Google Play refuses an upload whose `versionCode` is not higher than the last one, and takes at most 2100000000, so the `build` is a number from 1 to 2100000000. It takes each `versionCode` of an application id once, and the builds for watches and cars share the id of the app, so they count in [ranges of their own](#watches-and-cars). The App Store refuses a build number that it already received for the same version. A content channel serves the build that published it and every later build, as the [content guide](../content/content.md#publication-trees) explains. So raise the `build` before every upload, and keep the `version` for what people see.
 
 ```json
 {
@@ -495,7 +495,15 @@ haylen app package ~/apps/my-game --target android --profile watch
 haylen app package ~/apps/my-game --target android --profile car
 ```
 
-Each profile builds in a folder of its own, so the same app builds once for each kind of device, and each bundle takes the name of its format in `dist/`, such as `com.example.game-wear.aab`. One build serves one kind of device, so a profile names at most one of `wear` and `automotive`, and a build packages only in the format of its devices, while `apks` installs the APK set of any build. The manifest of each build differs from the one of phones in these ways:
+Each profile builds in a folder of its own, so the same app builds once for each kind of device, and each bundle takes the name of its format in `dist/`, such as `com.example.game-wear.aab`. One build serves one kind of device, so a profile names at most one of `wear` and `automotive`, and a build packages only in the format of its devices, while `apks` installs the APK set of any build. The builds share one application id, and Google Play takes each `versionCode` of an id once, so each kind of device counts in a range of its own above the `build` of `haylen.json`. An app with a build for watches or cars therefore keeps its `build` below 700000000, and a higher one stops the preparation of that build.
+
+| Build | `versionCode` | With `build` 12 |
+| --- | --- | --- |
+| Phones, tablets and Android TV | The `build` | `12` |
+| `wear`, and the Wear OS app of a [companion](#companion-apps) | 700000000 more than the `build` | `700000012` |
+| `automotive` | 1400000000 more than the `build` | `1400000012` |
+
+The manifest of each build differs from the one of phones in these ways:
 
 | Build | Manifest |
 | --- | --- |
@@ -515,9 +523,9 @@ A companion is the app of a watch that comes with the app of the phone and runs 
 | Platform | Product |
 | --- | --- |
 | iPhone | The Apple project adds a watchOS app target named after the companion, which builds the SwiftUI sources of the plugin with the bundle identifier of the app followed by `.watchkitapp`, the version and build of the app, the name of the app, the icon of the iPhone app from its asset catalog or from the one that `platforms.ios.files` gives, the app groups of [`storage.appGroups`](../core/storage.md#app-groups) and the entitlements of the plugin, signed like the app, and the iPhone app embeds it in its folder `Watch`. Its optional WidgetKit extension, the complications and the widgets of the Smart Stack, builds with the identifier of the watch app followed by `.widgets`, the same entitlements and the keys of `widgetsInfoPlist` joined with those of the backend, and the watch app embeds it. The watch app takes the oldest watchOS of the contribution, and an app for iPads alone, which pair with no watch, stops the preparation. |
-| Android | The Gradle project holds the Wear OS application module of the plugin at `companions/<name>/` as the project `:companions:<name>`, whose build script takes the application id, the version code and the version name of the app and the keys that sign the app, so Google Play and the watch take it as the watch app of the same app. Its manifest takes the name of the app and its resources the launcher icon of the phone app, the one of the template or the one that `platforms.android.files` gives, and the project pins the Compose compiler of the Kotlin of the engine, whose plugin the module applies without a version. It builds with the app into `<identifier>-companion.apk` of the products, and the format `bundle` packages its bundle `<identifier>-companion.aab` next to the bundle of the app. The build of the profile `wear` stops with a companion, and the build of `automotive` leaves it out, since a car pairs with no watch. |
+| Android | The Gradle project holds the Wear OS application module of the plugin at `companions/<name>/` as the project `:companions:<name>`, whose build script takes the application id and the version name of the app, the [version code](#watches-and-cars) of a build for watches and the keys that sign the app, so Google Play and the watch take it as the watch app of the same app. Its manifest takes the name of the app and its resources the launcher icon of the phone app, the one of the template or the one that `platforms.android.files` gives, and the project pins the Compose compiler of the Kotlin of the engine, whose plugin the module applies without a version. It builds with the app into `<identifier>-companion.apk` of the products, and the format `bundle` packages its bundle `<identifier>-companion.aab` next to the bundle of the app. The build of the profile `wear` stops with a companion, and the build of `automotive` leaves it out, since a car pairs with no watch. |
 
-The verification checks the companion of each build. On iPhones it checks that the app embeds the watch app with the identifier `<identifier>.watchkitapp`, the companion identifier, the version and the build of the app, and that the signature of the watch app holds. On Android it checks that the Wear OS app has the application id, the version code and the version name of the app, requires `android.hardware.type.watch` and is signed with the key of the app.
+The verification checks the companion of each build. On iPhones it checks that the app embeds the watch app with the identifier `<identifier>.watchkitapp`, the companion identifier, the version and the build of the app, and that the signature of the watch app holds. On Android it checks that the Wear OS app has the application id and the version name of the app and the version code of a build for watches, requires `android.hardware.type.watch` and is signed with the key of the app.
 
 The command `haylen devices` lists the watch simulators that pair with an iPhone simulator and the Apple Watches paired with an iPhone of this Mac, without a target of their own, since the watch app installs with the iPhone app, and the Wear OS emulators among the Android emulators.
 

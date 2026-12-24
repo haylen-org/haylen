@@ -1,6 +1,7 @@
 from enum import Enum, nonmember
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.model.app_manifest import AppManifest
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_manifest_additions import AndroidManifestAdditions
@@ -8,12 +9,12 @@ from haylen.platforms.android.android_module_manifest import AndroidModuleManife
 
 
 class AndroidFormFactor(Enum):
-    """The devices that one Android build runs on, which the package formats of its build profile choose. A build runs on phones, tablets and Android TV from one APK and packages as `bundle`, unless its profile ships the format `wear` of the watches of Wear OS or `automotive` of the cars of Android Automotive OS, whose stores take a build of their own that requires the hardware of those devices, so the same app builds once with each profile. Each one holds its package format, its devices in words, the hardware feature that its manifest requires, the permissions and the Android libraries of the engine that it adds and the meta-data of its application."""
+    """The devices that one Android build runs on, which the package formats of its build profile choose. A build runs on phones, tablets and Android TV from one APK and packages as `bundle`, unless its profile ships the format `wear` of the watches of Wear OS or `automotive` of the cars of Android Automotive OS, whose stores take a build of their own that requires the hardware of those devices, so the same app builds once with each profile. Each one holds its package format, its devices in words, the hardware feature that its manifest requires, the permissions and the Android libraries of the engine that it adds, the meta-data of its application and how many ranges of version codes lie under its own."""
 
-    DEFAULT = ("bundle", "phones, tablets and Android TV", None, (), (), ())
+    DEFAULT = ("bundle", "phones, tablets and Android TV", None, (), (), (), 0)
     # The observer of the ambient mode of Wear OS in the library `haylen-wear` holds the screen on with the normal permission `WAKE_LOCK`, and the meta-data marks an app for watches that runs without an app on a paired phone.
-    WEAR = ("wear", "the watches of Wear OS", "android.hardware.type.watch", ("android.permission.WAKE_LOCK",), ("haylen-wear",), ("com.google.android.wearable.standalone",))
-    AUTOMOTIVE = ("automotive", "the cars of Android Automotive OS", "android.hardware.type.automotive", (), (), ())
+    WEAR = ("wear", "the watches of Wear OS", "android.hardware.type.watch", ("android.permission.WAKE_LOCK",), ("haylen-wear",), ("com.google.android.wearable.standalone",), 1)
+    AUTOMOTIVE = ("automotive", "the cars of Android Automotive OS", "android.hardware.type.automotive", (), (), (), 2)
 
     # The actions of the services through which a car shows an app without its activity: the media center of the car binds the media browser of a media app, and the host of the Car App Library binds the car app service of an app of templates.
     CAR_SERVICES = nonmember(
@@ -22,13 +23,17 @@ class AndroidFormFactor(Enum):
     # The service of an app of templates, whose activity of the Car App Library opens from the launcher of the car.
     CAR_APP_SERVICE = nonmember("androidx.car.app.CarAppService")
 
-    def __init__(self, package_format: str, devices: str, feature: str | None, permissions: tuple[str, ...], libraries: tuple[str, ...], meta_data: tuple[str, ...]) -> None:
+    # The version codes that the builds for one kind of device take, a third of those that Google Play accepts.
+    VERSION_CODES = nonmember(700_000_000)
+
+    def __init__(self, package_format: str, devices: str, feature: str | None, permissions: tuple[str, ...], libraries: tuple[str, ...], meta_data: tuple[str, ...], version_range: int) -> None:
         self.package_format = package_format
         self.devices = devices
         self.feature = feature
         self.permissions = permissions
         self.libraries = libraries
         self.meta_data = meta_data
+        self.version_range = version_range
 
     @staticmethod
     def of(product: ResolvedProduct) -> AndroidFormFactor:
@@ -44,6 +49,15 @@ class AndroidFormFactor(Enum):
                 origin=app.origin,
             )
         return named[0] if named else AndroidFormFactor.DEFAULT
+
+    def version_code(self, app: AppManifest) -> int:
+        """The version code of the build of an app. The builds of one app for different devices share its application id, and Google Play takes each version code of an application id once, so the builds for watches and cars count in ranges of their own above the build number, which phones take as it is."""
+        if self.version_range > 0 and app.build >= AndroidFormFactor.VERSION_CODES:
+            raise InvalidManifestError(
+                f'The "build" of `{app.origin}` is {app.build}, while an app with a build for {self.devices} takes one below {AndroidFormFactor.VERSION_CODES}, since Google Play accepts no version code above {3 * AndroidFormFactor.VERSION_CODES} and each kind of device needs codes of its own. Give the app a lower "build".',
+                origin=app.origin,
+            )
+        return self.version_range * AndroidFormFactor.VERSION_CODES + app.build
 
     @property
     def is_television(self) -> bool:

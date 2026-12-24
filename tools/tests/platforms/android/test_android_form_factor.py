@@ -58,6 +58,19 @@ class AndroidFormFactorTest:
         assert "android.hardware.type" not in manifest
         assert "haylen-wear" not in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
 
+    def test_the_builds_for_watches_and_cars_take_version_codes_of_their_own(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        document = {"build": 12, "profiles": {"store": {"formats": ["bundle"]}, "watch": {"formats": ["wear"]}, "car": {"formats": ["automotive"]}}}
+        app = fixture.app(document)
+        for profile, code in {"store": 12, "watch": 700000012, "car": 1400000012}.items():
+            project = fixture.prepare(fixture.resolve(app, profile=profile)).project
+            assert f"versionCode = {code}\n" in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
+        high = fixture.app({**document, "build": 700000000}, "high")
+        assert "versionCode = 700000000\n" in (fixture.prepare(fixture.resolve(high, profile="store")).project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        with pytest.raises(InvalidManifestError, match=r'The "build" of `.*` is 700000000, while an app with a build for the watches of Wear OS takes one below 700000000'):
+            fixture.prepare(fixture.resolve(high, profile="watch"))
+
     def test_a_car_lists_a_media_app_through_its_service_and_not_through_the_activity(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         game = AndroidFormFactorTest.manifest(fixture, {"profiles": {"car": {"formats": ["automotive"]}}}, "car", "game")

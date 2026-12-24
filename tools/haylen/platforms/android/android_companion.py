@@ -14,7 +14,7 @@ from haylen.platforms.android.android_verification import AndroidVerification
 
 @dataclass(frozen=True)
 class AndroidCompanion:
-    """The Wear OS app that the `companionApp` contribution of a plugin brings to the build of phones, an application module of the plugin that runs without the engine. The project holds it at `companions/<name>/` as the Gradle project `:companions:<name>`, whose build script takes the application id, the version and the build of the app and the keys that sign the app, so Google Play and the watch take it as the watch app of the same app. The watch shows it with the name of the app from `haylen.json` and the launcher icon of the phone app, the one of the template or the one that `platforms.android.files` gives, so the module leaves its own name and icon out. It builds with the app into `<identifier>-companion.apk` of the products, and the bundle formats package its bundle `<identifier>-companion.aab` next to the bundle of the app. The builds of watches and cars carry none: a build for watches is the watch app itself, so a companion stops it, and a car pairs with no watch."""
+    """The Wear OS app that the `companionApp` contribution of a plugin brings to the build of phones, an application module of the plugin that runs without the engine. The project holds it at `companions/<name>/` as the Gradle project `:companions:<name>`, whose build script takes the application id and the version of the app, the version code of its builds for watches and the keys that sign the app, so Google Play and the watch take it as the watch app of the same app. The watch shows it with the name of the app from `haylen.json` and the launcher icon of the phone app, the one of the template or the one that `platforms.android.files` gives, so the module leaves its own name and icon out. It builds with the app into `<identifier>-companion.apk` of the products, and the bundle formats package its bundle `<identifier>-companion.aab` next to the bundle of the app. The builds of watches and cars carry none: a build for watches is the watch app itself, so a companion stops it, and a car pairs with no watch."""
 
     FOLDER = "companions"
     SUFFIX = "companion"
@@ -58,7 +58,7 @@ class AndroidCompanion:
                     origin=contribution.origins[0],
                 )
         app = product.app
-        tokens = {"IDENTIFIER": AndroidTemplate.kotlin(app.identifier), "VERSION_CODE": str(app.build), "VERSION_NAME": AndroidTemplate.kotlin(app.version)}
+        tokens = {"IDENTIFIER": AndroidTemplate.kotlin(app.identifier), "VERSION_CODE": str(AndroidFormFactor.WEAR.version_code(app)), "VERSION_NAME": AndroidTemplate.kotlin(app.version)}
         identity = AndroidTemplate.render(AndroidCompanion.IDENTITY, tokens)
         return AndroidCompanion(str(contribution.field("name")), contribution.owners[0], module, identity, app.name)
 
