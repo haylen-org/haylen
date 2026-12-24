@@ -290,12 +290,19 @@ TEST_F(Assembly2DTest, GrabbersLiftWholeAssemblies) {
 }
 
 TEST_F(Assembly2DTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
-    // A ball that rises halfway into a platform and stops there falls back under it instead of popping up on top.
+    // A ball that rises into a platform and stops there falls back under it instead of popping up on top.
     static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 40.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 0.0F}}));
-    // From 60 units below the top surface at 20 units, a throw that peaks 10 units inside the platform needs this speed.
-    const float speed = std::sqrt(2.0F * 980.0F * 50.0F);
+    // From 80 units below the middle of the platform, whose surfaces lie 20 units from it, a throw of this speed peaks above the middle, where the nearest way out is the open side.
+    const float speed = std::sqrt(2.0F * 980.0F * 90.0F);
     const Body2D ball = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .position = {0.0F, 80.0F}, .linearVelocity = {0.0F, -speed}});
-    simulate(2.0F);
+    float peak = ball.getPosition().y;
+    for (int step = 0; step < 120; ++step) {
+        world.step(1.0F / 60.0F);
+        peak = std::min(peak, ball.getPosition().y);
+    }
+
+    EXPECT_LT(peak, -4.0F);
+    EXPECT_GT(peak, -20.0F);
     EXPECT_GT(ball.getPosition().y, 20.0F);
 }
 

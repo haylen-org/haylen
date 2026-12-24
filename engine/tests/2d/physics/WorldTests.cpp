@@ -9,23 +9,19 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
-#include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/text/FontLibrary.hpp"
+#include "haylen/test/FakeDebugDebugDraw.hpp"
 #include "support/AllocationTracker.hpp"
-#include "support/DrawingScene.hpp"
-#include "support/EngineFixture.hpp"
 
 namespace haylen::physics2d {
 
@@ -723,29 +719,51 @@ TEST_F(World2DTest, HashesTheStateOfEveryBodyAndJoint) {
     EXPECT_NE(hashes[0], hashes[2]);
 }
 
-TEST_F(World2DTest, DrawsDebugShapes) {
-    test::EngineFixture fixture;
+TEST_F(World2DTest, DrawsEveryShapeAndJointForDebugging) {
     PhysicsWorld2D world{{}, backend};
     const CollisionShape2D::Compound parts{{
         {.shape = box({20.0F, 20.0F})},
-        {.shape = circle(5.0F), .position = {30.0F, 0.0F}},
+        {.shape = circle(6.0F), .position = {30.0F, 0.0F}},
         {.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, 40.0F}, {20.0F, 40.0F}, 4.0F})},
         {.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 60.0F}, {20.0F, 60.0F}})},
     }};
     const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(parts)});
     const Body2D dynamic = world.addBody({.shape = circle(5.0F), .position = {100.0F, 0.0F}});
-    world.addJoint(Joint2D::Type::Hinge, body, dynamic, {.point = {100.0F, 0.0F}});
 
+    test::FakeDebugDebugDraw drawing;
+    std::vector<math::Vec3> corners;
+    std::vector<std::pair<math::Vec3, float>> rings;
+    std::vector<std::pair<math::Vec3, math::Vec3>> lines;
     // clang-format off
-    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
-        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(haylen::graphics2d::Camera2D{});
-        graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
-        world.debugDraw(drawing.getClient());
-    }));
+    drawing.answers.drawOutline = [&corners](std::span<const HaylenVec3> points, float, math::Color) {
+        for (const HaylenVec3& point : points) {
+            corners.emplace_back(point.x, point.y, point.z);
+        }
+    };
+    drawing.answers.drawRing = [&rings](math::Vec3 center, float radius, float, math::Color) {
+        rings.emplace_back(center, radius);
+    };
+    drawing.answers.drawLine = [&lines](math::Vec3 from, math::Vec3 to, float, math::Color) {
+        lines.emplace_back(from, to);
+    };
     // clang-format on
-    fixture.frames(1);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
-    EXPECT_GT(stats.instances, stats.sprites);
+    world.debugDraw(drawing.getClient());
+
+    // The capsule draws as its two ends and the line between them.
+    const std::vector<math::Vec3> square{{-10.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {-10.0F, 10.0F, 0.0F}};
+    const std::vector<std::pair<math::Vec3, float>> circles{{{30.0F, 0.0F, 0.0F}, 6.0F}, {{0.0F, 40.0F, 0.0F}, 4.0F}, {{20.0F, 40.0F, 0.0F}, 4.0F}, {{100.0F, 0.0F, 0.0F}, 5.0F}};
+    const std::vector<std::pair<math::Vec3, math::Vec3>> sides{{{0.0F, 40.0F, 0.0F}, {20.0F, 40.0F, 0.0F}}, {{0.0F, 60.0F, 0.0F}, {20.0F, 60.0F, 0.0F}}};
+    EXPECT_TRUE(std::ranges::is_permutation(corners, square));
+    EXPECT_TRUE(std::ranges::is_permutation(rings, circles));
+    EXPECT_TRUE(std::ranges::is_permutation(lines, sides));
+
+    // A joint adds lines that start at its point.
+    world.addJoint(Joint2D::Type::Hinge, body, dynamic, {.point = {100.0F, 0.0F}});
+    lines.clear();
+    world.debugDraw(drawing.getClient());
+    // clang-format off
+    EXPECT_TRUE(std::ranges::any_of(lines, [](const std::pair<math::Vec3, math::Vec3>& line) { return line.first == math::Vec3{100.0F, 0.0F, 0.0F}; }));
+    // clang-format on
 }
 
 } // namespace haylen::physics2d

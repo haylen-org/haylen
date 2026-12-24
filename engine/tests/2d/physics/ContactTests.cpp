@@ -102,7 +102,7 @@ TEST_F(Contact2DTest, LetsAContactListenerChangeTheMaterialOfAContact) {
 TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
     PhysicsWorld2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     static_cast<void>(resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}}));
-    const Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
+    Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
     for (int step = 0; step < 60; ++step) {
         resting.step(kStep);
     }
@@ -118,6 +118,13 @@ TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
     EXPECT_GT(box.getPosition().y, 140.0F);
     resting.removeContactListener(listener);
     resting.removeContactListener(listener);
+    box.setPosition({0.0F, 70.0F});
+    box.setLinearVelocity({});
+    for (int step = 0; step < 60; ++step) {
+        resting.step(kStep);
+    }
+
+    EXPECT_NEAR(box.getPosition().y, 70.0F, 1.0F);
 }
 
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.

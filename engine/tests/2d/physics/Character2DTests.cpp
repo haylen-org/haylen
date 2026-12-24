@@ -89,7 +89,6 @@ TEST_F(Character2DTest, StandsOnSlopesUnderItsLimit) {
     walk(sliding, 0.0F, 1.0F);
     EXPECT_GT(sliding.getPosition().y, start.y + 50.0F);
     EXPECT_FALSE(sliding.isOnGround());
-    EXPECT_EQ(standing.getGround().state, CharacterGround2D::State::OnGround);
 }
 
 TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {

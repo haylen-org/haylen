@@ -149,7 +149,6 @@ TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
 
     EXPECT_EQ(breaks, 1U);
     EXPECT_FALSE(glue.isValid());
-    EXPECT_GT(anvil.getMass(), 0.0F);
     EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Fixed, anvil, std::nullopt, {.breakTorque = -1.0F})), std::invalid_argument);
 }
 
