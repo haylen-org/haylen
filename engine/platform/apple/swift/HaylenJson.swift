@@ -5,7 +5,7 @@ enum HaylenJson {
     // The helpers for Codable values carry JSON alone, and bytes never travel as text, so `Data` in a result fails the encoding and bytes or data views in the parameters fail the call instead of turning into base64.
     static let bytesMessage = "Bytes and data views travel only in the dictionaries of \"addHandler\" with a reply, never through the helpers for Codable values, which carry JSON alone."
 
-    // A handler that runs an async function on the main actor, whose parameters decode from the JSON of the call and whose result encodes to the JSON of the answer. A thrown HaylenFailure fails the call with its code and data, any other error fails it with the code exception, and the task is cancelled when the app cancels the call or its timeout passes.
+    // A handler that runs an async function on the main actor, whose parameters decode from the JSON of the call and whose result encodes to the JSON of the answer. A thrown HaylenFailure fails the call with its code and data, any other error fails it with the code exception, and the task is cancelled when the app cancels the call or its timeout passes, after which the engine drops its answer.
     static func handler<Params: Decodable, Result: Encodable>(_ handler: @escaping @MainActor (Params) async throws -> Result) -> HaylenHandler {
         return { params, reply in
             let task = Task { @MainActor in
@@ -13,8 +13,6 @@ enum HaylenJson {
                     let input = try data(params)
                     let result = try await handler(JSONDecoder().decode(Params.self, from: input))
                     reply(true, try object(result))
-                } catch is CancellationError {
-                    return
                 } catch let failure as HaylenFailure {
                     var answer: [String: Any] = ["message": failure.message]
                     answer["code"] = failure.code
