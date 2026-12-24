@@ -28,7 +28,7 @@ The plugin depends on the plugin [`native-base`](../native-base/README.md), whic
 | macOS app | `apple/`, Swift | The simulations of iOS with `NSSharingServicePicker`, `NSWorkspace` and `NSAlert` sheets, with the entitlements of the hardened runtime that the camera, the microphone and the location need, AppKit views over the app, a sheet, `NSOpenPanel`, an AppKit sheet and a SwiftUI window for the screens, the streams, the prompts of the system, the notification and `dependency` as on iOS, `CFBundleURLTypes`, `application(_:open:)`, CoreGraphics with ImageIO for the image and the native views as on iOS with AppKit. A Mac has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Android | `android/`, a Kotlin library module | `NativeDemoDevice.kt` with Camera2, `AudioRecord` and `LocationManager`, a drawn map in `NativeDemoMap.kt`, the share sheet and other apps through intents, `NativeDemoStore.kt` with the fake store, ads and sign-in as screens of the plugin in dialogs, the permissions `RECORD_AUDIO`, `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` next to the others, views of the overlay over the app, a full screen `Dialog`, an `AppCompatActivity` of its own for the confirm screen, `ActivityResultContracts.OpenDocument` through the Activity Result API, `NativeDemoAccess.kt`, which adds the screens `cameraPermission`, `microphonePermission`, `locationPermission` and `notificationsPermission` with `ActivityResultContracts.RequestMultiplePermissions` and checks the permissions again before the plugin uses them, `NativeBase` of the module of `native-base` for `dependency`, an intent filter of `HaylenLinkActivity` of `dev.haylen:haylen-links` for the URL scheme and the taps on notifications, an alarm and `NotificationManagerCompat` for the notification, `HaylenRequirements` for the permissions, a `Bitmap` and a `Canvas` for the image and the video stream, the streams of the context, and the [native views](#native-views) `video`, a `View` of the moving island that a `Canvas` draws, and `page`, a `WebView` of a page of the plugin, through `context.views()`. Android has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
 | Web | `web/native-demo.js`, `web/simulations.js`, `web/demo-shared.js`, `web/screen.html` and `web/view.html` | `getUserMedia` with an audio worklet for the camera and the microphone, the Geolocation API, a drawn map in the overlay, the Web Share API, links of other apps, and `<dialog>` elements for the fake store, ads and sign-in as screens of the plugin, all through `context.require` for a secure context and the API, DOM elements in the overlay, a modal `<dialog>`, a popup and a redirect to `screen.html` for the confirm screen, an `<input type="file">`, the hash of the page address, a `<canvas>` with `toBlob` for the image and the video stream, timers of the page for the tone and the bursts, the prompts of `getUserMedia`, of the Geolocation API and of `Notification.requestPermission` before it uses them, the Notification API for the notification, the class `NativeBase` imported from `haylen-plugin:native-base` for `dependency`, `context.require` for the requirements, and the [native views](#native-views) `video`, a `<canvas>` of the moving island, and `page`, an `<iframe>` of `view.html`, through `context.views.add`. A page has no virtual controller of GameController, so `showVirtualController` fails with the code `unsupported`. |
-| Desktop player, Windows, Linux | The desktop half of `engine/`, in C++ | Threads of the system and the services of the contract, with a PNG encoder of its own, the video and audio streams of `haylen.platform.Streams`, the data views of `haylen.platform.DataViews` and a window of its own for the confirm screen over the window of `haylen.platform.Desktop`: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The views of engine parts show on the desktops only inside the GUIs, as the [native views](#native-views) `video` and `page`, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeParameters`, which the Lua API answers with `parameters()`. The desktops open no URLs of the scheme either. |
+| Desktop player, Windows, Linux | The desktop half of `engine/`, in C++ | Threads of the system and the services of the contract, with a PNG encoder of its own, the video and audio streams of `haylen.platform.Streams`, the data views of `haylen.platform.DataViews` and a window of its own for the confirm screen over the window of `haylen.platform.Desktop`: a sheet with AppKit on macOS, an owned window with Win32 on Windows and a transient window with Xlib on Linux. The same windows show the fake store, ads and sign-in, and the shell of the system opens other apps. The views of engine parts show on the desktops only inside the GUIs, as the [native views](#native-views) `video` and `page`, so `showBanner`, `setBannerVisible`, `removeBanner`, `showScreen`, `showMap` and `pickFile` fail with the code `unsupported`, and so do the camera, the microphone, the location and `share`, whose desktop APIs differ on each system, `showVirtualController`, which only iPhones and iPads have, and `nativeParameters`, which the Lua API answers with `parameters()`. The links of the scheme reach the app of the desktops as `linkOpened` of the engine alone, without the event `urlOpened` of the plugin. |
 
 Every platform links in `engine/`, the engine part of the plugin, a plugin of the engine contract with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it and adds the transport `native-demo.Loopback` and the matchmaker `native-demo.Lobbies` to the network. On macOS, Windows and Linux its desktop half adds the handlers of the methods of the plugin to `haylen.platform.BridgeHandlers` and the openers of its screens to `haylen.platform.ScreenOpeners`, unless `getPlugins` of `haylen.platform.NativeCalls` lists a native part of the plugin in the language of the platform, as the Swift part of the macOS app of the target `macos` is, so the desktop player and the Windows and Linux apps answer through it. The other systems take the half of `engine/unavailable/`, which adds nothing, since their native parts answer there. The apps link it in, and the desktop player loads it as a library, so `haylen.types.describe('native-demo.Engine')` finds the type wherever the plugin runs, and `haylen.net` opens the peers and the lobbies of the plugin by those names. The loopback transport opens a server and its clients inside the app, with the players `1`, `2` and so on in the order they opened, a client after its server, and carries every message of up to 64 KiB at once. The matchmaker keeps its lobbies in the memory of the app, with the IDs `lobby-<n>`, the invite codes `DEMO<n>` and the members `member-<n>` named `Player <n>`, and data of texts, numbers and booleans that searches filter by. Both are written with the C tables of `haylen/contract/c/HaylenNet.h` alone, as a plugin of a store or of a cloud service writes its own.
 
@@ -633,7 +633,7 @@ end)
 
 ### demo.onUrlOpened(listener)
 
-Calls `listener({url})` for every URL with the `urlScheme` that opens the app, whether it launched the app or reached it while it ran. The native part sends `urlOpened` retained, so the URL that launched the app waits for the first listener. The web stands in with the address of the page when it loads with a hash and whenever the hash changes. It also hands that address to the app with `context.openLink`, so the app hears it as `linkOpened` too.
+Calls `listener({url})` for every URL with the `urlScheme` that opens the app, whether it launched the app or reached it while it ran. The native part sends `urlOpened` retained, so the URL that launched the app waits for the first listener. The engine part of the desktops sends no `urlOpened`, and an app hears the links there as `linkOpened` of the engine, as on every platform. The web stands in with the address of the page when it loads with a hash and whenever the hash changes. It also hands that address to the app with `context.openLink`, so the app hears it as `linkOpened` too.
 
 ```lua
 local demo = require('native-demo')
@@ -649,6 +649,27 @@ The native part receives every error that stops the app, as the event `appErrorR
 local demo = require('native-demo')
 
 demo.onLastError(function(failure) print('The last app stopped with', failure.message, failure.file, failure.line) end)
+```
+
+### demo.onBackgroundTaskFinished(listener, options)
+
+Calls `listener({name, succeeded})` once the system heard how the app finished the [background task](../../../../docs/core/lifecycle.md#background-tasks) `demoRefresh` that the native part started: from a job of `JobScheduler` on Android and from the launch argument `--background-task` on iOS, iPadOS, Mac Catalyst, tvOS and visionOS. The event is retained, so the app that starts after the task hears it, and `options` takes the `owner` of the listener. The other platforms start no task.
+
+```lua
+local demo = require('native-demo')
+
+demo.onBackgroundTaskFinished(function(task) print(task.name, task.succeeded) end)
+```
+
+### demo.engineReportAsync(report)
+
+Hands the native part the table `report`, what the app does while it runs without an activity or a window. The service of the plugin keeps the last one on Android, which its clients read as JSON, Apple platforms only answer the call, and the other platforms fail with the code `noHandler`.
+
+```lua
+local demo = require('native-demo')
+local window = require('haylen.window')
+
+demo.engineReportAsync({attached = window.attached()})
 ```
 
 ## Simulations of SDKs
@@ -768,50 +789,57 @@ end)
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
 | `native-demo.start` | `{}`, sent by the Lua API when it loads | `null`. Stops the ticks, the streams and the bursts and removes the banner that an earlier app of the process left, and sends `lastError`. |
-| `native-demo.echoAsync` | `{value}` | `{echo, thread, language}` |
+| `native-demo.echo` | `{value}` | `{echo, thread, language}` |
+| `native-demo.engineInfo` | `{}` | `{part, language, engine}`. The engine part answers it on every platform. |
+| `native-demo.windowHandles` | `{}` | `{system, handles, frameOnMain}`. The engine part answers it on every platform. |
 | `native-demo.addArRuntime`, `native-demo.removeArRuntime` | `{}` | `{runtime, language}`, and `null`. The engine part answers them on every platform. |
-| `native-demo.echoBytesAsync` | `{data}` with the bytes of `data` | `{data, size, thread, language}` with the same bytes |
-| `native-demo.generatedImageAsync` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
-| `native-demo.captureFrameAsync` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |
-| `native-demo.checksumViewAsync` | `{view}` with a data view | `{checksum, size, mark, language}`, after it wrote `mark` into the view |
-| `native-demo.startVideoAsync`, `native-demo.stopVideoAsync` | `{}` | `{width, height, fps, format, thread, buffers, language}`, and `null` |
-| `native-demo.startToneAsync`, `native-demo.stopToneAsync` | `{frequency}`, and `{}` | `{frequency, sampleRate, channels, format, language}`, and `null` |
-| `native-demo.burstAsync` | `{count, ticks}` | `{count, ticks, language}` |
-| `native-demo.computeAsync` | `{limit}` | `{primes, thread, detail, language}` |
-| `native-demo.failAsync` | `{}` | Fails with `demoFailure` and `{reason, language}`. |
-| `native-demo.waitAsync` | `{token}` | Never answers. |
+| `native-demo.echoBytes` | `{data}` with the bytes of `data` | `{data, size, thread, language}` with the same bytes |
+| `native-demo.generatedImage` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
+| `native-demo.captureFrame` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |
+| `native-demo.checksumView` | `{view}` with a data view | `{checksum, size, mark, language}`, after it wrote `mark` into the view |
+| `native-demo.startVideo`, `native-demo.stopVideo` | `{}` | `{width, height, fps, format, thread, buffers, language}`, and `null` |
+| `native-demo.startTone`, `native-demo.stopTone` | `{frequency}`, and `{}` | `{frequency, sampleRate, channels, format, language}`, and `null` |
+| `native-demo.burst` | `{count, ticks}` | `{count, ticks, language}` |
+| `native-demo.compute` | `{limit}` | `{primes, thread, detail, language}` |
+| `native-demo.fail` | `{}` | Fails with `demoFailure` and `{reason, language}`. |
+| `native-demo.wait` | `{token}` | Never answers. |
 | `native-demo.ticks` | `{enabled, interval}` | `{enabled, interval}` |
 | `native-demo.parameters` | `{}` | The parameters of the plugin. |
-| `native-demo.showBannerAsync` | `{anchor, reserve}` | `{anchor, reserve, visible}` |
-| `native-demo.setBannerVisibleAsync` | `{visible}` | `{anchor, reserve, visible}` |
-| `native-demo.removeBannerAsync` | `{}` | `null` |
-| `native-demo.showScreenAsync` | `{title}` | `{seconds}` |
-| `native-demo.pickFileAsync` | `{}` | `{name}` or `null` |
+| `native-demo.showBanner` | `{anchor, reserve}` | `{anchor, reserve, visible}` |
+| `native-demo.setBannerVisible` | `{visible}` | `{anchor, reserve, visible}` |
+| `native-demo.removeBanner` | `{}` | `null` |
+| `native-demo.showScreen` | `{title}` | `{seconds}` |
+| `native-demo.showVirtualController`, `native-demo.hideVirtualController` | `{}` | `{name, elements, language, gameControllerAlone}`, and `{}` |
+| `native-demo.pickFile` | `{}` | `{name}` or `null` |
 | `native-demo.notify` | `{seconds, title, body}` | `{identifier, seconds, language}`, or fails with `denied` while the person has not allowed notifications. |
-| `native-demo.dependencyAsync` | `{text}` | `{text, language}`, the text that the helper of `native-base` wrote. |
-| `native-demo.requirementCheckAsync` | `{}` | `{met, language}`, or fails with `unsupported` and `{missing}` while the project lacks what it needs. |
+| `native-demo.dependency` | `{text}` | `{text, language}`, the text that the helper of `native-base` wrote. |
+| `native-demo.requirementCheck` | `{}` | `{met, language}`, or fails with `unsupported` and `{missing}` while the project lacks what it needs. |
+| `native-demo.engineReport` | The report of the app | `{}`, on Apple platforms and Android alone. |
 | `native-demo.loaded` (event, retained) | `{language, platform}` | |
 | `native-demo.tick` (event) | `{count, thread, language}` | |
-| `native-demo.burstAsync` (event, batched) | `{tick, index, language}` | |
+| `native-demo.burst` (event, batched) | `{tick, index, language}` | |
 | `native-demo.burstDone` (event) | `{events, ticks, language}` | |
 | `native-demo.waitCancelled` (event) | `{token, language}` | |
 | `native-demo.bannerTapped` (event) | `{count, language}` | |
+| `native-demo.notificationOpened` (event, retained) | `{identifier, title, action, language}` | |
+| `native-demo.backgroundTaskFinished` (event, retained) | `{name, succeeded}` | |
 | `native-demo.urlOpened` (event, retained) | `{url}` | |
 | `native-demo.lastError` (event, retained) | `{message, file, line, language}` | |
-| `native-demo.startCamera`, `native-demo.stopCameraAsync` | `{facing}`, and `{}` | `{width, height, facing, language}`, and `null` |
-| `native-demo.takePhotoAsync` | `{}` | `{jpeg, width, height, language}` with the bytes of `jpeg` |
-| `native-demo.startMicrophone`, `native-demo.stopMicrophoneAsync` | `{}` | `{sampleRate, channels, language}`, and `null` |
+| `native-demo.startCamera`, `native-demo.stopCamera` | `{facing}`, and `{}` | `{width, height, facing, language}`, and `null` |
+| `native-demo.takePhoto` | `{}` | `{jpeg, width, height, language}` with the bytes of `jpeg` |
+| `native-demo.startMicrophone`, `native-demo.stopMicrophone` | `{}` | `{sampleRate, channels, language}`, and `null` |
 | `native-demo.location` | `{}` | `{latitude, longitude, accuracy, language}` |
-| `native-demo.showMapAsync`, `native-demo.removeMapAsync` | `{anchor, latitude, longitude}`, and `{}` | `{anchor, latitude, longitude, drawnWith, language}`, and `null` |
-| `native-demo.shareAsync` | `{text, url}` | `{shared, language}` |
-| `native-demo.openAppAsync` | `{kind}` | `{opened, language}` |
-| `native-demo.productsAsync` | `{}` | A list of `{id, title, description, price, currency, kind}` |
-| `native-demo.restorePurchasesAsync` | `{}` | A list of `{productId, transactionId}` |
-| `native-demo.currentUserAsync`, `native-demo.signOutAsync` | `{}` | The account or `null`, and `null` |
-| `native-demo.purchaseAsync` (screen) | `{productId}` | `{productId, transactionId, receipt, language}` |
+| `native-demo.showMap`, `native-demo.removeMap` | `{anchor, latitude, longitude}`, and `{}` | `{anchor, latitude, longitude, drawnWith, language}`, and `null` |
+| `native-demo.share` | `{text, url}` | `{shared, language}` |
+| `native-demo.openApp` | `{kind}` | `{opened, language}` |
+| `native-demo.products` | `{}` | A list of `{id, title, description, price, currency, kind}` |
+| `native-demo.restorePurchases` | `{}` | A list of `{productId, transactionId}` |
+| `native-demo.currentUser`, `native-demo.signOut` | `{}` | The account or `null`, and `null` |
+| `native-demo.confirm`, `native-demo.swiftUI`, `native-demo.redirect` (screens) | `{title, question}` | `{confirmed, via, language}` |
+| `native-demo.purchase` (screen) | `{productId}` | `{productId, transactionId, receipt, language}` |
 | `native-demo.interstitial` (screen) | `{placement}` | `{closed, language}` |
 | `native-demo.rewarded` (screen) | `{placement}` | `{rewarded, amount, currency, language}` |
-| `native-demo.signInAsync` (screen) | `{scopes}` | `{userId, name, email, token, language}` |
+| `native-demo.signIn` (screen) | `{scopes}` | `{userId, name, email, token, language}` |
 | `native-demo.cameraPermission`, `native-demo.microphonePermission`, `native-demo.locationPermission`, `native-demo.notificationsPermission` (screens of Android) | `{}` | `{capability, granted, language}`, or fails with `denied` once the person refused. |
 | `native-demo.microphoneLevel` (event) | `{level, language}` | |
 | `native-demo.purchaseUpdated` (event) | `{productId, transactionId, state, language}` | |
@@ -820,7 +848,7 @@ end)
 
 | Stream | Kind | Format |
 | --- | --- | --- |
-| `island` | Video | BGRA frames of 320 by 180 pixels, 30 per second, from C++, RGBA bitmaps of the same size from Kotlin, and RGBA frames of the canvas on the web. |
-| `tone` | Audio | 16-bit mono samples at 44100 Hz from C++, and float mono samples at 44100 Hz from Kotlin and on the web. |
+| `island` | Video | BGRA frames of 320 by 180 pixels, 30 per second, from C++ and Swift, RGBA frames of the same size from Kotlin, and RGBA frames of the canvas on the web. |
+| `tone` | Audio | 16-bit mono samples at 44100 Hz from C++, and float mono samples at 44100 Hz from Swift, from Kotlin and on the web. |
 | `camera` | Video | BGRA pixel buffers of 640 by 480 pixels from Swift, RGBA frames of 640 by 480 pixels from Kotlin, and RGBA frames of the video of the camera on the web. |
 | `microphone` | Audio | Float mono samples at the rate of the input of the device from Swift and on the web, and at 44100 Hz from Kotlin. |
