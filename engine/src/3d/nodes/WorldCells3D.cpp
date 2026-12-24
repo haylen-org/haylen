@@ -318,6 +318,12 @@ void WorldCells3D::run(core::FunctionRef<void()> work) {
         return;
     }
 
+    // The world may have gone while a load of a cell was on its way.
+    if (!root.isValid()) {
+        destroy();
+        return;
+    }
+
     const core::Lifetime alive = lifetime.getLifetime();
     const std::shared_ptr<nodes::NodeTree> held = tree.lock();
     std::optional<nodes::NodeTree::HeldChildren> children;

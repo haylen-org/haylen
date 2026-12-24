@@ -18,6 +18,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -151,6 +152,19 @@ TEST_F(WorldCells3DTest, GivesUpALoadThatNoViewerNeedsAnymore) {
     fixture.frames(3);
     EXPECT_FALSE(tree->find("cells/harbor/harbor").isValid());
     EXPECT_EQ(cells->count(State::Loaded), 1U);
+}
+
+// The cells outlive their world while the group of the harbor still downloads, so the download finds no tree to build in.
+TEST_F(WorldCells3DTest, EndsWhenItsWorldGoesDuringALoad) {
+    remote = "crane.prefab";
+    look(0.0F);
+    ASSERT_TRUE(fixture.frameUntil([this] { return static_cast<bool>(download); }));
+    const core::Lifetime alive = cells->getLifetime();
+    world.reset();
+    tree.reset();
+
+    finishDownload("");
+    EXPECT_TRUE(fixture.frameUntil([&alive] { return alive.isEnded(); }));
 }
 
 TEST_F(WorldCells3DTest, TriesACellThatFailedAgain) {
