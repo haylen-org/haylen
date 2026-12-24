@@ -1,8 +1,10 @@
 -- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The run takes no input, so it keeps the screen on until it ends.
 local events = require('haylen.events')
+local graphics = require('haylen.graphics')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
+local storage = require('haylen.storage')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
@@ -68,9 +70,10 @@ function runner.reset()
     scene.push(runner.screen)
 end
 
--- The option "quit" ends the app once every test ran, with the status 1 when any test failed, and the option "test" runs that test of the catalog alone.
+-- The launch argument "--pictures" saves a picture of each test as its time ends. The option "quit" ends the app once every test ran, with the status 1 when any test failed, and the option "test" runs that test of the catalog alone.
 function runner.start(options)
     runner.quits = options ~= nil and options.quit == true
+    runner.takesPictures = navigation.launchedPictures()
     local only = options and options.test
     local sections = navigation.launchedSections()
     runner.queue = {}
@@ -183,6 +186,25 @@ function runner.settle(test, elapsed)
         runner.failures[#runner.failures + 1] = {test = test, message = message}
         log.error(string.format('[%s] Failed: %s', test.code, message))
     end
+    if runner.takesPictures then
+        runner.takePicture(test)
+    else
+        runner.complete(test)
+    end
+end
+
+-- Saves what the window shows as the time of the test ends in the storage of the app, and goes on once the file is written. A test that fails meanwhile takes the run on by itself, which ends the task with the progress screen of that test.
+function runner.takePicture(test)
+    haylen.spawn(function()
+        local shot = graphics.captureScreenAsync():await()
+        local png = shot:encodePngAsync():await()
+        storage.writeTextAsync(string.format('pictures/%s.png', test.code), png):await()
+        runner.complete(test)
+    end, {owner = runner.screen})
+end
+
+-- Writes down how the test ended and starts the next one.
+function runner.complete(test)
     runner.flush(test)
     local failure = runner.failures[#runner.failures]
     if not failure or failure.test ~= test then

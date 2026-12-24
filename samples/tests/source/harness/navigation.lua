@@ -73,14 +73,23 @@ function navigation.launchedSections()
     return sections
 end
 
--- Whether the launch argument "--run-all" asks for the automatic run, such as a machine of the cloud that runs every test in a window without a person.
-function navigation.launchedRunAll()
+function navigation.hasArgument(name)
     for _, argument in ipairs(haylen.launchArguments()) do
-        if argument == '--run-all' then
+        if argument == name then
             return true
         end
     end
     return false
+end
+
+-- Whether the launch argument "--run-all" asks for the automatic run, such as a machine of the cloud that runs every test in a window without a person.
+function navigation.launchedRunAll()
+    return navigation.hasArgument('--run-all')
+end
+
+-- Whether the launch argument "--pictures" asks the automatic run for a picture of each test, which a person looks at afterwards.
+function navigation.launchedPictures()
+    return navigation.hasArgument('--pictures')
 end
 
 function navigation.lastTest()
