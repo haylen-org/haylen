@@ -47,7 +47,7 @@ end
 
 function Binaural:exit()
     Binaural.super.exit(self)
-    self.voice:stop(0.2)
+    self.voice:stop({fadeOut = 0.2})
 end
 
 -- The direction of the fire on its path, with the azimuth growing to the right and the elevation growing upward, in radians.
