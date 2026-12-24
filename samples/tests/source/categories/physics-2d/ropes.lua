@@ -78,7 +78,6 @@ function Ropes:build()
         {rope = self.world:addRope({start = {470, 300}, ['end'] = {690, 300}, segments = 12, thickness = 5, startBody = left, endBody = right}), width = 9, caption = 'A bola'},
     }
     for _, entry in ipairs(self.ropes) do
-        entry.joints = #entry.rope:joints()
         entry.points = {}
     end
     self:swing()
