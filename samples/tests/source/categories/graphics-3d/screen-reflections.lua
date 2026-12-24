@@ -17,7 +17,7 @@ ScreenReflections.pitch = math.rad(18)
 -- The radius of the orb, the height it floats at and the part of the floor it stays over.
 ScreenReflections.orbRadius = 0.25
 ScreenReflections.orbHeight = 0.45
-ScreenReflections.floor = m.box3d({-2.5, 0, -2}, {2.5, 0, 2.5})
+ScreenReflections.floor = m.box3d({-2, 0, -1.6}, {2, 0, 1.6})
 
 ScreenReflections.code = [[
 local floor = graphics3d.newMaterial({baseColor = {r = 0.08, g = 0.08, b = 0.1, a = 1}, roughness = 0.05})
