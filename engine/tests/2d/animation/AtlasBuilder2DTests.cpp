@@ -119,6 +119,29 @@ TEST_F(AtlasBuilder2DTest, CarriesTheFramesAndAnimationsOfAtlases) {
     EXPECT_FALSE(hero.hasFrame("extra"));
 }
 
+TEST_F(AtlasBuilder2DTest, KeepsWhereEachFrameOfAnAnimationSitsWhenItsFramesShareOneRegion) {
+    // The packer of the art stored the ball once, and the two frames of its hop show it at two heights.
+    const std::shared_ptr<graphics::Image> sheet = sprite(16, 16, {4, 2, 8, 8}, math::Color::white());
+    // clang-format off
+    const SpriteAtlas2D source = SpriteAtlas2D::parse(nlohmann::ordered_json::parse(R"json({
+        "frames": [
+            {"filename": "hop 0", "frame": {"x": 0, "y": 0, "w": 16, "h": 16}, "spriteSourceSize": {"x": 8, "y": 40, "w": 16, "h": 16}, "sourceSize": {"w": 32, "h": 64}, "duration": 100},
+            {"filename": "hop 1", "frame": {"x": 0, "y": 0, "w": 16, "h": 16}, "spriteSourceSize": {"x": 8, "y": 10, "w": 16, "h": 16}, "sourceSize": {"w": 32, "h": 64}, "duration": 100}
+        ],
+        "meta": {"image": "ball.png", "frameTags": [{"name": "hop", "from": 0, "to": 1, "direction": "forward"}]}
+    })json"), fixture.engine().getGraphics().createTexture(*sheet));
+    // clang-format on
+
+    AtlasBuilder2D builder;
+    builder.addAtlas("ball/", source, sheet);
+    const AtlasBuilder2D::Packed packed = builder.pack({});
+    const SpriteAnimation2D& hop = packed.animations.at(0).second;
+    EXPECT_EQ(hop.frames.at(0).source, hop.frames.at(1).source);
+    EXPECT_EQ(hop.frames.at(0).offset, math::Vec2(12.0F, 42.0F));
+    EXPECT_EQ(hop.frames.at(1).offset, math::Vec2(12.0F, 12.0F));
+    EXPECT_EQ(hop.frames.at(1).originalSize, math::Vec2(32.0F, 64.0F));
+}
+
 TEST_F(AtlasBuilder2DTest, TracesTheOutlinesOfTheFramesThatSaveFill) {
     // A diamond leaves its corners transparent, while a full square has nothing to leave out.
     auto diamond = std::make_shared<graphics::Image>(32, 32);

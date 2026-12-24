@@ -251,11 +251,14 @@ AtlasBuilder2D::Packed AtlasBuilder2D::pack(const Options& options) const {
     for (std::size_t index = 0; index < animations.size(); ++index) {
         SpriteAnimation2D animation = animations[index].second;
         for (std::size_t frame = 0; frame < animation.frames.size(); ++frame) {
-            const SpriteFrame2D& placed = packed.frames[animationEntries[index][frame]].second;
-            animation.frames[frame].source = placed.source;
-            animation.frames[frame].offset = placed.offset;
-            animation.frames[frame].outline = placed.outline;
-            animation.frames[frame].originalSize = placed.originalSize;
+            // Frames that show one region may sit in different places of their untrimmed frames, so each one keeps its own place and moves by what the trimming cut.
+            const std::size_t entry = animationEntries[index][frame];
+            const SpriteFrame2D& placed = packed.frames[entry].second;
+            SpriteFrame2D& shown = animation.frames[frame];
+            shown.source = placed.source;
+            shown.offset += placed.offset - entries[entry].frame.offset;
+            shown.outline = placed.outline;
+            shown.originalSize = shown.originalSize.isZero() ? placed.originalSize : shown.originalSize;
         }
 
         animation.texture = {};

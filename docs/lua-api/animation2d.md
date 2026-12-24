@@ -1218,7 +1218,7 @@ Adds an [`Image`](graphics.md#image), or an area of it, as the frame `name`. A n
 
 ### builder:addAtlas(prefix, atlas, image)
 
-Adds every frame of a `SpriteAtlas2D` with its pivot, boxes, points and events, and every animation of it, each named with `prefix` in front. The frames are cut from `image`, the pixels of the texture of the atlas, such as `assets.loadAsync('hero.png', 'image')` gives. An image of another size than the texture raises `The image of an atlas added to an atlas builder has the size of the texture of the atlas.`
+Adds every frame of a `SpriteAtlas2D` with its pivot, boxes, points and events, and every animation of it, each named with `prefix` in front. Frames that share one region of the texture keep where each of them sits in its untrimmed frame. The frames are cut from `image`, the pixels of the texture of the atlas, such as `assets.loadAsync('hero.png', 'image')` gives. An image of another size than the texture raises `The image of an atlas added to an atlas builder has the size of the texture of the atlas.`
 
 ### builder:build(options)
 
