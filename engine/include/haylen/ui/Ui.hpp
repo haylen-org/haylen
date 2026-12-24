@@ -11,6 +11,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
@@ -421,6 +422,9 @@ class Ui final {
     void unmountEnded();
     void endGuis();
     void endSurfaces();
+
+    // Visits the surfaces that are open as the walk starts, since the code of the app that a visit runs may open another one, which joins from the next walk on.
+    void forEachSurface(core::FunctionRef<void(ui::SurfaceRunner&)> visit);
     [[nodiscard]] ui::SurfaceRunner& findRunner(const ui::Surface& surface) const;
     void receiveOutputInput(const platform::Event& input);
     void deliver(ui::Gui& gui, const ui::NodeEvent& event);

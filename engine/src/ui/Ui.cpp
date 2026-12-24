@@ -371,9 +371,7 @@ void Ui::handleInput(core::Engine&, const core::Plugin::StageContext&) {
     layers.removeEnded();
     router.handleQueued();
     guiLayer->advance(elapsed);
-    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        runner->handleInput();
-    }
+    forEachSurface([](ui::SurfaceRunner& runner) { runner.handleInput(); });
 }
 
 ui::Navigation& Ui::getNavigation() {
@@ -461,9 +459,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     focus.update(screenNavigation, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .longPressDuration = longPressDuration};
-    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        runner->beginFrame(engine, frame, runner.get() == focusedSurface);
-    }
+    forEachSurface([this, &engine, &frame](ui::SurfaceRunner& runner) { runner.beginFrame(engine, frame, &runner == focusedSurface); });
 
     // The actions of screen readers reach the elements of the last frame, of the screen and of the surfaces, once the focus of each started its frame, and the trees forget them once they start the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();
@@ -497,11 +493,8 @@ void Ui::perform(const platform::Accessibility::Request& request) {
         return;
     }
 
-    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        if (runner->perform(request)) {
-            return;
-        }
-    }
+    bool performed = false;
+    forEachSurface([&performed, &request](ui::SurfaceRunner& runner) { performed = performed || runner.perform(request); });
 }
 
 // The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it. A frame that showed a GUI for the first time or left a place of a picture that is still loading empty is incomplete, so the splash screen stays until the next frame.
@@ -653,10 +646,13 @@ void Ui::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext&) {
 
     const debug::ProfileScope scope(engine.getProfiler(), "uiSurfaces");
     haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-    // The scripts of the GUIs of a surface may open another surface, which draws from the next frame on.
+    forEachSurface([this, &renderer](ui::SurfaceRunner& runner) { runner.draw(*host, renderer); });
+}
+
+void Ui::forEachSurface(core::FunctionRef<void(ui::SurfaceRunner&)> visit) {
     const std::size_t count = surfaces.size();
     for (std::size_t index = 0; index < count; ++index) {
-        surfaces[index]->draw(*host, renderer);
+        visit(*surfaces[index]);
     }
 }
 

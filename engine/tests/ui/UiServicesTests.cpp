@@ -62,6 +62,7 @@
 #include "haylen/ui/PresentationStyleProvider.hpp"
 #include "haylen/ui/PresentationStylesClient.hpp"
 #include "haylen/ui/ScreenProvider.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/ThemesClient.hpp"
@@ -900,6 +901,30 @@ TEST_F(UiServicesTest, AControlReplacesItsOwnNodeWhileItHearsAnInput) {
     EXPECT_EQ(kind.destroyed, 1);
     EXPECT_EQ(guis.getBounds(wizard, "last").height, 30.0F);
     guis.unmount(wizard);
+    kinds.remove(handle);
+}
+
+// A control on a surface that hears a key opens another surface, such as the panel of what it shows, while the other surfaces of the frame still wait for their turn.
+TEST_F(UiServicesTest, AControlOpensASurfaceWhileItHearsAnInput) {
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    ShelfKind& kind = shelfKind.emplace(addShelfType());
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const std::shared_ptr<Surface> shelf = getUi().createSurface({.width = 300, .height = 200});
+    const std::shared_ptr<Surface> board = getUi().createSurface({.width = 300, .height = 200});
+    const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "shelf", "id": "shelf", "autofocus": true, "width": 80, "height": 30})"));
+    getUi().mount(gui, *shelf);
+    getUi().setFocusedSurface(shelf.get());
+    std::shared_ptr<Surface> panel;
+    shelfControl.accepted = [&] { panel = getUi().createSurface({.width = 300, .height = 200}); };
+    frames(3);
+    key(input::Key::Enter);
+    ASSERT_NE(panel, nullptr);
+
+    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "id": "price", "text": "12"})")), *panel);
+    frames(2);
+    getUi().setFocusedSurface(nullptr);
+    getUi().unmount(*gui);
+    frames(1);
     kinds.remove(handle);
 }
 
