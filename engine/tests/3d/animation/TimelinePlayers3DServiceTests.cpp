@@ -74,7 +74,7 @@ TEST_F(TimelinePlayers3DServiceTest, AnEditorScrubsATimelineAndReplacesItWhileIt
     const HaylenHandle timeline = timelines.create(0, {.document = R"({"duration": 2, "events": [{"time": 1.5, "name": "bell", "data": {"volume": 0.5}}], "properties": [{"node": "Lamp", "property": "position", "keys": [{"time": 0, "value": [0, 0, 0]}, {"time": 2, "value": [2, 0, 0]}]}]})"});
     const HaylenHandle player = players.create(0, {.timeline = timeline, .tree = tree->getKey(), .root = stage.getKey()});
     std::string heard;
-    players.listen(player, TimelinePlayers3DClient::Event::Event, {.invoke = &hear, .user = &heard}, 0);
+    players.listen(player, TimelinePlayers3DClient::Event::Event, {.invoke = &hear, .user = &heard, .release = nullptr}, 0);
     players.setTime(player, 1.0F);
     EXPECT_NEAR(lamp.getPosition().x, 1.0F, 1e-4F);
 
