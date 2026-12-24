@@ -11131,6 +11131,32 @@ TEST_P(GpuRenderer3DTest, ClosesTheSurfaceOfAPointCloudAtEveryDistance) {
     EXPECT_LT(std::ranges::max(dark), kLightTolerance);
 }
 
+// Points far to both sides of an orthographic view that lean away from its middle keep the light that they face, since its rays run parallel and see their fronts everywhere.
+TEST_P(GpuRenderer3DTest, LightsThePointsOfACloudAtBothSidesOfAnOrthographicView) {
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    camera.position = {0.0F, 0.0F, 2.0F};
+    camera.lookAt({});
+
+    constexpr int kSide = 30;
+    const math::Vec3 leaning = math::Vec3{0.9F, 0.0F, 0.4F}.getNormalized();
+    graphics3d::PointCloudData3D::Points patches;
+    for (const float side : {-1.5F, 1.5F}) {
+        for (int index = 0; index < kSide * kSide; ++index) {
+            patches.points.push_back({side + static_cast<float>(index % kSide - kSide / 2) * 0.02F, static_cast<float>(index / kSide - kSide / 2) * 0.02F, 0.0F});
+        }
+    }
+
+    patches.normals.assign(patches.points.size(), leaning);
+    world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createPointCloud({.data = graphics3d::PointCloudData3D::create(patches)}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = math::Math::kPi, .direction = -leaning}));
+
+    const graphics::Image image = readScene();
+    for (const int x : {kSize / 8, kSize * 7 / 8}) {
+        EXPECT_GT(readLight(image, x, kSize / 2), 0.5F) << "at " << x;
+    }
+}
+
 // The eye-dome lighting darkens a wall right beside the edge of a card in front of it, and leaves the card, the wall away from it and the sky as they are.
 TEST_P(GpuRenderer3DTest, DarkensASurfaceBesideANearerOneWithTheEyeDomeLighting) {
     constexpr float kMiddle = kSize * 0.5F;

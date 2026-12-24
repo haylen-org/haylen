@@ -92,7 +92,7 @@ void haylen_vertex(inout HaylenVertex v) {
     vec3 normal = vec3(0.0);
     if (height.z + height.w > 0.0) {
         normal = normalize(v.normal_matrix * pointcloud3d_normal(height.zw));
-        normal = dot(normal, v.eye - v.world_position) < 0.0 ? -normal : normal;
+        normal = dot(normal, haylen_toward_camera(v.world_position)) < 0.0 ? -normal : normal;
     }
 
     v.world_position += step_x * offset.x + step_y * offset.y;
