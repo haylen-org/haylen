@@ -1,15 +1,12 @@
 #include "haylen/2d/graphics/SceneTransition.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 
 #include "haylen/2d/graphics/ImageBlend.hpp"
-#include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -59,26 +56,6 @@ float SceneTransition::getHash(int index) noexcept {
     value *= 0x2C1B3C6DU;
     value ^= value >> 12U;
     return static_cast<float>(value & 0xFFFFFFU) / static_cast<float>(0x1000000U);
-}
-
-std::vector<math::Vec2> SceneTransition::clip(std::span<const math::Vec2> polygon, math::Vec2 normal, float limit) {
-    std::vector<math::Vec2> kept;
-    for (std::size_t index = 0; index < polygon.size(); ++index) {
-        const math::Vec2 current = polygon[index];
-        const math::Vec2 next = polygon[(index + 1) % polygon.size()];
-        const float currentSide = math::Vec2::dot(current, normal) - limit;
-        const float nextSide = math::Vec2::dot(next, normal) - limit;
-
-        if (currentSide <= 0.0F) {
-            kept.push_back(current);
-        }
-
-        if ((currentSide < 0.0F) != (nextSide < 0.0F) && currentSide != nextSide) {
-            kept.push_back(math::Vec2::lerp(current, next, currentSide / (currentSide - nextSide)));
-        }
-    }
-
-    return kept;
 }
 
 float SceneTransition::getSwitchProgress() const noexcept {
@@ -186,16 +163,15 @@ void SceneTransition::render(core::Engine& engine, const Frames& frames, float p
     case Kind::Wipe: {
         // The uncovered part is the unit square behind an edge that crosses it toward the direction.
         const math::Vec2 normal = getSteps(options.direction).getNormalized();
-        const std::array<math::Vec2, 4> square{math::Vec2{0.0F, 0.0F}, math::Vec2{1.0F, 0.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{0.0F, 1.0F}};
-        float low = math::Vec2::dot(square[0], normal);
+        float low = math::Vec2::dot(kSquare[0], normal);
         float high = low;
-        for (const math::Vec2 corner : square) {
+        for (const math::Vec2 corner : kSquare) {
             low = std::min(low, math::Vec2::dot(corner, normal));
             high = std::max(high, math::Vec2::dot(corner, normal));
         }
 
         drawImage(renderer, frames.outgoing.getTexture(), area);
-        drawRegion(renderer, area, frames.incoming.getTexture(), clip(square, normal, math::Math::lerp(low, high, progress)));
+        drawRegion(renderer, area, frames.incoming.getTexture(), normal, math::Math::lerp(low, high, progress));
         return;
     }
     case Kind::InOut: {
@@ -255,8 +231,8 @@ void SceneTransition::drawTurn(Renderer2D& renderer, const math::Rect2D& area, c
     const float cosine = std::cos(angle);
     const float sine = std::sin(angle);
 
-    std::vector<MeshVertex> vertices;
-    std::vector<std::uint32_t> indices;
+    vertices.clear();
+    indices.clear();
     vertices.reserve(static_cast<std::size_t>((kTurnColumns + 1) * (kTurnRows + 1)));
     for (int column = 0; column <= kTurnColumns; ++column) {
         const float along = static_cast<float>(column) / static_cast<float>(kTurnColumns);
@@ -280,19 +256,32 @@ void SceneTransition::drawTurn(Renderer2D& renderer, const math::Rect2D& area, c
     renderer.drawMesh(texture, vertices, indices, kCapturedOrder, false);
 }
 
-void SceneTransition::drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon) {
-    if (polygon.size() < 3) {
+void SceneTransition::drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, math::Vec2 normal, float limit) {
+    vertices.clear();
+    indices.clear();
+
+    // The edge cuts the sides of the square that it crosses, which leaves a convex polygon.
+    for (std::size_t index = 0; index < kSquare.size(); ++index) {
+        const math::Vec2 current = kSquare[index];
+        const math::Vec2 next = kSquare[(index + 1) % kSquare.size()];
+        const float currentSide = math::Vec2::dot(current, normal) - limit;
+        const float nextSide = math::Vec2::dot(next, normal) - limit;
+
+        if (currentSide <= 0.0F) {
+            vertices.push_back({.position = area.getMin() + current * area.getSize(), .uv = current});
+        }
+
+        if ((currentSide < 0.0F) != (nextSide < 0.0F) && currentSide != nextSide) {
+            const math::Vec2 cut = math::Vec2::lerp(current, next, currentSide / (currentSide - nextSide));
+            vertices.push_back({.position = area.getMin() + cut * area.getSize(), .uv = cut});
+        }
+    }
+
+    if (vertices.size() < 3) {
         return;
     }
 
-    std::vector<MeshVertex> vertices;
-    std::vector<std::uint32_t> indices;
-
-    for (const math::Vec2 point : polygon) {
-        vertices.push_back({.position = area.getMin() + point * area.getSize(), .uv = point});
-    }
-
-    for (std::uint32_t corner = 2; corner < polygon.size(); ++corner) {
+    for (std::uint32_t corner = 2; corner < vertices.size(); ++corner) {
         indices.insert(indices.end(), {0U, corner - 1U, corner});
     }
 
@@ -301,7 +290,7 @@ void SceneTransition::drawRegion(Renderer2D& renderer, const math::Rect2D& area,
 }
 
 // Tiles turn off in random order, or shrink in a wave that crosses the screen toward the direction.
-void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave) const {
+void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave) {
     const int columns = kTileColumns;
     const int rows = std::max(1, static_cast<int>(std::lround(static_cast<float>(columns) * area.height / area.width)));
     const math::Vec2 tile{1.0F / static_cast<float>(columns), 1.0F / static_cast<float>(rows)};
@@ -309,7 +298,7 @@ void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect2D& area, c
     const float low = std::min(0.0F, normal.x) + std::min(0.0F, normal.y);
     const float span = std::abs(normal.x) + std::abs(normal.y);
 
-    std::vector<SpriteInstance> tiles;
+    pieces.clear();
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {
             const math::Rect2D part{static_cast<float>(column) * tile.x, static_cast<float>(row) * tile.y, tile.x, tile.y};
@@ -326,33 +315,33 @@ void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect2D& area, c
             }
 
             const math::Vec2 center = area.getMin() + part.getCenter() * area.getSize();
-            tiles.push_back({.position = center, .size = part.getSize() * area.getSize() * scale, .source = getSource(texture, part)});
+            pieces.push_back({.position = center, .size = part.getSize() * area.getSize() * scale, .source = getSource(texture, part)});
         }
     }
 
-    renderer.drawBatch(texture, tiles, kCapturedOrder);
+    renderer.drawBatch(texture, pieces, kCapturedOrder);
 }
 
 // The outgoing strips leave in alternating directions and the incoming strips come back the same way.
-void SceneTransition::drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns) const {
+void SceneTransition::drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns) {
     const bool before = progress < 0.5F;
     const graphics::Texture& texture = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
     const float travel = before ? progress * 2.0F : 2.0F - progress * 2.0F;
     const math::Vec2 steps = getSteps(options.direction);
     const float first = (columns ? steps.y : steps.x) < 0.0F ? -1.0F : 1.0F;
 
-    std::vector<SpriteInstance> strips;
+    pieces.clear();
     for (int index = 0; index < kSplits; ++index) {
         const float start = static_cast<float>(index) / static_cast<float>(kSplits);
         const float length = 1.0F / static_cast<float>(kSplits);
         const math::Rect2D part = columns ? math::Rect2D{start, 0.0F, length, 1.0F} : math::Rect2D{0.0F, start, 1.0F, length};
         const float sign = index % 2 == 0 ? first : -first;
         const math::Vec2 shift = columns ? math::Vec2{0.0F, sign * travel * area.height} : math::Vec2{sign * travel * area.width, 0.0F};
-        strips.push_back({.position = area.getMin() + part.getMin() * area.getSize() + shift, .size = part.getSize() * area.getSize(), .source = getSource(texture, part), .pivot = {}});
+        pieces.push_back({.position = area.getMin() + part.getMin() * area.getSize() + shift, .size = part.getSize() * area.getSize(), .source = getSource(texture, part), .pivot = {}});
     }
 
     renderer.drawRect(area, options.color);
-    renderer.drawBatch(texture, strips, kCapturedOrder);
+    renderer.drawBatch(texture, pieces, kCapturedOrder);
 }
 
 // A quarter to shrink the outgoing scene, a quarter for it to jump out, a quarter for the incoming scene to jump in and a quarter to grow it.

@@ -2,13 +2,14 @@
 
 #include <array>
 #include <cstdint>
-#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
+#include "haylen/2d/graphics/MeshVertex.hpp"
+#include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
@@ -94,6 +95,9 @@ class SceneTransition final : public core::TransitionEffect {
     static constexpr int kTileColumns = 16;
     static constexpr int kSplits = 3;
 
+    // The corners of the unit square, which every edge of a wipe crosses.
+    static constexpr std::array<math::Vec2, 4> kSquare{math::Vec2{0.0F, 0.0F}, math::Vec2{1.0F, 0.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{0.0F, 1.0F}};
+
     // The captured scenes hold premultiplied colors, because they render over the clear color, which a transparent window keeps transparent.
     static const DrawOrder& kCapturedOrder;
 
@@ -110,27 +114,29 @@ class SceneTransition final : public core::TransitionEffect {
     // Returns a random number from 0 to 1 that only depends on the index.
     [[nodiscard]] static float getHash(int index) noexcept;
 
-    // Cuts the part of a convex polygon where the dot product with the normal stays below the limit.
-    [[nodiscard]] static std::vector<math::Vec2> clip(std::span<const math::Vec2> polygon, math::Vec2 normal, float limit);
-
     // Draws a part of the texture, a rectangle of the unit square, over the target rectangle.
     static void drawImage(Renderer2D& renderer, const graphics::Texture& texture, const math::Rect2D& target, math::Color tint = math::Color::white(), const math::Rect2D& part = {0.0F, 0.0F, 1.0F, 1.0F});
 
     // Draws the whole texture over the area scaled and turned around the pivot, a point of the unit square.
     static void drawTransformed(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation);
-    static void drawTurn(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
+    void drawTurn(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
 
-    // Draws the part of the texture inside a convex polygon of the unit square.
-    static void drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon);
+    // Draws the part of the texture where the dot product of the normal with a point of the unit square stays below the limit.
+    void drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, math::Vec2 normal, float limit);
 
-    void drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave) const;
-    void drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns) const;
+    void drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave);
+    void drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns);
     void drawJump(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
     void drawMotion(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
     void drawBlend(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
 
     Kind kind;
     Options options;
+
+    // The pieces of the frame, which keep their memory while the transition plays.
+    std::vector<MeshVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    std::vector<SpriteInstance> pieces;
 };
 
 } // namespace haylen::graphics2d
