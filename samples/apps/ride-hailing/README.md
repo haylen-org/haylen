@@ -45,13 +45,13 @@ To see it, connect a phone with Android 11 or later and the Android Auto app to 
 | --- | --- |
 | Map | The map with the traffic and the rider, the round buttons of the menu and of the rider's place, and a sheet that asks where the rider is going, with the saved places, the recent destinations and the ride in progress. |
 | Search | The pickup and the destination joined by a line, and a field that narrows the 565 places of the city in a recycled list as the person types, with the saved places first. |
-| Ride | The route on the map with the pickup and the destination, and a sheet with the six kinds of ride with their prices and times, the payment and the request. |
+| Ride | The route on the map with the pickup and the destination, and a sheet with the six kinds of ride with their prices and times, the payment and the request. A rider takes one ride at a time, so the button opens the ride in progress while one runs. |
 | Trip | The radar while the app looks for a driver, the car of the driver coming to the pickup, waiting and riding the route, under a sheet with the stage, the minutes left in large numbers, the progress of the trip, the driver and the plate, the messages, the safety tools, the details, the share and the cancel, and the rating with a tip at the end. The cancel asks for the reason in an action sheet that points at its button and then asks once more in an alert. |
 | Ride details | A sheet over the map that rests at half the screen and opens to nearly all of it, with the pickup and the destination, the driver and the car, the kind of ride, the payment and the fare. It leaves the map to the person, so the map still moves and zooms under it. |
 | Menu | A panel that slides in from the left over the dimmed map with the rider, the trips, the wallet, the account and, where quitting closes the app, a button that quits it. |
 | Trips | The 520 past trips in a recycled list under sticky months. |
 | Trip details | The route on a map drawn into a render target that the page shows as a picture, the places, the driver and the receipt. |
-| Wallet | The balance on a dark card with a dialog that adds funds, the ways to pay and the movements. |
+| Wallet | The balance on a dark card with a dialog that adds funds, the ways to pay and the movements. A wallet that holds less than a ride costs leaves the payment to the first card, which a notice tells. |
 | Account | The rider, an invitation with the illustration of the app, the safety options and the trusted contacts. |
 
 ## Links
