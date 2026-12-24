@@ -85,13 +85,17 @@ class Map2D final {
         int height = 0;
     };
 
-    // Where the tile of a cell draws: the part of its tileset image, the center and size of the area it covers once flipped, the size its image draws at, the scale from the pixels of the image to that size, which Tiled applies to tile offsets and collision shapes as well, and the turn of hexagonal tiles.
+    // Where the tile of a cell draws: the part of its tileset image, the center and size of the area it covers once flipped, the size its image draws at, the scale from the pixels of the image to that size, which Tiled applies to tile offsets and collision shapes as well, the flips that mirror its image, as the flags of a global tile id, and the turn around its center that follows them, which only the tiles of hexagonal maps have.
     struct PlacedTile {
+        // Returns where the map draws a point of the image, given in its pixels.
+        [[nodiscard]] math::Vec2 toMap(math::Vec2 point) const noexcept;
+
         math::Rect2D source{};
         math::Vec2 center{};
         math::Vec2 size{};
         math::Vec2 imageSize{};
         math::Vec2 scale{};
+        std::uint32_t flips = 0;
         float rotation = 0.0F;
     };
 
@@ -163,9 +167,6 @@ class Map2D final {
 
     // Places a tile of a tileset with its global tile id, flip flags included, on the corner that `getCellAnchor` gives.
     [[nodiscard]] PlacedTile placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
-
-    // Mirrors a point inside a tile the way Tiled flips the tile image, with the diagonal swap first.
-    [[nodiscard]] static math::Vec2 flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept;
 
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision;

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -475,6 +477,25 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(map.getTile("missing", 0, 0)), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
+}
+
+// The flags of a hexagonal map turn a tile by 60 and by 120 degrees, and its collision shapes turn with the image.
+TEST(MapTest, TurnsTheTilesOfHexagonalMaps) {
+    Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
+    map.orientation = Map2D::Orientation::Hexagonal;
+    Tileset tileset;
+    tileset.tileSize = {32.0F, 28.0F};
+    tileset.columns = 1;
+    tileset.tileCount = 1;
+    const Map2D::PlacedTile turned = map.placeTile(tileset, 0, 1U | Map2D::kFlipDiagonal, {0.0F, 28.0F});
+    EXPECT_EQ(turned.size, haylen::math::Vec2(32.0F, 28.0F));
+    EXPECT_NEAR(haylen::math::Math::degrees(turned.rotation), 60.0F, 1e-3F);
+    EXPECT_NEAR(haylen::math::Math::degrees(map.placeTile(tileset, 0, 1U | Map2D::kFlipDiagonal | Map2D::kRotateHexagonal, {}).rotation), 180.0F, 1e-3F);
+
+    // The middle of the top edge moves to the upper right.
+    const haylen::math::Vec2 top = turned.toMap({16.0F, 0.0F});
+    EXPECT_NEAR(top.x, 16.0F + 14.0F * std::sqrt(0.75F), 1e-3F);
+    EXPECT_NEAR(top.y, 14.0F - 7.0F, 1e-3F);
 }
 
 TEST(MapTest, SpawnsObjectsThroughFactories) {

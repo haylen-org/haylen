@@ -249,7 +249,6 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
 
     // Collision shapes are drawn in the pixels of the tile image and scale with it when the tileset draws its tiles at the size of the grid.
     const tiled::Map2D::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getOrigin());
-    const math::Vec2 topLeft = placed.center - placed.size * 0.5F;
     const bool merging = map->orientation == tiled::Map2D::Orientation::Orthogonal;
     const tiled::MapQuery query(*map);
     std::vector<math::Vec2> points;
@@ -263,7 +262,7 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
 
         query.traceOutline(object, points);
         for (math::Vec2& point : points) {
-            point = topLeft + tiled::Map2D::flipInTile(point * placed.scale, placed.imageSize, gid);
+            point = placed.toMap(point);
         }
 
         if (solid && points.size() >= 3) {

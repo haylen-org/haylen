@@ -165,8 +165,8 @@ Tiled stores the flips of a tile in the high bits of its global tile id. The mod
 | --- | --- | --- |
 | `tiled.flipHorizontal` | `0x80000000` | The tile is mirrored horizontally. |
 | `tiled.flipVertical` | `0x40000000` | The tile is mirrored vertically. |
-| `tiled.flipDiagonal` | `0x20000000` | The tile is mirrored across its diagonal, which with the other flips turns it in steps of 90 degrees. |
-| `tiled.rotateHexagonal` | `0x10000000` | The tile of a hexagonal map is turned by 120 degrees. |
+| `tiled.flipDiagonal` | `0x20000000` | The tile is mirrored across its diagonal, which with the other flips turns it in steps of 90 degrees. On a hexagonal map it is turned by 60 degrees instead. |
+| `tiled.rotateHexagonal` | `0x10000000` | The tile of a hexagonal map is turned by 120 degrees, on top of the 60 degrees of `tiled.flipDiagonal`. |
 | `tiled.flagMask` | `0xF0000000` | Every flag bit. |
 
 ```lua

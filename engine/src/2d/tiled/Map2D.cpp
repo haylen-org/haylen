@@ -601,8 +601,17 @@ Map2D::PlacedTile Map2D::placeTile(const Tileset& tileset, std::uint32_t localId
     const math::Rect2D source = tileset.getSource(localId);
     const math::Vec2 imageSize = drawSize(tileset, source, tileSize);
     const math::Vec2 scale{imageSize.x / source.width, imageSize.y / source.height};
-    const bool diagonal = (gid & kFlipDiagonal) != 0;
-    const math::Vec2 footprint = diagonal ? math::Vec2{imageSize.y, imageSize.x} : imageSize;
+
+    // The diagonal flag of a hexagonal map turns the tile by 60 degrees instead of mirroring it.
+    const bool hexagonal = orientation == Orientation::Hexagonal;
+    const std::uint32_t flips = gid & (hexagonal ? kFlipHorizontal | kFlipVertical : kFlipHorizontal | kFlipVertical | kFlipDiagonal);
+    float rotation = 0.0F;
+    if (hexagonal) {
+        rotation += (gid & kFlipDiagonal) != 0 ? math::Math::kTau / 6.0F : 0.0F;
+        rotation += (gid & kRotateHexagonal) != 0 ? math::Math::kTau / 3.0F : 0.0F;
+    }
+
+    const math::Vec2 footprint = (flips & kFlipDiagonal) != 0 ? math::Vec2{imageSize.y, imageSize.x} : imageSize;
     const math::Vec2 topLeft = anchor + math::Vec2{0.0F, -footprint.y} + tileset.tileOffset * scale;
     return {
         .source = source,
@@ -610,27 +619,29 @@ Map2D::PlacedTile Map2D::placeTile(const Tileset& tileset, std::uint32_t localId
         .size = footprint,
         .imageSize = imageSize,
         .scale = scale,
-        .rotation = (gid & kRotateHexagonal) != 0 ? math::Math::kTau / 3.0F : 0.0F,
+        .flips = flips,
+        .rotation = rotation,
     };
 }
 
-math::Vec2 Map2D::flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept {
-    math::Vec2 result = point;
-    math::Vec2 size = extent;
-    if ((gid & kFlipDiagonal) != 0) {
+// Tiled mirrors the image across its diagonal first, then across its axes, and turns it last.
+math::Vec2 Map2D::PlacedTile::toMap(math::Vec2 point) const noexcept {
+    math::Vec2 result = point * scale;
+    if ((flips & kFlipDiagonal) != 0) {
         result = {result.y, result.x};
-        size = {size.y, size.x};
     }
 
-    if ((gid & kFlipHorizontal) != 0) {
+    if ((flips & kFlipHorizontal) != 0) {
         result.x = size.x - result.x;
     }
 
-    if ((gid & kFlipVertical) != 0) {
+    if ((flips & kFlipVertical) != 0) {
         result.y = size.y - result.y;
     }
 
-    return result;
+    // A tile that does not turn keeps its points exact, so the outlines of neighbouring cells still meet.
+    result += center - size * 0.5F;
+    return rotation == 0.0F ? result : MapQuery::rotateAround(result, center, rotation);
 }
 
 } // namespace haylen::tiled

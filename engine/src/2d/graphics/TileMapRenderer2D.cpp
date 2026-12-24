@@ -415,7 +415,7 @@ SpriteInstance TileMapRenderer2D::tileInstance(const tiled::Tileset& tileset, st
         .source = placed.source,
         .pivot = {0.5F, 0.5F},
         .rotation = placed.rotation,
-        .flip = flipsOf(gid, true),
+        .flip = flipsOf(placed.flips, true),
     };
 }
 
