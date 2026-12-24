@@ -37,6 +37,7 @@
 #include "3d/graphics/DrawBinder3D.hpp"
 #include "3d/graphics/DrawItem3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/ImageTransitions3D.hpp"
 #include "3d/graphics/ImpostorBakes3D.hpp"
 #include "3d/graphics/ImpostorCaptures3D.hpp"
 #include "3d/graphics/InstanceCulling3D.hpp"
@@ -186,35 +187,6 @@ struct Renderer3D::State {
         void draw(debug::DebugDrawClient target) override;
     };
 
-    // The block of a scene transition of 3D, whose rows `transition3d.glsl` describes.
-    struct TransitionBlock {
-        std::array<float, 4> settings{};
-        std::array<float, 4> color{};
-        TargetDepth3D::TransitionImageRows outgoing{};
-        TargetDepth3D::TransitionImageRows incoming{};
-    };
-
-    // The block of an eye behind a lens of a phone viewer, whose rows `lens3d.glsl` describes.
-    struct LensBlock {
-        std::array<float, 4> display{};
-        std::array<float, 4> image{};
-        std::array<float, 4> lens{};
-    };
-
-    // An eye of the frame behind a lens of a phone viewer: its image, the half of the view that it covers, the scissor of the view, and its block.
-    struct LensDraw {
-        graphics::RenderTarget image{};
-        math::Rect2D area;
-        math::Rect2D scissor;
-        LensBlock block{};
-    };
-
-    // A transition of the frame and the area of its destination that it covers.
-    struct TransitionDraw {
-        Transition transition;
-        math::Rect2D area;
-    };
-
     static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize && WrittenCopies3D::kRecordSize == kInstanceRecordSize);
     static_assert(sizeof(RecordStream3D::ShellRecord) == kInstanceRecordSize + sizeof(float));
     static_assert(sizeof(LightsBlock3D::FogVolumeRecord) == kFogVolumeRecordSize && sizeof(LightsBlock3D) == kLightsBlockSize);
@@ -223,15 +195,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kLeastUniformBlock = 16384;
     static_assert(kLightsBlockSize <= kLeastUniformBlock);
     static_assert(sizeof(LightRecord3D) == kLightRecordSize);
-
-    // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
-    static constexpr std::size_t kTransitionEntry = std::numeric_limits<std::size_t>::max() / 2 + 1;
-
-    // The entries in the upper half of those of the transitions name the eyes behind lenses of the frame, in their order.
-    static constexpr std::size_t kLensEntry = kTransitionEntry + kTransitionEntry / 2;
-
-    // The share of the depth of a scene that the soft edge of a scene transition of 3D spans.
-    static constexpr float kTransitionEdge = 0.06F;
 
     // The pages that the light of the reflection probes and of the grids of light probes takes at most.
     static constexpr int kMaxProbePages = 8;
@@ -251,8 +214,6 @@ struct Renderer3D::State {
     void loadShaders();
     void uploadDebugLines();
     void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
-    [[nodiscard]] std::size_t addTransition(const Transition& transition);
-    void endTransitions();
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
     static constexpr std::uint64_t kKeptSlotFrames = 60;
@@ -288,11 +249,6 @@ struct Renderer3D::State {
     void resolveAdded(const ViewState3D& view, DrawPass lastPass);
     void drawView(ViewState3D& view);
     void mergeEyes();
-    void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
-    void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const ViewPlanner3D::Placement& placed, const math::Rect2D& destination, const ViewOptions& options);
-    void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const ViewPlanner3D::Placement& placed, LensDraw draw, const ViewOptions& options);
-    void compositeLens(const LensDraw& draw, const graphics::FramePass& pass);
-    [[nodiscard]] static std::array<float, 4> makeTangents(const Camera3D::Edges& edges) noexcept;
 
     RendererState3D shared;
     ShadowImages3D shadowImages;
@@ -355,13 +311,7 @@ struct Renderer3D::State {
     ViewCaptures3D viewCaptures;
     ProbeFaces3D probeFaces;
     ImpostorCaptures3D impostorCaptures;
-    std::optional<graphics::Shader> transitionShader;
-    std::vector<TransitionDraw> transitions;
-
-    // The images of the eyes behind lenses, in the order that the frame draws them, which keep their size from frame to frame.
-    std::optional<graphics::Shader> lensShader;
-    std::vector<LensDraw> lenses;
-    std::vector<graphics::RenderTarget> lensImages;
+    ImageTransitions3D imageTransitions;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
     bool untimedNoted = false;
@@ -395,7 +345,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -448,17 +398,6 @@ void Renderer3D::State::uploadDebugLines() {
     }
 
     debugLines.upload(shared.device);
-}
-
-std::size_t Renderer3D::State::addTransition(const Transition& transition) {
-    transitions.push_back({.transition = transition, .area = shared.getDestination(shared.composer.getCurrentDestination())});
-    return transitions.size() - 1;
-}
-
-void Renderer3D::State::endTransitions() {
-    transitions.clear();
-    lensImages.resize(lenses.size());
-    lenses.clear();
 }
 
 // The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool, which their first request starts, so no frame waits for a read.
@@ -714,131 +653,6 @@ void Renderer3D::State::cullCopies(ViewState3D& view) {
     }
 
     shared.composer.popDebugGroup();
-}
-
-// The transition replaces the pixels of the destination with the mix of its images, so the frame under it shows only through the images.
-void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass) {
-    if (!transitionShader) {
-        transitionShader = shared.shaders.get("transition3d");
-        transitionShader->prepare(shared.device);
-    }
-
-    const Transition& transition = draw.transition;
-    const graphics::RenderTarget& outgoing = transition.frames.outgoing;
-    const graphics::RenderTarget& incoming = transition.frames.incoming;
-    gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyViewport(draw.area);
-    gpu.applyScissor(draw.area.intersection(pass.bounds));
-    gpu.applyPipeline(viewOutput.getCoverPipeline(*transitionShader, "transition3d", pass));
-
-    const gpu::Device::Sampler linear = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Sampler nearest = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    gpu::Device::Bindings bindings;
-    bindings.textures[0] = outgoing.getTexture().getResource()->getImage();
-    bindings.samplers[0] = linear;
-    bindings.textures[1] = incoming.getTexture().getResource()->getImage();
-    bindings.samplers[1] = linear;
-    bindings.textures[2] = outgoing.getDepthTexture().getResource()->getImage();
-    bindings.samplers[2] = nearest;
-    bindings.textures[3] = incoming.getDepthTexture().getResource()->getImage();
-    bindings.samplers[3] = nearest;
-    gpu.applyBindings(bindings);
-
-    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(ViewImages3D::kIdentity, gpu.getPassTurns());
-    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const math::Color color = transition.color;
-    const TransitionBlock block{
-        .settings = {static_cast<float>(transition.kind), std::clamp(transition.progress, 0.0F, 1.0F), kTransitionEdge, 0.0F},
-        .color = {color.r, color.g, color.b, color.a},
-        .outgoing = targetDepth.getTransitionRows(outgoing),
-        .incoming = targetDepth.getTransitionRows(incoming),
-    };
-    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
-    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.draw(0, 3, 1);
-    ++shared.stats.drawCalls;
-}
-
-// The tangents of the left and the top edge and the whole width and height between the edges, downward as the pixels of an image run.
-std::array<float, 4> Renderer3D::State::makeTangents(const Camera3D::Edges& edges) noexcept {
-    const float left = std::tan(edges.left);
-    const float top = std::tan(edges.top);
-    return {left, -top, std::tan(edges.right) - left, top - std::tan(edges.bottom)};
-}
-
-// The first eye takes the left half of the view, and each eye joins the frame as a view of an image of its own and an entry that bends the image against its lens.
-void Renderer3D::State::drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const ViewPlanner3D::Placement& placed, const math::Rect2D& destination, const ViewOptions& options) {
-    const math::Rect2D& area = placed.area;
-    const math::Rect2D shown = camera.scissor ? ViewState3D::placePart(*camera.scissor, destination).intersection(area) : area;
-    const math::Rect2D first{area.x, area.y, std::round(area.width * 0.5F), area.height};
-    const math::Rect2D second{first.getRight(), area.y, std::max(1.0F, area.width - first.width), area.height};
-    const bool swapped = camera.stereo->swapEyes;
-    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Right : Camera3D::Eye::Left, placed, {.area = first, .scissor = shown}, options);
-    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Left : Camera3D::Eye::Right, placed, {.area = second, .scissor = shown}, options);
-}
-
-// The image of an eye holds a pixel for each pixel of the display at the center of the lens, where the eye looks most and the lens magnifies least.
-void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const ViewPlanner3D::Placement& placed, LensDraw draw, const ViewOptions& options) {
-    const Camera3D::Lenses& viewer = camera.stereo->lenses;
-    const float aspect = placed.size.x / placed.size.y;
-    draw.block.display = makeTangents(viewer.getDisplayEdges(eye, aspect));
-    draw.block.image = makeTangents(viewer.getEyeEdges(eye, aspect));
-    draw.block.lens = {viewer.distortion.x, viewer.distortion.y, viewer.aberration.x, viewer.aberration.y};
-
-    const float pixels = placed.size.x * viewer.displayDistance / viewer.displayWidth;
-    const auto largest = static_cast<float>(shared.device.getGpu().getCapabilities().maxImageSize);
-    const math::Vec2 size{std::clamp(std::round(draw.block.image[2] * pixels), 1.0F, largest), std::clamp(std::round(draw.block.image[3] * pixels), 1.0F, largest)};
-    const std::size_t index = lenses.size();
-    if (index == lensImages.size()) {
-        lensImages.emplace_back();
-    }
-
-    graphics::RenderTarget& image = lensImages[index];
-    const int width = static_cast<int>(size.x);
-    const int height = static_cast<int>(size.y);
-    if (!image.isValid() || image.getWidth() != width || image.getHeight() != height) {
-        image = shared.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.announcesLoss = false});
-    }
-
-    Camera3D through = camera;
-    through.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
-    through.scissor.reset();
-    const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
-    const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, shared.depth.depthRange, shared.depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options)};
-    shared.captureInto(image, math::Color::black(), [&] { shared.composer.addEntry(renderer, viewPlanner.addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
-
-    draw.image = image;
-    lenses.push_back(std::move(draw));
-    shared.composer.addEntry(renderer, kLensEntry + index, options.order);
-}
-
-void Renderer3D::State::compositeLens(const LensDraw& draw, const graphics::FramePass& pass) {
-    const math::Rect2D clip = draw.area.intersection(draw.scissor).intersection(pass.bounds);
-    if (clip.isEmpty()) {
-        return;
-    }
-
-    if (!lensShader) {
-        lensShader = shared.shaders.get("lens3d");
-        lensShader->prepare(shared.device);
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyViewport(draw.area);
-    gpu.applyScissor(clip);
-    gpu.applyPipeline(viewOutput.getCoverPipeline(*lensShader, "lens3d", pass));
-
-    gpu::Device::Bindings bindings;
-    bindings.textures[0] = draw.image.getTexture().getResource()->getImage();
-    bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    gpu.applyBindings(bindings);
-
-    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(ViewImages3D::kIdentity, gpu.getPassTurns());
-    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&draw.block, 1)));
-    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.draw(0, 3, 1);
-    ++shared.stats.drawCalls;
 }
 
 // Draws the sorted draws of a view into its image, applying a pipeline, the bindings and the material block only when they change. The depth prepass draws the depth of the opaque surfaces first, and the sky queue draws between the masked surfaces and the blended ones.
@@ -1548,7 +1362,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         second.parity = 1;
         break;
     case Camera3D::StereoLayout::Lenses:
-        current.drawLenses(*this, world, camera, *placed, destination, options);
+        current.imageTransitions.drawLenses(*this, world, camera, *placed, destination, options);
         return;
     }
 
@@ -1672,7 +1486,7 @@ void Renderer3D::drawTransition(const Transition& transition) {
         return;
     }
 
-    current.shared.composer.addEntry(*this, State::kTransitionEntry + current.addTransition(transition), 0);
+    current.shared.composer.addEntry(*this, ImageTransitions3D::kTransitionEntry + current.imageTransitions.addTransition(transition), 0);
 }
 
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
@@ -2291,7 +2105,7 @@ bool Renderer3D::readsScreen() const {
 
 // The passes of a view depend on what its draws find as they run, such as the pipelines that still compile, so they run in one step of the render graph.
 void Renderer3D::addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) {
-    if (entry < State::kTransitionEntry) {
+    if (entry < ImageTransitions3D::kTransitionEntry) {
         composer.getRenderGraph().addStep("haylen-view3d", [this, &composer, entry](const graphics::RenderGraph&) { renderView(composer, entry); });
     }
 }
@@ -2685,13 +2499,13 @@ void Renderer3D::State::landCells(ViewState3D& view) {
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
 void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
-    if (entry >= State::kLensEntry) {
-        current.compositeLens(current.lenses[entry - State::kLensEntry], pass);
+    if (entry >= ImageTransitions3D::kLensEntry) {
+        current.imageTransitions.compositeLens(current.imageTransitions.getLenses()[entry - ImageTransitions3D::kLensEntry], pass);
         return;
     }
 
-    if (entry >= State::kTransitionEntry) {
-        current.compositeTransition(current.transitions[entry - State::kTransitionEntry], pass);
+    if (entry >= ImageTransitions3D::kTransitionEntry) {
+        current.imageTransitions.compositeTransition(current.imageTransitions.getTransitions()[entry - ImageTransitions3D::kTransitionEntry], pass);
         return;
     }
 
@@ -3006,7 +2820,7 @@ void Renderer3D::endFrame() noexcept {
     current.sessions.endFrame(current.shared.frame);
     current.stillness.endMotion();
     current.shared.parameters.keepDrawn();
-    current.endTransitions();
+    current.imageTransitions.endTransitions();
     current.prepareQuality();
     current.viewPreparations.prepareComing();
     current.settling = false;

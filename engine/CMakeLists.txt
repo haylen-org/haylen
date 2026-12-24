@@ -1959,6 +1959,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfStrokes3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/Halftone3D.cpp
+    src/3d/graphics/ImageTransitions3D.cpp
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/ImpostorBakes3D.cpp
     src/3d/graphics/ImpostorCaptures3D.cpp
