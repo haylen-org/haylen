@@ -59,6 +59,10 @@ class SecondSurface::Native final {
         return {.kind = gpu::SurfaceKind::Win32, .window = window, .display = GetModuleHandleW(nullptr)};
     }
 
+    void show(int command) const {
+        ShowWindow(window, command);
+    }
+
   private:
     HWND window = nullptr;
 #elif defined(__linux__) && !defined(__ANDROID__)
@@ -137,5 +141,26 @@ SecondSurface::SecondSurface(const gpu::Device& device, OffscreenSurface& offscr
 }
 
 SecondSurface::~SecondSurface() = default;
+
+#if defined(_WIN32)
+bool SecondSurface::minimize() const {
+    if (native == nullptr) {
+        return false;
+    }
+
+    native->show(SW_SHOWMINNOACTIVE);
+    return true;
+}
+
+void SecondSurface::restore() const {
+    native->show(SW_SHOWNOACTIVATE);
+}
+#else
+bool SecondSurface::minimize() const {
+    return false;
+}
+
+void SecondSurface::restore() const {}
+#endif
 
 } // namespace haylen::test

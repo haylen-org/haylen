@@ -64,6 +64,12 @@ class VulkanDeviceTest : public ::testing::Test {
         return {.validation = true, .adapter = DeviceOptions::Adapter::HighPerformance, .extendedRange = false, .displayP3 = false, .requests = {}, .dynamicRendering = dynamicRendering};
     }
 
+    void clearSurface(int surface) {
+        device->beginPass({.clear = math::Color::white(), .label = "haylen-test-window", .surface = surface});
+        device->endPass();
+        device->commit();
+    }
+
     [[nodiscard]] std::vector<std::uint8_t> read(gpu::Device::Image image) {
         const std::unique_ptr<gpu::Device::Readback> copy = device->readImage(image, kSize, kSize, gpu::Device::ReadbackLayout::Rgba8);
         const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
@@ -319,6 +325,47 @@ TEST_F(VulkanDeviceTest, LetsGoOfTheSurfacesOfAFrameThatALossAbandoned) {
     EXPECT_NO_THROW(windowed->removeSurface(number));
     EXPECT_NO_THROW(windowed->detachSurface());
     windowed.reset();
+}
+
+// A minimized window of Windows leaves its surface without pixels and tells no new size as it comes back, so the device finds the pixels itself, while it shows the frames of its other surfaces.
+TEST_F(VulkanDeviceTest, DrawsAgainIntoAWindowThatWasMinimized) {
+    test::OffscreenSurface offscreen(gpu::Api::Vulkan);
+    std::unique_ptr<test::SecondSurface> window;
+    try {
+        window = std::make_unique<test::SecondSurface>(*device, offscreen, kSize * 16, kSize * 12);
+    } catch (const std::runtime_error& error) {
+        GTEST_SKIP() << error.what();
+    }
+
+    const int number = device->addSurface(window->getSurface());
+    try {
+        clearSurface(number);
+    } catch (const std::runtime_error& error) {
+        // Windows makes no swapchain for a process without a desktop, such as one that a service or a remote shell starts.
+        if (std::string(error.what()).find("no desktop") == std::string::npos) {
+            throw;
+        }
+
+        GTEST_SKIP() << error.what();
+    }
+
+    EXPECT_TRUE(device->getPresentMode(number).has_value());
+    if (!window->minimize()) {
+        device->removeSurface(number);
+        GTEST_SKIP() << "A minimized window keeps the pixels of its surface on this platform.";
+    }
+
+    for (int frame = 0; frame < 4; ++frame) {
+        clearSurface(number);
+    }
+
+    EXPECT_FALSE(device->getPresentMode(number).has_value());
+
+    window->restore();
+    clearSurface(number);
+    EXPECT_TRUE(device->getPresentMode(number).has_value());
+    device->removeSurface(number);
+    device->commit();
 }
 
 // Vulkan would make such an image against its rules, which only validation reports.

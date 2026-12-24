@@ -1127,8 +1127,23 @@ void Device::forgetViews(std::span<const VkImageView> views) {
     }
 }
 
-// The frames in flight may still draw into the old swapchain, so the device waits for them before it makes the new one.
+// The frames in flight may still draw into the old swapchain, so the device waits for them before it makes the new one. A surface without pixels, such as a minimized window of Windows, gets its pixels back at the size it had, which no resize tells, so the device asks it again in every frame that draws into it, without a wait for the frames of the other surfaces.
 void Device::reconfigureSwapchain(SurfaceChain& chain) {
+    if (chain.swapchain->hasImages()) {
+        releaseSwapchainViews(chain);
+    }
+
+    if (lost) {
+        return;
+    }
+
+    chain.swapchain->configure(chain.settings);
+    configureWindowFrames(chain);
+    chain.dirty = !chain.swapchain->hasImages();
+    updateSwapchainTarget();
+}
+
+void Device::releaseSwapchainViews(SurfaceChain& chain) {
     waitIdle();
 
     if (lost) {
@@ -1141,10 +1156,6 @@ void Device::reconfigureSwapchain(SurfaceChain& chain) {
     }
 
     releaseRetired(completedSerial);
-    chain.swapchain->configure(chain.settings);
-    configureWindowFrames(chain);
-    chain.dirty = false;
-    updateSwapchainTarget();
 }
 
 // The frames that present with the window take the size, the turns and the formats of the images of the swapchain, so the passes and the pipelines of the swapchain draw into them alike.

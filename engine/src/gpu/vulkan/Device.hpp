@@ -531,6 +531,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] SurfaceChain& requireAddedChain(int surface) const;
     void forgetViews(std::span<const VkImageView> views);
     void reconfigureSwapchain(SurfaceChain& chain);
+    void releaseSwapchainViews(SurfaceChain& chain);
     void configureWindowFrames(SurfaceChain& chain);
     [[nodiscard]] bool presentsWithWindow(SurfaceChain& chain);
     [[nodiscard]] bool acquireWindowFrame(SurfaceChain& chain);
