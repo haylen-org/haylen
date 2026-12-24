@@ -131,7 +131,7 @@ runs:
         echo "JOBS=$(python -c 'import os; print(os.cpu_count())')" >> "$GITHUB_ENV"
         echo "emscripten=$(sed -n 's/^    VERSION = "\(.*\)"$/\1/p' tools/haylen/toolchains/emscripten.py)" >> "$GITHUB_OUTPUT"
 
-    # The SDK keeps the libraries it builds in a folder of its own, outside the cache, so the cache holds only what the SDK downloads: the SDK itself and its ports.
+    # The SDK keeps the libraries it builds in a folder of its own, outside the cache, so the cache holds only the SDK itself.
     - name: Keep the libraries that Emscripten builds out of its SDK
       if: inputs.emscripten == 'true'
       shell: bash
@@ -208,7 +208,7 @@ runs:
           bash "$caches" restore "tools/xcodegen-$system-${{ hashFiles('tools/haylen/toolchains/xcodegen.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'xcodegen') }}")" ".tools/xcodegen-*"
         fi
         if [ "${{ inputs.emscripten }}" = "true" ]; then
-          bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(builds "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk .cache/emscripten/ports
+          bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(builds "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk
         fi
         # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin and whose SHA-256 their verification metadata pins, so any run saves the key that the bucket lacks. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK.
         if [ -n "${{ inputs.gradle }}" ]; then
