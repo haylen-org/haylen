@@ -212,9 +212,27 @@ class ContractValues final {
         const char* receiver = nullptr;
     };
 
+    // A callback that a script releases while it runs, such as a listener that ends its own registration, lets go once its last call returned.
     struct CallbackData {
         haylen::core::ContractCallback callback;
         CallbackWriter write = nullptr;
+        int calls = 0;
+        bool released = false;
+
+        void release() noexcept;
+    };
+
+    // Counts a call of a callback for as long as it runs, also when it fails.
+    class CallbackCall final {
+      public:
+        explicit CallbackCall(CallbackData& value) noexcept;
+        ~CallbackCall();
+
+        CallbackCall(const CallbackCall&) = delete;
+        CallbackCall& operator=(const CallbackCall&) = delete;
+
+      private:
+        CallbackData& data;
     };
 
     struct SinkData {

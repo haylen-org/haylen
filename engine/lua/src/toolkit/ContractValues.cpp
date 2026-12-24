@@ -300,20 +300,39 @@ void ContractValues::pushCallback(lua_State* L, HaylenCallback callback, Callbac
     lua_setmetatable(L, -2);
 }
 
+void ContractValues::CallbackData::release() noexcept {
+    released = true;
+    if (calls == 0) {
+        callback.release();
+    }
+}
+
+ContractValues::CallbackCall::CallbackCall(CallbackData& value) noexcept : data(value) {
+    ++data.calls;
+}
+
+ContractValues::CallbackCall::~CallbackCall() {
+    --data.calls;
+    if (data.released) {
+        data.release();
+    }
+}
+
 int ContractValues::callCallback(lua_State* L) {
     auto* data = static_cast<CallbackData*>(luaL_checkudata(L, 1, kCallbackType));
-    if (!data->callback.isPresent()) {
+    if (data->released) {
         throw std::runtime_error("The callback was released. Call a callback only until you release it.");
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
+    const CallbackCall call(*data);
     data->write(L, 2, data->callback);
     return 0;
 }
 
 int ContractValues::releaseCallback(lua_State* L) {
     auto* data = static_cast<CallbackData*>(luaL_checkudata(L, 1, kCallbackType));
-    data->callback.release();
+    data->release();
     return 0;
 }
 
