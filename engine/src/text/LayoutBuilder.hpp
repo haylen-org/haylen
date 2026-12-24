@@ -279,7 +279,9 @@ class LayoutBuilder final {
 
     Workspace& workspace;
     Layout& layout;
-    std::map<std::string, std::shared_ptr<FontFamily>, std::less<>> families;
+
+    // The families that the styles name, each by the name in the document, which the layout keeps alive. A plain text names none and allocates nothing for them.
+    std::vector<std::pair<std::string_view, const FontFamily*>> families;
     float pendingPause = 0.0F;
     std::size_t textOffset = 0;
 

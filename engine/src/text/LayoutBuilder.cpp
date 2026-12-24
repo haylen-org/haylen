@@ -181,18 +181,18 @@ const LayoutBuilder::StyleFont& LayoutBuilder::getStyleFont(std::size_t style) {
 
     const FontFamily* chosen = family;
     if (!described.font.empty()) {
-        auto found = families.find(described.font);
+        auto found = std::ranges::find(families, std::string_view(described.font), &std::pair<std::string_view, const FontFamily*>::first);
         if (found == families.end()) {
             std::shared_ptr<FontFamily> named = options.fonts ? options.fonts(described.font) : nullptr;
             if (!named) {
                 throw std::invalid_argument("The rich text uses the font \"" + described.font + "\", which no family of its \"fonts\" option or of the font library has. Add the family with \"graphics.addFontFamily\" or to the \"fonts\" option.");
             }
 
-            layout.families.push_back(named);
-            found = families.emplace(described.font, std::move(named)).first;
+            layout.families.push_back(std::move(named));
+            found = families.emplace(families.end(), described.font, layout.families.back().get());
         }
 
-        chosen = found->second.get();
+        chosen = found->second;
     }
 
     cached = StyleFont{.family = chosen, .face = chosen->select(bold, italic, described.mono), .bold = bold, .italic = italic, .size = size};
