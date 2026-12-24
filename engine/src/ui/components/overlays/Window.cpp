@@ -115,6 +115,7 @@ void Window::render(Context& context, const math::Rect2D&) {
     focusedBefore = focused;
     context.beginPane({.id = pane, .area = frame, .stack = Panes::Stack::Floating, .rank = rank});
     context.blockPointer(frame);
+    context.getAccessibility().place(context, frame);
 
     // The paint of the window plays inside its own pane under its children, and what its painter places after them plays over them.
     playPaint(context, true);

@@ -491,17 +491,27 @@ std::optional<ItemStack::Id> AccessibilityTree::findTarget(std::uint64_t element
 
 // The bounds clamp into the clip of the window, which keeps the part that shows and turns bounds wholly outside it into a line on its nearest edge. Nodes that the transforms of the window scale to nothing show nowhere, so their element has no area.
 // The box of an element inside the content of an element that clips its children stays whole, since the screen reader cuts it there, so a scroll leaves it as it was. Any other clip cuts the box as it cuts the bounds.
-Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect2D& bounds) {
+void AccessibilityTree::locate(const Context& context, Element& element, const math::Rect2D& bounds) const noexcept {
     const std::optional<math::Rect2D> clip = context.getClip();
     const math::Rect2D shown = clip ? math::Rect2D::fromMinMax(clip->clamp(bounds.getMin()), clip->clamp(bounds.getMax())) : math::Rect2D{bounds.getCenter().x, bounds.getCenter().y, 0.0F, 0.0F};
     const Level* clipping = findClipping();
     const bool whole = clip && clipping != nullptr && clipping->contentClip && isSameClip(*clip, *clipping->contentClip);
 
+    element.bounds = shown;
+    element.box = whole ? bounds : shown;
+}
+
+void AccessibilityTree::place(const Context& context, const math::Rect2D& bounds) noexcept {
+    if (Element* element = findDrawnElement()) {
+        locate(context, *element, bounds);
+    }
+}
+
+Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect2D& bounds) {
     Element& element = next();
     element.id = id;
     element.parent = getParent();
-    element.bounds = shown;
-    element.box = whole ? bounds : shown;
+    locate(context, element, bounds);
     element.offset = {};
     element.role = Element::Role::Group;
     element.roleDescription.clear();

@@ -40,6 +40,9 @@ class AccessibilityTree final {
     void enter(Context& context, const Component& component, ItemStack::Id node, const math::Rect2D& bounds);
     void leave(const FocusNavigator& focus);
 
+    // Places the element of the component being drawn, for a component that places itself while it draws, such as a window that floats.
+    void place(const Context& context, const math::Rect2D& bounds) noexcept;
+
     // Returns the element of the component being drawn, for what the component knows only once it drew, or nothing while the tree is not enabled or leaves the component out. The element stays valid until the next one joins the tree.
     [[nodiscard]] platform::AccessibilityElement* findDrawnElement() noexcept;
     // Names the first element that describes itself from here on with the label of a field around it, such as the control inside a form field, until `endFieldLabel` brings back the label that named elements before. Returns that label.
@@ -154,6 +157,9 @@ class AccessibilityTree final {
 
     // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);
+
+    // Cuts the bounds of an element to the clip it draws inside, and keeps its whole box where an area around it clips its children.
+    void locate(const Context& context, platform::AccessibilityElement& element, const math::Rect2D& bounds) const noexcept;
 
     // Takes the next element of the frame without a target, a button or a provider, growing the storage only past the elements of earlier frames.
     platform::AccessibilityElement& next();

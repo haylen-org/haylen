@@ -211,6 +211,9 @@ TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossesOfAChip
     EXPECT_EQ(get("Remove").role, Element::Role::Button);
     EXPECT_EQ(get("Close").role, Element::Role::Button);
     EXPECT_EQ(get("Close").actions, Element::Focus | Element::Activate);
+
+    // A window places itself while it draws, and its element covers it there.
+    EXPECT_TRUE(get("Map").bounds.contains(get("Close").bounds.getCenter()));
 }
 
 // A button with an icon alone reads by its tooltip, and a control that has a name keeps it, with the tooltip as its hint.
