@@ -38,7 +38,7 @@ The app looks like a calm showroom of warm paper, ink and clay, in the default f
 | Lines | `#E3DCD1` |
 
 - Light. A room of plaster walls and a clay floor with a tall window on the left, a softbox under the ceiling and a strip light on the right, painted as the panorama `content/environments/showroom.hdr` by `tools/generate-environment.py`, and one soft key from the front left that casts the shadow, at the exposure and the neutral tone mapping that show the fabrics in the colors of their swatches. The view shows the paper of the app behind the chair in place of the room.
-- Sizes. The chair is 0.82 meters wide, 0.84 meters tall and 0.9 meters deep, on a floor of 3 meters around it. The interface keeps its size in points on every screen, with a card of options 440 units wide beside the chair and a bar 76 units tall.
+- Sizes. The chair is 0.82 meters wide, 0.80 meters tall and 0.81 meters deep, on a floor of 3 meters around it. The interface keeps its size in points on every screen, with a card of options 440 units wide beside the chair and a bar 76 units tall.
 - Shapes. Rounded boxes with soft edges for the upholstery, tapered legs and round swatches with a thin ring, which the app draws as SVG at run time.
 
 ## Verify

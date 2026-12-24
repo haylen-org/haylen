@@ -54,8 +54,8 @@ The hall is quiet, so the pieces and the walls behind them carry the color. The 
 | Oak, the floor | `#CDB08A` |
 | Brass, the rings and the posts | `#C99A4B` |
 
-- Sizes. The hall is 15 meters long, 8 meters deep and 4 meters high. The pieces stand 3.4 meters apart on plinths of 45 centimeters, and a brass ring in the floor marks the best place to look at each one. A button of a board is 11 centimeters tall, easy to hit with a ray from two meters away.
-- Light. A sun from the windows through the skylight casts the shadows, and the beams of the skylight draw stripes on the floor. The exposure and the neutral tone mapping show the walls in the colors of the table.
+- Sizes. The hall is 15 meters long, 8 meters deep and 4 meters high. The pieces stand 3.4 meters apart on plinths 45 centimeters tall, and a brass ring in the floor marks the best place to look at each one. A button of a board is 11 centimeters tall, easy to hit with a ray from two meters away.
+- Light. A sun that falls through the skylight from the side of the windows casts the shadows, and the beams of the skylight draw stripes on the floor. The exposure and the neutral tone mapping show the walls in the colors of the table.
 - Shapes. Rounded boxes, tori, a knot and stones with smooth normals, with bevelled edges on the plinths, the boards and the panels of color.
 
 ## Verify
