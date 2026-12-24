@@ -616,7 +616,8 @@ int RenderWorld3DBinding::getBatched(lua_State* L) {
 int RenderWorld3DBinding::getBatchSize(lua_State* L) {
     const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
     const RenderWorld3D& world = pushWorldOf(L, 1);
-    lua_pushinteger(L, static_cast<lua_Integer>(world.getBatch(instance).copies.transforms.size()));
+    const RenderWorld3D::Batch& batch = world.getBatch(instance);
+    lua_pushinteger(L, static_cast<lua_Integer>(batch.written ? batch.written->count : batch.copies.transforms.size()));
     return 1;
 }
 

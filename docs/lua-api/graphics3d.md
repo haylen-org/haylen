@@ -5120,7 +5120,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-lists). |
 | `splats` | [`Splats3D`](#splats3d) or `nil` | `nil` | The cloud of gaussian splats that it draws in place of its mesh, which takes the mesh and the material of the cloud, while the renderer orders the splats for each view that draws it. It casts no shadow, whatever `castsShadows` says, and a new `mesh` ends the cloud. An instance with a batch raises `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.`, and one with an outline `A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.`. An instance that draws a cloud takes no `materials`, which raise `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.`. |
-| `batchSize` | integer | | The copies of its batch, the hidden ones too. |
+| `batchSize` | integer | | The copies of its batch, the hidden ones too, or the `count` of the records that a compute program writes. |
 | `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:writeMorphWeights`](#instancewritemorphweightsbuffer-first) takes them from a buffer. |
 | `valid` | boolean | | Whether it is still in its world. |
 
