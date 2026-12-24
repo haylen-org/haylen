@@ -55,7 +55,8 @@ LateEdit::Change LateEdit::findChange(const Base& base, const platform::TextInpu
     }
 
     const std::size_t ahead = std::min(before.size(), after.size()) - suffix;
-    const auto kept = static_cast<std::size_t>(std::ranges::mismatch(before.substr(0, ahead), after.substr(0, ahead)).in1 - before.begin());
+    const std::u32string_view head = before.substr(0, ahead);
+    const auto kept = static_cast<std::size_t>(std::ranges::mismatch(head, after.substr(0, ahead)).in1 - head.begin());
     std::size_t from = kept;
     std::size_t to = before.size() - suffix;
 
