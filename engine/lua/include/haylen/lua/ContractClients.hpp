@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64d4d2d6b1f3865cc7024747940200a617c326894d22abf378bbc747db3ac777`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `592ffd95cbe6850a3a4320d3e28f365ba24068fc381476d3cf4a735c2e0972e5`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
 #include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
+#include "haylen/lua/3d/gltf/ExtensionsClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorCall3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperation3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperations3DClientBinding.hpp"
@@ -268,6 +269,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::debug::MonitorClientBinding::kMetatable, haylen::lua::debug::MonitorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::ConsoleCommandClientBinding::kMetatable, haylen::lua::debug::ConsoleCommandClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::WindowClientBinding::kMetatable, haylen::lua::debug::WindowClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::gltf::ExtensionsClientBinding::kMetatable, haylen::lua::gltf::ExtensionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::CameraControls3DClientBinding::kMetatable, haylen::lua::graphics3d::CameraControls3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorCall3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorCall3DClientBinding::getMethods());

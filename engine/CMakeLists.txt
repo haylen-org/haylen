@@ -1636,13 +1636,19 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/BehaviorWriter.cpp
     src/3d/gltf/BufferPacker.cpp
     src/3d/gltf/BufferTrimmer.cpp
+    src/3d/gltf/ContractExtensionDocument.cpp
+    src/3d/gltf/ContractExtensionReader.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
     src/3d/gltf/Document.cpp
     src/3d/gltf/DocumentParser.cpp
     src/3d/gltf/DocumentWriter.cpp
     src/3d/gltf/DracoDecoder.cpp
+    src/3d/gltf/ExtensionDocument.cpp
+    src/3d/gltf/ExtensionSet.cpp
+    src/3d/gltf/ExtensionVisitor.cpp
     src/3d/gltf/Extensions.cpp
+    src/3d/gltf/ExtensionsService.cpp
     src/3d/gltf/FormatNames.cpp
     src/3d/gltf/GlbContainer.cpp
     src/3d/gltf/GltfPlugin.cpp

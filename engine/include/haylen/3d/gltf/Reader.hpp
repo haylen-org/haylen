@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ExtensionSet.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 
@@ -32,21 +33,27 @@ class Reader final {
         bool meshes = false;
     };
 
-    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
+    // What an accessor without bytes holds while the reader checks the data of a file that uses an added extension: the zeros of glTF, or values that the caller reads from the extension itself afterwards, which it then hands to an `ExtensionDocument` and checks there.
+    enum class Empty : std::uint8_t {
+        Zeros,
+        Awaited,
+    };
+
+    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
 
     // Opens a file through a reader of it, whose buffers and images in files beside it the package holds.
-    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits = {}, std::span<const std::string> extensions = {});
+    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
 
     // Opens bytes in memory, which stay alive and unchanged until `loadResources` returns, so the binary chunk of a GLB file is copied once, into its buffer.
-    [[nodiscard]] static Reader open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::span<const std::string> extensions = {});
+    [[nodiscard]] static Reader open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
 
     // Opens the bytes of a file of a package that the caller read already, whose buffers and images in files beside it the package holds.
-    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::span<const std::string> extensions = {});
+    [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
 
     // Runs every step of reading at once.
-    [[nodiscard]] static Document read(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
-    [[nodiscard]] static Document read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::span<const std::string> extensions = {});
-    [[nodiscard]] static Document read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::span<const std::string> extensions = {});
+    [[nodiscard]] static Document read(const io::Package& package, std::string_view path, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
+    [[nodiscard]] static Document read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
+    [[nodiscard]] static Document read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits = {}, std::shared_ptr<const ExtensionSet> extensions = {});
 
     Reader(Reader&&) noexcept;
     Reader& operator=(Reader&&) noexcept;
@@ -59,17 +66,17 @@ class Reader final {
 
     void loadResources();
     void loadResources(InPlace left);
-    [[nodiscard]] Document finish();
+    [[nodiscard]] Document finish(Empty empty = Empty::Zeros);
 
   private:
     // The first bytes of a KTX2 file.
     static constexpr std::string_view kKtxSignature{"\xABKTX 20\xBB\r\n\x1A\n"};
 
-    Reader(const io::Package* source, Limits value);
-    [[nodiscard]] static Reader openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions);
+    Reader(const io::Package* source, Limits value, std::shared_ptr<const ExtensionSet> added);
+    [[nodiscard]] static Reader openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::shared_ptr<const ExtensionSet> extensions);
 
     // Parses the JSON of the document and checks its shape and its links, for a GLB file or a text file, from a package or from memory.
-    void parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions);
+    void parseDocument(std::string_view text, bool glb, bool filesAllowed);
     void loadBuffer(std::size_t index);
 
     // Notes where the KTX2 images of the binary chunk lie.
@@ -102,8 +109,13 @@ class Reader final {
     [[nodiscard]] static std::string_view detectMimeType(std::span<const std::uint8_t> bytes) noexcept;
     [[nodiscard]] static bool holds(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view text) noexcept;
 
+    // Tells whether the file uses an extension that the code of the caller reads, and whether one of them has a reader.
+    [[nodiscard]] bool usesAdded() const noexcept;
+    [[nodiscard]] bool hasReaders() const noexcept;
+
     const io::Package* package;
     Limits limits;
+    std::shared_ptr<const ExtensionSet> extensions;
     Document document;
 
     // Where the binary chunk of a GLB file lies in the file of a package or in the bytes in memory.

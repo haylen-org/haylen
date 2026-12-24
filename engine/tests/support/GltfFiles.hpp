@@ -37,6 +37,9 @@ class GltfFiles final {
     // A primitive of points through `KHR_gaussian_splatting_compression_spz_2`, whose file of SPZ lies in buffer view 3 and whose one attribute, the positions of accessor 3, tells how many splats it holds and reads no buffer view.
     [[nodiscard]] static File compressedSplats(std::span<const std::uint8_t> spz, std::size_t count);
 
+    // That triangle with its positions packed through the extension `TEST_packed_points`, whose data names in `bufferView` three signed bytes for each point in steps of `scale` meters, while accessor 0 reads no buffer view until a reader of the extension fills it.
+    [[nodiscard]] static File packedPoints();
+
     // Splits a GLB file into its document and its binary chunk, so a test changes them and packs them again.
     [[nodiscard]] static File unpack(std::span<const std::uint8_t> glb);
 

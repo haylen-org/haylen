@@ -548,6 +548,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
+| `haylen.gltf.Extensions` | Extensions of glTF, such as a compression of a studio. | `gltf.addExtension` | [Extensions that hold packed data](../3d/gltf.md#extensions-that-hold-packed-data) |
 | `haylen.graphics3d.Antialiasings3D` | Antialiasing methods, such as upscalers. | `graphics3d.addAntialiasing` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options) |
 | `haylen.graphics3d.BehaviorOperations3D` | Operations of the behavior graphs of glTF files. | `graphics3d.addBehaviorOperation`, `contributes` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddbehavioroperationextension-name-definition-options) |
 | `haylen.graphics3d.CameraControls3D` | Kinds of camera control. | - | [Controls of plugins](../3d/cameras.md#controls-of-plugins) |

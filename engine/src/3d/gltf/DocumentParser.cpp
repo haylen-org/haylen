@@ -222,7 +222,7 @@ void DocumentParser::readExtensionLists() {
         }
 
         const bool known = std::ranges::find(Reader::kSupportedExtensions, extension) != Reader::kSupportedExtensions.end();
-        const bool read = std::ranges::find(source.extensions, extension) != source.extensions.end();
+        const bool read = source.extensions != nullptr && source.extensions->find(extension) != nullptr;
         if (!known && !read) {
             diagnostics.refuse(Problem::UnsupportedExtension, "requires the extension \"" + extension + "\", which Haylen does not support", "Export the model again without that extension.");
         }

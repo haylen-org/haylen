@@ -17,7 +17,7 @@ Adds an extension of glTF that the code of the app reads itself and returns its 
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that the extension ends with. |
 | `read` | function or nil | `nil` | The reader `function(data, object, document)` of the extension, which runs after every read of a document that uses it. |
 
-The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `videos`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read.
+The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `videos`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read. A reader that unpacks bytes reads them with [`document:readBufferView`](#documentreadbufferviewbufferview) and hands them to the document with [`document:addBufferView`](#documentaddbufferviewbytes-options) and [`document:setAccessorView`](#documentsetaccessorviewaccessor-bufferview-byteoffset).
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -195,7 +195,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `property` of a pointer | `'translation'`, `'rotation'`, `'scale'`, `'weights'`, `'visible'`, `'selectable'`, `'hoverable'`, `'orthographicXmag'`, `'orthographicYmag'`, `'orthographicZnear'`, `'orthographicZfar'`, `'perspectiveAspectRatio'`, `'perspectiveYfov'`, `'perspectiveZnear'`, `'perspectiveZfar'`, `'color'`, `'intensity'`, `'range'`, `'spotInnerConeAngle'`, `'spotOuterConeAngle'`, `'baseColorFactor'`, `'metallicFactor'`, `'roughnessFactor'`, `'alphaCutoff'`, `'emissiveFactor'`, `'normalScale'`, `'occlusionStrength'`, `'emissiveStrength'`, `'ior'`, `'dispersion'`, `'transmissionFactor'`, `'thicknessFactor'`, `'attenuationDistance'`, `'attenuationColor'`, `'clearcoatFactor'`, `'clearcoatRoughnessFactor'`, `'clearcoatNormalScale'`, `'specularFactor'`, `'specularColorFactor'`, `'sheenColorFactor'`, `'sheenRoughnessFactor'`, `'iridescenceFactor'`, `'iridescenceIor'`, `'iridescenceThicknessMinimum'`, `'iridescenceThicknessMaximum'`, `'anisotropyStrength'`, `'anisotropyRotation'`, `'diffuseTransmissionFactor'`, `'diffuseTransmissionColorFactor'`, `'scatterStrengthFactor'`, `'multiscatterColorFactor'`, `'scatterAnisotropy'`, `'retroreflectionFactor'`, `'textureOffset'`, `'textureRotation'`, `'textureScale'`, `'videoPlayhead'`, `'videoLoop'`, `'audioGain'`, `'audioDelayTime'`, `'audioFrequency'`, `'audioQualityFactor'`, `'audioDetune'`, `'audioBypass'`, `'audioLoopStart'`, `'audioLoopEnd'`, `'audioOffset'`, `'audioWhen'`, `'audioDuration'`, `'audioPlaybackRate'` |
 | `texture` of a pointer | `'baseColor'`, `'metallicRoughness'`, `'normal'`, `'occlusion'`, `'emissive'`, `'clearcoat'`, `'clearcoatRoughness'`, `'clearcoatNormal'`, `'specular'`, `'specularColor'`, `'sheenColor'`, `'sheenRoughness'`, `'iridescence'`, `'iridescenceThickness'`, `'anisotropy'`, `'diffuseTransmission'`, `'diffuseTransmissionColor'`, `'scatterStrength'`, `'multiscatterColor'`, `'transmission'`, `'thickness'`, `'retroreflection'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
-| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'` |
+| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'`, `'decoded'`, `'extension'` |
 | `mode` of the `compression` of a buffer view | `'attributes'`, `'triangles'`, `'indices'` |
 | `filter` | `'none'`, `'octahedral'`, `'quaternion'`, `'exponential'`, `'color'` |
 
@@ -230,7 +230,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
 | `bufferViews` | list | Buffer views, each `{index, name, buffer, byteOffset, byteLength, byteStride, target, compression}`. The `compression` of a view whose bytes decode from a stream of `EXT_meshopt_compression` or `KHR_meshopt_compression` is `{extension, buffer, byteOffset, byteLength, byteStride, count, mode, filter}`, the range of the stream and the elements it decodes into. The views of the accessors of meshes of Draco come after the views of the file. |
-| `buffers` | list | Buffers, each `{index, name, storage, uri, path, byteLength}`. A fallback buffer of compressed streams has the storage `'decoded'`, as does the buffer after the buffers of the file that holds the meshes of Draco. |
+| `buffers` | list | Buffers, each `{index, name, storage, uri, path, byteLength}`. A fallback buffer of compressed streams has the storage `'decoded'`, as does the buffer after the buffers of the file that holds the meshes of Draco, and a buffer that the reader of an [added extension](#gltfaddextensionname-options) unpacked has the storage `'extension'`. |
 | `variants` | list | The names of the variants of the materials of `KHR_materials_variants`, empty for a file without them. |
 | `xmpPackets` | list | The packets of metadata of `KHR_xmp_json_ld`, each a table of JSON-LD such as `{['dc:title'] = 'Boxes', ['xmpRights:UsageTerms'] = 'MIT License'}`. An object names its packet by its place, counted from zero, in `extensions.KHR_xmp_json_ld.packet`, so `document.xmpPackets[document.asset.extensions.KHR_xmp_json_ld.packet + 1]` is the metadata of the file, and a packet that the file lacks fails to read. |
 | `extensionsUsed` | list | The names of the extensions the file uses. |
@@ -349,6 +349,50 @@ local indices = document:readUnsigned(document.meshes[1].primitives[1].indices)
 print(#indices / 3)
 ```
 
+### document:readBufferView(bufferView)
+
+Returns a copy of the bytes of a buffer view of `document.bufferViews` as a data view of the module [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md), whose `read` gives them as a string.
+
+```lua
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('models/ship.glb')
+local bytes = document:readBufferView(document.bufferViews[1])
+print(#bytes)
+```
+
+### document:addBufferView(bytes, options)
+
+Adds a copy of the bytes that the reader of an [added extension](#gltfaddextensionname-options) unpacked, a string, a data view or a `FloatBuffer`, and returns the new table of `document.bufferViews` that holds them all, after the buffer views of the file. Only a reader calls it, while it runs. The buffers of the document together hold at most the `maxBufferBytes` of the [limits](#limits) of the read.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `byteStride` | integer | `0` | How many bytes apart the elements start, a multiple of 4 up to 252, or 0 for elements that follow each other. |
+
+```lua
+local collections = require('haylen.collections')
+local gltf = require('haylen.gltf')
+
+gltf.addExtension('STUDIO_ramp', {read = function(data, accessor, document)
+    local values = collections.newFloatBuffer(accessor.count)
+    for index = 1, accessor.count do
+        values[index] = (index - 1) * data.step
+    end
+    document:setAccessorView(accessor, document:addBufferView(values))
+end})
+```
+
+### document:setAccessorView(accessor, bufferView, byteOffset)
+
+Gives an accessor the bytes of a buffer view, from the offset `byteOffset` in bytes, 0 by default, in place of the bytes that it had. Only the reader of an added extension calls it, while it runs. The elements of the accessor must fit in the view, and once every reader ran, their values are checked by the rules of glTF, whose failure is the failure of the read.
+
+```lua
+gltf.addExtension('STUDIO_packed_points', {read = function(data, primitive, document)
+    local packed = document:readBufferView(document.bufferViews[data.bufferView + 1])
+    document:setAccessorView(primitive.attributes.POSITION, document:addBufferView(Points.unpack(packed, data.scale)))
+end})
+```
+
 ### document:readLightProfile(profile)
 
 Returns the text of the IES file of a light profile of the document as a string, for a profile of `document.lightProfiles`.
@@ -431,6 +475,8 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 - An extension that the reader knows raises `Haylen already reads the glTF extension "<name>", so it needs no adding.`, and `EXT_texture_avif` raises `The glTF extension "EXT_texture_avif" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.`.
 - An extension that is already added raises `The glTF extension "<name>" is already added. Disconnect it before adding it again.`.
 - An unknown option of `gltf.addExtension` raises `Unknown option "<key>".`.
+- A call of `document:addBufferView` or `document:setAccessorView` outside a reader raises `A document takes bytes only while the function "read" of an extension that "gltf.addExtension" added reads it.`.
+- No bytes for `document:addBufferView` raise `A buffer view needs at least one byte.`, and a stride that glTF does not allow raises `The stride of a buffer view is a multiple of 4 up to 252 within its bytes, or 0 for elements without a gap, but got <stride>.`.
 - A `read` option that is no function raises `The option "read" of "gltf.addExtension" takes a function.`.
 - A table that is not an object of the list that a method takes, or that belongs to another document, raises `The argument 2 is not a table of the list "<list>" of this document.`.
 - An accessor of more numbers than the reader holds from one accessor, which only a file of a buffer near the limit of its bytes holds, raises `The accessor <index> of the glTF file "<path>" gives more values than the <bytes> bytes of numbers that the reader holds from one accessor. Split the model into smaller files.` from `document:readAccessor`, `document:readDoubles` and `document:readUnsigned`.

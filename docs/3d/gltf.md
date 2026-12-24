@@ -114,7 +114,7 @@ The reader treats every byte as hostile. It checks every offset, size and count 
 
 Extensions add to glTF. The list `extensionsUsed` of a file names every extension it uses, and `extensionsRequired` names the ones it cannot load without. The reader knows the extensions of compressed geometry `EXT_meshopt_compression`, `KHR_meshopt_compression` and `KHR_draco_mesh_compression`, which [compressed meshes](#compressed-meshes) explains, `KHR_mesh_quantization`, whose attributes hold integers where the core of glTF holds floats, `KHR_accessor_float64` in its review draft, whose accessors hold doubles wherever the core of glTF holds floats, `KHR_animation_pointer`, whose channels animate the properties of nodes, meshes, cameras, lights, materials, the videos of textures and the audio graphs that their JSON pointers name, as the [clips of glTF files](animation.md#clips-of-gltf-files) explain, the extensions `EXT_texture_webp` and `KHR_texture_basisu`, whose texture names a WebP image or a KTX2 image of Basis Universal besides its fallback, `KHR_texture_video` in its draft, whose texture plays a [video](models.md#videos-of-gltf) in place of its image, `KHR_texture_procedurals` with the nodes of `EXT_texture_procedurals_mx_1_39`, both in their drafts, whose graphs [paint textures](models.md#procedural-textures-of-gltf) as the model loads, `KHR_audio_emitter` with `KHR_audio_graph`, both in their drafts, whose [sounds](models.md#sounds-of-gltf) the nodes and the scenes of a file play, `KHR_texture_transform`, whose offset, rotation and scale move the texture coordinates of a texture, the extensions of the layers of materials `KHR_materials_clearcoat`, `KHR_materials_specular`, `KHR_materials_sheen`, `KHR_materials_iridescence`, `KHR_materials_anisotropy`, `KHR_materials_dispersion`, `KHR_materials_diffuse_transmission`, `KHR_materials_retroreflection` and `KHR_materials_scatter` in its draft, which a material uses beside neither `KHR_materials_diffuse_transmission` nor `KHR_materials_unlit`, which become the layers of a material as the [materials guide](materials.md#layers-of-materials) explains, the extensions of the surface of materials `KHR_materials_emissive_strength`, `KHR_materials_ior`, `KHR_materials_transmission`, `KHR_materials_volume` and `KHR_materials_unlit`, the extension of gaussian splats `KHR_gaussian_splatting`, whose primitives of points become the [clouds of splats of a model](models.md#gaussian-splats-of-gltf), with its compressed form `KHR_gaussian_splatting_compression_spz_2`, whose buffer view holds the splats as a file of SPZ, the extension `KHR_materials_variants`, whose variants of the materials the copies of a [model](models.md#materials-of-gltf) pick by name, the extension of the lights `KHR_lights_punctual`, whose directional, point and spot lights the nodes place, the extension of image-based lights `EXT_lights_image_based`, whose light around a scene becomes the [environment of a model](models.md#image-based-light-of-gltf), the extension of light profiles `EXT_lights_ies`, whose IES files the point lights of the nodes shine by, as the [lights of a model](models.md#cameras-and-lights-of-a-file) explain, the extension of copies `EXT_mesh_gpu_instancing`, whose translations, rotations and scales draw the mesh of a node many times as the batch of a [model](models.md#copies-of-a-mesh) in one draw call, the extensions of nodes `KHR_node_visibility`, `KHR_node_selectability` and `KHR_node_hoverability`, the extension of behavior graphs `KHR_interactivity` in its review draft, whose graphs the copies of a model run as the [behaviors guide](behaviors.md) explains, the extension of metadata `KHR_xmp_json_ld`, whose packets the objects of a file name, the extension of solids `EXT_mesh_manifold`, whose manifold primitive joins the faces of a mesh into a closed solid for tools that cut, join or measure solids, as [solid meshes](#solid-meshes) explains, the extension of levels of detail `MSFT_lod`, whose lower levels of a node become the [levels of its mesh](models.md#levels-of-detail-of-gltf), the extension of Haylen `HAYLEN_impostor`, whose material shows a far model by the views that [`haylen app bake impostors`](surfaces.md#impostors) baked, the extension of Haylen `HAYLEN_lightmap`, whose material reads the light that [`haylen app bake lightmaps`](lightmaps.md) baked and whose nodes name their parts of it, the extensions of Haylen `HAYLEN_light_probes` and `HAYLEN_reflection_probe`, whose nodes hold the [light probes and the reflections](lightmaps.md#light-for-what-moves) that the same command baked for a room, the extension of Haylen `HAYLEN_material_shader`, whose material draws with the surface shader that the build compiled from its [procedural graphs](models.md#procedural-graphs), and the extensions of physics `KHR_physics_rigid_bodies` and `KHR_implicit_shapes` in the drafts of 20 January 2026, whose bodies, shapes and joints the [3D physics](physics.md#physics-of-gltf-files) adds to a world. glTF 2.1 makes those shapes a part of the core of the format, and the reader takes them there once glTF 2.1 is released. A file that requires any other extension fails with a sentence that names it, and a file that requires `EXT_texture_avif` fails with a sentence that names the AVIF image format, which Haylen does not read. An extension that a file uses without requiring it keeps its JSON in the `extensions` of each object, where an app reads it.
 
-An app or a plugin that reads an extension itself adds its name with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options), and from then on a file that requires it reads like any other, with the JSON of the extension in the `extensions` of each object that carries it. The name leaves when its owner ends, so the files that require it fail again. An extension of AVIF images cannot be added, since no image of it would decode. A plugin that turns the JSON of its extension into objects of its own gives the extension a reader, which runs after every read for each object that carries it, so the app finds those objects in the document and never parses the JSON itself.
+An app or a plugin that reads an extension itself adds its name with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options), and from then on a file that requires it reads like any other, with the JSON of the extension in the `extensions` of each object that carries it. The name leaves when its owner ends, so the files that require it fail again. An extension of AVIF images cannot be added, since no image of it would decode. A plugin that turns the JSON of its extension into objects of its own gives the extension a reader, which runs after every read for each object that carries it, so the app finds those objects in the document and never parses the JSON itself. An extension that packs data in a form of its own [unpacks it](#extensions-that-hold-packed-data) in its reader.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -128,6 +128,51 @@ for _, node in ipairs(document.nodes) do
     end
 end
 ```
+
+### Extensions that hold packed data
+
+An extension may keep the vertices, the triangles or the keyframes of a file in a form that only its author knows, such as a compression of a studio. The accessors of such a file name no buffer view, or one with a plain copy, and the data of the extension names the buffer view of the packed bytes. The reader of the extension reads those bytes, unpacks them, adds the result to the document as a new buffer view and gives it to the accessor. The buffer behind it has the storage `extension`, and the added bytes count toward the limit `maxBufferBytes` of the read. Once every reader ran, the reader of the engine checks the values of the accessors by the rules of glTF, like the data of any file:
+
+```lua
+local gltf = require('haylen.gltf')
+
+gltf.addExtension('STUDIO_packed_points', {read = function(data, primitive, document)
+    local packed = document:readBufferView(document.bufferViews[data.bufferView + 1]):read()
+    local floats = {}
+    for index = 1, #packed do
+        floats[index] = string.pack('<f', string.unpack('<b', packed, index) * data.scale)
+    end
+    local view = document:addBufferView(table.concat(floats))
+    document:setAccessorView(primitive.attributes.POSITION, view)
+end})
+local document = gltf.read('models/rock.glb')
+```
+
+A reader of Lua runs on the frame thread and only for the functions of `haylen.gltf`. A plugin with an engine part adds its extension to the registry `haylen.gltf.Extensions` of the [plugin contract](../tools/contract.md) from any language that calls C. Its reader runs on the thread that reads the file, for `haylen.gltf`, for the meshes that emitters of particles name and for the models that `graphics3d.newModelAsync` makes. The interface `ExtensionReader` has the one function `read`, which receives the name of the extension, the JSON pointer of the object that carries it, such as `/meshes/0/primitives/1`, the data and an `ExtensionDocument`. That document gives the bytes of a buffer view, what an accessor holds and the attributes and the indices of a primitive. It takes the unpacked bytes with `addBufferView` and `setAccessorView`, and a value in place of the data with `setData`. Several files may be read at once, so a reader keeps no state of a file:
+
+```cpp
+#include "haylen/3d/gltf/ExtensionReaderProvider.hpp"
+#include "haylen/3d/gltf/ExtensionsClient.hpp"
+
+class PackedPoints final : public haylen::gltf::ExtensionReaderProvider {
+  public:
+    void read(const haylen::gltf::ExtensionReaderClient::Use& use, haylen::gltf::ExtensionDocumentClient document) override {
+        const PackedPrimitive packed = PackedPrimitive::parse(use.pointer, use.data);
+        const std::vector<float> points = packed.unpack(document.getBytes(packed.bufferView));
+        const std::uint64_t view = document.addBufferView(std::as_bytes(std::span(points)), 0);
+        document.setAccessorView(packed.accessor, view, 0);
+    }
+};
+
+void StudioPlugin::start(haylen::core::Engine&) {
+    const haylen::gltf::ExtensionsClient extensions(extensionsObject);
+    static_cast<void>(extensions.add("STUDIO_packed_points", packedPoints.getClient(), owner));
+}
+```
+
+A file that an extension with such a reader packs loads whole, since only the reader knows which bytes its data names. A failure of a reader fails the read with a sentence that names the file, the extension and the object and ends with the words of the reader.
+
+### Images
 
 Images are PNG and JPEG files as glTF 2.0 defines them. A file that uses `EXT_texture_webp` adds WebP images, which decode like the others through the decoders of images, those of plugins included. A file that uses `KHR_texture_basisu` adds KTX2 images of Basis Universal, which a model reads in place of the fallback and transcodes to the best compressed format that the device samples, as the [rendering guide](../graphics/rendering.md#textures-of-basis-universal) explains. A map of a layer of a material, such as a clearcoat map, packs the pixels of its images into one texture array, so its KTX2 image transcodes to its pixels.
 
@@ -195,7 +240,7 @@ const haylen::gltf::Document document = reader.finish();
 const std::vector<float> positions = haylen::gltf::AccessorReader::readFloats(document, *document.meshes[0].primitives[0].findAttribute("POSITION"));
 ```
 
-The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the names of the extensions that the code of the caller reads, which a file may require. The engine keeps those names in the `gltf::Extensions` of `gltf::GltfPlugin`, whose `add` takes a name with its owner and returns its `core::Connection`, and whose `getNames` hands out a list that work on another thread reads without a copy:
+The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the set of the extensions that the code of the caller reads, which a file may require. The engine keeps them in the `gltf::Extensions` of `gltf::GltfPlugin`, whose `add` takes a name with its owner and a `gltf::ExtensionReader`, or none for an extension whose JSON stays as it is, and returns its `core::Connection`. Its `getSet` hands the `gltf::ExtensionSet` of the moment to any thread. An `ExtensionReader` returns the value that takes the place of the data, or nothing, and adds the bytes that it unpacks through the `gltf::ExtensionDocument` of the call:
 
 ```cpp
 #include "haylen/3d/gltf/GltfPlugin.hpp"
@@ -203,7 +248,7 @@ The function `Reader::read` runs the three steps at once, from a package or from
 
 haylen::gltf::Extensions& extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions();
 const haylen::core::Connection wind = extensions.add("VENDOR_wind", getLifetime());
-const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/tree.glb", {}, *extensions.getNames());
+const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/tree.glb", {}, extensions.getSet());
 ```
 
 `AccessorReader` reads an accessor as floats with `readFloats`, as doubles with `readDoubles` or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `ReadError` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), more values than the reader holds from one accessor (`LimitExceeded`) and, for `readFloats`, a double beyond the range of a float (`InvalidValue`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
@@ -233,7 +278,7 @@ The file reads as the same document, and other tools read it as any GLB file:
 - **Sounds** keep their bytes, and the audio graphs every node and link. A graph with a problem stays as the file had it.
 - **The lists of extensions** name what the file uses, so an extension that no object carries any more leaves them.
 
-Three things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. A value that an extension reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension.
+Three things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. A value that a reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension, while the value of a reader of C++ or of the contract takes the place of that JSON in the file. The bytes that a reader added are written like those of any buffer.
 
 In C++, an app changes the document or builds one of its own before `gltf::Writer` writes it. The writer trusts the document, so read the result once in a tool to check it against the rules of glTF:
 

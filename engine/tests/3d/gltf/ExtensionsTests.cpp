@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/gltf/ExtensionSet.hpp"
 #include "haylen/3d/gltf/Extensions.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/core/Connection.hpp"
@@ -26,27 +27,36 @@ class ExtensionsTest : public ::testing::Test {
         file.document["nodes"][0]["extensions"] = {{extension, {{"speed", 3}}}};
         return test::GltfFiles::glb(file);
     }
+
+    [[nodiscard]] static Names names(const ExtensionSet& set) {
+        Names result;
+        for (const ExtensionSet::Entry& entry : set.getEntries()) {
+            result.push_back(entry.name);
+        }
+
+        return result;
+    }
 };
 
 TEST_F(ExtensionsTest, ReadsAFileThatRequiresAnAddedExtension) {
     Extensions extensions;
     const std::vector<std::uint8_t> bytes = requiring("VENDOR_thing");
-    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames())), ReadError);
+    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, extensions.getSet())), ReadError);
 
     core::Connection connection = extensions.add("VENDOR_thing");
-    const std::shared_ptr<const Names> names = extensions.getNames();
-    EXPECT_EQ(*names, Names{"VENDOR_thing"});
-    const Document document = Reader::read(bytes, "models/triangle.glb", {}, *names);
+    const std::shared_ptr<const ExtensionSet> set = extensions.getSet();
+    EXPECT_EQ(names(*set), Names{"VENDOR_thing"});
+    const Document document = Reader::read(bytes, "models/triangle.glb", {}, set);
     EXPECT_EQ(document.nodes[0].extensions.at("VENDOR_thing").at("speed"), 3);
 
     // A blocked or disconnected extension no longer lets the file read.
     connection.setBlocked(true);
-    EXPECT_TRUE(extensions.getNames()->empty());
+    EXPECT_TRUE(extensions.getSet()->getEntries().empty());
     connection.setBlocked(false);
-    EXPECT_EQ(*extensions.getNames(), Names{"VENDOR_thing"});
+    EXPECT_EQ(names(*extensions.getSet()), Names{"VENDOR_thing"});
     connection.disconnect();
-    EXPECT_TRUE(extensions.getNames()->empty());
-    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames())), ReadError);
+    EXPECT_TRUE(extensions.getSet()->getEntries().empty());
+    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, extensions.getSet())), ReadError);
 }
 
 TEST_F(ExtensionsTest, KeepsTheListUntilANameComesOrGoes) {
@@ -54,14 +64,14 @@ TEST_F(ExtensionsTest, KeepsTheListUntilANameComesOrGoes) {
     core::LifetimeSource owner;
     static_cast<void>(extensions.add("VENDOR_b", owner.getLifetime()));
     static_cast<void>(extensions.add("VENDOR_a"));
-    const std::shared_ptr<const Names> names = extensions.getNames();
-    EXPECT_EQ(*names, (Names{"VENDOR_a", "VENDOR_b"}));
-    EXPECT_EQ(extensions.getNames(), names);
+    const std::shared_ptr<const ExtensionSet> set = extensions.getSet();
+    EXPECT_EQ(names(*set), (Names{"VENDOR_a", "VENDOR_b"}));
+    EXPECT_EQ(extensions.getSet(), set);
 
     // The end of the owner takes its extension out, while a list already handed out stays the same.
     owner.end();
-    EXPECT_EQ(*extensions.getNames(), Names{"VENDOR_a"});
-    EXPECT_EQ(*names, (Names{"VENDOR_a", "VENDOR_b"}));
+    EXPECT_EQ(names(*extensions.getSet()), Names{"VENDOR_a"});
+    EXPECT_EQ(names(*set), (Names{"VENDOR_a", "VENDOR_b"}));
 }
 
 TEST_F(ExtensionsTest, RefusesNamesItCannotAdd) {

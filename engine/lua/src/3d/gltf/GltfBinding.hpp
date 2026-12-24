@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "3d/gltf/ExtensionReader.hpp"
+#include "3d/gltf/ExtensionReading.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -28,7 +29,8 @@ class Lifetime;
 
 namespace haylen::gltf {
 class Extensions;
-}
+class ExtensionSet;
+} // namespace haylen::gltf
 
 namespace haylen::lua {
 
@@ -40,6 +42,11 @@ template <> struct Type<haylen::gltf::Document> {
 template <> struct Type<lua::gltf::ExtensionReader> {
     static constexpr const char* kName = "haylen.GltfExtensionReader";
     using Storage = lua::gltf::ExtensionReader;
+};
+
+template <> struct Type<lua::gltf::ExtensionReading> {
+    static constexpr const char* kName = "haylen.GltfExtensionReading";
+    using Storage = lua::gltf::ExtensionReading;
 };
 
 } // namespace haylen::lua
@@ -59,10 +66,12 @@ class GltfBinding final {
     static constexpr std::array<const char*, 21> kLists{"accessors", "animations", "audioClips", "audioEmitters", "audioGraphs", "audioSources", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures", "videos"};
     static constexpr std::array<const char*, 9> kFields{"file", "asset", "scene", "variants", "xmpPackets", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
+    static constexpr std::array<std::string_view, 1> kBufferViewFields{"byteStride"};
     static constexpr std::array<std::string_view, 9> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxAudioBytes", "maxLightProfileBytes", "maxShaderBytes", "maxObjects"};
 
     // The readers of the extensions of the state by their names, and the fields of the graph that a reader visits: the tables of extensions of an object, the objects inside one, such as the texture of a material, and the lists of objects inside one, such as the primitives of a mesh.
     static constexpr const char* kReaders = "haylen.gltfExtensionReaders";
+    static constexpr const char* kReading = "reading";
     static constexpr std::array<const char*, 3> kExtensionHolders{"extensions", "pbrExtensions", "targetExtensions"};
     static constexpr std::array<const char*, 6> kNestedObjects{"sparse", "baseColorTexture", "metallicRoughnessTexture", "normalTexture", "occlusionTexture", "emissiveTexture"};
     static constexpr std::array<const char*, 3> kNestedLists{"samplers", "channels", "primitives"};
@@ -79,7 +88,7 @@ class GltfBinding final {
     static void setReader(lua_State* L, const std::string& name, int options, int owner, const haylen::core::Connection& extension);
 
     // Runs the readers of the extensions that the document at the index uses and that are added, so each one replaces the data of its extension wherever an object of the document carries it.
-    static void applyReaders(lua_State* L, int index, const std::vector<std::string>& names);
+    static void applyReaders(lua_State* L, int index, const haylen::gltf::ExtensionSet& extensions, const haylen::gltf::Limits& limits);
     static void readObject(lua_State* L, int document, int object, int readers, int count);
     static void readHolders(lua_State* L, int document, int table, int object, int readers, int count);
     [[nodiscard]] static haylen::gltf::Extensions& getExtensions(haylen::core::Engine& engine);
@@ -107,8 +116,19 @@ class GltfBinding final {
     [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
 
     // The steps of `readAsync` after the file and the files beside it were read on the I/O pool: checking the data on the task pool, and running the readers of the extensions on the frame thread.
-    static void finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
-    static void resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<haylen::gltf::Document> document);
+    static void finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader, const haylen::gltf::Limits& limits);
+    static void resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<haylen::gltf::Document> document, const haylen::gltf::Limits& limits);
+
+    // Returns the run of the readers over the document at index 1, which throws for a document that no reader reads now.
+    [[nodiscard]] static ExtensionReading& checkReading(lua_State* L);
+
+    // Returns the document at index 1 for the work of another thread, a copy of it while the readers of its extensions still add bytes to it.
+    [[nodiscard]] static std::shared_ptr<const haylen::gltf::Document> shareDocument(lua_State* L);
+
+    // The bytes of a buffer view in a data view of their own with `document:readBufferView(bufferView)`, and what only a reader of an extension calls: `document:addBufferView(bytes[, {byteStride}])` adds the bytes that it unpacked and `document:setAccessorView(accessor, bufferView[, byteOffset])` gives them to an accessor.
+    static int readBufferView(lua_State* L);
+    static int addBufferView(lua_State* L);
+    static int setAccessorView(lua_State* L);
 
     static int graphField(lua_State* L);
     static int readAccessor(lua_State* L);
@@ -128,6 +148,8 @@ class GltfBinding final {
 
     // Pushes the table of an object of a list of the graph, its name and its index, or nil for no object.
     static void pushReference(lua_State* L, int graph, const char* list, std::optional<std::size_t> index);
+    // Pushes the new table of an object that a reader added to a list of the graph.
+    static void addObject(lua_State* L, int graph, const char* list, std::size_t index);
     static void setReference(lua_State* L, int graph, const char* key, const char* list, std::optional<std::size_t> index);
     static void pushIndices(lua_State* L, int graph, const char* list, std::span<const std::size_t> indices);
     static void setIndices(lua_State* L, int graph, const char* key, const char* list, std::span<const std::size_t> indices);

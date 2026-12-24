@@ -1,0 +1,371 @@
+{
+  "context": "gltf",
+  "documentation": "The files of glTF that the engine reads: the extensions of the format that a plugin reads itself, such as the compression of a studio, with the readers that turn their data into the values that the document of a file holds.",
+  "interfaces": [
+    {
+      "name": "ExtensionDocument",
+      "documentation": "The document of a file while a reader reads one use of its extension, which the reader reads the packed bytes and the accessors from and hands what it unpacked. It is valid during the call that received it, on the thread of that call alone.",
+      "lua": {
+        "reason": "A document that is being read lives on a thread of the workers, where Lua never runs, and the reader of a script gets the document of `haylen.gltf` with the same functions."
+      },
+      "structs": [
+        {
+          "name": "Attribute",
+          "documentation": "One attribute of the vertices of a primitive.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the attribute, such as `POSITION`."
+            },
+            {
+              "name": "accessor",
+              "type": "u64",
+              "documentation": "The accessor that holds its values, by its place in the file."
+            }
+          ]
+        },
+        {
+          "name": "Accessor",
+          "documentation": "What an accessor holds, as the file declares it.",
+          "fields": [
+            {
+              "name": "componentType",
+              "type": "u32",
+              "documentation": "The type of each number by its code in glTF, such as 5126 for floats and 5123 for unsigned shorts."
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The type of each element by its name in glTF, such as `VEC3`."
+            },
+            {
+              "name": "components",
+              "type": "u32",
+              "documentation": "The numbers of each element, such as 3 for `VEC3`."
+            },
+            {
+              "name": "normalized",
+              "type": "bool",
+              "documentation": "Whether its integers stand for the numbers from 0 to 1 or from -1 to 1."
+            },
+            {
+              "name": "count",
+              "type": "u64",
+              "documentation": "The number of its elements."
+            },
+            {
+              "name": "bufferView",
+              "type": "i64",
+              "documentation": "The buffer view that holds its bytes, or -1 for an accessor without bytes, such as one that the extension fills."
+            },
+            {
+              "name": "byteOffset",
+              "type": "u64",
+              "documentation": "Where its bytes start in the buffer view."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getFile",
+          "documentation": "Returns the file as the messages about it name it, such as `models/ship.glb`.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "string",
+            "documentation": "The file."
+          }
+        },
+        {
+          "name": "getBytes",
+          "documentation": "Returns the bytes of a buffer view, which stay valid until the reader returns.",
+          "thread": "any",
+          "errors": [
+            "notFound",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "bufferView",
+              "type": "u64",
+              "documentation": "The buffer view, by its place in the file."
+            }
+          ],
+          "returns": {
+            "type": "bytes",
+            "documentation": "The bytes of the buffer view."
+          }
+        },
+        {
+          "name": "getAccessor",
+          "documentation": "Returns what an accessor holds.",
+          "thread": "any",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "accessor",
+              "type": "u64",
+              "documentation": "The accessor, by its place in the file."
+            }
+          ],
+          "returns": {
+            "type": "struct<Accessor>",
+            "documentation": "The accessor."
+          }
+        },
+        {
+          "name": "getIndices",
+          "documentation": "Returns the accessor of the indices of a primitive.",
+          "thread": "any",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "u64",
+              "documentation": "The mesh, by its place in the file."
+            },
+            {
+              "name": "primitive",
+              "type": "u64",
+              "documentation": "The primitive, by its place in the mesh."
+            }
+          ],
+          "returns": {
+            "type": "i64",
+            "documentation": "The accessor, or -1 for a primitive that draws its vertices in their order."
+          }
+        },
+        {
+          "name": "listAttributes",
+          "documentation": "Writes the attributes of a primitive into the sink.",
+          "thread": "any",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "mesh",
+              "type": "u64",
+              "documentation": "The mesh, by its place in the file."
+            },
+            {
+              "name": "primitive",
+              "type": "u64",
+              "documentation": "The primitive, by its place in the mesh."
+            },
+            {
+              "name": "attributes",
+              "type": "sink<Attribute>",
+              "documentation": "The sink of the attributes."
+            }
+          ]
+        },
+        {
+          "name": "readFloats",
+          "documentation": "Reads the elements of an accessor into the view as 32-bit floats, across the stride of its bytes and with normalized integers as the numbers they stand for.",
+          "thread": "any",
+          "errors": [
+            "notFound",
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "accessor",
+              "type": "u64",
+              "documentation": "The accessor, by its place in the file."
+            },
+            {
+              "name": "target",
+              "type": "view",
+              "documentation": "The view that receives the numbers, exactly as many bytes as the elements hold as floats."
+            }
+          ]
+        },
+        {
+          "name": "addBufferView",
+          "documentation": "Adds a copy of the bytes that the reader unpacked to the document and returns the buffer view that holds them, failing with `failed` for more bytes than the reads of the file allow, `maxBufferBytes` for all of its buffers together.",
+          "thread": "any",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "bytes",
+              "type": "bytes",
+              "documentation": "The bytes."
+            },
+            {
+              "name": "byteStride",
+              "type": "u32",
+              "documentation": "The bytes from the start of one element of a vertex to the next, a multiple of 4 from 4 to 252, or 0 for elements that follow each other without a gap."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The buffer view, by its place in the document after those of the file."
+          }
+        },
+        {
+          "name": "setAccessorView",
+          "documentation": "Gives an accessor the bytes of a buffer view, in place of the bytes that it had, failing with `failed` where its elements do not fit in the view.",
+          "thread": "any",
+          "errors": [
+            "notFound",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "accessor",
+              "type": "u64",
+              "documentation": "The accessor, by its place in the file."
+            },
+            {
+              "name": "bufferView",
+              "type": "u64",
+              "documentation": "The buffer view."
+            },
+            {
+              "name": "byteOffset",
+              "type": "u64",
+              "documentation": "Where the first element starts in the buffer view."
+            }
+          ]
+        },
+        {
+          "name": "setData",
+          "documentation": "Puts a value in the place of the data of the extension that the reader reads, which the app, the physics and the writer of files then find in the document.",
+          "thread": "any",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The value, usually a map."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ExtensionReader",
+      "documentation": "Reads the data of an extension of glTF in every file that uses it, before the engine checks the data of the accessors, so what the reader unpacks is checked like the data of the file. Several files read at once call it from several threads, so it keeps no state of a file.",
+      "lua": {
+        "reason": "A reader runs on the threads of the workers that read a file, where Lua never runs, and a script adds a reader of its own with `gltf.addExtension`, which runs on the frame thread."
+      },
+      "structs": [
+        {
+          "name": "Use",
+          "documentation": "One use of the extension by an object of the file.",
+          "fields": [
+            {
+              "name": "extension",
+              "type": "string",
+              "documentation": "The name of the extension, such as `VENDOR_wind`."
+            },
+            {
+              "name": "pointer",
+              "type": "string",
+              "documentation": "The object that carries the extension as the JSON pointer to it in the file, such as `/meshes/0/primitives/1`, and empty for the extension of the document itself."
+            },
+            {
+              "name": "data",
+              "type": "variant",
+              "documentation": "The data of the extension, usually a map."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "read",
+          "documentation": "Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader.",
+          "thread": "any",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "use",
+              "type": "struct<Use>",
+              "documentation": "The use of the extension."
+            },
+            {
+              "name": "document",
+              "type": "object<ExtensionDocument>",
+              "documentation": "The document, during the call alone."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Extensions",
+      "kind": "registry",
+      "documentation": "The extensions of glTF that plugins and the app read themselves, besides those that the engine knows. A file that requires one of them reads instead of failing, through `haylen.gltf`, as the mesh of an emitter of particles and as a model from bytes in memory.",
+      "lua": {
+        "module": "haylen.gltf"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the extension, such as `VENDOR_wind`, which neither the engine nor another plugin reads."
+            },
+            {
+              "name": "reader",
+              "type": "object<ExtensionReader>",
+              "documentation": "The reader of its data, which stays valid while it is added and until the reads that began before its end are over, or an object without its table for an extension whose data the app reads from the document."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the extension, or 0 for an extension that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ExtensionReader>",
+            "documentation": "The handle of the extension, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an extension, so a file that requires it fails again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "extension",
+              "type": "handle<ExtensionReader>",
+              "documentation": "The handle of the extension."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

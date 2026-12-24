@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 314 of the contract.
+The engine follows version 315 of the contract.
 
 ## The context ai
 
@@ -2610,6 +2610,82 @@ In Lua: the module `haylen.debug` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(window: object<Window>, owner: owner)` | `handle<Window>` | `frame` | `invalid`, `stale` | Adds a window under an owner whose end removes it. |
 | `remove(window: handle<Window>)` | Nothing | `frame` | `stale` | Removes a window. |
+
+## The context gltf
+
+The files of glTF that the engine reads: the extensions of the format that a plugin reads itself, such as the compression of a studio, with the readers that turn their data into the values that the document of a file holds.
+
+### `haylen.gltf.ExtensionDocument`
+
+An interface. The document of a file while a reader reads one use of its extension, which the reader reads the packed bytes and the accessors from and hands what it unpacked. It is valid during the call that received it, on the thread of that call alone. The C++ layer calls it through `gltf::ExtensionDocumentClient` and implements it through `gltf::ExtensionDocumentProvider`.
+
+In Lua: A document that is being read lives on a thread of the workers, where Lua never runs, and the reader of a script gets the document of `haylen.gltf` with the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFile()` | `string` | `any` | None | Returns the file as the messages about it name it, such as `models/ship.glb`. |
+| `getBytes(bufferView: u64)` | `bytes` | `any` | `notFound`, `failed` | Returns the bytes of a buffer view, which stay valid until the reader returns. |
+| `getAccessor(accessor: u64)` | `struct<Accessor>` | `any` | `notFound` | Returns what an accessor holds. |
+| `getIndices(mesh: u64, primitive: u64)` | `i64` | `any` | `notFound` | Returns the accessor of the indices of a primitive. |
+| `listAttributes(mesh: u64, primitive: u64, attributes: sink<Attribute>)` | Nothing | `any` | `notFound` | Writes the attributes of a primitive into the sink. |
+| `readFloats(accessor: u64, target: view)` | Nothing | `any` | `notFound`, `invalid`, `failed` | Reads the elements of an accessor into the view as 32-bit floats, across the stride of its bytes and with normalized integers as the numbers they stand for. |
+| `addBufferView(bytes: bytes, byteStride: u32)` | `u64` | `any` | `invalid`, `failed` | Adds a copy of the bytes that the reader unpacked to the document and returns the buffer view that holds them, failing with `failed` for more bytes than the reads of the file allow, `maxBufferBytes` for all of its buffers together. |
+| `setAccessorView(accessor: u64, bufferView: u64, byteOffset: u64)` | Nothing | `any` | `notFound`, `failed` | Gives an accessor the bytes of a buffer view, in place of the bytes that it had, failing with `failed` where its elements do not fit in the view. |
+| `setData(data: variant)` | Nothing | `any` | `invalid` | Puts a value in the place of the data of the extension that the reader reads, which the app, the physics and the writer of files then find in the document. |
+
+#### The struct `ExtensionDocument.Attribute` of gltf
+
+One attribute of the vertices of a primitive.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the attribute, such as `POSITION`. |
+| `accessor` | `u64` | The accessor that holds its values, by its place in the file. |
+
+#### The struct `ExtensionDocument.Accessor` of gltf
+
+What an accessor holds, as the file declares it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `componentType` | `u32` | The type of each number by its code in glTF, such as 5126 for floats and 5123 for unsigned shorts. |
+| `type` | `string` | The type of each element by its name in glTF, such as `VEC3`. |
+| `components` | `u32` | The numbers of each element, such as 3 for `VEC3`. |
+| `normalized` | `bool` | Whether its integers stand for the numbers from 0 to 1 or from -1 to 1. |
+| `count` | `u64` | The number of its elements. |
+| `bufferView` | `i64` | The buffer view that holds its bytes, or -1 for an accessor without bytes, such as one that the extension fills. |
+| `byteOffset` | `u64` | Where its bytes start in the buffer view. |
+
+### `haylen.gltf.ExtensionReader`
+
+An interface. Reads the data of an extension of glTF in every file that uses it, before the engine checks the data of the accessors, so what the reader unpacks is checked like the data of the file. Several files read at once call it from several threads, so it keeps no state of a file. The C++ layer calls it through `gltf::ExtensionReaderClient` and implements it through `gltf::ExtensionReaderProvider`.
+
+In Lua: A reader runs on the threads of the workers that read a file, where Lua never runs, and a script adds a reader of its own with `gltf.addExtension`, which runs on the frame thread.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read(use: struct<Use>, document: object<ExtensionDocument>)` | Nothing | `any` | `failed`, `unsupported` | Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader. |
+
+#### The struct `ExtensionReader.Use` of gltf
+
+One use of the extension by an object of the file.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `extension` | `string` | The name of the extension, such as `VENDOR_wind`. |
+| `pointer` | `string` | The object that carries the extension as the JSON pointer to it in the file, such as `/meshes/0/primitives/1`, and empty for the extension of the document itself. |
+| `data` | `variant` | The data of the extension, usually a map. |
+
+### `haylen.gltf.Extensions`
+
+A registry service. The extensions of glTF that plugins and the app read themselves, besides those that the engine knows. A file that requires one of them reads instead of failing, through `haylen.gltf`, as the mesh of an emitter of particles and as a model from bytes in memory. The C++ layer calls it through `gltf::ExtensionsClient` and implements it through `gltf::ExtensionsProvider`.
+
+In Lua: the module `haylen.gltf` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, reader: object<ExtensionReader>, owner: owner)` | `handle<ExtensionReader>` | `frame` | `invalid`, `stale` | Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment. |
+| `remove(extension: handle<ExtensionReader>)` | Nothing | `frame` | `stale` | Removes an extension, so a file that requires it fails again. |
 
 ## The context gpu
 

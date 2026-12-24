@@ -245,7 +245,7 @@ Each plugin lives in the folder and namespace of the subsystem that it wires in,
 | `haylen.procedural2d` | Provides `haylen.procedural2d.Generators2D`, through which plugins of any language make the grids of 2D maps. |
 | `haylen.procedural3d` | Provides `haylen.procedural3d.Booleans3D`, where plugins add the code that joins, cuts and intersects meshes. |
 | `haylen.procedural3d.manifold` | Adds the booleans of the library Manifold. It is off until `engine.add` of `haylen.json` names it. |
-| `haylen.gltf` | Keeps the extensions of glTF files that the app and its plugins read themselves, which every read of a file accepts. |
+| `haylen.gltf` | Keeps the extensions of glTF files that the app and its plugins read themselves, which every read of a file accepts. Provides `haylen.gltf.Extensions`, where plugins add extensions with the readers of their data. |
 | `haylen.gltf.draco` | Provides the encoder of Draco, which compresses the meshes of the glTF files that an app writes. It is off until `engine.add` of `haylen.json` names it. |
 | `haylen.animation3d` | Runs the clip players and the animators of 3D, registers their components with the nodes plugin and adds the asset type `timeline3d`. |
 | `haylen.tiled` | Adds the asset types `tiled`, `tiledWorld` and `tiledRules`. |

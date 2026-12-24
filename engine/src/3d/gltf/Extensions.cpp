@@ -9,30 +9,29 @@
 
 namespace haylen::gltf {
 
-Extensions::~Extensions() {
-    for (const std::shared_ptr<Entry>& entry : entries) {
-        entry->extensions = nullptr;
-    }
-}
-
 void Extensions::Entry::disconnect() {
-    if (extensions == nullptr) {
-        return;
+    if (const std::shared_ptr<State> held = state.lock()) {
+        const std::scoped_lock lock(held->mutex);
+        std::erase_if(held->entries, [this](const std::shared_ptr<Entry>& entry) { return entry.get() == this; });
+        held->set.reset();
     }
 
-    std::erase_if(extensions->entries, [this](const std::shared_ptr<Entry>& entry) { return entry.get() == this; });
-    extensions->names.reset();
-    extensions = nullptr;
+    state.reset();
 }
 
 void Extensions::Entry::setBlocked(bool value) {
-    blocked = value;
-    if (extensions != nullptr) {
-        extensions->names.reset();
+    const std::shared_ptr<State> held = state.lock();
+    if (held == nullptr) {
+        blocked = value;
+        return;
     }
+
+    const std::scoped_lock lock(held->mutex);
+    blocked = value;
+    held->set.reset();
 }
 
-core::Connection Extensions::add(std::string name, core::Lifetime owner) {
+core::Connection Extensions::add(std::string name, core::Lifetime owner, std::shared_ptr<const ExtensionReader> reader) {
     if (name.empty()) {
         throw std::invalid_argument("A glTF extension needs a name, such as \"EXT_lights_area\".");
     }
@@ -45,56 +44,47 @@ core::Connection Extensions::add(std::string name, core::Lifetime owner) {
         throw std::invalid_argument(std::format("Haylen already reads the glTF extension \"{}\", so it needs no adding.", name));
     }
 
-    removeEnded();
-    if (isTaken(name)) {
-        throw std::invalid_argument(std::format("The glTF extension \"{}\" is already added. Disconnect it before adding it again.", name));
-    }
-
     auto entry = std::make_shared<Entry>();
-    entry->extensions = this;
+    entry->state = state;
     entry->name = std::move(name);
     entry->owner = std::move(owner);
+    entry->reader = std::move(reader);
+
+    const std::scoped_lock lock(state->mutex);
+    removeEnded(*state);
+    std::vector<std::shared_ptr<Entry>>& entries = state->entries;
+    if (std::ranges::any_of(entries, [&entry](const std::shared_ptr<Entry>& held) { return held->name == entry->name && !held->owner.isRetiring(); })) {
+        throw std::invalid_argument(std::format("The glTF extension \"{}\" is already added. Disconnect it before adding it again.", entry->name));
+    }
+
     const auto position = std::ranges::upper_bound(entries, entry->name, {}, [](const std::shared_ptr<Entry>& item) -> const std::string& { return item->name; });
     entries.insert(position, entry);
-    names.reset();
+    state->set.reset();
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
-std::shared_ptr<const std::vector<std::string>> Extensions::getNames() {
-    removeEnded();
-    if (names) {
-        return names;
+std::shared_ptr<const ExtensionSet> Extensions::getSet() const {
+    const std::scoped_lock lock(state->mutex);
+    removeEnded(*state);
+    if (state->set) {
+        return state->set;
     }
 
-    auto made = std::make_shared<std::vector<std::string>>();
-    for (const std::shared_ptr<Entry>& entry : entries) {
-        if (!entry->blocked && (made->empty() || made->back() != entry->name)) {
-            made->push_back(entry->name);
+    std::vector<ExtensionSet::Entry> added;
+    for (const std::shared_ptr<Entry>& entry : state->entries) {
+        if (!entry->blocked && (added.empty() || added.back().name != entry->name)) {
+            added.push_back({.name = entry->name, .reader = entry->reader});
         }
     }
 
-    names = std::move(made);
-    return names;
+    state->set = std::make_shared<const ExtensionSet>(std::move(added));
+    return state->set;
 }
 
-void Extensions::removeEnded() {
-    // clang-format off
-    const std::size_t removed = std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) {
-        if (!entry->owner.isEnded()) {
-            return false;
-        }
-
-        entry->extensions = nullptr;
-        return true;
-    });
-    // clang-format on
-    if (removed > 0) {
-        names.reset();
+void Extensions::removeEnded(State& state) {
+    if (std::erase_if(state.entries, [](const std::shared_ptr<Entry>& entry) { return entry->owner.isEnded(); }) > 0) {
+        state.set.reset();
     }
-}
-
-bool Extensions::isTaken(std::string_view name) const {
-    return std::ranges::any_of(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->name == name && !entry->owner.isRetiring(); });
 }
 
 } // namespace haylen::gltf

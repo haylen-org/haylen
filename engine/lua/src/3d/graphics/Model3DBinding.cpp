@@ -23,6 +23,8 @@
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "graphics/VideoBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/gltf/Extensions.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -86,8 +88,8 @@ int Model3DBinding::createAsync(lua_State* L) {
 
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, options, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
-        const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
+    engine.getJobs().run([bytes, name, options, extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions().getSet(), capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
+        const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name, {}, extensions);
         return std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, options));
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<ModelData3D>> result) {
         if (!result.isOk()) {

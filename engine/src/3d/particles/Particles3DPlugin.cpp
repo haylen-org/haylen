@@ -9,6 +9,8 @@
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticlesComponent3D.hpp"
+#include "haylen/3d/gltf/Extensions.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -41,6 +43,7 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(ModulesClient::kName, modules->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(gltf::GltfPlugin::kService, gltfObject);
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject);
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
@@ -84,11 +87,11 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
             static_cast<void>(graphics::TextureAssetOptions::read(options));
             return options;
         },
-        .decode = [](assets::Manager::Request& request) {
+        .decode = [&extensions = engine.getService<gltf::GltfPlugin>().getExtensions()](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const std::string text(request.bytes.begin(), request.bytes.end());
             const Effect3D::Reader read = [&package](const std::string& path) { return package.readAsset(path); };
-            const Effect3D::ShapeReader readShapes = [&package](const Effect3D::MeshFile& file, const MeshShape3D::Options& options) { return readShape(package, file, options); };
+            const Effect3D::ShapeReader readShapes = [&package, &extensions](const Effect3D::MeshFile& file, const MeshShape3D::Options& options) { return readShape(package, extensions, file, options); };
             return std::make_shared<Effect3D>(Effect3D::parse(text, request.path, read, readShapes));
         },
         .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect3D> effect, const assets::Manager::Request& request) {
@@ -114,9 +117,9 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
     // clang-format on
 }
 
-std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& package, const Effect3D::MeshFile& file, const MeshShape3D::Options& options) {
+std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& package, const gltf::Extensions& extensions, const Effect3D::MeshFile& file, const MeshShape3D::Options& options) {
     const std::vector<std::uint8_t> bytes = package.readAsset(file.path);
-    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::Reader::read(package, file.path, bytes));
+    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::Reader::read(package, file.path, bytes, {}, extensions.getSet()));
     if (file.mesh >= model.meshes.size()) {
         throw std::invalid_argument(std::format("The model \"{}\" has no mesh {}, because its meshes number {} and count from 0.", file.path, file.mesh, model.meshes.size()));
     }

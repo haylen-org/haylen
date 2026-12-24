@@ -127,6 +127,22 @@ GltfFiles::File GltfFiles::compressedSplats(std::span<const std::uint8_t> spz, s
     return file;
 }
 
+GltfFiles::File GltfFiles::packedPoints() {
+    constexpr std::array<std::uint8_t, 9> kPoints{0, 0, 0, 2, 0, 0, 0, 2, 0};
+    File file = triangle();
+    const std::size_t offset = file.binary.size();
+    file.binary.insert(file.binary.end(), kPoints.begin(), kPoints.end());
+    file.document["buffers"][0]["byteLength"] = file.binary.size();
+    const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", kPoints.size()}};
+    file.document["bufferViews"].push_back(view);
+    file.document["accessors"][0].erase("bufferView");
+    const core::Json points = {{"bufferView", file.document["bufferViews"].size() - 1}, {"scale", 0.5}};
+    file.document["meshes"][0]["primitives"][0]["extensions"] = {{"TEST_packed_points", points}};
+    file.document["extensionsUsed"] = {"TEST_packed_points"};
+    file.document["extensionsRequired"] = {"TEST_packed_points"};
+    return file;
+}
+
 std::size_t GltfFiles::addAccessor(File& file, std::span<const float> values, std::string_view type, std::size_t count) {
     const std::uint32_t offset = append(file.binary, values);
     const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size_bytes()}};

@@ -346,6 +346,49 @@ TEST_F(GltfTest, ReadsTheDataOfAnExtensionWithItsReader) {
     EXPECT_NE(fixture.lua("gltf.addExtension('VENDOR_other', {read = 3})").find("The option \"read\" of \"gltf.addExtension\" takes a function."), std::string::npos);
 }
 
+// A reader of an extension unpacks bytes that the file holds into an accessor, which the document then reads and checks like the data of the file.
+TEST_F(GltfTest, TakesTheBytesThatAReaderUnpacks) {
+    std::map<std::string, std::string> package = files();
+    package["content/packed.glb"] = test::TestFiles::toText(test::GltfFiles::glb(test::GltfFiles::packedPoints()));
+    test::LuaFixture fixture(package);
+    // clang-format off
+    fixture.runLua(R"(
+        gltf = require('haylen.gltf')
+        async = require('async')
+        gltf.addExtension('TEST_packed_points', {read = function(data, primitive, document)
+            local packed = document:readBufferView(document.bufferViews[data.bufferView + 1]):read()
+            local floats = {}
+            for index = 1, #packed do
+                floats[index] = string.pack('<f', string.unpack('<b', packed, index) * data.scale * (stretch or 1))
+            end
+            local view = document:addBufferView(table.concat(floats), {byteStride = 12})
+            document:setAccessorView(primitive.attributes.POSITION, view)
+            kept = document
+            return {view = view.index, storage = view.buffer.storage, stride = view.byteStride}
+        end})
+        function describe(document)
+            local primitive = document.meshes[1].primitives[1]
+            local positions = document:readAccessor(primitive.attributes.POSITION)
+            local packed = primitive.extensions.TEST_packed_points
+            local place = document.bufferViews[packed.view + 1] == primitive.attributes.POSITION.bufferView
+            return table.concat({positions[4], positions[8], packed.storage, packed.stride, tostring(place)}, ' ')
+        end
+        read = describe(gltf.read('packed.glb'))
+        async.spawn(function()
+            awaited = describe(gltf.readAsync('packed.glb'):await())
+        end)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return read"), "1.0 1.0 extension 12 true");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(awaited)") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return awaited"), "1.0 1.0 extension 12 true");
+
+    // Points that are no numbers are damaged data, and a document that was read takes no more bytes.
+    EXPECT_NE(fixture.lua("stretch = 0 / 0 gltf.read('packed.glb')").find("accessor 0"), std::string::npos);
+    EXPECT_NE(fixture.lua("kept = nil stretch = 1 gltf.read('packed.glb') kept:addBufferView('more')").find("A document takes bytes only while"), std::string::npos);
+}
+
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.
 TEST_F(GltfTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture(files());

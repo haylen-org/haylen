@@ -11,6 +11,7 @@
 
 #include "3d/gltf/Diagnostics.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ExtensionSet.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/core/Json.hpp"
@@ -26,7 +27,7 @@ class DocumentParser final {
         std::optional<std::uint64_t> binaryLength;
         std::string directory;
         bool filesAllowed = true;
-        std::span<const std::string> extensions{};
+        const ExtensionSet* extensions = nullptr;
     };
 
     [[nodiscard]] static Document parse(const core::Json& root, const Source& source, const Limits& limits, const Diagnostics& diagnostics);

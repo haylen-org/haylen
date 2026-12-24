@@ -29,6 +29,7 @@ class ReadError final : public std::runtime_error {
         UnsupportedExtension,
         UnsupportedImageFormat,
         UndeclaredExtension,
+        ExtensionData,
         InvalidIndex,
 
         // The resources the document names.

@@ -12,6 +12,7 @@
 #include "3d/gltf/Diagnostics.hpp"
 #include "3d/gltf/DocumentParser.hpp"
 #include "3d/gltf/DracoDecoder.hpp"
+#include "3d/gltf/ExtensionVisitor.hpp"
 #include "3d/gltf/GlbContainer.hpp"
 #include "3d/gltf/LinkValidator.hpp"
 #include "3d/gltf/MeshSource.hpp"
@@ -26,22 +27,22 @@ namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
 
-Reader::Reader(const io::Package* source, Limits value) : package(source), limits(value) {}
+Reader::Reader(const io::Package* source, Limits value, std::shared_ptr<const ExtensionSet> added) : package(source), limits(value), extensions(std::move(added)) {}
 
 Reader::Reader(Reader&&) noexcept = default;
 Reader& Reader::operator=(Reader&&) noexcept = default;
 Reader::~Reader() = default;
 
-Reader Reader::open(const io::Package& package, std::string_view path, Limits limits, std::span<const std::string> extensions) {
+Reader Reader::open(const io::Package& package, std::string_view path, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
     if (!package.assetExists(path)) {
         Diagnostics(std::string(path)).refuse(Problem::MissingFile, "is not in the content folder of the package", "Check the path of the model, which is relative to the content folder.");
     }
 
-    return open(package, path, package.openAssetReader(path), limits, extensions);
+    return open(package, path, package.openAssetReader(path), limits, std::move(extensions));
 }
 
-Reader Reader::open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits, std::span<const std::string> extensions) {
-    Reader reader(&package, limits);
+Reader Reader::open(const io::Package& package, std::string_view path, std::shared_ptr<io::PackageReader> source, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    Reader reader(&package, limits, std::move(extensions));
     reader.document.file = std::string(path);
     const Diagnostics diagnostics(reader.document.file);
     reader.file = std::move(source);
@@ -62,7 +63,7 @@ Reader Reader::open(const io::Package& package, std::string_view path, std::shar
             reader.binaryLength = layout.binary->length;
         }
 
-        reader.parseDocument(json, true, true, extensions);
+        reader.parseDocument(json, true, true);
         return reader;
     }
 
@@ -73,21 +74,21 @@ Reader Reader::open(const io::Package& package, std::string_view path, std::shar
     std::string json(static_cast<std::size_t>(size), '\0');
     reader.file->readExactly(0, std::span(reinterpret_cast<std::uint8_t*>(json.data()), json.size()));
     reader.file.reset();
-    reader.parseDocument(json, false, true, extensions);
+    reader.parseDocument(json, false, true);
     return reader;
 }
 
-Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
-    return openBytes(nullptr, bytes, name, limits, extensions);
+Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    return openBytes(nullptr, bytes, name, limits, std::move(extensions));
 }
 
-Reader Reader::open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::span<const std::string> extensions) {
-    return openBytes(&package, bytes, path, limits, extensions);
+Reader Reader::open(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    return openBytes(&package, bytes, path, limits, std::move(extensions));
 }
 
 // Bytes in memory read the files beside them only through a package that holds them.
-Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
-    Reader reader(package, limits);
+Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    Reader reader(package, limits, std::move(extensions));
     const bool filesAllowed = package != nullptr;
     reader.document.file = std::string(name);
     const Diagnostics diagnostics(reader.document.file);
@@ -105,7 +106,7 @@ Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_
             reader.binaryLength = layout.binary->length;
         }
 
-        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, filesAllowed, extensions);
+        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, filesAllowed);
         return reader;
     }
 
@@ -113,29 +114,29 @@ Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_
         diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(bytes.size()) + " bytes of JSON, more than the " + std::to_string(limits.maxJsonBytes) + " bytes the reader takes", "Send the model as a GLB file.");
     }
 
-    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, filesAllowed, extensions);
+    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, filesAllowed);
     return reader;
 }
 
-Document Reader::read(const io::Package& package, std::string_view path, Limits limits, std::span<const std::string> extensions) {
-    Reader reader = open(package, path, limits, extensions);
+Document Reader::read(const io::Package& package, std::string_view path, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    Reader reader = open(package, path, limits, std::move(extensions));
     reader.loadResources();
     return reader.finish();
 }
 
-Document Reader::read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
-    Reader reader = open(bytes, name, limits, extensions);
+Document Reader::read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    Reader reader = open(bytes, name, limits, std::move(extensions));
     reader.loadResources();
     return reader.finish();
 }
 
-Document Reader::read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::span<const std::string> extensions) {
-    Reader reader = open(package, path, bytes, limits, extensions);
+Document Reader::read(const io::Package& package, std::string_view path, std::span<const std::uint8_t> bytes, Limits limits, std::shared_ptr<const ExtensionSet> extensions) {
+    Reader reader = open(package, path, bytes, limits, std::move(extensions));
     reader.loadResources();
     return reader.finish();
 }
 
-void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions) {
+void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed) {
     const Diagnostics diagnostics(document.file);
 
     // A text document starts with an object, after white space and the byte order mark that some tools write.
@@ -161,7 +162,7 @@ void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed, s
         .binaryLength = hasBinary ? std::optional(binaryLength) : std::nullopt,
         .directory = std::string(io::Path::directory(document.file)),
         .filesAllowed = filesAllowed,
-        .extensions = extensions,
+        .extensions = extensions.get(),
     };
     const Diagnostics named(std::move(document.file));
     document = DocumentParser::parse(root, source, limits, named);
@@ -221,11 +222,13 @@ void Reader::loadResources(InPlace left) {
         placeImages();
     }
 
-    if (left.meshes && inFiles) {
+    // Only the reader of an extension knows which bytes and meshes its data names, so a file that one reads loads whole.
+    const bool whole = hasReaders();
+    if (left.meshes && inFiles && !whole) {
         placeMeshes();
     }
 
-    if ((left.images || left.meshes) && inFiles) {
+    if ((left.images || left.meshes) && inFiles && !whole) {
         loadBufferRanges();
     } else {
         for (std::size_t index = 0; index < document.buffers.size(); ++index) {
@@ -260,13 +263,30 @@ void Reader::loadResources(InPlace left) {
     loaded = true;
 }
 
-Document Reader::finish() {
+Document Reader::finish(Empty empty) {
     loadResources();
     const Diagnostics diagnostics(document.file);
     MeshoptDecoder::decode(document, diagnostics);
     const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, diagnostics);
-    DataValidator::validate(document, diagnostics, compressionSteps);
+    if (hasReaders()) {
+        ExtensionVisitor::visit(document, limits, *extensions, diagnostics);
+    }
+
+    DataValidator::validate(document, diagnostics, compressionSteps, usesAdded() ? empty : Empty::Zeros);
     return std::move(document);
+}
+
+bool Reader::usesAdded() const noexcept {
+    return extensions != nullptr && std::ranges::any_of(document.extensionsUsed, [this](const std::string& name) { return extensions->find(name) != nullptr; });
+}
+
+bool Reader::hasReaders() const noexcept {
+    // clang-format off
+    return extensions != nullptr && std::ranges::any_of(document.extensionsUsed, [this](const std::string& name) {
+        const ExtensionSet::Entry* entry = extensions->find(name);
+        return entry != nullptr && entry->reader != nullptr;
+    });
+    // clang-format on
 }
 
 void Reader::loadBuffer(std::size_t index) {
@@ -300,6 +320,7 @@ void Reader::loadBuffer(std::size_t index) {
         buffer.data.assign(static_cast<std::size_t>(buffer.byteLength), 0);
         break;
     case Buffer::Storage::BufferView:
+    case Buffer::Storage::Extension:
         break;
     }
 }

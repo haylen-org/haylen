@@ -16,10 +16,10 @@ namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
 
-DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), compressionSteps(steps) {}
+DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps, Reader::Empty value) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), compressionSteps(steps), empty(value) {}
 
-void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> compressionSteps) {
-    DataValidator validator(document, diagnostics, compressionSteps);
+void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> compressionSteps, Reader::Empty empty) {
+    DataValidator validator(document, diagnostics, compressionSteps, empty);
     validator.collect();
     for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
         validator.validateSparse(accessor);
@@ -30,11 +30,20 @@ void DataValidator::validate(const Document& document, const Diagnostics& diagno
     }
 
     validator.validateSkinning();
-    for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        if (document.meshes[mesh].manifold) {
-            validator.validateManifold(mesh);
-        }
+    validator.validateManifolds();
+}
+
+void DataValidator::validateFilled(const Document& document, const Diagnostics& diagnostics, std::span<const std::size_t> accessors) {
+    const std::vector<double> steps(document.accessors.size(), 0.0);
+    DataValidator validator(document, diagnostics, steps, Reader::Empty::Awaited);
+    validator.collect();
+    for (const std::size_t accessor : accessors) {
+        validator.validateSparse(accessor);
+        validator.validateAccessor(accessor);
     }
+
+    validator.validateSkinning();
+    validator.validateManifolds();
 }
 
 void DataValidator::collect() {
@@ -169,20 +178,21 @@ void DataValidator::fail(Problem problem, std::size_t accessor, std::uint64_t el
     diagnostics.invalid(problem, subject + " " + std::string(rule));
 }
 
-// A view of the codecs of meshoptimizer names its stream, and what Draco decoded lies in a buffer of the reader.
+// A view of the codecs of meshoptimizer names its stream, and what Draco decoded and the readers of extensions unpacked lies in buffers of the reader.
 bool DataValidator::isCompressed(const Accessor& accessor) const noexcept {
     if (!accessor.bufferView) {
         return false;
     }
 
     const BufferView& view = document.bufferViews[*accessor.bufferView];
-    return view.compression || document.buffers[view.buffer].storage == Buffer::Storage::Decoded;
+    const Buffer::Storage storage = document.buffers[view.buffer].storage;
+    return view.compression || storage == Buffer::Storage::Decoded || storage == Buffer::Storage::Extension;
 }
 
 void DataValidator::validateAccessor(std::size_t accessor) const {
     const Accessor& found = document.accessors[accessor];
     const Checks& check = checks[accessor];
-    if (check.described) {
+    if (check.described || isAwaited(accessor)) {
         return;
     }
 
@@ -289,6 +299,30 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
             const double declared = minimumDiffers ? found.min[component] : found.max[component];
             const double actual = minimumDiffers ? lowest[component] : highest[component];
             diagnostics.invalid(Problem::BoundsMismatch, "the bound " + bound + " of accessor " + std::to_string(accessor) + " gives " + core::Json(declared).dump() + " for component " + std::to_string(component) + ", while its data gives " + core::Json(actual).dump());
+        }
+    }
+}
+
+bool DataValidator::isAwaited(std::size_t accessor) const noexcept {
+    const Accessor& found = document.accessors[accessor];
+    return empty == Reader::Empty::Awaited && !found.bufferView && !found.sparse;
+}
+
+bool DataValidator::isManifoldAwaited(const Mesh& mesh) const noexcept {
+    // clang-format off
+    const auto awaits = [this](const Mesh::Primitive& primitive) {
+        return (primitive.indices && isAwaited(*primitive.indices)) || std::ranges::any_of(primitive.attributes, [this](const Mesh::Attribute& attribute) { return isAwaited(attribute.accessor); });
+    };
+    // clang-format on
+    const Mesh::Manifold& manifold = *mesh.manifold;
+    const bool merges = manifold.mergeIndices && (isAwaited(*manifold.mergeIndices) || isAwaited(*manifold.mergeValues));
+    return merges || awaits(manifold.primitive) || std::ranges::any_of(mesh.primitives, awaits);
+}
+
+void DataValidator::validateManifolds() const {
+    for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        if (document.meshes[mesh].manifold && !isManifoldAwaited(document.meshes[mesh])) {
+            validateManifold(mesh);
         }
     }
 }
@@ -404,6 +438,10 @@ void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::ui
         const std::optional<std::size_t> weightAccessor = primitive.findAttribute("WEIGHTS_" + std::to_string(set));
         if (!jointAccessor || !weightAccessor) {
             break;
+        }
+
+        if (isAwaited(*jointAccessor) || isAwaited(*weightAccessor)) {
+            return;
         }
 
         jointSets.push_back(AccessorReader::readUnsigned(document, *jointAccessor));

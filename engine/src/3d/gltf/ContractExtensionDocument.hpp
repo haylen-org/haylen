@@ -1,0 +1,45 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "haylen/3d/gltf/ExtensionDocument.hpp"
+#include "haylen/3d/gltf/ExtensionDocumentProvider.hpp"
+#include "haylen/core/Json.hpp"
+
+namespace haylen::gltf {
+
+// The document of a read lent to the reader of a plugin for one call through `haylen.gltf.ExtensionDocument`.
+class ContractExtensionDocument final : public ExtensionDocumentProvider {
+  public:
+    explicit ContractExtensionDocument(ExtensionDocument& lent) noexcept : target(lent) {}
+
+    // The value that the reader put in the place of the data, or nothing when it kept the data.
+    [[nodiscard]] std::optional<core::Json>& getData() noexcept {
+        return value;
+    }
+
+    [[nodiscard]] std::string_view getFile() noexcept override;
+    [[nodiscard]] std::span<const std::byte> getBytes(std::uint64_t bufferView) override;
+    [[nodiscard]] ExtensionDocumentClient::Accessor getAccessor(std::uint64_t accessor) override;
+    [[nodiscard]] std::int64_t getIndices(std::uint64_t mesh, std::uint64_t primitive) override;
+    void listAttributes(std::uint64_t mesh, std::uint64_t primitive, HaylenSink attributes) override;
+    void readFloats(std::uint64_t accessor, varn_dataview* memory) override;
+    [[nodiscard]] std::uint64_t addBufferView(std::span<const std::byte> bytes, std::uint32_t byteStride) override;
+    void setAccessorView(std::uint64_t accessor, std::uint64_t bufferView, std::uint64_t byteOffset) override;
+    void setData(const core::Variant& data) override;
+
+  private:
+    // Returns the index, failing with `notFound` for one past the count of its list.
+    [[nodiscard]] static std::size_t find(std::uint64_t index, std::size_t count, std::string_view kind);
+    [[nodiscard]] const Accessor& findAccessor(std::uint64_t accessor) const;
+    [[nodiscard]] const Mesh::Primitive& findPrimitive(std::uint64_t mesh, std::uint64_t primitive) const;
+
+    ExtensionDocument& target;
+    std::optional<core::Json> value;
+};
+
+} // namespace haylen::gltf

@@ -27,6 +27,10 @@ class JobSystem;
 template <typename Provider, typename Client> class NamedRegistry;
 } // namespace haylen::core
 
+namespace haylen::gltf {
+class Extensions;
+}
+
 namespace haylen::io {
 class Package;
 }
@@ -93,7 +97,7 @@ class Particles3DPlugin final : public core::Plugin {
     void addEffectType(core::Engine& engine);
 
     // Reads the shape of a mesh of a glTF file of the package, which builds none of its textures.
-    [[nodiscard]] static std::shared_ptr<MeshShape3D> readShape(const io::Package& package, const Effect3D::MeshFile& file, const MeshShape3D::Options& options);
+    [[nodiscard]] static std::shared_ptr<MeshShape3D> readShape(const io::Package& package, const gltf::Extensions& extensions, const Effect3D::MeshFile& file, const MeshShape3D::Options& options);
 
     // The options of the load go to the textures of the effect alone, on top of those that the file gives them.
     [[nodiscard]] static core::Json assetOptions(const Effect3D::AssetFile& file, const core::Json& loadOptions);
@@ -114,6 +118,7 @@ class Particles3DPlugin final : public core::Plugin {
     std::shared_ptr<ParticleKit3D> kit;
     std::shared_ptr<const ParticlesComponent3D> particles;
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
+    HaylenObject gltfObject{};
     HaylenObject graphicsObject{};
     HaylenObject physicsObject{};
     HaylenObject mixerObject{};
