@@ -8,6 +8,7 @@ import pytest
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.extension_environment import ExtensionEnvironment
 
 
@@ -23,8 +24,9 @@ class ExternalPortTest:
     TARGET = "test-port"
     PLUGIN = "test-port-greeter"
     CONFIGURATION = "Debug"
-    # Ninja builds the engine on macOS and Linux, and Windows builds it with the generator of Visual Studio when Ninja is missing.
-    TOOLS = ("uv", "cmake") if Host.system() == "windows" else ("uv", "cmake", "ninja")
+    # Ninja builds the engine on macOS and Linux, Windows builds it with the generator of Visual Studio when Ninja is missing, and Linux compiles with its one toolchain.
+    LINUX_TOOLS = (LinuxToolchain.CLANG, LinuxToolchain.CLANGXX, LinuxToolchain.LLD, LinuxToolchain.ARCHIVER) if Host.system() == "linux" else ()
+    TOOLS = ("uv", "cmake") if Host.system() == "windows" else ("uv", "cmake", "ninja", *LINUX_TOOLS)
     SDK_TIMEOUT = 3 * 3600
     BUILD_TIMEOUT = 1800
     IGNORED = shutil.ignore_patterns("__pycache__", "*.egg-info")

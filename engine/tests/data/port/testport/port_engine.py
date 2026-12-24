@@ -23,6 +23,7 @@ from haylen.model.target_environment import TargetEnvironment
 from haylen.model.xr_runtime import XrRuntime
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from testport.port_record import PortRecord
 
 
@@ -80,6 +81,8 @@ class PortEngine(EnginePort):
         tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
             tools.append(BuildTools.NINJA.status(self.context.process))
+        if Host.system() == "linux":
+            tools.extend(LinuxToolchain.statuses(self.context.process))
         return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
@@ -115,10 +118,12 @@ class PortEngine(EnginePort):
         return folder.save(added, tuple(tools))
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:
-        """Configures the engine tree when it was never configured, its configure failed, the shader compiler of another pin configured it or it was configured with the CMake port of another folder."""
+        """Configures the engine tree when it was never configured, its configure failed, the shader compiler of another pin configured it or it was configured with the CMake port of another folder, and starts it again from nothing when other compilers configured it. A port names its own compilers, and this one takes those of the machine, which are the toolchain of Linux there."""
+        compilers = LinuxToolchain.compilers()
+        tree.tree.clear_for(compilers)
         if tree.is_current() and tree.tree.cache_value("HAYLEN_PORT_DIR") == PortEngine.FOLDER.as_posix():
             return
-        options = [*CMakeTree.generator(), f"-DHAYLEN_PORT_DIR={PortEngine.FOLDER.as_posix()}", "-DHAYLEN_BUILD_TOOLS=OFF"]
+        options = [*CMakeTree.generator(), f"-DHAYLEN_PORT_DIR={PortEngine.FOLDER.as_posix()}", "-DHAYLEN_BUILD_TOOLS=OFF", *LinuxToolchain.cmake_options(compilers)]
         self.context.terminal.step(f"Configuring the engine of the test port in `{Repository.shown(tree.folder)}`")
         tree.tree.configure(tree.command(configuration, *options))
 

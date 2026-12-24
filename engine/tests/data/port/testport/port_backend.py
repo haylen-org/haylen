@@ -34,6 +34,7 @@ from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from testport.linked_parts import LinkedParts
 from testport.port_app_project import PortAppProject
 from testport.port_verifier import PortVerifier
@@ -125,6 +126,8 @@ class PortBackend(PlatformBackend):
         tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
             tools.append(BuildTools.NINJA.status(self.context.process))
+        if Host.system() == "linux":
+            tools.extend(LinuxToolchain.statuses(self.context.process))
         return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     @staticmethod
@@ -152,8 +155,12 @@ class PortBackend(PlatformBackend):
         folders = prepared.folders
         configuration = prepared.product.request.engine_configuration.value
         tree = CMakeTree(self.context, PortBackend.cmake_folder(folders))
+        # The app compiles with the compilers of its SDK, and a tree of other compilers starts again from nothing.
+        compilers = LinuxToolchain.compilers()
+        tree.clear_for(compilers)
         if not tree.configured:
-            tree.configure(["cmake", "-S", prepared.project, "-B", tree.folder, *CMakeTree.generator(), f"-DCMAKE_BUILD_TYPE={configuration}"])
+            options = [*CMakeTree.generator(), f"-DCMAKE_BUILD_TYPE={configuration}", CMakeTree.WITHOUT_MODULE_SCAN, *LinuxToolchain.cmake_options(compilers)]
+            tree.configure(["cmake", "-S", prepared.project, "-B", tree.folder, *options])
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
 
         name = PortAppProject(prepared.product, folders.package).executable
