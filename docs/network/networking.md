@@ -274,7 +274,7 @@ The engine part adds it once it starts, with an owner whose end takes it out:
 
 ```cpp
 const haylen::net::HttpInterceptorsClient interceptors = engine.getClient<haylen::net::HttpInterceptorsClient>();
-interceptors.add("game-services.SignIn", signIn.getClient(), owner);
+const HaylenHandle added = interceptors.add("game-services.SignIn", signIn.getClient(), owner);
 ```
 
 A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`.

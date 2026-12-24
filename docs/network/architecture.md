@@ -555,7 +555,7 @@ void Match::update(double seconds) {
 
     // One frame may pass several steps, and each one takes the input that the player holds now.
     for (; nextInput <= matchClock.getInputStep(); ++nextInput) {
-        commands.add(nextInput, readInput());
+        commands.add(player, nextInput, readInput());
     }
 }
 ```
@@ -999,7 +999,7 @@ class RelayTransport final : public haylen::net::TransportProvider {
 };
 
 const HaylenHandle owner = engine.getClient<haylen::core::LifetimesClient>().create({});
-engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), owner);
+const HaylenHandle added = engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), owner);
 haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
 const haylen::net::Peer peer = net.openPeer("store-network.Relay", haylen::net::Peer::Role::Client, {});
 ```
