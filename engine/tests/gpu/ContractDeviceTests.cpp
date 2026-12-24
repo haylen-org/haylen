@@ -62,7 +62,7 @@ class ContractDeviceTest : public ::testing::Test {
 
     [[nodiscard]] static Frame describe(const NullDevice& device) {
         const NullDevice::FrameRecord& record = device.getLastFrame();
-        Frame frame{.passes = record.passes.size()};
+        Frame frame{.lines = {}, .passes = record.passes.size()};
         frame.lines.push_back(std::format("{} compute passes, {} dispatches, {} image writes of {} bytes, {} buffer writes, {} buffer copies, {} block copies, {} mipmap generations", record.computePasses, record.dispatches, record.imageWrites, record.imageWriteBytes, record.bufferWrites, record.bufferCopies, record.blockCopies, record.mipmapGenerations));
         for (const NullDevice::PassRecord& pass : record.passes) {
             const std::string_view format = pass.format ? core::EnumNames<PixelFormat>::name(*pass.format) : "none";
