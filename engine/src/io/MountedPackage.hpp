@@ -28,6 +28,9 @@ class MountedPackage final : public Package {
     // Removes the mount of the layer, which goes once no read holds it anymore.
     void unmount(const Package& layer);
 
+    // Whether a mounted package holds the file, whose bytes the package of the app then never gives. Mounts change on the frame thread, which alone asks.
+    [[nodiscard]] bool isCovered(std::string_view path) const;
+
     // Throws `std::invalid_argument` for a text that is no scheme and for a scheme that a mounted file system reads.
     void checkScheme(std::string_view scheme) const;
 

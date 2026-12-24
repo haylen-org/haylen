@@ -311,6 +311,32 @@ TEST_F(ContentManagerTest, LoadsTheAssetsThatOnlyAMountedPackageHolds) {
     stop();
 }
 
+// A level of a mod covers one that downloads on demand, so nothing asks a server that never answers for the original, and the original is missing again once the mod leaves.
+TEST_F(ContentManagerTest, ReadsAMountedFileWithoutTheDownloadOfTheOneThatItCovers) {
+    const haylen::io::MemoryPackage levels("forest-mod", {{"content/levels/forest.json", test::TestFiles::bytes(R"({"trees": 3})")}});
+    test::PluginPackage mod(levels);
+    server.setStalls(true);
+    run(ship());
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    ASSERT_FALSE(engine->getContent().isLocal("levels/forest.json"));
+
+    const auto mounts = engine->getClient<haylen::io::MountsClient>();
+    const HaylenHandle mount = mounts.add("forest-mod", mod.getClient(), 0);
+    EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 3);
+
+    std::optional<std::optional<haylen::content::Error>> brought;
+    engine->getContent().acquire({"levels/forest.json"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = std::move(error); });
+    ASSERT_TRUE(frameUntil([&brought] { return brought.has_value(); }));
+    EXPECT_FALSE(brought->has_value());
+
+    mounts.remove(mount);
+    EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json"));
+
+    // The package of the mod outlives the engine that reads it.
+    stop();
+}
+
 // A streamed texture reads its large levels long after it loaded, when the system may have removed them, and they come back once the server is within reach again.
 TEST_F(ContentManagerTest, BringsBackTheLevelsOfAStreamedTextureThatLeftTheDevice) {
     game["content/levels/brick.ktx2"] = test::TestFiles::ktxTexture(1024);

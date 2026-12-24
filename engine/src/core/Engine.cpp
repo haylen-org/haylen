@@ -158,7 +158,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     }
 
     current.assets = std::make_unique<assets::Manager>(current.package, *current.jobs, current.events);
-    current.content = std::make_unique<content::ContentManager>(*this, current.package.getAppPackage(), current.config);
+    current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
     current.platform->readWindow();
 

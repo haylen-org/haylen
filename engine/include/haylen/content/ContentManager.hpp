@@ -32,7 +32,7 @@ class Engine;
 }
 
 namespace haylen::io {
-class Package;
+class MountedPackage;
 }
 
 namespace haylen::content {
@@ -133,7 +133,7 @@ class ContentManager final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config);
+    ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config);
     ~ContentManager();
 
     ContentManager(const ContentManager&) = delete;
@@ -176,7 +176,7 @@ class ContentManager final {
         return holdingStart;
     }
 
-    // Whether every byte of an asset, by its path relative to `content`, is on the device and readable now, so loading it never waits. On the web the bytes that the browser keeps become readable once a load reads them in.
+    // Whether every byte of an asset, by its path relative to `content`, is on the device and readable now, so loading it never waits. A file of a package that a plugin mounts over the app, such as a mod, is on the device whatever the file that it covers needs. On the web the bytes that the browser keeps become readable once a load reads them in.
     [[nodiscard]] bool isLocal(std::string_view path) const;
 
     // Whether every asset of a preload group of the asset manager is on the device, so preloading it never waits for a download. Throws `std::invalid_argument` for a group that is not defined.
@@ -293,6 +293,7 @@ class ContentManager final {
     [[nodiscard]] std::string toPackagePath(std::string_view path) const;
 
     core::Engine& engine;
+    const io::MountedPackage& mounted;
     std::shared_ptr<ReleasePackage> release;
     core::AppConfig::Content settings;
     std::unique_ptr<Downloader> downloader;

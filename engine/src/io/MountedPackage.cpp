@@ -1,5 +1,6 @@
 #include "io/MountedPackage.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -19,6 +20,10 @@ void MountedPackage::mount(std::shared_ptr<const Package> layer) {
 void MountedPackage::unmount(const Package& layer) {
     std::erase_if(mounts, [&layer](const std::shared_ptr<const Package>& mounted) { return mounted.get() == &layer; });
     publish();
+}
+
+bool MountedPackage::isCovered(std::string_view path) const {
+    return std::ranges::any_of(mounts, [path](const std::shared_ptr<const Package>& layer) { return layer->exists(path); });
 }
 
 void MountedPackage::checkScheme(std::string_view scheme) const {

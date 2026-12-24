@@ -21,6 +21,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/io/Path.hpp"
+#include "io/MountedPackage.hpp"
 
 namespace haylen::content {
 
@@ -28,7 +29,7 @@ std::string_view ContentManager::getStatusName(Status value) noexcept {
     return core::EnumNames<Status>::name(value);
 }
 
-ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {}
+ContentManager::ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config) : engine(owner), mounted(package), release(std::dynamic_pointer_cast<ReleasePackage>(package.getAppPackage())), settings(config.content) {}
 
 void ContentManager::registerEvents(core::TypeRegistry& types) {
     types.add<ContentUpdateAvailable>();
@@ -65,7 +66,13 @@ std::string ContentManager::toPackagePath(std::string_view path) const {
 
 bool ContentManager::isLocal(std::string_view path) const {
     // The file of a file system of a plugin is no content of the app, and its file system reads it where it is. An asset that does not exist is no download to wait for, and its load reports that it is missing.
-    if (!io::Path::scheme(path).empty() || !engine.getPackage().exists(toPackagePath(path))) {
+    const std::string file = toPackagePath(path);
+    if (!io::Path::scheme(path).empty() || !mounted.exists(file)) {
+        return true;
+    }
+
+    // A file of a package mounted over the app, such as a level of a mod, is read from there, so the file of the app that it covers is never downloaded for it.
+    if (mounted.isCovered(file)) {
         return true;
     }
 
@@ -73,9 +80,7 @@ bool ContentManager::isLocal(std::string_view path) const {
         return settings.getDelivery(io::Path::normalizeAsset(path)) == Delivery::Required || broughtInDevelopment.contains(io::Path::normalizeAsset(path));
     }
 
-    // A file that only a package mounted over the app holds, such as a level of a mod, is never downloaded.
-    const std::string file = toPackagePath(path);
-    return !release->exists(file) || release->isLocal(file);
+    return release->isLocal(file);
 }
 
 bool ContentManager::isGroupLocal(std::string_view group) const {
