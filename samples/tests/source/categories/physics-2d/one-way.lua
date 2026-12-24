@@ -45,7 +45,12 @@ function OneWay:enter()
         code = OneWay.code,
         hint = 'Move with A and D, the arrows or the left stick, jump with Space, W or the south button, and hold down while jumping to drop through a platform. Climb up to the top platform, or ride the lift.',
         controls = {
-            ui.checkbox{id = 'solid', text = 'Make the platforms solid', onChange = function(event) self:setSolid(event.checked) end},
+            ui.checkbox{id = 'solid', text = 'Make the platforms solid', onChange = function(event)
+                self.solid = event.checked
+                for _, platform in ipairs(self.platforms) do
+                    platform.body.oneWay = self:side()
+                end
+            end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         play = true,
@@ -57,6 +62,7 @@ function OneWay:enter()
         },
     }
     self.heroArt = Hero(OneWay.height)
+    self.solid = false
     self.chevron = {0, 0, 0, 0, 0, 0}
     self.chevronStroke = {width = 1, color = '#B3FFFFFF', join = 'round', cap = 'round', layer = 2}
     self:build()
@@ -91,16 +97,15 @@ function OneWay:build()
 end
 
 function OneWay:platform(kind, x, y, width)
-    local body = self.world:addBody({type = kind, shape = physics2d.newBox({width, OneWay.thickness}), category = OneWay.oneWayCategory, oneWay = {0, -1}, friction = 0.8, position = {x, y}})
+    local body = self.world:addBody({type = kind, shape = physics2d.newBox({width, OneWay.thickness}), category = OneWay.oneWayCategory, oneWay = self:side(), friction = 0.8, position = {x, y}})
     Look.dress(body, kind == 'static' and 'wood' or 'steel')
     self.platforms[#self.platforms + 1] = {body = body, width = width}
     return body
 end
 
-function OneWay:setSolid(solid)
-    for _, platform in ipairs(self.platforms) do
-        platform.body.oneWay = not solid and {0, -1} or nil
-    end
+-- Returns the side that the platforms are solid from, or `nil` while they are solid from every side.
+function OneWay:side()
+    return not self.solid and {0, -1} or nil
 end
 
 -- Returns the body the hero stands on, which it stands on when it is not rising and a short ray from its feet meets the ground or a platform.
