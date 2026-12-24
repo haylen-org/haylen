@@ -5711,7 +5711,7 @@ TEST_P(GpuRenderer3DTest, ShiftsTheLightThroughAPlanarSlabWhereTheRaysThatCrossI
     }
 }
 
-// A green plate 1.2 meters wide a meter behind the origin, with a red wall 25 meters behind it, seen through a pane of glass 1.5 meters thick at z = 1 that is turned 45 degrees about the vertical. Traced through the slab, the rays of columns 30 to 43 land on the plate and all others pass it. The wall lies behind the pixels at the right end of that range, so a search that starts from its distance never finds the plate there and shows the wall, and the ends of the plate move by up to 4 columns. A column at each end of the range holds the edge.
+// A green plate 1.2 meters wide a meter behind the origin, with a red wall 25 meters behind it, seen through a pane of glass 1.5 meters thick at z = 1 that is turned 45 degrees about the vertical. Traced through the slab, the rays of columns 30 to 43 land on the plate and all others pass it. The wall lies behind the pixels at the right end of that range, so a search that starts from its distance never finds the plate there and shows the wall, and the ends of the plate move by up to 4 columns. A column at each end of the range holds the edge, and the light of the column that sees the left edge of the plate straight on lands within a pixel of that edge, so it takes a part of the plate.
 TEST_P(GpuRenderer3DTest, ShowsAWholeObjectThroughThickGlassUpToItsEdge) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
@@ -5732,9 +5732,10 @@ TEST_P(GpuRenderer3DTest, ShowsAWholeObjectThroughThickGlassUpToItsEdge) {
 
     constexpr int kFirst = 30;
     constexpr int kLast = 43;
+    const int straight = static_cast<int>(kSize * 0.5F * (1.0F - (0.6F / (5.0F * std::tan(math::Math::kPi / 6.0F)))));
     const graphics::Image seen = readScene();
     for (int column = 8; column < kSize - 8; ++column) {
-        if (std::abs(column - kFirst) <= 1 || std::abs(column - kLast) <= 1) {
+        if (std::abs(column - kFirst) <= 1 || std::abs(column - kLast) <= 1 || column == straight) {
             continue;
         }
 
