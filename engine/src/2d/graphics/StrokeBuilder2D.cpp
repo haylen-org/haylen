@@ -11,6 +11,10 @@
 namespace haylen::graphics2d {
 
 void StrokeBuilder2D::validate(std::span<const math::Vec2> points, const Stroke2D& stroke) {
+    if (!std::ranges::all_of(points, &math::Vec2::isFinite)) {
+        throw std::invalid_argument("A stroke needs points of finite numbers.");
+    }
+
     if (!stroke.widths.empty() && stroke.widths.size() != points.size()) {
         throw std::invalid_argument("A stroke has one width for each of its " + std::to_string(points.size()) + " points, or none.");
     }

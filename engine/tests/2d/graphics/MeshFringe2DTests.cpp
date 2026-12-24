@@ -31,4 +31,18 @@ TEST(MeshFringe2DTest, KeepsTheFringeOnACornerWhoseNormalsCancel) {
     EXPECT_TRUE(tipStays);
 }
 
+// A vertex that is no number, such as one that the arithmetic of a script broke, takes the fringe from its own triangle and leaves the others theirs.
+TEST(MeshFringe2DTest, SkipsATriangleWithAVertexThatIsNoNumber) {
+    const std::vector<GpuVertex2D> vertices{
+        {{0.0F, 0.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU},
+        {{10.0F, 0.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU},
+        {{0.0F, 10.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU},
+        {{std::nanf(""), 0.0F}, {0.0F, 0.0F}, 0xFFFFFFFFU},
+    };
+
+    MeshFringe2D fringe;
+    fringe.build(vertices, std::vector<std::uint32_t>{0, 1, 2, 0, 1, 3}, 1.0F, {});
+    EXPECT_EQ(fringe.getIndices().size(), 6U + 3U * 6U);
+}
+
 } // namespace haylen::graphics2d

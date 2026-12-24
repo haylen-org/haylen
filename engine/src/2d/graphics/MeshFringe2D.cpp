@@ -34,13 +34,14 @@ void MeshFringe2D::build(std::span<const GpuVertex2D> meshVertices, std::span<co
     addFringe(meshVertices, edgeColor);
 }
 
-// Every edge of a triangle with an area, with its normal turned away from the third vertex of the triangle.
+// Every edge of a triangle with an area of a finite size, with its normal turned away from the third vertex of the triangle.
 void MeshFringe2D::collectEdges(std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices) {
     edges.clear();
     for (std::size_t first = 0; first + 2 < meshIndices.size(); first += 3) {
         const std::array<std::uint32_t, 3> points{meshIndices[first], meshIndices[first + 1], meshIndices[first + 2]};
         const std::array<math::Vec2, 3> places{positionOf(meshVertices[points[0]]), positionOf(meshVertices[points[1]]), positionOf(meshVertices[points[2]])};
-        if (math::Vec2::cross(places[1] - places[0], places[2] - places[0]) == 0.0F) {
+        const float area = math::Vec2::cross(places[1] - places[0], places[2] - places[0]);
+        if (area == 0.0F || !std::isfinite(area)) {
             continue;
         }
 

@@ -1271,6 +1271,7 @@ These errors come from strokes:
 | `The points are x and y pairs, and <count> numbers leave one alone.` | The list holds an odd count of numbers. |
 | `The points are a list of numbers or a float buffer.` | The points are another type. The same message names the `widths` or the `dashes`. |
 | `The points are a list of numbers, and entry <index> is not a number.` | An entry of the list is not a number. The same message names the `widths` or the `dashes`. |
+| `A stroke needs points of finite numbers.` | A coordinate is not finite, also in `graphics2d.drawLine`, `graphics2d.drawPolyline` and `graphics2d.drawRectOutline`. |
 | `A stroke has one width for each of its <count> points, or none.` | The `widths` have another count. |
 | `A stroke has one color for each of its <count> points, or none.` | The `colors` have another count. |
 | `A stroke needs finite widths and a texture length of zero or more and a miter limit of 1 or more.` | A width is negative or infinite, the texture length is negative, or the miter limit is under 1. |

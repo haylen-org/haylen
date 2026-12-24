@@ -218,6 +218,9 @@ TEST_F(StrokeBuilder2DTest, RejectsStrokesThatCannotDraw) {
     const std::array<float, 2> tiny{0.0001F, 0.0001F};
     EXPECT_THROW(build(line, {.dashes = tiny}), std::invalid_argument);
 
+    const std::array<math::Vec2, 2> broken{{{4.0F, 4.0F}, {std::nanf(""), 4.0F}}};
+    EXPECT_THROW(build(broken, {}), std::invalid_argument);
+
     // Points that repeat leave nothing to draw.
     const std::array<math::Vec2, 2> same{{{4.0F, 4.0F}, {4.0F, 4.0F}}};
     build(same, {});
