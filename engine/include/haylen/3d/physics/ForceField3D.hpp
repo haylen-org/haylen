@@ -97,7 +97,7 @@ class ForceField3D final {
         return options;
     }
 
-    // Changes the options, checked as the constructor checks them, and wakes the bodies inside the field before and after the change.
+    // Changes the options, checked as the constructor checks them, and wakes the bodies inside the field before and after the change. An exclusion that the field already held leaves once its body was destroyed.
     void setOptions(const Options& value);
 
     // The box that holds the area of the field in the world.
@@ -131,6 +131,7 @@ class ForceField3D final {
     void check(const Options& value) const;
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
     [[nodiscard]] static math::Obb3D placeExclusion(const Exclusion& exclusion);
+    [[nodiscard]] bool isGone(const Exclusion& exclusion) const;
     [[nodiscard]] bool isExcluded(const Body& body, math::Vec3 center) const;
     [[nodiscard]] Surface getSurfaceUnder(const Body& body, math::Vec3 center) const;
     [[nodiscard]] float fade(float distance) const;

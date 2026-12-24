@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/3d/physics/World.hpp"
 
@@ -156,6 +157,11 @@ bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
     return false;
 }
 
+// An exclusion that the field took with a live body and whose body was destroyed since.
+bool ForceField3D::isGone(const Exclusion& exclusion) const {
+    return exclusion.body && !exclusion.body->isValid() && std::ranges::any_of(options.exclusions, [&exclusion](const Exclusion& held) { return held.body == exclusion.body; });
+}
+
 void ForceField3D::readExclusionBoxes(std::vector<math::Obb3D>& boxes) const {
     boxes.clear();
     for (const Exclusion& exclusion : options.exclusions) {
@@ -195,9 +201,11 @@ ForceField3D::Surface ForceField3D::getSurfaceUnder(const Body& body, math::Vec3
 }
 
 void ForceField3D::setOptions(const Options& value) {
-    check(value);
+    Options changed = value;
+    std::erase_if(changed.exclusions, [this](const Exclusion& exclusion) { return isGone(exclusion); });
+    check(changed);
     wake();
-    options = value;
+    options = std::move(changed);
     options.rotation = options.rotation.getNormalized();
     wake();
 }

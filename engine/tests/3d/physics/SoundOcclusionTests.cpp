@@ -43,7 +43,7 @@ class SoundOcclusion3DTest : public ::testing::Test {
 
 TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
-    const Body slab = world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    Body slab = world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     const audio::Mixer::VoiceId open = playAt({20.0F, 0.0F, 0.0F});
 
@@ -60,6 +60,11 @@ TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     occlusion.setOptions({.direct = 0.8F, .reverb = 0.4F, .smoothing = 0.0F, .ignore = {slab}});
     run(world, 1);
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
+
+    // The occlusion still takes a change once a body that it ignores left.
+    slab.destroy();
+    occlusion.setOptions({.direct = 0.5F, .ignore = {slab}});
+    EXPECT_TRUE(occlusion.getOptions().ignore.empty());
 }
 
 TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {

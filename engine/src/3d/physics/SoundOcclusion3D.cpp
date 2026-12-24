@@ -61,7 +61,9 @@ void SoundOcclusion3D::check(const Options& value) const {
     }
 }
 
+// A body to ignore that the world destroyed since can block no sound, so it leaves the options.
 void SoundOcclusion3D::setOptions(Options value) {
+    std::erase_if(value.ignore, [this](const Body& body) { return !body.isValid() && std::ranges::find(options.ignore, body) != options.ignore.end(); });
     check(value);
     options = std::move(value);
 }

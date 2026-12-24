@@ -188,6 +188,11 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     water.readExclusionBoxes(boxes);
     ASSERT_EQ(boxes.size(), 1U);
     EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
+
+    // The field still takes a change once the body of an exclusion left.
+    harbor.density = 900.0F;
+    water.setOptions(harbor);
+    EXPECT_EQ(water.getOptions().exclusions.size(), 1U);
 }
 
 TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
