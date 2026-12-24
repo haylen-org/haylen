@@ -130,7 +130,7 @@ TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
     addFloor(world);
     Fracture3D fracture(world, {});
     const auto half = box({0.5F, 1.0F, 1.0F});
-    Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
+    Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}, .linearDamping = 0.0F, .gravityScale = 0.0F});
     fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
 
     const std::vector<Body> pieces = fracture.shatter(crate, {0.0F, 3.0F, 0.0F});
@@ -140,6 +140,29 @@ TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
     EXPECT_NEAR(pieces[1].getPosition().x, 0.25F, 1.0e-4F);
     EXPECT_NEAR(pieces[1].getLinearVelocity().x, 1.0F, 1.0e-4F);
     EXPECT_EQ(fracture.getBreaks().size(), 1U);
+
+    // The pieces of a crate that floats in space float on as it did.
+    run(world, 60);
+    EXPECT_NEAR(pieces[1].getPosition().y, 3.0F, 1.0e-3F);
+}
+
+// A hook of the app that ran before the fracture takes a ball away as it hits, which leaves the fracture a hit without its ball.
+TEST_F(PhysicsFracture3DTest, PassesOverAHitWhoseBodyLeftInTheSameStep) {
+    World world({.gravity = {}}, backend);
+    Body ball = world.addBody({.shape = box({0.2F, 0.2F, 0.2F}), .position = {0.0F, 2.0F, 0.0F}, .linearVelocity = {0.0F, -10.0F, 0.0F}});
+    // clang-format off
+    world.addStepHook(World::StepPhase::After, [&world, &ball](float) {
+        if (!world.getContactHits().empty() && ball.isValid()) {
+            ball.destroy();
+        }
+    });
+    // clang-format on
+    Fracture3D fracture(world, {});
+    const Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
+    fracture.add(crate, {.energy = 1.0F});
+    run(world, 30);
+    EXPECT_FALSE(ball.isValid());
+    EXPECT_TRUE(crate.isValid());
 }
 
 TEST_F(PhysicsFracture3DTest, KeepsNoMorePiecesThanItsLimitAndEndsThemByTime) {

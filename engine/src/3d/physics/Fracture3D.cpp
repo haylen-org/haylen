@@ -139,12 +139,16 @@ std::vector<Body> Fracture3D::shatter(const Body& body, math::Vec3 point) {
     return breaks.back().pieces;
 }
 
-// The energy of a hit is the kinetic energy that the closing speed carries for the two masses together, the mass of a body alone against a static or kinematic body. Each body breaks once, by its strongest hit.
+// The energy of a hit is the kinetic energy that the closing speed carries for the two masses together, the mass of a body alone against a static or kinematic body. Each body breaks once, by its strongest hit. A hook of the step that ran before may have destroyed a body of a hit, which has no mass left to read.
 void Fracture3D::update(float deltaSeconds) {
     breaks.clear();
     entries.erase(std::remove_if(entries.begin(), entries.end(), [](const Entry& entry) { return !entry.body.isValid(); }), entries.end());
     std::vector<std::pair<std::size_t, std::pair<math::Vec3, float>>> struck;
     for (const ContactEvent3D& contact : world.getContactHits()) {
+        if (!contact.first.isValid() || !contact.second.isValid()) {
+            continue;
+        }
+
         const float firstMass = contact.first.getType() == Body::Type::Dynamic ? contact.first.getMass() : 0.0F;
         const float secondMass = contact.second.getType() == Body::Type::Dynamic ? contact.second.getMass() : 0.0F;
         const float together = firstMass > 0.0F && secondMass > 0.0F ? firstMass * secondMass / (firstMass + secondMass) : std::max(firstMass, secondMass);
@@ -174,7 +178,7 @@ void Fracture3D::update(float deltaSeconds) {
     ageAndTrim(deltaSeconds);
 }
 
-// The pieces take the velocity of the body at their own middles, so a spinning body flies apart as it spun.
+// The pieces take the velocity of the body at their own middles, so a spinning body flies apart as it spun. A failure halfway, such as a world that holds no more bodies, leaves the body whole.
 void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
     const Entry taken = std::move(entries[entry]);
     entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(entry));
@@ -187,20 +191,41 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
         parts = cut(world.getBackend(), *shape, local, taken.breakable.cuts, random.nextU64(), options.minPieceSize);
     }
 
-    Body::Options made{.friction = body.getFriction(), .restitution = body.getRestitution(), .filter = body.getFilter(), .events = body.getEvents()};
+    Body::Options made{
+        .motionQuality = body.getMotionQuality(),
+        .linearDamping = body.getLinearDamping(),
+        .angularDamping = body.getAngularDamping(),
+        .gravityScale = body.getGravityScale(),
+        .maxLinearSpeed = body.getMaxLinearSpeed(),
+        .maxAngularSpeed = body.getMaxAngularSpeed(),
+        .friction = body.getFriction(),
+        .restitution = body.getRestitution(),
+        .frictionCombine = body.getFrictionCombine(),
+        .restitutionCombine = body.getRestitutionCombine(),
+        .filter = body.getFilter(),
+        .events = body.getEvents(),
+    };
     made.events.hit = false;
     const float volume = shape->getVolume();
     const float density = volume > 0.0F ? body.getMass() / volume : 1000.0F;
     Break broken{.body = body, .point = point, .energy = energy};
-    for (const Piece& part : parts) {
-        const math::Vec3 middle = transform.position + transform.rotation.rotate(part.position);
-        made.shape = part.shape;
-        made.position = middle;
-        made.rotation = transform.rotation * part.rotation;
-        made.linearVelocity = body.getVelocityAt(middle);
-        made.angularVelocity = body.getAngularVelocity();
-        made.mass = part.shape->getVolume() * density;
-        broken.pieces.push_back(world.addBody(made));
+    try {
+        for (const Piece& part : parts) {
+            const math::Vec3 middle = transform.position + transform.rotation.rotate(part.position);
+            made.shape = part.shape;
+            made.position = middle;
+            made.rotation = transform.rotation * part.rotation;
+            made.linearVelocity = body.getVelocityAt(middle);
+            made.angularVelocity = body.getAngularVelocity();
+            made.mass = part.shape->getVolume() * density;
+            broken.pieces.push_back(world.addBody(made));
+        }
+    } catch (...) {
+        for (Body& piece : broken.pieces) {
+            piece.destroy();
+        }
+
+        throw;
     }
 
     body.destroy();
