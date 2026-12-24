@@ -53,7 +53,6 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
     EXPECT_TRUE(fixture.engine().getNativeParts().empty());
 }
 
-// A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
 // A share sheet or a paywall that hides the app stays open as long as the person wants, so a capture that the app awaits beside it draws its own frame.
 TEST_F(NativeCallsTest, AnswersACaptureWhileAScreenHidesTheApp) {
     test::EngineFixture fixture;
@@ -68,6 +67,7 @@ TEST_F(NativeCallsTest, AnswersACaptureWhileAScreenHidesTheApp) {
     EXPECT_TRUE(fixture.engine().getScreens().isShowing());
 }
 
+// A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
 TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     test::EngineFixture fixture;
     fixture.device().setNativePlugins({"camera"});
