@@ -14,14 +14,17 @@ PostMaterials.bounds = m.box3d({-1.3, 0, -0.6}, {1.3, 1.1, 0.6})
 PostMaterials.yaw = math.rad(-18)
 PostMaterials.pitch = math.rad(20)
 
+-- The engine has an effect `posterize` of its own, so the one of the test project joins the effects as `colorSteps`.
+PostMaterials.words = {scanlines = 'scanlines', colorSteps = 'posterize'}
+
 PostMaterials.switches = {{id = 'on', text = 'On'}, {id = 'off', text = 'Off'}}
 
 PostMaterials.code = [[
 local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'display'})
 local posterize = graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = 5})
 graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
-graphics3d.addPostEffect('posterize', posterize, {owner = self})
-camera.post = {effects = {'scanlines', 'posterize'}, scanlines = {strength = 0.35, lines = 160}}]]
+graphics3d.addPostEffect('colorSteps', posterize, {owner = self})
+camera.post = {effects = {'scanlines', 'colorSteps'}, scanlines = {strength = 0.35, lines = 160}}]]
 
 function PostMaterials:enter()
     self:look({bounds = PostMaterials.bounds, yaw = PostMaterials.yaw, pitch = PostMaterials.pitch})
@@ -35,7 +38,7 @@ function PostMaterials:enter()
     self.scanlines = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'display'})
     self.posterize = graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = 5, dither = 0})
     graphics3d.addPostEffect('scanlines', self.scanlines, {owner = self})
-    graphics3d.addPostEffect('posterize', self.posterize, {owner = self})
+    graphics3d.addPostEffect('colorSteps', self.posterize, {owner = self})
     self.chosen = {scanlines = true, posterize = true}
     self.settings = {strength = 0.35, lines = 160}
     self:applyPost()
@@ -66,10 +69,14 @@ function PostMaterials:applyPost()
         post.scanlines = {strength = self.settings.strength, lines = self.settings.lines}
     end
     if self.chosen.posterize then
-        post.effects[#post.effects + 1] = 'posterize'
+        post.effects[#post.effects + 1] = 'colorSteps'
     end
     eye.post = post
-    self:setLabels('Without', #post.effects > 0 and 'With ' .. table.concat(post.effects, ' and ') or 'With none')
+    local words = {}
+    for index, effect in ipairs(post.effects) do
+        words[index] = PostMaterials.words[effect]
+    end
+    self:setLabels('Without', #words > 0 and 'With ' .. table.concat(words, ' and ') or 'With none')
 end
 
 function PostMaterials:choose(name, on)
@@ -90,13 +97,13 @@ function PostMaterials:showCode()
         settings = string.format(', scanlines = {strength = %.2f, lines = %d}', self.settings.strength, self.settings.lines)
     end
     if self.chosen.posterize then
-        effects[#effects + 1] = "'posterize'"
+        effects[#effects + 1] = "'colorSteps'"
     end
     local lines = {
         "local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'display'})",
         string.format("local posterize = graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = %d, dither = %d})", self.posterize:get('levels'), self.posterize:get('dither')),
         "graphics3d.addPostEffect('scanlines', scanlines, {owner = self})",
-        "graphics3d.addPostEffect('posterize', posterize, {owner = self})",
+        "graphics3d.addPostEffect('colorSteps', posterize, {owner = self})",
         string.format('camera.post = {effects = {%s}%s}', table.concat(effects, ', '), settings),
     }
     local source = table.concat(lines, '\n')

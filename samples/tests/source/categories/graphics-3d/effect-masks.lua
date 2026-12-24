@@ -22,7 +22,12 @@ EffectMasks.masks = {
     crate = {mask = {stencil = 2}, words = 'the crate'},
     none = {words = 'everything'},
 }
-EffectMasks.effects = {{id = 'scanlines', text = 'Scanlines'}, {id = 'posterize', text = 'Posterize'}}
+-- The engine has an effect `posterize` of its own, so the one of the test project joins the effects as `colorSteps`. Each effect names its shader and the options of its material on the card, and the words of the status.
+EffectMasks.effects = {{id = 'scanlines', text = 'Scanlines'}, {id = 'colorSteps', text = 'Posterize'}}
+EffectMasks.sources = {
+    scanlines = {shader = 'post-scanlines', options = '', words = 'scanlines change'},
+    colorSteps = {shader = 'post-posterize', options = ", {stage = 'output', levels = 3}", words = 'posterize changes'},
+}
 
 EffectMasks.code = [[
 local ball = world:add({mesh = sphere, materials = {body}, layers = 3, stencil = 1})
@@ -39,7 +44,7 @@ function EffectMasks:enter()
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.25, tube = 0.08, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.85, 0.33, 0.1}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90))), layers = 1})
 
     graphics3d.addPostEffect('scanlines', graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'display'}), {owner = self})
-    graphics3d.addPostEffect('posterize', graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = 3, dither = 0}), {owner = self})
+    graphics3d.addPostEffect('colorSteps', graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = 3, dither = 0}), {owner = self})
     self.chosen = {effect = 'scanlines', mask = EffectMasks.masks.both, invert = false}
     self:applyPost()
 
@@ -65,7 +70,14 @@ function EffectMasks:applyPost()
     if self.chosen.mask.mask then
         settings.mask = {layers = self.chosen.mask.mask.layers, stencil = self.chosen.mask.mask.stencil, invert = self.chosen.invert}
     end
-    Stage3D.changePost(self:eye(), {effects = {self.chosen.effect}, scanlines = self.chosen.effect == 'scanlines' and settings or nil, posterize = self.chosen.effect == 'posterize' and next(settings) and settings or nil})
+    local eye = self:eye()
+    local post = eye.post
+    post.effects = {self.chosen.effect}
+    post.scanlines, post.colorSteps = nil, nil
+    if next(settings) then
+        post[self.chosen.effect] = settings
+    end
+    eye.post = post
 end
 
 function EffectMasks:choose(key, value)
@@ -90,18 +102,18 @@ function EffectMasks:showCode()
         local keys = mask.layers and string.format('layers = %d', mask.layers) or string.format('stencil = %d', mask.stencil)
         parts[#parts + 1] = string.format('mask = {%s, invert = %s}', keys, tostring(self.chosen.invert))
     end
-    local stage = effect == 'scanlines' and '' or ", {stage = 'output', levels = 3}"
+    local source = EffectMasks.sources[effect]
     local settings = #parts > 0 and string.format(', %s = {%s}', effect, table.concat(parts, ', ')) or ''
     local lines = {
         'local ball = world:add({mesh = sphere, materials = {body}, layers = 3, stencil = 1})',
         'local crate = world:add({mesh = box, materials = {wood}, layers = 3, stencil = 2})',
-        string.format("graphics3d.addPostEffect('%s', graphics3d.newPostMaterial(assets.shader('shaders/post-%s.shader')%s), {owner = self})", effect, effect, stage),
+        string.format("graphics3d.addPostEffect('%s', graphics3d.newPostMaterial(assets.shader('shaders/%s.shader')%s), {owner = self})", effect, source.shader, source.options),
         string.format("camera.post = {effects = {'%s'}%s}", effect, settings),
     }
-    local source = table.concat(lines, '\n')
-    if source ~= self.shownCode then
-        self.shownCode = source
-        self:setCode(source)
+    local text = table.concat(lines, '\n')
+    if text ~= self.shownCode then
+        self.shownCode = text
+        self:setCode(text)
     end
 end
 
@@ -112,8 +124,7 @@ function EffectMasks:update(dt)
     if not self.chosen.mask.mask then
         changed = 'everything'
     end
-    local verb = self.chosen.effect == 'scanlines' and 'change' or 'changes'
-    self:status(string.format('The %s %s %s', self.chosen.effect, verb, changed))
+    self:status(string.format('The %s %s', EffectMasks.sources[self.chosen.effect].words, changed))
 end
 
 return EffectMasks
