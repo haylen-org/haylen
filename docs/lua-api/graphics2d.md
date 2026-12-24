@@ -5172,7 +5172,7 @@ field:build({occluders = {wall}, circles = {{center = {420, 180}, radius = 40}},
 
 ### field:buildAsync(shapes, options)
 
-Measures a copy of the shapes on the task pool and returns a promise that resolves with the field once it holds the result and wrote its texture, on the frame thread. The field keeps drawing what it held until then. The options take an `owner` and a `cancel`, and a promise that they give up leaves the field as it was.
+Measures a copy of the shapes on the task pool and returns a promise that resolves with the field once it holds the result and wrote its texture, on the frame thread. The field keeps drawing what it held until then. When builds of one field overlap, the one that began last stays, so the result of an earlier one that ends after it changes nothing. The options take an `owner` and a `cancel`, and a promise that they give up leaves the field as it was.
 
 ```lua
 local async = require('async')

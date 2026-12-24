@@ -104,7 +104,7 @@ int DistanceField2DBinding::buildAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto steps = std::make_shared<haylen::core::LifetimeSource>();
-    auto built = std::make_shared<haylen::graphics2d::DistanceField2D>(*field);
+    const std::shared_ptr<haylen::graphics2d::DistanceField2D> built = field->beginBuild();
     // clang-format off
     engine.getJobs().run([built, shapes] {
         built->build(shapes->view());
@@ -124,8 +124,10 @@ void DistanceField2DBinding::settleBuild(haylen::core::Engine& engine, const lua
         return;
     }
 
-    *field = std::move(*result.getValue());
-    field->upload(engine.getGraphics());
+    if (field->take(std::move(*result.getValue()))) {
+        field->upload(engine.getGraphics());
+    }
+
     promise.resolveWith([field](lua_State* state) { lua::Userdata::emplace<haylen::graphics2d::DistanceField2D>(state, field); });
 }
 

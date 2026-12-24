@@ -66,6 +66,10 @@ TEST_F(DistanceField2DTest, BuildsInTheBackgroundAndStopsParticles) {
     await("field:buildAsync({boxes = {{60, 0, 20, 100}}})");
     EXPECT_EQ(lua("return tostring(done[1] == field) .. ' ' .. measure({50.5, 50.5})"), "true 9.5");
 
+    // A build that began before another one never takes its place, whichever of them ends first.
+    await("(function() local older = field:buildAsync({boxes = {{0, 0, 5, 100}}}) field:build({boxes = {{60, 0, 20, 100}}}) return older end)()");
+    EXPECT_EQ(lua("return tostring(done[1] == field) .. ' ' .. measure({50.5, 50.5})"), "true 9.5");
+
     // clang-format off
     fixture.runLua(R"(
         spray = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, lifetime = 10, speed = 300, direction = 0, spread = 0, startSize = 20, endSize = 20, collision = {type = 'field', result = 'stick'}})

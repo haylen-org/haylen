@@ -4,11 +4,13 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/graphics/Device.hpp"
 #include "math/HalfFloat.hpp"
@@ -75,6 +77,27 @@ void DistanceField2D::build(const Shapes& shapes) {
         const float distance = std::isfinite(squared[cell]) ? std::sqrt(squared[cell]) : kFar;
         values[cell] = inside[cell] != 0 ? -distance : distance;
     }
+
+    held = ++begun;
+}
+
+std::shared_ptr<DistanceField2D> DistanceField2D::beginBuild() {
+    ++begun;
+    auto built = std::make_shared<DistanceField2D>(*this);
+    built->taking = begun;
+    return built;
+}
+
+bool DistanceField2D::take(DistanceField2D&& built) {
+    if (built.taking < held) {
+        return false;
+    }
+
+    const std::uint64_t latest = begun;
+    *this = std::move(built);
+    begun = latest;
+    held = taking;
+    return true;
 }
 
 void DistanceField2D::upload(graphics::Device& device) {
@@ -111,7 +134,12 @@ float DistanceField2D::getDistance(math::Vec2 point) const noexcept {
     return upper + (lower - upper) * down + outside;
 }
 
+// A field without shapes has no slope, while the distance to its area would give it one along the border.
 math::Vec2 DistanceField2D::getNormal(math::Vec2 point) const noexcept {
+    if (getDistance(point) >= kFar) {
+        return {};
+    }
+
     const math::Vec2 slope{getDistance(point + math::Vec2{cellSize.x, 0.0F}) - getDistance(point - math::Vec2{cellSize.x, 0.0F}), getDistance(point + math::Vec2{0.0F, cellSize.y}) - getDistance(point - math::Vec2{0.0F, cellSize.y})};
     const float length = slope.getLength();
     return length > 1.0e-6F ? slope / length : math::Vec2{};

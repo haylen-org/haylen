@@ -43,6 +43,12 @@ class DistanceField2D final {
     // Measures the shapes, replacing what the field held. Throws `std::invalid_argument` for an occluder that `Occluder::validate` refuses, a circle without a positive radius, a box without size and a shape whose numbers are not finite.
     void build(const Shapes& shapes);
 
+    // Begins a build away from the field, on a copy of it that measures its shapes on another thread and that `take` then puts in the place of the field, so the field keeps what it holds until then.
+    [[nodiscard]] std::shared_ptr<DistanceField2D> beginBuild();
+
+    // Takes what a copy of `beginBuild` measured, and returns whether it did, since a build that began later and that the field holds already keeps its place.
+    bool take(DistanceField2D&& built);
+
     // Makes the texture of the field on the device the first time and writes the distances of the last build into it afterwards. Call it on the frame thread.
     void upload(graphics::Device& device);
 
@@ -121,6 +127,11 @@ class DistanceField2D final {
     std::vector<float> values;
     std::vector<float> crossings;
     std::shared_ptr<Image> image = std::make_shared<Image>();
+
+    // The builds that began, the number of the build that the field holds and, in a copy of `beginBuild`, the number of its build.
+    std::uint64_t begun = 0;
+    std::uint64_t held = 0;
+    std::uint64_t taking = 0;
 };
 
 } // namespace haylen::graphics2d
