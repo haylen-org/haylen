@@ -60,7 +60,7 @@ The three shapes of a mesh take a `MeshShape3D`, which prepares a mesh once for 
 local shape = particles3d.newMeshShape(meshData)
 local frost = particles3d.newEmitter({shape = 'mesh', shapeMesh = shape, directionMode = 'outward', spread = 0.2, speed = 0.1})
 
-function scene:update(dt)
+function Scene:update(dt)
     pose:sample(walk, time)
     pose:computeModelMatrices()
     shape:setPose(skin, pose)
@@ -276,7 +276,7 @@ The ribbon turns toward the camera, or lies across its `alignment` with `facing 
 local slash = particles3d.newTrail({lifetime = 0.4, widthStart = 0.3, colors = {'#FFFFFFFF', '#0066CCFF'}, blend = 'additive'})
 world:add(slash)
 
-function scene:update(dt)
+function Scene:update(dt)
     slash.position = sword.tip
     slash:update(dt)
 end
@@ -596,7 +596,7 @@ The component keeps the effect while it plays, so the plugin lets its asset go a
 
 ## GPU simulation
 
-An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
+An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches, the calls that start compute programs, for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -641,7 +641,7 @@ Since the particles never come back to the CPU, an emitter on the GPU differs in
 - The methods `particle`, `positions` and `readPositions` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago.
 - The curves of size, speed and spin are sampled at 64 points along the life of a particle.
 - The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 and the modules of plugins have no such limit, so there the `bounds` of the emitter alone make the box, and an emitter without them draws in every view.
-- The prewarm runs all its steps in the first frame, at most 120 of them.
+- The option `prewarm`, the seconds that an effect plays before it first shows, runs all its steps in the first frame, at most 120 of them.
 - A change of the room of the emitter, such as `maxParticles`, the length of the trails or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
 
 ## Costs

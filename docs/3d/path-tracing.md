@@ -22,6 +22,7 @@ Set `pathTracing` of a camera, and its view traces from the next frame on. An em
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
+local camera = graphics3d.newCamera({clear = 'environment'})
 camera.pathTracing = {}
 
 -- More paths for a dark room, and more bounces for a hall of mirrors.
@@ -55,7 +56,7 @@ While the scene gets ready and before every pixel holds its first path, the view
 The method `camera:pathTracingProgress()` tells how far the image is, for a progress bar or a button that waits:
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     local progress = self.camera:pathTracingProgress()
     if progress == nil then
         self.label = 'Not tracing'

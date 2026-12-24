@@ -360,7 +360,7 @@ Turns the rig as the person steers it with a stick, from `-1` to the left to `1`
 Moves the rig along the floor as the person steers it with a stick over the seconds of the frame, a `Vec2` whose `y` goes toward where the head looks and whose `x` goes to its right, at `moveSpeed` for a stick pushed all the way. The `y` of an action of the action map grows downward, so a forward push takes its sign turned.
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     local dx, dy = input.vector('move')
     rig:updateTurn(session, input.value('turn'), dt)
     rig:move(session, m.vec2(dx, -dy), dt)

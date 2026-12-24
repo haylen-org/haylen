@@ -62,9 +62,10 @@ The `tileMap3d` component shows a map at a node, turned and scaled with it. The 
 
 ```lua
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local terrain3d = require('haylen.terrain3d')
 
-function scene:enter()
+function Scene:enter()
     local tree = nodes3d.tree(scene.world(self))
     local hall = tree:add({name = 'hall'}):addComponent('tileMap3d', {map = 'levels/hall.tilemap3d'})
     self.map = terrain3d.tileMap(hall)
@@ -115,7 +116,7 @@ map:addTo(geometry)
 
 ## Joining a finished map
 
-A map that no longer changes joins into a few meshes with [`map:bake`](../lua-api/terrain3d.md#mapbakeoptions-and-mapbakeasyncoptions). The tiles that share a material become one part of a mesh, whichever tile they come from. The option `pieceCells` cuts a large map, so a view still skips what it does not see, and `lightmap` gives every piece the texture coordinates of a [lightmap](meshes.md#baking-a-lightmap) of its own, whose image takes the `lightmapWidth` and `lightmapHeight` of the piece.
+A map that no longer changes joins into a few meshes with [`map:bake`](../lua-api/terrain3d.md#mapbakeoptions-and-mapbakeasyncoptions). The tiles that share a material become one part of a mesh, whichever tile they come from. The option `pieceCells` cuts a large map, so a view still skips what it does not see, and `lightmap` gives every piece the texture coordinates of a [lightmap](meshes.md#baking-a-lightmap) of its own, whose image takes the `lightmapWidth` and `lightmapHeight` of the piece. In this example, `level` is a `tileMap3d` component and `map` the map that it shows:
 
 ```lua
 local async = require('async')

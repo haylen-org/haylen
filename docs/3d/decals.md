@@ -7,17 +7,23 @@ This guide explains decals, the pictures that a 3D world projects onto its surfa
 A decal is a picture that a world projects onto the surfaces inside a box, such as a bullet hole, a stain, a poster, a road marking or a puddle, without a mesh of its own. The function `world:addDecal` adds one and returns a `DecalInstance3D`, whose properties read and write the world like those of a light. The box lies around the `position` of the decal and is `size` meters large: its width runs along the `x` axis of its `rotation`, its height along its `y` axis and its depth along its `z` axis. The decal projects along the negative `z` axis, as a camera looks, so a decal without a rotation lands on a wall that faces positive `z`, and one that turns by `-math.pi / 2` around `x` lands on a floor.
 
 ```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local world = graphics3d.renderWorld(scene.world(self))
 local hole = world:addDecal({
     position = m.vec3(0, 1.5, -5),
     size = m.vec3(0.3, 0.3, 0.2),
-    baseColorTexture = holeColors,
-    normalTexture = holeNormals,
+    baseColorTexture = assets.texture('textures/hole.png'),
+    normalTexture = assets.texture('textures/hole-normal.png', {colorSpace = 'linear'}),
 })
 local puddle = world:addDecal({
     position = m.vec3(2, 0, 0),
     rotation = m.fromAxisAngle(m.right(), -math.pi / 2),
     size = m.vec3(2, 1.4, 0.4),
-    baseColorTexture = puddleShape,
+    baseColorTexture = assets.texture('textures/puddle.png'),
     coversColor = false,
     roughness = 0.05,
 })

@@ -275,7 +275,47 @@ The components of a type live in arrays, one set for each tree, and one call run
 
 `node:saveComponents()` returns the components of a node as a table of the saved properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
-The engine registers the `animator3d`, which plays clips on a node and its subtree, and the `boneAttachment3d`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `path3d` gives a node a curve, the `pathFollower3d` moves a node along it, the `follow3d` keeps a node where another one stands, the `marker3d` marks a place and the `visibility3d` tells when a node comes on the screen, as [paths and followers](paths.md) explains. The `mesh3d` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains, and the `lodGroup3d` shows the meshes below a node at one level of detail at a time, as [groups of levels](performance.md#groups-of-levels) explains. The `clipGroup3d` cuts everything that shows at a node and below it by planes that move with the node, as [clip groups](materials.md#clip-groups) explains. The `sprite3d` and the `text3d` show a picture and a text at a node, as [billboards](billboards.md#on-nodes) explains, and the `lines3d` and the `points3d` show lines and points, as [lines and points](lines-and-points.md#on-nodes) explains. The `volume3d` shows a volume of values, such as a scan, as [volumes](volumes.md#on-nodes) explains. The `guiPanel3d` shows a panel of GUIs at a node, as [GUIs in the world](world-guis.md#on-nodes) explains. The `pointer3d` hears the clicks, hovers and drags over what a node and the nodes below it show, as [pointers over nodes](pointer.md) explains. The `light3d` shines a light at a node in that render world, as [lighting](lighting.md#lights-of-nodes) explains, the `decal3d` projects a picture from a node onto the surfaces around it, as [decals](decals.md#decals-of-nodes) explains, the `reflectionProbe3d` lets the surfaces around a node mirror the place where it stands, as [reflection probes](reflection-probes.md#probes-of-nodes) explains, the `lightProbeGrid3d` gives them the light that the place throws back, as [light probes](light-probes.md#grids-of-nodes) explains, the `fogVolume3d` lays smoke, steam or dust around a node, as [volumes of fog](fog.md#volumes-of-nodes) explains, and the `camera3d` holds a camera that rides on a node, as [cameras](cameras.md#cameras-on-nodes) explains. The `particles3d` plays a particle effect at a node, as [particles](particles.md#particles-of-nodes) explains. The `environment3d` gives that render world the sky of an environment turned with its node, as [environments](environment.md#environments-on-nodes) explains, and the `timeOfDay3d` turns its sun, its moon and its stars by the hour, as [the time of day](environment.md#the-time-of-day) explains. The `body3d` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle3d` and the `vehicleWheel3d` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. The `agent3d` walks a node over the navigation mesh of its world and the `obstacle3d` carves that mesh around a node, as [navigation](navigation.md#agents-and-obstacles-on-nodes) explains. The `terrain3d` draws a terrain at a node and collides with it, as [terrain](terrain.md#terrains-of-nodes) explains. The `tileMap3d` builds a level at a node out of tiles in the cells of a 3D grid and collides with it, as [tile maps](tile-maps.md#maps-of-nodes) explains. The `sound3d` plays a sound from a node and the `listener3d` hears from a node, as [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) lists. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with `nodes.addComponentType`, as [component types of Lua](#component-types-of-lua) explains.
+The engine registers these component types:
+
+| Component | What it does | Guide |
+| --- | --- | --- |
+| `agent3d` | Walks a node over the navigation mesh of its world. | [Navigation](navigation.md#agents-and-obstacles-on-nodes) |
+| `animator3d` | Plays clips on a node and the nodes below it. | [Animation](animation.md#animators-on-nodes) |
+| `body3d` | Gives a node a rigid body that moves it. | [Physics](physics.md#bodies-made-of-nodes) |
+| `boneAttachment3d` | Keeps a node at a bone of an animator, such as a sword in a hand. | [Animation](animation.md#nodes-that-follow-a-bone) |
+| `camera3d` | Holds a camera that rides on a node. | [Cameras](cameras.md#cameras-on-nodes) |
+| `clipGroup3d` | Cuts everything that a node and the nodes below it show by planes that move with the node. | [Materials](materials.md#clip-groups) |
+| `decal3d` | Projects a picture from a node onto the surfaces around it. | [Decals](decals.md#decals-of-nodes) |
+| `environment3d` | Gives the world the sky of an environment, turned with its node. | [Environments](environment.md#environments-on-nodes) |
+| `fogVolume3d` | Lays smoke, steam or dust around a node. | [Fog](fog.md#volumes-of-nodes) |
+| `follow3d` | Keeps a node where another one stands. | [Paths and followers](paths.md#following-another-node) |
+| `guiPanel3d` | Shows a panel of GUIs at a node. | [GUIs in the world](world-guis.md#on-nodes) |
+| `light3d` | Shines a light at a node. | [Lighting](lighting.md#lights-of-nodes) |
+| `lightProbeGrid3d` | Gives the surfaces around a node the light that the place throws back. | [Light probes](light-probes.md#grids-of-nodes) |
+| `lines3d` | Shows lines at a node. | [Lines and points](lines-and-points.md#on-nodes) |
+| `listener3d` | Hears the sounds of the world from a node. | [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) |
+| `lodGroup3d` | Shows the meshes below a node at one level of detail at a time. | [Performance](performance.md#groups-of-levels) |
+| `marker3d` | Marks and names a place. | [Paths and followers](paths.md#marking-places) |
+| `mesh3d` | Shows a mesh at a node. | [Render worlds](render-worlds.md#meshes-of-nodes) |
+| `obstacle3d` | Carves the navigation mesh around a node. | [Navigation](navigation.md#agents-and-obstacles-on-nodes) |
+| `particles3d` | Plays a particle effect at a node. | [Particles](particles.md#particles-of-nodes) |
+| `path3d` | Gives a node a curve. | [Paths and followers](paths.md#a-path) |
+| `pathFollower3d` | Moves a node along a curve. | [Paths and followers](paths.md#moving-along-a-path) |
+| `pointer3d` | Hears the clicks, hovers and drags over what a node and the nodes below it show. | [Pointers over nodes](pointer.md) |
+| `points3d` | Shows points at a node. | [Lines and points](lines-and-points.md#on-nodes) |
+| `reflectionProbe3d` | Lets the surfaces around a node mirror the place where it stands. | [Reflection probes](reflection-probes.md#probes-of-nodes) |
+| `sound3d` | Plays a sound from a node. | [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) |
+| `sprite3d` | Shows a picture at a node. | [Billboards](billboards.md#on-nodes) |
+| `terrain3d` | Draws a terrain at a node and collides with it. | [Terrain](terrain.md#terrains-of-nodes) |
+| `text3d` | Shows a text at a node. | [Billboards](billboards.md#on-nodes) |
+| `tileMap3d` | Builds a level at a node out of tiles in the cells of a grid and collides with it. | [Tile maps](tile-maps.md#maps-of-nodes) |
+| `timeOfDay3d` | Turns the sun, the moon and the stars of the environment by the hour. | [Environments](environment.md#the-time-of-day) |
+| `vehicle3d` | Turns a node and its children into a car, a motorcycle or a tank. | [Physics](physics.md#vehicles-made-of-nodes) |
+| `vehicleWheel3d` | Makes a child of a vehicle one of its wheels. | [Physics](physics.md#vehicles-made-of-nodes) |
+| `visibility3d` | Tells when a node comes on the screen and leaves it. | [Paths and followers](paths.md#knowing-what-the-screen-shows) |
+| `volume3d` | Shows a volume of values at a node, such as a scan. | [Volumes](volumes.md#on-nodes) |
+
+Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with `nodes.addComponentType`, as [component types of Lua](#component-types-of-lua) explains.
 
 ### Component types of Lua
 

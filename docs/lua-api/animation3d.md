@@ -492,8 +492,8 @@ scene.push({
     update = function(self, dt)
         self.player:update(dt)
     end,
-    draw = function(self)
-        graphics3d.render(scene.world(self), graphics3d.camera(self.player.camera:component('camera3d')))
+    render = function(self)
+        graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(self.player.camera:component('camera3d')))
     end,
 })
 ```

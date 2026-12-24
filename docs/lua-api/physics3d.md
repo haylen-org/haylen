@@ -335,7 +335,7 @@ scene.push({
 Advances the world by the time in seconds, which is zero or more. Step a world in the `fixedUpdate` of a scene with the time it receives, so the simulation keeps the same step whatever the frame rate. A negative time, or one that is not a number, raises `A step of a 3D physics world takes a time of zero seconds or more.`.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.world:step(seconds)
 end
 ```
@@ -402,7 +402,7 @@ Copies the position and rotation of every body of the [`BodyList3D`](#bodylist3d
 ```lua
 local transforms = collections.newFloatBuffer(#self.crates * 7)
 
-function scene:update()
+function Scene:update()
     self.world:readTransforms(self.crates, transforms, 1, true)
     self.view:writeTransforms(self.meshes, transforms)
 end
@@ -913,7 +913,7 @@ Makes a ray cast of the world. The table `options` is optional, and an unknown k
 ```lua
 local feet = world:addRaycast({body = hero, origin = {0, -0.9, 0}, length = 0.2, mask = 'ground'})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.world:step(seconds)
     self.grounded = feet.hit ~= nil
 end
@@ -1102,7 +1102,7 @@ Makes a grabber of the world. The table `options` is optional, and an unknown ke
 local hand = world:addGrabber()
 
 -- The point of the view under the pointer, from -1 to 1, comes from the camera of the app.
-function scene:update()
+function Scene:update()
     local ray = m.ray3dFromView(viewProjection, pointer)
     if input.mousePressed() then
         hand:grab(ray)
@@ -1389,7 +1389,7 @@ Makes a character of the world. The table `options` needs `shape`, and an unknow
 local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
 local hero = world:addCharacter({shape = standing, position = {0, 0, 0}, mask = {'ground', 'props'}})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     local move = input.vector('move') * 4
     local velocity = hero.velocity
     hero.velocity = {move.x, velocity.y, move.y}
@@ -1473,7 +1473,7 @@ Makes a rigid character of the world. The table `options` needs `shape`, and an 
 ```lua
 local crate = world:addRigidCharacter({shape = standing, position = {0, 1, 0}, mass = 80})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     local move = input.vector('move') * 4
     crate.velocity = {move.x, crate.velocity.y, move.y}
     self.world:step(seconds)
@@ -1966,7 +1966,7 @@ Copies the position of every vertex in the world into the `FloatBuffer` `buffer`
 ```lua
 local positions = collections.newFloatBuffer(flag.vertexCount * 3)
 
-function scene:draw()
+function Scene:render()
     flag:readPositions(positions)
 end
 ```
@@ -2008,7 +2008,7 @@ Ends the attachment of the vertex, which stays pinned where it is.
 Moves the skinned vertices of the template to where the joints carry them, from the matrices of the joints in the world, a `FloatBuffer` of sixteen numbers for each joint, column by column, or a list of `Mat4` values, one for each inverse bind. Cloth then follows the character it is skinned to and simulates within the distance each vertex allows. With `hard` set to `true`, every skinned vertex goes to its skinned place, as the first skin of a soft body always does, which suits a teleport. A count of matrices other than the joints of the template raises `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.`, and a matrix with a number that is not finite raises `The matrices of the joints of a 3D soft body must hold finite numbers.`.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.cape:skin(self.jointMatrices)
     self.world:step(seconds)
 end
@@ -2104,7 +2104,7 @@ Moves every part of a kinematic ragdoll as a kinematic body to where the pose an
 Gives the motor of every joint the rotation of the pose as its target, which the motors drive toward by `motorStrength`.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.animator:update(seconds)
     self.ragdoll:driveToPose(self.pose)
     self.world:step(seconds)
@@ -2493,7 +2493,7 @@ Pushes the body with a force in newtons over the next step, at the world point `
 The force wakes the body and starts its sleep timer again, unless the table `options` gives `wake = false`. A force that does not wake acts only while the body is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, as the bodies in a [force field](#forcefield3d) do. Pass `nil` for `point` to push at the center of mass with options. An unknown option raises `Unknown option "<key>".`.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.boat:applyForce({0, 0, -800}, self.boat.worldCenter)
     self.magnet:applyForce({0, 20, 0}, nil, {wake = false})
     self.world:step(seconds)
@@ -2539,7 +2539,7 @@ player:setTransform({0, 1, 0})
 Gives a kinematic or dynamic body the velocities that bring it to the transform after `seconds`, normally the time of one fixed step, so a moving platform or a door pushes and carries what touches it. A static body raises an error, and a time that is not above zero raises `A 3D body moves to a transform over a time above zero seconds.`.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.time = self.time + seconds
     self.lift:moveTo({0, 2 + math.sin(self.time) * 2, 0}, m.quat(), seconds)
     self.world:step(seconds)
@@ -2592,9 +2592,9 @@ Moves a child of the own mutable compound of the body.
 Returns the position and the rotation to draw the body at. In a world made with `interpolate`, they lie between the last two steps of the body by the interpolation of the frame clock, so the body draws smoothly when frames and fixed steps do not line up. Otherwise they are where the body is.
 
 ```lua
-function scene:draw()
-    local position, rotation = self.crate:renderTransform()
-    self.model:draw(position, rotation)
+function Scene:render()
+    self.model.transform = m.compose(self.crate:renderTransform())
+    graphics3d.render(self.renderWorld, self.camera)
 end
 ```
 

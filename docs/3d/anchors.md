@@ -68,12 +68,12 @@ A label should not show through a wall. The option `occlusion` tells what the GU
 | Occlusion | What the GUI does |
 | --- | --- |
 | `'none'` | It always shows. The default. |
-| `'hide'` | It hides once more than half of the patch around its point is covered. |
+| `'hide'` | It hides once more than half of the small patch of the screen around its point is covered. |
 | `'fade'` | It fades by the share of the patch that the view still sees. |
 
 The 3D renderer measures the occlusion on the GPU from the depth of the view, as the [rendering guide](rendering.md#occlusion-of-anchors) explains. The answer comes back a frame or more later, so the opacity eases toward it over `fadeTime` seconds, which also hides that wait. The option `occlusionRadius` is the radius in pixels of the patch, so a thin post in front of a label does not hide the whole label. The property `visibility` reads the share of the patch that the last measure saw, where a part of the patch outside the view or behind the camera counts as unseen, so an anchor out of sight reads `0`. Only an anchor whose `occlusion` is `'hide'` or `'fade'` is measured, and the property of another anchor keeps its last share.
 
-Occlusion needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](rendering.md#features-of-3d) explains, since the measure reads the thin G-buffer. An app without the key carries every feature.
+Occlusion needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](rendering.md#features-of-3d) explains, since the measure reads the thin [G-buffer](README.md#words-of-3d), the images that hold the depth and the normals of the view. An app without the key carries every feature.
 
 ```lua
 local name = graphics3d.newAnchor(camera, hero, {offset = m.vec3(0, 1.8, 0), occlusion = 'fade', fadeTime = 0.2})

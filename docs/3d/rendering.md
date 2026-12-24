@@ -232,7 +232,7 @@ local portrait = graphics.newRenderTarget(256, 256, {
 local studio = graphics3d.newCamera({outputColorSpace = 'linear', post = {toneMapping = 'none'}})
 local frame = graphics3d.newMaterial({model = 'unlit', baseColorTexture = portrait.texture})
 
-function scene:render()
+function Scene:render()
     graphics.beginCapture(portrait)
     graphics3d.render(world, studio)
     graphics.endCapture()

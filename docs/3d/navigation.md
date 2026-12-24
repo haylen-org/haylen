@@ -12,7 +12,7 @@ The mesh is cut into tiles, squares of the ground of `tileSize` meters. Each til
 
 ## Baking a world
 
-A [`SourceGeometry3D`](../lua-api/navigation3d.md#sourcegeometry3d) collects what the mesh bakes from: the triangles of meshes, the shapes that physics uses, such as boxes, spheres, capsules and cylinders, terrain as a grid of heights, volumes that mark areas and links across gaps. The bake turns the triangles into voxels of `cellSize` by `cellHeight` meters, keeps the voxels an agent can stand on, joins them into regions and outlines the regions with polygons. Smaller voxels follow the geometry more closely and bake slower, and a voxel about half the radius of the agent is a good start.
+A [`SourceGeometry3D`](../lua-api/navigation3d.md#sourcegeometry3d) collects what the mesh bakes from: the triangles of meshes, the shapes that physics uses, such as boxes, spheres, capsules and cylinders, terrain as a grid of heights, volumes that mark areas and links across gaps. The bake turns the triangles into voxels, the small boxes of a grid, of `cellSize` by `cellHeight` meters, keeps the voxels an agent can stand on, joins them into regions and outlines the regions with polygons. Smaller voxels follow the geometry more closely and bake slower, and a voxel about half the radius of the agent is a good start.
 
 Triangles whose corners run counter-clockwise seen from above face up, as every front face of the engine does, so the floors and ramps of a level face up when the level faces out.
 
@@ -266,7 +266,7 @@ A navigation mesh covers ground, so it cannot guide a bird, a drone or a fish, w
 
 A voxel is closed when the geometry comes within `agentRadius` of it, so every open cell keeps an agent of that radius off the walls, by at least its radius and at most one voxel more. The volume fills the `bounds` of its settings, and the bounds of the geometry when it names none. Open sky above the ground holds no triangles, so a world of flying agents names the space they fly in with `bounds`. The inside of a closed shape stays open but cut off, so no path from outside reaches it.
 
-A path searches the cells with A*. Each step enters the next cell at the point of their shared face closest to where it entered the cell before, so a path through large cells runs as straight as through small ones. Then the path drops every corner that a straight line can skip through open space, so it turns only where a wall makes it turn. Set `smooth` to `false` to keep every corner, such as to see the cells a path crosses.
+A path searches the cells with A*, a search that looks first where the way promises to be shortest. Each step enters the next cell at the point of their shared face closest to where it entered the cell before, so a path through large cells runs as straight as through small ones. Then the path drops every corner that a straight line can skip through open space, so it turns only where a wall makes it turn. Set `smooth` to `false` to keep every corner, such as to see the cells a path crosses.
 
 ```lua
 local m = require('haylen.math')

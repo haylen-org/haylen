@@ -581,7 +581,7 @@ local stream = terrain3d.newStream(land, {source = 'ocean-kit.sea-floor', owner 
 Lets go of the tiles far behind the viewer and starts to load those that it came near, the nearest first. Call it in every frame. An update that changes no tile costs next to nothing.
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     stream:update(self.boat.position)
 end
 ```
@@ -652,7 +652,7 @@ local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness
 Writes the weights of the chunks that a brush painted since the last update into a texture array, and every weight of another terrain, makes the array on the first update, and gives the material the array and the uniforms of the surface, with the color space of the texture that the material holds as `terrain_colors`. So a material that takes another texture needs an update after it. It allocates nothing once the array exists for a terrain of the same resolution and paint layers. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     surface:update(meadow, ground)
 end
 ```

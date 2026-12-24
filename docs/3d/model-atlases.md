@@ -10,6 +10,7 @@ A game of 2D draws sprites, and a character that is a model of 3D saves the pain
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
 
 local game = {}
 
@@ -24,6 +25,8 @@ function game:render()
     graphics2d.beginWorld(self.camera)
     graphics2d.draw(self.hero.texture, self.x, self.y, self.hero.sprite)
 end
+
+scene.push(game)
 ```
 
 The option `unitsPerMeter` says how many units of the design one meter spans along the view, so a hero of 1.8 meters is about 160 units high at 90. The option `pitch` is the angle that the camera looks down by, from 0 at the side of the models to a quarter turn right over them, and `yaw` turns the camera around them. One atlas has one angle and one light, as the art of one board has, and a game with two boards of different angles makes two atlases.

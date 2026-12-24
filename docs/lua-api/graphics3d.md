@@ -192,7 +192,7 @@ local graphics3d = require('haylen.graphics3d')
 local mirror = {lowerLeft = m.vec3(-1, 0, -3), lowerRight = m.vec3(1, 0, -3), upperLeft = m.vec3(-1, 2, -3)}
 local reflection = graphics.newRenderTarget(512, 512, {filter = 'linear'})
 
-function scene:render()
+function Scene:render()
     local mirrored = graphics3d.reflect(camera, mirror)
     if mirrored then
         graphics.beginCapture(reflection)
@@ -1316,7 +1316,7 @@ local ship = assets.load('models/ship.glb'):instantiate(tree)
 local cockpit = ship:find('Cockpit'):component('camera3d')
 local camera = graphics3d.newCamera()
 
-function MyScene:draw()
+function MyScene:render()
     graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(cockpit, camera))
 end
 ```
@@ -1628,7 +1628,7 @@ local right = graphics3d.newCamera({position = group.position, viewport = {x = 0
 left.rotation = m.fromAxisAngle(m.up(), 0.4)
 right.rotation = m.fromAxisAngle(m.up(), -0.4)
 
-function scene:render()
+function Scene:render()
     graphics3d.renderGroup(world, group, {left, right})
 end
 ```
@@ -1653,7 +1653,7 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(0, 0, 0)})
 
-function scene:render()
+function Scene:render()
     if self.session.shown then
         graphics3d.renderSession(world, self.session, camera, {mirror = true})
     end
@@ -5622,7 +5622,7 @@ A list or a table that a property returns is a copy, so a change of it reaches t
 ```lua
 local sea = world:addWater({material = surface, waves = field.waves})
 
-function scene:update(dt)
+function Scene:update(dt)
     sea.time = field.time
     sea.exclusions = field:exclusionBoxes()
     sea.pushers = {{center = duck.position, radius = 0.4, depth = 0.05}}

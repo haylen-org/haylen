@@ -27,8 +27,9 @@ The terrain comes from a [`.terrain3d` file](../lua-api/terrain3d.md#terrain-fil
 
 ```lua
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
-function scene:enter()
+function Scene:enter()
     nodes3d.tree(scene.world(self)):add({
         name = 'valley',
         position = {-512, 0, -512},
@@ -59,7 +60,7 @@ print(hill:heightAt(32, 32)) -- nil
 
 ## Level of detail
 
-Drawing every cell of a large terrain wastes the GPU on ground far away. The level of detail splits the terrain into a quadtree of chunks. The smallest chunks, at level 0, take every sample, and each level above doubles the side of a chunk and takes every second sample, so every chunk has the same count of triangles. A chunk splits into four while the viewer is closer to it than `lodDistance` times its side, which gives small chunks near the viewer and large ones far away.
+Drawing every cell of a large terrain wastes the GPU on ground far away. The level of detail splits the terrain into chunks, squares that each split into four smaller ones, which is called a quadtree. The smallest chunks, at level 0, take every sample, and each level above doubles the side of a chunk and takes every second sample, so every chunk has the same count of triangles. A chunk splits into four while the viewer is closer to it than `lodDistance` times its side, which gives small chunks near the viewer and large ones far away.
 
 Where a small chunk meets a large one, the large chunk has half the vertices on that edge. The selection keeps chunks that touch within one level of each other, and marks in `stitches` the edges that meet a coarser chunk. The mesh of such an edge places its extra vertices on the straight line between the samples that the coarser chunk keeps, so the two chunks share the same edge and no crack opens between them. The field `finerEdges` marks the edges that meet a finer chunk in the same way.
 
@@ -227,7 +228,7 @@ ground:set('terrain_colors', colors)
 ground:set('terrain_normals', normals)
 local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness = 0.7}}, stochasticCell = 6})
 
-function scene:update(dt)
+function Scene:update(dt)
     surface:update(meadow, ground)
 end
 ```
@@ -296,7 +297,7 @@ stream:on('failed', function(tile)
     print('No ground at ' .. tile.column .. ', ' .. tile.row .. '. ' .. tile.error)
 end, {owner = self})
 
-function scene:update(dt)
+function Scene:update(dt)
     stream:update(self.boat.position)
 end
 ```
@@ -364,6 +365,8 @@ What stands on the ground, such as houses, props and bodies, streams as the [cel
 In a [large world](world-cells.md) whose origin moves, a grid without the component of a node moves with it through its `position`, and so does the `position` of a terrain that stands alone. The chunks that already draw are instances of the render world, which move by themselves.
 
 ```lua
+local events = require('haylen.events')
+
 events.on('originShifted', function(event)
     land.position = event.offset:rebase(land.position)
 end, {owner = self})

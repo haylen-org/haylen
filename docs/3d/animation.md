@@ -1,13 +1,13 @@
 # 🏃 3D animation
 
-This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses and the additive layers that add one clip over another, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the script nodes that blend their layers and the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
+This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, timelines that play a whole cinema scene, skeletons with their poses and the additive layers that add one clip over another, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the script nodes that blend their layers and the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
 
 ## Tracks
 
 A track holds the keys of one property of one target. A key is a time in seconds and a value. The target names a node or a bone, such as `Hips`, and the property names what moves:
 
 - `position`, `rotation` and `scale` move the transform of a node or a bone.
-- `weights` moves the morph weights of a mesh.
+- `weights` moves the weights of the [morph targets](#morph-targets) of a mesh, the shapes that bend it, such as a smile.
 - `visible`, with boolean keys, shows and hides a node with its descendants.
 - A path `<component>.<property>` names a property of a component of the target node, such as `mesh3d.tint`, `light3d.intensity` or `camera3d.fieldOfView`, which an [animator](#animators-on-nodes) writes. Tracks of booleans and strings write any such property that holds one, and the other types write the ones that tweens animate.
 - Any other path names a value that no component holds, such as `mood`, which the app reads, or a track that a plugin adds by name.
@@ -119,7 +119,7 @@ A `ClipPlayer3D` runs one clip over time. Each `player:update(dt)` moves its tim
 
 A negative speed plays backward, and the player wraps or turns at the start the same way. A paused player keeps its time and reports nothing. Setting `player.time` moves the player without passing the events between, and the next update reports the events at that time.
 
-Events reach the listeners of `player:on('event', listener, {owner = owner})` as `{name, time, data}`, in the order the player passes them, on the frame thread inside the update. A listener ends with its owner, so nothing runs for a scene that is gone. An update far longer than the clip, such as after the app was in the background, reports the events of the last three passes it makes, as the 2D skeletons do.
+Events reach the listeners of `player:on('event', listener, {owner = owner})` as `{name, time, data}`, in the order the player passes them, on the frame thread inside the update. A listener ends with its owner, so nothing runs for a scene that is gone. An update far longer than the clip, such as after the app was in the background, reports the events of the last three passes it makes, as the 2D skeletons do. A glTF file holds no events, so the app gives a clip its own, as this example does for the steps of a walk:
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -127,7 +127,15 @@ local gltf = require('haylen.gltf')
 local scene = require('haylen.scene')
 
 local document = gltf.read('models/robot.glb')
-local walk = animation3d.clipFromGltf(document, document.animations[1])
+local source = animation3d.clipFromGltf(document, document.animations[1])
+local walk = animation3d.newClip({
+    name = source.name,
+    tracks = source.tracks,
+    events = {
+        {time = 0.1, name = 'step', data = {foot = 'left'}},
+        {time = 0.6, name = 'step', data = {foot = 'right'}},
+    },
+})
 local player = animation3d.newClipPlayer(walk, {loop = 'loop', speed = 1.2})
 
 scene.push({
@@ -195,7 +203,7 @@ A pose that code of the app computes for every bone at once, such as the answer 
 
 An additive layer adds the motion of one clip over the pose that another clip gave, such as a wave of the arm over a walk, a breath over any idle or a flinch over a run. The clip of the layer is an additive clip, which `clip:toAdditive(reference)` makes from a clip and the pose of a reference, so it holds only what changes from that pose.
 
-`pose:sampleAdditive(clip, time, {weight, mask})` adds an additive clip at a time over the bones that the pose holds, after `pose:sample` wrote the base. The `weight`, from 0 to 1, says how much of the layer shows: each position adds the weight times the difference, each rotation turns by the turn of the clip slerped from no turn by the weight, and each scale multiplies by the ratio of the clip raised to the weight. A `mask` names the bones that the layer moves, each with a weight of its own from 0 to 1, so a wave moves the arm and the shoulder and leaves the legs to the walk, and a bone that the mask leaves out keeps the base. A layer of a weight that rises from 0 to 1 over a few frames blends in without a jump.
+`pose:sampleAdditive(clip, time, {weight, mask})` adds an additive clip at a time over the bones that the pose holds, after `pose:sample` wrote the base. The `weight`, from 0 to 1, says how much of the layer shows: each position adds the weight times the difference, each rotation turns by that share of the turn of the clip, and each scale multiplies by the ratio of the clip raised to the weight. A `mask` names the bones that the layer moves, each with a weight of its own from 0 to 1, so a wave moves the arm and the shoulder and leaves the legs to the walk, and a bone that the mask leaves out keeps the base. A layer of a weight that rises from 0 to 1 over a few frames blends in without a jump.
 
 The difference of a clip made additive against its own pose at a time, added over that pose at full weight, brings the clip back, and at half the weight it plays half its motion around that pose. An override layer is the other kind: `pose:sampleBlend(clip, time, {weight, mask})` moves each bone of its mask the share of its weight toward a plain clip, such as an aim that takes over the spine of a run.
 
@@ -376,7 +384,7 @@ A walk that a clip carries across the ground leaves the character behind once th
 - A clip that loops wraps without a jump, however many passes an update covers.
 
 ```lua
-animator.skeleton = hero
+animator.skeleton = skeleton
 animator:addClip(walk)
 animator.rootMotion = {bone = 'hips'}
 animator.clip = walk.name
@@ -389,13 +397,13 @@ local m = require('haylen.math')
 
 animator.rootMotion = {bone = 'hips', moveNode = false}
 
-function scene:update(seconds)
+function Scene:update(seconds)
     local delta = animator.rootDelta
     if delta.seconds > 0 then
-        local velocity = hero.velocity
+        local velocity = character.velocity
         local move = delta.position / delta.seconds
-        hero.velocity = {move.x, velocity.y, move.z}
-        hero.rotation = hero.rotation * m.fromAxisAngle(m.up(), delta.turn)
+        character.velocity = {move.x, velocity.y, move.z}
+        character.rotation = character.rotation * m.fromAxisAngle(m.up(), delta.turn)
     end
 end
 ```
@@ -480,7 +488,7 @@ animator:addModifier('plant', {kind = 'plant', bone = 'RightHand'}, {target = ra
 
 ### Modifiers of plugins
 
-A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update:
+A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update. Its struct `DriftSettings` reads the name `bone` and the number `share` from the JSON of the description and keeps the index of the bone:
 
 ```cpp
 #include "haylen/3d/animation/SkeletonModifier3DProvider.hpp"
@@ -715,23 +723,26 @@ A timeline player plays a timeline on the nodes under a root, which [`animation3
 
 Setting the time of a player shows the timeline at that time at once, without the events between, as a scrub of a tool does, so an editor drags the time of a player and the stage follows. A time set and a pause stop the sounds that play, and the next update that plays forward goes on with each sound from the point that matches the time, at the pitch of its component, so a sequence entered in its middle sounds as one played from its start. A sequence that plays backward is silent. The app updates a player in the update of its scene, before the animators of the nodes sample their clips in that frame, and an app that redraws on change draws while a player moves. An editor of scenes changes a timeline while it plays with [`timeline:replace`](../lua-api/animation3d.md#timelinereplacedescription), which moves each player of it to the new one at the time it reached. In development, a saved `.timeline` file reloads into the timeline that every load of the file shares, and each player of it moves to the new timeline at the time it reached, while a file that some player cannot play fails the reload and leaves every player as it was.
 
+This scene plays the sequence above on a [prefab](nodes.md), a saved tree of nodes, whose root holds the nodes `hero`, `door`, `lamp` and `cameras`:
+
 ```lua
 local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        self.stage = nodes3d.tree(scene.world(self)):find('stage')
+        self.stage = nodes3d.tree(scene.world(self)):instantiate(assets.load('cinema/stage.prefab'))
         self.player = animation3d.newTimelinePlayer(animation3d.newTimeline('cinema/entrance.timeline'), self.stage)
         self.player:on('event', function(event) print('Show the title at ' .. event.time .. ' seconds.') end, {owner = self})
     end,
     update = function(self, dt)
         self.player:update(dt)
     end,
-    draw = function(self)
-        graphics3d.render(scene.world(self), graphics3d.camera(self.player.camera:component('camera3d')))
+    render = function(self)
+        graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(self.player.camera:component('camera3d')))
     end,
 })
 ```

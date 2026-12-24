@@ -381,7 +381,7 @@ local m = require('haylen.math')
 local wall = graphics3d.newMaterial({preset = 'brick', values = {pattern_size = m.vec3(0.3, 0.1, 0.3)}})
 local ghost = graphics3d.newMaterial({preset = 'dissolve', values = {dissolve_amount = 0}})
 
-function scene:update(dt)
+function Scene:update(dt)
     ghost:set('dissolve_amount', math.min(1, ghost:get('dissolve_amount') + dt * 0.5))
 end
 ```
@@ -465,8 +465,8 @@ A camera that follows a character loses it behind walls. The preset `'seeThrough
 ```lua
 local wall = graphics3d.newMaterial({preset = 'brick', alphaMode = 'hashed'})
 
-function scene:update(dt)
-    local chest = hero.position + m.vec3(0, 1, 0)
+function Scene:update(dt)
+    local chest = self.player.worldPosition + m.vec3(0, 1, 0) -- The node of the character.
     camera:updateParameters('see_through', {see_through_target = {chest.x, chest.y, chest.z, 1.5}})
 end
 ```
@@ -496,7 +496,7 @@ The function [`graphics3d.addShieldHit`](../lua-api/graphics3d.md#graphics3dadds
 local shield = graphics3d.newMaterial({preset = 'shield'})
 local bubble = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1.5})), materials = {shield}})
 
-function scene:shotHit(point)
+function Scene:shotHit(point)
     graphics3d.addShieldHit(shield, point - ship.position, world.time)
 end
 ```

@@ -18,7 +18,7 @@ Every one of these is a default. An app turns each off, or on for a player whose
 
 ## Less motion
 
-A camera that moves by itself makes some people sick. While the person asks the system for less motion, [`shake:apply`](../lua-api/graphics3d.md#shakeapplycamera-dt-options) leaves the camera where its control placed it, and the trauma of the shake fades all the same, so the game reads the same `trauma` for a sound or the rumble of a gamepad.
+A camera that moves by itself makes some people sick. While the person asks the system for less motion, [`shake:apply`](../lua-api/graphics3d.md#shakeapplycamera-dt-options) leaves the camera where its control placed it. The `trauma` of the shake, the strength that every hit adds to, fades all the same, so the game still reads it for a sound or the rumble of a gamepad.
 
 The motion that the person asks for stays: a camera still turns with the mouse and follows the character. The option `reducedMotion` of the shake and of the [input of a control](../lua-api/graphics3d.md#cameracontrol3d) takes the place of the setting of the system, so an app offers its own switch:
 

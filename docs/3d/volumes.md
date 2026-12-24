@@ -104,7 +104,7 @@ Keep these in mind:
 
 ## Fire
 
-A fire gives light instead of taking it. Turn `lit` off, and raise the `emission`, which adds light of the color of each value, so the hottest values glow through the [bloom](post-processing.md#bloom) of the camera. The `noise` eats into the values and drifts through the box, so a still body of heat becomes flames:
+A fire gives light instead of taking it. Turn `lit` off, and raise the `emission`, which adds light of the color of each value, so the hottest values glow through the [bloom](post-processing.md#bloom) of the camera. The `noise` eats into the values and drifts through the box, so a still body of heat becomes flames. The data `heat` of the example holds values that are high in the middle of the box and fall off to its sides, as the `ball` above does:
 
 ```lua
 local m = require('haylen.math')

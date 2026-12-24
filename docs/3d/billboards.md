@@ -60,7 +60,7 @@ local name = world:addText({
     depthTest = false,
 })
 
-function scene:update()
+function Scene:update()
     name.transform = m.compose(hero.worldPosition + m.vec3(0, 1.9, 0))
 end
 ```
@@ -90,7 +90,7 @@ local walk = atlas:animation('walk')
 local fighter = world:addSprite({texture = walk.texture, frame = walk:frameData(1), pixelsPerMeter = 290, billboard = 'cylindrical'})
 local time, shown = 0, 1
 
-function scene:update(dt)
+function Scene:update(dt)
     time = time + dt
     local frame = walk:frameAt(time)
     if frame ~= shown then
@@ -123,7 +123,7 @@ A [rich text](../graphics/text.md#markup) of `graphics2d.newRichText` takes the 
 local words = graphics2d.newRichText('[b][gradient=#FFFFE9A8,#FFFFC93C]Harbor[/gradient][/b] [wave]opens[/wave]', {size = 40})
 world:addText({richText = words, transform = m.compose({0, 2.3, -0.89})})
 
-function scene:update(dt)
+function Scene:update(dt)
     words:update(dt)
 end
 ```
@@ -145,7 +145,7 @@ end
 local rim = graphics3d.newTextPath(m.spline3d(circle, {closed = true}))
 local round = world:addText({text = 'Round one, ring the bell!', style = {size = 24}, path = rim})
 
-function scene:update(dt)
+function Scene:update(dt)
     rim.offset = rim.offset + 0.12 * dt
     round.path = rim
 end

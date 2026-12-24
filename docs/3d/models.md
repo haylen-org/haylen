@@ -657,7 +657,7 @@ local tour = house:find('Tour'):component('camera3d')
 local camera = graphics3d.newCamera()
 house:find('Hall Lamp'):component('light3d'):set('intensity', 80)
 
-function scene:render()
+function Scene:render()
     graphics3d.render(world, graphics3d.camera(tour, camera))
 end
 ```

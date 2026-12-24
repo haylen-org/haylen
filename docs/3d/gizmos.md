@@ -47,7 +47,7 @@ A gizmo shows the handles of one mode at a time:
 | `rotate` | A ring around each axis and a larger ring around the view. | A ring turns the target around its axis, and the ring of the view around the line from the eye. |
 | `scale` | A handle with a cube along each axis and a cube at the center. | A handle scales the target along its axis, and the cube at the center on every axis at once. |
 
-Each handle has a name, such as `moveX`, `moveXY`, `moveView`, `rotateY`, `rotateView`, `scaleZ` or `scaleUniform`, which the properties `held`, `hovered` and `focus` report. The axes are red for `x`, green for `y` and blue for `z`, and the handles that follow the view are white. The handle under the pointer, held or picked by the keys turns yellow, and the other handles fade while one is held.
+Each handle has a name, such as `moveX`, `moveXY`, `moveView`, `rotateY`, `rotateView`, `scaleZ` or `scaleUniform`, which the properties `held`, `hovered` and `focus` report. The axes are red for `x`, green for `y` and blue for `z`, and the handles that follow the view are white. The handle that is held, under the pointer or picked by the keys turns yellow, and the other handles fade while one is held.
 
 The option `modes` lists the modes a gizmo offers, and `moveAxes`, `rotateAxes` and `scaleAxes` hide the axes a mode does not need. A thing that slides on the ground moves along `x` and `z` alone:
 

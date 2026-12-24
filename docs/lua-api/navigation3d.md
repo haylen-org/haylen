@@ -1321,7 +1321,7 @@ Throws the arc along the `Ray3D` of the aim, casts it into `world`, a `PhysicsWo
 ```lua
 local arc = navigation3d.newTeleportArc({speed = 7})
 
-function scene:update(dt)
+function Scene:update(dt)
     local source = self.session.inputSources[1]
     if not source or not source.aim.tracked then
         return

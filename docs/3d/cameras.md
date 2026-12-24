@@ -88,7 +88,7 @@ local visible = viewport.visibleRect()
 local pane = {x = visible.x - 200, y = visible.y, width = 800, height = visible.height}
 camera.viewport = {x = (pane.x - visible.x) / visible.width, y = 0, width = pane.width / visible.width, height = 1}
 
-function scene:render()
+function Scene:render()
     graphics3d.render(world, camera)
 end
 ```
@@ -117,7 +117,7 @@ local above = graphics3d.newCamera({projection = 'orthographic', orthographicSiz
 -- The top of the map points along negative z, since a camera that looks straight down needs a direction for the top of its view.
 above:lookAt(m.vec3(0, 0, 0), m.vec3(0, 0, -1))
 
-function scene:render()
+function Scene:render()
     graphics3d.render(world, first)
     graphics3d.render(world, second)
     graphics3d.render(world, mirror, {order = 1})
@@ -138,9 +138,9 @@ local timer = require('haylen.timer')
 
 local monitor = graphics.newRenderTarget(320, 180, {filter = 'linear'})
 local due = true
-timer.every(0.25, function() due = true end, {owner = scene})
+timer.every(0.25, function() due = true end, {owner = Scene})
 
-function scene:render()
+function Scene:render()
     if due then
         due = false
         graphics.beginCapture(monitor)
@@ -171,7 +171,7 @@ for index = 0, 2 do
     panes[#panes + 1] = pane
 end
 
-function scene:render()
+function Scene:render()
     graphics3d.renderGroup(world, group, panes)
 end
 ```
@@ -271,7 +271,7 @@ local tool = world:add({mesh = blade, materials = {steel}, layers = 2, castsShad
 local eye = graphics3d.newCamera({position = m.vec3(0, 1.6, 2), fieldOfView = 1.2, layers = 1})
 local held = graphics3d.newCamera({fieldOfView = 0.8, nearPlane = 0.05, farPlane = 5, clear = 'depth', layers = 2})
 
-function scene:render()
+function Scene:render()
     held.position, held.rotation = eye.position, eye.rotation
     tool.transform = eye.worldMatrix * m.compose({0.22, -0.18, -0.45})
     graphics3d.render(world, eye)
@@ -352,7 +352,7 @@ local glass = graphics3d.newMesh({
 })
 world:add({mesh = glass, materials = {graphics3d.newMaterial({model = 'unlit', baseColorTexture = reflection.texture})}})
 
-function scene:render()
+function Scene:render()
     local mirrored = graphics3d.reflect(camera, corners)
     if mirrored then
         graphics.beginCapture(reflection)
@@ -414,7 +414,7 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {eye
 local left = camera:eyeViewMatrix('left')
 local right = camera:eyeProjectionMatrix('right', 960, 1080)
 
-function scene:render()
+function Scene:render()
     graphics3d.render(world, camera)
 end
 ```
@@ -434,7 +434,7 @@ local graphics3d = require('haylen.graphics3d')
 local lenses = {displayWidth = 0.146, displayDistance = 0.042, distortion = m.vec2(0.3, 0.4), aberration = m.vec2(-0.006, 0.014)}
 local camera = graphics3d.newCamera({stereo = {layout = 'lenses', lenses = lenses}})
 
-function scene:update()
+function Scene:update()
     local viewer = session.viewer
     if viewer then
         camera.position = viewer.position
@@ -442,7 +442,7 @@ function scene:update()
     end
 end
 
-function scene:render()
+function Scene:render()
     graphics3d.render(world, camera)
 end
 ```
@@ -711,7 +711,7 @@ function MyScene:update(dt)
     mast.rotation = m.fromAxisAngle(m.up(), yaw)
 end
 
-function MyScene:draw()
+function MyScene:render()
     graphics3d.render(graphics3d.renderWorld(scene.world(self)), graphics3d.camera(lens, camera))
 end
 ```

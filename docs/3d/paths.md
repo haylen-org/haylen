@@ -20,8 +20,11 @@ This guide explains the components that put 3D nodes in relation to other things
 The component `path3d` gives a node a curve through `points`, which lie in meters in the space of the node, so the path moves, turns and scales with it. The points are the points of a [`Spline3D`](../lua-api/math.md#mspline3dpoints-options), and so are its options: `kind` is `'catmullRom'` by default, a smooth curve through every point, and `closed` brings the end back to the start.
 
 ```lua
+local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
+local tree = nodes3d.tree(scene.world(self))
 local track = tree:add({name = 'Track', position = m.vec3(0, 1, 0)})
 local path = nodes3d.path(track:addComponent('path3d', {
     points = {{0, 0, 0}, {10, 2, -5}, {20, 0, -5}, {30, 0, 5}},
@@ -46,7 +49,8 @@ The property `orientation` decides what up means along the curve:
 The list `tilts` leans the path about its way ahead at its points, in radians, where a positive angle leans to the right. The angles between two points ease from one to the other, and the points after the last angle of the list do not lean:
 
 ```lua
-track:addComponent('path3d', {points = curve, tilts = {0, math.rad(20), math.rad(35), 0}})
+local rails = tree:add({name = 'Rails'})
+rails:addComponent('path3d', {points = {{0, 0, 0}, {10, 2, -5}, {20, 0, -5}, {30, 0, 5}}, tilts = {0, math.rad(20), math.rad(35), 0}})
 ```
 
 ## Moving along a path

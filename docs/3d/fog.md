@@ -86,7 +86,7 @@ The fog needs a `scattering` above 0, since a fog that scatters nothing has no l
 
 ### How the grid works
 
-The view cuts the space in front of the camera into a grid: squares of 16 by 16 pixels across the image, and 64 slices along the distance at the quality `high`, thin near the camera and thicker far from it. A compute program works out the light in each cell, and a second one adds the cells up from the eye on. A surface then reads the fog in front of it with a few reads, whatever the count of the lights.
+The view cuts the space in front of the camera into a grid: squares of 16 by 16 pixels across the image, and 64 slices along the distance at the quality `high`, thin near the camera and thicker far from it. A compute program, which runs on the GPU without drawing, works out the light in each cell, and a second one adds the cells up from the eye on. A surface then reads the fog in front of it with a few reads, whatever the count of the lights.
 
 - The grid ends at `volumetricDistance`. Behind it the formula goes on with the glow of the sun, so the fog never stops. A shorter distance gives thinner slices and sharper shafts.
 - A beam narrower than a cell looks soft. The `fog` of the [quality](rendering.md#quality) sets the size of the cells and the count of the slices, and `volumetricFog` of `graphics3d.capabilities().features` tells whether the device runs the grid.
