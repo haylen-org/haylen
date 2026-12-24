@@ -94,11 +94,11 @@ bool Jobs::isOutOfTime(lua_State* L) const {
     return !current->isActive() || std::chrono::steady_clock::now() >= deadline;
 }
 
-// Jobs take turns in order, so a job that used the whole budget goes last on the next frame. The first turn of a frame always runs, so the jobs move on even in a frame whose thread was held up past the budget.
 bool Jobs::isAnimating() const {
     return !jobs.empty();
 }
 
+// Jobs take turns in order, so a job that used the whole budget goes last on the next frame. The first turn of a frame always runs, so the jobs move on even in a frame whose thread was held up past the budget.
 void Jobs::update() {
     // Jobs that the app cancelled or whose owner ended leave the line before the turns. The variables that close with a job may spawn others at the end of the line.
     for (std::size_t index = 0, count = jobs.size(); index < count; ++index) {

@@ -122,7 +122,6 @@ class Mesh3DBinding final {
     [[nodiscard]] static haylen::graphics3d::MeshData3D::VertexStream readStream(lua_State* L, int value, haylen::graphics3d::MeshData3D::Semantic semantic);
     static void readJoints(lua_State* L, int value, haylen::graphics3d::MeshData3D& data);
 
-    // Reads indices from a list that counts the vertices from 1 or from bytes of the type.
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D::Submesh> readSubmeshes(lua_State* L, int value);
     [[nodiscard]] static haylen::graphics3d::Mesh3D::DrawRange readDrawRange(lua_State* L, int value);
 

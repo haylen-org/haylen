@@ -26,11 +26,11 @@
 
 namespace haylen::lua::development {
 
-// The module graph replaces `require` before the app loads any module, because the script plugin installs the modules before the app starts.
 void ModuleHotReload::addEvents(haylen::core::TypeRegistry& types) {
     types.add<ModuleReloaded>();
 }
 
+// The module graph replaces `require` before the app loads any module, because the script plugin installs the modules before the app starts.
 ModuleHotReload::ModuleHotReload(lua_State* L) : state(L) {
     graph.install(L);
 }

@@ -38,9 +38,10 @@ class MixerValues final {
     // Returns the bus of a mixer that the name names, or nothing when the mixer has no such bus, so a part of the engine refuses it with a sentence of its own.
     [[nodiscard]] static std::optional<HaylenHandle> findBus(const MixerClient& mixer, std::string_view name);
 
-    // Throws `core::ContractError` with `stale` for the handle 0, which names no bus.
     [[nodiscard]] static Mixer::Zone toZone(const MixerClient::Zone& value);
     [[nodiscard]] static MixerClient::Zone fromZone(const Mixer::Zone& value) noexcept;
+
+    // Throws `core::ContractError` with `stale` for the handle 0, which names no bus.
     [[nodiscard]] static Mixer::BusId toBus(HaylenHandle bus);
     [[nodiscard]] static HaylenHandle fromBus(Mixer::BusId bus) noexcept;
 
