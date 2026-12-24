@@ -165,7 +165,7 @@ Every structure answers the same questions:
 
 The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay, which keeps lockstep multiplayer and replays in step.
 
-The function `accept` of `structure:nearest` finds the closest entity that passes a test, without listing every entity. It may also clean up the entities it skips.
+The function `accept` of `structure:nearest` finds the closest entity that passes a test. The search first sorts every entity within `maxDistance`, so give it the reach that the search needs. The function may also clean up the entities it skips.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
