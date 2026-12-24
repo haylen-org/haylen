@@ -12711,7 +12711,14 @@ void Renderer3D::State::drawBackgroundFog(const View& view) {
     gpu.applyBindings(bindings);
 
     SkyFogBlock block{.toWorld = {}, .place = getSkyPlace(view)};
-    std::ranges::copy(getSkyToWorld(view).values, block.toWorld.begin());
+    if (view.camera.projection == Camera3D::Projection::Orthographic) {
+        // The rays of the view run parallel, so every pixel takes the direction of the view.
+        const math::Vec3 forward = view.camera.getForward();
+        block.toWorld = {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, forward.x, forward.y, forward.z, 1.0F};
+    } else {
+        std::ranges::copy(getSkyToWorld(view).values, block.toWorld.begin());
+    }
+
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     if (view.eyeLayer == 0) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
