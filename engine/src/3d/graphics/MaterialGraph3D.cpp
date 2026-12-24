@@ -392,10 +392,43 @@ void MaterialGraph3D::findCycles(const core::Json& nodes, std::string_view subgr
         }
     }
 
-    const auto isRead = [&reads](const std::string& id) { return std::ranges::any_of(reads, [&id](const auto& entry) { return entry.second.contains(id); }); };
-    const auto isFree = [&reads, &isRead](const auto& entry) { return !isRead(entry.first) || std::ranges::none_of(entry.second, [&reads](const std::string& source) { return reads.contains(source); }); };
-    for (auto free = std::ranges::find_if(reads, isFree); free != reads.end(); free = std::ranges::find_if(reads, isFree)) {
-        reads.erase(free);
+    std::map<std::string, std::set<std::string>> readers;
+    for (const auto& [id, sources] : reads) {
+        for (const std::string& source : sources) {
+            readers[source].insert(id);
+        }
+    }
+
+    std::vector<std::string> free;
+    for (const auto& [id, sources] : reads) {
+        if (sources.empty() || !readers.contains(id)) {
+            free.push_back(id);
+        }
+    }
+
+    // A node that goes leaves the lists of its sources and of its readers, each of which goes too once its own list is empty.
+    while (!free.empty()) {
+        const std::string id = std::move(free.back());
+        free.pop_back();
+        const auto sources = reads.extract(id);
+        if (sources.empty()) {
+            continue;
+        }
+
+        for (const std::string& source : sources.mapped()) {
+            readers[source].erase(id);
+            if (readers[source].empty()) {
+                free.push_back(source);
+            }
+        }
+
+        for (const std::string& reader : readers[id]) {
+            const auto entry = reads.find(reader);
+            entry->second.erase(id);
+            if (entry->second.empty()) {
+                free.push_back(reader);
+            }
+        }
     }
 
     if (reads.empty()) {
