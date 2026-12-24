@@ -30,6 +30,7 @@ local kSearches = {
     {name = 'A*', scope = 'aStar', color = '#FF2FB3C4', width = 8},
     {name = 'Jump point search', scope = 'jumpPoint', color = '#FFF06292', width = 3},
 }
+Hpa.wallColor = '#FF7C8AAB'
 local kLegend = {x = 80, y = -400, width = 690, height = 800}
 
 function Hpa:enter()
@@ -60,6 +61,7 @@ end
 function Hpa:build()
     self.grid = navigation2d.newGrid(kSize, kSize)
     self.walls = {}
+    self.stroke, self.painted = nil, {}
     local noise = m.noise2d(self.random:integer(1, 9999))
     for row = 0, kSize - 1 do
         for column = 0, kSize - 1 do
@@ -78,6 +80,10 @@ function Hpa:build()
     self:search()
 end
 
+function Hpa:holdsFlag(column, row)
+    return column == self.start[1] and row == self.start[2] or column == self.goal[1] and row == self.goal[2]
+end
+
 function Hpa:setWall(column, row, wall)
     self.walls[row * kSize + column] = wall or nil
     self.grid:setWalkable({column, row}, not wall)
@@ -93,7 +99,7 @@ end
 
 function Hpa:repaint()
     self.picture = picture.cells(kSize, kSize, function(column, row)
-        return self.walls[row * kSize + column] and '#FF7C8AAB' or '#FF262D3D'
+        return self.walls[row * kSize + column] and Hpa.wallColor or '#FF262D3D'
     end)
 end
 
@@ -119,13 +125,11 @@ end
 function Hpa:paint()
     local pointer = self.pointer
     self.board:stroke(pointer, function(column, row)
-        if column == self.start[1] and row == self.start[2] or column == self.goal[1] and row == self.goal[2] then
-            return
-        end
-        for dy = 0, 1 do
-            for dx = 0, 1 do
-                if self.board:contains(column + dx, row + dy) then
-                    self:setWall(column + dx, row + dy, true)
+        for y = row, math.min(row + 1, kSize - 1) do
+            for x = column, math.min(column + 1, kSize - 1) do
+                if not self.walls[y * kSize + x] and not self:holdsFlag(x, y) then
+                    self:setWall(x, y, true)
+                    self.painted[#self.painted + 1] = self.board:cellRect(x, y)
                 end
             end
         end
@@ -134,7 +138,7 @@ function Hpa:paint()
     end)
     if pointer.released and self.stroke then
         local box = self.stroke
-        self.stroke = nil
+        self.stroke, self.painted = nil, {}
         profiler.beginScope('hpaUpdate')
         self.router:update({box[1], box[2]}, {math.min(box[3], kSize - 1), math.min(box[4], kSize - 1)})
         profiler.endScope()
@@ -167,6 +171,10 @@ function Hpa:draw(area)
     local board = self.board
     graphics2d.drawShape({board.left - 8, board.top - 8, board.width + 16, board.height + 16}, {radius = 12, color = '#FF151A24', borderWidth = 3, borderColor = '#FF3A4560', layer = -1})
     board:drawPicture(self.picture)
+    -- The walls of a stroke show over the picture until its release paints them into it.
+    for _, cell in ipairs(self.painted) do
+        graphics2d.drawRect(cell, Hpa.wallColor)
+    end
     if self.showClusters then
         for index = kClusterSize, kSize - 1, kClusterSize do
             local offset = index * kCell
