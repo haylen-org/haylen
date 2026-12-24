@@ -225,14 +225,13 @@ function casts.shapes(test)
         local hit = test.world:castShape(test.sweeps[name], {origin[1], y}, {tx, ty}, {rotation = rotation})
         local fraction = hit and hit.fraction or 1
         shapes[#shapes + 1] = {outline = outline, x = origin[1] + tx * fraction, y = y + ty * fraction, from = y}
-        summary[#summary + 1] = string.format('the %s %s', name, hit and string.format('after %d', math.floor(hit.distance + 0.5)) or 'never')
+        summary[#summary + 1] = string.format('the %s %s', name, hit and string.format('after %d units', math.floor(hit.distance + 0.5)) or 'never')
     end
     sweep('circle', -150, 0, {radius = 24})
     sweep('box', -50, 0.3, {{-24, -16}, {24, -16}, {24, 16}, {-24, 16}, rotation = 0.3})
     sweep('capsule', 50, 0, {{-20, 0}, {20, 0}, capsule = 16})
     sweep('triangle', 150, 0, {{0, -26}, {26, 20}, {-26, 20}})
-    local text = table.concat(summary, ', ')
-    return {shapes = shapes, summary = 'Swept toward the pointer, ' .. text .. ' units.'}
+    return {shapes = shapes, summary = string.format('Swept toward the pointer until they touch: %s.', table.concat(summary, ', '))}
 end
 
 -- A lidar of 720 rays around the pointer, written and read through float buffers and cast together on the job system.
