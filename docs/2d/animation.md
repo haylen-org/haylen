@@ -427,7 +427,11 @@ void StudioPlugin::start(haylen::core::Engine&) {
 
 void StudioPlugin::watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t hero) {
     const haylen::animation2d::Animators2DClient animators(animatorsObject);
-    const haylen::core::Variant description = haylen::core::Variant::fromMap({{"bone", "head"}, {"kind", "studio.aim"}, {"share", 0.2}});
+    const haylen::core::Variant description = haylen::core::Variant::fromMap({
+        {"bone", haylen::core::Variant::fromString("head")},
+        {"kind", haylen::core::Variant::fromString("studio.aim")},
+        {"share", haylen::core::Variant::fromNumber(0.2)},
+    });
     animators.addModifier(tree, guard, "watch", description, {.weight = 1.0F, .targetNode = hero});
 }
 ```

@@ -269,7 +269,9 @@ A module changes the particles of an emitter in a way that its options cannot ex
 A module receives the arrays of the particles of the emitter as data views, so it reads and writes every particle in one call and the emitter allocates nothing for it. It runs after the particles moved and before the expired ones leave, so a module that sets the age of a particle to its lifetime ends it and fires its sub-emitters of death. A script names modules and never runs one, since a call across the Lua boundary for every update of every emitter would cost more than the particles themselves.
 
 ```cpp
+#include <cstddef>
 #include <span>
+#include <string_view>
 
 #include "haylen/2d/particles/ModuleProvider.hpp"
 #include "haylen/core/Engine.hpp"
@@ -286,6 +288,10 @@ class Wind final : public haylen::particles2d::ModuleProvider {
             value.x += strength * step.deltaSeconds;
         }
     }
+
+    // This module runs on the CPU alone, so it brings no compute program.
+    std::span<const std::byte> getKernel() noexcept override { return {}; }
+    std::string_view getKernelProgram() noexcept override { return {}; }
 
     float strength = 80.0F;
 };

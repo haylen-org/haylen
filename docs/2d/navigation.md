@@ -383,7 +383,7 @@ class CountingBackend final : public haylen::navigation2d::Backend2DProvider {
 void CountingPlugin::start(haylen::core::Engine&) {
     const haylen::navigation2d::Backends2DClient backends(backendsObject);
     backend = std::make_unique<CountingBackend>(backends.find("delaunay"));
-    backends.add(backend->getClient(), owner);
+    static_cast<void>(backends.add(backend->getClient(), owner));
 }
 ```
 

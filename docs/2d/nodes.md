@@ -524,6 +524,7 @@ const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .
 A type tells events too. It names them in the `events` of its description, and `emit` of `haylen.nodes.ComponentTypes` tells one of them for the component of a node, with a map of its fields. The hooks of scripts, `component:on` and the plugins that listen all hear it, as [events of components](../core/plugins.md#events-of-components) explains. This `run` tells that a spinner made a whole turn, for a type that names the event `turned`:
 
 ```cpp
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
 

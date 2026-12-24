@@ -1061,12 +1061,15 @@ void DrawingPlugin::start(haylen::core::Engine& engine) {
 A plugin of any language adds a format through the registry `haylen.graphics.VectorFormats` of the [plugin contract](../reference/contract.md) and the extension through `haylen.assets.Types`. The interface `VectorFormat` lists its extensions, recognizes a file and opens it as a `VectorPicture`, which paints into a view of exactly the bytes of the raster and writes its outlines into a sink. An image may outlive the plugin, so a picture holds everything that it needs itself until the engine calls its `release`.
 
 ```cpp
+#include <array>
+
 #include "haylen/assets/TypesClient.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/graphics/VectorFormatsClient.hpp"
 
-formats.add(drawing.getClient(), owner);
+const HaylenHandle format = formats.add(drawing.getClient(), owner);
 const std::array<HaylenString, 1> extensions{haylen::core::ContractValues::toC(".drawing")};
-types.addExtensions("vectorImage", extensions, owner);
+const HaylenHandle loading = types.addExtensions("vectorImage", extensions, owner);
 ```
 
 ## Text
