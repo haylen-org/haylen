@@ -1906,6 +1906,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ContractViewEffect3D.cpp
     src/3d/graphics/Copies3D.cpp
     src/3d/graphics/CopyBlocks3D.cpp
+    src/3d/graphics/CopyCulling3D.cpp
     src/3d/graphics/Crt3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
     src/3d/graphics/DebugShapes3D.cpp

@@ -31,6 +31,7 @@
 #include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/CloudVolumes3D.hpp"
+#include "3d/graphics/CopyCulling3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
@@ -635,14 +636,6 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 2> turn{};
     };
 
-    // The compute programs that cull copies, in the order of `kCullingPrograms`.
-    enum class CullingProgram : std::uint8_t {
-        Frustum,
-        Occlusion,
-        FirstLevel,
-        Level,
-    };
-
     struct SkyFogBlock {
         std::array<float, 16> toWorld{};
         std::array<float, 4> place{};
@@ -889,7 +882,6 @@ struct Renderer3D::State {
     void loadTiles();
     void loadClusters();
     void loadPreskinning();
-    void loadCulling();
     void loadExposure();
     void loadResolve();
     void forgetReady();
@@ -1089,19 +1081,8 @@ struct Renderer3D::State {
     void prepareReflectionEnvironments(ViewState3D& view);
     [[nodiscard]] bool writeReflectionEnvironments(ViewState3D& view);
     void follow(ViewState3D& view, const ViewState3D& leader) const;
-    void drawOccluders(ViewState3D& view) const;
-    [[nodiscard]] bool isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
     [[nodiscard]] math::Sphere3D getDrawnBounds(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
     void classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
-    [[nodiscard]] bool hidesCopies(const ViewState3D& view) const noexcept;
-    void collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
-    void askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
-    void prepareCulling();
-    void listCulling(ViewState3D& view) const;
-    static void cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts);
-    void writeCulling(ViewState3D& view);
-    [[nodiscard]] bool isCullingReady(InstanceCulling3D::Test test) const;
-    [[nodiscard]] gpu::Device::Pipeline getCullingPipeline(CullingProgram program) const;
     void cullCopies(ViewState3D& view);
     void drawPyramid(ViewState3D& view);
     void orderSplats();
@@ -1401,6 +1382,7 @@ struct Renderer3D::State {
     ViewFog3D viewFog;
     DetailLevels3D detailLevels;
     ViewOutput3D viewOutput;
+    CopyCulling3D copyCulling;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
@@ -1412,14 +1394,6 @@ struct Renderer3D::State {
     bool preskinned = false;
     bool bendsCasters = false;
     static constexpr std::string_view kPreskinProgram = "preskin3d";
-
-    // The compute programs that cull the copies of the draws of many copies, on a device whose `DeviceSupport3D::cullsCopies` says so, in the order of `CullingProgram`, and the surfaces that hide copies: the most that a view draws, the smallest share of the narrower side of the view that one covers and the most indices it draws, past which its draw costs more than it saves.
-    std::vector<graphics::ComputeProgram> cullingPrograms;
-    static constexpr std::array<std::string_view, 4> kCullingPrograms{"culling3d_frustum", "culling3d_occlusion", "culling3d_first_level", "culling3d_level"};
-    static constexpr std::size_t kMaxOccluders = 64;
-    static constexpr float kOccluderShare = 0.1F;
-
-    static constexpr std::uint32_t kMaxOccluderIndices = 300'000;
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
@@ -1558,7 +1532,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1964,7 +1938,7 @@ void Renderer3D::State::loadShaders() {
     loadTiles();
     loadClusters();
     loadPreskinning();
-    loadCulling();
+    copyCulling.loadCulling();
     extensions.loadToneMappings();
     loadExposure();
     loadResolve();
@@ -1988,16 +1962,6 @@ void Renderer3D::State::loadPreskinning() {
         graphics::Shader shader = shared.shaders.get(kPreskinProgram);
         shader.prepare(shared.device);
         preskinProgram.emplace(shared.device, std::move(shader), kPreskinProgram);
-    }
-}
-
-void Renderer3D::State::loadCulling() {
-    if (shared.deviceSupport.cullsCopies()) {
-        graphics::Shader shader = shared.shaders.get("culling3d");
-        shader.prepare(shared.device);
-        for (const std::string_view name : kCullingPrograms) {
-            cullingPrograms.emplace_back(shared.device, shader, name);
-        }
     }
 }
 
@@ -3424,7 +3388,7 @@ void Renderer3D::State::cull(ViewState3D& view) const {
         joinRuns(transparent, view.stream, instances, true);
     }
 
-    askCulling(view, instances);
+    copyCulling.askCulling(view, instances);
 }
 
 // The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing. A mesh that streams its levels hears which one it needs and shows the finest that it holds until then.
@@ -4043,148 +4007,10 @@ void Renderer3D::State::classify(ViewState3D& view, const RenderWorld3D::Instanc
                 continue;
             }
 
-            verdict = culled && isOccluded(view, instances, place, drawn) ? ViewState3D::Verdict::Occluded : ViewState3D::Verdict::Visible;
+            verdict = culled && copyCulling.isOccluded(view, instances, place, drawn) ? ViewState3D::Verdict::Occluded : ViewState3D::Verdict::Visible;
         }
     });
     // clang-format on
-}
-
-// The surfaces of a view hide its copies on a device whose compute programs read the depth pyramid beside the other buffers. The views of a group camera share their draws and each sees past the occluders from its own eye, so they test the frustum of the group alone.
-bool Renderer3D::State::hidesCopies(const ViewState3D& view) const noexcept {
-    const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();
-    return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && shared.deviceSupport.samplesDepth();
-}
-
-// The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself. No app asks for a surface to hide copies, so one whose shader draws no depth alone, such as a sky, is never picked.
-void Renderer3D::State::collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
-    std::vector<std::pair<float, std::uint32_t>>& shares = view.occluderShares;
-    shares.clear();
-    const float scale = ViewState3D::getProjectionScale(view);
-    for (std::uint32_t index = 0; index < view.draws.size(); ++index) {
-        const DrawItem3D& draw = view.draws[index];
-        if (DrawItem3D::getDrawQueue(draw) != DrawItem3D::Queue::Opaque) {
-            break;
-        }
-
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        const Material3D::Options& options = material.getOptions();
-        const bool plain = draw.pass == 0 && draw.part == DrawItem3D::Part::Surface && draw.shells == 0 && draw.fade == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
-        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || ViewState3D::isUntoned(material) || !material.hasCaster() || !DrawItem3D::writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
-            continue;
-        }
-
-        const Mesh3D& mesh = instances.meshes[draw.place];
-        const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
-        if (!range || range->count > kMaxOccluderIndices / draw.copies) {
-            continue;
-        }
-
-        float share = 0.0F;
-        for (std::uint32_t member = 0; member < draw.copies; ++member) {
-            const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            share = std::max(share, ViewState3D::getShare(view, instances.bounds[place], scale));
-        }
-
-        if (share >= kOccluderShare) {
-            shares.emplace_back(share, index);
-        }
-    }
-
-    // clang-format off
-    std::ranges::sort(shares, [](const std::pair<float, std::uint32_t>& lhs, const std::pair<float, std::uint32_t>& rhs) {
-        return lhs.first != rhs.first ? lhs.first > rhs.first : lhs.second < rhs.second;
-    });
-    // clang-format on
-    for (std::size_t index = 0; index < std::min(shares.size(), kMaxOccluders); ++index) {
-        DrawItem3D draw = view.draws[shares[index].second];
-        draw.arguments = 0;
-        draw.joined = 0;
-        draw.follows = false;
-        view.occluderDraws.push_back(draw);
-    }
-}
-
-// A view asks for the programs that cull copies only once a surface or a caster of it draws many.
-void Renderer3D::State::askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
-    view.occluderDraws.clear();
-    view.culls = false;
-    view.hides = false;
-    if (cullingPrograms.empty()) {
-        return;
-    }
-
-    const auto many = [&](const DrawItem3D& draw) { return DrawItem3D::getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; };
-    const bool surfaces = std::ranges::any_of(view.draws, many);
-    bool shadows = false;
-    for (std::size_t tile = 0; tile < view.shadows.cascadeCount && !shadows; ++tile) {
-        shadows = std::ranges::any_of(view.casters[tile], many) || std::ranges::any_of(view.transparentCasters[tile], many);
-    }
-
-    view.culls = surfaces || shadows;
-    view.hides = surfaces && hidesCopies(view);
-}
-
-// A program is made on the frame thread, so the views that culled side by side wait for it to ask. The programs decide only which copies a view cannot see, so while they compile the view draws every copy and shows the same image.
-void Renderer3D::State::prepareCulling() {
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        ViewState3D& view = shared.views[index];
-        if (view.leader != index) {
-            view.culls = false;
-            view.hides = false;
-            continue;
-        }
-
-        view.culls = view.culls && isCullingReady(InstanceCulling3D::Test::Planes);
-        view.hides = view.culls && view.hides && isCullingReady(InstanceCulling3D::Test::Occluders);
-    }
-}
-
-// The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it.
-void Renderer3D::State::listCulling(ViewState3D& view) const {
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    if (view.hides) {
-        collectOccluders(view, instances);
-    }
-
-    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, shared.depth.depthRange);
-    for (DrawItem3D& draw : view.draws) {
-        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
-            break;
-        }
-
-        // A hidden surface with a stencil still changes the stencil where its test of depth fails.
-        const Material3D::Options& options = DrawItem3D::getDrawMaterial(view, instances, draw).getOptions();
-        const bool hides = !view.occluderDraws.empty() && options.depthTest == Material3D::DepthTest::Nearer && !options.stencil;
-        cullDraw(draw, view.stream, instances, frustum.getPlanes(), hides ? InstanceCulling3D::Test::Occluders : InstanceCulling3D::Test::Planes, false);
-    }
-
-    for (std::size_t tile = 0; tile < view.shadows.cascadeCount; ++tile) {
-        const math::Frustum3D reach = math::Frustum3D::fromMatrix(view.shadows.cascades[tile].viewProjection, shared.depth.depthRange);
-        for (std::vector<DrawItem3D>* casters : {&view.casters[tile], &view.transparentCasters[tile]}) {
-            for (DrawItem3D& draw : *casters) {
-                cullDraw(draw, view.stream, instances, reach.getPlanes().first(4), InstanceCulling3D::Test::Planes, true);
-            }
-        }
-    }
-}
-
-void Renderer3D::State::cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts) {
-    const bool batched = instances.batches[draw.place].batched;
-    const std::uint32_t copies = DrawItem3D::getCullingCopies(draw, instances);
-    if (copies < InstanceCulling3D::kMinCopies || copies > InstanceCulling3D::kMaxCopies || (!batched && test == InstanceCulling3D::Test::Planes)) {
-        return;
-    }
-
-    const std::span<const std::uint32_t> places = batched ? std::span(&draw.place, 1) : std::span<const std::uint32_t>(stream.runPlaces).subspan(draw.first, draw.copies);
-    const Mesh3D& mesh = instances.meshes[draw.place];
-    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
-    if (!range || std::ranges::any_of(places, [&](std::uint32_t place) { return instances.culled[place] == 0; })) {
-        return;
-    }
-
-    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? DrawItem3D::getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
-    std::ranges::copy(planes.first(task.planeCount), task.planes.begin());
-    draw.culling = stream.culling.add(task) + 1;
 }
 
 // Adds the draws of a caster of a tile whose frustum it has, with the shells of its material, unless clip planes cut the caster away. The blocks of a batch cast by the ranges of those that the tile reaches at the level of the caster, which the submeshes of the level share.
@@ -4347,33 +4173,6 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
 
     assignContactShadows(view, taken);
     assignScreenShadows(view, taken);
-}
-
-// A view of a group camera draws the occluders of the layers that the group sees through its own eye.
-void Renderer3D::State::drawOccluders(ViewState3D& view) const {
-    if (!ViewState3D::getSightCamera(view).occlusionCulling) {
-        return;
-    }
-
-    const float aspect = static_cast<float>(view.width) / static_cast<float>(view.height);
-    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = shared.depth.depthRange, .layers = ViewState3D::getSightCamera(view).layers, .aspect = aspect}, view.world->getOccluders(), shared.jobs);
-}
-
-// The views that share the draws of the view leading them skip an instance only when the occluders hide it from the eye of every one of them. An instance with an outline or under a pass over every surface shows through what hides it, so occluders never skip it.
-bool Renderer3D::State::isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept {
-    if (!ViewState3D::getSightCamera(view).occlusionCulling || instances.outlines[place]) {
-        return false;
-    }
-
-    // clang-format off
-    if (std::ranges::any_of(view.passes, [&](const ViewState3D::MaterialPass& pass) { return pass.overlay && (pass.layers & instances.layers[place]) != 0; })) {
-        return false;
-    }
-
-    return std::ranges::all_of(std::span(shared.views).first(shared.viewCount), [&](const ViewState3D& other) {
-        return other.leader != view.leader || other.occluders.hides(drawn);
-    });
-    // clang-format on
 }
 
 // Each view orders the splats of its clouds for its own eye once every view culled, without the jitter of its antialiasing, so the order of a still view stays, and the views of a group camera draw the clouds in the order of the view leading them.
@@ -5738,37 +5537,6 @@ void Renderer3D::State::prepareShadowSampler() {
     shadowImages.shadowSampler = shared.device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
 }
 
-// The tasks take the storage buffers of their records and their places once the frame wrote them.
-void Renderer3D::State::writeCulling(ViewState3D& view) {
-    RecordStream3D& stream = view.stream;
-    const WorldBuffer3D& buffer = shared.buffers[view.buffer];
-    for (InstanceCulling3D::Task& task : stream.culling.getTasks()) {
-        task.records = task.batched ? buffer.batches[task.place].buffer.getGpuBuffer() : buffer.buffer.getGpuBuffer();
-        task.places = task.batched && !task.listed ? worldRecords.getInstanceIndices().getGpuBuffer() : stream.buffer.getGpuBuffer();
-    }
-
-    const bool halves = shared.depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
-    shared.stats.uploadedBytes += stream.culling.write(shared.device, {.viewProjection = view.viewProjection, .width = view.width, .height = view.height, .depthScale = halves ? 0.5F : 1.0F, .depthOffset = halves ? 0.5F : 0.0F, .reversed = shared.depth.reversedDepth});
-}
-
-// Every program that a test runs is asked, so they compile side by side.
-bool Renderer3D::State::isCullingReady(InstanceCulling3D::Test test) const {
-    if (test == InstanceCulling3D::Test::Planes) {
-        return cullingPrograms[static_cast<std::size_t>(CullingProgram::Frustum)].isReady(shared.device);
-    }
-
-    bool ready = true;
-    for (const CullingProgram program : {CullingProgram::Occlusion, CullingProgram::FirstLevel, CullingProgram::Level}) {
-        ready = cullingPrograms[static_cast<std::size_t>(program)].isReady(shared.device) && ready;
-    }
-
-    return ready;
-}
-
-gpu::Device::Pipeline Renderer3D::State::getCullingPipeline(CullingProgram program) const {
-    return cullingPrograms[static_cast<std::size_t>(program)].getPipeline(shared.device);
-}
-
 // The first view that draws from a stream culls the copies of its draws and of the cascades of its shadows by their planes, before the shadows draw, and the surfaces that hide copies draw their depth for the pyramid that the other copies ask. A pass of two views draws every copy, since the copies of a pass follow the arguments of its draws alone.
 void Renderer3D::State::cullCopies(ViewState3D& view) {
     InstanceCulling3D& culling = shared.views[view.leader].stream.culling;
@@ -5779,12 +5547,12 @@ void Renderer3D::State::cullCopies(ViewState3D& view) {
     shared.composer.pushDebugGroup("haylen-culling3d");
 
     if (culling.has(InstanceCulling3D::Test::Planes)) {
-        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = getCullingPipeline(CullingProgram::Frustum), .castsOnly = ViewState3D::getViews(view) == 2});
+        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Frustum), .castsOnly = ViewState3D::getViews(view) == 2});
     }
 
     if (culling.has(InstanceCulling3D::Test::Occluders)) {
         drawPyramid(view);
-        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Occluders, .pipeline = getCullingPipeline(CullingProgram::Occlusion), .pyramid = view.pyramid.getLevels().getGpuBuffer()});
+        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Occluders, .pipeline = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Occlusion), .pyramid = view.pyramid.getLevels().getGpuBuffer()});
     }
 
     shared.composer.popDebugGroup();
@@ -5806,7 +5574,7 @@ void Renderer3D::State::drawPyramid(ViewState3D& view) {
     }
 
     shared.composer.endPass();
-    view.pyramid.build(shared.device, shared.composer, {.first = getCullingPipeline(CullingProgram::FirstLevel), .later = getCullingPipeline(CullingProgram::Level)});
+    view.pyramid.build(shared.device, shared.composer, {.first = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::FirstLevel), .later = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Level)});
 }
 
 // The skinned and morphed casters of every world that the frame draws bend before the first shadow map. While `preskin3d` compiles, the casters that it bends wait with it and stay listed for the next frame.
@@ -6239,10 +6007,10 @@ void Renderer3D::State::prepareCasters(const ViewState3D& view) {
         take(planner.getFilter(view.shadows.quality.resolve(view.world->getLights()[request.light]).filter));
     }
 
-    const bool hides = !cullingPrograms.empty() && hidesCopies(view);
-    if (!cullingPrograms.empty()) {
-        const bool planes = isCullingReady(InstanceCulling3D::Test::Planes);
-        const bool occluders = !hides || isCullingReady(InstanceCulling3D::Test::Occluders);
+    const bool hides = !copyCulling.getCullingPrograms().empty() && copyCulling.hidesCopies(view);
+    if (!copyCulling.getCullingPrograms().empty()) {
+        const bool planes = copyCulling.isCullingReady(InstanceCulling3D::Test::Planes);
+        const bool occluders = !hides || copyCulling.isCullingReady(InstanceCulling3D::Test::Occluders);
         if (!planes || !occluders) {
             shared.pipelineWaits.add();
         }
@@ -12546,7 +12314,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // clang-format off
     current.shared.jobs.parallelFor(0, current.shared.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
-            current.drawOccluders(current.shared.views[index]);
+            current.copyCulling.drawOccluders(current.shared.views[index]);
         }
     });
     current.shared.jobs.parallelFor(0, current.shared.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
@@ -12564,11 +12332,11 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
             current.cull(view);
         }
     });
-    current.prepareCulling();
+    current.copyCulling.prepareCulling();
     current.shared.jobs.parallelFor(0, current.shared.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             if (current.shared.views[index].culls) {
-                current.listCulling(current.shared.views[index]);
+                current.copyCulling.listCulling(current.shared.views[index]);
             }
         }
     });
@@ -12736,7 +12504,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
             current.writeCaps(view, buffer);
         }
 
-        current.writeCulling(view);
+        current.copyCulling.writeCulling(view);
     }
 
     for (WorldBuffer3D& buffer : current.shared.buffers) {
