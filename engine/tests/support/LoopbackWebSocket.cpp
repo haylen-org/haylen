@@ -69,8 +69,9 @@ std::optional<LoopbackWebSocket::Frame> LoopbackWebSocket::receive() {
         return std::nullopt;
     }
 
+    char* bytes = payload->data();
     for (std::size_t index = 0; index < payload->size(); ++index) {
-        (*payload)[index] = static_cast<char>((*payload)[index] ^ (*mask)[index % 4]);
+        bytes[index] = static_cast<char>(bytes[index] ^ (*mask)[index % 4]);
     }
 
     return Frame{.opcode = static_cast<Opcode>(first & 0x0FU), .final = (first & 0x80U) != 0, .payload = std::move(*payload)};

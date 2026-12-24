@@ -104,8 +104,9 @@ class WebSocketTest : public WebSocketFixture {
     // Waits for the first message of a client and then sends it a few large binary messages before it reads anything more, while the client still sends, the way two sides that both stream do, and finally reports what the client sent.
     class FloodServer final {
       public:
-        static constexpr int kMessages = 4;
-        static constexpr int kMessageSize = 8 * 1024 * 1024;
+        // What follows the first message is more than the buffers of both ends of a connection hold together on any system, which reach 10 MB on Linux, so each side has bytes left to write while the other one writes.
+        static constexpr int kMessages = 13;
+        static constexpr int kMessageSize = 1024 * 1024;
 
         [[nodiscard]] std::string getUrl() const {
             return server.getUrl("ws", "/flood");
