@@ -35,17 +35,17 @@ const RangeSet& RuleHighlighter::getTokens() const noexcept {
     return tokens;
 }
 
-// A line that ends in the state it ended in before, past the lines that the edits touched, leaves every later line as it was.
+// A line that ends in the state it ended in before, past the lines that the edits touched, leaves the lines after it as they were, up to the next stretch that waits.
 bool RuleHighlighter::update(std::chrono::nanoseconds budget) {
     const auto start = std::chrono::steady_clock::now();
     const std::size_t lineCount = endStates.size();
     std::size_t highlighted = 0;
-    while (firstDirty < lineCount) {
+    while (!waiting.empty()) {
         if (highlighted > 0 && highlighted % kLinesPerCheck == 0 && std::chrono::steady_clock::now() - start >= budget) {
             return false;
         }
 
-        const std::size_t line = firstDirty;
+        const std::size_t line = waiting.front().first;
         const std::size_t begin = document.getLineStart(line);
         const std::size_t next = line + 1 < lineCount ? document.getLineStart(line + 1) : document.size() + 1;
         lineText.clear();
@@ -56,17 +56,23 @@ bool RuleHighlighter::update(std::chrono::nanoseconds budget) {
         const std::uint32_t exit = highlightLine(lineText, begin, entry);
         tokens.replace(begin, next, lineTokens);
 
-        const bool settled = line >= stopLine && endStates[line] == exit;
+        const bool settled = line >= waiting.front().stop && endStates[line] == exit;
         endStates[line] = exit;
-        firstDirty = settled ? lineCount : line + 1;
         ++highlighted;
+        if (settled || line + 1 == lineCount) {
+            waiting.erase(waiting.begin());
+            continue;
+        }
+
+        waiting.front().first = line + 1;
+        joinWaiting();
     }
 
     return true;
 }
 
 bool RuleHighlighter::isDone() const noexcept {
-    return firstDirty >= endStates.size();
+    return waiting.empty();
 }
 
 bool RuleHighlighter::isRegionOpen(std::size_t line) const noexcept {
@@ -79,7 +85,7 @@ void RuleHighlighter::findTokens(std::size_t line, std::vector<RangeSet::Range>&
     tokens.findStarting(begin, end, found);
 }
 
-// The lines from the first changed line to the last one become lines of unknown state, and the waiting lines move with the lines around them.
+// The lines from the first changed line to the last one become a stretch of unknown state that waits, and the stretches that waited before move with the lines around them, so typing in a long text never sends the highlighter back over the lines it did.
 void RuleHighlighter::edit(const ChangeSet& changes, const Document& after) {
     if (changes.empty()) {
         return;
@@ -90,20 +96,32 @@ void RuleHighlighter::edit(const ChangeSet& changes, const Document& after) {
     const std::size_t firstLine = document.getLineOf(list.front().from);
     const std::size_t lastBefore = document.getLineOf(list.back().to);
     const std::size_t lastAfter = after.getLineOf(changes.map(list.back().to, ChangeSet::Side::After));
-    const bool wasDone = isDone();
     document = after;
 
     const auto first = endStates.begin() + static_cast<std::ptrdiff_t>(firstLine);
     endStates.erase(first, first + static_cast<std::ptrdiff_t>(lastBefore - firstLine + 1));
     endStates.insert(endStates.begin() + static_cast<std::ptrdiff_t>(firstLine), lastAfter - firstLine + 1, kUnknown);
-    if (wasDone) {
-        firstDirty = firstLine;
-        stopLine = lastAfter;
-        return;
+    for (Waiting& stretch : waiting) {
+        stretch.first = mapLine(stretch.first, firstLine, lastBefore, lastAfter);
+        stretch.stop = mapLine(stretch.stop, firstLine, lastBefore, lastAfter);
     }
 
-    firstDirty = std::min(mapLine(firstDirty, firstLine, lastBefore, lastAfter), firstLine);
-    stopLine = std::max(mapLine(stopLine, firstLine, lastBefore, lastAfter), lastAfter);
+    const auto place = std::ranges::upper_bound(waiting, firstLine, {}, &Waiting::first);
+    waiting.insert(place, {.first = firstLine, .stop = lastAfter});
+    joinWaiting();
+}
+
+void RuleHighlighter::joinWaiting() {
+    std::size_t kept = 0;
+    for (std::size_t index = 1; index < waiting.size(); ++index) {
+        if (waiting[index].first <= std::max(waiting[kept].first, waiting[kept].stop)) {
+            waiting[kept].stop = std::max(waiting[kept].stop, waiting[index].stop);
+        } else {
+            waiting[++kept] = waiting[index];
+        }
+    }
+
+    waiting.resize(std::min(waiting.size(), kept + 1));
 }
 
 void RuleHighlighter::reset(const Document& text) {
@@ -111,8 +129,7 @@ void RuleHighlighter::reset(const Document& text) {
     tokens.clear();
     const std::size_t lineCount = document.getLineCount();
     endStates.assign(lineCount, kUnknown);
-    firstDirty = 0;
-    stopLine = lineCount - 1;
+    waiting.assign(1, {.first = 0, .stop = lineCount - 1});
 }
 
 // A line after the lines that the edit touched moves with them, and a line among them goes to the first of them.

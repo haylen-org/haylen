@@ -72,4 +72,23 @@ TEST_F(RuleHighlighterTest, HighlightsAgainOnlyWhatAnEditReaches) {
     EXPECT_EQ(describe(highlighter, 999), "int:type =:operator 1:number ;:punctuation");
 }
 
+// An edit above the lines that still wait never sends the highlighter back over the lines it did, so a long text finishes while a person types in it. An update without time highlights 16 lines.
+TEST_F(RuleHighlighterTest, GoesOnWithTheLinesThatWaitedBeforeAnEdit) {
+    std::string text;
+    for (int line = 0; line < 100; ++line) {
+        text += "int value = 1;\n";
+    }
+
+    buffer.reset(Document(text));
+    RuleHighlighter highlighter(builtIn("shader"), buffer);
+    int updates = 0;
+    while (updates < 20 && !highlighter.update(std::chrono::nanoseconds(0))) {
+        buffer.replace(0, 0, "x");
+        ++updates;
+    }
+
+    EXPECT_LT(updates, 10);
+    EXPECT_EQ(describe(highlighter, 99), "int:type =:operator 1:number ;:punctuation");
+}
+
 } // namespace haylen::text

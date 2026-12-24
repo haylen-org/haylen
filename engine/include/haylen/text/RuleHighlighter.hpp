@@ -17,7 +17,7 @@
 
 namespace haylen::text {
 
-// Highlights a document by the rules of its language, as tokens whose values are the places of their names in the rules. It keeps the state at the end of every line, such as an open comment, so after an edit it highlights from the first line that changed until a line ends in the state it ended in before, and it works within a time budget each frame, so a long text never holds a frame up. It follows the edits of a buffer by itself, which must outlive it, or the edits that its owner hands it, such as those of an editor. An edit inside one line allocates nothing once the highlighter has room for the tokens of that line.
+// Highlights a document by the rules of its language, as tokens whose values are the places of their names in the rules. It keeps the state at the end of every line, such as an open comment, so after an edit it highlights from the first line that changed until a line ends in the state it ended in before and then goes on with the lines that waited before the edit, and it works within a time budget each frame, so a long text never holds a frame up. It follows the edits of a buffer by itself, which must outlive it, or the edits that its owner hands it, such as those of an editor. An edit inside one line allocates nothing once the highlighter has room for the tokens of that line.
 class RuleHighlighter final {
   public:
     RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, const Document& text);
@@ -55,6 +55,12 @@ class RuleHighlighter final {
         std::uint32_t depth = 0;
     };
 
+    // The lines that wait from the first one until one from the stop on ends in the state it ended in before.
+    struct Waiting {
+        std::size_t first = 0;
+        std::size_t stop = 0;
+    };
+
     struct Match {
         std::size_t length = 0;
         std::uint32_t level = 0;
@@ -64,6 +70,9 @@ class RuleHighlighter final {
     static constexpr std::uint32_t kUnknown = 0xFFFFFFFFU;
     static constexpr std::uint32_t kMaxDepth = 32;
     static constexpr std::size_t kLinesPerCheck = 16;
+
+    // Joins the stretches that reach each other, in the order of their lines.
+    void joinWaiting();
 
     [[nodiscard]] static std::size_t mapLine(std::size_t line, std::size_t firstLine, std::size_t lastBefore, std::size_t lastAfter) noexcept;
     [[nodiscard]] static std::size_t getCharacterEnd(std::string_view line, std::size_t index) noexcept;
@@ -80,8 +89,9 @@ class RuleHighlighter final {
     core::ScopedConnection connection;
     RangeSet tokens;
     std::vector<std::uint32_t> endStates;
-    std::size_t firstDirty = 0;
-    std::size_t stopLine = 0;
+
+    // The stretches of lines that wait to be highlighted, in the order of their lines, which never touch each other.
+    std::vector<Waiting> waiting;
     std::vector<State> states;
     std::unordered_map<std::uint64_t, std::uint32_t> stateIds;
     std::string lineText;
