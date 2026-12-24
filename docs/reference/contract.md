@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 491 of the contract.
+The engine follows version 492 of the contract.
 
 ## The context ai
 
@@ -7334,7 +7334,7 @@ In Lua: An antialiasing of a plugin records the commands of the graphics API thr
 | --- | --- | --- | --- | --- |
 | `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Returns what the method reads of a view, which the renderer asks once when the method is added. |
 | `getJitter(frame: u64, enlargement: f32)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. **Optional.** Without it, a call answers an empty value. The samples of the view stand at the center of each pixel in every frame. |
-| `render(frame: struct<Frame>)` | `struct<Result>` | `frame` | `failed`, `unsupported` | Smooths the light of the view between the passes of its frame and returns the images that hold the result. |
+| `render(frame: struct<Frame>)` | `struct<Result>` | `frame` | `failed`, `invalid`, `unsupported` | Smooths the light of the view between the passes of its frame and returns the images that hold the result. |
 
 #### The struct `Antialiasing3D.Needs` of graphics3d
 
@@ -7354,7 +7354,8 @@ The view that the method smooths. Images are the ids of `haylen.gpu.NativeIntero
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot. |
+| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames. |
+| `images` | `object<EffectImages3D>` | The images that the view keeps for the method from frame to frame. |
 | `frame` | `u64` | The count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows. |
 | `views` | `u32` | The count of the views of the view, 1, or 2 for a view of two eyes. |
 | `size` | `vec2` | The size of each eye in pixels. |
@@ -7561,6 +7562,48 @@ The input of a frame, gathered from the mouse, the touch, the keyboard and the g
 | `targeted` | `bool` | Whether the app gives the control something to look at or follow. |
 | `target` | `vec3` | The point to look at or follow in meters, which counts only while `targeted` is on. |
 
+### `haylen.graphics3d.EffectImages3D`
+
+An interface. The images of its own that an effect or an antialiasing of a plugin draws into for the view of a frame, which the renderer keeps for the view from frame to frame, as it keeps those of the built-in effects. The effect asks for each one in every frame that uses it. An image that it stopped asking for, such as once the camera names the effect no more, leaves after 60 frames of the view, and all of them leave with the view, so an effect holds no image of a view itself. The object stays valid for the call that hands it over alone. The C++ layer calls it through `graphics3d::EffectImages3DClient` and implements it through `graphics3d::EffectImages3DProvider`.
+
+In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and the effects that a script makes of a shader keep their images by themselves.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `get(name: string, shape: struct<Shape>)` | `struct<Image>` | `frame` | `invalid`, `unsupported` | Returns the image of a name in this frame, the same one for every request of the frame. Fails with `invalid` for an empty name, for a size that the device cannot make, for a format that it does not draw into and for a name that the frame already asked for with another shape or through the other function. |
+| `getTurns(name: string, shape: struct<Shape>)` | `struct<Turns>` | `frame` | `invalid`, `unsupported` | Returns the two images of a name, which change places once in each frame that asks for them. Fails with `invalid` as `get` does. |
+| `getLast(name: string, shape: struct<Shape>)` | `struct<Image>` | `frame` | `invalid`, `unsupported` | Returns the image of a pair that the frame before of the view drew into, for an effect that shows it again without drawing, such as in a view that holds still. The pair keeps its places until a frame calls `getTurns`. Fails with `invalid` for a name or a shape that `get` refuses. |
+
+#### The struct `EffectImages3D.Shape` of graphics3d
+
+What an image holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width in pixels, 1 or more. |
+| `height` | `u32` | The height in pixels, 1 or more. |
+| `eyes` | `u32` | The layers of the image, one for each eye of the view: 1, or 2 for a view of two eyes. |
+| `format` | `enum<gpu.PixelFormat>` | The pixel format, a color that the device draws into. |
+
+#### The struct `EffectImages3D.Image` of graphics3d
+
+An image to draw into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `u64` | The image, an id of `haylen.gpu.NativeInterop`, or 0 for none. |
+| `filled` | `bool` | Whether it holds what the effect drew into it in the frame before of the view. A new image, a cut of the camera and a frame without the effect clear it. |
+
+#### The struct `EffectImages3D.Turns` of graphics3d
+
+Two images that take turns from frame to frame, as a history needs them.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `current` | `u64` | The image to draw into. |
+| `previous` | `u64` | The image that the frame before of the view drew into. |
+| `filled` | `bool` | Whether `previous` holds what the effect drew there in that frame. |
+
 ### `haylen.graphics3d.ViewEffect3D`
 
 An interface. An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics3d::ViewEffect3DClient` and implements it through `graphics3d::ViewEffect3DProvider`.
@@ -7572,7 +7615,7 @@ In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, 
 | `getSupport(tier: enum<Tier>)` | `struct<Support>` | `frame` | `failed` | Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones. **Optional.** Without it, a call answers an empty value. The effect runs in full on every device. |
 | `getNeeds(tier: enum<Tier>)` | `struct<Needs>` | `frame` | `failed` | Returns what the effect reads of a view beyond its depth and normals. **Optional.** Without it, a call answers an empty value. The view draws nothing more for the effect than its depth and its normals. |
 | `getOutputs(tier: enum<Tier>)` | `struct<Outputs>` | `frame` | `failed` | Returns the images that the effect writes. |
-| `render(frame: struct<Frame>)` | `bool` | `frame` | `failed`, `unsupported` | Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view. |
+| `render(frame: struct<Frame>)` | `bool` | `frame` | `failed`, `invalid`, `unsupported` | Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view. |
 | `listTileChanges(reach: u32, changes: sink<TileChange>)` | Nothing | `frame` | `failed` | Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view. **Optional.** Without it, a call does nothing. |
 
 #### The enum `ViewEffect3D.Tier` of graphics3d
@@ -7691,7 +7734,8 @@ The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInte
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot. |
+| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames. |
+| `images` | `object<EffectImages3D>` | The images that the view keeps for the effect from frame to frame. |
 | `frame` | `u64` | The count of the frames that the slot drew before this one, from 0 in its first frame, which the noise of an effect follows and repeats after 64 frames. |
 | `stillFrames` | `u64` | The count of the frames in a row that drew the same camera, instances, surfaces and lights. |
 | `tier` | `enum<Tier>` | The tier of the renderer. |

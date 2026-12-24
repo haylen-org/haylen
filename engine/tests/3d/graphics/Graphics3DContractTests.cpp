@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -14,6 +15,8 @@
 #include "haylen/3d/graphics/Antialiasing3DProvider.hpp"
 #include "haylen/3d/graphics/Antialiasings3DClient.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/EffectImages3D.hpp"
+#include "haylen/3d/graphics/EffectImages3DClient.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -31,6 +34,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/gpu/PixelFormat.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/test/FakeGraphics3DViewEffect3D.hpp"
@@ -78,6 +82,35 @@ class Graphics3DContractTest : public ::testing::Test {
         }
 
         std::vector<Antialiasing3DClient::Frame> frames;
+    };
+
+    // A method of a plugin that gathers the light of its views in a history of its own, whose images it asks the view for in every frame.
+    class GatheringAntialiasing final : public Antialiasing3DProvider {
+      public:
+        [[nodiscard]] Antialiasing3DClient::Needs getNeeds() override {
+            return {};
+        }
+
+        [[nodiscard]] Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) override {
+            const EffectImages3DClient::Shape shape{.width = static_cast<std::uint32_t>(frame.size.x), .height = static_cast<std::uint32_t>(frame.size.y), .eyes = frame.views, .format = gpu::PixelFormat::Rgba16Float};
+            turns.push_back(frame.images.getTurns("history", shape));
+            refusals = {refuse(frame.images, "nothing", {.width = 0, .height = 4, .eyes = 1, .format = gpu::PixelFormat::Rgba8}), refuse(frame.images, "history", shape)};
+            return {.light = turns.back().current};
+        }
+
+        // The sentence with which the view refuses a request.
+        [[nodiscard]] static std::string refuse(const EffectImages3DClient& images, std::string_view name, const EffectImages3DClient::Shape& shape) {
+            try {
+                static_cast<void>(images.get(name, shape));
+            } catch (const core::ContractError& error) {
+                return error.getResult() == HAYLEN_RESULT_INVALID ? error.what() : "";
+            }
+
+            return "";
+        }
+
+        std::vector<EffectImages3DClient::Turns> turns;
+        std::array<std::string, 2> refusals;
     };
 
     void SetUp() override {
@@ -251,6 +284,34 @@ TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAVie
     }
 
     EXPECT_EQ(reactiveDraws, 1);
+    fixture.engine().getClient<Antialiasings3DClient>().remove(added);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A view keeps the history of an antialiasing of a plugin from frame to frame and gives its images back once the camera names it no more, without a call of the plugin.
+TEST_F(Graphics3DContractTest, KeepsTheHistoryOfAPluginForItsViewUntilTheCameraNamesItNoMore) {
+    fixture.frames(2);
+    const std::size_t bare = fixture.device().getGpu().getImageCount();
+
+    GatheringAntialiasing method;
+    const HaylenHandle added = fixture.engine().getClient<Antialiasings3DClient>().add("gathering", method.getClient(), test::Owners::make(fixture.engine()));
+    camera.antialiasing = "gathering";
+    fixture.frames(3);
+    ASSERT_EQ(method.turns.size(), 3U);
+    EXPECT_FALSE(method.turns[0].filled);
+    EXPECT_NE(method.turns[0].current, method.turns[0].previous);
+    for (std::size_t frame = 1; frame < method.turns.size(); ++frame) {
+        EXPECT_TRUE(method.turns[frame].filled) << frame;
+        EXPECT_EQ(method.turns[frame].previous, method.turns[frame - 1].current) << frame;
+    }
+
+    EXPECT_NE(method.refusals[0].find("each side must be from 1"), std::string::npos) << method.refusals[0];
+    EXPECT_NE(method.refusals[1].find("image \"history\" twice in one frame"), std::string::npos) << method.refusals[1];
+    EXPECT_GT(fixture.device().getGpu().getImageCount(), bare);
+
+    camera.antialiasing.clear();
+    fixture.frames(static_cast<int>(EffectImages3D::kKeptFrames) + 2);
+    EXPECT_EQ(fixture.device().getGpu().getImageCount(), bare);
     fixture.engine().getClient<Antialiasings3DClient>().remove(added);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }

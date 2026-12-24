@@ -1,11 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2fef99263ecb7a08c326744cf73970cc21572845cdeac1db8725cb69bd51a272`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fc97a3325c56e57606eb816c0294fcf09741f048fb343d8a096fd405b1cfd43e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/3d/graphics/Antialiasing3DClient.hpp"
+#include "haylen/3d/graphics/EffectImages3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -63,6 +65,7 @@ class Antialiasing3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasing3DClient::kName, "render", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GRAPHICS3D_ANTIALIASING3D_FRAME_TYPE, "haylen.graphics3d.Antialiasing3D.Frame"}}}, [&] {
             haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<Antialiasing3DProvider*>(self)->getKnownChains(), Antialiasing3DClient::kName, "render");
+            haylen::core::ContractArguments::require(frame->images, Antialiasing3DClient::kName, "render", "frame.images");
             *result = Antialiasing3DClient::Result::toC(static_cast<Antialiasing3DProvider*>(self)->render(Antialiasing3DClient::Frame::fromC(*frame)));
         });
         // clang-format on
