@@ -19,12 +19,11 @@ events.on('batteryChanged', function(battery) print(battery.level, battery.charg
 -- The events that name the state of the app, which already holds when the test opens.
 EventChecklist.states = {active = 'appActive', inactive = 'appInactive', background = 'appBackground'}
 
--- Mac Catalyst apps run the iOS platform on a Mac.
+-- Mac Catalyst and visionOS apps run the platform `ios`, and the system tells which one runs.
+EventChecklist.systems = {macOs = 'catalyst', visionOs = 'visionos'}
+
 function EventChecklist.platformName()
-    if haylen.platform == 'ios' and system.info().os == 'macOs' then
-        return 'catalyst'
-    end
-    return haylen.platform
+    return haylen.platform == 'ios' and EventChecklist.systems[system.info().os] or haylen.platform
 end
 
 -- Writes the value of an event in a few words.

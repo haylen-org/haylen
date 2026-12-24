@@ -1,5 +1,7 @@
--- Every text component draws with the family of its theme font role, whose fallback fonts fill in every letter the default font lacks, so labels, buttons and rich text show Japanese without changing the theme. The test opens in Japanese, next to the same line without the fallback, whose missing letters show as empty boxes.
+-- Every text component draws with the family of its theme font role, whose fallback fonts fill in every letter the default font lacks, so labels, buttons and rich text show Japanese without changing the theme. The test opens in Japanese, next to the same line in a family without fallbacks and without the fonts of the system, whose missing letters show as empty boxes.
 local haylen = require('haylen')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
 local localization = require('haylen.localization')
 local ui = require('haylen.ui')
 
@@ -11,16 +13,18 @@ local Fonts = haylen.class('Fonts', LanguageTest)
 Fonts.code = [[
 local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
 graphics.addFontFamily('text', family)
+graphics.addFontFamily('alone', graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false}))
 ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}}, 'dark'))
 ui.richText{text = '[b]日本語[/b] こんにちは', font = 'heading'}
 family:resolve(utf8.codepoint('語'))]]
 
-Fonts.hint = 'Pick any language to see labels, buttons and rich text draw it through the fallback of one family, next to the same line without the fallback.'
+Fonts.hint = 'Pick any language to see labels, buttons and rich text draw it through the fallbacks of one family, next to the same line in a family that has none and takes no font of the system.'
 Fonts.mixed = '[b]English[/b] Hello [b]Português[/b] Olá [b]日本語[/b] こんにちは'
 
 function Fonts:content()
     local character = utf8.codepoint('語')
     local resolved = language.family:resolve(character)
+    graphics.addFontFamily('alone', graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false}), {owner = self})
     return {
         ui.panel{grow = 1, align = 'stretch',
             ui.scroll{grow = 1, height = 0, ui.column{gap = 16,
@@ -37,14 +41,14 @@ function Fonts:content()
         },
         ui.panel{grow = 1, align = 'stretch',
             ui.scroll{grow = 1, height = 0, ui.column{gap = 16,
-                ui.sectionTitle{text = 'One family with fallbacks'},
+                ui.sectionTitle{text = 'With and without fallbacks'},
                 ui.card{align = 'stretch', gap = 8,
                     ui.badge{text = 'With the fallbacks of the family', tone = 'success'},
                     ui.richText{text = Fonts.mixed, font = 'heading'},
                 },
                 ui.card{align = 'stretch', gap = 8,
                     ui.badge{text = 'Without a fallback, the Japanese letters are missing', tone = 'danger'},
-                    ui.richText{text = '[font=default]' .. Fonts.mixed .. '[/font]', font = 'heading'},
+                    ui.richText{text = '[font=alone]' .. Fonts.mixed .. '[/font]', font = 'heading'},
                 },
                 ui.label{text = string.format('The default font has no "語", the code point %X, and the font that "family:resolve" returns %s.', character, resolved:hasGlyph(character) and 'has it' or 'lacks it too'), color = 'textMuted'},
             }},

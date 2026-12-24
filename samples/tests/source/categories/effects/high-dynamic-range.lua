@@ -66,7 +66,7 @@ end
 function HighDynamicRange:update(dt)
     HighDynamicRange.super.update(self, dt)
     self.lamp.x, self.lamp.y = self.cursorX, self.cursorY
-    local range = self.highDynamicRange and 'half floats, so the brightest sign blooms eight times as strongly as the first' or '8 bits, so every color stops at 1 before the bloom'
+    local range = self.highDynamicRange and 'half floats, so each sign blooms by how brightly it glows' or '8 bits, so every color stops at 1 before the bloom'
     self:report('The canvas keeps its images in %s, and the tone mapping %s takes its light to the screen.', range, self.toneMapping)
 end
 

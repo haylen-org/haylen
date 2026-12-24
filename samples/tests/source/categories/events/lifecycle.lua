@@ -1,4 +1,4 @@
--- Lifecycle log: a listener on every engine event writes what happens, and the panel triggers the events an app can cause itself: scene loads and transitions, a failed load, fullscreen, a simulated notch, the pause, an asset, a GUI, sprites and a socket that retries.
+-- Lifecycle log: listeners on the events of the app, its scenes, its window and GUIs, the device, the network and the assets write what happens, and the panel triggers the events an app can cause itself: scene loads and transitions, a failed load, fullscreen, a simulated notch, the pause, an asset, a GUI, sprites and a socket that retries.
 local assets = require('haylen.assets')
 local debugging = require('haylen.debug')
 local events = require('haylen.events')
@@ -31,7 +31,7 @@ local kGroups = {
     {id = 'network', title = 'Network', color = Test.red},
     {id = 'test', title = 'The test', color = Test.ink},
 }
--- Every engine event the log listens to, with its group and what it means, where a word such as "$scene" takes that field of the table of the event.
+-- The engine events that the log listens to, with its group and what it means, where a word such as "$scene" takes that field of the table of the event.
 local kEvents = {
     {'appActive', 'app', 'the app is active again'},
     {'appInactive', 'app', 'the app lost the focus but still shows'},

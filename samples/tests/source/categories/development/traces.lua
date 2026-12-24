@@ -48,7 +48,7 @@ function Traces:enter()
         content = {ui.row{wrap = true, grow = 1, gap = 24, alignItems = 'stretch',
             ui.panel{width = 560, gap = 12,
                 ui.row{gap = 12, alignItems = 'center',
-                    ui.label{text = 'Spans by lane', font = 'heading', grow = 1},
+                    ui.label{text = 'Spans by kind', font = 'heading', grow = 1},
                     ui.badge{id = 'state', text = 'Waiting', tone = 'neutral'},
                 },
                 ui.column{gap = 10, align = 'stretch', children = bars},

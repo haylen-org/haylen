@@ -797,7 +797,7 @@ Signals, the event bus, owners that end their listeners, scene scopes, the engin
 | `EVT-002` | Owners | Listeners that disconnect by themselves when the object or GUI that owns them ends. |  |
 | `EVT-003` | Event bus | Channels, filters, priorities, consumed events and events queued for the end of the frame. |  |
 | `EVT-004` | Scene scopes | Listeners, timers, tweens, tasks and GUIs of a scene that all end when it unloads. |  |
-| `EVT-005` | Lifecycle log | Every engine event as it happens: app states, scene loads and transitions, window, assets, objects and sockets. |  |
+| `EVT-005` | Lifecycle log | The engine events as they happen: app states, scene loads and transitions, window, assets, objects and sockets. |  |
 | `EVT-006` | Pause | A pause menu that stops the game, and the "paused" and "unpaused" hooks and events. |  |
 | `EVT-007` | Autoloads | A player data singleton that lives through every scene, and an autoload added at run time. |  |
 | `EVT-008` | Classes | The class helper "haylen.class" with inheritance, "super" calls, metamethods, "is" checks and mixins. |  |

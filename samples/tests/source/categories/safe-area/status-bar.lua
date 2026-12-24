@@ -2,6 +2,7 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local system = require('haylen.system')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
@@ -27,7 +28,7 @@ StatusBar.platforms = {
 }
 -- The backgrounds in the order of their buttons.
 StatusBar.backgrounds = {{id = 'none', text = 'None'}, {id = 'night', text = 'Night'}, {id = 'paper', text = 'Paper'}, {id = 'leaf', text = 'Leaf'}}
--- The ink of the content of the bar for each choice, where automatic content follows the theme of the UI.
+-- The ink of the content of the bar for each choice, where automatic content follows the theme of the system.
 StatusBar.inks = {light = '#FFFFFFFF', dark = '#FF15172A'}
 StatusBar.names = {none = 'with nothing painted behind it', night = 'over the night color', paper = 'over the paper color', leaf = 'over the leaf color'}
 StatusBar.states = {auto = 'shown with automatic content', light = 'shown with light content', dark = 'shown with dark content'}
@@ -146,7 +147,7 @@ function StatusBar:render()
         graphics2d.drawRect({left, top, screenWidth, barHeight}, color)
         graphics2d.popMask()
     end
-    local ink = StatusBar.inks[self.bar] or (ui.theme() == 'light' and StatusBar.inks.dark or StatusBar.inks.light)
+    local ink = StatusBar.inks[self.bar] or (system.theme() == 'light' and StatusBar.inks.dark or StatusBar.inks.light)
     local middle = top + barHeight * 0.52
     Test.caption('9:41', left + screenWidth * 0.17, middle, {size = width * 0.07, color = ink, anchor = {0.5, 0.5}, layer = 6})
     for index = 0, 3 do
