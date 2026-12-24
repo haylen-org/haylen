@@ -44,7 +44,8 @@ OwnedWorldCells3D& WorldCells3DBinding::check(lua_State* L) {
 int WorldCells3DBinding::create(lua_State* L) {
     NodeBinding::pushWorldTree(L, 1, haylen::nodes::Dimension::ThreeD);
     lua_pop(L, 1);
-    const std::shared_ptr<NodeTree3D> tree = std::static_pointer_cast<NodeTree3D>(lua::nodes::WorldBinding::check(L, 1).getTree(haylen::nodes::Dimension::ThreeD));
+    haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
+    const std::shared_ptr<NodeTree3D> tree = std::static_pointer_cast<NodeTree3D>(world.getTree(haylen::nodes::Dimension::ThreeD));
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOptionFields});
     WorldCells3D::Options options;
     if (fields) {
@@ -63,11 +64,8 @@ int WorldCells3DBinding::create(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const int owner = lua::Owners::pushOwner(L, fields);
     const NodeBinding::CallScope scope(L);
-    auto cells = std::make_shared<OwnedWorldCells3D>(lua::Runtime::getMainThread(L), engine.getService<haylen::nodes::NodesPlugin>(), engine.getAssets(), *tree, options);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, cells);
-    }
-
+    auto cells = std::make_shared<OwnedWorldCells3D>(lua::Runtime::getMainThread(L), engine.getService<haylen::nodes::NodesPlugin>(), engine.getAssets(), *tree, world.getLifetime(), options);
+    lua::Owners::add(L, owner, cells);
     lua::Userdata::emplace<OwnedWorldCells3D>(L, std::move(cells));
     lua::Owners::hold(L, owner);
     return 1;

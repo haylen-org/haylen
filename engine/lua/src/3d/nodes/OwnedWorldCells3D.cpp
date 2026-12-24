@@ -13,8 +13,9 @@ namespace haylen::lua::nodes3d {
 using haylen::nodes3d::WorldCells3D;
 using lua::nodes::NodeBinding;
 
-OwnedWorldCells3D::OwnedWorldCells3D(lua_State* mainThread, haylen::nodes::NodesPlugin& nodes, haylen::assets::Manager& assets, haylen::nodes3d::NodeTree3D& tree, const WorldCells3D::Options& options) : cells(nodes, assets, tree, options), events("set of world cells", std::type_identity<WorldCells3D::State>{}), main(mainThread) {
+OwnedWorldCells3D::OwnedWorldCells3D(lua_State* mainThread, haylen::nodes::NodesPlugin& nodes, haylen::assets::Manager& assets, haylen::nodes3d::NodeTree3D& tree, const haylen::core::Lifetime& world, const WorldCells3D::Options& options) : cells(nodes, assets, tree, options), events("set of world cells", std::type_identity<WorldCells3D::State>{}), main(mainThread) {
     cells.stateChanged.connect([this](const WorldCells3D::Change& change) { tell(change); });
+    ending.add(world.onEnd([this] { cells.destroy(); }));
 }
 
 void OwnedWorldCells3D::disconnect() {

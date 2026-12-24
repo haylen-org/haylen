@@ -671,7 +671,7 @@ Returns the `WorldCells3D` of the 3D tree of the [`World`](nodes.md#world) `worl
 | `retryDelay` | number | `5` | The seconds after which a cell that failed tries again while a viewer is near. |
 | `fadeDuration` | number | `0.25` | The seconds that the nodes stay once the far view shows again, at least the longest `lodFadeDuration` of the cameras. |
 | `parent` | Node3D | The root of the tree | The node that holds the cells. |
-| `owner` | table or userdata | The [default owner](events.md#owners) | Destroys the cells when it ends. |
+| `owner` | table or userdata | The [default owner](events.md#owners) | Destroys the cells when it ends. Without one they last until [`cells:destroy`](#cellsdestroy) or the end of their world, whether or not Lua still holds them. |
 
 ```lua
 local m = require('haylen.math')

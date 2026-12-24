@@ -46,7 +46,7 @@ class WorldCells3DTest : public ::testing::Test {
     }
 
     test::LuaFixture fixture{{
-        {"content/harbor.prefab", R"({"dimension": 3, "name": "harbor", "children": [{"name": "gate"}]})"},
+        {"content/harbor.prefab", R"({"dimension": 3, "name": "harbor", "children": [{"name": "gate", "tags": ["gate"]}]})"},
         {"content/ruin.prefab", R"({"dimension": 3, "prefab": "lost.prefab"})"},
     }};
 };
@@ -69,6 +69,29 @@ TEST_F(WorldCells3DTest, LoadsInASceneAndKeepsWhatChangedAsTheSceneUnloads) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(code)") != "nil"; }));
     EXPECT_EQ(fixture.lua("return code"), "cancelled");
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// The cells load over frames by themselves, so the collector never ends them under a script that dropped them, and the end of their world does.
+TEST_F(WorldCells3DTest, KeepsCellsWithoutAnOwnerUntilTheirWorldEnds) {
+    // clang-format off
+    fixture.runLua(R"(
+        world = require('haylen.nodes').newWorld()
+        tree = nodes3d.tree(world)
+        function open(name)
+            local cells = nodes3d.newWorldCells(world, {loadDistance = 50})
+            cells:add({name = name, prefab = 'harbor.prefab', bounds = box})
+            cells:update(m.vec3(0, 0, 0), 0)
+            return cells
+        end
+        open('dropped')
+        held = open('held')
+        collectgarbage() collectgarbage()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return #tree:findTagged('gate')") == "2"; }));
+
+    fixture.runLua("world:destroy()");
+    EXPECT_EQ(fixture.lua("return tostring(held.destroyed) .. ' ' .. held.cellCount"), "true 0");
 }
 
 } // namespace haylen::lua::nodes3d
