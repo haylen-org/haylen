@@ -12,6 +12,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
@@ -77,7 +78,12 @@ void NetPlugin::start(core::Engine& engine) {
     authenticators->start(lifetimes);
     httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string());
     httpInterceptors->start(lifetimes);
-    httpInterceptors->setAdding([this](std::string_view, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) { httpService->addInterceptor(entry.client, entry.lifetime); });
+    // clang-format off
+    httpInterceptors->setAdding([this](std::string_view name, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) {
+        httpService->addInterceptor(entry.client, entry.lifetime);
+        core::Log::info("The HTTP interceptor \"{}\" hears the requests of plugins and of files of the network, besides the confidential ones.", name);
+    });
+    // clang-format on
 }
 
 Http& NetPlugin::getHttp() const {

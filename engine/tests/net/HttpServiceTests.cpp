@@ -76,7 +76,7 @@ class HttpServiceTest : public ::testing::Test {
     }
 
     // Sends a request through the service and plays frames until it answers.
-    [[nodiscard]] std::optional<Outcome> send(std::string_view url) {
+    [[nodiscard]] std::optional<Outcome> send(std::string_view url, bool confidential = false) {
         std::optional<Outcome> outcome;
         // clang-format off
         std::function<void(const HttpClient::Answer&)> done = [&outcome](const HttpClient::Answer& answer) {
@@ -84,7 +84,7 @@ class HttpServiceTest : public ::testing::Test {
             outcome = Outcome{.failure = answer.failure, .status = answer.response.status, .body = std::string(bytes, answer.response.body.size())};
         };
         // clang-format on
-        static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done))));
+        static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .confidential = confidential, .next = nullptr}, core::ContractCallback::make(std::move(done))));
         if (!fixture.frameUntil([&outcome] { return outcome.has_value(); })) {
             ADD_FAILURE() << "The request never answered.";
         }
@@ -140,6 +140,19 @@ TEST_F(HttpServiceTest, StopsInterceptingOnceTheOwnerOfTheInterceptorEnds) {
     EXPECT_EQ(outcome->status, 200);
     EXPECT_EQ(outcome->body, "0123456789abcdefghij");
     EXPECT_TRUE(interceptor.prepared.empty());
+}
+
+// A request that carries a secret, such as one that fetches a content key, reaches its server and its caller alone.
+TEST_F(HttpServiceTest, KeepsAConfidentialRequestFromTheInterceptors) {
+    Interceptor interceptor(getHttp());
+    static_cast<void>(addInterceptor(interceptor));
+
+    const std::optional<Outcome> outcome = send(url(), true);
+    ASSERT_TRUE(outcome);
+    EXPECT_EQ(outcome->status, 200);
+    EXPECT_EQ(outcome->body, "0123456789abcdefghij");
+    static_cast<void>(send(url()));
+    EXPECT_EQ(interceptor.prepared.size(), 1U);
 }
 
 // A request changes only while an interceptor prepares it, and the service refuses an address that is no HTTP address.

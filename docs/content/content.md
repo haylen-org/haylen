@@ -282,6 +282,8 @@ class GameKeysPlugin final : public core::Plugin, public content::KeyProviderPro
 
 When the manifest of an update names a key that the ring lacks, the updater asks the provider for it once. It then reads the offer again with the new key in the ring, so the update installs as any other. A provider that does not give the key fails the check with `KeyUnavailable`, which names the manifest and the key in `manifestId` and `keyId`, while the app plays the content it holds. The ring that gains a key replaces the one before it, so content that is already open keeps the keys it opened with. A request for a key that the provider is already asked for waits for the same answer, so the provider hears of each key once, and the answer reaches every request after the release lets go of its lock, so an answer may read the keys of the release or ask for another key.
 
+A provider that fetches a key over the network with the HTTP client of the engine, from C++ or through the service `haylen.net.Http`, sets `confidential` on the request. Every other request passes through the interceptors that the plugins of the app added, which read its address, its headers and its answer, the key included, as [interceptors](../network/networking.md#interceptors) describes.
+
 A provider that obtains keys at run time keeps them, such as in the keychain or the keystore of the device, and lists them from the next start. Content in the local store under a key that the provider does not hold when the app starts stays in the store. The app plays the content before it until a start at which the provider holds its key.
 
 ### Nonces

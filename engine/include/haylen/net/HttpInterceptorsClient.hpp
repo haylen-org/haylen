@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6c3f2e1a53c1a8efa32983cace314fd29aaecb4c877b8141710d25c9196034cd`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cd1ebcd0c65255821f040d31e1523465a1e35e5f64937b5f9c5f1f091dc82e6a`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::net {
 
-// The client of the service `haylen.net.HttpInterceptors`, which calls the table of its provider. The interceptors that plugins add to every HTTP request of the engine, in the order they were added.
+// The client of the service `haylen.net.HttpInterceptors`, which calls the table of its provider. The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
 class HttpInterceptorsClient final {
   public:
     static constexpr std::string_view kName = "haylen.net.HttpInterceptors";

@@ -1288,7 +1288,7 @@
     {
       "name": "Http",
       "kind": "singleton",
-      "documentation": "The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.",
+      "documentation": "The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.",
       "lua": {"module": "haylen.net"},
       "enums": [
         {
@@ -1319,7 +1319,8 @@
             {"name": "headers", "type": "variant", "documentation": "The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived."},
             {"name": "body", "type": "bytes", "documentation": "The body, which is empty for none."},
             {"name": "timeout", "type": "f32", "documentation": "The seconds that the whole request takes at most, above 0."},
-            {"name": "maxResponseBytes", "type": "u64", "documentation": "The most bytes of the body of the response."}
+            {"name": "maxResponseBytes", "type": "u64", "documentation": "The most bytes of the body of the response."},
+            {"name": "confidential", "type": "bool", "documentation": "Whether the request passes no interceptor of `HttpInterceptors`, so no other plugin reads its address, its headers or its answer, such as one that fetches a content key or signs a player in."}
           ]
         },
         {
@@ -1409,7 +1410,7 @@
     {
       "name": "HttpInterceptors",
       "kind": "registry",
-      "documentation": "The interceptors that plugins add to every HTTP request of the engine, in the order they were added.",
+      "documentation": "The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.",
       "lua": {"module": "haylen.net"},
       "functions": [
         {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `49ad8a071211e5c45b0e089c934515d20fa007251da22c897a1e636ce05d637f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb3a2394c450331b967f33ba7af0e2995151607c83e4fb88d8c8b9fb3644fe28`.
 #pragma once
 
 #include <array>
@@ -76,6 +76,7 @@ class HttpInterceptorClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "body", [&] { result.body = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "timeout", [&] { result.timeout = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxResponseBytes", [&] { result.maxResponseBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "confidential", [&] { result.confidential = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

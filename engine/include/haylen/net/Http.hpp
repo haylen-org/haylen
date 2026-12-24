@@ -28,7 +28,7 @@ class JobSystem;
 namespace haylen::net {
 
 // Sends HTTP and HTTPS requests on the event loop of the engine, without a thread for each request, through the HTTP stack of each platform: the URL Loading System on iOS, tvOS and Mac Catalyst, the stack of Android, the fetch of the page on the web and a client of its own on macOS, Windows and Linux. Every callback runs on the frame thread, in the poll of the event loop at the start of a frame, and never after the owner of its request ended. Destroying the client ends every request it still runs without calling their callbacks.
-// Every request passes through the interceptors of the client in the order they were added, which change it or answer it before it leaves and hear how it ended, on the frame thread, so a request made on another thread while an interceptor is added leaves once the next poll of the event loop prepared it.
+// Every request that is not confidential passes through the interceptors of the client in the order they were added, which change it or answer it before it leaves and hear how it ended, on the frame thread, so a request made on another thread while an interceptor is added leaves once the next poll of the event loop prepared it.
 class Http final {
   public:
     using Headers = std::vector<std::pair<std::string, std::string>>;
@@ -50,6 +50,9 @@ class Http final {
         std::uint64_t maxResponseBytes = std::uint64_t{64} << 20;
         Redirects redirects = Redirects::Follow;
         int maxRedirects = 20;
+
+        // Whether the request passes no interceptor, so nobody else reads its address, its headers or its answer, such as one that fetches a content key or signs a player in.
+        bool confidential = false;
     };
 
     // The status, the headers and the address of the response after the redirects the client followed.
@@ -117,7 +120,7 @@ class Http final {
         core::Lifetime owner{};
     };
 
-    // A step that every request of the client passes through, such as one that signs requests in, answers them from a cache or writes them to a log. Its functions run on the frame thread.
+    // A step that every request of the client passes through unless it is confidential, such as one that signs requests in, answers them from a cache or writes them to a log. Its functions run on the frame thread.
     class Interceptor {
       public:
         virtual ~Interceptor() = default;

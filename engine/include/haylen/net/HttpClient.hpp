@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1177a46a2b83806f684c36b318d14e2eee3e088788b1e8fe212301260a78f7f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `760c9fd4470fb53aeb2a7eefb0e4be92f86d57f79f7ecf072547ffc2bdab541c`.
 #pragma once
 
 #include <array>
@@ -16,7 +16,7 @@
 
 namespace haylen::net {
 
-// The client of the service `haylen.net.Http`, which calls the table of its provider. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
+// The client of the service `haylen.net.Http`, which calls the table of its provider. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
 class HttpClient final {
   public:
     // Why a request ended without its whole response.
@@ -42,6 +42,7 @@ class HttpClient final {
         std::span<const std::byte> body{};
         float timeout{};
         std::uint64_t maxResponseBytes{};
+        bool confidential{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetHttpRequest toC(const Request& value) {
@@ -54,6 +55,7 @@ class HttpClient final {
             result.body = haylen::core::ContractValues::toC(value.body);
             result.timeout = value.timeout;
             result.maxResponseBytes = value.maxResponseBytes;
+            result.confidential = value.confidential;
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenNetHttpRequest& value) {
@@ -64,6 +66,7 @@ class HttpClient final {
             result.body = haylen::core::ContractValues::fromC(value.body);
             result.timeout = value.timeout;
             result.maxResponseBytes = value.maxResponseBytes;
+            result.confidential = value.confidential;
             result.next = value.header.next;
             return result;
         }

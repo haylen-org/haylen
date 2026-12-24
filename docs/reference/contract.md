@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 386 of the contract.
+The engine follows version 387 of the contract.
 
 ## The context ai
 
@@ -9799,7 +9799,7 @@ In Lua: the module `haylen.net` reaches it.
 
 ### `haylen.net.Http`
 
-A singleton service. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do. The C++ layer calls it through `net::HttpClient` and implements it through `net::HttpProvider`.
+A singleton service. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do. The C++ layer calls it through `net::HttpClient` and implements it through `net::HttpProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 
@@ -9842,6 +9842,7 @@ A request to send.
 | `body` | `bytes` | The body, which is empty for none. |
 | `timeout` | `f32` | The seconds that the whole request takes at most, above 0. |
 | `maxResponseBytes` | `u64` | The most bytes of the body of the response. |
+| `confidential` | `bool` | Whether the request passes no interceptor of `HttpInterceptors`, so no other plugin reads its address, its headers or its answer, such as one that fetches a content key or signs a player in. |
 
 #### The struct `Http.Response` of net
 
@@ -9866,7 +9867,7 @@ How a request ended, which stays valid while the callback runs.
 
 ### `haylen.net.HttpInterceptors`
 
-A registry service. The interceptors that plugins add to every HTTP request of the engine, in the order they were added. The C++ layer calls it through `net::HttpInterceptorsClient` and implements it through `net::HttpInterceptorsProvider`.
+A registry service. The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added. The C++ layer calls it through `net::HttpInterceptorsClient` and implements it through `net::HttpInterceptorsProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 

@@ -146,7 +146,7 @@ std::shared_ptr<Http::Transfer::State> Http::track(Request request, core::Lifeti
 
 // The interceptors prepare a request in the next poll of the event loop, on the frame thread, so no callback of the request runs before the call that made it returned, whatever thread made it.
 void Http::prepare(const std::shared_ptr<Transfer::State>& state) {
-    if (interceptorCount.load() == 0) {
+    if (state->request.confidential || interceptorCount.load() == 0) {
         start(state);
         return;
     }

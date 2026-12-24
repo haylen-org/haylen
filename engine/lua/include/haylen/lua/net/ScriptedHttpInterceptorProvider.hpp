@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `407f11f4b482f57e5fa92e826b04d8029ae9cbbc261342452349bcf0768230a7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed05f6d0c1255ebce7e2903398874718f7bd917c7f3a467cb38d772d82d74429`.
 #pragma once
 
 #include <lua.hpp>
@@ -57,7 +57,7 @@ class ScriptedHttpInterceptorProvider final : public haylen::net::HttpIntercepto
     }
 
     static void pushNetHttpRequest(lua_State* L, const haylen::net::HttpClient::Request& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.method);
         lua_setfield(L, -2, "method");
         haylen::lua::Stack::push(L, value.url);
@@ -70,6 +70,8 @@ class ScriptedHttpInterceptorProvider final : public haylen::net::HttpIntercepto
         lua_setfield(L, -2, "timeout");
         haylen::lua::Stack::push(L, value.maxResponseBytes);
         lua_setfield(L, -2, "maxResponseBytes");
+        haylen::lua::Stack::push(L, value.confidential);
+        lua_setfield(L, -2, "confidential");
     }
 
     static void pushNetHttpResponse(lua_State* L, const haylen::net::HttpClient::Response& value) {

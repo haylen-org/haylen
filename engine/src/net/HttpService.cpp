@@ -196,6 +196,7 @@ Http::Request HttpService::readRequest(const HttpClient::Request& info) {
     Http::Request request{.method = info.method.empty() ? std::string("GET") : std::string(info.method), .url = std::string(info.url), .headers = readHeaders(info.headers), .body = std::string(body, info.body.size())};
     request.timeout = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(info.timeout));
     request.maxResponseBytes = info.maxResponseBytes;
+    request.confidential = info.confidential;
     return request;
 }
 

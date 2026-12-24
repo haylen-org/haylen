@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `02396977690fd9fcc8b055a6c66cc676d6be8958b99dc1708730495a961449ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `15f86424be8b8807777d7d6ef88de41ec94f0c1dd361af646fcff89c7df9b269`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -291,6 +291,7 @@ typedef struct HaylenNetHttpRequest {
     HaylenBytes body;
     float timeout;
     uint64_t maxResponseBytes;
+    bool confidential;
 } HaylenNetHttpRequest;
 
 // The id of the type of `HaylenNetHttpRequest`, the hash of `haylen.net.Http.Request`.
@@ -480,7 +481,7 @@ typedef struct HaylenNetAuthenticatorsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetHttpTable`.
 static const char HAYLEN_NET_HTTP_SERVICE[] = "haylen.net.Http";
 
-// The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
+// The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
 typedef struct HaylenNetHttpTable {
     // Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request.
     HaylenResult (*send)(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error);
@@ -499,7 +500,7 @@ typedef struct HaylenNetHttpTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetHttpInterceptorsTable`.
 static const char HAYLEN_NET_HTTP_INTERCEPTORS_SERVICE[] = "haylen.net.HttpInterceptors";
 
-// The interceptors that plugins add to every HTTP request of the engine, in the order they were added.
+// The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
 typedef struct HaylenNetHttpInterceptorsTable {
     // Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject interceptor, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

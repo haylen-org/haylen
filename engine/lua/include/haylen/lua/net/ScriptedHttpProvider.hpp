@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f642de1fe7d8b39bd8d5053c06992dbb5d75853e94dcd0c29eed53ff44fa99b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `32ba443697f3c5f103f9bff890b533c5c3af8f9062eb3674faa60e044f45a29a`.
 #pragma once
 
 #include <exception>
@@ -15,7 +15,7 @@
 
 namespace haylen::lua::net {
 
-// The provider of the service `haylen.net.Http` that a Lua table gives, calling the method of the table with the name of each function. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
+// The provider of the service `haylen.net.Http` that a Lua table gives, calling the method of the table with the name of each function. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
 class ScriptedHttpProvider final : public haylen::net::HttpProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedHttpProvider() noexcept : ScriptedProvider(kName) {}
@@ -102,7 +102,7 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
     }
 
     static void pushNetHttpRequest(lua_State* L, const haylen::net::HttpClient::Request& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.method);
         lua_setfield(L, -2, "method");
         haylen::lua::Stack::push(L, value.url);
@@ -115,6 +115,8 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         lua_setfield(L, -2, "timeout");
         haylen::lua::Stack::push(L, value.maxResponseBytes);
         lua_setfield(L, -2, "maxResponseBytes");
+        haylen::lua::Stack::push(L, value.confidential);
+        lua_setfield(L, -2, "confidential");
     }
 
     static void pushNetHttpResponse(lua_State* L, const haylen::net::HttpClient::Response& value) {

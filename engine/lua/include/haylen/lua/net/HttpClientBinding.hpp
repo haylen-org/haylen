@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `418929a4c2c25c2bce47db8a9b5c258226cc2543ae74d1d4e059c14aafef37c7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `092e6674638aa6bc589efcf779fadea1ed200f0148f6888e45f1b44b4a2101d6`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::net {
 
-// The client of the service `haylen.net.Http` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
+// The client of the service `haylen.net.Http` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
 class HttpClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.net.Http";
@@ -147,6 +147,7 @@ class HttpClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "body", [&] { result.body = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "timeout", [&] { result.timeout = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxResponseBytes", [&] { result.maxResponseBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "confidential", [&] { result.confidential = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
