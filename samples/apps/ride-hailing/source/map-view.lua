@@ -128,6 +128,10 @@ end
 
 -- The route: a white casing under a dark line, and its part already ridden in gray.
 function MapView:drawRoute(points, walked)
+    if #points < 4 then
+        return
+    end
+
     local unit = self.unit
     graphics2d.drawStroke(points, {width = 16 * unit, color = '#FFFFFFFF', join = 'round', cap = 'round'})
     graphics2d.drawStroke(points, {width = 9 * unit, color = walked and '#FFB4B1A8' or Style.color.ink, join = 'round', cap = 'round'})

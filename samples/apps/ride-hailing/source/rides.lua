@@ -87,6 +87,9 @@ function Rides:start()
     for index = 1, 520 do
         local month = 10 - (index - 1) // 48
         local from, to = Places.list[random:integer(1, #Places.list)], Places.list[random:integer(1, #Places.list)]
+        while Places.sameCorner(from, to) do
+            to = Places.list[random:integer(1, #Places.list)]
+        end
         local kind = random:pick(Rides.kinds)
         local length = random:number(1200, 9000)
         local cancelled = random:chance(0.05)

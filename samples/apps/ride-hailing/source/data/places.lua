@@ -55,6 +55,11 @@ function Places.build()
     Places.byId.here = Places.here
 end
 
+-- Whether two places stand at one corner, so no ride goes from one to the other.
+function Places.sameCorner(first, second)
+    return first.corner[1] == second.corner[1] and first.corner[2] == second.corner[2]
+end
+
 function Places.find(id)
     return Places.byId[id]
 end

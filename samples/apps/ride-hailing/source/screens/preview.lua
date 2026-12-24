@@ -47,7 +47,7 @@ function Preview:layoutChanged(wide)
             ui.row{gap = space.s,
                 ui.column{gap = 0, grow = 1,
                     ui.label{text = 'To ' .. self.to.name, font = 'heading', wrap = false},
-                    ui.label{text = string.format('%s · about %d minutes', Rides.distanceText(self.length), Rides.minutes(self.length)), color = 'textMuted'},
+                    ui.label{text = self:distanceText(), color = 'textMuted'},
                 },
             },
             ui.collection{id = 'kinds', height = 84 * 4, gap = space.xxs, selection = 'single', selected = {self.kind}, selectionFollowsFocus = true, rememberFocus = true,
@@ -81,6 +81,14 @@ function Preview:layoutChanged(wide)
     self:pickKind(self.kind)
 end
 
+function Preview:distanceText()
+    if Places.sameCorner(self.from, self.to) then
+        return 'At the corner where you are'
+    end
+
+    return string.format('%s · about %d minutes', Rides.distanceText(self.length), Rides.minutes(self.length))
+end
+
 function Preview:paymentItems()
     local items = {{id = 'wallet', text = 'Wallet, ' .. Rides.money(Rides.wallet.balance), image = Shell.icon('wallet')}}
     for _, card in ipairs(Rides.wallet.cards) do
@@ -105,11 +113,20 @@ end
 function Preview:pickKind(id)
     self.kind = id
     local kind = Rides.kind(id)
-    self.gui:set('request', {text = 'Request ' .. kind.name .. ', ' .. Rides.money(Rides.price(kind, self.length))})
+    if Rides.current then
+        self.gui:set('request', {text = 'Open your ride to ' .. Rides.current.title})
+    elseif Places.sameCorner(self.from, self.to) then
+        self.gui:set('request', {text = 'You are already there', enabled = false})
+    else
+        self.gui:set('request', {text = 'Request ' .. kind.name .. ', ' .. Rides.money(Rides.price(kind, self.length))})
+    end
 end
 
+-- Requests the ride, or opens the ride in progress, since a rider takes one ride at a time.
 function Preview:request()
-    Rides.request(self.from, self.to, self.kind, self.payment)
+    if not Rides.current then
+        Rides.request(self.from, self.to, self.kind, self.payment)
+    end
     Shell.replace(require('screens.trip'))
 end
 
