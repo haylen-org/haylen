@@ -25,9 +25,9 @@ Surface::Surface(graphics::Device& device, std::shared_ptr<platform::Output> sho
     options.clear = output->getClearColor();
 }
 
-// The target samples smoothly, since the app shows it at any size and angle, such as on a panel that turns in a 3D world.
+// The target samples smoothly, since the app shows it at any size and angle, such as on a panel that turns in a 3D world. The UI draws it again in every frame, so the app never hears that it came back empty from a lost GPU device.
 graphics::RenderTarget Surface::createTarget() const {
-    return graphics.createRenderTarget(options.width, options.height, {.filter = graphics::Texture::Filter::Linear, .mipmaps = options.mipmaps});
+    return graphics.createRenderTarget(options.width, options.height, {.filter = graphics::Texture::Filter::Linear, .mipmaps = options.mipmaps}, {.announcesLoss = false});
 }
 
 void Surface::checkOptions(const Options& value) {
