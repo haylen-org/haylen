@@ -466,10 +466,10 @@ void StateReplicator::bind(std::uint32_t object, std::unique_ptr<Subject> subjec
         bound |= StateLayout::Fields{1} << field;
     }
 
-    // The owner goes on from the values that the authority gave the object, which its subject does not hold yet, and so does a player that just became the authority.
-    const StateLayout::Fields owned = options.authority && !target.arriving ? 0 : bound & getWritten(target);
+    // The subject takes the values that the object shows now, so an app that draws it in the frame of the bind never shows it without them, and an owner goes on from there. The authority reads its subject instead, unless it just became the authority and its subject holds nothing yet.
+    const StateLayout::Fields shown = options.authority && !target.arriving ? 0 : bound;
     for (std::size_t field = 0; field < target.layout->getFieldCount(); ++field) {
-        if (StateLayout::holds(owned, field)) {
+        if (StateLayout::holds(shown, field)) {
             subject->write(field, getValue(object, field));
         }
     }

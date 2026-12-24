@@ -1175,7 +1175,7 @@ end
 
 ### peer:maxMessageSize(channel)
 
-Returns the largest message in bytes that one send carries on the channel.
+Returns the largest message in bytes that one send carries on the channel. The client of a WebSocket learns it from the server as it connects, and so does the client of a WebTransport session for the channel `'unreliable'`, so it is `0` before.
 
 ```lua
 print(client:maxMessageSize('unreliable')) -- 1200
@@ -2189,7 +2189,7 @@ local place = state:valueAt(target, 'position', shot.step)
 
 ### state:bind(object, target, fields)
 
-Lets a target hold the fields of the object, so [`state:capture`](#statecapturestep) reads the fields that this player writes from it and [`state:update`](#stateupdatestep) writes the others into it, without a call for each object. The target is a table, whose keys are the names of the fields, or an object of a registered type, such as a `Node2D`, a `Node3D` or a `Body3D`, whose properties have the names and the kinds of the fields. The list `fields` names the fields that the target holds. Without it, a table holds every field and an object the ones that it has a property for. A field leaves the target that held it before, so two targets can share the fields of one object.
+Lets a target hold the fields of the object, so [`state:capture`](#statecapturestep) reads the fields that this player writes from it and [`state:update`](#stateupdatestep) writes the others into it, without a call for each object. The target is a table, whose keys are the names of the fields, or an object of a registered type, such as a `Node2D`, a `Node3D` or a `Body3D`, whose properties have the names and the kinds of the fields. The list `fields` names the fields that the target holds. Without it, a table holds every field and an object the ones that it has a property for. A field leaves the target that held it before, so two targets can share the fields of one object. On a player other than the authority, the target takes the values that the object shows at once, so an object that `created` names draws in its place in the same frame.
 
 ```lua
 state:bind(soldier, node, {'position'})

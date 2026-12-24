@@ -768,7 +768,6 @@ TEST_F(StateReplicatorTest, MovesTheObjectsThatItIsBoundTo) {
     carry(server, 1, client, 2);
     client.update(1.0);
     client.bind(object, type, target, fields);
-    client.update(1.0);
     EXPECT_NEAR(target->position.x, 1.0F, 0.006F);
     EXPECT_EQ(target->health, 40);
 
