@@ -228,10 +228,11 @@ struct ShaderResource {
         }
     };
 
-    // One program of the package: the program of the source it is a variant of, the features of its key and its code for each shader language it was compiled for, which the package holds.
+    // One program of the package: the program of the source it is a variant of, the features of its key, its number among the programs of the package and its code for each shader language it was compiled for, which the package holds.
     struct ProgramInfo {
         std::string_view program{};
         std::uint64_t key = 0;
+        std::uint32_t number = 0;
         std::uint8_t requirements = 0;
         bool compute = false;
         std::span<const ShaderPackage::Code> codes{};
@@ -316,6 +317,8 @@ struct ShaderResource {
     // Throws `std::runtime_error` for a program that needs what the device lacks, and `std::invalid_argument` for one that the package lacks, that has no code for the language of the device or that writes a storage image in a format that no texture holds.
     void checkProgram(const gpu::Device& device, std::string_view program) const;
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
+    // The program, with its name, that is the variant of a program of the source with exactly the features in any order, or nothing when the package has none.
+    [[nodiscard]] const std::pair<const std::string_view, ProgramInfo>* findVariant(std::string_view program, std::span<const std::string_view> features) const noexcept;
     // Throws `std::runtime_error` with a sentence for a program that requires what the device lacks, the subgroup functions or the view index of a pass of two views.
     void checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const;
     [[nodiscard]] static bool hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept;

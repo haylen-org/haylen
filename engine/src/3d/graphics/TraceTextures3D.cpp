@@ -115,7 +115,7 @@ void TraceTextures3D::copy(const Source& source, std::size_t place) {
     bindings.samplers[0] = device.getSampler({.filter = grows ? texture.getOptions().filter : graphics::Texture::Filter::Linear, .mipmaps = true});
 
     const bool layered = texture.getType() == gpu::Device::TextureType::Array;
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, layered ? 1 : 0, layered ? kLayerProgram : kTextureProgram, format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, layered ? kLayerProgram : kTextureProgram, format, gpu::Device::ColorMask::All);
     const CopyBlock block = getSettings(source);
     const gpu::Device::ColorAttachment target{.image = image.get(), .layer = static_cast<int>(place), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, target, side, side, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-paths3d-copy");

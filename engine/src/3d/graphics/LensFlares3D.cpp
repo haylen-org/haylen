@@ -107,7 +107,6 @@ struct LensFlares3D::State {
     void prepareSeen(Seen& seen, int width, int views);
     void measureSeen(const Frame& frame, const Seen& seen, float occlusionRadius);
     [[nodiscard]] const std::string& getProgram(std::size_t index, int views);
-    [[nodiscard]] gpu::Device::Pipeline getElementPipeline(int views);
     [[nodiscard]] static std::array<float, 4> getVisibilityLight(const std::optional<ViewLight3D::Placement>& placement) noexcept;
     [[nodiscard]] static bool isFlaring(const lighting3d::Light3D& light) noexcept;
 
@@ -222,7 +221,7 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
     const auto views = static_cast<int>(frame.eyes.size());
     const gpu::Device::ColorAttachment color{.image = target.image.get(), .load = gpu::Device::Load::DontCare};
     frame.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-flare3d-seen-pass", .views = views});
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, 2, getProgram(2, views), kSeenFormat, gpu::Device::ColorMask::All, views));
+    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, getProgram(2, views), kSeenFormat, gpu::Device::ColorMask::All, views));
     gpu::Device::Bindings bindings;
     bindings.textures[kDepthSlot] = frame.depth;
     bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -257,21 +256,6 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
     }
 
     frame.composer.endPass();
-}
-
-// The elements add their light to the image of the flares, in passes of the count of views.
-gpu::Device::Pipeline LensFlares3D::State::getElementPipeline(int views) {
-    const std::uint64_t key = (1ULL << 40U) | (static_cast<std::uint64_t>(views) << 41U);
-    if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
-        return found;
-    }
-
-    using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = kFlareFormat};
-    color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
-    const graphics::Shader::Program& program = shader->getProgram(device, getProgram(0, views), views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-flare3d"});
-    return shader->keepPipeline(key, std::move(made));
 }
 
 // A visible directional, spot or point light that asks for a flare shows one.
@@ -383,7 +367,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(current.getElementPipeline(views));
+    gpu.applyPipeline(ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(0, views), State::kFlareFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add));
 
     // The view covers a part of the whole image, all of it for a view that is no tile, whose scale and middle take the clip space of the view to that of the whole image and back.
     const auto width = static_cast<float>(frame.width);
@@ -454,7 +438,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     combine.samplers[State::kLightSlot] = nearest;
     combine.textures[State::kFlaresSlot] = flares.image.get();
     combine.samplers[State::kFlaresSlot] = nearest;
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 1, current.getProgram(1, views), frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(1, views), frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-flare3d-combine-pass", views);
     if (!frame.additive.isValid()) {

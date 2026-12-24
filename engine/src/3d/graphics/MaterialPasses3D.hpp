@@ -97,9 +97,6 @@ class MaterialPasses3D final {
         std::string name;
         std::optional<std::string> stereo;
         int scale = 1;
-
-        // The index of the pipelines of the program, from its name, since every material of a shader shares the pipelines that the shader keeps.
-        std::uint64_t pipelines = 0;
     };
 
     // The images that the passes before the last one draw into for one slot of a view, of the size of the view, the format of its light and the count of its eyes that they were made for.

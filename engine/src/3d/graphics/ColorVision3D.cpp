@@ -81,7 +81,7 @@ ColorVision3D::Result ColorVision3D::render(const Frame& frame) {
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     const auto views = static_cast<int>(frame.eyes.size());
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "colorvision3d", {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, "colorvision3d", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colorvision3d-pass", views);
     if (!frame.additive.isValid()) {

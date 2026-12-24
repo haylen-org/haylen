@@ -66,7 +66,7 @@ void LightLayers3D::copy(int from, int into) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = previous.texture.getResource()->getImage();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 0, kProgram, kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, kProgram, kFormat, gpu::Device::ColorMask::All);
     const std::array<float, 4> settings{static_cast<float>(from), 0.0F, 0.0F, 0.0F};
     const gpu::Device::ColorAttachment target{.image = current.texture.getResource()->getImage(), .layer = into, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, target, width, height, pipeline, bindings, std::as_bytes(std::span(settings)), "haylen-light-layers3d-copy");

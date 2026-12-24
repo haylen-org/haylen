@@ -1,12 +1,13 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <stdexcept>
 #include <utility>
-#include <vector>
 
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -16,8 +17,9 @@
 
 namespace haylen::graphics3d {
 
-std::uint64_t ScreenPass3D::getKey(std::uint64_t index, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) noexcept {
-    return index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U) | (static_cast<std::uint64_t>(layering) << 28U);
+// The highest bit marks the pipelines of the passes of the screen among those that the owner of a shader keeps under keys of its own.
+std::uint64_t ScreenPass3D::getKey(std::uint32_t number, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) noexcept {
+    return (1ULL << 63U) | (static_cast<std::uint64_t>(number) << 32U) | (static_cast<std::uint64_t>(outputs) << 30U) | (static_cast<std::uint64_t>(layering) << 28U) | (static_cast<std::uint64_t>(views) << 24U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(format) << 8U);
 }
 
 gpu::Device::Blend ScreenPass3D::getBlend(Layering layering) noexcept {
@@ -27,6 +29,8 @@ gpu::Device::Blend ScreenPass3D::getBlend(Layering layering) noexcept {
         return {.enabled = true, .destinationColor = Factor::OneMinusSourceAlpha, .destinationAlpha = Factor::OneMinusSourceAlpha};
     case Layering::Under:
         return {.enabled = true, .sourceColor = Factor::OneMinusDestinationAlpha, .destinationColor = Factor::One, .sourceAlpha = Factor::OneMinusDestinationAlpha, .destinationAlpha = Factor::One};
+    case Layering::Add:
+        return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     case Layering::Replace:
         break;
     }
@@ -34,34 +38,43 @@ gpu::Device::Blend ScreenPass3D::getBlend(Layering layering) noexcept {
     return {};
 }
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) {
-    const std::uint64_t key = getKey(index, format, channels, views, layering);
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
+    const std::uint64_t key = getKey(shader.getProgramNumber(program), format, channels, views, layering, outputs);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const gpu::Device::ColorTarget color{.format = format, .writeMask = channels, .blend = getBlend(layering)};
+    std::array<gpu::Device::ColorTarget, 2> colors{};
+    colors.fill({.format = format, .writeMask = channels, .blend = getBlend(layering)});
     const graphics::Shader::Program& made = shader.getProgram(device, program, views);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program});
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(colors).first(static_cast<std::size_t>(outputs)), .label = program});
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
-    const std::uint64_t key = getKey(index, format, channels, views, Layering::Replace);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
-        return found;
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
+    std::array<std::string_view, kMostFeatures> storage{};
+    if (const std::optional<std::uint32_t> number = shader.findVariantNumber(program, addViews(features, views, storage))) {
+        if (const gpu::Device::Pipeline found = shader.findPipeline(getKey(*number, format, channels, views, layering, outputs)); found.isValid()) {
+            return found;
+        }
     }
 
-    return getPipeline(device, shader, index, getVariant(shader, program, features, views), format, channels, views);
+    return getPipeline(device, shader, getVariant(shader, program, features, views), format, channels, views, layering, outputs);
+}
+
+std::span<const std::string_view> ScreenPass3D::addViews(std::span<const std::string_view> features, int views, std::array<std::string_view, kMostFeatures>& storage) {
+    if (views != gpu::Device::kMultiviewViews) {
+        return features;
+    }
+
+    storage.at(features.size()) = "stereo";
+    std::ranges::copy(features, storage.begin());
+    return std::span(storage).first(features.size() + 1);
 }
 
 std::string ScreenPass3D::getVariant(const graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, int views) {
-    std::vector<std::string_view> wanted(features.begin(), features.end());
-    if (views == gpu::Device::kMultiviewViews) {
-        wanted.emplace_back("stereo");
-    }
-
-    std::optional<std::string> found = shader.findVariant(program, wanted);
+    std::array<std::string_view, kMostFeatures> storage{};
+    std::optional<std::string> found = shader.findVariant(program, addViews(features, views, storage));
     if (!found) {
         throw std::invalid_argument(std::format("The shader of the program \"{}\" of 3D views holds no variant that draws {} views. Keep the feature \"stereoViews\" in \"graphics3d.features\" of \"haylen.json\" for the views of two eyes of XR.", program, views));
     }

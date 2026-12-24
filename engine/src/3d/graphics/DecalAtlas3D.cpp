@@ -138,7 +138,7 @@ void DecalAtlas3D::copy(const Layer& layer, std::size_t place) {
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = layer.texture.getResource()->getImage();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 0, kProgram, kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, kProgram, kFormat, gpu::Device::ColorMask::All);
     for (int level = 0; level < levels; ++level) {
         const int levelSide = side >> level;
 

@@ -93,7 +93,7 @@ void Outline3D::release() noexcept {
 // The pixels that no search reaches keep the clear color, which says that no covered pixel lies within the radius.
 void Outline3D::search(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, float pixelsPerPoint) const {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, 0, "outline3d_search", {}, SurfaceMask3D::kFormat, gpu::Device::ColorMask::All, layers);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, "outline3d_search", {}, SurfaceMask3D::kFormat, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = found.get(), .clear = math::Color{1.0F, 0.0F, 1.0F, 0.0F}};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search", .views = layers});
 

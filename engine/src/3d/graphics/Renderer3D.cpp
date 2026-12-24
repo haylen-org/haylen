@@ -5480,7 +5480,7 @@ void Renderer3D::State::keepColors(const View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, colors, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colors3d-pass", passViews);
@@ -5537,7 +5537,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const gpu::Device::Image other = view.light == view.display.light[0].get() ? view.display.light[1].get() : view.display.light[0].get();
-    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
     view.light = other;
@@ -5545,7 +5545,7 @@ void Renderer3D::State::drawDisplay(View& view) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
         const gpu::Device::Image otherAdded = view.additive == view.display.added[0].get() ? view.display.added[1].get() : view.display.added[0].get();
-        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", {}, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, "present3d", {}, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
         view.additive = otherAdded;
@@ -5608,7 +5608,7 @@ void Renderer3D::State::drawEyeLight(View& view) {
 
     bindings.textures[kLightLayersSlot] = lightLayers.getImage();
     bindings.samplers[kLinearSamplerSlot] = linearSampler;
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *eyeLightShader, 0, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *eyeLightShader, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = view.eyeLight.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, 1, 1, pipeline, bindings, std::as_bytes(std::span(lens)), "haylen-eyelight3d-pass");
     ++stats.passes;
@@ -5736,7 +5736,7 @@ gpu::Device::Image Renderer3D::State::drawScale(const View& view, ScaleFilter fi
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int passViews = getViews(view);
     const auto index = static_cast<std::size_t>(filter);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, index, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), label, passViews);
     return target;
@@ -10784,7 +10784,7 @@ void Renderer3D::State::drawDebugView(View& view) {
         bindings.samplers[kLightSamplerSlot] = nearest;
     }
 
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *debugViewShader, 0, "inspect3d", view.format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *debugViewShader, "inspect3d", view.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-debug3d-pass");
     ++stats.passes;
@@ -11007,7 +11007,7 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int layers = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, shape.width, shape.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
     return target;
@@ -11444,7 +11444,7 @@ void Renderer3D::State::keepLight(const View& view) {
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *historyShader, 0, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *historyShader, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass", passViews);
     ++stats.passes;
     ++stats.drawCalls;
@@ -12307,7 +12307,7 @@ void Renderer3D::State::copyLight(const View& view) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = view.lightCopy.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-copy3d-pass", passViews);
     ++stats.passes;
@@ -14621,7 +14621,7 @@ unsigned Renderer3D::State::getOutputVariant(const View& view) noexcept {
     return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U) | (view.untoned.isValid() ? kUntonedOutput : 0U);
 }
 
-// The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format, channels and views alone, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
+// The copy into a destination keeps its pipelines in the present shader under a bit that the encoding never sets, whose pipelines `ScreenPass3D` keys, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
 gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels) {
     const gpu::Device::ColorTarget color = makeDestinationTarget(pass, over, channels);
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;

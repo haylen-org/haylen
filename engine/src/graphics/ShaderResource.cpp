@@ -610,7 +610,9 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
 
     programs.reserve(read->getPrograms().size());
     for (const ShaderPackage::Program& program : read->getPrograms()) {
-        if (!programs.emplace(program.name, readProgram(*read, program, *made)).second) {
+        ProgramInfo info = readProgram(*read, program, *made);
+        info.number = static_cast<std::uint32_t>(programs.size());
+        if (!programs.emplace(program.name, info).second) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
     }
@@ -626,6 +628,22 @@ const ShaderResource::ProgramInfo& ShaderResource::getInfo(std::string_view prog
     }
 
     return found->second;
+}
+
+const std::pair<const std::string_view, ShaderResource::ProgramInfo>* ShaderResource::findVariant(std::string_view program, std::span<const std::string_view> features) const noexcept {
+    const std::vector<ShaderPackage::Feature>& declared = package->getFeatures();
+    std::uint64_t key = 0;
+    for (const std::string_view feature : features) {
+        const auto found = std::ranges::find(declared, feature, &ShaderPackage::Feature::name);
+        if (found == declared.end()) {
+            return nullptr;
+        }
+
+        key |= std::uint64_t{1} << static_cast<std::uint64_t>(found - declared.begin());
+    }
+
+    const auto found = std::ranges::find_if(programs, [program, key](const auto& entry) { return entry.second.key == key && entry.second.program == program; });
+    return found == programs.end() ? nullptr : &*found;
 }
 
 ShaderResource::Binding ShaderResource::findBinding(const std::vector<Binding>& bindings, int slot) noexcept {

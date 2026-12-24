@@ -131,6 +131,10 @@ class Shader final {
     // The name of the variant of a program of the source that takes exactly the features in any order, such as `ripple_batch_lit` for `ripple` with `batch` and `lit` or with `lit` and `batch`, or nothing when the package holds no such variant.
     [[nodiscard]] std::optional<std::string> findVariant(std::string_view program, std::span<const std::string_view> features) const;
 
+    // The number of a program of the package, by its own name or by the features of its variant as `findVariant` takes them, which no other program of the shader has until the shader takes new contents. The key of a pipeline takes it without an allocation. `getProgramNumber` throws `std::invalid_argument` for a program that the shader lacks, and `findVariantNumber` returns nothing for a variant that it lacks.
+    [[nodiscard]] std::uint32_t getProgramNumber(std::string_view program) const;
+    [[nodiscard]] std::optional<std::uint32_t> findVariantNumber(std::string_view program, std::span<const std::string_view> features) const;
+
     // The features that the variants of the package take, in the order the source declares them, as views that live as long as the contents of the shader, which `replace` changes.
     [[nodiscard]] std::vector<std::string_view> getFeatures() const;
 

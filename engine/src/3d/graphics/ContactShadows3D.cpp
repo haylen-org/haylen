@@ -137,7 +137,7 @@ gpu::Device::Pipeline ContactShadows3D::State::getPipeline(std::size_t program, 
         name = ScreenPass3D::getVariant(*shader, "contact3d", features, views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, program, name, format, mask, views);
+    return ScreenPass3D::getPipeline(device, *shader, name, format, mask, views);
 }
 
 // The row of a light takes the direction its light travels, or its position with 1 in its last number, after the turn from the space of the camera it comes in into the space of the camera of an eye.

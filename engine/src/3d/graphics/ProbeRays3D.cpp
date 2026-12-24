@@ -128,11 +128,11 @@ void ProbeRays3D::trace(graphics::FrameComposer& composer) {
 }
 
 void ProbeRays3D::drawLight(gpu::Device::Buffer state, const Sheet& sheet) {
-    draw(ScreenPass3D::getPipeline(device, shader, 0, "lightprobes3d_light", LightLayers3D::kFormat, gpu::Device::ColorMask::All), state, sheet, 0, sheet.height);
+    draw(ScreenPass3D::getPipeline(device, shader, "lightprobes3d_light", LightLayers3D::kFormat, gpu::Device::ColorMask::All), state, sheet, 0, sheet.height);
 }
 
 void ProbeRays3D::drawSight(gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows) {
-    draw(ScreenPass3D::getPipeline(device, shader, 1, "lightprobes3d_sight", LightLayers3D::kFormat, gpu::Device::ColorMask::All), state, sheet, firstRow * kMapSide, rows * kMapSide);
+    draw(ScreenPass3D::getPipeline(device, shader, "lightprobes3d_sight", LightLayers3D::kFormat, gpu::Device::ColorMask::All), state, sheet, firstRow * kMapSide, rows * kMapSide);
 }
 
 void ProbeRays3D::draw(gpu::Device::Pipeline pipeline, gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows) {

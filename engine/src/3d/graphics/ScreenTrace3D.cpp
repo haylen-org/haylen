@@ -83,7 +83,7 @@ gpu::Device::Pipeline ScreenTrace3D::getPipeline(Program program, int views, Scr
         name = ScreenPass3D::getVariant(*shader, "reflection3d", getFeatures(program), views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, index, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views, layering);
+    return ScreenPass3D::getPipeline(device, *shader, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views, layering);
 }
 
 std::array<std::array<float, 4>, 4> ScreenTrace3D::getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous) {

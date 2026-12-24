@@ -149,7 +149,7 @@ void AnchorProbes3D::measure(const Measure& request) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = slot.texels.getTexture().getResource()->getImage(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     request.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-anchor3d-pass"});
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, 0, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All));
+    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All));
     gpu::Device::Bindings bindings;
     bindings.textures[kDepthSlot] = request.depth;
     bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

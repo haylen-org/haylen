@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -25,18 +26,19 @@ class ScreenPass3D final {
         std::span<const std::byte> bytes;
     };
 
-    // How a pass writes light that is premultiplied by the share in its alpha: in the place of what the image holds, over it, which keeps the share that the light leaves, or under it, which takes the share that the image leaves. Light that goes under gives the same image as light drawn first that the other goes over.
+    // How a pass writes light that is premultiplied by the share in its alpha: in the place of what the image holds, over it, which keeps the share that the light leaves, under it, which takes the share that the image leaves, or added to it with its alpha. Light that goes under gives the same image as light drawn first that the other goes over.
     enum class Layering : std::uint8_t {
         Replace,
         Over,
         Under,
+        Add,
     };
 
-    // The pipeline of a program of the shader that writes the channels of an image of the format in passes of the count of views, which the shader keeps under the index of the program, the format, the channels, the count of views and the layering. The index takes the bits from 0 to 7 and from 32 on, and every pass over the shader that draws another program or variant takes another one.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1, Layering layering = Layering::Replace);
+    // The pipeline of a program of the shader that writes the channels of images of the format, one for each of its outputs, one or two, in passes of the count of views. The shader keeps it under the number of the program with everything else that it is made from, so no two programs of a shader ever share one, and finding it again allocates nothing.
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1, Layering layering = Layering::Replace, int outputs = 1);
 
-    // The pipeline of the variant of the program with the features that draws passes of the count of views, as `getVariant` names it, which the shader keeps as `getPipeline` does, so the variant is found only when the pipeline is made.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views);
+    // The pipeline of the variant of the program with the features that draws passes of the count of views, as `getVariant` names it, which the shader keeps as the other `getPipeline` does.
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering = Layering::Replace, int outputs = 1);
 
     // The variant of the program with the features that draws passes of the count of views, which takes `stereo` for two views. Throws `std::invalid_argument` for a shader without that variant, which the 3D shader packages of the app leave out without the feature `stereoViews`.
     [[nodiscard]] static std::string getVariant(const graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, int views);
@@ -51,8 +53,12 @@ class ScreenPass3D final {
     static void drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views = 1);
 
   private:
+    // The most features that the variant of a pass takes, with the one of the views of two eyes.
+    static constexpr std::size_t kMostFeatures = 8;
+
     static void drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views);
-    [[nodiscard]] static std::uint64_t getKey(std::uint64_t index, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) noexcept;
+    [[nodiscard]] static std::uint64_t getKey(std::uint32_t number, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) noexcept;
+    [[nodiscard]] static std::span<const std::string_view> addViews(std::span<const std::string_view> features, int views, std::array<std::string_view, kMostFeatures>& storage);
     [[nodiscard]] static gpu::Device::Blend getBlend(Layering layering) noexcept;
 
     static constexpr int kSettingsBlock = 0;

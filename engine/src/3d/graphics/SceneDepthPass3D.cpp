@@ -39,7 +39,7 @@ void SceneDepthPass3D::draw(const Request& request) {
 
     static constexpr std::array<std::string_view, 1> kLayer{"layer"};
     const std::span<const std::string_view> features = request.layered ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>{};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, request.layered ? 1 : 0, "scenedepth3d", features, kFormat, gpu::Device::ColorMask::All, 1);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "scenedepth3d", features, kFormat, gpu::Device::ColorMask::All, 1);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = request.depth;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

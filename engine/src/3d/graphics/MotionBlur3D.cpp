@@ -118,7 +118,7 @@ gpu::Device::Image MotionBlur3D::State::measureTiles(const Frame& frame, graphic
         {.settings = {intensity, bounded, static_cast<float>(side), 1.0F}, .motion = {1.0F, 1.0F, lastColumn, size[1] - 1.0F}},
     }};
 
-    const gpu::Device::Pipeline measuring = ScreenPass3D::getPipeline(device, program, 5, "motion3d_tiles", {}, kTilesFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline measuring = ScreenPass3D::getPipeline(device, program, "motion3d_tiles", {}, kTilesFormat, gpu::Device::ColorMask::All, views);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.motion;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
@@ -132,7 +132,7 @@ gpu::Device::Image MotionBlur3D::State::measureTiles(const Frame& frame, graphic
     const SpreadBlock spread{.settings = {lastColumn, static_cast<float>(rows - 1), 0.0F, 0.0F}};
     bindings.textures[0] = kept.images[kDownImage].get();
     const gpu::Device::ColorAttachment around{.image = kept.images[kSpreadImage].get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(device, program, 6, "motion3d_spread", {}, kTilesFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(device, program, "motion3d_spread", {}, kTilesFormat, gpu::Device::ColorMask::All, views);
     ScreenPass3D::draw(device, frame.composer, around, kept.columns, rows, spreading, bindings, std::as_bytes(std::span(&spread, 1)), "haylen-motion3d-spread-pass", views);
     return kept.images[kSpreadImage].get();
 }
@@ -218,7 +218,7 @@ MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     bindings.textures[3] = frame.depth;
     bindings.samplers[3] = nearest;
     const int views = CameraEffect3D::getViews(frame);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 7, "motion3d", {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, "motion3d", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, settings, "haylen-motion3d-pass", views);
     if (!frame.additive.isValid()) {

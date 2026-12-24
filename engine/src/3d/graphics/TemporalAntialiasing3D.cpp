@@ -240,7 +240,7 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     bindings.samplers[State::kDepthSlot] = nearest;
 
     const gpu::Device::ColorAttachment output{.image = history.images[next].get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, program, State::kPrograms[program], {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[program], {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
     ScreenPass3D::draw(current.device, frame.composer, output, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-pass", frame.getViews());
     if (adds) {
         bindings.textures[State::kLightSlot] = frame.additive;

@@ -56,7 +56,6 @@ struct Bloom3D::State {
     [[nodiscard]] Chain& prepareChain(std::size_t view, int width, int height, int levels, int views);
     [[nodiscard]] const std::string& getProgram(std::size_t step, int views);
     [[nodiscard]] static int getReachedLevels(const Options& settings, int reach) noexcept;
-    [[nodiscard]] gpu::Device::Pipeline getSpreadPipeline(int views);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -166,21 +165,6 @@ const std::string& Bloom3D::State::getProgram(std::size_t step, int views) {
     return name;
 }
 
-// The pass that spreads an image over the one before adds to what that image holds, for each count of views.
-gpu::Device::Pipeline Bloom3D::State::getSpreadPipeline(int views) {
-    const std::uint64_t key = (1ULL << 40U) | (static_cast<std::uint64_t>(views) << 41U);
-    if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
-        return found;
-    }
-
-    using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = kGlowFormat};
-    color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
-    const graphics::Shader::Program& program = shader->getProgram(device, getProgram(2, views), views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-bloom3d-up"});
-    return shader->keepPipeline(key, std::move(made));
-}
-
 Bloom3D::Bloom3D(graphics::Device& device) : Bloom3D(device, Options{}) {}
 
 Bloom3D::Bloom3D(graphics::Device& device, const Options& options) {
@@ -252,7 +236,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
         bindings.textures[State::kSourceSlot] = source;
         bindings.samplers[State::kSourceSlot] = linear;
         const std::size_t step = level == 0 ? 0 : 1;
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, step, current.getProgram(step, views), State::kGlowFormat, gpu::Device::ColorMask::All, views);
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(step, views), State::kGlowFormat, gpu::Device::ColorMask::All, views);
         const gpu::Device::ColorAttachment color{.image = chain.images[index].get(), .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(current.device, frame.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-down-pass", views);
         source = chain.images[index].get();
@@ -260,7 +244,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
         sourceHeight = height;
     }
 
-    const gpu::Device::Pipeline spreading = current.getSpreadPipeline(views);
+    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(2, views), State::kGlowFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
     for (int level = chain.count - 2; level >= 0; --level) {
         const auto index = static_cast<std::size_t>(level);
         const auto smaller = static_cast<std::size_t>(level + 1);
@@ -283,7 +267,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     bindings.samplers[State::kGlowSlot] = linear;
     bindings.textures[State::kDirtSlot] = dirt.getResource()->getImage();
     bindings.samplers[State::kDirtSlot] = current.device.getSampler(dirt.getOptions());
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 3, current.getProgram(3, views), frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(3, views), frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-combine-pass", views);
     if (!frame.additive.isValid()) {

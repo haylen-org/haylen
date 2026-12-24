@@ -142,7 +142,7 @@ gpu::Device::Pipeline AmbientOcclusion3D::State::getPipeline(std::size_t program
         name = ScreenPass3D::getVariant(*shader, "occlusion3d", features, views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, program, name, format, mask, views);
+    return ScreenPass3D::getPipeline(device, *shader, name, format, mask, views);
 }
 
 // The rows that each eye has of its own take the numbers and the turn of its camera, and the rows that the eyes share stay those of the block of one view.

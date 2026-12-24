@@ -166,7 +166,7 @@ Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     gpu::Device::Bindings light;
     light.textures[State::kLightSlot] = frame.light;
     light.samplers[State::kLightSlot] = nearest;
-    const gpu::Device::Pipeline edges = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], {}, State::kFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline edges = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[0], {}, State::kFormat, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment edgesColor{.image = images.edges.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, edgesColor, frame.width, frame.height, edges, light, std::as_bytes(std::span(&edging, 1)), "haylen-smaa3d-edges-pass", views);
 
@@ -174,14 +174,14 @@ Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     gpu::Device::Bindings edgeBindings;
     edgeBindings.textures[State::kLightSlot] = images.edges.get();
     edgeBindings.samplers[State::kLightSlot] = nearest;
-    const gpu::Device::Pipeline weights = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], {}, State::kFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline weights = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[1], {}, State::kFormat, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment weightsColor{.image = images.weights.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, weightsColor, frame.width, frame.height, weights, edgeBindings, std::as_bytes(std::span(&weighing, 1)), "haylen-smaa3d-weights-pass", views);
 
     gpu::Device::Bindings blending = light;
     blending.textures[State::kWeightsSlot] = images.weights.get();
     blending.samplers[State::kWeightsSlot] = nearest;
-    const gpu::Device::Pipeline blend = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline blend = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[2], {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, blend, blending, {}, "haylen-smaa3d-blend-pass", views);
     if (!frame.additive.isValid()) {

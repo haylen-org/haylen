@@ -199,7 +199,7 @@ void Denoiser3D::State::drawPass(const ViewEffect3D::Surfaces& surfaces, Program
     const std::span<const ViewEffect3D::Eye> eyes = surfaces.eyes;
     const int views = static_cast<int>(eyes.size());
     const auto index = static_cast<std::size_t>(program);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, index, getProgram(program, views), target.format, target.channels, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, getProgram(program, views), target.format, target.channels, views);
     const bool whole = target.channels == gpu::Device::ColorMask::All;
     const gpu::Device::ColorAttachment color{.image = target.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
     if (views == 1) {

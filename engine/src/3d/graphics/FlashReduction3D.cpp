@@ -84,7 +84,7 @@ void FlashReduction3D::State::measure(const Frame& frame, const History& history
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, layers ? 1 : 0, "flash3d_measure", features, kMeasuredFormat, gpu::Device::ColorMask::All, 1);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "flash3d_measure", features, kMeasuredFormat, gpu::Device::ColorMask::All, 1);
     const gpu::Device::ColorAttachment output{.image = history.measured.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, kMeasuredSide, kMeasuredSide, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-flash3d-measure-pass");
 }
@@ -97,7 +97,7 @@ void FlashReduction3D::State::limit(const Frame& frame, History& history, float 
     bindings.textures[0] = history.measured.get();
     bindings.textures[1] = history.limits[history.index].get();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 2, "flash3d_limit", kLimitFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "flash3d_limit", kLimitFormat, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = history.limits[next].get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, kCells, kCells, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-flash3d-limit-pass");
     history.index = next;
@@ -112,7 +112,7 @@ void FlashReduction3D::State::dim(const Frame& frame, const History& history, gp
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     bindings.textures[1] = history.limits[history.index].get();
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 3, "flash3d_dim", {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "flash3d_dim", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment target{.image = output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, target, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&size, 1)), "haylen-flash3d-dim-pass", views);
 }

@@ -361,7 +361,7 @@ void ReflectionProbes3D::draw(const Fold& fold) {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 1, kProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, kProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
     const int levels = countLevels(fold.tile.height);
     const float finest = std::log2(static_cast<float>(fold.cubeSide) / static_cast<float>(fold.tile.height));
     const math::Quat turn = fold.rotation.getInverse();

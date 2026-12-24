@@ -93,7 +93,7 @@ void Afterimage3D::State::fade(const Frame& frame, const Images& images, std::si
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     bindings.textures[1] = images[index ^ 1U].get();
     bindings.samplers[1] = bindings.samplers[0];
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 0, "afterimage3d", {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "afterimage3d", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = images[index].get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&trail, 1)), label, views);
 }

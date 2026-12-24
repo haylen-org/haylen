@@ -135,7 +135,7 @@ Lens3D::Result Lens3D::render(const Frame& frame) {
         program = ScreenPass3D::getVariant(shader, "lens3d", {}, views);
     }
 
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 0, program, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, program, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-pass", views);
     if (!frame.additive.isValid()) {

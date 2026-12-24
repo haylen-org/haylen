@@ -793,7 +793,7 @@ void LightProbeGrids3D::draw(const Copy& copy) {
     const math::Rect2D pixels{static_cast<float>(copy.tile.x), static_cast<float>(copy.tile.y), static_cast<float>(copy.tile.width), static_cast<float>(copy.tile.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, 3, kCopyProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All));
+    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, kCopyProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = copy.texels.getResource()->getImage();
@@ -810,7 +810,7 @@ void LightProbeGrids3D::draw(const Copy& copy) {
 // Each lookup between four texels of a face reads their middle, so half the side of the face in lookups sees every texel.
 void LightProbeGrids3D::draw(const Gather& gather) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, 2, kGatherProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, kGatherProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
     gpu::Device::Bindings bindings;
     std::ranges::copy(gather.faces, bindings.textures.begin());
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});

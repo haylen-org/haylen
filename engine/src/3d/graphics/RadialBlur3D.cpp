@@ -112,7 +112,7 @@ RadialBlur3D::Result RadialBlur3D::render(const Frame& frame) {
         program = ScreenPass3D::getVariant(shader, "radial3d", {}, views);
     }
 
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 8, program, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, program, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-pass", views);
     if (!frame.additive.isValid()) {
