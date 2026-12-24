@@ -1070,8 +1070,9 @@ class HaylenPluginContext {
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
         // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with `VarnDataView.allocate` once the runtime started.
         this.VarnDataView = this.page.payloads.viewClass;
-        // What the plugin added through the context and has not ended yet, which `close` ends.
+        // What the plugin added through the context and has not ended yet, which `close` ends, with its covers in their order.
         this.held = new HaylenHoldings();
+        this.covers = [];
         this.overlay = { add: (element, placement) => this.held.keep(this.page.overlays.add(id, element, placement), "remove") };
         this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "remove") };
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as the estimate of the light or the depth.
@@ -1089,7 +1090,7 @@ class HaylenPluginContext {
         return this.held.keep(this.page.pluginScreens.add(this.id + "." + name, open), "disconnect");
     }
 
-    // Ends the handlers, screens, listeners, native views, overlay elements and what the plugin added to WebXR that it still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
+    // Ends the handlers, screens, listeners, native views, overlay elements, covers and what the plugin added to WebXR that it still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
     close() {
         this.held.endAll();
         this.plugins.release(this.id);
@@ -1113,10 +1114,11 @@ class HaylenPluginContext {
 
     coverApp() {
         this.plugins.coverApp();
+        this.covers.push(this.held.keep(new HaylenConnection(() => this.plugins.uncoverApp()), "disconnect"));
     }
 
     uncoverApp() {
-        this.plugins.uncoverApp();
+        this.covers.pop()?.disconnect();
     }
 
     // Hears an event of the engine by its name in Lua, such as `appErrorRaised`, with the fields of the event as one object, until the connection that it returns disconnects.
@@ -1271,11 +1273,17 @@ class HaylenEditorExtensions {
 class HaylenHoldings {
     constructor() {
         this.held = new Set();
+        this.ended = false;
     }
 
-    // Keeps a registration until it ends through its method `end` or until `endAll`, and returns it.
+    // Keeps a registration until it ends through its method `end` or until `endAll`, and returns it. One that a module adds after its context closed, such as at the end of a download, ends at once.
     keep(added, end) {
         const ending = added[end].bind(added);
+        if (this.ended) {
+            ending();
+            return added;
+        }
+
         const entry = () => ending();
         this.held.add(entry);
         added[end] = () => {
@@ -1286,6 +1294,7 @@ class HaylenHoldings {
     }
 
     endAll() {
+        this.ended = true;
         const held = [...this.held];
         this.held.clear();
         for (const end of held) {
