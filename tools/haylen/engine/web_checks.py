@@ -232,6 +232,9 @@ class WebChecks:
         "ready",
         "debugged an error",
         "answered a failed start once",
+        "told once why it draws no 3D",
+        "drew 3D from a zipped package",
+        "drew 3D from the files of the editor",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
         "sent and read binary messages",
@@ -275,6 +278,8 @@ class WebChecks:
         "mirrored the interface",
         "answered through a plugin",
         "played a video",
+        "drew 3D from a zipped package",
+        "drew 3D from the files of the editor",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
         "sent and read binary messages",
@@ -822,6 +827,8 @@ class WebChecks:
             site = Path(folder)
             shutil.copytree(self.web_player(), site, dirs_exist_ok=True)
             shutil.copyfile(WebChecks.DRIVERS / WebChecks.EDITOR_PAGE, site / "index.html")
+            shutil.copytree(WebChecks.DATA / "web-shaders", site / "shaders")
+            PackageLayout.of(WebChecks.DATA / "web-shaders", {}, True).zip(site / "shaders.zip")
             with ServedSite(site) as served:
                 self.context.terminal.step("Running the editor check of the web in a headless browser")
                 report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api)))
