@@ -89,14 +89,17 @@ struct Light {
     // Throws `std::invalid_argument` when a value is out of its range, such as a negative intensity, a spot cone whose inner angle exceeds its outer angle or a layer range that is empty.
     void validate() const;
 
+    // Returns the light map value that `illuminate` returns with the shadows of the occluders, which block the lights that cast shadows as `isShadowedAt` tells, and which leave the light of their shadow color. Throws `std::invalid_argument` when an occluder has too few points.
+    [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light> lights, std::span<const Occluder> occluders, math::Vec2 point, std::uint8_t lightMask = 1, int layer = 0);
+
     // Tells whether the light reaches draws with the light mask and the layer.
     [[nodiscard]] bool affects(std::uint8_t lightMask, int layer) const noexcept;
 
     // Returns how strongly the light reaches a point, from 0 to 1, through the falloff and the cone of point and spot lights. Directional lights reach every point fully.
     [[nodiscard]] float getStrengthAt(math::Vec2 point) const noexcept;
 
-    // Returns the light map value after the light draws over the value below at a point, with its blend mode.
-    [[nodiscard]] math::Color apply(math::Color below, math::Vec2 point) const noexcept;
+    // Returns the light map value after the light draws over the value below at a point, with its blend mode, where a point in its shadow receives its shadow color by the alpha of that color.
+    [[nodiscard]] math::Color apply(math::Color below, math::Vec2 point, bool shadowed = false) const noexcept;
 
     // Tells whether an occluder whose mask shares a bit with the shadow mask stands between the light and a point, following the cull mode of each occluder the way the shadow map does. Lights without shadows never shadow a point. Throws `std::invalid_argument` when an occluder has too few points.
     [[nodiscard]] bool isShadowedAt(math::Vec2 point, std::span<const Occluder> occluders) const;

@@ -18,5 +18,6 @@ return {
         {code = 'LIT-012', dimension = '2d', title = 'Flicker', description = 'Wall torches and a campfire whose lights waver like flames, each with its own seed.', module = 'flicker'},
         {code = 'LIT-014', dimension = '2d', title = 'Lit render targets', description = 'Lit canvases drawn into render targets and shown as screens.', module = 'render-targets'},
         {code = 'LIT-015', dimension = '2d', title = 'Many lights', description = 'Hundreds of moving lights with the renderer counters.', module = 'stress'},
+        {code = 'LIT-016', dimension = '2d', title = 'Lights of nodes', description = 'A hero who carries a torch among walls and a turning gate, whose light and shadows follow their nodes.', module = 'torch'},
     },
 }

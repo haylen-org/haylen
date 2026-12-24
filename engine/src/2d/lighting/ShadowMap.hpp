@@ -7,6 +7,7 @@
 
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -54,6 +55,9 @@ class ShadowMap final {
 
     // Tells whether a segment that casts the light's shadows stands between the light and a point, which a row approximates with one direction per texel.
     [[nodiscard]] static bool blocks(const Light& light, std::span<const Segment> segments, math::Vec2 point) noexcept;
+
+    // Returns the light map value that the ambient color and the lights leave at a point behind the segments, in the order of the lights, as `Light::illuminate` describes it. The lights that an app draws by hand and those of nodes answer through it alike.
+    [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light> lights, std::span<const Segment> segments, math::Vec2 point, std::uint8_t lightMask, int layer) noexcept;
 
   private:
     static constexpr float kBiasUnits = 1.5F;

@@ -16,6 +16,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`lighting2d.newOccluder(properties)`](#lighting2dnewoccluderproperties) | An occluder | [Occluder](#occluder) |
 | [`lighting2d.occludersFromMap(map, layer)`](#lighting2doccludersfrommapmap-layer) | The occluders of the objects of a map | [Occluder](#occluder) |
 | [`lighting2d.illuminate(ambient, lights, x, y, options)`](#lighting2dilluminateambient-lights-x-y-options) | The color of the light map at a point | [Light queries](#light-queries) |
+| [`lighting2d.illuminateNodes(ambient, tree, x, y, options)`](#lighting2dilluminatenodesambient-tree-x-y-options) | The color of the light map at a point among the lights of 2D nodes | [Light queries](#light-queries) |
 | [`lighting2d.falloff(distance)`](#lighting2dfalloffdistance) | The radial falloff of a light | [Light queries](#light-queries) |
 | [`lighting2d.flicker(time, options)`](#lighting2dflickertime-options) | An intensity multiplier that wavers like a flame | [Light queries](#light-queries) |
 
@@ -25,18 +26,43 @@ These functions measure and shape light for gameplay the way the light pass draw
 
 #### lighting2d.illuminate(ambient, lights, x, y, options)
 
-Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps or shadows. The list `lights` holds `Light` objects or tables with their properties. Combine it with `light:shadowedAt` to tell how lit a character really is. The table `options` is optional:
+Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps. The list `lights` holds `Light` objects or tables with their properties. The table `options` is optional:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `lightMask` | integer | `1` | The light mask of the draw at the point. |
 | `layer` | integer | `0` | The layer of the draw at the point. |
+| `occluders` | list | none | The `Occluder` objects, or tables with their properties, that block the lights with `castsShadows`. A shadowed point gets the `shadowColor` of the light. |
 
 ```lua
 local lighting2d = require('haylen.lighting2d')
 
-local torches = {lighting2d.newLight({x = 0, y = 0, radius = 200}), {x = 150, y = 0, radius = 120, color = '#FFFF8040'}}
-local seen = lighting2d.illuminate('#FF101020', torches, 60, 0, {layer = 2})
+local torches = {lighting2d.newLight({x = 0, y = 0, radius = 200, castsShadows = true}), {x = 150, y = 0, radius = 120, color = '#FFFF8040'}}
+local wall = lighting2d.newOccluder({points = {40, -20, 40, 20}, closed = false})
+local seen = lighting2d.illuminate('#FF101020', torches, 60, 0, {layer = 2, occluders = {wall}})
+print(seen.r > 0.5 and 'visible' or 'hidden')
+```
+
+#### lighting2d.illuminateNodes(ambient, tree, x, y, options)
+
+Returns the `Color` of the light map at a point of the world, after the ambient color and every [`light2d`](nodes2d.md#light2d) component of the nodes of a [`NodeTree2D`](nodes2d.md#nodetree2d) that show, in the order of the tree. The [`occluder2d`](nodes2d.md#occluder2d) components of the tree shade it. It answers as `lighting2d.illuminate` does for the same lights and occluders. The table `options` is optional:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `lightMask` | integer | `1` | The light mask of the draw at the point. |
+| `layer` | integer | `0` | The layer of the draw at the point. |
+| `shadows` | boolean | `true` | Whether the occluders of the tree shade the point. |
+
+```lua
+local lighting2d = require('haylen.lighting2d')
+local nodes = require('haylen.nodes')
+local nodes2d = require('haylen.nodes2d')
+
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
+tree:add({name = 'torch', x = 100, components = {light2d = {radius = 200, castsShadows = true}}})
+tree:add({name = 'wall', x = 160, components = {occluder2d = {points = {{0, -40}, {0, 40}}, closed = false}}})
+local seen = lighting2d.illuminateNodes('#FF101020', tree, 200, 0)
 print(seen.r > 0.5 and 'visible' or 'hidden')
 ```
 
@@ -178,9 +204,9 @@ local spot = lighting2d.newLight({type = 'spot', x = 0, y = 0, radius = 300, rot
 print(spot:strengthAt(100, 0), spot:strengthAt(0, 100))
 ```
 
-### light:apply(color, x, y)
+### light:apply(color, x, y, shadowed)
 
-Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps or shadows.
+Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps. With `shadowed` set to `true`, which is `false` by default, the point lies in a shadow of the light and gets its `shadowColor` instead.
 
 ```lua
 local lighting2d = require('haylen.lighting2d')

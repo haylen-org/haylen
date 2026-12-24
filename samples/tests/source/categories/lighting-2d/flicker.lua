@@ -23,15 +23,12 @@ Flicker.brick = 112
 Flicker.torchScale = 0.62
 Flicker.campfire = {x = -60, y = 90}
 Flicker.props = 'particles-2d/props.json'
-Flicker.effects = 'particles-2d/library/textures/effects.json'
 
--- Makes the flames of a fire from the painted flame frames, licking upward and fading from white through orange into red, glowing in the dark with emission.
+-- Makes the emitter of the painted flames of a fire with a seed of its own.
 function Flicker.flames(atlas, size, rate, seed)
-    local frames = {}
-    for index = 1, 4 do
-        frames[index] = atlas:source('flame-' .. index)
-    end
-    return particles2d.newEmitter({texture = atlas.texture, frames = frames, frameMode = 'loopRandomStart', frameRate = 14, rate = rate, prewarm = 1, maxParticles = 64, lifetime = {0.45, 0.7}, speed = {size * 0.9, size * 1.5}, direction = -1.5708, spread = 0.18, shape = 'ellipse', shapeSize = {size * 0.3, size * 0.08}, startSize = {size, size * 1.3}, endSize = {size * 0.25, size * 0.35}, sizeCurve = 'quadIn', colors = {'#00FFE7A8', '#C0FFC24A', '#A0FF7A1F', '#50D8381F', '#00801010'}, colorTimes = {0, 0.12, 0.45, 0.8, 1}, emission = 1.2, layer = 4, seed = seed})
+    local options = Town.flames(atlas, size, rate)
+    options.seed = seed
+    return particles2d.newEmitter(options)
 end
 
 function Flicker:init(entry)
@@ -40,7 +37,7 @@ function Flicker:init(entry)
     self.town = Town()
     self.bricks = Room.bricks()
     self.props = assets.load(Flicker.props, 'spriteAtlas2d', {filter = 'linear'})
-    local effects = assets.load(Flicker.effects, 'spriteAtlas2d', {filter = 'linear'})
+    local effects = assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'})
     self.ambientLight = '#FF0E1016'
     self.speed = 8
     self.amount = 0.35

@@ -16,14 +16,17 @@ float Light::falloff(float distance) noexcept {
 }
 
 math::Color Light::illuminate(math::Color ambient, std::span<const Light> lights, math::Vec2 point, std::uint8_t lightMask, int layer) noexcept {
-    math::Color value = ambient;
-    for (const Light& light : lights) {
-        if (light.affects(lightMask, layer)) {
-            value = light.apply(value, point);
-        }
+    return ShadowMap::illuminate(ambient, lights, {}, point, lightMask, layer);
+}
+
+math::Color Light::illuminate(math::Color ambient, std::span<const Light> lights, std::span<const Occluder> occluders, math::Vec2 point, std::uint8_t lightMask, int layer) {
+    std::vector<ShadowMap::Segment> segments;
+    for (const Occluder& occluder : occluders) {
+        occluder.validate();
+        ShadowMap::appendSegments(occluder, segments);
     }
 
-    return value;
+    return ShadowMap::illuminate(ambient, lights, segments, point, lightMask, layer);
 }
 
 void Light::validate() const {
@@ -79,21 +82,28 @@ float Light::getStrengthAt(math::Vec2 point) const noexcept {
     return strength;
 }
 
-math::Color Light::apply(math::Color below, math::Vec2 point) const noexcept {
+math::Color Light::apply(math::Color below, math::Vec2 point, bool shadowed) const noexcept {
     if (!visible) {
         return below;
     }
 
+    // The light pass mixes a mixed light by what its shadow leaves of it, and every other light toward its shadow color.
+    const float shade = shadowed ? shadowColor.a : 0.0F;
     const float strength = getStrengthAt(point);
     const float energy = intensity * color.a;
-    const math::Color light{color.r * energy, color.g * energy, color.b * energy, below.a};
+    math::Color light{color.r * energy, color.g * energy, color.b * energy, below.a};
+    if (blend == Blend::Mix) {
+        return math::Color::lerp(below, light, std::clamp(strength * (1.0F - shade), 0.0F, 1.0F));
+    }
+
+    light = math::Color::lerp(light, {shadowColor.r, shadowColor.g, shadowColor.b, below.a}, shade);
     switch (blend) {
     case Blend::Add:
         return {below.r + light.r * strength, below.g + light.g * strength, below.b + light.b * strength, below.a};
     case Blend::Subtract:
         return {below.r - light.r * strength, below.g - light.g * strength, below.b - light.b * strength, below.a};
     case Blend::Mix:
-        return math::Color::lerp(below, light, std::clamp(strength, 0.0F, 1.0F));
+        break;
     case Blend::Max:
         return {std::max(below.r, light.r * strength), std::max(below.g, light.g * strength), std::max(below.b, light.b * strength), below.a};
     }

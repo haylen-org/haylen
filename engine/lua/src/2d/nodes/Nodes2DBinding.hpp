@@ -38,6 +38,9 @@ class Nodes2DBinding final {
   public:
     static void install(lua_State* L);
 
+    // Returns the `NodeTree2D` at index, for the modules whose functions take a tree, and raises an argument error for any other value.
+    [[nodiscard]] static haylen::nodes2d::NodeTree2D& checkTree(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 11> kPropertyFields{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset", "interpolate"};
 
@@ -46,7 +49,6 @@ class Nodes2DBinding final {
     static void pushObject(lua_State* L, const void* object);
     [[nodiscard]] static haylen::nodes::Node* testNode(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::NodeTree* testTree(lua_State* L, int index);
-    [[nodiscard]] static haylen::nodes2d::NodeTree2D& checkTree(lua_State* L, int index);
 
     [[nodiscard]] static haylen::nodes2d::NodeProperties2D readProperties(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::Node buildNode(lua_State* L, haylen::nodes::NodeTree& tree, const haylen::nodes::Node& parent, int table);

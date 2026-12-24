@@ -120,6 +120,68 @@ The particles of an effect or of one emitter, born at the place of their node, t
 | --- | --- | --- | --- |
 | `effect` | string | `''` | The package path of the `.particles` effect file, empty for particles that code gave. |
 
+#### light2d
+
+A light at its node, which `tree:draw()` draws into a [lit canvas](../2d/lighting.md#a-lit-canvas) and leaves out of any other canvas. The world transform of the node places and turns it, the size of the world scale stretches it, and the world color of the node multiplies its color. A node keeps its light next to what it shows, such as a torch with its sprite. A light whose reach is outside the view is left out. The properties have the meanings of a [`Light`](lighting2d.md#light), and a value out of its range raises the errors of a [`Light`](lighting2d.md#errors).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'point'` | `'point'`, `'spot'` or `'directional'`. |
+| `color` | color | white | The color. |
+| `intensity` | number | `1` | How strong the light is. |
+| `radius` | number | `160` | How far a point or spot light reaches, in units of the node. |
+| `innerConeAngle`, `outerConeAngle` | number | `0.25`, `0.5` | The angles from the direction of a spot light where it is full and where it ends, in radians. |
+| `height` | number | `0` | The height above the surface, for normal maps. |
+| `texture` | string | `''` | The package path of the texture that shapes the light, empty for one that code gave with [`graphics2d.setTexture`](graphics2d.md#graphics2dsettexturecomponent-texture) or for none. |
+| `filter`, `wrap` | string | `'linear'`, `'clamp'` | The filter and the wrap of the texture. |
+| `blend` | string | `'add'` | How the light joins the ones before it. |
+| `itemMask` | integer | `1` | The draws that the light reaches, by their light mask. |
+| `layerMin`, `layerMax` | integer | every layer | The layers of the draws that the light reaches. |
+| `castsShadows` | boolean | `false` | Whether occluders block the light. |
+| `shadowFilter`, `shadowSmoothness` | string, number | `'none'`, `0` | How soft the edges of the shadows are. |
+| `shadowColor` | color | black | The light that shadowed points still get. |
+| `shadowMask` | integer | `1` | The occluders that block the light, by their mask. |
+| `visible` | boolean | `true` | Whether the light shines. |
+
+#### occluder2d
+
+An outline that blocks the lights with `castsShadows` of the lit canvas that `tree:draw()` draws into. It moves, turns, scales and mirrors with its node, so nothing copies the place of the node to it. An occluder without points blocks nothing, and too few points raise `An occluder needs at least 2 points, and 3 when it is closed.`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of Vec2 | `{}` | The points of the outline in the space of the node. |
+| `closed` | boolean | `true` | Whether an edge joins the last point to the first one. |
+| `cull` | string | `'disabled'` | The edges that cast no shadow, as in an [`Occluder`](lighting2d.md#occluder). |
+| `mask` | integer | `1` | The lights that the occluder blocks, by their `shadowMask`. |
+
+The occluders of visible nodes always draw, also outside the view, because a wall outside the view still shades what the view shows. So the count of drawn components does not fall for them.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local tree, hero
+
+scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        hero = tree:add({name = 'hero', components = {sprite2d = {texture = 'units/knight.png'}}})
+        hero:add({name = 'torch', x = 14, y = -10, components = {light2d = {radius = 260, color = '#FFFFC080', castsShadows = true}}})
+        tree:add({name = 'wall', x = 120, components = {occluder2d = {points = {{-20, -60}, {20, -60}, {20, 60}, {-20, 60}}}}})
+    end,
+    update = function(self, dt)
+        hero.x = hero.x + 20 * dt
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF141824'})
+        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF6A6A62', {layer = -1})
+        tree:draw()
+    end,
+})
+```
+
 #### listener2d
 
 Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, where a node that a negative scale mirrors keeps left and right as they were, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.

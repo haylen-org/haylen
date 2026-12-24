@@ -7,8 +7,11 @@
 
 #include "2d/graphics/Canvases2DService.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
+#include "2d/graphics/NodeLights2D.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "FrameComponent2D.hpp"
+#include "LightComponent2D.hpp"
+#include "OccluderComponent2D.hpp"
 #include "SkeletonComponent2D.hpp"
 #include "SpriteComponent2D.hpp"
 #include "TextComponent2D.hpp"
@@ -24,7 +27,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), nodeLights(std::make_unique<NodeLights2D>()) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -61,6 +64,8 @@ void Graphics2DPlugin::start(core::Engine& engine) {
 
     frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets());
     skeletons = std::make_shared<SkeletonComponent2D>(engine.getTypes());
+    lights = std::make_shared<LightComponent2D>(engine.getTypes(), engine.getAssets());
+    occluders = std::make_shared<OccluderComponent2D>(engine.getTypes());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         nodes::ComponentTypes& types = plugin->getComponentTypes();
         types.add(sprites);
@@ -70,6 +75,8 @@ void Graphics2DPlugin::start(core::Engine& engine) {
 
         types.add(frames);
         types.add(skeletons);
+        types.add(lights);
+        types.add(occluders);
     }
 }
 
@@ -112,11 +119,20 @@ NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {
     return drawer.draw(renderer, tree);
 }
 
+math::Color Graphics2DPlugin::illuminate(nodes2d::NodeTree2D& tree, math::Color ambient, math::Vec2 point, const LightQuery& query) {
+    return nodeLights->illuminate(tree, ambient, point, query);
+}
+
 void Graphics2DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {
     if (component.getType() == sprites) {
         Sprite sprite = SpriteComponent2D::getSprite(component);
         sprite.texture = texture;
         SpriteComponent2D::setSprite(component, sprite);
+        return;
+    }
+
+    if (component.getType() == lights) {
+        LightComponent2D::setTexture(component, texture);
         return;
     }
 

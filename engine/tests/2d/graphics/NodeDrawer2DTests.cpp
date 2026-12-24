@@ -30,6 +30,7 @@
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/SkeletonFiles.hpp"
@@ -159,6 +160,51 @@ TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
     }
 
     EXPECT_THROW(getGraphics().setFont(text, nullptr), std::invalid_argument);
+}
+
+// The lights and occluders of nodes join a lit canvas alone, a light by its reach and an occluder wherever it lies, and a frame that draws them again allocates nothing in the drawer.
+TEST_F(NodeDrawer2DTest, DrawsTheLightsAndOccludersOfNodesInLitCanvases) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D hero = tree->add({.position = {100.0F, 100.0F}});
+    static_cast<void>(add(hero, "sprite2d", {{"texture", "units/tank.png"}}));
+    static_cast<void>(add(hero, "light2d", {{"radius", 50.0F}, {"castsShadows", true}}));
+    static_cast<void>(add(tree->add({.position = {-60.0F, 100.0F}, .scale = {-2.0F, 1.0F}}), "light2d", {{"radius", 50.0F}}));
+    static_cast<void>(add(tree->add({.position = {-600.0F, 100.0F}}), "light2d", {{"radius", 50.0F}}));
+    static_cast<void>(add(tree->add({.position = {-600.0F, 0.0F}}), "occluder2d", {{"points", {{0.0F, 0.0F}, {10.0F, 0.0F}}}, {"closed", false}}));
+    static_cast<void>(add(tree->add({}), "occluder2d"));
+
+    Camera camera;
+    camera.anchor = Camera::Anchor::TopLeft;
+    NodeDrawer2D::Result lit;
+    NodeDrawer2D::Result plain;
+    std::size_t allocations = 0;
+    // clang-format off
+    const auto draw = [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<Renderer2D>();
+        renderer.beginWorld(camera, {.ambientLight = math::Color::black()});
+        {
+            const test::AllocationTracker tracker;
+            lit = getGraphics().drawTree(*tree);
+            allocations = tracker.getAllocations();
+        }
+
+        renderer.beginWorld(camera);
+        plain = getGraphics().drawTree(*tree);
+    };
+    // clang-format on
+    for (int frame = 0; frame < 4; ++frame) {
+        static_cast<void>(test::FrameRenderer::renderOnce(fixture, draw));
+    }
+
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, draw);
+    EXPECT_EQ(lit.drawn, 4U);
+    EXPECT_EQ(lit.culled, 2U);
+    EXPECT_EQ(plain.drawn, 1U);
+    EXPECT_EQ(plain.culled, 0U);
+    EXPECT_EQ(stats.lights, 2U);
+    EXPECT_EQ(stats.occluders, 1U);
+    EXPECT_EQ(allocations, 0U);
 }
 
 TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {

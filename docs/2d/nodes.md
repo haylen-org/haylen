@@ -69,6 +69,13 @@ A node shows what its component of the group `drawable2d` draws. The engine regi
 | `skeleton2d` | The pose of a skeleton that the `animator2d` component of the node plays, in the space of the node. |
 | `particles2d` | The particles of a `.particles` effect file, or of an emitter that code gives it. |
 
+Two more types carry the light of a [lit canvas](lighting.md#lights-of-nodes). They belong to no group, so a node holds them next to what it shows:
+
+| Type | What it does |
+| --- | --- |
+| `light2d` | A light at the node, which moves, turns and scales with it. |
+| `occluder2d` | An outline that blocks the lights that cast shadows, which moves with the node. |
+
 The options of a component are its properties, which the [reference](../lua-api/nodes2d.md#components-of-2d-nodes) lists. A component names its texture, font or effect by its path in the package, so a description saves it as plain data. To show a texture, a font, a sprite or particles made in code, hand them to the component through the functions of [`haylen.graphics2d`](../lua-api/graphics2d.md#components-of-nodes) and [`haylen.particles2d`](../lua-api/particles2d.md#particles-of-nodes).
 
 The node places what it shows. A sprite keeps its own `position`, `rotation` and `scale`, which offset it from the node. Text and frames sit on the node itself. The world transform of the node then places the result. The world color of the node multiplies the color of the component. Its world layer adds to the `layer` of the component, and its `depth` and `sortOffset` add to those of the component, as the [draw order](graphics.md#draw-order) uses them.
@@ -600,6 +607,7 @@ The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hp
 - The class `animation2d::Animator2D` of `haylen/2d/animation/Animator2D.hpp` is the handle of an `animator2d` component, and its static `findPose` gives the pose that the animator of a node plays, which the `skeleton2d` component draws.
 - The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions, and `nodes::NodesPlugin::instantiateAsync` builds a prefab over frames.
 - A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component at the world state of its node and draws it there. The bounds hold two areas. `drawn` is all that the component draws, with its glow, outline and shadow, and the drawer leaves the component out when it lies outside the view. `content` is the sprite or the block of text itself, which a pick takes. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
+- A component type that takes part in the light of a lit canvas belongs to no group, and its pool derives from `graphics2d::LitPool2D`, whose `draw` the drawer calls for each visible node of a lit canvas alone, with the area that the canvas shows.
 
 ```cpp
 #include <memory>

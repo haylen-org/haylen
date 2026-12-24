@@ -77,6 +77,19 @@ void OccluderBinding::read(lua_State* L, int index, haylen::lighting2d::Occluder
     fields.read("scaleY", occluder.scale.y);
 }
 
+std::vector<haylen::lighting2d::Occluder> OccluderBinding::readList(lua_State* L, int index) {
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+    const int table = lua_absindex(L, index);
+    std::vector<haylen::lighting2d::Occluder> occluders(static_cast<std::size_t>(lua_rawlen(L, table)));
+    for (std::size_t place = 0; place < occluders.size(); ++place) {
+        lua_rawgeti(L, table, static_cast<lua_Integer>(place + 1));
+        read(L, -1, occluders[place]);
+        lua_pop(L, 1);
+    }
+
+    return occluders;
+}
+
 void OccluderBinding::pushList(lua_State* L, std::vector<haylen::lighting2d::Occluder> occluders) {
     lua_createtable(L, static_cast<int>(occluders.size()), 0);
     for (std::size_t index = 0; index < occluders.size(); ++index) {

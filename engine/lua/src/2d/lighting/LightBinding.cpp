@@ -3,9 +3,13 @@
 #include <vector>
 
 #include "2d/lighting/OccluderBinding.hpp"
+#include "2d/nodes/Nodes2DBinding.hpp"
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -71,14 +75,37 @@ int LightBinding::illuminate(lua_State* L) {
 
     std::uint8_t lightMask = 1;
     int layer = 0;
+    std::vector<haylen::lighting2d::Occluder> occluders;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
         const lua::Options fields(L, 5, {kIlluminateFields});
         fields.read("lightMask", lightMask);
         fields.read("layer", layer);
+        if (lua_getfield(L, 5, "occluders") != LUA_TNIL) {
+            occluders = OccluderBinding::readList(L, -1);
+        }
+
+        lua_pop(L, 1);
     }
 
-    lua::Stack::push(L, haylen::lighting2d::Light::illuminate(ambient, lights, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lightMask, layer));
+    lua::Stack::push(L, haylen::lighting2d::Light::illuminate(ambient, lights, occluders, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lightMask, layer));
+    return 1;
+}
+
+int LightBinding::illuminateNodes(lua_State* L) {
+    const haylen::math::Color ambient = lua::Stack::read<haylen::math::Color>(L, 1);
+    haylen::nodes2d::NodeTree2D& tree = nodes2d::Nodes2DBinding::checkTree(L, 2);
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
+    haylen::graphics2d::Graphics2DPlugin::LightQuery query;
+    if (!lua_isnoneornil(L, 5)) {
+        luaL_checktype(L, 5, LUA_TTABLE);
+        const lua::Options fields(L, 5, {kIlluminateNodesFields});
+        fields.read("lightMask", query.lightMask);
+        fields.read("layer", query.layer);
+        fields.read("shadows", query.shadows);
+    }
+
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().illuminate(tree, ambient, point, query));
     return 1;
 }
 
@@ -116,11 +143,12 @@ int LightBinding::strengthAt(lua_State* L) {
     return 1;
 }
 
-// Returns the light map value after the light draws over a color with `light:apply(color, x, y)`.
+// Returns the light map value after the light draws over a color with `light:apply(color, x, y, shadowed)`.
 int LightBinding::apply(lua_State* L) {
     const haylen::lighting2d::Light& light = lua::Userdata::check<haylen::lighting2d::Light>(L, 1);
     light.validate();
-    lua::Stack::push(L, light.apply(lua::Stack::read<haylen::math::Color>(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}));
+    const bool shadowed = !lua_isnoneornil(L, 5) && lua::Stack::read<bool>(L, 5);
+    lua::Stack::push(L, light.apply(lua::Stack::read<haylen::math::Color>(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, shadowed));
     return 1;
 }
 
@@ -128,15 +156,7 @@ int LightBinding::apply(lua_State* L) {
 int LightBinding::shadowedAt(lua_State* L) {
     const haylen::lighting2d::Light& light = lua::Userdata::check<haylen::lighting2d::Light>(L, 1);
     light.validate();
-    luaL_checktype(L, 4, LUA_TTABLE);
-    std::vector<haylen::lighting2d::Occluder> occluders(static_cast<std::size_t>(lua_rawlen(L, 4)));
-    for (std::size_t index = 0; index < occluders.size(); ++index) {
-        lua_rawgeti(L, 4, static_cast<lua_Integer>(index + 1));
-        OccluderBinding::read(L, -1, occluders[index]);
-        lua_pop(L, 1);
-    }
-
-    lua::Stack::push(L, light.isShadowedAt({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, occluders));
+    lua::Stack::push(L, light.isShadowedAt({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, OccluderBinding::readList(L, 4)));
     return 1;
 }
 

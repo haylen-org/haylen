@@ -7,6 +7,7 @@ local haylen = require('haylen')
 local Town = haylen.class('Town')
 
 Town.atlas = 'lighting-2d/scenery.json'
+Town.effects = 'particles-2d/library/textures/effects.json'
 
 -- The glass of every window and the top of the chimney of each house, in pixels of its frame, whose bottom edge stands on the ground.
 Town.houses = {
@@ -23,6 +24,15 @@ Town.glass = {night = '#FFFFC870', day = '#FF33465E'}
 -- The height of the ground strip in units, and the color of the deep soil of its bottom row that fills below it.
 Town.groundHeight = 370
 Town.soil = '#FF81401F'
+
+-- Returns the emitter options of the flames of a fire from the painted flame frames, licking upward and fading from white through orange into red, glowing in the dark with emission.
+function Town.flames(atlas, size, rate)
+    local frames = {}
+    for index = 1, 4 do
+        frames[index] = atlas:source('flame-' .. index)
+    end
+    return {texture = atlas.texture, frames = frames, frameMode = 'loopRandomStart', frameRate = 14, rate = rate, prewarm = 1, maxParticles = 64, lifetime = {0.45, 0.7}, speed = {size * 0.9, size * 1.5}, direction = -1.5708, spread = 0.18, shape = 'ellipse', shapeSize = {size * 0.3, size * 0.08}, startSize = {size, size * 1.3}, endSize = {size * 0.25, size * 0.35}, sizeCurve = 'quadIn', colors = {'#00FFE7A8', '#C0FFC24A', '#A0FF7A1F', '#50D8381F', '#00801010'}, colorTimes = {0, 0.12, 0.45, 0.8, 1}, emission = 1.2, layer = 4}
+end
 
 function Town:init()
     self.scenery = assets.load(Town.atlas, 'spriteAtlas2d', {filter = 'linear'})

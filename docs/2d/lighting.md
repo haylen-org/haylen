@@ -210,13 +210,51 @@ scene.push({
 })
 ```
 
+## Lights of nodes
+
+A torch that a character carries has to follow the hand that holds it. In a [tree of 2D nodes](nodes.md), the component `light2d` is a light of its node and the component `occluder2d` an outline of its node. Both move, turn and scale with the node, so no code copies a place in every frame. They belong to no group of components, so one node can show a sprite, shine and cast a shadow at once.
+
+When `tree:draw()` draws into a lit canvas, it draws the lights and the occluders of the visible nodes with everything else, in the order of the tree. In a canvas without lighting it leaves both out. Lights and occluders that you draw by hand with `graphics2d.drawLight` and `graphics2d.drawOccluder` join them in the same canvas, and each kind shades the other.
+
+A light whose reach is outside the view does not draw. An occluder outside the view still draws, because a wall that you do not see can shade the floor that you do see, so the count of drawn occluders does not fall when the camera moves away from them. Each light leaves out the occluders past its reach, so a far wall costs little.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local lighting2d = require('haylen.lighting2d')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local tree, guard, flame
+
+scene.push({
+    enter = function(self)
+        tree = nodes2d.tree(scene.world(self))
+        guard = tree:add({name = 'guard', x = -200, components = {sprite2d = {texture = 'units/guard.png'}}})
+        flame = guard:add({name = 'flame', x = 16, y = -12, components = {light2d = {radius = 320, color = '#FFFFC080', castsShadows = true, shadowFilter = 'pcf13'}}}):component('light2d')
+        tree:add({name = 'pillar', components = {occluder2d = {points = {{-20, -20}, {20, -20}, {20, 20}, {-20, 20}}, cull = 'counterClockwise'}}})
+    end,
+    update = function(self, dt)
+        guard.x = guard.x + 30 * dt
+        flame:set('intensity', 1.2 * lighting2d.flicker(haylen.elapsed(), {seed = 1}))
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF141824'})
+        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF6A6A62', {layer = -1})
+        tree:draw()
+    end,
+})
+```
+
 ## Light in gameplay
 
 The same falloff, cones and shadows also answer questions on the CPU. A stealth game uses them to tell whether a guard can see the player in the dark.
 
 - `light:strengthAt(x, y)` tells how strongly a light reaches a point, from 0 to 1.
 - `light:shadowedAt(x, y, occluders)` tells whether occluders hide a point from a light.
-- `lighting2d.illuminate(ambient, lights, x, y)` returns the color that the ambient color and a list of lights leave at a point. It works as the light pass does, without normal maps or shadows. Compare it with a threshold to decide whether a character is visible.
+- `lighting2d.illuminate(ambient, lights, x, y, {occluders = occluders})` returns the color that the ambient color and a list of lights leave at a point behind the occluders. It works as the light pass does, without normal maps. Compare it with a threshold to decide whether a character is visible.
+- `lighting2d.illuminateNodes(ambient, tree, x, y)` returns the same color for the lights and the occluders of the nodes of a tree.
 - `lighting2d.falloff(distance)` returns the radial falloff curve of lights without a texture, for a light meter that sums nearby lamps.
 
 ```lua
@@ -225,9 +263,8 @@ local lighting2d = require('haylen.lighting2d')
 local lamps = {lighting2d.newLight({x = 0, y = 0, radius = 200, castsShadows = true}), lighting2d.newLight({x = 150, y = 0, radius = 120})}
 local pillar = lighting2d.newOccluder({points = {40, -20, 60, -20, 60, 20, 40, 20}})
 local playerX, playerY = 90, 0
-local seen = lighting2d.illuminate('#FF101020', lamps, playerX, playerY)
-local hidden = lamps[1]:shadowedAt(playerX, playerY, {pillar})
-print(seen.r > 0.5 and not hidden and 'The guard sees you.' or 'You are hidden.')
+local seen = lighting2d.illuminate('#FF101020', lamps, playerX, playerY, {occluders = {pillar}})
+print(seen.r > 0.5 and 'The guard sees you.' or 'You are hidden.')
 ```
 
 ## Flickering flames
@@ -264,7 +301,7 @@ Particle emitters of [`haylen.particles2d`](particles.md) carry lights of their 
 
 ## From C++
 
-The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in `haylen/2d/lighting/`. The methods `Renderer2D::drawLight` and `Renderer2D::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, and `Light::isShadowedAt` answers the shadow question on the CPU.
+The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in `haylen/2d/lighting/`. The methods `Renderer2D::drawLight` and `Renderer2D::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, `Light::isShadowedAt` answers the shadow question on the CPU, and `Light::illuminate` tells the light at a point. The class `Graphics2DPlugin` registers `light2d` and `occluder2d`, and its `illuminate` tells the light that the nodes of a tree leave at a point. A plugin that adds a light or an occluder of its own to nodes derives its pool from `graphics2d::LitPool2D`.
 
 ```cpp
 #include "haylen/2d/graphics/Camera.hpp"

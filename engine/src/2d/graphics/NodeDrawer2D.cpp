@@ -6,6 +6,7 @@
 #include <string>
 
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
+#include "haylen/2d/graphics/LitPool2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -15,7 +16,7 @@ namespace haylen::graphics2d {
 
 NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2D& tree) {
     tree.update();
-    gatherColumns(tree);
+    gatherColumns(tree, renderer.isCanvasLit());
     const math::Rect2D view = renderer.getCanvasBounds();
     const std::span<const std::uint32_t> order = tree.getOrder();
     const std::span<const std::uint32_t> ends = tree.getSubtreeEnds();
@@ -32,6 +33,7 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
         }
 
         ++place;
+        drawLit(renderer, index, world, view, result);
 
         // A node holds at most one drawable, so the first column that holds the node is the one.
         DrawablePool2D* pool = nullptr;
@@ -80,12 +82,28 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
     return result;
 }
 
-void NodeDrawer2D::gatherColumns(nodes2d::NodeTree2D& tree) {
+// The lights and occluders of a canvas keep lists of their own beside the draws, so they join them without breaking a batch.
+void NodeDrawer2D::drawLit(Renderer2D& renderer, std::uint32_t index, const nodes2d::WorldState2D& world, const math::Rect2D& view, Result& result) const {
+    for (const LitColumn& column : litColumns) {
+        if (index >= column.indices.size() || column.indices[index] == nodes::ComponentStore::kAbsent) {
+            continue;
+        }
+
+        ++(column.pool->draw(renderer, column.indices[index], world, view) ? result.drawn : result.culled);
+    }
+}
+
+void NodeDrawer2D::gatherColumns(nodes2d::NodeTree2D& tree, bool lit) {
     columns.clear();
+    litColumns.clear();
     nodes::ComponentStore& store = tree.getComponents();
     for (std::size_t place = 0; place < store.getColumnCount(); ++place) {
         const nodes::ComponentStore::Column column = store.getColumn(place);
         if (column.pool.getType().getGroup() != DrawablePool2D::kGroup) {
+            if (auto* pool = lit ? dynamic_cast<LitPool2D*>(&column.pool) : nullptr) {
+                litColumns.push_back({.pool = pool, .indices = column.indices});
+            }
+
             continue;
         }
 

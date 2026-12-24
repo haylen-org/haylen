@@ -31,6 +31,9 @@ class OccluderBinding final {
     // Reads an `Occluder`, or a table with its properties over the defaults, at index into `occluder`, whose points keep their storage, so an occluder read every frame allocates nothing once it has grown.
     static void read(lua_State* L, int index, haylen::lighting2d::Occluder& occluder);
 
+    // Reads a list of `Occluder` objects or tables at index.
+    [[nodiscard]] static std::vector<haylen::lighting2d::Occluder> readList(lua_State* L, int index);
+
     // Pushes a list of occluders as `Occluder` values.
     static void pushList(lua_State* L, std::vector<haylen::lighting2d::Occluder> occluders);
 

@@ -35,6 +35,7 @@ int Lighting2DBinding::open(lua_State* L) {
         {"flicker", &lua::Binding::native<&flicker>},
         {"newLight", &lua::Binding::native<&LightBinding::newLight>},
         {"illuminate", &lua::Binding::native<&LightBinding::illuminate>},
+        {"illuminateNodes", &lua::Binding::native<&LightBinding::illuminateNodes>},
         {"falloff", &lua::Binding::native<&LightBinding::falloff>},
         {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>},
         {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>},

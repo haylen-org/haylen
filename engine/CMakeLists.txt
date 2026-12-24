@@ -118,6 +118,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/GradientRamps.cpp
   src/2d/graphics/Graphics2DPlugin.cpp
   src/2d/graphics/LightBuffer2D.cpp
+  src/2d/graphics/LightComponent2D.cpp
   src/2d/graphics/LightInstance.cpp
   src/2d/graphics/Material.cpp
   src/2d/graphics/MaterialResource.cpp
@@ -125,6 +126,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/MeshBuffer2D.cpp
   src/2d/graphics/NineSlice.cpp
   src/2d/graphics/NodeDrawer2D.cpp
+  src/2d/graphics/NodeLights2D.cpp
+  src/2d/graphics/OccluderComponent2D.cpp
   src/2d/graphics/Parallax.cpp
   src/2d/graphics/PixelCanvas.cpp
   src/2d/graphics/MeshFringe.cpp

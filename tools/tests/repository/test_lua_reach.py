@@ -31,6 +31,7 @@ class LuaReachTest:
     HEADERS = MappingProxyType(
         {
             "haylen/2d/graphics/DrawablePool2D.hpp": "A C++ plugin adds a kind of drawable to the 2D node drawer with it, and Lua draws through the components of its nodes.",
+            "haylen/2d/graphics/LitPool2D.hpp": "A C++ plugin adds a light or an occluder of its own to the 2D node drawer with it, and Lua lights through the components of its nodes.",
             "haylen/2d/graphics/SceneTransition.hpp": "The 2D renderer offers its transitions to the scene manager by name, which Lua names in the options of a change of scene.",
             "haylen/2d/navigation/CrowdBackend2D.hpp": "A backend of 2D navigation implements it for the crowds of its meshes, and Lua moves those crowds through `Crowd2D`, which calls it.",
             "haylen/2d/navigation/NavMeshBackend2D.hpp": "A backend of 2D navigation implements it for the meshes it builds, and Lua walks those meshes through `NavMesh2D`, which calls it.",

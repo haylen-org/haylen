@@ -1644,7 +1644,7 @@ scene.push({
 
 ### Components of nodes
 
-The components `sprite2d`, `text2d` and `frame2d` of [2D nodes](nodes2d.md#components-of-2d-nodes) name their textures and fonts by their package paths. These functions hand them what code made, such as a texture drawn into a render target, a font that the app built or a sprite with an effect, which a saved description leaves out. A component of another type raises `This call needs a component of the type "<type>".`.
+The components `sprite2d`, `text2d`, `frame2d` and `light2d` of [2D nodes](nodes2d.md#components-of-2d-nodes) name their textures and fonts by their package paths. These functions hand them what code made, such as a texture drawn into a render target, a font that the app built or a sprite with an effect, which a saved description leaves out. A component of another type raises `This call needs a component of the type "<type>".`.
 
 #### graphics2d.sprite(component)
 
@@ -1656,7 +1656,7 @@ Shows a copy of the [`Sprite`](#sprite) in a `sprite2d` component, with what its
 
 #### graphics2d.setTexture(component, texture)
 
-Shows a texture in a `sprite2d` or a `frame2d` component. The `texture` property of the component then names the package path of the texture, or nothing for a texture made in code, and a new path in it loads that texture instead.
+Shows a texture in a `sprite2d` or a `frame2d` component, or shapes the light of a `light2d` component with it. The `texture` property of the component then names the package path of the texture, or nothing for a texture made in code, and a new path in it loads that texture instead.
 
 #### graphics2d.setFont(component, font)
 

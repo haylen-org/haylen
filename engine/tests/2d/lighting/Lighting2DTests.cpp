@@ -147,6 +147,21 @@ TEST(Light2DTest, CombinesBlendModesInDrawOrderBeyondOne) {
     EXPECT_EQ(Light::illuminate(ambient, {}, {}), ambient);
 }
 
+// A shadowed point gets the shadow color by its alpha, and a mixed light mixes that much less.
+TEST(Light2DTest, LeavesTheShadowColorBehindOccluders) {
+    const std::vector<Occluder> walls{{.points = {{50.0F, -20.0F}, {50.0F, 20.0F}}, .closed = false}};
+    const math::Vec2 behind{80.0F, 0.0F};
+    Light light{.type = Light::Type::Directional, .castsShadows = true, .shadowColor = {0.2F, 0.2F, 0.2F, 0.5F}};
+    EXPECT_FLOAT_EQ(Light::illuminate(math::Color::black(), std::vector{light}, walls, {20.0F, 0.0F}).r, 1.0F);
+    EXPECT_FLOAT_EQ(Light::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 0.6F);
+
+    light.blend = Light::Blend::Mix;
+    EXPECT_FLOAT_EQ(Light::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 0.5F);
+    light.castsShadows = false;
+    EXPECT_FLOAT_EQ(Light::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 1.0F);
+    EXPECT_THROW(static_cast<void>(Light::illuminate(math::Color::black(), std::vector{light}, std::vector<Occluder>{{.points = {{0.0F, 0.0F}}}}, behind)), std::invalid_argument);
+}
+
 TEST(Light2DTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
     EXPECT_EQ(core::EnumNames<Light::Blend>::fromName("max"), Light::Blend::Max);
     const Light warm{.radius = 100.0F, .color = {1.0F, 0.5F, 0.0F, 1.0F}, .intensity = 0.8F, .blend = Light::Blend::Max};

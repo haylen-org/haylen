@@ -96,6 +96,17 @@ bool ShadowMap::blocks(const Light& light, std::span<const Segment> segments, ma
     return false;
 }
 
+math::Color ShadowMap::illuminate(math::Color ambient, std::span<const Light> lights, std::span<const Segment> segments, math::Vec2 point, std::uint8_t lightMask, int layer) noexcept {
+    math::Color value = ambient;
+    for (const Light& light : lights) {
+        if (light.affects(lightMask, layer)) {
+            value = light.apply(value, point, light.castsShadows && blocks(light, segments, point));
+        }
+    }
+
+    return value;
+}
+
 bool ShadowMap::casts(const Light& light, const Segment& segment) noexcept {
     if ((segment.mask & light.shadowMask) == 0) {
         return false;

@@ -58,6 +58,31 @@ TEST(Lighting2DTest, CreatesLightsAndAsksWhereTheyReach) {
     EXPECT_NE(fixture.lua("flat:shadowedAt(0, 0, {})").find("A light radius must be positive."), std::string::npos);
 }
 
+// The lights that a script draws by hand and those of nodes leave one color at one point.
+TEST(Lighting2DTest, AnswersAlikeForLightsByHandAndOfNodes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local nodes2d = require('haylen.nodes2d')
+        lighting2d = require('haylen.lighting2d')
+        world = require('haylen.nodes').newWorld()
+        tree = nodes2d.tree(world)
+        local hand = tree:add({x = 10, y = 5})
+        torch = hand:add({x = 10, components = {light2d = {radius = 100, color = '#FFFF8040', castsShadows = true, shadowColor = '#80202020'}}})
+        wall = tree:add({x = 60, components = {occluder2d = {points = {{0, -20}, {0, 20}}, closed = false}}})
+        lights = {{x = 20, y = 5, radius = 100, color = '#FFFF8040', castsShadows = true, shadowColor = '#80202020'}}
+        occluders = {{x = 60, points = {{0, -20}, {0, 20}}, closed = false}}
+        function text(color) return string.format('%.4f %.4f %.4f', color.r, color.g, color.b) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return text(lighting2d.illuminateNodes('#FF101020', tree, 40, 0)) == text(lighting2d.illuminate('#FF101020', lights, 40, 0, {occluders = occluders}))"), "true");
+    EXPECT_EQ(fixture.lua("return text(lighting2d.illuminateNodes('#FF101020', tree, 80, 0)) == text(lighting2d.illuminate('#FF101020', lights, 80, 0, {occluders = occluders}))"), "true");
+    EXPECT_EQ(fixture.lua("return lighting2d.illuminateNodes('#FF101020', tree, 80, 0).r < lighting2d.illuminateNodes('#FF101020', tree, 80, 0, {shadows = false}).r"), "true");
+    EXPECT_EQ(fixture.lua("torch.visible = false return text(lighting2d.illuminateNodes('#FF101020', tree, 40, 0)) == text(lighting2d.illuminate('#FF101020', {}, 40, 0))"), "true");
+    EXPECT_NE(fixture.lua("wall:component('occluder2d'):set('points', {{0, 0}})").find("An occluder needs at least 2 points, and 3 when it is closed."), std::string::npos);
+}
+
 TEST(Lighting2DTest, BuildsOccludersFromTables) {
     test::LuaFixture fixture;
     // clang-format off

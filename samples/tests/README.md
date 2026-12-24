@@ -364,6 +364,7 @@ Lit canvases with ambient, point, spot and directional lights, shadows, normal m
 | `LIT-012` | Flicker | Wall torches and a campfire whose lights waver like flames, each with its own seed. |  |
 | `LIT-014` | Lit render targets | Lit canvases drawn into render targets and shown as screens. |  |
 | `LIT-015` | Many lights | Hundreds of moving lights with the renderer counters. |  |
+| `LIT-016` | Lights of nodes | A hero who carries a torch among walls and a turning gate, whose light and shadows follow their nodes. |  |
 
 #### Nine-slice (NSL)
 
