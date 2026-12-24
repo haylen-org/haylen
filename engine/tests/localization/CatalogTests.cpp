@@ -18,11 +18,11 @@ namespace haylen::localization {
 
 class CatalogTest : public ::testing::Test {
   protected:
-    // Reads a table as the file of a language, which outlives the call that reads it when the table is a temporary of that call.
     [[nodiscard]] static haylen::core::Variant arguments(const haylen::core::Json& value) {
         return haylen::core::VariantJson::fromJson(value);
     }
 
+    // Reads a table as the file of a language, which outlives the call that reads it when the table is a temporary of that call.
     [[nodiscard]] static haylen::core::JsonReader texts(const haylen::core::Json& table) {
         return {table, "locale/texts.json"};
     }
