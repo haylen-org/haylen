@@ -29,7 +29,7 @@ class SurfaceExtraction3D final {
 
     SurfaceExtraction3D() = delete;
 
-    // Returns the triangles, none where the surface crosses no cell. Throws `std::invalid_argument` for a level that is not finite.
+    // Returns the triangles, none where the surface crosses no cell. Throws `std::invalid_argument` for a level that is not finite or a region that `DistanceField3D::findCells` refuses.
     [[nodiscard]] static Geometry3D extract(const DistanceField3D& field, const Options& options);
 
   private:

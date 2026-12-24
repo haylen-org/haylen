@@ -1,6 +1,7 @@
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -296,7 +297,12 @@ DistanceField3D::Cells DistanceField3D::getCells() const noexcept {
     return {first, {first.x + options.width - 1, first.y + options.height - 1, first.z + options.depth - 1}};
 }
 
-std::optional<DistanceField3D::Cells> DistanceField3D::findCells(const math::Box3D& region) const noexcept {
+std::optional<DistanceField3D::Cells> DistanceField3D::findCells(const math::Box3D& region) const {
+    const std::array edges{region.min.x, region.min.y, region.min.z, region.max.x, region.max.y, region.max.z};
+    if (std::ranges::any_of(edges, [](float edge) { return std::isnan(edge); })) {
+        throw std::invalid_argument("The region of a distance field needs corners that are numbers.");
+    }
+
     // clang-format off
     const auto count = [this](float edge, float start, int low, int high) {
         const float cells = std::ceil((edge - start) / options.spacing - 0.5F);

@@ -46,6 +46,7 @@ TEST_F(Procedural3DTest, DigsASolidAndBuildsItsSurface) {
     EXPECT_EQ(lua("return tostring(done[1].vertexCount == whole.vertexCount)"), "true");
     EXPECT_EQ(lua("return tostring(changed:contains(hit.point)) .. ' ' .. tostring(field:distanceAt(hit.point) > 0.5) .. ' ' .. tostring(field:distanceAt({9, 0, 0}))"), "true true nil");
     EXPECT_EQ(lua("return tostring(field:apply({shape = 'sphere', center = {90, 0, 0}, radius = 1})) .. ' ' .. tostring(procedural3d.surface(field, {region = m.box3d({3.5, 3.5, 3.5}, {4, 4, 4})}))"), "nil nil");
+    EXPECT_NE(lua("procedural3d.surface(field, {region = m.box3d({0 / 0, -4, -4}, {4, 4, 4})})").find("The region of a distance field needs corners that are numbers."), std::string::npos);
 }
 
 TEST_F(Procedural3DTest, TakesTheDistancesOfTheApp) {

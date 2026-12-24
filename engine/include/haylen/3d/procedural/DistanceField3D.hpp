@@ -138,13 +138,13 @@ class DistanceField3D final {
     // Copies the samples that the surface of the cells of a region reads, so a job builds them while the field goes on changing, and the copy keeps the places of the samples to the bit. Returns nothing for a region that holds the center of no cell.
     [[nodiscard]] std::optional<DistanceField3D> copyRegion(const math::Box3D& region) const;
 
-    // The cells whose centers lie in the box, from the first to the one past the last on each axis, which a surface builds. A cell lies between a sample and the next one on each axis, and a box without a center of a cell gives nothing.
+    // The cells whose centers lie in the box, from the first to the one past the last on each axis, which a surface builds. A cell lies between a sample and the next one on each axis, and a box without a center of a cell gives nothing. A box may be infinite, and one with an edge that is not a number throws `std::invalid_argument`, as it does in every function that takes a region.
     struct Cells {
         spatial3d::Cell first{};
         spatial3d::Cell end{};
     };
 
-    [[nodiscard]] std::optional<Cells> findCells(const math::Box3D& region) const noexcept;
+    [[nodiscard]] std::optional<Cells> findCells(const math::Box3D& region) const;
     [[nodiscard]] Cells getCells() const noexcept;
 
     // The sample at a column, row and layer of the field, its place in meters and its linear color. The caller keeps the sample inside the field.

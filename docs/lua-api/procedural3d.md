@@ -1421,6 +1421,7 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The distance field has <count> samples, but the list holds <count> distances.` | A list of `field:setValues` of another length. |
 | `The distances of a distance field must be finite.` | A distance of `field:fill` or `field:setValues` that is not finite. |
 | `The level of the surface of a distance field must be finite.` | A `level` of a surface that is not finite. |
+| `The region of a distance field needs corners that are numbers.` | A `region` of a surface with a corner that is no number, such as the result of `0 / 0`. |
 | `The voxel size of a voxel volume must be above 0 and finite, and its origin finite.` | A `voxelSize` that is not above 0. |
 | `The chunks of a voxel volume have from 4 to 64 voxels along each side.` | A `chunkSize` out of its range. |
 | `Cells, voxels and chunks are vectors of whole numbers from -1048576 to 1048576.` | A cell, a voxel or a chunk with a fraction, or too far away. |
