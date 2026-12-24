@@ -110,6 +110,9 @@ class InputRouter final {
     // Copies the layers whose owner lives from the top into storage that the next copy reuses, since a layer may add or remove layers while it handles an event.
     void snapshot();
 
+    // Hands an event to a layer of the copy, unless a layer that heard the event before it took it out of the stack, whose plugin may have freed it. Returns whether the layer took the event.
+    template <typename Event> bool hear(const LayerStack::Entry& entry, const Event& event) const;
+
     // Hands a press to the layers from the top until one takes it and gives the layers above it the cancel. Returns the serial of the layer that took it, or 0.
     template <typename Event> std::uint64_t routePress(const Event& event, const Event& cancel);
 

@@ -62,6 +62,10 @@ void LayerStack::draw(Context& context, graphics2d::Renderer2D& renderer, const 
     Backend& backend = context.getBackend();
     bool overGuis = false;
     for (const Entry& entry : walking) {
+        if (find(entry.serial) == nullptr) {
+            continue;
+        }
+
         DrawList& list = context.getFrameDrawList();
         entry.layer->draw({.list = list});
         if (!list.empty()) {
@@ -93,7 +97,9 @@ bool LayerStack::isAnimating() const {
 void LayerStack::describeAccessibility(AccessibilityTree& tree, const Context& context) {
     snapshot();
     for (const Entry& entry : walking) {
-        entry.layer->describeAccessibility(tree, context);
+        if (find(entry.serial) != nullptr) {
+            entry.layer->describeAccessibility(tree, context);
+        }
     }
 
     walking.clear();

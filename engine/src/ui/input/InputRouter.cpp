@@ -313,9 +313,13 @@ void InputRouter::snapshot() {
     }
 }
 
+template <typename Event> bool InputRouter::hear(const LayerStack::Entry& entry, const Event& event) const {
+    return layers.find(entry.serial) != nullptr && deliver(*entry.layer, event);
+}
+
 template <typename Event> std::uint64_t InputRouter::routePress(const Event& event, const Event& cancel) {
     snapshot();
-    const auto taker = std::ranges::find_if(walking, [&event](const LayerStack::Entry& entry) { return deliver(*entry.layer, event); });
+    const auto taker = std::ranges::find_if(walking, [this, &event](const LayerStack::Entry& entry) { return hear(entry, event); });
     if (taker == walking.end()) {
         walking.clear();
         return 0;
@@ -323,7 +327,7 @@ template <typename Event> std::uint64_t InputRouter::routePress(const Event& eve
 
     const std::uint64_t holder = taker->serial;
     for (const LayerStack::Entry& above : std::ranges::subrange(walking.begin(), taker)) {
-        static_cast<void>(deliver(*above.layer, cancel));
+        static_cast<void>(hear(above, cancel));
     }
 
     walking.clear();
@@ -347,7 +351,7 @@ template <typename Event> bool InputRouter::routeHeld(std::uint64_t holder, cons
 
 template <typename Event> std::uint64_t InputRouter::routeLoose(const Event& event) {
     snapshot();
-    const auto taker = std::ranges::find_if(walking, [&event](const LayerStack::Entry& entry) { return deliver(*entry.layer, event); });
+    const auto taker = std::ranges::find_if(walking, [this, &event](const LayerStack::Entry& entry) { return hear(entry, event); });
     const std::uint64_t holder = taker != walking.end() ? taker->serial : 0;
     walking.clear();
     return holder;
@@ -356,7 +360,7 @@ template <typename Event> std::uint64_t InputRouter::routeLoose(const Event& eve
 template <typename Event> void InputRouter::routeAll(const Event& event) {
     snapshot();
     for (const LayerStack::Entry& entry : walking) {
-        static_cast<void>(deliver(*entry.layer, event));
+        static_cast<void>(hear(entry, event));
     }
 
     walking.clear();

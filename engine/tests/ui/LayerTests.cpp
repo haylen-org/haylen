@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -42,6 +43,10 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
         }
         bool handleKey(const KeyEvent& event) override {
             keys.push_back(event);
+            if (keyHeard) {
+                keyHeard();
+            }
+
             return event.key == takenKey;
         }
         void draw(const DrawContext&) override {
@@ -50,6 +55,9 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
 
         void takeKey(input::Key key) noexcept {
             takenKey = key;
+        }
+        void onKey(std::function<void()> action) {
+            keyHeard = std::move(action);
         }
         [[nodiscard]] const std::vector<PointerEvent::Kind>& getPointers() const noexcept {
             return pointers;
@@ -71,6 +79,7 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
         std::string name;
         std::vector<std::string>& drawn;
         input::Key takenKey = input::Key::Unknown;
+        std::function<void()> keyHeard;
         std::vector<PointerEvent::Kind> pointers;
         std::vector<KeyEvent> keys;
     };
@@ -209,6 +218,17 @@ TEST_F(LayerTest, ALayerThatLetsAPressPassHearsItCancelled) {
     EXPECT_TRUE(above->heard(PointerEvent::Kind::Cancel));
     EXPECT_FALSE(above->heard(PointerEvent::Kind::Up));
     EXPECT_TRUE(ground->heard(PointerEvent::Kind::Up));
+}
+
+// A plugin may free a layer as soon as it left the stack, also when another layer took it out as it heard the same key.
+TEST_F(LayerTest, ALayerThatAnotherOneTakesOutHearsNoMoreOfTheKey) {
+    const auto hint = addLayer(9, {}, "hint");
+    const auto dialog = addLayer(10, {}, "dialog");
+    dialog->onKey([&] { static_cast<void>(getUi().removeLayer(*hint)); });
+    frames(2);
+    key(input::Key::Q);
+    EXPECT_FALSE(dialog->getKeys().empty());
+    EXPECT_TRUE(hint->getKeys().empty());
 }
 
 TEST_F(LayerTest, AnswersWhetherTheUiUsesThePointerAndTheKeyboard) {
