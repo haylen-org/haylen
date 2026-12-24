@@ -1,0 +1,85 @@
+#include "storage/SaveSlotsService.hpp"
+
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/storage/StoredJson.hpp"
+#include "storage/ContractRefusal.hpp"
+
+namespace haylen::storage {
+
+void SaveSlotsService::start(SaveSlots& saves, const core::LifetimesService& owners) noexcept {
+    slots = &saves;
+    lifetimes = &owners;
+}
+
+void SaveSlotsService::stop() {
+    alive.end();
+    callbacks.clear();
+}
+
+void SaveSlotsService::write(const SaveSlotsClient::Save& save, HaylenCallback answer) {
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, save.owner, [&](HaylenHandle pending) {
+        ContractRefusal::run([&] {
+            core::Json data = StoredJson::parse(save.data, "The data of a save slot");
+            core::Json summary = save.summary.empty() ? core::Json::object() : StoredJson::parse(save.summary, "The summary of a save slot");
+            static_cast<void>(slots->writeAsync(std::string(save.slot), std::move(data), std::move(summary), [this, pending](const core::JobSystem::Result<SaveSlots::Info>& result) {
+                const SaveSlots::Info info = result.value.value_or(SaveSlots::Info{});
+                const std::string shown = info.summary.dump();
+                callbacks.answer(pending, SaveSlotsClient::Written{.info = describe(info, shown), .message = result.error});
+            }, alive.getLifetime()));
+        });
+    });
+    // clang-format on
+}
+
+void SaveSlotsService::read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+        static_cast<void>(slots->readAsync(std::string(slot), [this, pending](const core::JobSystem::Result<std::optional<core::Json>>& result) {
+            const bool found = result.isOk() && result.value->has_value();
+            const std::string data = found ? (*result.value)->dump() : std::string{};
+            callbacks.answer(pending, SaveSlotsClient::Loaded{.found = found, .data = data, .message = result.error});
+        }, alive.getLifetime()));
+    });
+    // clang-format on
+}
+
+void SaveSlotsService::remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+        static_cast<void>(slots->removeAsync(std::string(slot), [this, pending](const core::JobSystem::Result<bool>& result) {
+            callbacks.answer(pending, SaveSlotsClient::Removed{.removed = result.value.value_or(false), .message = result.error});
+        }, alive.getLifetime()));
+    });
+    // clang-format on
+}
+
+void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+        static_cast<void>(slots->listAsync([this, pending](const core::JobSystem::Result<std::vector<SaveSlots::Info>>& result) {
+            const std::vector<SaveSlots::Info> found = result.value.value_or(std::vector<SaveSlots::Info>{});
+            std::vector<std::string> summaries;
+            summaries.reserve(found.size());
+            std::vector<HaylenStorageSaveSlotsInfo> infos;
+            infos.reserve(found.size());
+            for (const SaveSlots::Info& info : found) {
+                summaries.push_back(info.summary.dump());
+                infos.push_back(SaveSlotsClient::Info::toC(describe(info, summaries.back())));
+            }
+
+            callbacks.answer(pending, SaveSlotsClient::Listing{.slots = infos, .message = result.error});
+        }, alive.getLifetime()));
+    });
+    // clang-format on
+}
+
+SaveSlotsClient::Info SaveSlotsService::describe(const SaveSlots::Info& info, const std::string& summary) noexcept {
+    return {.slot = info.slot, .savedAt = info.savedAt, .summary = summary, .version = info.version, .revision = info.revision, .recovered = info.recovered, .damaged = info.damaged};
+}
+
+} // namespace haylen::storage

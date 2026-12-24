@@ -374,10 +374,13 @@ class CameraPlugin final : public core::Plugin {
 
 ### Services of the contract
 
-Plugins of every language reach the storage through five services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
+Plugins of every language reach the storage through the services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
 
 | Service | What it does |
 | --- | --- |
+| `haylen.storage.Files` | Reads, writes, removes and lists the files of the storage folder as bytes. Each call runs on the I/O pool in the order of the calls and answers through its callback on the frame thread, unless its owner ended first. A write with `durable` reaches the disk before it answers, as [When data is durable](#when-data-is-durable) describes. |
+| `haylen.storage.SaveSlots` | Writes, reads, removes and lists the [save slots](#save-slots) that the scripts use too, with the data and the summary as JSON text. A read answers with the data brought to the save version of the app by its migrations. |
+| `haylen.storage.FileCodec` | Changes how the bytes of every file of the storage folder reach the disk, as [Encoding the files](#encoding-the-files) describes. No plugin of the engine provides it. |
 | `haylen.storage.Preferences` | Reads, writes, finds and removes a preference by its key, with the value as JSON text, returns every preference, clears them, tells whether changes wait for the disk and saves or loads them at once. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. The module `haylen.preferences` reads and writes every preference through this service, so a plugin that provides it, and that the app chooses, keeps every preference of the scripts. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
@@ -429,4 +432,57 @@ class Game final : public core::Application {
 };
 
 }
+```
+
+### Encoding the files
+
+A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed.
+
+- An app that starts to use a codec finds the files of before, so the codec puts a mark in front of what it writes and `decode` returns the files without it as they came.
+- The files of an [app group](#app-groups) stay as they are, since other apps read them, and so do the files that a script writes itself through the module `fs`.
+- A save slot that goes to a [save backend](#copies-on-other-devices) travels decoded, so another device reads it with a key of its own.
+
+```cpp
+#include <cstddef>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/storage/FileCodecClient.hpp"
+#include "haylen/storage/FileCodecProvider.hpp"
+
+namespace studio_vault_plugin {
+
+class Vault final : public haylen::core::Plugin, public haylen::storage::FileCodecProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("studio-vault");
+        definition.provide(haylen::storage::FileCodecClient::kName, FileCodecProvider::getObject());
+    }
+
+    void encode(std::string_view path, std::span<const std::byte> bytes, HaylenSink output) override {
+        write(cipher.seal(path, bytes), output);
+    }
+
+    void decode(std::string_view path, std::span<const std::byte> bytes, HaylenSink output) override {
+        if (!cipher.isSealed(bytes)) {
+            write(bytes, output);
+            return;
+        }
+
+        write(cipher.open(path, bytes), output);
+    }
+
+  private:
+    static void write(std::span<const std::byte> bytes, HaylenSink output) {
+        const HaylenStorageFileCodecChunk chunk = haylen::storage::FileCodecClient::Chunk::toC({.bytes = bytes});
+        output.write(output.user, &chunk);
+    }
+
+    Cipher cipher;
+};
+
+} // namespace studio_vault_plugin
 ```

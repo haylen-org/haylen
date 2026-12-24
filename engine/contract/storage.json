@@ -105,6 +105,249 @@
   ],
   "services": [
     {
+      "name": "Files",
+      "kind": "singleton",
+      "documentation": "The files that the app keeps for the person, private to the app and written whole, so a crash leaves the old file or the new one. The calls run one at a time on the I/O pool, in the order they were made, and answer through their callbacks on the frame thread. Paths are relative to the storage folder, with forward slashes.",
+      "lua": {"module": "haylen.storage"},
+      "structs": [
+        {
+          "name": "Content",
+          "documentation": "The answer of a read.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the storage holds the file."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, which stay valid while the callback runs."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Written",
+          "documentation": "The answer of a write.",
+          "fields": [
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Removed",
+          "documentation": "The answer of a removal.",
+          "fields": [
+            {"name": "removed", "type": "bool", "documentation": "Whether the storage held the file."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Listing",
+          "documentation": "The answer of a listing.",
+          "fields": [
+            {"name": "paths", "type": "list<string>", "documentation": "The path of each file, in their order, which stay valid while the callback runs."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "WriteOptions",
+          "documentation": "How a file is written.",
+          "fields": [
+            {"name": "durable", "type": "bool", "documentation": "Whether the file reaches the disk before the answer, so a loss of power keeps it, which takes longer."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "read",
+          "documentation": "Reads a file.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file, such as `replays/last.bin`."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Content>", "documentation": "Runs with the file."}
+          ]
+        },
+        {
+          "name": "write",
+          "documentation": "Writes a file in place of the one that the path holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, which the storage copies."},
+            {"name": "options", "type": "struct<WriteOptions>", "documentation": "How the file is written."},
+            {"name": "answer", "type": "callback<Written>", "documentation": "Runs once the file is written."}
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a file.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Removed>", "documentation": "Runs once the file is gone."}
+          ]
+        },
+        {
+          "name": "list",
+          "documentation": "Lists the files under a folder, at any depth.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "folder", "type": "string", "documentation": "The folder, or an empty text for every file."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Listing>", "documentation": "Runs with the paths."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SaveSlots",
+      "kind": "singleton",
+      "documentation": "The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.",
+      "lua": {"module": "haylen.storage"},
+      "structs": [
+        {
+          "name": "Info",
+          "documentation": "What a slot tells without its data, for a menu that loads a game.",
+          "fields": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "savedAt", "type": "i64", "documentation": "When it was written, in seconds since 1970."},
+            {"name": "summary", "type": "string", "documentation": "The summary as JSON text."},
+            {"name": "version", "type": "i32", "documentation": "The save version of the app that wrote it."},
+            {"name": "revision", "type": "u64", "documentation": "How often the slot was written."},
+            {"name": "recovered", "type": "bool", "documentation": "Whether the backup took the place of a damaged file."},
+            {"name": "damaged", "type": "bool", "documentation": "Whether the file and its backup are damaged, so the slot holds its name alone."}
+          ]
+        },
+        {
+          "name": "Save",
+          "documentation": "What a write keeps.",
+          "fields": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot, of letters, digits, dashes and underscores."},
+            {"name": "data", "type": "string", "documentation": "The data as JSON text."},
+            {"name": "summary", "type": "string", "documentation": "The summary as the JSON text of an object, or an empty text for none."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."}
+          ]
+        },
+        {
+          "name": "Written",
+          "documentation": "The answer of a write.",
+          "fields": [
+            {"name": "info", "type": "struct<Info>", "documentation": "What the slot holds now."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Loaded",
+          "documentation": "The answer of a read.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the device holds the slot."},
+            {"name": "data", "type": "string", "documentation": "The data as JSON text, brought to the save version of the app by its migrations."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Removed",
+          "documentation": "The answer of a removal.",
+          "fields": [
+            {"name": "removed", "type": "bool", "documentation": "Whether the device held the slot."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Listing",
+          "documentation": "The answer of a listing.",
+          "fields": [
+            {"name": "slots", "type": "list<struct<Info>>", "documentation": "Every slot, the newest first and the damaged ones last, which stay valid while the callback runs."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "write",
+          "documentation": "Writes a slot, which reaches the disk before the answer.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "save", "type": "struct<Save>", "documentation": "What the slot keeps."},
+            {"name": "answer", "type": "callback<Written>", "documentation": "Runs once the slot is written."}
+          ]
+        },
+        {
+          "name": "read",
+          "documentation": "Reads a slot.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Loaded>", "documentation": "Runs with the data."}
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a slot and its backup.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Removed>", "documentation": "Runs once the slot is gone."}
+          ]
+        },
+        {
+          "name": "list",
+          "documentation": "Lists the slots of the device.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<Listing>", "documentation": "Runs with the slots."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FileCodec",
+      "kind": "singleton",
+      "documentation": "How the bytes of the files of the app reach the disk, such as a plugin that encrypts the saves. The storage encodes every file that it writes and decodes every file that it reads, the slots, the preferences and the resume state among them, while the files of an app group and those that a script writes through the module `fs` stay as they are. No plugin of the engine provides it, and the storage then writes the bytes as they are. An app that starts to use a codec finds the files of before, so `decode` returns bytes that it did not write as they came.",
+      "lua": {"reason": "The storage encodes and decodes its files on the threads of the I/O pool, where Lua never runs."},
+      "absent": "No plugin of the app encodes the files of the storage.",
+      "structs": [
+        {
+          "name": "Chunk",
+          "documentation": "A part of the bytes that a codec answers.",
+          "fields": [
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes, which follow those of the chunk before and which the storage copies."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "encode",
+          "documentation": "Writes the bytes that the disk keeps for a file.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file, relative to the storage folder."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes that the app writes."},
+            {"name": "output", "type": "sink<Chunk>", "documentation": "The sink that receives the bytes for the disk."}
+          ]
+        },
+        {
+          "name": "decode",
+          "documentation": "Writes the bytes that the app reads from a file, and fails for a file that somebody changed.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file, relative to the storage folder."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes that the disk holds."},
+            {"name": "output", "type": "sink<Chunk>", "documentation": "The sink that receives the bytes for the app."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Preferences",
       "kind": "singleton",
       "documentation": "The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.",

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `564ffc778f387d8598de3cdeac22667176e6f54e43d7bfa55a1a121d900a6b5f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cadba88d2835ca4a562f5413507121696a9be78d53714eed7d32b184e5e35389`.
 #pragma once
 
 #include <array>
@@ -163,10 +163,12 @@
 #include "haylen/lua/scenes/SceneTypesClientBinding.hpp"
 #include "haylen/lua/scenes/ScenesClientBinding.hpp"
 #include "haylen/lua/scenes/TransitionClientBinding.hpp"
+#include "haylen/lua/storage/FilesClientBinding.hpp"
 #include "haylen/lua/storage/PreferencesClientBinding.hpp"
 #include "haylen/lua/storage/ResumeStoreClientBinding.hpp"
 #include "haylen/lua/storage/SaveBackendClientBinding.hpp"
 #include "haylen/lua/storage/SaveBackendsClientBinding.hpp"
+#include "haylen/lua/storage/SaveSlotsClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionsClientBinding.hpp"
 #include "haylen/lua/storage/SharedContainerClientBinding.hpp"
@@ -385,6 +387,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::scenes::TransitionClientBinding::kMetatable, haylen::lua::scenes::TransitionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::spatial2d::Indexes2DClientBinding::kMetatable, haylen::lua::spatial2d::Indexes2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::spatial3d::Indexes3DClientBinding::kMetatable, haylen::lua::spatial3d::Indexes3DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::storage::FilesClientBinding::kMetatable, haylen::lua::storage::FilesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::storage::SaveSlotsClientBinding::kMetatable, haylen::lua::storage::SaveSlotsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::PreferencesClientBinding::kMetatable, haylen::lua::storage::PreferencesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionsClientBinding::kMetatable, haylen::lua::storage::SettingsSectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());

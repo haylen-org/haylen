@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f0547b5cf5385fb758cfa831ab2b773ff97a891f103186f4588a1c19cde2df46`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `086008819336e68dd35a00b85de87ede7e2ef6cab19501b5e6c4d592298a1a55`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -40,6 +40,135 @@ typedef struct HaylenStorageSaveBackendListed {
 // The id of the type of `HaylenStorageSaveBackendListed`, the hash of `haylen.storage.SaveBackend.Listed`.
 static const uint64_t HAYLEN_STORAGE_SAVE_BACKEND_LISTED_TYPE = 0xB52795B0AF3D6E65ULL;
 
+// The answer of a read.
+typedef struct HaylenStorageFilesContent {
+    HaylenStruct header;
+    bool found;
+    HaylenBytes bytes;
+    HaylenString message;
+} HaylenStorageFilesContent;
+
+// The id of the type of `HaylenStorageFilesContent`, the hash of `haylen.storage.Files.Content`.
+static const uint64_t HAYLEN_STORAGE_FILES_CONTENT_TYPE = 0xA24D2F4DD862DC61ULL;
+
+// The answer of a write.
+typedef struct HaylenStorageFilesWritten {
+    HaylenStruct header;
+    HaylenString message;
+} HaylenStorageFilesWritten;
+
+// The id of the type of `HaylenStorageFilesWritten`, the hash of `haylen.storage.Files.Written`.
+static const uint64_t HAYLEN_STORAGE_FILES_WRITTEN_TYPE = 0x7CF81409DE425023ULL;
+
+// The answer of a removal.
+typedef struct HaylenStorageFilesRemoved {
+    HaylenStruct header;
+    bool removed;
+    HaylenString message;
+} HaylenStorageFilesRemoved;
+
+// The id of the type of `HaylenStorageFilesRemoved`, the hash of `haylen.storage.Files.Removed`.
+static const uint64_t HAYLEN_STORAGE_FILES_REMOVED_TYPE = 0x5AB9D458F0A9B560ULL;
+
+// The answer of a listing.
+typedef struct HaylenStorageFilesListing {
+    HaylenStruct header;
+    const HaylenString* paths;
+    size_t pathsCount;
+    HaylenString message;
+} HaylenStorageFilesListing;
+
+// The id of the type of `HaylenStorageFilesListing`, the hash of `haylen.storage.Files.Listing`.
+static const uint64_t HAYLEN_STORAGE_FILES_LISTING_TYPE = 0x501461AB3EED76FCULL;
+
+// How a file is written.
+typedef struct HaylenStorageFilesWriteOptions {
+    HaylenStruct header;
+    bool durable;
+    HaylenOwner owner;
+} HaylenStorageFilesWriteOptions;
+
+// The id of the type of `HaylenStorageFilesWriteOptions`, the hash of `haylen.storage.Files.WriteOptions`.
+static const uint64_t HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE = 0x85D827EBA50944F7ULL;
+
+// What a slot tells without its data, for a menu that loads a game.
+typedef struct HaylenStorageSaveSlotsInfo {
+    HaylenStruct header;
+    HaylenString slot;
+    int64_t savedAt;
+    HaylenString summary;
+    int32_t version;
+    uint64_t revision;
+    bool recovered;
+    bool damaged;
+} HaylenStorageSaveSlotsInfo;
+
+// The id of the type of `HaylenStorageSaveSlotsInfo`, the hash of `haylen.storage.SaveSlots.Info`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_INFO_TYPE = 0x6ED86F9E68456EA3ULL;
+
+// What a write keeps.
+typedef struct HaylenStorageSaveSlotsSave {
+    HaylenStruct header;
+    HaylenString slot;
+    HaylenString data;
+    HaylenString summary;
+    HaylenOwner owner;
+} HaylenStorageSaveSlotsSave;
+
+// The id of the type of `HaylenStorageSaveSlotsSave`, the hash of `haylen.storage.SaveSlots.Save`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE = 0x404B2CCF5549B012ULL;
+
+// The answer of a write.
+typedef struct HaylenStorageSaveSlotsWritten {
+    HaylenStruct header;
+    HaylenStorageSaveSlotsInfo info;
+    HaylenString message;
+} HaylenStorageSaveSlotsWritten;
+
+// The id of the type of `HaylenStorageSaveSlotsWritten`, the hash of `haylen.storage.SaveSlots.Written`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_WRITTEN_TYPE = 0x5C27C479DB6BF762ULL;
+
+// The answer of a read.
+typedef struct HaylenStorageSaveSlotsLoaded {
+    HaylenStruct header;
+    bool found;
+    HaylenString data;
+    HaylenString message;
+} HaylenStorageSaveSlotsLoaded;
+
+// The id of the type of `HaylenStorageSaveSlotsLoaded`, the hash of `haylen.storage.SaveSlots.Loaded`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_LOADED_TYPE = 0x7B5B20A64EBFD6FEULL;
+
+// The answer of a removal.
+typedef struct HaylenStorageSaveSlotsRemoved {
+    HaylenStruct header;
+    bool removed;
+    HaylenString message;
+} HaylenStorageSaveSlotsRemoved;
+
+// The id of the type of `HaylenStorageSaveSlotsRemoved`, the hash of `haylen.storage.SaveSlots.Removed`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_REMOVED_TYPE = 0x1E559F4634CC209DULL;
+
+// The answer of a listing.
+typedef struct HaylenStorageSaveSlotsListing {
+    HaylenStruct header;
+    const HaylenStorageSaveSlotsInfo* slots;
+    size_t slotsCount;
+    HaylenString message;
+} HaylenStorageSaveSlotsListing;
+
+// The id of the type of `HaylenStorageSaveSlotsListing`, the hash of `haylen.storage.SaveSlots.Listing`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_LISTING_TYPE = 0xF43B2C9C053E0789ULL;
+
+// A part of the bytes that a codec answers.
+typedef struct HaylenStorageFileCodecChunk {
+    HaylenStruct header;
+    HaylenBytes bytes;
+} HaylenStorageFileCodecChunk;
+
+// The id of the type of `HaylenStorageFileCodecChunk`, the hash of `haylen.storage.FileCodec.Chunk`.
+static const uint64_t HAYLEN_STORAGE_FILE_CODEC_CHUNK_TYPE = 0xE37FFE0EBA2B6C66ULL;
+
 // What the launch found of a section from the run before.
 typedef struct HaylenStorageResumeStoreRestored {
     HaylenStruct header;
@@ -69,6 +198,47 @@ typedef struct HaylenStorageSaveBackendTable {
     // Lists the slots that the backend holds.
     HaylenResult (*listSlots)(void* self, HaylenCallback done, HaylenError* error);
 } HaylenStorageSaveBackendTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageFilesTable`.
+static const char HAYLEN_STORAGE_FILES_SERVICE[] = "haylen.storage.Files";
+
+// The files that the app keeps for the person, private to the app and written whole, so a crash leaves the old file or the new one. The calls run one at a time on the I/O pool, in the order they were made, and answer through their callbacks on the frame thread. Paths are relative to the storage folder, with forward slashes.
+typedef struct HaylenStorageFilesTable {
+    // Reads a file.
+    HaylenResult (*read)(void* self, HaylenString path, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Writes a file in place of the one that the path holds.
+    HaylenResult (*write)(void* self, HaylenString path, HaylenBytes bytes, const HaylenStorageFilesWriteOptions* options, HaylenCallback answer, HaylenError* error);
+    // Removes a file.
+    HaylenResult (*remove)(void* self, HaylenString path, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Lists the files under a folder, at any depth.
+    HaylenResult (*list)(void* self, HaylenString folder, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+} HaylenStorageFilesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageSaveSlotsTable`.
+static const char HAYLEN_STORAGE_SAVE_SLOTS_SERVICE[] = "haylen.storage.SaveSlots";
+
+// The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
+typedef struct HaylenStorageSaveSlotsTable {
+    // Writes a slot, which reaches the disk before the answer.
+    HaylenResult (*write)(void* self, const HaylenStorageSaveSlotsSave* save, HaylenCallback answer, HaylenError* error);
+    // Reads a slot.
+    HaylenResult (*read)(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Removes a slot and its backup.
+    HaylenResult (*remove)(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Lists the slots of the device.
+    HaylenResult (*list)(void* self, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+} HaylenStorageSaveSlotsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageFileCodecTable`.
+static const char HAYLEN_STORAGE_FILE_CODEC_SERVICE[] = "haylen.storage.FileCodec";
+
+// How the bytes of the files of the app reach the disk, such as a plugin that encrypts the saves. The storage encodes every file that it writes and decodes every file that it reads, the slots, the preferences and the resume state among them, while the files of an app group and those that a script writes through the module `fs` stay as they are. No plugin of the engine provides it, and the storage then writes the bytes as they are. An app that starts to use a codec finds the files of before, so `decode` returns bytes that it did not write as they came.
+typedef struct HaylenStorageFileCodecTable {
+    // Writes the bytes that the disk keeps for a file.
+    HaylenResult (*encode)(void* self, HaylenString path, HaylenBytes bytes, HaylenSink output, HaylenError* error);
+    // Writes the bytes that the app reads from a file, and fails for a file that somebody changed.
+    HaylenResult (*decode)(void* self, HaylenString path, HaylenBytes bytes, HaylenSink output, HaylenError* error);
+} HaylenStorageFileCodecTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStoragePreferencesTable`.
 static const char HAYLEN_STORAGE_PREFERENCES_SERVICE[] = "haylen.storage.Preferences";

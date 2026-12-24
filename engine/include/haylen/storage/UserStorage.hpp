@@ -21,6 +21,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/core/TaskHandle.hpp"
+#include "haylen/storage/FileCodecClient.hpp"
 
 namespace haylen::storage {
 
@@ -43,6 +44,11 @@ class UserStorage final {
     // Whether the app may use the user data, which a storage that refuses its calls answers with false.
     [[nodiscard]] bool isAvailable() const noexcept {
         return refusalReason.empty();
+    }
+
+    // Encodes every file that the storage writes and decodes every file that it reads from now on, or keeps their bytes as they are for a client without an object. It changes only while no operation runs, as the storage plugin starts and once it stopped.
+    void setCodec(FileCodecClient value) noexcept {
+        codec = value;
     }
 
     // The folder of the files, where Lua writes through the `fs` module of Varn too, so a storage that refuses its calls refuses to name it.
@@ -110,6 +116,10 @@ class UserStorage final {
     [[nodiscard]] static bool writeDurably(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
     void removeTemporaryFiles() noexcept;
 
+    // Returns every byte that a call of the codec writes into the sink that it receives.
+    template <typename Convert> [[nodiscard]] static std::vector<std::uint8_t> convert(const Convert& call);
+
+    FileCodecClient codec;
     core::JobSystem& jobs;
     std::filesystem::path root;
     std::function<void()> persist;

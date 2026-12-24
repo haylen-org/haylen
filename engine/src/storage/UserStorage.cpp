@@ -10,6 +10,7 @@
 #include <system_error>
 
 #include "content/StoreFile.hpp"
+#include "core/SinkCollector.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Path.hpp"
@@ -101,6 +102,23 @@ std::vector<std::uint8_t> UserStorage::read(std::string_view path) const {
         throw std::runtime_error("The storage file \"" + std::string(path) + "\" could not be read.");
     }
 
+    if (!codec.isPresent()) {
+        return bytes;
+    }
+
+    return convert([&](HaylenSink output) { codec.decode(io::Path::normalize(path), std::as_bytes(std::span(bytes)), output); });
+}
+
+template <typename Convert> std::vector<std::uint8_t> UserStorage::convert(const Convert& call) {
+    std::vector<std::uint8_t> bytes;
+    // clang-format off
+    core::SinkCollector<FileCodecClient::Chunk> collector([&bytes](const FileCodecClient::Chunk& chunk) {
+        const auto* first = reinterpret_cast<const std::uint8_t*>(chunk.bytes.data());
+        bytes.insert(bytes.end(), first, first + chunk.bytes.size());
+    });
+    // clang-format on
+    call(collector.getSink());
+    collector.check();
     return bytes;
 }
 
@@ -112,6 +130,11 @@ std::string UserStorage::readText(std::string_view path) const {
 // A failed write leaves the previous file and no temporary file behind, and its error names the relative path rather than the folder of the user.
 void UserStorage::write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability) {
     const std::filesystem::path file = resolve(path);
+    std::vector<std::uint8_t> encoded;
+    if (codec.isPresent()) {
+        encoded = convert([&](HaylenSink output) { codec.encode(io::Path::normalize(path), std::as_bytes(bytes), output); });
+        bytes = encoded;
+    }
 
     // The data goes to a sibling file first so a crash mid-write never leaves a truncated save behind, and each write has a sibling of its own, so writes of the same file on two threads never mix.
     std::filesystem::path temporary = file;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 350 of the contract.
+The engine follows version 351 of the contract.
 
 ## The context ai
 
@@ -14904,6 +14904,160 @@ The answer of a listing.
 | --- | --- | --- |
 | `slots` | `variant` | The list of the names of the slots that the backend holds. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
+
+### `haylen.storage.Files`
+
+A singleton service. The files that the app keeps for the person, private to the app and written whole, so a crash leaves the old file or the new one. The calls run one at a time on the I/O pool, in the order they were made, and answer through their callbacks on the frame thread. Paths are relative to the storage folder, with forward slashes. The C++ layer calls it through `storage::FilesClient` and implements it through `storage::FilesProvider`.
+
+In Lua: the module `haylen.storage` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read(path: string, owner: owner, answer: callback<Content>)` | Nothing | `frame` | `invalid`, `stale` | Reads a file. |
+| `write(path: string, bytes: bytes, options: struct<WriteOptions>, answer: callback<Written>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes a file in place of the one that the path holds. |
+| `remove(path: string, owner: owner, answer: callback<Removed>)` | Nothing | `frame` | `invalid`, `stale` | Removes a file. |
+| `list(folder: string, owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `invalid`, `stale` | Lists the files under a folder, at any depth. |
+
+#### The struct `Files.Content` of storage
+
+The answer of a read.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the storage holds the file. |
+| `bytes` | `bytes` | The bytes of the file, which stay valid while the callback runs. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `Files.Written` of storage
+
+The answer of a write.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `Files.Removed` of storage
+
+The answer of a removal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `removed` | `bool` | Whether the storage held the file. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `Files.Listing` of storage
+
+The answer of a listing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `paths` | `list<string>` | The path of each file, in their order, which stay valid while the callback runs. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `Files.WriteOptions` of storage
+
+How a file is written.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `durable` | `bool` | Whether the file reaches the disk before the answer, so a loss of power keeps it, which takes longer. |
+| `owner` | `owner` | The owner whose end drops the answer, or 0 for one that lasts as long as the app. |
+
+### `haylen.storage.SaveSlots`
+
+A singleton service. The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread. The C++ layer calls it through `storage::SaveSlotsClient` and implements it through `storage::SaveSlotsProvider`.
+
+In Lua: the module `haylen.storage` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `write(save: struct<Save>, answer: callback<Written>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes a slot, which reaches the disk before the answer. |
+| `read(slot: string, owner: owner, answer: callback<Loaded>)` | Nothing | `frame` | `stale` | Reads a slot. |
+| `remove(slot: string, owner: owner, answer: callback<Removed>)` | Nothing | `frame` | `stale` | Removes a slot and its backup. |
+| `list(owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `stale` | Lists the slots of the device. |
+
+#### The struct `SaveSlots.Info` of storage
+
+What a slot tells without its data, for a menu that loads a game.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `string` | The name of the slot. |
+| `savedAt` | `i64` | When it was written, in seconds since 1970. |
+| `summary` | `string` | The summary as JSON text. |
+| `version` | `i32` | The save version of the app that wrote it. |
+| `revision` | `u64` | How often the slot was written. |
+| `recovered` | `bool` | Whether the backup took the place of a damaged file. |
+| `damaged` | `bool` | Whether the file and its backup are damaged, so the slot holds its name alone. |
+
+#### The struct `SaveSlots.Save` of storage
+
+What a write keeps.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `string` | The name of the slot, of letters, digits, dashes and underscores. |
+| `data` | `string` | The data as JSON text. |
+| `summary` | `string` | The summary as the JSON text of an object, or an empty text for none. |
+| `owner` | `owner` | The owner whose end drops the answer, or 0 for one that lasts as long as the app. |
+
+#### The struct `SaveSlots.Written` of storage
+
+The answer of a write.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `info` | `struct<Info>` | What the slot holds now. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `SaveSlots.Loaded` of storage
+
+The answer of a read.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the device holds the slot. |
+| `data` | `string` | The data as JSON text, brought to the save version of the app by its migrations. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `SaveSlots.Removed` of storage
+
+The answer of a removal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `removed` | `bool` | Whether the device held the slot. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `SaveSlots.Listing` of storage
+
+The answer of a listing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slots` | `list<struct<Info>>` | Every slot, the newest first and the damaged ones last, which stay valid while the callback runs. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+### `haylen.storage.FileCodec`
+
+A singleton service. How the bytes of the files of the app reach the disk, such as a plugin that encrypts the saves. The storage encodes every file that it writes and decodes every file that it reads, the slots, the preferences and the resume state among them, while the files of an app group and those that a script writes through the module `fs` stay as they are. No plugin of the engine provides it, and the storage then writes the bytes as they are. An app that starts to use a codec finds the files of before, so `decode` returns bytes that it did not write as they came. The C++ layer calls it through `storage::FileCodecClient` and implements it through `storage::FileCodecProvider`.
+
+Without a provider: No plugin of the app encodes the files of the storage.
+
+In Lua: The storage encodes and decodes its files on the threads of the I/O pool, where Lua never runs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `encode(path: string, bytes: bytes, output: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes that the disk keeps for a file. |
+| `decode(path: string, bytes: bytes, output: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes that the app reads from a file, and fails for a file that somebody changed. |
+
+#### The struct `FileCodec.Chunk` of storage
+
+A part of the bytes that a codec answers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bytes` | `bytes` | The bytes, which follow those of the chunk before and which the storage copies. |
 
 ### `haylen.storage.Preferences`
 

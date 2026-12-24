@@ -687,6 +687,7 @@ set(HAYLEN_TEST_SOURCES
   storage/AsyncStorageTests.cpp
   storage/CloudSavesTests.cpp
   storage/SharedStorageTests.cpp
+  storage/StorageFilesTests.cpp
   storage/StoragePluginTests.cpp
   storage/StorageServicesTests.cpp
   storage/StorageTests.cpp

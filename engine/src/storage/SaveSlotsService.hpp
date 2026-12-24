@@ -1,0 +1,42 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include "core/PendingCallbacks.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/storage/SaveSlots.hpp"
+#include "haylen/storage/SaveSlotsProvider.hpp"
+
+namespace haylen::core {
+class LifetimesService;
+}
+
+namespace haylen::storage {
+
+// The provider of `haylen.storage.SaveSlots`, which hands plugins of every language the save slots that the storage plugin owns, with their data as JSON text.
+class SaveSlotsService final : public SaveSlotsProvider {
+  public:
+    void start(SaveSlots& saves, const core::LifetimesService& owners) noexcept;
+
+    // Releases the callbacks that wait, once the storage finished its operations.
+    void stop();
+
+    void write(const SaveSlotsClient::Save& save, HaylenCallback answer) override;
+    void read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override;
+    void remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override;
+    void list(HaylenOwner owner, HaylenCallback answer) override;
+
+  private:
+    // Returns the info of a slot for the contract, which borrows its texts from the info and from the summary that the caller keeps.
+    [[nodiscard]] static SaveSlotsClient::Info describe(const SaveSlots::Info& info, const std::string& summary) noexcept;
+
+    SaveSlots* slots = nullptr;
+    const core::LifetimesService* lifetimes = nullptr;
+    core::PendingCallbacks callbacks;
+    core::LifetimeSource alive;
+};
+
+} // namespace haylen::storage

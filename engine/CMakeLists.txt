@@ -1046,10 +1046,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/CloudSaves.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
+  src/storage/FilesService.cpp
   src/storage/PreferencesService.cpp
   src/storage/ResumeState.cpp
   src/storage/ResumeStoreService.cpp
   src/storage/SaveSlots.cpp
+  src/storage/SaveSlotsService.cpp
   src/storage/SettingsSectionsService.cpp
   src/storage/StoragePlugin.cpp
   src/storage/StoredJson.cpp
