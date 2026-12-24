@@ -5,6 +5,7 @@
 
 #include "2d/physics/ServiceTypes2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "physics/BodiesService.hpp"
 
