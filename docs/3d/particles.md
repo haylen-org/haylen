@@ -396,7 +396,7 @@ self.flag = particles3d.newCloth(sheet, {
 
 The effects that follow the motion of the surfaces, such as temporal antialiasing and [motion blur](post-processing.md#motion-blur), follow each vertex of a cloth, so a flag that waves leaves no trail behind its folds. A view without such an effect pays nothing for it. The motion draws with the shaders of morph targets, so an app that lists its `graphics3d.features` adds `morphTargets` or makes its cloths with `motion = false`. The [motion of the vertices](meshes.md#motion-of-the-vertices) says which draws leave it out. A cloth that jumps to another place calls `restart` after `setPose`, and no effect takes the jump for motion. Update a cloth once in a frame, since of two updates on the GPU the effects follow the last one alone.
 
-A cloth is for the eyes. It lies on up to 16 balls and capsules that the app moves, on one [distance field](#distance-fields) and inside the walls of its `box`, and it pushes none of them back. It passes through itself, so thick folds may cross. A cloth that pushes bodies or decides the rules of a game is a [soft body](physics.md) of 3D physics, which the function `physics3d.newCloth` shapes.
+A cloth is for the eyes. It lies on up to 16 balls and capsules that the app moves, on one [distance field](#distance-fields) and inside the walls of its `box`, and it pushes none of them back. The option `selfCollision` keeps its own layers apart, so a flag that falls lands in a heap of folds and a curtain gathers in pleats. The layers stay about as far from each other as the vertices of the mesh lie, so a finer mesh folds tighter, and two vertices that lie next to each other in the mesh never push each other, so a cloth at rest keeps its shape. A cloth that hardly folds, such as a banner that hangs flat, runs without it at `selfCollision = false`. A cloth that pushes bodies or decides the rules of a game is a [soft body](physics.md) of 3D physics, which the function `physics3d.newCloth` shapes.
 
 Everything that the cloth takes stands in the space of the mesh. Place its instance at the origin of the world and move the cloth with `setPose`, so it swings when its pins move. A cloth whose instance moves, such as a curtain in a train, hangs still in it.
 
@@ -652,7 +652,7 @@ A lit particle costs the lights of every pixel it covers, and large particles th
 
 A liquid costs its particles times its `iterations` in each step of 1/60 of a second, and its surface costs the cells of its box in each update, full or empty, so give it the smallest box that holds it.
 
-A cloth costs its points times its `substeps` times its `iterations` in each step of 1/60 of a second, and its vertices once in each update. On the GPU the frame thread only sends a few dispatches for each part of a step, whatever the size of the cloth.
+A cloth costs its points times its `substeps` times its `iterations` in each step of 1/60 of a second, and its vertices once in each update. Its `selfCollision` adds about a quarter to that on the CPU, and a little more while the cloth lies in a heap. On the GPU the frame thread only sends a few dispatches for each part of a step, whatever the size of the cloth.
 
 ## From C++
 

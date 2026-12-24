@@ -23,7 +23,7 @@ namespace haylen::lua::particles3d {
 
 using haylen::particles3d::Cloth3D;
 
-// Makes a cloth with `newCloth(data[, {pinned, pinnedBox, position, rotation, simulation, substeps, iterations, stiffness, foldStiffness, damping, drag, gravity, wind, gusts, gustLength, thickness, friction, box, motion}])`, which counts the pinned vertices from 1.
+// Makes a cloth with `newCloth(data[, {pinned, pinnedBox, position, rotation, simulation, substeps, iterations, stiffness, foldStiffness, selfCollision, damping, drag, gravity, wind, gusts, gustLength, thickness, friction, box, motion}])`, which counts the pinned vertices from 1.
 int Cloth3DBinding::newCloth(lua_State* L) {
     const haylen::graphics3d::MeshData3D& data = lua::Userdata::check<haylen::graphics3d::MeshData3D>(L, 1);
     Cloth3D::Options options;
@@ -41,6 +41,7 @@ int Cloth3DBinding::newCloth(lua_State* L) {
         fields->read("iterations", options.iterations);
         fields->read("stiffness", options.stiffness);
         fields->read("foldStiffness", options.foldStiffness);
+        fields->read("selfCollision", options.selfCollision);
         fields->read("damping", options.damping);
         fields->read("drag", options.drag);
         fields->read("gravity", options.gravity);

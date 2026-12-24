@@ -42,6 +42,9 @@ struct ClothSettings3D {
     float maxSpeed = 0.0F;
     int passes = 1;
 
+    // The distance that parts of the cloth which lie apart in the mesh keep from each other, 0 for a cloth that passes through itself.
+    float selfDistance = 0.0F;
+
     // What the cloth stays out of, from which its points keep the distance of the thickness, and the box it stays in, without one endless.
     float thickness = 0.0F;
     std::span<const Cloth3D::Obstacle> obstacles{};

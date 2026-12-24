@@ -223,7 +223,7 @@ TEST_F(Particles3DTest, HangsAClothThatDrawsAsAMesh) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local sheet = graphics3d.primitives.plane({widthSegments = 2, depthSegments = 2})
-        local cloth = particles3d.newCloth(sheet, {pinned = {1, 3}, pinnedBox = m.box3d({-0.1, -0.1, 0.4}, {0.1, 0.1, 0.6}), rotation = m.fromAxisAngle(m.right(), m.halfPi), simulation = 'cpu', box = m.box3d({-2, -2, -2}, {2, 2, 2})})
+        local cloth = particles3d.newCloth(sheet, {pinned = {1, 3}, pinnedBox = m.box3d({-0.1, -0.1, 0.4}, {0.1, 0.1, 0.6}), rotation = m.fromAxisAngle(m.right(), m.halfPi), simulation = 'cpu', selfCollision = false, box = m.box3d({-2, -2, -2}, {2, 2, 2})})
         cloth:setObstacles({{position = {-1, 0, 0}, tip = {1, 0, 0}, radius = 0.1, velocity = {0, 0, 1}}})
         cloth.wind, cloth.gusts, cloth.gravity = {0, 0, 5}, 0.5, {0, -4, 0}
         cloth:setPose({0, 1, 0})

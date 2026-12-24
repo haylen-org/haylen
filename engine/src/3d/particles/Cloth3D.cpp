@@ -38,6 +38,7 @@ Cloth3D::Cloth3D(const graphics3d::MeshData3D& source, const Options& settings, 
     held = pins.has_value();
     pointCount = solver->getShape().getPoints().size();
     reach = solver->getShape().getReach();
+    selfDistance = options.selfCollision ? solver->getShape().getSpacing() * kSelfShare : 0.0F;
     if (!options.box && !std::isfinite(reach)) {
         throw std::invalid_argument("A cloth with vertices that hang from no pinned one needs a \"box\" to fall in.");
     }
@@ -53,7 +54,7 @@ Cloth3D::Cloth3D(const graphics3d::MeshData3D& source, const Options& settings, 
         return;
     }
 
-    gpu = std::make_unique<GpuCloth3D>(simulation, solver->getShape(), mesh);
+    gpu = std::make_unique<GpuCloth3D>(simulation, solver->getShape(), mesh, options.selfCollision);
     solver.reset();
     data = {};
 
@@ -241,6 +242,7 @@ ClothSettings3D Cloth3D::describePart() const {
         .friction = options.friction,
         .maxSpeed = kMaxSpeed,
         .passes = options.iterations,
+        .selfDistance = selfDistance,
         .thickness = options.thickness,
         .obstacles = obstacles,
         .solid = solid,
@@ -309,6 +311,12 @@ void Cloth3D::start() {
 
 // The pinned vertices go on in equal ways in every part of the steps that are left.
 void Cloth3D::step(ClothSettings3D& settings, int left) {
+    if (gpu) {
+        gpu->findNear(settings);
+    } else {
+        solver->findNear(settings, jobs);
+    }
+
     for (int part = left * options.substeps; part > (left - 1) * options.substeps; --part) {
         const float share = 1.0F / static_cast<float>(part);
         pose = {.position = math::Vec3::lerp(pose.position, target.position, share), .rotation = math::Quat::nlerp(pose.rotation, target.rotation, share)};

@@ -113,11 +113,11 @@ class GpuSimulation3D final {
     }
     [[nodiscard]] bool isFluidReady();
 
-    // The programs of `GpuCloth3D`, which every cloth shares, and whether they compiled.
+    // The programs of `GpuCloth3D`, which every cloth shares, and whether they compiled, with those that sort for a cloth that collides with itself.
     [[nodiscard]] graphics::ComputePrograms& getClothPrograms() noexcept {
         return clothPrograms;
     }
-    [[nodiscard]] bool isClothReady();
+    [[nodiscard]] bool isClothReady(bool sorts);
 
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
         return programs.get(static_cast<std::size_t>(program));

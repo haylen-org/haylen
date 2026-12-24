@@ -10,6 +10,7 @@
 
 #include "3d/particles/ClothSettings3D.hpp"
 #include "3d/particles/ClothShape3D.hpp"
+#include "3d/particles/ClothSolver3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Buffer.hpp"
@@ -26,16 +27,19 @@ class GpuCloth3D final {
     // The programs of the package, in its order.
     enum class Program : std::uint8_t {
         Start,
+        Key,
+        Near,
         Predict,
         Solve,
+        Separate,
         Settle,
         Face,
         Show,
         ShowMotion,
     };
 
-    // Reads the shape once. The mesh holds a vertex for each one of the shape, which compute programs write.
-    GpuCloth3D(GpuSimulation3D& simulation, const ClothShape3D& shape, const graphics3d::Mesh3D& mesh);
+    // Reads the shape once. The mesh holds a vertex for each one of the shape, which compute programs write. A cloth that keeps a distance from itself needs buffers to find its near points in.
+    GpuCloth3D(GpuSimulation3D& simulation, const ClothShape3D& shape, const graphics3d::Mesh3D& mesh, bool selfCollision);
 
     GpuCloth3D(const GpuCloth3D&) = delete;
     GpuCloth3D& operator=(const GpuCloth3D&) = delete;
@@ -45,6 +49,7 @@ class GpuCloth3D final {
 
     // The simulation as `ClothSolver3D` describes it.
     void restart(const ClothSettings3D& settings);
+    void findNear(const ClothSettings3D& settings);
     void step(const ClothSettings3D& settings);
     void updateNormals(const ClothSettings3D& settings);
     void show(const ClothSettings3D& settings, float lead, graphics3d::Mesh3D& mesh);
@@ -62,6 +67,7 @@ class GpuCloth3D final {
         math::Vec4 gustUp{};
         math::Vec4 gustAlong{};
         math::Vec4 shares{};
+        math::Vec4 self{};
         math::Vec4 low{};
         math::Vec4 high{};
         math::Vec4 solidPlace{};
@@ -76,6 +82,9 @@ class GpuCloth3D final {
     static constexpr std::size_t kPlaceFloats = 4;
     static constexpr std::size_t kStateFloats = 12;
 
+    // The words of the points near a point: their count and the most of them.
+    static constexpr std::size_t kNearWords = ClothSolver3D::kMaxNear + 1;
+
     // The kind of a link stands in the bits above the number of its other point.
     static constexpr unsigned kHoldShift = 30;
 
@@ -87,12 +96,14 @@ class GpuCloth3D final {
 
     // A buffer that the programs only read, which comes back by itself with a new device, and one that they write.
     template <typename Item> [[nodiscard]] graphics::Buffer keep(const std::vector<Item>& items, std::string_view label);
-    [[nodiscard]] graphics::Buffer make(std::size_t floats, std::string_view label);
+    [[nodiscard]] graphics::Buffer make(std::size_t words, std::string_view label);
     [[nodiscard]] graphics::ComputePrograms::Named writeStep(const ClothSettings3D& settings, float lead);
     void dispatch(Program program, std::initializer_list<graphics::ComputePrograms::Named> named, std::size_t invocations);
     [[nodiscard]] graphics::ComputePrograms::Named getRests() const;
     [[nodiscard]] graphics::ComputePrograms::Named getPlaces() const;
     [[nodiscard]] graphics::ComputePrograms::Named getStates() const;
+    [[nodiscard]] graphics::ComputePrograms::Named getMoved() const;
+    [[nodiscard]] graphics::ComputePrograms::Named getNear() const;
 
     GpuSimulation3D& gpu;
     graphics::ComputePrograms& programs;
@@ -108,6 +119,13 @@ class GpuCloth3D final {
     graphics::Buffer places;
     graphics::Buffer moved;
     graphics::Buffer states;
+
+    // The bucket of each point, the points in the order of their buckets, where those of each bucket start, and the points near each point, without buckets for a cloth that passes through itself.
+    std::size_t bucketCount = 0;
+    graphics::Buffer keys;
+    graphics::Buffer order;
+    graphics::Buffer starts;
+    graphics::Buffer neighbors;
 };
 
 } // namespace haylen::particles3d
@@ -115,7 +133,7 @@ class GpuCloth3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::particles3d::GpuCloth3D::Program> : EnumTable<haylen::particles3d::GpuCloth3D::Program> {
-    static constexpr std::array<Entry, 7> kNames{{{"start", Value::Start}, {"predict", Value::Predict}, {"solve", Value::Solve}, {"settle", Value::Settle}, {"face", Value::Face}, {"show", Value::Show}, {"showMotion", Value::ShowMotion}}};
+    static constexpr std::array<Entry, 10> kNames{{{"start", Value::Start}, {"key", Value::Key}, {"near", Value::Near}, {"predict", Value::Predict}, {"solve", Value::Solve}, {"separate", Value::Separate}, {"settle", Value::Settle}, {"face", Value::Face}, {"show", Value::Show}, {"showMotion", Value::ShowMotion}}};
 };
 
 } // namespace haylen::core

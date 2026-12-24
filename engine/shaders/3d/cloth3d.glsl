@@ -1,4 +1,4 @@
-// The programs of the cloths that simulate on the GPU, which `particles3d::GpuCloth3D` runs in the dispatches of the frame and which do the same with the same numbers as `particles3d::ClothSolver3D` on the CPU. The program `start` lays a cloth at its pose, each part of a step runs `predict`, a `solve` for each pass over the links and `settle`, and `face` turns the normals after a step. The program `show` writes the vertices of the mesh, and `show_motion` writes how far they moved too.
+// The programs of the cloths that simulate on the GPU, which `particles3d::GpuCloth3D` runs in the dispatches of the frame and which do the same with the same numbers as `particles3d::ClothSolver3D` on the CPU. The program `start` lays a cloth at its pose, each step of a cloth that keeps a distance from itself finds the points that may meet with `key` and `near`, each part of a step runs `predict`, a `solve` for each pass over the links, `separate` for the points that met and `settle`, and `face` turns the normals after a step. The program `show` writes the vertices of the mesh, and `show_motion` writes how far they moved too.
 @include haylen/3d/solid3d.glsl
 @include haylen/3d/motion3d.glsl
 
@@ -23,6 +23,9 @@ layout(binding=0) uniform cloth3d_step {
 
     // The stiffness of the sides and of the folds, the friction and the thickness.
     vec4 cloth_shares;
+
+    // The distance that the parts of the cloth keep from each other, and the count of the buckets that the points sort into, a power of two.
+    vec4 cloth_self;
 
     // The walls, whose first corner has the seconds that the mesh leads the points by, and the place of the solid.
     vec4 cloth_low;
@@ -73,6 +76,28 @@ layout(binding=2) buffer cloth3d_states {
 };
 @end
 
+// The cells that the points sort into. Each spans twice the reach within which two points may meet in a step, so eight cells hold every point within reach of one. Cells far apart share a bucket now and then, so whoever reads several of them reads each bucket once.
+@block cloth3d_cells
+const float kNearReach = 1.5;
+const float kCellReach = 2.0;
+const float kFarthestCell = 1.0e9;
+
+ivec3 cellOf(vec3 place) {
+    return ivec3(clamp(floor(place / (cloth_self.x * kNearReach * kCellReach)), -kFarthestCell, kFarthestCell));
+}
+
+uint bucketOf(ivec3 cell) {
+    uint mixed = uint(cell.x) * 73856093u + uint(cell.y) * 19349663u + uint(cell.z) * 83492791u;
+    return (mixed ^ (mixed >> 15u)) & (uint(cloth_self.y) - 1u);
+}
+@end
+
+// The points near each point: their count and then their numbers.
+@block cloth3d_near_words
+const int kMaxNear = 32;
+const int kNearWords = kMaxNear + 1;
+@end
+
 // Lays the points at rest at the pose.
 @cs cloth3d_start_cs
 @include_block cloth3d_step
@@ -92,6 +117,98 @@ void main() {
     states[index * kState + kBefore] = place;
     states[index * kState + kSpeed] = vec4(0.0);
     states[index * kState + kNormal] = vec4(0.0);
+}
+@end
+
+// Names the bucket of each point, by which they sort.
+@cs cloth3d_key_cs
+@include_block cloth3d_step
+@include_block cloth3d_read_places
+@include_block cloth3d_cells
+layout(local_size_x=128) in;
+
+layout(binding=0) writeonly buffer cloth3d_keys {
+    uint keys[];
+};
+
+layout(binding=2) writeonly buffer cloth3d_order {
+    uint order[];
+};
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index < cloth_counts.x) {
+        keys[index] = bucketOf(cellOf(places[index].xyz));
+        order[index] = uint(index);
+    }
+}
+@end
+
+// Lists the points that may meet each point in the parts of the step. Points close in the mesh never push each other, so a cloth at rest keeps its shape.
+@cs cloth3d_near_cs
+@include_block cloth3d_step
+@include_block cloth3d_rests
+@include_block cloth3d_read_places
+@include_block cloth3d_cells
+@include_block cloth3d_near_words
+layout(local_size_x=128) in;
+
+layout(binding=2) readonly buffer cloth3d_order {
+    uint order[];
+};
+
+layout(binding=3) readonly buffer cloth3d_starts {
+    uint starts[];
+};
+
+layout(binding=4) writeonly buffer cloth3d_near {
+    uint near_words[];
+};
+
+const float kRestReach = 1.5;
+
+// The bucket of one of the eight cells that the reach around a point covers.
+uint cornerOf(ivec3 first, int corner) {
+    return bucketOf(first + ivec3(corner & 1, (corner >> 1) & 1, corner >> 2));
+}
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index >= cloth_counts.x) {
+        return;
+    }
+
+    float reach = cloth_self.x * kNearReach;
+    float apart = cloth_self.x * kRestReach;
+    vec3 place = places[index].xyz;
+    vec3 rest = rests[index].xyz;
+    ivec3 first = cellOf(place - vec3(reach));
+    int words = index * kNearWords;
+    int count = 0;
+    for (int cell = 0; cell < 8; ++cell) {
+        uint bucket = cornerOf(first, cell);
+        bool again = false;
+        for (int before = 0; before < cell; ++before) {
+            again = again || cornerOf(first, before) == bucket;
+        }
+
+        if (again) {
+            continue;
+        }
+
+        int end = int(starts[int(bucket) + 1]);
+        for (int slot = int(starts[int(bucket)]); slot < end && count < kMaxNear; ++slot) {
+            int other = int(order[slot]);
+            vec3 offset = places[other].xyz - place;
+            vec3 laid = rests[other].xyz - rest;
+            if (dot(offset, offset) < reach * reach && dot(laid, laid) >= apart * apart) {
+                ++count;
+                near_words[words + count] = uint(other);
+            }
+        }
+    }
+
+    near_words[words] = uint(count);
 }
 @end
 
@@ -218,6 +335,51 @@ void main() {
     }
 
     moved[index] = vec4(place, 0.0);
+}
+@end
+
+// Moves each point by the mean of what the points that came too close ask for, each of them half of the way, or the whole of it from one that a pin holds.
+@cs cloth3d_separate_cs
+@include_block cloth3d_step
+@include_block cloth3d_read_places
+@include_block cloth3d_near_words
+layout(local_size_x=128) in;
+
+layout(binding=0) writeonly buffer cloth3d_moved {
+    vec4 moved[];
+};
+
+layout(binding=2) readonly buffer cloth3d_near {
+    uint near_words[];
+};
+
+const float kSamePlace = 1.0e-6;
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index >= cloth_counts.x) {
+        return;
+    }
+
+    vec4 point = places[index];
+    if (point.w > 0.5) {
+        moved[index] = point;
+        return;
+    }
+
+    int words = index * kNearWords;
+    int end = words + int(near_words[words]);
+    vec3 sum = vec3(0.0);
+    float count = 0.0;
+    for (int word = words + 1; word <= end; ++word) {
+        vec4 other = places[int(near_words[word])];
+        vec3 offset = point.xyz - other.xyz;
+        float size = max(length(offset), kSamePlace);
+        sum += offset * (max(cloth_self.x / size - 1.0, 0.0) * (other.w > 0.5 ? 1.0 : 0.5));
+        count += size < cloth_self.x ? 1.0 : 0.0;
+    }
+
+    moved[index] = vec4(point.xyz + sum / max(count, 1.0), 0.0);
 }
 @end
 
@@ -422,8 +584,11 @@ void main() {
 @end
 
 @program cloth3d_start cloth3d_start_cs
+@program cloth3d_key cloth3d_key_cs
+@program cloth3d_near cloth3d_near_cs
 @program cloth3d_predict cloth3d_predict_cs
 @program cloth3d_solve cloth3d_solve_cs
+@program cloth3d_separate cloth3d_separate_cs
 @program cloth3d_settle cloth3d_settle_cs
 @program cloth3d_face cloth3d_face_cs
 @program cloth3d_show cloth3d_show_cs

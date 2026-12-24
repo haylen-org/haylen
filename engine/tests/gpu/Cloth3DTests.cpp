@@ -14,7 +14,9 @@
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/MotionProbe.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -133,6 +135,58 @@ TEST_P(GpuCloth3DTest, BlowsAsTheClothOfTheTaskPool) {
     const test::ImageComparison::Result result = test::ImageComparison::compare(images[1], images[0], kTolerance);
     EXPECT_LE(result.differing, kDifferentPixels) << result.largest;
     EXPECT_GT(test::ImageComparison::compare(images[0], graphics::Image(kSide, kSide, backdrop), kTolerance).differing, 2000) << "The cloth never showed.";
+}
+
+// A flag that lets go of its pole in a light wind falls into a heap whose layers stay apart, so it covers far more of the floor than one that passes through itself, wherever it moves.
+TEST_P(GpuCloth3DTest, FallsIntoAHeapWhoseLayersStayApart) {
+    constexpr float kSpan = 3.0F;
+    constexpr float kPixelArea = (kSpan / static_cast<float>(kSide)) * (kSpan / static_cast<float>(kSide));
+    useSize(kSide);
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = kSpan;
+    camera.position = {-1.5F, 2.6F, 0.2F};
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kHalfPi);
+    const graphics::Image empty = readScene(1);
+    const graphics3d::MeshData3D sheet = graphics3d::Primitives3D::plane({.size = {1.35F, 0.9F}, .widthSegments = 30, .depthSegments = 20});
+    for (const Simulation simulation : {Simulation::Cpu, Simulation::Gpu}) {
+        std::array<float, 2> covered{};
+        for (const bool apart : {false, true}) {
+            const Cloth3D::Options options{
+                .pinnedBox = math::Box3D{{-0.68F, -0.01F, -0.46F}, {-0.67F, 0.01F, 0.46F}},
+                .position = {-1.39F, 1.78F, 0.0F},
+                .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi),
+                .simulation = simulation,
+                .selfCollision = apart,
+                .wind = math::Vec3{1.0F, 0.0F, 0.2F}.getNormalized(),
+                .box = math::Box3D{{-3.0F, 0.0F, -2.0F}, {3.0F, 3.0F, 2.0F}},
+            };
+            const std::shared_ptr<Cloth3D> cloth = fixture->engine().getService<Particles3DPlugin>().makeCloth(sheet, options);
+            const std::uint32_t made = cloth->getMesh().getVersion();
+            // clang-format off
+            ASSERT_TRUE(fixture->frameUntil([&] {
+                cloth->update(0.0F);
+                return cloth->getMesh().getVersion() != made;
+            })) << "The cloth never started.";
+            // clang-format on
+            for (int update = 0; update < 120; ++update) {
+                if (update == 60) {
+                    cloth->release();
+                }
+
+                cloth->update(Cloth3D::kStep * 3.0F);
+                fixture->frames(1);
+            }
+
+            const graphics3d::MeshInstance3D shown = world->add({.mesh = cloth->getMesh(), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true})}});
+            covered[apart ? 1 : 0] = static_cast<float>(test::ImageComparison::compare(readScene(1), empty, kTolerance).differing) * kPixelArea;
+            world->remove(shown);
+        }
+
+        SCOPED_TRACE(simulation == Simulation::Cpu ? "The task pool moves the cloth." : "The compute programs move the cloth where the device runs them.");
+        EXPECT_GT(covered[0], 0.03F) << "The cloth never showed.";
+        EXPECT_LT(covered[0], 0.2F);
+        EXPECT_GT(covered[1], 0.35F);
+    }
 }
 
 // The effects that follow the motion of the surfaces see a cloth move by the way of its pins, stand still in the first frame without an update, and jump to another place without a trail when it restarts there.

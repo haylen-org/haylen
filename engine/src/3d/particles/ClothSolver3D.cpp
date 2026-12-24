@@ -1,8 +1,12 @@
 #include "3d/particles/ClothSolver3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
+#include <numeric>
 #include <optional>
+#include <span>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -24,6 +28,94 @@ void ClothSolver3D::restart(const ClothSettings3D& settings) {
     }
 }
 
+ClothSolver3D::Cell ClothSolver3D::getCell(math::Vec3 place, float size) noexcept {
+    const auto number = [size](float value) { return static_cast<std::int32_t>(std::clamp(std::floor(value / size), -kFarthestCell, kFarthestCell)); };
+    return {number(place.x), number(place.y), number(place.z)};
+}
+
+// Cells far apart share a bucket now and then, so whoever reads several of them reads each bucket once.
+std::uint32_t ClothSolver3D::getBucket(const Cell& cell) const noexcept {
+    const std::uint32_t mixed = static_cast<std::uint32_t>(cell[0]) * 73856093U + static_cast<std::uint32_t>(cell[1]) * 19349663U + static_cast<std::uint32_t>(cell[2]) * 83492791U;
+    return (mixed ^ (mixed >> 15U)) & static_cast<std::uint32_t>(starts.size() - 2);
+}
+
+// The points stand in their buckets in the order of their numbers, so every machine finds the same ones first.
+void ClothSolver3D::findNear(const ClothSettings3D& settings, core::JobSystem& jobs) {
+    if (settings.selfDistance <= 0.0F) {
+        return;
+    }
+
+    buckets.resize(points.size());
+    order.resize(points.size());
+    neighbors.resize(points.size() * kMaxNear);
+    neighborCounts.resize(points.size());
+    starts.assign(std::bit_ceil(points.size()) + 1, 0);
+    // clang-format off
+    jobs.parallelFor(0, points.size(), kGrain, [this, &settings](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            buckets[index] = getBucket(getCell(points[index].place, settings.selfDistance * kNearReach * kCellReach));
+        }
+    });
+    // clang-format on
+    for (const std::uint32_t bucket : buckets) {
+        ++starts[bucket];
+    }
+
+    std::partial_sum(starts.begin(), starts.end(), starts.begin());
+    for (std::size_t index = points.size(); index-- > 0;) {
+        order[--starts[buckets[index]]] = {.place = points[index].place, .point = static_cast<std::uint32_t>(index)};
+    }
+
+    // clang-format off
+    jobs.parallelFor(0, points.size(), kGrain, [this, &settings](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            listNear(settings, index);
+        }
+    });
+    // clang-format on
+    meets = std::ranges::any_of(neighborCounts, [](std::uint32_t count) { return count > 0; });
+}
+
+void ClothSolver3D::listNear(const ClothSettings3D& settings, std::size_t index) {
+    const float reach = settings.selfDistance * kNearReach;
+    const float size = reach * kCellReach;
+    const float apart = settings.selfDistance * kRestReach;
+    const math::Vec3 place = points[index].place;
+    const math::Vec3 rest = shape.getPoints()[index].place;
+    const Cell first = getCell(place - math::Vec3{reach, reach, reach}, size);
+    std::array<std::uint32_t, 8> seen{};
+    std::uint32_t count = 0;
+    for (std::int32_t cell = 0; cell < 8; ++cell) {
+        const std::uint32_t bucket = getBucket({first[0] + (cell & 1), first[1] + ((cell >> 1) & 1), first[2] + (cell >> 2)});
+        const std::span<const std::uint32_t> before = std::span(seen).first(static_cast<std::size_t>(cell));
+        const bool again = std::ranges::find(before, bucket) != before.end();
+        seen[static_cast<std::size_t>(cell)] = bucket;
+        if (again) {
+            continue;
+        }
+
+        for (std::uint32_t slot = starts[bucket]; slot < starts[bucket + 1] && count < kMaxNear; ++slot) {
+            const Sorted& other = order[slot];
+            const bool close = (other.place - place).getLengthSquared() < reach * reach;
+            const bool distant = (shape.getPoints()[other.point].place - rest).getLengthSquared() >= apart * apart;
+            neighbors[index * kMaxNear + count] = other.point;
+            count += static_cast<std::uint32_t>(close && distant);
+        }
+    }
+
+    neighborCounts[index] = count;
+}
+
+void ClothSolver3D::move(core::JobSystem& jobs) {
+    // clang-format off
+    jobs.parallelFor(0, points.size(), kGrain, [this](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            points[index].place = moved[index];
+        }
+    });
+    // clang-format on
+}
+
 void ClothSolver3D::step(const ClothSettings3D& settings, core::JobSystem& jobs) {
     // clang-format off
     jobs.parallelFor(0, points.size(), kGrain, [this, &settings](std::size_t begin, std::size_t end) {
@@ -37,11 +129,16 @@ void ClothSolver3D::step(const ClothSettings3D& settings, core::JobSystem& jobs)
                 moved[index] = solve(settings, index);
             }
         });
-        jobs.parallelFor(0, points.size(), kGrain, [this](std::size_t begin, std::size_t end) {
+        move(jobs);
+    }
+
+    if (settings.selfDistance > 0.0F && meets) {
+        jobs.parallelFor(0, points.size(), kGrain, [this, &settings](std::size_t begin, std::size_t end) {
             for (std::size_t index = begin; index < end; ++index) {
-                points[index].place = moved[index];
+                moved[index] = separate(settings, index);
             }
         });
+        move(jobs);
     }
 
     jobs.parallelFor(0, points.size(), kGrain, [this, &settings](std::size_t begin, std::size_t end) {
@@ -123,6 +220,26 @@ math::Vec3 ClothSolver3D::solve(const ClothSettings3D& settings, std::size_t ind
     }
 
     return place;
+}
+
+// Moves a point by the mean of what the points that came too close ask for, each of them half of the way, or the whole of it from one that a pin holds.
+math::Vec3 ClothSolver3D::separate(const ClothSettings3D& settings, std::size_t index) const noexcept {
+    const Point& point = points[index];
+    if (point.held) {
+        return point.place;
+    }
+
+    math::Vec3 sum{};
+    float count = 0.0F;
+    for (const std::uint32_t number : std::span(neighbors).subspan(index * kMaxNear, neighborCounts[index])) {
+        const Point& other = points[number];
+        const math::Vec3 offset = point.place - other.place;
+        const float length = std::max(offset.getLength(), kSamePlace);
+        sum += offset * (std::max(settings.selfDistance / length - 1.0F, 0.0F) * (other.held ? 1.0F : 0.5F));
+        count += length < settings.selfDistance ? 1.0F : 0.0F;
+    }
+
+    return point.place + sum / std::max(count, 1.0F);
 }
 
 // Keeps a point out of what it touches and takes its speed from the way it went.

@@ -53,6 +53,9 @@ class Cloth3D final : public std::enable_shared_from_this<Cloth3D> {
         float stiffness = 1.0F;
         float foldStiffness = 0.1F;
 
+        // Whether the parts of the cloth that lie apart in its mesh stay apart where they meet, so folds pile up in layers instead of passing through each other. They keep about as far from each other as the points of the mesh lie, which a finer mesh makes less.
+        bool selfCollision = true;
+
         // The share of its speed that a step takes away.
         float damping = 0.01F;
 
@@ -179,6 +182,9 @@ class Cloth3D final : public std::enable_shared_from_this<Cloth3D> {
     // The share of the gusts that blows along the wind and up across it, where all of it sways to the sides.
     static constexpr float kGustRest = 0.5F;
 
+    // The distance that the parts of a cloth keep from each other, as a share of the mean length between two points of its mesh. Less lets a point slip through between three others.
+    static constexpr float kSelfShare = 0.8F;
+
     // How much of the wind goes up or down before its gusts sway to the side of the right instead of the ground.
     static constexpr float kUpright = 0.99F;
 
@@ -205,6 +211,9 @@ class Cloth3D final : public std::enable_shared_from_this<Cloth3D> {
     // The box around the pinned vertices in the data of the mesh, and how far the cloth reaches from them.
     std::optional<math::Box3D> pins;
     float reach = 0.0F;
+
+    // The distance that the parts of the cloth keep from each other, 0 without `selfCollision`.
+    float selfDistance = 0.0F;
 
     // The simulation, one of the two, with the vertices that the CPU writes.
     std::unique_ptr<ClothSolver3D> solver;

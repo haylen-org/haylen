@@ -75,6 +75,11 @@ class ClothShape3D final {
         return reach;
     }
 
+    // The mean length of the sides of the triangles, or 0 without one.
+    [[nodiscard]] float getSpacing() const noexcept {
+        return spacing;
+    }
+
   private:
     struct PointLink {
         std::uint32_t from = 0;
@@ -94,6 +99,7 @@ class ClothShape3D final {
     void weld(const graphics3d::MeshData3D& data);
     void addTriangles(const graphics3d::MeshData3D& data);
     void addSides(std::vector<Side> sides);
+    void measureSpacing();
     void addTethers();
     void addTangents(const graphics3d::MeshData3D& data);
     [[nodiscard]] std::vector<float> measureDistances() const;
@@ -106,6 +112,7 @@ class ClothShape3D final {
     Lists<Corner> corners;
     std::vector<PointLink> found;
     float reach = 0.0F;
+    float spacing = 0.0F;
 };
 
 } // namespace haylen::particles3d

@@ -28,6 +28,7 @@ ClothShape3D::ClothShape3D(const graphics3d::MeshData3D& data, std::span<const s
     }
 
     addTriangles(data);
+    measureSpacing();
     addTethers();
     arrange(std::span<const PointLink>(found), &PointLink::link, links);
     found = {};
@@ -126,6 +127,19 @@ void ClothShape3D::addSides(std::vector<Side> sides) {
             join(sides[index - 1].across, sides[index].across, Hold::Fold);
         }
     }
+}
+
+void ClothShape3D::measureSpacing() {
+    double sum = 0.0;
+    std::size_t count = 0;
+    for (const PointLink& entry : found) {
+        if (entry.link.hold == Hold::Side) {
+            sum += static_cast<double>(entry.link.length);
+            ++count;
+        }
+    }
+
+    spacing = count > 0 ? static_cast<float>(sum / static_cast<double>(count)) : 0.0F;
 }
 
 // The way along the sides of the triangles from each point to the nearest pinned one.

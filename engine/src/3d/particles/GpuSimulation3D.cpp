@@ -96,9 +96,13 @@ bool GpuSimulation3D::isFluidReady() {
     return ready[0] && ready[1];
 }
 
-bool GpuSimulation3D::isClothReady() {
+bool GpuSimulation3D::isClothReady(bool sorts) {
     shaders.preload();
-    const bool ready = shaders.isLoaded() && clothPrograms.isReady();
+    bool ready = shaders.isLoaded() && clothPrograms.isReady();
+    if (sorts) {
+        ready = clothPrograms.getComposer().getAlgorithms().isReady() && ready;
+    }
+
     waiting = waiting || !ready;
     return ready;
 }

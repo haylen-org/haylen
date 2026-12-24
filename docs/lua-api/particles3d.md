@@ -844,6 +844,7 @@ Makes a cloth of a [`MeshData3D`](graphics3d.md#meshdata3d) of at most 262144 ve
 | `iterations` | integer | `2` | The passes over the links between the points in each part, from 1 to 16. |
 | `stiffness` | number | `1` | The share of its stretch that a step takes back, from 0 to 1. |
 | `foldStiffness` | number | `0.1` | The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends. |
+| `selfCollision` | boolean | `true` | Whether the parts of the cloth that lie apart in its mesh stay apart where they meet, so folds pile up in layers instead of passing through each other. The layers keep 0.8 of the mean distance between two vertices that share a side, so a finer mesh folds tighter. It costs about a quarter more on the CPU. |
 | `damping` | number | `0.01` | The share of its speed that a step takes away, from 0 to 1. |
 | `drag` | number | `3` | How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it. |
 | `gravity` | [Vec3](math.md) | `{0, -m.standardGravity, 0}` | The acceleration of the cloth, [standard gravity](math.md#mstandardgravity) by default. |

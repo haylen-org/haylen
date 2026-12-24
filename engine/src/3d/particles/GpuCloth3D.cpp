@@ -7,10 +7,12 @@
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/GpuAlgorithms.hpp"
 
 namespace haylen::particles3d {
 
-GpuCloth3D::GpuCloth3D(GpuSimulation3D& simulation, const ClothShape3D& shape, const graphics3d::Mesh3D& mesh) : gpu(simulation), programs(simulation.getClothPrograms()), pointCount(shape.getPoints().size()), vertexCount(shape.getVertices().size()), layout(describeLayout(mesh)) {
+GpuCloth3D::GpuCloth3D(GpuSimulation3D& simulation, const ClothShape3D& shape, const graphics3d::Mesh3D& mesh, bool selfCollision) : gpu(simulation), programs(simulation.getClothPrograms()), pointCount(shape.getPoints().size()), vertexCount(shape.getVertices().size()), layout(describeLayout(mesh)) {
     std::vector<math::Vec4> laid;
     laid.reserve(pointCount);
     for (const ClothShape3D::Point& point : shape.getPoints()) {
@@ -24,6 +26,15 @@ GpuCloth3D::GpuCloth3D(GpuSimulation3D& simulation, const ClothShape3D& shape, c
     places = make(pointCount * kPlaceFloats, "haylen-cloth3d-places");
     moved = make(pointCount * kPlaceFloats, "haylen-cloth3d-places");
     states = make(pointCount * kStateFloats, "haylen-cloth3d-states");
+    if (!selfCollision) {
+        return;
+    }
+
+    bucketCount = std::bit_ceil(pointCount);
+    keys = make(pointCount, "haylen-cloth3d-keys");
+    order = make(pointCount, "haylen-cloth3d-order");
+    starts = make(bucketCount + 1, "haylen-cloth3d-starts");
+    neighbors = make(pointCount * kNearWords, "haylen-cloth3d-near");
 }
 
 math::Vec4 GpuCloth3D::join(math::Vec3 value, float last) noexcept {
@@ -82,12 +93,12 @@ template <typename Item> graphics::Buffer GpuCloth3D::keep(const std::vector<Ite
     return programs.getDevice().createBuffer(std::as_bytes(std::span(items)), {.usage = {.storage = true}, .label = label});
 }
 
-graphics::Buffer GpuCloth3D::make(std::size_t floats, std::string_view label) {
-    return programs.getDevice().createBuffer(floats * sizeof(float), {.usage = {.storage = true}, .update = graphics::Buffer::Update::Dynamic, .label = label, .announcesLoss = false});
+graphics::Buffer GpuCloth3D::make(std::size_t words, std::string_view label) {
+    return programs.getDevice().createBuffer(words * sizeof(std::uint32_t), {.usage = {.storage = true}, .update = graphics::Buffer::Update::Dynamic, .label = label, .announcesLoss = false});
 }
 
 bool GpuCloth3D::isReady() {
-    return gpu.isClothReady();
+    return gpu.isClothReady(bucketCount > 0);
 }
 
 graphics::ComputePrograms::Named GpuCloth3D::writeStep(const ClothSettings3D& settings, float lead) {
@@ -102,6 +113,7 @@ graphics::ComputePrograms::Named GpuCloth3D::writeStep(const ClothSettings3D& se
         .gustUp = join(settings.gustUp, settings.drag),
         .gustAlong = join(settings.gustAlong, settings.damping),
         .shares = {settings.stiffness, settings.foldStiffness, settings.friction, settings.thickness},
+        .self = {settings.selfDistance, static_cast<float>(bucketCount), 0.0F, 0.0F},
         .low = join(settings.box.min, lead),
         .high = join(settings.box.max, 0.0F),
         .solidPlace = join(settings.solid.position, 0.0F),
@@ -128,6 +140,14 @@ graphics::ComputePrograms::Named GpuCloth3D::getStates() const {
     return {.name = "cloth3d_states", .resource = {.buffer = states}};
 }
 
+graphics::ComputePrograms::Named GpuCloth3D::getMoved() const {
+    return {.name = "cloth3d_moved", .resource = {.buffer = moved}};
+}
+
+graphics::ComputePrograms::Named GpuCloth3D::getNear() const {
+    return {.name = "cloth3d_near", .resource = {.buffer = neighbors}};
+}
+
 void GpuCloth3D::dispatch(Program program, std::initializer_list<graphics::ComputePrograms::Named> named, std::size_t invocations) {
     programs.dispatch(programs.get(static_cast<std::size_t>(program)), named, static_cast<int>((invocations + kGroup - 1) / kGroup));
 }
@@ -136,11 +156,28 @@ void GpuCloth3D::restart(const ClothSettings3D& settings) {
     dispatch(Program::Start, {writeStep(settings, 0.0F), getRests(), getPlaces(), getStates()}, pointCount);
 }
 
+void GpuCloth3D::findNear(const ClothSettings3D& settings) {
+    if (bucketCount == 0) {
+        return;
+    }
+
+    const graphics::ComputePrograms::Named step = writeStep(settings, 0.0F);
+    const graphics::ComputePrograms::Named ordered{.name = "cloth3d_order", .resource = {.buffer = order}};
+    dispatch(Program::Key, {step, getPlaces(), {.name = "cloth3d_keys", .resource = {.buffer = keys}}, ordered}, pointCount);
+    programs.getComposer().getAlgorithms().sort(keys, {.values = order, .count = pointCount, .method = graphics::GpuAlgorithms::SortMethod::Counting, .keyCount = bucketCount, .starts = starts});
+    dispatch(Program::Near, {step, getRests(), getPlaces(), ordered, {.name = "cloth3d_starts", .resource = {.buffer = starts}}, getNear()}, pointCount);
+}
+
 void GpuCloth3D::step(const ClothSettings3D& settings) {
     const graphics::ComputePrograms::Named step = writeStep(settings, 0.0F);
     dispatch(Program::Predict, {step, getRests(), getPlaces(), getStates()}, pointCount);
     for (int pass = 0; pass < settings.passes; ++pass) {
-        dispatch(Program::Solve, {step, getPlaces(), {.name = "cloth3d_moved", .resource = {.buffer = moved}}, {.name = "cloth3d_links", .resource = {.buffer = links}}}, pointCount);
+        dispatch(Program::Solve, {step, getPlaces(), getMoved(), {.name = "cloth3d_links", .resource = {.buffer = links}}}, pointCount);
+        std::swap(places, moved);
+    }
+
+    if (bucketCount > 0) {
+        dispatch(Program::Separate, {step, getPlaces(), getMoved(), getNear()}, pointCount);
         std::swap(places, moved);
     }
 
