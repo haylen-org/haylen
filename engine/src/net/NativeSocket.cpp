@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 #include "varn/runtime/Scheduler.h"
@@ -28,8 +29,15 @@ NativeSocket::NativeSocket(varn::runtime::Scheduler& scheduler, const std::strin
             return;
         }
 
-        socket->setNoDelay(withoutDelay);
+        // The system refuses an option of a connection that the server already reset, which ends this socket alone.
         target->socket = std::move(socket);
+        try {
+            target->socket->setNoDelay(withoutDelay);
+        } catch (const std::runtime_error& refused) {
+            fail(*target, refused.what());
+            return;
+        }
+
         target->sink({.kind = Event::Kind::Opened});
         receive(target);
     };
