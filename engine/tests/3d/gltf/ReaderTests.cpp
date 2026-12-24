@@ -622,6 +622,26 @@ TEST_F(ReaderTest, DecodesTheMeshesOfDraco) {
     EXPECT_EQ(corners(document), corners(read("cube.glb")));
 }
 
+// Tools write one accessor for the indices of the compressed meshes that hold the same triangles, while the data of each mesh gives its own order of the vertices, so each mesh reads the indices of its own data.
+TEST_F(ReaderTest, GivesEachMeshOfDracoTheIndicesOfItsData) {
+    test::GltfFiles::File file = test::GltfFiles::unpack(package().readAsset("mesh-draco.glb"));
+    core::Json& json = file.document;
+    core::Json mesh = json["meshes"][0];
+    core::Json& data = mesh["primitives"][0]["extensions"]["KHR_draco_mesh_compression"]["bufferView"];
+    json["bufferViews"].push_back(json["bufferViews"][data.get<std::size_t>()]);
+    data = json["bufferViews"].size() - 1;
+    json["meshes"].push_back(mesh);
+
+    const std::size_t accessors = json["accessors"].size();
+    const Document document = Reader::read(test::GltfFiles::glb(file), "shared.glb");
+    const Mesh::Primitive& first = document.meshes.at(0).primitives.at(0);
+    const Mesh::Primitive& second = document.meshes.at(1).primitives.at(0);
+    EXPECT_LT(*first.indices, accessors);
+    EXPECT_GE(*second.indices, accessors);
+    EXPECT_NE(document.accessors[*first.indices].bufferView, document.accessors[*second.indices].bufferView);
+    EXPECT_EQ(AccessorReader::readUnsigned(document, *second.indices), AccessorReader::readUnsigned(document, *first.indices));
+}
+
 // The attributes that `KHR_mesh_quantization` allows read as the numbers they store: positions of shorts as whole numbers, twice the cube that a node scales by one half, normals of normalized signed bytes as unit vectors and texture coordinates of unsigned bytes as whole numbers.
 TEST_F(ReaderTest, ReadsTheQuantizedAttributes) {
     const Document reference = read("cube.glb");

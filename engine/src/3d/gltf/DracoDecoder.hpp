@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "3d/gltf/Diagnostics.hpp"
@@ -20,7 +22,7 @@ class MeshDecoder;
 
 namespace haylen::gltf {
 
-// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, data that asks for more than the accessors hold, before it makes room for it, an attribute or a count that the data does not give, and an accessor that two compressed meshes fill. It returns the step of the quantization of every accessor, the most that a decoded value of an attribute differs from the value that the file was made from, and zero for an accessor that Draco did not quantize.
+// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, data that asks for more than the accessors hold, before it makes room for it, and an attribute or a count that the data does not give. An accessor that several compressed meshes share, such as the indices that a tool wrote once for meshes with the same triangles, gets a copy for each other mesh after the accessors of the file, since the data of each one orders its vertices anew. It returns the step of the quantization of every accessor, the most that a decoded value of an attribute differs from the value that the file was made from, and zero for an accessor that Draco did not quantize.
 class DracoDecoder final {
   public:
     [[nodiscard]] static std::vector<double> decode(Document& document, const Limits& limits, const Diagnostics& diagnostics);
@@ -44,9 +46,10 @@ class DracoDecoder final {
 
     DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
 
-    // Gathers the accessors that the compressed meshes fill, ordered by the buffer view of their data.
+    // Gathers the accessors that the compressed meshes fill, ordered by the buffer view of their data, and gives each primitive the accessors of its own data.
     void collect();
-    void addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner);
+    // Returns the accessor that holds what the data gives for the accessor of the file, a copy of it once other data fills it.
+    [[nodiscard]] std::size_t addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner);
     // Places the bytes of every accessor in the buffer of decoded data and returns its length, within what the reader takes.
     [[nodiscard]] std::uint64_t layOut();
     [[nodiscard]] Decoded decodeMesh(std::size_t bufferView, std::span<const Fill> group) const;
@@ -63,8 +66,9 @@ class DracoDecoder final {
     const Diagnostics& diagnostics;
     std::vector<Fill> fills;
 
-    // The place in `fills` of each accessor of the document while `collect` gathers them.
-    std::vector<std::optional<std::size_t>> fillOfAccessor;
+    // The accessor that holds each part of the compressed data, by the accessor of the file, the buffer view and the id of the attribute, and which accessors of the file some data already fills.
+    std::map<std::tuple<std::size_t, std::size_t, std::optional<std::uint32_t>>, std::size_t> accessorOfData;
+    std::vector<bool> filled;
 };
 
 } // namespace haylen::gltf

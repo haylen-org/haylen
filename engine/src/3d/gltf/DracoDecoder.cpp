@@ -18,12 +18,12 @@ namespace haylen::gltf {
 using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 
-DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), fillOfAccessor(target.accessors.size()) {}
+DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), filled(target.accessors.size()) {}
 
 std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
-    std::vector<double> steps(document.accessors.size(), 0.0);
     DracoDecoder decoder(document, limits, diagnostics);
     decoder.collect();
+    std::vector<double> steps(document.accessors.size(), 0.0);
     if (decoder.fills.empty()) {
         return steps;
     }
@@ -82,9 +82,9 @@ std::vector<double> DracoDecoder::decode(Document& document, const Limits& limit
 
 void DracoDecoder::collect() {
     for (std::size_t meshIndex = 0; meshIndex < document.meshes.size(); ++meshIndex) {
-        const Mesh& mesh = document.meshes[meshIndex];
+        Mesh& mesh = document.meshes[meshIndex];
         for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
-            const Mesh::Primitive& primitive = mesh.primitives[index];
+            Mesh::Primitive& primitive = mesh.primitives[index];
             if (!primitive.draco) {
                 continue;
             }
@@ -92,28 +92,33 @@ void DracoDecoder::collect() {
             const std::string owner = Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex));
             const Mesh::Primitive::Draco& draco = *primitive.draco;
             for (const Mesh::Primitive::Draco::Attribute& attribute : draco.attributes) {
-                addFill(*primitive.findAttribute(attribute.name), draco.bufferView, attribute.id, "the attribute \"" + attribute.name + "\" of " + owner);
+                std::size_t& accessor = std::ranges::find(primitive.attributes, attribute.name, &Mesh::Attribute::name)->accessor;
+                accessor = addFill(accessor, draco.bufferView, attribute.id, "the attribute \"" + attribute.name + "\" of " + owner);
             }
 
-            addFill(*primitive.indices, draco.bufferView, std::nullopt, "the indices of " + owner);
+            primitive.indices = addFill(*primitive.indices, draco.bufferView, std::nullopt, "the indices of " + owner);
         }
     }
 
     std::ranges::stable_sort(fills, {}, &Fill::bufferView);
 }
 
-void DracoDecoder::addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner) {
-    std::optional<std::size_t>& place = fillOfAccessor[accessor];
-    if (!place) {
-        place = fills.size();
-        fills.push_back(Fill{.accessor = accessor, .bufferView = bufferView, .attribute = attribute, .owner = owner});
-        return;
+std::size_t DracoDecoder::addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner) {
+    const auto [entry, added] = accessorOfData.try_emplace({accessor, bufferView, attribute}, accessor);
+    if (!added) {
+        return entry->second;
     }
 
-    const Fill& found = fills[*place];
-    if (found.bufferView != bufferView || found.attribute != attribute) {
-        diagnostics.invalid(Problem::UsageConflict, "accessor " + std::to_string(accessor) + " holds both " + found.owner + " and " + owner + ", which compressed meshes give different data");
+    if (filled[accessor]) {
+        const Accessor& shared = document.accessors[accessor];
+        Accessor copy{.componentType = shared.componentType, .normalized = shared.normalized, .count = shared.count, .type = shared.type, .min = shared.min, .max = shared.max};
+        entry->second = document.accessors.size();
+        document.accessors.push_back(std::move(copy));
     }
+
+    filled[accessor] = true;
+    fills.push_back(Fill{.accessor = entry->second, .bufferView = bufferView, .attribute = attribute, .owner = owner});
+    return entry->second;
 }
 
 std::uint64_t DracoDecoder::layOut() {
