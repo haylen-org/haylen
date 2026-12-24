@@ -86,7 +86,7 @@ While the app halts, the editor lets it go on or steps:
 | Step out | It halts at the next line of the same coroutine after the current function returns, which for a function that the engine called is the next line that the engine runs. |
 | Pause | It halts at the next line of Lua that runs, in any coroutine. |
 
-Steps follow the coroutine that halted, also across the `await` of a task of the async library. A step over `timer.waitAsync(1):await()` lets every other coroutine and every frame run while the task waits, and halts at the line after the `await` in the frame where the task goes on. A step that leaves the last function of a coroutine halts at the next line of Lua that runs anywhere.
+Steps follow the coroutine that halted, also across the `await` of a task of the async library. A step over `timer.waitAsync(1):await()` lets every other coroutine and every frame run while the task waits, and halts at the line after the `await` in the frame where the task goes on. When the coroutine of a step ends, also through an error that the app catches, the step goes on in the code that resumed the coroutine. When the engine resumed it, such as a task, the step halts at the next line of Lua that runs in the same frame. When no Lua runs there, the app goes on and the console of the editor says so.
 
 ## Uncaught errors
 

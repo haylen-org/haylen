@@ -91,6 +91,16 @@ void Debugger::update(lua_State* L) {
     }
 }
 
+void Debugger::endFrame() {
+    if (state == nullptr || !tracer.dropEndedStep()) {
+        return;
+    }
+
+    tracer.refresh(state);
+    output("The coroutine of the step ended and no Lua code of the app ran after it in the frame, so the app goes on.\n");
+    sendEvent("continued", {{"threadId", kThreadId}, {"allThreadsContinued", true}});
+}
+
 void Debugger::reset() {
     attached = false;
     tracer.getBreakpoints().clear();

@@ -2,6 +2,9 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "development/DebuggerTest.hpp"
@@ -137,6 +140,48 @@ TEST_F(DebuggerStepTest, StepsOutOfAFunctionThatTheEngineCalled) {
     client.getDebugger().update(L);
     ASSERT_EQ(lua_pcall(L, 0, 0, 0), LUA_OK) << lua_tostring(L, -1);
     EXPECT_EQ(client.getEvents("stopped").size(), 2U);
+}
+
+// A step over the end of a coroutine, also through an error that the app catches, halts in the code that resumed it.
+TEST_F(DebuggerStepTest, GoesOnInTheCodeThatResumedACoroutineThatEnded) {
+    const std::vector<std::pair<haylen::core::Json, std::string>> cases{
+        {{{"source", {{"path", "source/generator.lua"}}}, {"breakpoints", {{{"line", 5}}}}}, "local co = coroutine.create(require('generator')) coroutine.resume(co)\nlocal ok = coroutine.resume(co)\nresult = ok"},
+        {breakpoints({{{"line", 20}}}), "local co = coroutine.create(function() require('mod').fail(1) end)\nlocal ok = coroutine.resume(co)\nresult = ok"},
+        {breakpoints({{{"line", 20}}}), "local call = coroutine.wrap(function() require('mod').fail(1) end)\nlocal ok = pcall(call)\nresult = ok"},
+    };
+    client.connect(fixture.lua());
+    for (const auto& [breakpoint, source] : cases) {
+        SCOPED_TRACE(source);
+        client.request("setBreakpoints", breakpoint);
+        client.getDebugger().update(fixture.lua());
+        int landed = 0;
+        client.then([](test::DebugClient& debug) { debug.request("next"); });
+        // clang-format off
+        client.then([&landed](test::DebugClient& debug) {
+            landed = debug.request("stackTrace");
+            debug.request("continue");
+        });
+        // clang-format on
+        EXPECT_EQ(run(fixture.lua(), source), "");
+        ASSERT_FALSE(client.hasSteps());
+        EXPECT_EQ(client.getResponse(landed).at("body").at("stackFrames").at(0).at("line"), 3);
+        EXPECT_EQ(client.getEvents("stopped").back().at("reason"), "step");
+    }
+
+    // The engine resumes this coroutine, and nothing of the app runs after it in the frame.
+    const std::size_t stops = client.getEvents("stopped").size();
+    client.then([](test::DebugClient& debug) { debug.request("next"); });
+    lua_State* L = fixture.lua();
+    fixture.runLua("failing = coroutine.create(function() require('mod').fail(1) end)");
+    lua_getglobal(L, "failing");
+    int results = 0;
+    EXPECT_EQ(lua_resume(lua_tothread(L, -1), L, 0, &results), LUA_ERRRUN);
+    lua_pop(L, 1);
+    client.getDebugger().endFrame();
+    EXPECT_EQ(client.getEvents("continued").size(), 1U);
+    EXPECT_NE(client.getEvents("output").back().at("output").get<std::string>().find("so the app goes on"), std::string::npos);
+    EXPECT_EQ(run(L, "result = 1\nresult = 2"), "");
+    EXPECT_EQ(client.getEvents("stopped").size(), stops + 1);
 }
 
 // A step into a coroutine that yields waits for it to go on, and a coroutine that the app drops meanwhile stays whole while the lines of the app ask whether the step is done.

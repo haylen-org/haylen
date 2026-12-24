@@ -19,6 +19,7 @@ class DebuggerPlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
     void beginFrame(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void endFrame(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void stop(haylen::core::Engine& engine) override;
 
   private:

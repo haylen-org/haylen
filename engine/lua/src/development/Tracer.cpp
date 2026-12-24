@@ -179,8 +179,27 @@ void Tracer::onHook(lua_State* L, lua_Debug* ar) {
     }
 }
 
+// The first call after the coroutine of a step ended comes from the engine or from a message handler, so the step goes on there. A call of the engine on the main thread, with no function around it, tells that whatever the step left there ended, also through an error.
+void Tracer::followEntry(lua_State* L) {
+    if (step == Step::None) {
+        return;
+    }
+
+    if (hasStepEnded()) {
+        setStep(Step::In, L);
+        return;
+    }
+
+    lua_Debug caller{};
+    if (L == main && L == stepThread && lua_getstack(L, 1, &caller) == 0) {
+        stepDepth = std::numeric_limits<int>::max();
+    }
+}
+
 // Lua calls the message handler of a protected call where an error rises, before the stack unwinds, so a call of the handler of the engine or of the tasks of Varn is an error that no protected call of the app caught. The error value is the argument of the handler.
 void Tracer::enter(lua_State* L, lua_Debug* ar) {
+    followEntry(L);
+
     if (!errorsWatched || suspended) {
         lua_getinfo(L, "S", ar);
         applyMask(L, getMask(L, *ar));
@@ -205,23 +224,19 @@ void Tracer::enter(lua_State* L, lua_Debug* ar) {
     halt({.thread = L, .level = 1, .reason = Reason::Error, .text = std::move(text)});
 }
 
-// A coroutine whose last level returns ends, so the step of a coroutine that ended halts at the next line anywhere, while the main thread goes back to the engine and halts at its next line of the app, however deep the engine calls it.
+// The function that resumed a coroutine returns once the coroutine ended, so a step of that coroutine goes on in the code that called it, while the main thread goes back to the engine and halts at its next line of the app, however deep the engine calls it.
 void Tracer::leave(lua_State* L, lua_Debug*) {
     lua_Debug caller{};
     if (lua_getstack(L, 1, &caller) == 0) {
-        if (step == Step::None || L != stepThread) {
-            return;
-        }
-
-        if (L == main) {
+        if (step != Step::None && L == stepThread && L == main) {
             stepDepth = std::numeric_limits<int>::max();
-        } else {
-            step = Step::Pause;
-            stepThread = nullptr;
-            stepAnchor.reset();
         }
 
         return;
+    }
+
+    if (hasStepEnded()) {
+        setStep(step == Step::In ? Step::In : Step::Over, L, 1);
     }
 
     lua_getinfo(L, "S", &caller);
@@ -248,6 +263,25 @@ void Tracer::line(lua_State* L, lua_Debug* ar) {
     if (step != Step::None && isStepDone(L)) {
         halt({.thread = L, .reason = step == Step::Pause ? Reason::Pause : Reason::Step});
     }
+}
+
+bool Tracer::hasStepEnded() const noexcept {
+    if (step == Step::None || stepThread == nullptr || stepThread == main) {
+        return false;
+    }
+
+    lua_Debug level{};
+    const int status = lua_status(stepThread);
+    return status > LUA_YIELD || (status == LUA_OK && lua_getstack(stepThread, 0, &level) == 0);
+}
+
+bool Tracer::dropEndedStep() {
+    if (!hasStepEnded()) {
+        return false;
+    }
+
+    setStep(Step::None);
+    return true;
 }
 
 // A step in goes on into a coroutine that the stepping coroutine resumes, which then holds frames of its own without running.

@@ -14,6 +14,7 @@ void DebuggerPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setName("Lua debugger");
     definition.provide(*this);
     definition.hook<&DebuggerPlugin::beginFrame>(haylen::core::Stages::kPreUpdate);
+    definition.hook<&DebuggerPlugin::endFrame>(haylen::core::Stages::kEndFrame);
 }
 
 // The script plugin starts before the debugger, so the debugger follows the Lua state from before the code of the app runs.
@@ -27,6 +28,12 @@ void DebuggerPlugin::start(haylen::core::Engine& engine) {
 void DebuggerPlugin::beginFrame(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
     if (session != nullptr) {
         lua::development::Development::of(*session).getDebugger().update(engine.getService<lua::ScriptPlugin>().getState());
+    }
+}
+
+void DebuggerPlugin::endFrame(haylen::core::Engine&, const haylen::core::Plugin::StageContext&) {
+    if (session != nullptr) {
+        lua::development::Development::of(*session).getDebugger().endFrame();
     }
 }
 

@@ -85,6 +85,9 @@ class Tracer final {
         suspended = false;
     }
 
+    // Drops the step of a coroutine that ended when no code of the app ran after it in the frame, and answers whether it did.
+    [[nodiscard]] bool dropEndedStep();
+
     // Halts the coroutine at the level of the caller of a native function, as `debug.breakpoint` asks.
     void haltHere(lua_State* L, int level, std::string text);
 
@@ -127,10 +130,14 @@ class Tracer final {
     void hookAll(lua_State* L);
 
     void enter(lua_State* L, lua_Debug* ar);
+    void followEntry(lua_State* L);
     void leave(lua_State* L, lua_Debug* ar);
     void line(lua_State* L, lua_Debug* ar);
 
     [[nodiscard]] bool isStepDone(lua_State* L);
+
+    // Whether the coroutine of the step ran to its end, failed or was closed, while the main thread never ends.
+    [[nodiscard]] bool hasStepEnded() const noexcept;
 
     // Whether a breakpoint whose line runs halts, after its condition and its count of hits, which writes the message of a log point instead.
     [[nodiscard]] bool takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint, const std::string& path);

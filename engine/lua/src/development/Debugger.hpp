@@ -51,6 +51,9 @@ class Debugger final {
     // Handles the requests that arrived while the app runs, at the start of a frame of the app whose Lua state is `L`.
     void update(lua_State* L);
 
+    // Tells the client at the end of a frame that the app goes on when the coroutine of a step ended and no code of the app ran after it.
+    void endFrame();
+
     // Follows the Lua state of an app from before its code runs until it closes.
     void attach(lua_State* L);
     void detach() noexcept;
