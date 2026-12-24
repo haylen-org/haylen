@@ -290,6 +290,14 @@ TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
     map.setTile("inner", 0, 0, 103);
     EXPECT_EQ(map.getTile("inner", 0, 0), 103U);
     EXPECT_THROW(map.setTile("inner", 0, 0, 101), std::invalid_argument);
+
+    // A tileset that joins leaves the ids of the rock alone.
+    auto joined = std::make_shared<Tileset>();
+    joined->tileSize = {16.0F, 16.0F};
+    joined->image = "joined.png";
+    joined->tileCount = 4;
+    EXPECT_EQ(map.addTileset(joined), 104U);
+    EXPECT_EQ(test::TiledHelper::tileset(map, 103).firstGid, 100U);
 }
 
 TEST(MapTest, ConvertsCellsForEveryOrientation) {
@@ -454,6 +462,12 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_EQ((*edits)[1].width, 2);
     EXPECT_EQ(map.getChangesSince(1)->size(), 1U);
 
+    // A fill that fails changes no cell, so what follows the map misses nothing.
+    spatial2d::CellGrid broken(2, 1, 1);
+    broken.set({1, 0}, 5000);
+    EXPECT_THROW(map.fill("ground", broken, 1, 1, 1), std::invalid_argument);
+    EXPECT_EQ(map.getTile("ground", 1, 1), 1U);
+
     // A layer that joins records itself, and one that leaves records every layer it groups.
     Layer added{.name = "added", .kind = Layer::Kind::Tile};
     const std::uint32_t id = map.addLayer(std::move(added)).id;
@@ -472,6 +486,13 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_FALSE(map.getChangesSince(0).has_value());
     EXPECT_EQ(map.getChangesSince(map.getRevision() - 1)->size(), 1U);
     EXPECT_FALSE(map.getChangesSince(map.getRevision() + 1).has_value());
+
+    // A chunk that takes the place of a larger one records the cells that the larger one held too.
+    Map2D endless = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid(4, 3, 0), 1);
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid(2, 2, 0), 1);
+    EXPECT_EQ(endless.getChangesSince(1)->front().width, 4);
+    EXPECT_EQ(endless.getChangesSince(1)->front().height, 3);
 
     EXPECT_THROW(map.setTile("things", 0, 0, 1), std::invalid_argument);
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);

@@ -398,13 +398,21 @@ std::uint32_t Map2D::addTileset(std::shared_ptr<Tileset> tileset) {
         throw std::invalid_argument("A tileset needs a positive tile size and at least one tile.");
     }
 
-    std::uint32_t firstGid = 1;
-    for (const TilesetReference& reference : tilesets) {
-        firstGid = std::max(firstGid, reference.firstGid + static_cast<std::uint32_t>(reference.tileset->tileCount));
-    }
-
+    const std::uint32_t firstGid = getNextFirstGid();
     tilesets.push_back({firstGid, std::move(tileset)});
     return firstGid;
+}
+
+// Image collections hold tiles past their tile count once tiles were removed from them.
+std::uint32_t Map2D::getNextFirstGid() const noexcept {
+    std::uint32_t next = 1;
+    for (const TilesetReference& reference : tilesets) {
+        const Tileset& tileset = *reference.tileset;
+        const std::uint32_t described = tileset.tiles.empty() ? 0U : tileset.tiles.rbegin()->first + 1U;
+        next = std::max(next, reference.firstGid + std::max(static_cast<std::uint32_t>(tileset.tileCount), described));
+    }
+
+    return next;
 }
 
 Layer& Map2D::addLayer(Layer layer) {
@@ -437,9 +445,19 @@ void Map2D::removeLayer(std::string_view name) {
 
 void Map2D::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column, int row) {
     Layer& layer = requireTileLayer(name);
+    std::vector<std::uint32_t> gids;
+    gids.reserve(grid.getValues().size());
     for (int y = 0; y < grid.getHeight(); ++y) {
         for (int x = 0; x < grid.getWidth(); ++x) {
-            layer.setGid(column + x, row + y, requireTile(grid[{x, y}], firstGid));
+            layer.requireCell(column + x, row + y);
+            gids.push_back(requireTile(grid[{x, y}], firstGid));
+        }
+    }
+
+    std::size_t index = 0;
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            layer.setGid(column + x, row + y, gids[index++]);
         }
     }
 
@@ -462,9 +480,18 @@ void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d
         chunk.gids.push_back(requireTile(value, firstGid));
     }
 
-    std::erase_if(layer.chunks, [column, row](const Layer::Chunk& existing) { return existing.x == column && existing.y == row; });
+    // The cells that the chunk before it held past its own change too.
+    int columns = chunk.width;
+    int rows = chunk.height;
+    const auto replaced = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& existing) { return existing.x == column && existing.y == row; });
+    if (replaced != layer.chunks.end()) {
+        columns = std::max(columns, replaced->width);
+        rows = std::max(rows, replaced->height);
+        layer.chunks.erase(replaced);
+    }
+
     layer.chunks.push_back(std::move(chunk));
-    recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
+    recordChange(Change::Kind::Cells, layer.id, column, row, columns, rows);
 }
 
 void Map2D::removeChunk(std::string_view name, int column, int row) {

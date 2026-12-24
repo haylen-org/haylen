@@ -80,6 +80,9 @@ struct Layer {
 
     // Tells whether a cell lies inside the layer, or inside one of its chunks on an infinite map.
     [[nodiscard]] bool contains(int column, int row) const noexcept;
+
+    // Throws `std::out_of_range` for a cell that the layer does not hold.
+    void requireCell(int column, int row) const;
     void setGid(int column, int row, std::uint32_t value);
 };
 

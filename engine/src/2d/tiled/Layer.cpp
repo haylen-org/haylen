@@ -52,12 +52,15 @@ bool Layer::contains(int column, int row) const noexcept {
     return std::ranges::any_of(chunks, [column, row](const Chunk& chunk) { return column >= chunk.x && row >= chunk.y && column < chunk.x + chunk.width && row < chunk.y + chunk.height; });
 }
 
-void Layer::setGid(int column, int row, std::uint32_t value) {
-    if (!infinite) {
-        if (column < 0 || row < 0 || column >= width || row >= height) {
-            throw std::out_of_range("The cell is outside the tile layer.");
-        }
+void Layer::requireCell(int column, int row) const {
+    if (!contains(column, row)) {
+        throw std::out_of_range(infinite ? "The cell is outside every chunk of the infinite tile layer." : "The cell is outside the tile layer.");
+    }
+}
 
+void Layer::setGid(int column, int row, std::uint32_t value) {
+    requireCell(column, row);
+    if (!infinite) {
         gids[static_cast<std::size_t>(row * width + column)] = value;
         return;
     }
@@ -68,8 +71,6 @@ void Layer::setGid(int column, int row, std::uint32_t value) {
             return;
         }
     }
-
-    throw std::out_of_range("The cell is outside every chunk of the infinite tile layer.");
 }
 
 } // namespace haylen::tiled

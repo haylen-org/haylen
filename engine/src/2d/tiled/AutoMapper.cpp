@@ -79,7 +79,7 @@ struct AutoMapper::Target {
         return layer->getGid(cell.x, cell.y);
     }
 
-    // A finite map keeps its size, and an infinite one grows a chunk of 16 cells around a cell it lacks.
+    // A finite map keeps its size, and an infinite one grows a chunk of 16 cells around a cell it lacks that takes a tile.
     void setGid(Layer& layer, Cell cell, std::uint32_t gid) {
         if (!map.infinite) {
             if (cell.x >= 0 && cell.y >= 0 && cell.x < layer.width && cell.y < layer.height) {
@@ -90,6 +90,10 @@ struct AutoMapper::Target {
         }
 
         if (!layer.contains(cell.x, cell.y)) {
+            if (gid == 0) {
+                return;
+            }
+
             constexpr int kChunk = 16;
             const int left = cell.x >= 0 ? cell.x / kChunk * kChunk : (cell.x - kChunk + 1) / kChunk * kChunk;
             const int top = cell.y >= 0 ? cell.y / kChunk * kChunk : (cell.y - kChunk + 1) / kChunk * kChunk;
@@ -135,12 +139,7 @@ struct AutoMapper::Target {
             if (const std::optional<std::uint32_t> same = findFirstGid(tileset)) {
                 firstGid = *same;
             } else {
-                firstGid = 1;
-                for (const Map2D::TilesetReference& existing : map.tilesets) {
-                    const std::uint32_t highest = existing.tileset->tiles.empty() ? 0U : existing.tileset->tiles.rbegin()->first + 1U;
-                    firstGid = std::max(firstGid, existing.firstGid + std::max(static_cast<std::uint32_t>(existing.tileset->tileCount), highest));
-                }
-
+                firstGid = map.getNextFirstGid();
                 map.tilesets.push_back({.firstGid = firstGid, .tileset = reference->tileset});
             }
 

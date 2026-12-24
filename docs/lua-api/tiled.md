@@ -943,7 +943,7 @@ The functions and methods raise these errors:
 | `The map has no object layer named "<name>".` | The methods `map:objects`, `map:spawn`, `map:raycastObjects` or `map:objectOutlines` got a name that is not an object layer. |
 | `The map has no layer named "<name>" at its top level.` | The method `map:removeLayer` got a name that is not a top-level layer. |
 | `The tile "<gid>" belongs to no tileset of the map.` | The method `map:setTile` or `map:fill` got a gid of no tileset. |
-| `The cell is outside the tile layer.` | The method `map:setTile` got a cell outside a finite layer. |
+| `The cell is outside the tile layer.` | The method `map:setTile` or `map:fill` got a cell outside a finite layer. |
 | `The cell is outside every chunk of the infinite tile layer.` | The method `map:setTile` or `map:fill` got a cell outside the chunks of an infinite layer. |
 | `The factory for the Tiled class "<name>" is not a function.` | The table of `map:spawn` holds something other than a function. |
 | `Tile ray casts need an orthogonal, isometric or oblique map.` | The method `map:raycastTiles` ran on a staggered or hexagonal map. |

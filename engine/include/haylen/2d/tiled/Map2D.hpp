@@ -140,12 +140,15 @@ class Map2D final {
     void setTile(std::string_view layer, int column, int row, std::uint32_t gid);
     void setLayerVisible(std::string_view layer, bool visible);
 
+    // Returns the first global tile id after those of the tilesets the map has, which the next tileset takes.
+    [[nodiscard]] std::uint32_t getNextFirstGid() const noexcept;
+
     // Builds the map at run time: a tileset joins after the tilesets the map has and returns its first global tile id, a layer joins on top with a new id and, for tile layers of finite maps, the size of the map, and a layer of the top level leaves with the layers it groups.
     std::uint32_t addTileset(std::shared_ptr<Tileset> tileset);
     Layer& addLayer(Layer layer);
     void removeLayer(std::string_view name);
 
-    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A chunk of an infinite map takes the place of the chunk it covers, and an empty grid area removes nothing.
+    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map takes the place of the chunk it covers, and an empty grid area removes nothing.
     void fill(std::string_view layer, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column = 0, int row = 0);
     void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid);
     void removeChunk(std::string_view layer, int column, int row);
