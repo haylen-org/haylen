@@ -52,9 +52,9 @@ class Playhead final {
     [[nodiscard]] float getSpeed() const noexcept {
         return speed;
     }
-    void setSpeed(float value) noexcept {
-        speed = value;
-    }
+
+    // A finished playhead that turns around has its way ahead of it again, so it is no longer finished.
+    void setSpeed(float value) noexcept;
     [[nodiscard]] Loop getLoop() const noexcept {
         return loop;
     }

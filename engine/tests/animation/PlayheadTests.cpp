@@ -20,4 +20,16 @@ TEST_F(PlayheadTest, KeepsItsWayWhenItsLoopModeIsSetAgain) {
     EXPECT_FLOAT_EQ(playhead.getTime(), 0.5F);
 }
 
+// A door that opened once has its way back ahead of it as soon as its speed turns around, so an app that draws only while something moves draws it closing.
+TEST_F(PlayheadTest, IsNoLongerFinishedOnceItTurnsAround) {
+    Playhead playhead;
+    playhead.setLoop(Loop::Once);
+    playhead.start(1.0F);
+    static_cast<void>(playhead.move(2.0F, {}));
+    playhead.setSpeed(2.0F);
+    EXPECT_TRUE(playhead.isFinished());
+    playhead.setSpeed(-1.0F);
+    EXPECT_FALSE(playhead.isFinished());
+}
+
 } // namespace haylen::animation

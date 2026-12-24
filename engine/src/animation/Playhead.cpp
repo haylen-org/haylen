@@ -61,6 +61,11 @@ void Playhead::setTime(float value) noexcept {
     fresh = true;
 }
 
+void Playhead::setSpeed(float value) noexcept {
+    speed = value;
+    finished = finished && (value == 0.0F || phase == (value > 0.0F ? duration : 0.0F));
+}
+
 void Playhead::setLoop(Loop value) noexcept {
     if (value == loop) {
         return;
