@@ -97,9 +97,13 @@ void RichText::readMarkup(std::string value) {
 void RichText::setOptions(RichTextOptions value) {
     requireIdle();
     validate(value);
+    const bool endsReveal = options.revealSpeed > 0.0F && value.revealSpeed == 0.0F;
     options = std::move(value);
     layouts.clear();
-    resetReveal();
+    frameDirty = true;
+    if (endsReveal) {
+        visibleCharacters.reset();
+    }
 }
 
 void RichText::setMaxWidth(float value) {
@@ -139,8 +143,11 @@ void RichText::update(float deltaSeconds) {
     std::erase_if(layouts, [this](const CachedLayout& entry) { return hasArrived(entry); });
 
     if (options.revealSpeed > 0.0F && visibleCharacters) {
+        // The times come first, since those of a new layout move the clock.
+        const std::vector<float>& times = getRevealTimes();
         revealClock += deltaSeconds;
-        visibleCharacters = countRevealed(revealClock);
+        const auto next = std::ranges::upper_bound(times, revealClock);
+        visibleCharacters = next == times.end() ? std::nullopt : std::optional(static_cast<std::size_t>(next - times.begin()));
     }
 
     frameDirty = true;
@@ -227,13 +234,15 @@ math::Vec2 RichText::getSize() {
     return getLayout().size;
 }
 
-// The times belong to one layout, since a font or a shaper that comes or leaves may join the letters of the text into other characters.
+// The times belong to one layout, since a font or a shaper that comes or leaves may join the letters of the text into other characters. The clock moves to the same place of the new times, so a layout that changes in every frame, such as one whose speed a tween animates, holds no reveal up.
 const std::vector<float>& RichText::getRevealTimes() {
     const CachedLayout& current = getCachedLayout(options.maxWidth);
     if (timedGeneration == current.generation) {
         return revealTimes;
     }
 
+    const std::size_t shown = visibleCharacters.value_or(0);
+    const float share = getRevealShare(shown);
     revealTimes.clear();
     float clock = 0.0F;
     for (const Layout::Character& character : current.layout.characters) {
@@ -242,12 +251,20 @@ const std::vector<float>& RichText::getRevealTimes() {
     }
 
     timedGeneration = current.generation;
+    revealClock = getRevealStart(shown);
+    revealClock += share * (getRevealStart(shown + 1) - revealClock);
     return revealTimes;
 }
 
-std::size_t RichText::countRevealed(float clock) {
-    const std::vector<float>& times = getRevealTimes();
-    return static_cast<std::size_t>(std::upper_bound(times.begin(), times.end(), clock) - times.begin());
+float RichText::getRevealStart(std::size_t count) const noexcept {
+    const std::size_t reached = std::min(count, revealTimes.size());
+    return reached == 0 ? 0.0F : revealTimes[reached - 1];
+}
+
+float RichText::getRevealShare(std::size_t count) const noexcept {
+    const float start = getRevealStart(count);
+    const float wait = getRevealStart(count + 1) - start;
+    return wait > 0.0F ? std::clamp((revealClock - start) / wait, 0.0F, 1.0F) : 0.0F;
 }
 
 std::size_t RichText::getCharacterCount() {

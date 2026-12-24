@@ -44,7 +44,7 @@ void RichText::completeProperties(const PropertyReader& reader) {
     counted = counted || reader.has("visibleCharacters");
 }
 
-// The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again, which starts its reveal over. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
+// The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again and leaves its reveal where it stands. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
 text::RichText& RichText::refreshText(Context& context) {
     const std::string_view markup = context.getText(text);
     std::shared_ptr<text::FontFamily> family = context.getFontFamily(font);
@@ -60,8 +60,11 @@ text::RichText& RichText::refreshText(Context& context) {
     const text::RichTextOptions* current = richText ? &richText->getOptions() : nullptr;
     const bool sameOptions = current != nullptr && preparedFor == &context && current->family == family && current->size == size && current->bold == bold && current->italic == italic && current->color == ink && current->align == align && current->language == context.getLanguage() && current->revealSpeed == revealSpeed && current->ligatures == ligatures && current->code == code;
 
+    // The same message in another language keeps the share of it that shows, which is read before anything lays the text out anew.
     const bool shown = richText != nullptr;
-    bool restarted = !sameOptions;
+    const bool changed = shown && markup != richText->getMarkup();
+    const std::optional<float> keptShare = changed && !text.key.empty() && isSameMessage() ? std::optional(richText->getVisibleRatio()) : std::nullopt;
+    bool restarted = !shown || (current->revealSpeed > 0.0F && revealSpeed == 0.0F);
     if (!sameOptions) {
         Context* owner = &context;
         preparedFor = owner;
@@ -76,7 +79,7 @@ text::RichText& RichText::refreshText(Context& context) {
         }
     }
 
-    if (markup != richText->getMarkup()) {
+    if (changed) {
         if (hoveredLink) {
             leftLink = richText->getDocument().links[*hoveredLink];
         }
@@ -84,12 +87,21 @@ text::RichText& RichText::refreshText(Context& context) {
         richText->setMarkup(std::string(markup));
         hoveredLink.reset();
         labels = readLabels(richText->getDocument());
-        restarted = true;
+        if (keptShare && (revealSpeed > 0.0F || visibleCharacters < 0)) {
+            richText->setVisibleRatio(*keptShare);
+        } else {
+            restarted = true;
+        }
+    }
+
+    if (!isSameMessage()) {
+        shownKey = text.key;
+        shownArguments = text.arguments;
     }
 
     linked = !richText->getDocument().links.empty();
 
-    // Text that starts over takes the count of the app again. The count of -1 ends the reveal of text that shows, while text that comes reveals from its start.
+    // Text that starts over takes the count of the app again, and so does text whose reveal ended with its speed. The count of -1 ends the reveal of text that shows, while text that comes reveals from its start.
     const bool moves = std::exchange(counted, false);
     if (visibleCharacters >= 0 && (moves || restarted)) {
         richText->setVisibleCharacters(static_cast<std::size_t>(visibleCharacters));
@@ -98,6 +110,10 @@ text::RichText& RichText::refreshText(Context& context) {
     }
 
     return *richText;
+}
+
+bool RichText::isSameMessage() const noexcept {
+    return text.key == shownKey && text.arguments == shownArguments;
 }
 
 // Text that fits on one line keeps its natural width, and longer text wraps at the width it gets. The text draws from the top of its bounds, so its first baseline is the one of its layout.

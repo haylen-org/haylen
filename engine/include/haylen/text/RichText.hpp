@@ -37,6 +37,7 @@ class RichText final {
         return document;
     }
 
+    // Lays the text out again with other options. The reveal keeps the count that shows, a text that shows whole stays whole, and a reveal whose speed becomes 0 shows the rest at once.
     void setOptions(RichTextOptions value);
     [[nodiscard]] const RichTextOptions& getOptions() const noexcept {
         return options;
@@ -116,7 +117,10 @@ class RichText final {
     // The revision of the icons of the registry for a text that shows icons, or 0 for any other text, which an icon never lays out again.
     [[nodiscard]] std::uint64_t getIconRevision() const;
     [[nodiscard]] const std::vector<float>& getRevealTimes();
-    [[nodiscard]] std::size_t countRevealed(float clock);
+
+    // The moment the reveal reaches a count of characters and the share of the wait for the next one that lies past its last one.
+    [[nodiscard]] float getRevealStart(std::size_t count) const noexcept;
+    [[nodiscard]] float getRevealShare(std::size_t count) const noexcept;
 
     // Takes the effects that the names of the markup answer with now, and returns whether the effects of the registry changed since the last call.
     bool followEffects();

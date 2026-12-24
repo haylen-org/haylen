@@ -595,6 +595,47 @@ TEST_F(RichTextLayoutTest, RevealsLikeATypewriter) {
     EXPECT_THROW(underlined.update(-1.0F), std::invalid_argument);
 }
 
+// Another look of the text keeps the count that shows and the part of the wait for the next character that passed, also when it changes in every frame.
+TEST_F(RichTextLayoutTest, KeepsItsRevealWhenItsOptionsChange) {
+    RichText typed = make("abcdef", {.revealSpeed = 1.0F});
+    typed.update(2.5F);
+    for (int frame = 0; frame < 4; ++frame) {
+        RichTextOptions options = typed.getOptions();
+        options.size += 1.0F;
+        typed.setOptions(std::move(options));
+        EXPECT_EQ(typed.getVisibleCharacters(), 2U);
+        typed.update(0.1F);
+    }
+
+    typed.update(0.15F);
+    EXPECT_EQ(typed.getVisibleCharacters(), 3U);
+
+    // Twice the speed leaves half of the time to wait.
+    typed.update(0.45F);
+    RichTextOptions faster = typed.getOptions();
+    faster.revealSpeed = 2.0F;
+    typed.setOptions(std::move(faster));
+    typed.update(0.2F);
+    EXPECT_EQ(typed.getVisibleCharacters(), 3U);
+    typed.update(0.1F);
+    EXPECT_EQ(typed.getVisibleCharacters(), 4U);
+
+    RichTextOptions still = typed.getOptions();
+    still.revealSpeed = 0.0F;
+    typed.setOptions(std::move(still));
+    EXPECT_FALSE(typed.isRevealing());
+
+    // A text that shows whole stays whole with a layout of more characters, such as one that takes a ligature apart.
+    RichText joined = make("office", {.revealSpeed = 1.0F});
+    joined.update(100.0F);
+    const std::size_t count = joined.getCharacterCount();
+    RichTextOptions apart = joined.getOptions();
+    apart.ligatures = false;
+    joined.setOptions(std::move(apart));
+    EXPECT_GT(joined.getCharacterCount(), count);
+    EXPECT_FALSE(joined.isRevealing());
+}
+
 TEST_F(RichTextLayoutTest, SelectsFallbackGlyphsAndSynthesizesStyles) {
     const std::shared_ptr<Font> grid = gridFont(fixture.engine());
     const std::shared_ptr<Font> bold = copyOfDefaultFont(fixture.engine());

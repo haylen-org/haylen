@@ -580,7 +580,7 @@ The tags `[font=name]` name the families of the font library, which `graphics.ad
 | `color` | theme color | `'text'` | The color of text without a `[color]` tag. |
 | `textAlign` | string | `'start'` | The alignment of paragraphs without their own: `'start'`, `'end'`, `'left'`, `'center'`, `'right'` or `'fill'`. Start and end follow the direction of the UI, while left and right name fixed sides. Every paragraph reads in the direction of its first strong letter, unless its markup sets `[p dir]`. |
 | `wrap` | boolean | `true` | Wraps the paragraphs at the width of the node. Without wrapping, the text keeps its natural width and aligns as one block. |
-| `revealSpeed` | number | `0` | The characters per second of the typewriter reveal. The reveal starts when the text first shows and again whenever the text or the theme changes, while the text that shows already changes nothing. The value `0` shows everything at once. |
+| `revealSpeed` | number | `0` | The characters per second of the typewriter reveal. The reveal starts when the text first shows and again whenever the app gives another text, while the text that shows already changes nothing. A change of the theme, a color, a font or a size keeps the count that shows, a text of the catalog that comes in another language keeps its share, and a text that shows whole stays whole. The value `0` shows everything at once. |
 | `visibleCharacters` | integer | `-1` | Setting it shows only the first characters, and the reveal goes on from there. So `0` starts the reveal again, also for the same text, and `-1` shows the rest at once. |
 
 | Event | Values | When |

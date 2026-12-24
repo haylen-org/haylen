@@ -857,6 +857,8 @@ A link or a hint answers the pointer, clicks and the focus from the moment its f
 
 The properties `text.visibleCharacters` and `text.visibleRatio` read and set how much shows. Setting them moves the reveal there, and it goes on from there. A dialogue box skips to the end by setting `visibleCharacters` to -1 when the player presses a button while `text.revealing` is `true`.
 
+Only another markup starts the reveal over. A change of the font, a color or any other option keeps the count that shows, and a text that shows whole stays whole. In a GUI, a text of the localization catalog that comes in another language keeps the share that shows.
+
 A text that takes line after line starts each one with `visibleCharacters = 0`, right after its `markup`. Setting the markup that a text has already changes nothing, so without the `0` a character who says "No." twice shows the second one at once. The component `ui.richText` works the same way, with both properties in one `gui:set`.
 
 ```lua
@@ -882,7 +884,7 @@ scene.push({
 
 ## Drawing in 2D
 
-The function `graphics2d.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and starts its reveal over. Both functions place the top-left corner of the block at the position.
+The function `graphics2d.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and leaves its reveal where it stands. Both functions place the top-left corner of the block at the position.
 
 Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy in storage that the next frame reuses. The method `Renderer2D::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighbouring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
 

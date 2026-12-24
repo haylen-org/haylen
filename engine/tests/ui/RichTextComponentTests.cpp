@@ -10,9 +10,11 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/localization/Catalog.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -174,10 +176,36 @@ TEST_F(RichTextComponentTest, SkipsItsRevealAndRevealsTheSameLineAgain) {
         EXPECT_EQ(drawnSprites(), 1U);
     }
 
-    // Another property leaves the reveal where it stands.
-    gui->set("line", core::Json{{"wrap", false}});
+    // Another property and another theme leave the reveal where it stands.
+    gui->set("line", core::Json{{"wrap", false}, {"color", "accent"}});
+    getUi().setTheme("light");
     frames();
     EXPECT_EQ(drawnSprites(), 1U);
+}
+
+// A message of the catalog that comes in another language shows the same share of its words, while another message starts over.
+TEST_F(RichTextComponentTest, KeepsTheShareOfAMessageInAnotherLanguage) {
+    localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
+    catalog.add("en", core::JsonReader(core::Json{{"hello", "abcd"}, {"bye", "abcdefgh"}}, "locale/texts.json"));
+    catalog.add("pt", core::JsonReader(core::Json{{"hello", "abcdefgh"}, {"bye", "abcd"}}, "locale/texts.json"));
+    catalog.setLanguage("en");
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "richText", "id": "line", "text": {"key": "hello"}, "revealSpeed": 0.1}]})");
+    gui->set("line", core::Json{{"visibleCharacters", 2}});
+    frames();
+    EXPECT_EQ(drawnSprites(), 2U);
+
+    catalog.setLanguage("pt");
+    frames();
+    EXPECT_EQ(drawnSprites(), 4U);
+    gui->set("line", core::Json{{"visibleCharacters", -1}});
+    frames();
+    catalog.setLanguage("en");
+    frames();
+    EXPECT_EQ(drawnSprites(), 4U);
+
+    gui->set("line", core::Json{{"text", {{"key", "bye"}}}});
+    frames();
+    EXPECT_EQ(drawnSprites(), 0U);
 }
 
 TEST_F(RichTextComponentTest, CarriesNodeTransformsToTheRenderer) {

@@ -360,8 +360,8 @@ TEST_F(TextTest, ChangesRichTextOptionsAsProperties) {
     fixture.runLua("story.color = '#FFFF0000' story.bold = true story.italic = true story.align = 'center' story.direction = 'rightToLeft' story.language = 'he' story.lineSpacing = 2 story.underlineLinks = false");
     EXPECT_EQ(lua("return story.color:toHex() .. ' ' .. tostring(story.bold) .. ' ' .. tostring(story.italic) .. ' ' .. story.align .. ' ' .. story.direction .. ' ' .. story.language .. ' ' .. story.lineSpacing .. ' ' .. tostring(story.underlineLinks) .. ' ' .. story.revealSpeed"), "#FFFF0000 true true center rightToLeft he 2.0 false 10.0");
 
-    // Changing an option lays the text out again and starts its reveal over.
-    EXPECT_EQ(lua("local glyph = story:frame().glyphs[1] return story.visibleCharacters .. ' ' .. tostring(glyph.syntheticBold) .. ' ' .. glyph.color:toHex()"), "0 true #FFFF0000");
+    // Changing an option lays the text out again and leaves its reveal where it stands.
+    EXPECT_EQ(lua("local glyph = story:frame().glyphs[1] return story.visibleCharacters .. ' ' .. tostring(glyph.syntheticBold) .. ' ' .. glyph.color:toHex()"), "1 true #FFFF0000");
     EXPECT_EQ(lua("story.revealSpeed = 0 story.family = assets.font('fonts/pixel.fnt') return story.visibleCharacters .. ' ' .. tostring(story.family.regular == assets.font('fonts/pixel.fnt'))"), "2 true");
     EXPECT_NE(lua("story.lineSpacing = 0").find("Rich text needs a positive size, scale and line spacing."), std::string::npos);
 

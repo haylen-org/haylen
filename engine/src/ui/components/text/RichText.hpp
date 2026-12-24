@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Alignment.hpp"
@@ -80,8 +81,11 @@ class RichText final : public Component {
         std::size_t breaks = 0;
     };
 
-    // Makes the rich text match the properties and the theme, keeping its effects and reveal while only the width changes.
+    // Makes the rich text match the properties and the theme, where only another text starts its effects and reveal over.
     [[nodiscard]] text::RichText& refreshText(Context& context);
+
+    // Whether the text still names the message of the catalog that shows, so other words of it are another language or a catalog that changed.
+    [[nodiscard]] bool isSameMessage() const noexcept;
     void interactWithLinks(Context& context, math::Vec2 origin);
     [[nodiscard]] static Labels readLabels(const text::RichTextDocument& document);
     static void appendParagraphs(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, char separator, Labels& labels);
@@ -99,6 +103,10 @@ class RichText final : public Component {
     bool counted = false;
     bool linked = false;
     std::shared_ptr<text::RichText> richText;
+
+    // The message of the catalog that shows, with an empty key for a literal text.
+    std::string shownKey;
+    core::Variant shownArguments;
     math::Vec2 paintOrigin;
     const Context* preparedFor = nullptr;
     std::uint64_t updatedFrame = 0;
