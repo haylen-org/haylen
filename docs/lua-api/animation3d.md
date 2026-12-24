@@ -263,7 +263,7 @@ Returns the part from `start` to `end`, moved to start at zero, with its events.
 
 ### clip:joined(other)
 
-Returns this clip followed by `other`. Tracks of the same property of the same target join, and a track of one clip alone holds its value through the other. Two such tracks of different types, interpolations or counts of components raise `The "<property>" track of "<target>" joins only a track of the same target, property, type, interpolation and number of components, while the "<property>" track of "<target>" differs.`.
+Returns this clip followed by `other`. Tracks of the same property of the same target join, and a track of one clip alone holds its value through the other. A track whose keys end before its clip, or start after the start of `other`, holds its value there too. Two such tracks of different types, interpolations or counts of components raise `The "<property>" track of "<target>" joins only a track of the same target, property, type, interpolation and number of components, while the "<property>" track of "<target>" differs.`.
 
 ### clip:resampled(framesPerSecond)
 

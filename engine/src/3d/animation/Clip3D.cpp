@@ -141,12 +141,20 @@ Clip3D Clip3D::trimmed(float start, float end) const {
     return Clip3D({.name = name, .tracks = std::move(parts), .events = std::move(kept), .duration = end - start});
 }
 
+// A track whose keys end before its clip, or start after the clip that follows, holds its value there, so it takes a key at that end of the clip before the keys of both clips join, or the value would glide through the hold.
 Clip3D Clip3D::joined(const Clip3D& next) const {
     std::vector<Track3D> joinedTracks;
     joinedTracks.reserve(tracks.size() + next.tracks.size());
     for (const Track3D& track : tracks) {
         const std::optional<std::size_t> other = next.findTrack(track.getTarget(), track.getProperty());
-        joinedTracks.push_back(other ? track.appended(next.tracks[*other], duration) : track);
+        if (!other) {
+            joinedTracks.push_back(track);
+            continue;
+        }
+
+        const Track3D& following = next.tracks[*other];
+        const Track3D held = track.getEndTime() < duration ? track.trimmed(0.0F, duration) : track;
+        joinedTracks.push_back(held.appended(following.getStartTime() > 0.0F ? following.trimmed(0.0F, next.duration) : following, duration));
     }
 
     for (const Track3D& track : next.tracks) {

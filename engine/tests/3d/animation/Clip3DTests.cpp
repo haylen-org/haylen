@@ -220,6 +220,15 @@ TEST_F(Clip3DTest, EditsReturnNewClips) {
     EXPECT_EQ(twice.getEvents().size(), 4U);
     EXPECT_EQ(numbers(twice, 1.5F), numbers(clip, 0.5F));
 
+    // A lamp that changes in the middle of its clip alone holds its values up to the join and after it.
+    std::vector<Track3D> tracks;
+    tracks.push_back(line("Lamp", "light.intensity", {0.25F, 0.5F}, {1.0F, 3.0F}));
+    const Clip3D blink({.name = "blink", .tracks = std::move(tracks), .duration = 1.0F});
+    const Clip3D blinks = blink.joined(blink);
+    EXPECT_EQ(sample(blinks, 0.75F), std::vector<float>{3.0F});
+    EXPECT_EQ(sample(blinks, 1.125F), std::vector<float>{1.0F});
+    EXPECT_EQ(sample(blinks, 1.5F), std::vector<float>{3.0F});
+
     const Clip3D even = clip.resampled(10.0F);
     EXPECT_EQ(even.getTracks()[0].getKeyCount(), 11U);
     EXPECT_EQ(even.getTracks()[2].getKeyCount(), 2U);
