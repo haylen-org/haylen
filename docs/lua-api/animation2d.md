@@ -21,6 +21,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.animator(component)`](#animation2danimatorcomponent) | The handle of an animator component of a node | [Animator2D](#animator2d) |
 | [`animation2d.newClipPlayer(skeleton, clip, options)`](#animation2dnewclipplayerskeleton-clip-options) | A player of one clip | [ClipPlayer2D](#clipplayer2d) |
 | [`animation2d.newBoneMask(skeleton, weights)`](#animation2dnewbonemaskskeleton-weights) | A mask of the bones of a skeleton | [BoneMask2D](#bonemask2d) |
+| [`animation2d.addModifierKind(name, factory, options)`](#animation2daddmodifierkindname-factory-options) | The connection of a kind of skeleton modifier | [SkeletonModifier2D](#skeletonmodifier2d) |
+| [`animation2d.modifierKinds()`](#animation2dmodifierkinds) | The names of the kinds of skeleton modifiers | [SkeletonModifier2D](#skeletonmodifier2d) |
 | [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
 | [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
 
@@ -859,6 +861,7 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. A skeleton whose clips key a track that no plugin added raises `No animation track is named "<name>". Add the plugin that provides it to the app.`. |
 | `pose` | Pose2D or nil | read | The pose it plays on, as of the last update, or nil without a skeleton. Its skin, attachments, colors and targets of inverse kinematics are the app's to set. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
+| `modifiers` | list of strings | read | The names of the [skeleton modifiers](#animatoraddmodifiername-description-options), in the order they run. |
 | `blend` | table or nil | read and write | `{node, layers}`, a [blend node of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) by name and the names of the layers whose weights it sets in every update, in its order, or nil for none. A blend node that no plugin added raises `No blend node is named "<name>". Add the plugin that provides it to the app.`, a blend without layers raises `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".`, a layer the animator lacks raises `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.`, a layer named twice raises `The blend of the animator of "<path>" names the layer "<layer>" twice.`, and another key raises `Unknown option "<key>".`. |
 | `blendParameter` | Vec2 | read and write | The parameter that the blend node reads, such as the speed of a character in `x`, or a direction in both. A parameter that is not finite raises `The blend parameter of the animator of "<path>" needs finite numbers.`. |
 
@@ -916,6 +919,42 @@ Returns the weight of the layer of the name as of the last update. A name of no 
 
 Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. The `blend` sets the weights of the layers it names in every update instead. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
 
+### animator:addModifier(name, description, options)
+
+Adds a [skeleton modifier](#skeletonmodifier2d) of the name after the modifiers that the animator holds and returns it. The modifier moves the bones of the pose once the clip and the layers wrote it and the constraints of the skeleton solved it, as the [skeleton modifiers](../2d/animation.md#skeleton-modifiers) of the guide explain, and the next modifier starts from what it left. The table `description` names the `kind` of the modifier, which a script adds with [`animation2d.addModifierKind`](#animation2daddmodifierkindname-factory-options) and a plugin through its engine part, with the keys of that kind in plain values. In place of the table, `description` takes a `SkeletonModifier2D` that left its animator, which keeps its target unless `options` names one. The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `weight` | number | `1` | How much of what the modifier writes shows over the pose before it, from 0 to 1. |
+| `target` | Node2D, Vec2, table or nil | nil | Where the modifier reaches, looks or copies from, as the `target` of [`SkeletonModifier2D`](#skeletonmodifier2d) takes it. |
+
+```lua
+local tail = animator:addModifier('tail', {kind = 'sway', bones = {'tailRoot', 'tailTip'}}, {weight = 0.8})
+print(tail.moving)
+```
+
+A kind that nothing added raises `The key "kind" of the table of "animator:addModifier" names no kind of skeleton modifier. The kinds are <kinds>.`, or `The app and its plugins added none.` in place of the kinds, an empty name raises `A skeleton modifier of the animator of "<path>" needs a name.`, a name it holds already raises `The animator of "<path>" holds a skeleton modifier named "<name>" already. Give the modifier another name.`, a modifier that an animator holds raises `The skeleton modifier "<name>" of the animator of "<path>" is in an animator already, whose skeleton it is bound to. Make a modifier of its own for each animator, or remove it from the other one first.`, a weight outside 0 to 1 raises `The weight of the skeleton modifier "<name>" must be from 0 to 1, while it was given <weight>.`, and an unknown option raises `Unknown option "<key>".`. The modifiers are no properties of the component, so a loaded animator or a clone of its node gets them from the app again.
+
+### animator:removeModifier(name)
+
+Removes the modifier of the name, and does nothing without one. Once the last modifier leaves, the pose is again what the clips wrote.
+
+### animator:modifier(name)
+
+Returns the [`SkeletonModifier2D`](#skeletonmodifier2d) of the name, or nil without one.
+
+### animator:modifierWeight(name)
+
+Returns the weight of the modifier of the name as of the last update. A name of no modifier raises `The animator of "<path>" holds no skeleton modifier named "<name>".`.
+
+### animator:fadeModifier(name, weight, seconds)
+
+Moves the weight of the modifier of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a cape comes to rest without a jump of the pose. A name of no modifier raises the error of `animator:modifierWeight`, a weight outside 0 to 1 raises `The weight of the skeleton modifier "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The skeleton modifier "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
+
+```lua
+animator:fadeModifier('tail', 0, 0.3)
+```
+
 ### animator:on(event, listener, options)
 
 Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event that the clip and the layers pass, with the `data` of the event in the file, or to `'complete'`, which calls it with the table `{name, time}` of the clip once a clip of `'once'` reaches its end, and returns a [`Connection`](signal.md#connection). The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.
@@ -940,6 +979,104 @@ scene.push({
 ```
 
 A [state graph](animation.md#stategraph) plays its states on the clip of an animator with `graph:newPlayer(animator)`, or on one of its layers with `graph:newPlayer(animator, {layer = name})`, where a name of no layer raises the error of `animator:layerWeight`. Its clips crossfade by the `fade` of each transition: the clip of the state before plays on without its events and gives way to the new clip over the fade. Players on several layers of one animator make layers of states, such as legs that walk on the clip while the arms aim on a layer.
+
+## SkeletonModifier2D
+
+A `SkeletonModifier2D` is a step of procedural animation that moves the bones of the pose of an animator after its clips wrote it, such as a cape that swings or a tail that follows, which [`animator:addModifier`](#animatoraddmodifiername-description-options) makes from a description and returns. The [2D animation guide](../2d/animation.md#skeleton-modifiers) explains the order, the weights and the space of the skeleton. Two handles of one modifier compare equal with `==`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `target` | Node2D, table or nil | read and write | Where the modifier reaches, looks or copies from. A node places the target at every update while it lives, and a Vec2 or a table `{x, y, rotation, scaleX, scaleY}` is a place in the world that the app moves. It reads as its node while the node lives, or else as that table, which is the origin without a target. Another value raises `The target of a skeleton modifier is a node, a position or a table {x, y, rotation, scaleX, scaleY} of a place in the world, or nil for none.`. |
+| `moving` | boolean | read | Whether the modifier still moves the pose without a change of the clips or of its target, as a cape that swings on does, so an app that redraws on change draws its next frame. |
+
+### animation2d.addModifierKind(name, factory, options)
+
+Adds a kind of skeleton modifier of the name and returns its `Connection`. The function `factory` receives the description of `animator:addModifier` as a table and returns the table of the modifier, whose function `apply(pose)` moves a [`ModifierPose2D`](#modifierpose2d) in every update, and whose optional functions `reset()` and `moving()` forget what the modifier kept and tell whether it still moves. The functions are called without the table, so they reach what they keep as upvalues. A modifier finds its bones by name in `apply`. The kind ends with its connection, with the owner of the optional table `options`, `{owner = owner}`, or without one with the default owner, and its modifiers then move nothing.
+
+```lua
+local animation2d = require('haylen.animation2d')
+
+animation2d.addModifierKind('sway', function(description)
+    local time = 0
+    return {
+        apply = function(pose)
+            time = time + pose.deltaSeconds
+            for index, bone in ipairs(description.bones) do
+                pose:rotateModel(bone, math.sin(time * 3 - index * 0.6) * 0.15)
+            end
+        end,
+        reset = function() time = 0 end,
+        moving = function() return true end,
+    }
+end)
+```
+
+A name of a kind that exists raises `The kind of skeleton modifier "<name>" exists already. Give the kind another name.`, a factory that returns no table raises `The function of the kind of skeleton modifier "<name>" returned no modifier. Return a table with the function "apply".`, a table without `apply` raises `The modifier that the kind of skeleton modifier "<name>" made needs the function "apply".`, and a `reset` or `moving` that is no function raises `The field "<field>" of the modifier that the kind of skeleton modifier "<name>" made needs a function or nil.`. An error of `apply` stops the app with its message and leaves the pose as the clips wrote it in that update.
+
+### animation2d.modifierKinds()
+
+Returns the names of the kinds of skeleton modifiers that scripts and plugins added, in the order of their names. The engine adds none of its own, since the inverse kinematics of 2D is a constraint of the skeleton.
+
+### modifier:reset()
+
+Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place.
+
+## ModifierPose2D
+
+A `ModifierPose2D` is the pose that the `apply` function of a kind of a script moves. It lives only during the call that receives it, and a use after the call raises `The pose of a skeleton modifier moves only while its "apply" function runs. Use the pose that each call receives.`. A bone is named by its name or by its place counted from 1, and one that the skeleton lacks raises `The skeleton has no bone "<name>".` or `The skeleton has <count> bones, counted from 1, so it has no bone <place>.`. A place is a table `{x, y, rotation, scaleX, scaleY}` in pixels and radians, as the fields of a node are.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `boneCount` | integer | read | The bones of the skeleton. |
+| `deltaSeconds` | number | read | The seconds of this update. |
+| `world` | Transform2D | read | The transform that takes the space of the skeleton into the world. |
+| `target` | table | read | The place of the target of the modifier in the space of the skeleton. |
+
+### pose:findBone(name)
+
+Returns the place of the bone of the name counted from 1, or nil without one.
+
+### pose:boneLength(bone)
+
+Returns the length of the bone in the skeleton file, along the x axis of the bone.
+
+### pose:transform(bone)
+
+Returns the place of the bone under its parent, as the modifiers before left it.
+
+### pose:setTransform(bone, place)
+
+Sets the place of the bone under its parent. A field that the table leaves out stays as it is, and another key raises `Unknown option "<key>".`.
+
+### pose:modelTransform(bone)
+
+Returns the place of the bone in the space of the skeleton, which is the space of the node of the animator.
+
+### pose:setModelTransform(bone, place)
+
+Sets the place of the bone in the space of the skeleton, under its parent as it is. A field that the table leaves out stays as it is, so `{rotation = angle}` turns the bone alone. A bone under one that is scaled to zero keeps its place.
+
+### pose:rotateModel(bone, radians)
+
+Turns the bone around its own position by an angle in the space of the skeleton, so the bones under it follow.
+
+```lua
+local animation2d = require('haylen.animation2d')
+
+animation2d.addModifierKind('look', function(description)
+    return {
+        apply = function(pose)
+            local head = pose:findBone(description.bone)
+            local place = pose:modelTransform(head)
+            local wanted = math.atan(pose.target.y - place.y, pose.target.x - place.x)
+            pose:setModelTransform(head, {rotation = wanted})
+            place = pose:transform(head)
+            pose:setTransform(head, {rotation = math.max(-0.6, math.min(0.6, place.rotation))})
+            print(pose.boneCount, pose:boneLength(head), pose.world:translation())
+        end,
+    }
+end)
+```
 
 ## ClipPlayer2D
 

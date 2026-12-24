@@ -280,6 +280,7 @@ Frame data with boxes, points and events, animated batches, state graphs and ske
 | `ANI-002` | Animated crowd | Up to 8,000 fighters of one animated batch punching at their own speeds, advanced and drawn with one call each, with waves of jabs. |  |
 | `ANI-003` | State graph | A walker whose idle, run and attack clips a state graph picks from its speed, facing and an attack trigger, with the graph lit as it runs. |  |
 | `ANI-004` | Skeletons | A cutout puppet on a node whose animator crossfades walk and idle through a state graph, waves on a layer, flaps a cape mesh on another, reaches for the pointer and swaps skins. |  |
+| `ANI-005` | Skeleton modifiers | A hero whose cape swings behind every step, turn and stop through a modifier that moves its bones after the clips, with wind and a weight that fades it out. |  |
 
 #### Nodes (NOD)
 

@@ -10,7 +10,7 @@ ScriptedModifier3D::ScriptedModifier3D(std::weak_ptr<ScriptedModifierKind3D> kin
 
 ScriptedModifier3D::~ScriptedModifier3D() {
     if (const std::shared_ptr<ScriptedModifierKind3D> kind = owner.lock()) {
-        kind->forget(key);
+        kind->getTables().forget(key);
     }
 }
 
@@ -24,12 +24,12 @@ void ScriptedModifier3D::apply(haylen::animation3d::ModifierPose3D& pose) {
 
 bool ScriptedModifier3D::isMoving() const {
     const std::shared_ptr<ScriptedModifierKind3D> kind = owner.lock();
-    return kind && kind->isMoving(key);
+    return kind && kind->getTables().isMoving(key);
 }
 
 void ScriptedModifier3D::reset() {
     if (const std::shared_ptr<ScriptedModifierKind3D> kind = owner.lock()) {
-        kind->reset(key);
+        kind->getTables().reset(key);
     }
 }
 

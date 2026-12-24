@@ -7,8 +7,12 @@ set(HAYLEN_LUA_SOURCES
   src/2d/animation/ChainBinding.cpp
   src/2d/animation/BoneMask2DBinding.cpp
   src/2d/animation/ClipPlayer2DBinding.cpp
+  src/2d/animation/ModifierPose2DBinding.cpp
   src/2d/animation/Pose2DBinding.cpp
+  src/2d/animation/ScriptedModifier2D.cpp
+  src/2d/animation/ScriptedModifierKind2D.cpp
   src/2d/animation/Skeleton2DBinding.cpp
+  src/2d/animation/SkeletonModifier2DBinding.cpp
   src/2d/animation/SpriteAnimator2DBinding.cpp
   src/2d/graphics/BoxBinding.cpp
   src/2d/graphics/BufferDrawBinding.cpp
@@ -73,6 +77,7 @@ set(HAYLEN_LUA_SOURCES
   src/ai/UtilityBinding.cpp
   src/animation/AnimationEvents.cpp
   src/animation/BoneWeights.cpp
+  src/animation/ScriptedModifierTables.cpp
   src/animation/StateGraphBinding.cpp
   src/assets/AssetsBinding.cpp
   src/assets/PluginAsset.cpp

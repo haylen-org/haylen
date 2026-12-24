@@ -70,6 +70,10 @@ class Pose2D final {
     // Composes the world transform of every bone from its local pose, then solves the constraints.
     void computeWorldTransforms();
 
+    // Composes the world transforms from the local poses alone, without the constraints, of every bone or of the bones from the first up to the end, whose parents hold theirs already, such as after a skeleton modifier moved bones that the constraints had solved.
+    void composeWorldTransforms();
+    void composeWorldTransforms(std::size_t first, std::size_t end);
+
     void save(Snapshot& snapshot) const;
     void restore(const Snapshot& snapshot);
 
@@ -85,6 +89,14 @@ class Pose2D final {
     }
     [[nodiscard]] BonePose& getBonePose(std::size_t bone) noexcept {
         return bones[bone];
+    }
+
+    // The local poses of every bone, in the order of the bones of the skeleton.
+    [[nodiscard]] std::span<BonePose> getBonePoses() noexcept {
+        return bones;
+    }
+    [[nodiscard]] std::span<const BonePose> getBonePoses() const noexcept {
+        return bones;
     }
 
     // Returns the point attachment of a slot in the world, or nothing when the slot shows another kind.
@@ -126,7 +138,6 @@ class Pose2D final {
 
     // Blends the offsets of a slot that shows its attachment already, where a pose that shows another one, as the clip on top did with `posed`, has them at zero.
     static void blendDeform(SlotPose& to, const Skeleton2D::Attachment* posed, const SlotPose& faded, const SlotPose& under, float mix, float share);
-    void composeWorlds();
     void solveIk(std::size_t constraint);
     void solveTransform(const Skeleton2D::TransformConstraint& constraint);
 

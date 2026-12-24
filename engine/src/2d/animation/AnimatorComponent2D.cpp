@@ -121,6 +121,18 @@ void AnimatorComponent2D::deliverEvents() const {
     queue->delivering.clear();
 }
 
+void AnimatorComponent2D::applyModifiers() const {
+    queue->modifying.clear();
+    std::swap(queue->modifying, queue->modified);
+    core::FailureList failures;
+    for (const std::shared_ptr<ModifierStack2D>& modifiers : queue->modifying) {
+        failures.attempt([&modifiers] { modifiers->run(); });
+    }
+
+    queue->modifying.clear();
+    failures.raise();
+}
+
 float AnimatorComponent2D::Playback::getMix() const noexcept {
     return fading && fadeDuration > 0.0F ? math::Easing::apply(curve, std::min(1.0F, fade / fadeDuration)) : 1.0F;
 }
@@ -212,7 +224,7 @@ void AnimatorComponent2D::Pool::remove(std::size_t index) {
     entries.pop_back();
 }
 
-// The copy shares the skeleton with its tracks, starts from a copy of the pose and from the times of the original, blends as the original does, and listens to nothing yet.
+// The copy shares the skeleton with its tracks, starts from a copy of the pose and from the times of the original, blends as the original does, and listens to nothing and holds no modifiers yet.
 void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node) {
     const Entry& source = *entries[index];
     auto entry = std::make_unique<Entry>();
@@ -264,7 +276,16 @@ void AnimatorComponent2D::Pool::gatherQuestions(nodes::Phase, const Batch& batch
 void AnimatorComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = *entries[index];
-        if (batch.active[index] == 0 || !entry.pose || !entry.isPlaying()) {
+        if (batch.active[index] == 0 || !entry.pose) {
+            continue;
+        }
+
+        // The modifiers also move a pose that no clip plays on.
+        if (entry.modifiers && !entry.modifiers->isEmpty()) {
+            entry.modifiers->advance(batch.deltaSeconds);
+            queue->modified.push_back(entry.modifiers);
+        }
+        if (!entry.isPlaying()) {
             continue;
         }
 
@@ -281,6 +302,9 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
             continue;
         }
         if (entry.playback.player && entry.playback.player->isMoving()) {
+            return true;
+        }
+        if (entry.modifiers && entry.modifiers->isMoving()) {
             return true;
         }
         if (entry.isHeld()) {
@@ -303,10 +327,21 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
     return false;
 }
 
+ModifierStack2D& AnimatorComponent2D::Entry::takeModifiers() {
+    if (!modifiers) {
+        modifiers = std::make_shared<ModifierStack2D>(nodes2d::Node2D::from(node), pose);
+    }
+
+    return *modifiers;
+}
+
 void AnimatorComponent2D::Entry::leave() const noexcept {
     listeners->alive = false;
     if (blending) {
         blending->entry = nullptr;
+    }
+    if (modifiers) {
+        modifiers->follow(nullptr);
     }
 }
 
@@ -416,7 +451,7 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::St
     playback.sync = fade.sync;
 }
 
-// The tracks with their rests and the masks of the layers are found before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask names leaves the animator as it was.
+// The tracks with their rests and the masks of the layers are found and the modifiers bind before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask or a modifier names leaves the animator as it was.
 void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
     std::vector<animation::AnimationPlugin::Track> found;
     if (value) {
@@ -440,6 +475,10 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
         }
     }
 
+    if (modifiers && value) {
+        modifiers->bind(*value);
+    }
+
     // The clips of the trees belong to the skeleton, so the next blend makes them again from the new one.
     treeLeaves.clear();
 
@@ -453,6 +492,9 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
         }
 
         pose->setRest();
+    }
+    if (modifiers) {
+        modifiers->follow(pose);
     }
 
     start();
@@ -843,6 +885,9 @@ void AnimatorComponent2D::Entry::sample() {
     }
 
     pose->computeWorldTransforms();
+    if (modifiers) {
+        modifiers->markWritten();
+    }
     queueTracks();
 }
 
@@ -898,6 +943,11 @@ void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
         state.leaves.push_back({.key = leaf->key, .clip = leaf->player->getClip().name, .mask = leaf->names, .weight = leaf->weight, .additive = leaf->additive, .shows = leaf->shows, .group = leaf->group, .player = leaf->player->save()});
     }
     state.treeWeight = treeWeight;
+    if (modifiers) {
+        modifiers->save(state.modifiers);
+    } else {
+        state.modifiers.clear();
+    }
 }
 
 // The layers are what the app set up, so a restore takes back their clips, weights and players and never adds or removes one. A clip that plays in the state starts again only when another one plays, so a restore of the same clips allocates nothing.
@@ -905,6 +955,11 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
     const bool sameLayers = std::ranges::equal(layers, state.layers, [](const Layer& layer, const Animator2D::State::Layer& saved) { return layer.name == saved.name; });
     if (!sameLayers) {
         throw std::invalid_argument("The animator of \"" + node.getPath() + "\" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.");
+    }
+
+    const bool sameModifiers = modifiers ? modifiers->holds(state.modifiers) : state.modifiers.empty();
+    if (!sameModifiers) {
+        throw std::invalid_argument("The animator of \"" + node.getPath() + "\" holds other skeleton modifiers than the state it restores. Restore a state into an animator with the same modifiers, added in the same order.");
     }
 
     requireSavedClips(state.clip, state.playback);
@@ -942,6 +997,9 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
         layer.playback.restore(saved.playback, skeleton);
     }
     restoreTree(state);
+    if (modifiers) {
+        modifiers->restore(state.modifiers);
+    }
 
     if (pose) {
         sample();
@@ -1010,6 +1068,9 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
         hash.mix(layer.settings.sync ? 1U : 0U);
         hash.mix(layer.settings.holding ? 1U : 0U);
         layer.playback.mix(hash);
+    }
+    if (modifiers) {
+        modifiers->mix(hash);
     }
 
     return hash.getValue();

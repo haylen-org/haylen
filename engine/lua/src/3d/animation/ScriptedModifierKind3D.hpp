@@ -6,6 +6,7 @@
 #include <string>
 
 #include "3d/animation/ScriptedModifierPose3D.hpp"
+#include "animation/ScriptedModifierTables.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -22,35 +23,20 @@ class ScriptedModifierKind3D final : public std::enable_shared_from_this<Scripte
     ScriptedModifierKind3D(const ScriptedModifierKind3D&) = delete;
     ScriptedModifierKind3D& operator=(const ScriptedModifierKind3D&) = delete;
 
-    // Calls the function of the kind with the description as a table and keeps the table it returns, which needs the function `apply` and may hold the functions `reset` and `moving`. Throws `std::invalid_argument` for a result of another shape, and `core::AppError` as the function fails.
+    // Makes a modifier from its description, with the errors of `lua::animation::ScriptedModifierTables::make`.
     [[nodiscard]] std::shared_ptr<haylen::animation3d::SkeletonModifier3D> make(const haylen::core::JsonReader& description);
 
     // Calls `apply` of the table of the modifier with the pose, which it lends for the call alone.
     void apply(lua_Integer modifier, const haylen::animation3d::SkeletonModifier3D& owner, haylen::animation3d::ModifierPose3D& pose);
 
-    // Calls `moving` of the table of the modifier, or answers `false` without one.
-    [[nodiscard]] bool isMoving(lua_Integer modifier) const;
-
-    // Calls `reset` of the table of the modifier when it has one.
-    void reset(lua_Integer modifier);
-
-    // Lets the table of a modifier that went go.
-    void forget(lua_Integer modifier) noexcept;
+    [[nodiscard]] const lua::animation::ScriptedModifierTables& getTables() const noexcept {
+        return tables;
+    }
 
   private:
-    // Pushes the function of the field of the table of the modifier and returns `true`, or pushes nothing and returns `false` without one.
-    [[nodiscard]] bool pushFunction(lua_Integer modifier, const char* field) const;
-
-    // Checks that the field of the table at index holds a function, or nothing when it is optional.
-    void checkFunction(int table, const char* field, bool required) const;
-
-    std::string name;
-    lua_State* main;
-    std::shared_ptr<lua::Owners::Function> function;
-    lua::Reference tables;
+    lua::animation::ScriptedModifierTables tables;
     lua::Reference poseValue;
     ScriptedModifierPose3D* lent = nullptr;
-    lua_Integer count = 0;
 };
 
 } // namespace haylen::lua::animation3d

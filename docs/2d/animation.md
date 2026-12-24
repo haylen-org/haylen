@@ -264,7 +264,7 @@ Four parts split the work, as in 3D:
 
 A `ClipPlayer2D` plays one clip without layers and samples it into any pose with a weight, for an app that mixes clips itself, scrubs through one or poses a character without nodes. A `BoneMask2D` of `animation2d.newBoneMask(skeleton, weights)` keeps such a sample to the bones it weighs, made once and used in every frame.
 
-The animators move in the update phase of the nodes plugin, before the scenes update, so the `update` of a scene reads the pose of this frame, and an app that redraws on change keeps drawing while one of them plays. The component keeps the name of its clip and the way it plays as its properties `clip`, `time`, `speed`, `loop`, `paused` and `holding`, so `node:saveComponents()` saves them. The skeleton and the layers are objects of the app, so a loaded animator gets them from the app again.
+The animators move in the update phase of the nodes plugin, before the scenes update, so the `update` of a scene reads the pose of this frame, and an app that redraws on change keeps drawing while one of them plays. The component keeps the name of its clip and the way it plays as its properties `clip`, `time`, `speed`, `loop`, `paused` and `holding`, so `node:saveComponents()` saves them. The skeleton, the layers and the skeleton modifiers are objects of the app, so a loaded animator gets them from the app again.
 
 Constraints bend bones toward goals:
 
@@ -314,6 +314,43 @@ scene.push({
     end,
 })
 ```
+
+## Skeleton modifiers
+
+Some motion has no clip, because it depends on what happens in the game: a cape that swings behind every step, a tail that follows a jump, a head that watches an enemy. A skeleton modifier is a step of code that moves the bones after the clips. In every update, an animator does this in order:
+
+1. The clip and the layers write the pose.
+2. The constraints of the skeleton bend their bones, such as an arm that reaches.
+3. The modifiers run in the order the app added them, each over the pose that the one before it left.
+
+So a cape sees the arm where it ends up, and the pose that a modifier leaves is the one that draws. Every update starts again from what the clips wrote, so a modifier never piles its motion up by accident. What a modifier has to remember, such as the speed of a cape, it keeps itself.
+
+A script adds a kind of modifier with `animation2d.addModifierKind(name, factory, {owner})`. The factory gets the description of each modifier and returns a table with the function `apply(pose)`. The animator then takes a modifier of that kind by its name:
+
+```lua
+local animation2d = require('haylen.animation2d')
+
+animation2d.addModifierKind('look', function(description)
+    return {
+        apply = function(pose)
+            local head = pose:modelTransform(description.bone)
+            pose:setModelTransform(description.bone, {rotation = math.atan(pose.target.y - head.y, pose.target.x - head.x)})
+        end,
+    }
+end)
+animator:addModifier('look', {kind = 'look', bone = 'head'}, {target = enemy, weight = 0.7})
+animator:fadeModifier('look', 0, 0.3)
+```
+
+- **The space of the skeleton.** `pose:modelTransform` and `pose:setModelTransform` work in the space of the node of the animator, so a modifier works the same for a character that turned around or grew. The property `pose.world` takes a point of that space into the world, for a modifier that keeps joints in the world, as a cape does. Lengths are in pixels, angles in radians, and y grows downward.
+- **The target.** A target is a node, which the modifier follows while the node lives, or a place in the world. The property `pose.target` is that place in the space of the skeleton.
+- **The weight.** The weight mixes what a modifier writes with the pose before it, and `animator:fadeModifier` moves it over some seconds without a jump.
+- **Redraw on change.** An app that redraws on change draws the next frame while a clip plays. A modifier that goes on by itself, such as a cape that still swings, says so with its function `moving`.
+- **Rolling back.** The snapshots of an animator keep the weight of each modifier and the values that a modifier of C++ or of a plugin saves.
+
+The engine has no kinds of its own in 2D, since a skeleton file already holds the inverse kinematics of its limbs, and `pose:setIkTarget` moves the target of one. A kind of a script costs one Lua call for each modifier in every update. An animator without modifiers pays nothing.
+
+C++ that compiles with the engine derives a class from `animation2d::SkeletonModifier2D`, whose `apply` moves a `ModifierPose2D`, and gives it to `Animator2D::addModifier`, or adds a kind to the registry `Animation2DPlugin::getSkeletonModifiers()`, which makes modifiers from descriptions.
 
 ## Tracks and blend nodes of plugins
 
@@ -488,7 +525,7 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `ClipPlayer2D`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. The loop modes, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. An `Animator2D` is the handle of the `animator2d` component of a node, made from the `nodes::Component` that `addComponent` returns with the type of `Animation2DPlugin::getAnimatorType`, and its `onEvent` and `onComplete` take slots with an owner too. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, which the `skeleton2d` component draws for the animator of its node, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `SkeletonModifier2D`, `SkeletonModifiers2D`, `ModifierPose2D`, `ClipPlayer2D`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. The loop modes, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. An `Animator2D` is the handle of the `animator2d` component of a node, made from the `nodes::Component` that `addComponent` returns with the type of `Animation2DPlugin::getAnimatorType`, and its `onEvent` and `onComplete` take slots with an owner too. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, which the `skeleton2d` component draws for the animator of its node, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"

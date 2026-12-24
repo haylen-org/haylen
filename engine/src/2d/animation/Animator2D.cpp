@@ -181,6 +181,35 @@ void Animator2D::fadeLayer(std::string_view name, float weight, float seconds) {
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
+void Animator2D::addModifier(std::string_view name, std::shared_ptr<SkeletonModifier2D> modifier, float weight) {
+    AnimatorComponent2D::find(component).entry.takeModifiers().add(name, std::move(modifier), weight);
+}
+
+void Animator2D::removeModifier(std::string_view name) {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    if (entry.modifiers) {
+        entry.modifiers->remove(name);
+    }
+}
+
+std::shared_ptr<SkeletonModifier2D> Animator2D::findModifier(std::string_view name) const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    return entry.modifiers ? entry.modifiers->find(name) : nullptr;
+}
+
+std::vector<std::string> Animator2D::getModifiers() const {
+    const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    return entry.modifiers ? entry.modifiers->getNames() : std::vector<std::string>();
+}
+
+float Animator2D::getModifierWeight(std::string_view name) const {
+    return AnimatorComponent2D::find(component).entry.takeModifiers().getWeight(name);
+}
+
+void Animator2D::fadeModifier(std::string_view name, float weight, float seconds) {
+    AnimatorComponent2D::find(component).entry.takeModifiers().fade(name, weight, seconds);
+}
+
 const std::optional<Animator2D::Blend>& Animator2D::getBlend() const {
     return AnimatorComponent2D::find(component).entry.blend;
 }

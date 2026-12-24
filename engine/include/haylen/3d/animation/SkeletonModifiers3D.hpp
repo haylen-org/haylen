@@ -1,13 +1,13 @@
 #pragma once
 
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
+#include "haylen/animation/ModifierKinds.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -32,30 +32,7 @@ class SkeletonModifiers3D final {
     [[nodiscard]] std::vector<std::string> getKinds() const;
 
   private:
-    // A kind that its connection or its owner ends, whose function goes as it ends, so what it holds, such as a Lua function, leaves with it.
-    struct Entry final : core::Connection::Link {
-        std::string name;
-        Factory factory;
-        core::Lifetime owner;
-        std::shared_ptr<Entry> previous;
-        bool connected = true;
-        bool blocked = false;
-
-        Entry(std::string kind, Factory value, core::Lifetime lifetime);
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override;
-        void setBlocked(bool value) override;
-        [[nodiscard]] bool isBlocked() const noexcept override;
-    };
-
-    // The names of the kinds in quotes, joined as a sentence lists them.
-    [[nodiscard]] std::string describeKinds() const;
-
-    // The kind of the name while it is connected, or null.
-    [[nodiscard]] std::shared_ptr<const Entry> find(std::string_view name) const;
-
-    std::map<std::string, std::shared_ptr<Entry>, std::less<>> kinds;
+    animation::ModifierKinds kinds;
 };
 
 } // namespace haylen::animation3d

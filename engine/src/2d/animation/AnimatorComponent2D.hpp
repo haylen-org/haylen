@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/animation/ModifierStack2D.hpp"
 #include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Clip2D.hpp"
@@ -83,6 +84,10 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::vector<TrackValue> writingTracks;
         std::vector<Pending> pending;
         std::vector<Pending> delivering;
+
+        // The modifiers of the animators that updated until `applyModifiers`, with the list that it walks.
+        std::vector<std::shared_ptr<ModifierStack2D>> modified;
+        std::vector<std::shared_ptr<ModifierStack2D>> modifying;
     };
 
     // A clip that plays, with the clip it took over from in a crossfade, which plays on without reporting its events and gives way to it over the seconds of the fade along the curve, following the share of a pass of the playing clip when the fade syncs.
@@ -160,13 +165,19 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::vector<float> treeTotals{};
         std::vector<float> treeShares{};
 
+        // The skeleton modifiers, which the first call that needs them makes, so an animator without one pays nothing.
+        std::shared_ptr<ModifierStack2D> modifiers{};
+
         // The pose before a crossfade and the pose of the clip that fades out, which every crossfade reuses, so an update allocates nothing once they have grown.
         Pose2D::Snapshot before{};
         Pose2D::Snapshot faded{};
 
         static void describe(core::TypeBuilder<Entry>& type);
 
-        // Tells what outlives the animator, its listeners and its blend, that it is gone.
+        // The skeleton modifiers of the animator, made the first time it is asked for.
+        [[nodiscard]] ModifierStack2D& takeModifiers();
+
+        // Tells what outlives the animator, its listeners, its blend and its modifiers, that it is gone.
         void leave() const noexcept;
 
         // The name of the clip that plays, which plays from its start once the skeleton holds a clip of that name, or stops the animator while it holds none.
@@ -310,7 +321,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         void gatherQuestions(nodes::Phase phase, const Batch& batch) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
-        // Whether an animator whose node is on plays a clip that moves, crossfades or fades the weight of a layer.
+        // Whether an animator whose node is on plays a clip that moves, crossfades, fades the weight of a layer or holds a modifier that fades or moves by itself.
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
 
         [[nodiscard]] Entry& at(std::size_t index) noexcept {
@@ -354,6 +365,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
+
+    // Runs the skeleton modifiers of the animators that updated since the last run, each over the pose that the clips wrote. A modifier that throws leaves the pose of its animator as the clips wrote it, and the run throws its error once every other animator moved.
+    void applyModifiers() const;
 
   private:
     // Asks a blend node and gives the layers of its animator the weights. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.

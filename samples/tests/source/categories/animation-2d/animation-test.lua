@@ -14,6 +14,7 @@ assets.defineGroups({groups = {animation = {
     {path = 'animation-2d/fighter.json', type = 'spriteAtlas2d', options = AnimationTest.mipmapped},
     {path = 'animation-2d/dummy.png', options = AnimationTest.linear},
     {path = 'animation-2d/puppet.skeleton', options = AnimationTest.linear},
+    {path = 'animation-2d/puppet.skeleton', type = 'json'},
     {path = 'sprites/sheets/walker.png', options = AnimationTest.linear},
     {path = 'camera-2d/clouds.png', options = AnimationTest.linear},
     {path = 'camera-2d/hills.png', options = AnimationTest.linear},

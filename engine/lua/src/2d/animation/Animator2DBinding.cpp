@@ -12,11 +12,18 @@
 
 #include "2d/animation/Pose2DBinding.hpp"
 #include "2d/animation/Skeleton2DBinding.hpp"
+#include "2d/animation/SkeletonModifier2DBinding.hpp"
 #include "animation/AnimationEvents.hpp"
 #include "animation/BoneWeights.hpp"
 #include "animation/StateGraphBinding.hpp"
+#include "haylen/2d/animation/Animation2DPlugin.hpp"
+#include "haylen/2d/animation/SkeletonModifiers2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
@@ -33,7 +40,7 @@ using haylen::animation2d::Animator2D;
 
 void Animator2DBinding::install(lua_State* L) {
     lua::nodes::ComponentEvents::add(L, "animator2d", &lua::Binding::native<&create>);
-    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Animator2D>>).install();
+    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("addModifier", &lua::Binding::native<&addModifier>).function("removeModifier", &lua::Binding::native<&removeModifier>).function("modifier", &lua::Binding::native<&modifier>).property("modifiers", &lua::Binding::native<&modifiers>).function("modifierWeight", &lua::Binding::native<&modifierWeight>).function("fadeModifier", &lua::Binding::native<&fadeModifier>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Animator2D>>).install();
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator2D>::kName, &makeTarget);
     lua::SnapshotSubjects::add<Animator2D>(L);
 }
@@ -264,6 +271,81 @@ int Animator2DBinding::fadeLayer(lua_State* L) {
     const float weight = lua::Stack::read<float>(L, 3);
     const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
     animator.fadeLayer(name, weight, seconds);
+    return 0;
+}
+
+// Adds a skeleton modifier with `addModifier(name, description[, {weight, target}])`, which the kind that the `kind` of the description names makes, or a modifier that an animator held before, and returns it.
+int Animator2DBinding::addModifier(lua_State* L) {
+    Animator2D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const bool given = lua::Userdata::test<haylen::animation2d::SkeletonModifier2D>(L, 3) != nullptr;
+    if (!given) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+    }
+
+    const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kModifierFields});
+    float weight = 1.0F;
+    std::optional<haylen::animation2d::SkeletonModifier2D::Target> target;
+    if (fields) {
+        fields->read("weight", weight);
+        if (fields->push("target")) {
+            target = SkeletonModifier2DBinding::readTarget(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    // A modifier that was made before keeps its target unless the options name one.
+    std::shared_ptr<haylen::animation2d::SkeletonModifier2D> made = given ? lua::Userdata::checkShared<haylen::animation2d::SkeletonModifier2D>(L, 3) : makeModifier(L, 3);
+    if (target || !given) {
+        made->setTarget(target.value_or(haylen::animation2d::SkeletonModifier2D::Target{}));
+    }
+
+    animator.addModifier(name, made, weight);
+    lua::Stack::push(L, std::move(made));
+    return 1;
+}
+
+// Makes a modifier from the description at the index by the kind that its `kind` names.
+std::shared_ptr<haylen::animation2d::SkeletonModifier2D> Animator2DBinding::makeModifier(lua_State* L, int index) {
+    const haylen::core::Json description = lua::JsonConverter::read(L, index);
+    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animator:addModifier");
+    const haylen::animation2d::SkeletonModifiers2D& kinds = lua::Runtime::getEngine(L).getService<haylen::animation2d::Animation2DPlugin>().getSkeletonModifiers();
+    return kinds.make(reader);
+}
+
+int Animator2DBinding::removeModifier(lua_State* L) {
+    check(L).removeModifier(lua::Stack::read<std::string_view>(L, 2));
+    return 0;
+}
+
+int Animator2DBinding::modifier(lua_State* L) {
+    lua::Stack::push(L, check(L).findModifier(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+int Animator2DBinding::modifiers(lua_State* L) {
+    const std::vector<std::string> names = check(L).getModifiers();
+    lua_createtable(L, static_cast<int>(names.size()), 0);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        lua::Stack::push(L, names[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Animator2DBinding::modifierWeight(lua_State* L) {
+    lua::Stack::push(L, check(L).getModifierWeight(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// Moves the weight of a modifier with `fadeModifier(name, weight[, seconds])`, at once without seconds.
+int Animator2DBinding::fadeModifier(lua_State* L) {
+    Animator2D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const float weight = lua::Stack::read<float>(L, 3);
+    const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
+    animator.fadeModifier(name, weight, seconds);
     return 0;
 }
 

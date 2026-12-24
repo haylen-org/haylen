@@ -32,7 +32,7 @@ Pose2D::Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton) : skeleton(std::m
     channels.resize(skeleton->getChannels().size());
     channelRests.resize(channels.size());
     setRest();
-    composeWorlds();
+    composeWorldTransforms();
 }
 
 void Pose2D::setSkin(std::string_view name) {
@@ -220,9 +220,13 @@ std::size_t Pose2D::findChannel(std::string_view track, std::string_view target)
 }
 
 // Bones come after their parents in the skeleton, so one pass in order composes every world transform.
-void Pose2D::composeWorlds() {
+void Pose2D::composeWorldTransforms() {
+    composeWorldTransforms(0, bones.size());
+}
+
+void Pose2D::composeWorldTransforms(std::size_t first, std::size_t end) {
     const math::Transform2D root = math::Transform2D::compose(position, rotation, scale);
-    for (std::size_t bone = 0; bone < bones.size(); ++bone) {
+    for (std::size_t bone = first; bone < end; ++bone) {
         const BonePose& local = bones[bone];
         const math::Transform2D own = math::Transform2D::compose(local.position, local.rotation, local.scale);
         const std::optional<std::size_t> parent = skeleton->getBones()[bone].parent;
@@ -277,7 +281,7 @@ void Pose2D::solveIk(std::size_t index) {
     const math::Vec2 origin = worlds[first].getTranslation();
     if (constraint.bones.size() == 1) {
         aimBone(first, (target - origin).getAngle(), mix);
-        composeWorlds();
+        composeWorldTransforms();
         return;
     }
 
@@ -293,9 +297,9 @@ void Pose2D::solveIk(std::size_t index) {
     // The child points from where the parent puts the joint toward the target, measured from the joint the parent ends at.
     const float jointAngle = (joint - origin).isZero() ? worldAngleOf(first) : (joint - origin).getAngle();
     aimBone(first, worldAngleOf(first) + (toTarget - bend) - jointAngle, mix);
-    composeWorlds();
+    composeWorldTransforms();
     aimBone(second, (target - worlds[second].getTranslation()).getAngle(), mix);
-    composeWorlds();
+    composeWorldTransforms();
 }
 
 void Pose2D::solveTransform(const Skeleton2D::TransformConstraint& constraint) {
@@ -312,12 +316,12 @@ void Pose2D::solveTransform(const Skeleton2D::TransformConstraint& constraint) {
             bones[bone].position += (wanted - bones[bone].position) * constraint.translateMix;
         }
 
-        composeWorlds();
+        composeWorldTransforms();
     }
 }
 
 void Pose2D::computeWorldTransforms() {
-    composeWorlds();
+    composeWorldTransforms();
     for (std::size_t constraint = 0; constraint < ikMixes.size(); ++constraint) {
         solveIk(constraint);
     }

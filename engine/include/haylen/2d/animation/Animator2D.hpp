@@ -15,6 +15,7 @@
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/2d/animation/SkeletonModifier2D.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/LayerMode.hpp"
@@ -29,7 +30,7 @@
 
 namespace haylen::animation2d {
 
-// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. It then hands every track of a plugin that the clips of its skeleton key the value of each of its targets, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop`, `paused` and `holding` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
+// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints, computes the world transforms of the bones in the space of its node and runs its skeleton modifiers over them, where the `skeleton2d` component of the node draws the pose. It then hands every track of a plugin that the clips of its skeleton key the value of each of its targets, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop`, `paused` and `holding` of the component are the ones of this handle, while the layers, the modifiers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets the others from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator2D final {
   public:
     // A layer over the clip of the animator, which plays a clip of the skeleton of its own and mixes it over the pose by its weight, after the clip of the animator and the layers added before it. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the rest to the layers under it.
@@ -98,10 +99,20 @@ class Animator2D final {
             ClipPlayer2D::State player{};
         };
 
+        // A skeleton modifier by its name, with its weight, the weight it fades to at its rate, and what it keeps between updates.
+        struct Modifier {
+            std::string name{};
+            float weight = 0.0F;
+            float target = 0.0F;
+            float rate = 0.0F;
+            std::vector<float> values{};
+        };
+
         std::vector<Layer> layers{};
         std::vector<Leaf> leaves{};
         float treeWeight = 0.0F;
         math::Vec2 blendParameter{};
+        std::vector<Modifier> modifiers{};
     };
 
     class StateGraphTarget;
@@ -177,10 +188,28 @@ class Animator2D final {
     [[nodiscard]] math::Vec2 getBlendParameter() const;
     void setBlendParameter(math::Vec2 value);
 
+    // Adds a skeleton modifier under a name after the modifiers that the animator holds, which moves the pose once the clips and the layers wrote it and the constraints of the skeleton solved it, and binds it to the skeleton, or to the skeleton that the animator takes later. The weight from 0 to 1 mixes what the modifier writes with the pose before it. A modifier belongs to one animator, since it binds to its skeleton, and a copy of the node of the animator holds no modifiers. Throws `std::invalid_argument` for an empty name, a name the animator holds already, no modifier, a modifier that an animator holds already and a weight outside 0 to 1, and as the modifier binds.
+    void addModifier(std::string_view name, std::shared_ptr<SkeletonModifier2D> modifier, float weight = 1.0F);
+
+    // Removes the modifier of the name, or does nothing without one. Once the last modifier leaves, the pose is again what the clips wrote.
+    void removeModifier(std::string_view name);
+
+    // The modifier of the name, or null.
+    [[nodiscard]] std::shared_ptr<SkeletonModifier2D> findModifier(std::string_view name) const;
+
+    // The names of the modifiers, in the order they run.
+    [[nodiscard]] std::vector<std::string> getModifiers() const;
+
+    // The weight of the modifier of the name as of the last update. Throws `std::invalid_argument` for a name of no modifier.
+    [[nodiscard]] float getModifierWeight(std::string_view name) const;
+
+    // Moves the weight of the modifier of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a cape comes to rest without a jump of the pose. Throws `std::invalid_argument` for a name of no modifier, a weight outside 0 to 1 and seconds that are not finite or below zero.
+    void fadeModifier(std::string_view name, float weight, float seconds = 0.0F);
+
     // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
     void save(State& state) const;
 
-    // Takes the animator back to a state that `save` copied, playing again by name the clips that it names when others play, without the events between, and poses the pose at it at once. Throws `std::invalid_argument` for a state of an animator with other layers, or that plays a clip that the skeleton of the animator lacks.
+    // Takes the animator back to a state that `save` copied, playing again by name the clips that it names when others play, without the events between, and poses the pose at it at once, which the modifiers move again in the next update. Throws `std::invalid_argument` for a state of an animator with other layers or other modifiers, or that plays a clip that the skeleton of the animator lacks.
     void restore(const State& state);
 
     // Hashes the state of the animator in a fixed order, the numbers by their bits.

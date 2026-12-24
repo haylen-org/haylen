@@ -97,9 +97,11 @@ void Animation2DPlugin::stop(core::Engine&) {
     spriteAnimators.clear();
     clipPlayers.clear();
     batches.clear();
+    skeletonModifiers = {};
 }
 
 void Animation2DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
+    animatorType->applyModifiers();
     animatorType->deliverEvents();
 }
 

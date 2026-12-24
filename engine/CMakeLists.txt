@@ -91,8 +91,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Chain.cpp
   src/2d/animation/Clip2D.cpp
   src/2d/animation/ClipPlayer2D.cpp
+  src/2d/animation/ModifierPose2D.cpp
+  src/2d/animation/ModifierStack2D.cpp
   src/2d/animation/Pose2D.cpp
   src/2d/animation/Skeleton2D.cpp
+  src/2d/animation/SkeletonModifier2D.cpp
+  src/2d/animation/SkeletonModifiers2D.cpp
   src/2d/animation/SpriteAnimation2D.cpp
   src/2d/animation/SpriteAnimator2D.cpp
   src/2d/animation/SpriteAtlas.cpp
@@ -279,6 +283,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/UtilitySelectorsService.cpp
   src/animation/AnimationPlugin.cpp
   src/animation/BlendTree.cpp
+  src/animation/ModifierKinds.cpp
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp

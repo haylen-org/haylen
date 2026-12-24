@@ -14,6 +14,7 @@
 #include "2d/animation/ClipPlayer2DBinding.hpp"
 #include "2d/animation/Pose2DBinding.hpp"
 #include "2d/animation/Skeleton2DBinding.hpp"
+#include "2d/animation/SkeletonModifier2DBinding.hpp"
 #include "2d/animation/SpriteAnimator2DBinding.hpp"
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
@@ -367,6 +368,8 @@ int Animation2DBinding::open(lua_State* L) {
         {"newBoneMask", &lua::Binding::native<&BoneMask2DBinding::create>},
         {"newAtlasBuilder", &lua::Binding::native<&AtlasBuilderBinding::create>},
         {"newChain", &lua::Binding::native<&ChainBinding::create>},
+        {"addModifierKind", &lua::Binding::native<&SkeletonModifier2DBinding::addKind>},
+        {"modifierKinds", &lua::Binding::native<&SkeletonModifier2DBinding::kinds>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
@@ -376,6 +379,7 @@ int Animation2DBinding::open(lua_State* L) {
 void Animation2DBinding::install(lua_State* L) {
     AtlasBuilderBinding::install(L);
     ChainBinding::install(L);
+    SkeletonModifier2DBinding::install(L);
     lua::ClassBuilder<haylen::animation2d::SpriteAnimation2D>(L).property("duration", &lua::Binding::native<&animationDuration>).property("cycleDuration", &lua::Binding::native<&animationCycleDuration>).property("frameCount", &lua::Binding::native<&animationFrameCount>).property("texture", &lua::Binding::native<&animationTexture>).field<&haylen::animation2d::SpriteAnimation2D::loop>("loop").function("frame", &lua::Binding::native<&animationFrame>).function("frameAt", &lua::Binding::native<&animationFrameAt>).function("frameData", &lua::Binding::native<&animationFrameData>).function("addEvent", &lua::Binding::native<&animationAddEvent>).property("countsTicks", &lua::Binding::native<&animationCountsTicks>).install();
     lua::ClassBuilder<haylen::animation2d::SpriteAtlas>(L).property("texture", &lua::Binding::native<&atlasTexture>).function("hasFrame", &lua::Binding::native<&atlasHasFrame>).function("hasAnimation", &lua::Binding::native<&atlasHasAnimation>).function("hasSlice", &lua::Binding::native<&atlasHasSlice>).function("frame", &lua::Binding::native<&atlasFrame>).function("frameNames", &lua::Binding::native<&atlasFrameNames>).function("animationNames", &lua::Binding::native<&atlasAnimationNames>).function("sliceNames", &lua::Binding::native<&atlasSliceNames>).function("animation", &lua::Binding::native<&atlasAnimation>).function("slice", &lua::Binding::native<&atlasSlice>).function("source", &lua::Binding::native<&atlasSource>).function("apply", &lua::Binding::native<&atlasApply>).function("animationFromFrames", &lua::Binding::native<&atlasAnimationFromFrames>).function("subset", &lua::Binding::native<&atlasSubset>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::animation2d::SpriteAtlas>>).install();
 
