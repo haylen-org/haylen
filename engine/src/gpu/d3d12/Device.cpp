@@ -1581,13 +1581,13 @@ void Device::stageRegion(const ImageRecord& image, const ImageWrite& write) {
 
     const std::size_t rowBytes = ImageInfo::getRowBytes(description.format, region.width);
     const int rows = ImageInfo::getRowCount(description.format, region.height);
+    ID3D12GraphicsCommandList4& list = getTransferList();
     const UploadMemory::Arena::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     for (int row = 0; row < rows; ++row) {
         std::memcpy(staged.data + static_cast<std::size_t>(row) * footprint.Footprint.RowPitch, write.pixels.data() + static_cast<std::size_t>(row) * rowBytes, rowBytes);
     }
 
     const UINT subresource = getSubresource(description, write.mipLevel, write.layer);
-    ID3D12GraphicsCommandList4& list = getTransferList();
     const D3D12_RESOURCE_BARRIER toCopy = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_COPY_DEST, subresource);
     list.ResourceBarrier(1, &toCopy);
 
