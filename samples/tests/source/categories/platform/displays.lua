@@ -15,6 +15,7 @@ Displays.margin = 48
 
 function Displays:enter()
     self.heard = {}
+    self.fullscreen = window.fullscreen()
     self:frame{
         hint = 'Move the window to the next display, cover it, cover it in its lowest mode or resize it. Connect or disconnect a display, or move the window by hand, to see the events.',
         focus = 'next',
@@ -40,6 +41,14 @@ function Displays:enter()
             self:set('latest', {text = 'Last event: ' .. line})
         end, {owner = self})
     end
+end
+
+-- A window that covers a display goes back to how the test found it.
+function Displays:exit()
+    if window.fullscreen() ~= self.fullscreen then
+        window.setFullscreenAsync(self.fullscreen)
+    end
+    Displays.super.exit(self)
 end
 
 -- A browser that hides the other screens until the person lets the page see them says that there are more, so the test asks for them instead of calling the device single.

@@ -9,7 +9,7 @@ local Test = require('harness.test')
 
 local SecondDisplay = haylen.class('SecondDisplay', Test)
 
-SecondDisplay.code = "display.requestEveryScreenAsync():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end)\nui.mount(kiosk, {surface = ui.newSurface({output = board})})  -- A GUI on the output instead."
+SecondDisplay.code = "display.requestEveryScreenAsync():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end, {owner = self})\nui.mount(kiosk, {surface = ui.newSurface({output = board})})  -- A GUI on the output instead."
 SecondDisplay.ringSeconds = 1.2
 
 function SecondDisplay:enter()
@@ -57,7 +57,7 @@ function SecondDisplay:enter()
         if info.type == 'mouseDown' and self.output and info.output == self.output.id and not self.kiosk then
             self.rings[#self.rings + 1] = {x = info.x * self.output.scale, y = info.y * self.output.scale, age = 0}
         end
-    end)
+    end, {owner = self})
 end
 
 -- A browser shows the app every screen only once the person allows it, so a click that the browser hides screens for only asks for them. A browser opens the window of an output only right after a click, and the time the person spends on the prompt uses that click up, so the output opens at the next click. The external display of an iPhone or an iPad of iOS 27 reaches the app through "window.externalDisplays" of the "haylen.json" of the project.
