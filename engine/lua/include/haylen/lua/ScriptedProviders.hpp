@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34a7580a341d2040459b56185937b43b7f0f71121935741aa27b1b0c9e414680`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3afa414600a18fe9d024a8570f831c2f089106587362e6a59445f517dd1295e8`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 #include "haylen/lua/2d/procedural/ScriptedGenerators2DProvider.hpp"
 #include "haylen/lua/2d/spatial/ScriptedIndexes2DProvider.hpp"
 #include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"
+#include "haylen/lua/3d/animation/ScriptedSkeletonModifiers3DProvider.hpp"
 #include "haylen/lua/3d/gltf/ScriptedExtensionsProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedBehaviorOperations3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedCameraControls3DProvider.hpp"
@@ -150,6 +151,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.animation.BlendNodes") {
             return std::make_unique<haylen::lua::animation::ScriptedBlendNodesProvider>();
+        }
+        if (service == "haylen.animation3d.SkeletonModifiers3D") {
+            return std::make_unique<haylen::lua::animation3d::ScriptedSkeletonModifiers3DProvider>();
         }
         if (service == "haylen.audio.Session") {
             return std::make_unique<haylen::lua::audio::ScriptedSessionProvider>();

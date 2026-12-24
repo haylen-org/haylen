@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 321 of the contract.
+The engine follows version 322 of the contract.
 
 ## The context ai
 
@@ -404,6 +404,141 @@ In Lua: the module `haylen.animation` reaches it.
 | `add(name: string, node: object<BlendNode>, owner: owner)` | `handle<BlendNode>` | `frame` | `invalid`, `stale` | Adds a blend node under a name until its owner ends or it is removed. |
 | `remove(node: handle<BlendNode>)` | Nothing | `frame` | `stale` | Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node. |
 | `find(name: string)` | `object<BlendNode>` | `frame` | `notFound` | Finds a blend node by its name. |
+
+## The context animation3d
+
+The animation of 3D, which the built-in plugin `haylen.animation3d` provides, with the kinds of skeleton modifiers that plugins add by name: each one moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation3d`.
+
+### `haylen.animation3d.Skeleton3D`
+
+An interface. The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread. The C++ layer calls it through `animation3d::Skeleton3DClient` and implements it through `animation3d::Skeleton3DProvider`.
+
+In Lua: A script reads the bones of a skeleton from the `Skeleton3D` of `haylen.animation3d`, and only the modifiers of plugins receive this one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getBoneCount()` | `u64` | `frame` | None | Returns how many bones the skeleton holds. |
+| `getBone(bone: u64)` | `struct<Bone>` | `frame` | `notFound` | Returns a bone by its index. |
+| `findBone(name: string)` | `u64` | `frame` | `notFound` | Finds a bone by its name. |
+
+#### The struct `Skeleton3D.Transform` of animation3d
+
+A place, a turn and a scale, such as those of a bone in the space of its parent.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position in meters. |
+| `rotation` | `quat` | The rotation, a unit quaternion. |
+| `scale` | `vec3` | The scale along each axis. |
+
+#### The struct `Skeleton3D.Bone` of animation3d
+
+A bone of a skeleton.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the bone, which is unique in its skeleton and stays valid during the call that received the skeleton. |
+| `parent` | `i64` | The index of the parent, which is lower than the index of the bone, or -1 for a root. |
+| `rest` | `struct<Skeleton3D.Transform>` | The transform of the bone at rest, in the space of its parent. |
+
+### `haylen.animation3d.ModifierPose3D`
+
+An interface. The pose of a character that a skeleton modifier moves in one update, as the clips and the modifiers before it left it. A bone is an index of the skeleton that the modifier was bound to, and the space of the skeleton is the space of the node of the animator. The pose is valid during the call that received it, on the frame thread. The C++ layer calls it through `animation3d::ModifierPose3DClient` and implements it through `animation3d::ModifierPose3DProvider`.
+
+In Lua: The modifiers of a script move the `ModifierPose3D` of `haylen.animation3d`, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDeltaSeconds()` | `f32` | `frame` | None | Returns the seconds of the update. |
+| `getWorld()` | `struct<Skeleton3D.Transform>` | `frame` | None | Returns the transform that takes the space of the skeleton into the world. |
+| `getLocal(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
+| `setLocal(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
+| `getModel(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton. |
+| `setModel(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
+| `rotateModel(bone: u64, rotation: quat)` | Nothing | `frame` | `notFound` | Turns a bone around its own position by a rotation in the space of the skeleton, so the bones under it follow. |
+| `getBoneAxis(bone: u64)` | `vec3` | `frame` | `notFound` | Returns the direction from a bone toward its first child at rest, which joints twist around, or the y axis for a bone without a child away from it. |
+| `getTarget()` | `struct<Skeleton3D.Transform>` | `frame` | None | Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it. |
+| `toSkeleton(transform: struct<Skeleton3D.Transform>)` | `struct<Skeleton3D.Transform>` | `frame` | `unsupported` | Takes a transform in the world into the space of the skeleton, at any scale of the skeleton but zero, also one that differs between axes. |
+| `castGround(ray: struct<Ray>, categories: list<string>)` | `struct<GroundHit>` | `frame` | `invalid`, `unsupported` | Casts a ray against the ground under the character, which is the bodies of its physics world unless a plugin provides another ground, and finds the closest hit. It finds none in an app without a ground. Fails with `invalid` for a category that the app lacks. |
+| `readHand(handedness: enum<xr.Session.Handedness>, joints: sink<xr.Tracking.Joint>)` | `struct<xr.Tracking.Hand>` | `frame` | `notFound` | Reads a hand of the person that a session of XR tracks in this update. |
+| `readBody(joints: sink<xr.Tracking.BodyJoint>)` | Nothing | `frame` | `notFound` | Reads the joints of the body of the person that a session of XR tracks in this update. |
+| `readFace()` | `struct<TrackedFace>` | `frame` | `notFound` | Reads the face of the person that a session of XR tracks in this update. |
+
+#### The struct `ModifierPose3D.Ray` of animation3d
+
+A ray in the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `origin` | `vec3` | Where the ray starts, in meters in the world. |
+| `direction` | `vec3` | The direction of the ray, a unit vector. |
+| `length` | `f32` | How far the ray reaches, in meters. |
+
+#### The struct `ModifierPose3D.GroundHit` of animation3d
+
+Where a ray meets the ground.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the ray meets the ground, without which the other fields hold nothing. |
+| `point` | `vec3` | The point of the ground that the ray meets first, in meters in the world. |
+| `normal` | `vec3` | The normal of the ground at the point, a unit vector. |
+
+#### The struct `ModifierPose3D.TrackedFace` of animation3d
+
+A face that a session of XR tracks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `face` | `struct<xr.Tracking.Face>` | Where the face is in the space of the session, and how sure the runtime is of it. |
+| `weights` | `list<f32>` | How far the face makes each of the 52 expressions, from 0 to 1, in the order of `setFace` of `haylen.xr.Tracking`, which stays valid during the call that received the pose. |
+
+### `haylen.animation3d.SkeletonModifier3D`
+
+An interface. A kind of skeleton modifier of a plugin, which makes one modifier for each animator that an app adds it to. Every function runs on the frame thread, and a function that fails reaches the app as an error, while the pose of the character stays as its clips wrote it. The C++ layer calls it through `animation3d::SkeletonModifier3DClient` and implements it through `animation3d::SkeletonModifier3DProvider`.
+
+In Lua: A script adds a kind of its own with `animation3d.addModifierKind`, whose tables keep the functions of each modifier.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
+| `bind(modifier: u64, skeleton: object<Skeleton3D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
+| `apply(modifier: u64, pose: object<ModifierPose3D>)` | Nothing | `frame` | `failed` | Moves the bones of the pose for one update. |
+| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a spring that swings on, so an app that draws only what changed draws its next frame. |
+| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
+| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
+| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. |
+| `shiftOrigin(modifier: u64, offset: dvec3)` | Nothing | `frame` | `failed` | Moves the points of the world that a modifier keeps, such as those of a swinging chain, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves. |
+| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. |
+
+#### The struct `SkeletonModifier3D.Options` of animation3d
+
+What an app asks of a new modifier.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `description` | `variant` | The description that the app gave the animator, a map with the name of the kind under `kind` and the settings of the modifier, such as the names of its bones. |
+
+#### The struct `SkeletonModifier3D.Values` of animation3d
+
+A run of the values that a modifier keeps between updates.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `values` | `list<f32>` | The values. |
+
+### `haylen.animation3d.SkeletonModifiers3D`
+
+A registry service. The kinds of skeleton modifiers that plugins add by name, which the `kind` of a description names beside those of the engine, such as `twoBone` and `lookAt`. The C++ layer calls it through `animation3d::SkeletonModifiers3DClient` and implements it through `animation3d::SkeletonModifiers3DProvider`.
+
+In Lua: the module `haylen.animation3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, modifier: object<SkeletonModifier3D>, owner: owner)` | `handle<SkeletonModifier3D>` | `frame` | `invalid`, `stale` | Adds a kind under a name until its owner ends or it is removed. |
+| `remove(modifier: handle<SkeletonModifier3D>)` | Nothing | `frame` | `stale` | Removes a kind, whose modifiers then move nothing. |
 
 ## The context assets
 

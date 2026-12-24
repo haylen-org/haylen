@@ -6,6 +6,7 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
 #include "3d/animation/ScriptNodes3D.hpp"
+#include "3d/animation/SkeletonModifiers3DService.hpp"
 #include "haylen/3d/animation/CcdIk3D.hpp"
 #include "haylen/3d/animation/ConvertTransform3D.hpp"
 #include "haylen/3d/animation/CopyTransform3D.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/3d/animation/LimitRotation3D.hpp"
 #include "haylen/3d/animation/LookAt3D.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
+#include "haylen/3d/animation/SkeletonModifiers3DClient.hpp"
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/Timeline3D.hpp"
@@ -30,6 +32,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/xr/Session.hpp"
@@ -41,6 +44,7 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation3d");
     definition.setName("3D animation");
     definition.provide(*this);
+    definition.provide(SkeletonModifiers3DClient::kName, skeletonModifiersService->getObject());
     definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -48,7 +52,7 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
 }
 
-Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNodes3D>()) {}
+Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNodes3D>()), skeletonModifiersService(std::make_unique<SkeletonModifiers3DService>(skeletonModifiers)) {}
 
 Animation3DPlugin::~Animation3DPlugin() = default;
 
@@ -59,6 +63,7 @@ void Animation3DPlugin::start(core::Engine& engine) {
     types.add(animator);
     types.add(boneAttachment);
     addBuiltInModifiers();
+    skeletonModifiersService->start(engine.getKernel().getLifetimes());
     addTimelineType(engine);
 }
 
@@ -107,6 +112,7 @@ void Animation3DPlugin::stop(core::Engine&) {
     players.clear();
     batches.clear();
     timelines.clear();
+    skeletonModifiersService->stop();
     skeletonModifiers = {};
 }
 

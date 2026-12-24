@@ -1695,6 +1695,9 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Clip3D.cpp
     src/3d/animation/ClipPlayer3D.cpp
     src/3d/animation/ClipRetargeter3D.cpp
+    src/3d/animation/ContractModifierPose3D.cpp
+    src/3d/animation/ContractSkeleton3D.cpp
+    src/3d/animation/ContractSkeletonModifier3D.cpp
     src/3d/animation/ConvertTransform3D.cpp
     src/3d/animation/CopyTransform3D.cpp
     src/3d/animation/FabrikIk3D.cpp
@@ -1717,7 +1720,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/ScriptNodes3D.cpp
     src/3d/animation/Skeleton3D.cpp
     src/3d/animation/SkeletonModifier3D.cpp
-    src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonRest3D.cpp
+    src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonModifiers3DService.cpp src/3d/animation/SkeletonRest3D.cpp
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp
     src/3d/animation/Skinning3D.cpp

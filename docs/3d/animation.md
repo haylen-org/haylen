@@ -465,7 +465,7 @@ The built-in kinds solve inverse kinematics and constrain joints. A limb of two 
 
 A target is a node, which places it at every update while the node lives, or a place in the world that the app moves. The modifiers work in the space of the skeleton, which is the space of the node of the animator, so a character that walks and turns keeps its feet on the target. The weight of a modifier mixes what it writes with the pose before it, and `animator:fadeModifier(name, weight, seconds)` moves it evenly, so a foot leaves the ground in a jump and comes back on landing without a jump of the pose. The modifiers move a pose of their own that starts in every update from what the clips wrote, so they never build on what they wrote before, and a character without a clip still looks at its target. They run on the frame thread after the update phase of the node trees and before the nodes that follow a bone, since they read nodes and the modifiers of scripts run Lua. A modifier binds to the skeleton of its animator, so a new skeleton that lacks one of its bones is refused, and it belongs to one animator, so a clone of the node holds none, and C++ that adds one modifier to a second animator gets an error until the first one removes it or ends.
 
-A script adds a kind of its own with `animation3d.addModifierKind(name, factory, {owner})`, whose factory makes the table of each modifier from its description, and whose `apply(pose)` moves a `ModifierPose3D` with the local and model transforms of the bones. A kind of a script costs one Lua call for each modifier in every update, so a crowd keeps to the built-in kinds. C++ and plugins add kinds to the registry `Animation3DPlugin::getSkeletonModifiers()` with a function that makes a `SkeletonModifier3D` from a description, so a description names a kind of a plugin the same way. The ground that `footPlacement` and `pose:castGround` stand on is the source-only service `animation3d::Ground3D`, which the 3D physics plugin provides from the bodies of the physics world of each tree, so a plugin with a ground of its own, such as a terrain without bodies, provides the service in its place and every modifier stands on it.
+A script adds a kind of its own with `animation3d.addModifierKind(name, factory, {owner})`, whose factory makes the table of each modifier from its description, and whose `apply(pose)` moves a `ModifierPose3D` with the local and model transforms of the bones. A kind of a script costs one Lua call for each modifier in every update, so a crowd keeps to the built-in kinds. C++ that compiles with the engine adds kinds to the registry `Animation3DPlugin::getSkeletonModifiers()` with a function that makes a `SkeletonModifier3D` from a description, and [plugins of any language](#modifiers-of-plugins) add theirs through the plugin contract, so a description names every kind the same way. The ground that `footPlacement` and `pose:castGround` stand on is the source-only service `animation3d::Ground3D`, which the 3D physics plugin provides from the bodies of the physics world of each tree, so a plugin with a ground of its own, such as a terrain without bodies, provides the service in its place and every modifier stands on it.
 
 ```lua
 animation3d.addModifierKind('plant', function(description)
@@ -477,6 +477,61 @@ animation3d.addModifierKind('plant', function(description)
 end, {owner = self})
 animator:addModifier('plant', {kind = 'plant', bone = 'RightHand'}, {target = railGrip})
 ```
+
+### Modifiers of plugins
+
+A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update:
+
+```cpp
+#include "haylen/3d/animation/SkeletonModifier3DProvider.hpp"
+#include "haylen/3d/animation/SkeletonModifiers3DClient.hpp"
+
+class Drift final : public haylen::animation3d::SkeletonModifier3DProvider {
+  public:
+    std::uint64_t create(const haylen::animation3d::SkeletonModifier3DClient::Options& options) override {
+        drifts.emplace(++last, DriftSettings::read(options.description));
+        return last;
+    }
+
+    void bind(std::uint64_t modifier, haylen::animation3d::Skeleton3DClient skeleton) override {
+        DriftSettings& drift = drifts.at(modifier);
+        drift.index = skeleton.findBone(drift.bone);
+    }
+
+    void apply(std::uint64_t modifier, haylen::animation3d::ModifierPose3DClient pose) override {
+        const DriftSettings& drift = drifts.at(modifier);
+        haylen::animation3d::Skeleton3DClient::Transform bone = pose.getModel(drift.index);
+        bone.position = haylen::math::Vec3::lerp(bone.position, pose.getTarget().position, drift.share);
+        pose.setModel(drift.index, bone);
+    }
+
+    void destroy(std::uint64_t modifier) noexcept override {
+        drifts.erase(modifier);
+    }
+
+    // The kind keeps nothing between updates.
+    bool isMoving(std::uint64_t) noexcept override { return false; }
+    void reset(std::uint64_t) override {}
+    void save(std::uint64_t, HaylenSink) override {}
+    void restore(std::uint64_t, std::span<const float>) override {}
+    void shiftOrigin(std::uint64_t, haylen::math::DVec3) override {}
+
+  private:
+    std::unordered_map<std::uint64_t, DriftSettings> drifts;
+    std::uint64_t last = 0;
+};
+
+void StudioPlugin::start(haylen::core::Engine&) {
+    const haylen::animation3d::SkeletonModifiers3DClient modifiers(modifiersObject);
+    static_cast<void>(modifiers.add("studio.drift", drift.getClient(), owner));
+}
+```
+
+```lua
+animator:addModifier('drift', {kind = 'studio.drift', bone = 'RightHand', share = 0.5}, {target = railGrip})
+```
+
+A modifier that keeps values between updates, such as the swing of a chain, writes them in `save` and takes them back in `restore`, so the character [rolls back](#rolling-an-animator-back) with the rest of the game, and it answers `isMoving` with `true` while it swings on. A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
 
 ## Rolling an animator back
 

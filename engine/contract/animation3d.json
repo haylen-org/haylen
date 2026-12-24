@@ -1,0 +1,372 @@
+{
+  "context": "animation3d",
+  "documentation": "The animation of 3D, which the built-in plugin `haylen.animation3d` provides, with the kinds of skeleton modifiers that plugins add by name: each one moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture.",
+  "luaModules": ["haylen.animation3d"],
+  "interfaces": [
+    {
+      "name": "Skeleton3D",
+      "documentation": "The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.",
+      "lua": {"reason": "A script reads the bones of a skeleton from the `Skeleton3D` of `haylen.animation3d`, and only the modifiers of plugins receive this one."},
+      "structs": [
+        {
+          "name": "Transform",
+          "documentation": "A place, a turn and a scale, such as those of a bone in the space of its parent.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The position in meters."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation, a unit quaternion."},
+            {"name": "scale", "type": "vec3", "documentation": "The scale along each axis."}
+          ]
+        },
+        {
+          "name": "Bone",
+          "documentation": "A bone of a skeleton.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the bone, which is unique in its skeleton and stays valid during the call that received the skeleton."},
+            {"name": "parent", "type": "i64", "documentation": "The index of the parent, which is lower than the index of the bone, or -1 for a root."},
+            {"name": "rest", "type": "struct<Skeleton3D.Transform>", "documentation": "The transform of the bone at rest, in the space of its parent."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getBoneCount",
+          "documentation": "Returns how many bones the skeleton holds.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The count."}
+        },
+        {
+          "name": "getBone",
+          "documentation": "Returns a bone by its index.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone, below the count."}
+          ],
+          "returns": {"type": "struct<Bone>", "documentation": "The bone."}
+        },
+        {
+          "name": "findBone",
+          "documentation": "Finds a bone by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the bone."}
+          ],
+          "returns": {"type": "u64", "documentation": "The index of the bone."}
+        }
+      ]
+    },
+    {
+      "name": "ModifierPose3D",
+      "documentation": "The pose of a character that a skeleton modifier moves in one update, as the clips and the modifiers before it left it. A bone is an index of the skeleton that the modifier was bound to, and the space of the skeleton is the space of the node of the animator. The pose is valid during the call that received it, on the frame thread.",
+      "lua": {"reason": "The modifiers of a script move the `ModifierPose3D` of `haylen.animation3d`, which offers the same functions."},
+      "structs": [
+        {
+          "name": "Ray",
+          "documentation": "A ray in the world.",
+          "fields": [
+            {"name": "origin", "type": "vec3", "documentation": "Where the ray starts, in meters in the world."},
+            {"name": "direction", "type": "vec3", "documentation": "The direction of the ray, a unit vector."},
+            {"name": "length", "type": "f32", "documentation": "How far the ray reaches, in meters."}
+          ]
+        },
+        {
+          "name": "GroundHit",
+          "documentation": "Where a ray meets the ground.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether the ray meets the ground, without which the other fields hold nothing."},
+            {"name": "point", "type": "vec3", "documentation": "The point of the ground that the ray meets first, in meters in the world."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal of the ground at the point, a unit vector."}
+          ]
+        },
+        {
+          "name": "TrackedFace",
+          "documentation": "A face that a session of XR tracks.",
+          "fields": [
+            {"name": "face", "type": "struct<xr.Tracking.Face>", "documentation": "Where the face is in the space of the session, and how sure the runtime is of it."},
+            {"name": "weights", "type": "list<f32>", "documentation": "How far the face makes each of the 52 expressions, from 0 to 1, in the order of `setFace` of `haylen.xr.Tracking`, which stays valid during the call that received the pose."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDeltaSeconds",
+          "documentation": "Returns the seconds of the update.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The seconds."}
+        },
+        {
+          "name": "getWorld",
+          "documentation": "Returns the transform that takes the space of the skeleton into the world.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform of the skeleton."}
+        },
+        {
+          "name": "getLocal",
+          "documentation": "Returns the transform of a bone in the space of its parent.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."}
+          ],
+          "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
+        },
+        {
+          "name": "setLocal",
+          "documentation": "Sets the transform of a bone in the space of its parent, which the bones under it follow.",
+          "thread": "frame",
+          "errors": ["notFound", "unsupported"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."},
+            {"name": "transform", "type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
+          ]
+        },
+        {
+          "name": "getModel",
+          "documentation": "Returns the transform of a bone in the space of the skeleton.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."}
+          ],
+          "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
+        },
+        {
+          "name": "setModel",
+          "documentation": "Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform.",
+          "thread": "frame",
+          "errors": ["notFound", "unsupported"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."},
+            {"name": "transform", "type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
+          ]
+        },
+        {
+          "name": "rotateModel",
+          "documentation": "Turns a bone around its own position by a rotation in the space of the skeleton, so the bones under it follow.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation, a unit quaternion."}
+          ]
+        },
+        {
+          "name": "getBoneAxis",
+          "documentation": "Returns the direction from a bone toward its first child at rest, which joints twist around, or the y axis for a bone without a child away from it.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "bone", "type": "u64", "documentation": "The index of the bone."}
+          ],
+          "returns": {"type": "vec3", "documentation": "The direction in the space of the bone, a unit vector."}
+        },
+        {
+          "name": "getTarget",
+          "documentation": "Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform of the target."}
+        },
+        {
+          "name": "toSkeleton",
+          "documentation": "Takes a transform in the world into the space of the skeleton, at any scale of the skeleton but zero, also one that differs between axes.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "transform", "type": "struct<Skeleton3D.Transform>", "documentation": "The transform in the world."}
+          ],
+          "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform in the space of the skeleton."}
+        },
+        {
+          "name": "castGround",
+          "documentation": "Casts a ray against the ground under the character, which is the bodies of its physics world unless a plugin provides another ground, and finds the closest hit. It finds none in an app without a ground. Fails with `invalid` for a category that the app lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "ray", "type": "struct<Ray>", "documentation": "The ray in the world."},
+            {"name": "categories", "type": "list<string>", "documentation": "The categories of collision of the ground, or none for every category."}
+          ],
+          "returns": {"type": "struct<GroundHit>", "documentation": "The hit, or one that found nothing."}
+        },
+        {
+          "name": "readHand",
+          "documentation": "Reads a hand of the person that a session of XR tracks in this update.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "handedness", "type": "enum<xr.Session.Handedness>", "documentation": "Which hand, `left` or `right`."},
+            {"name": "joints", "type": "sink<xr.Tracking.Joint>", "documentation": "Receives the 26 joints of the hand in the order of `setHand` of `haylen.xr.Tracking`, in the space of the session."}
+          ],
+          "returns": {"type": "struct<xr.Tracking.Hand>", "documentation": "The hand, or a failure with `notFound` while no session tracks it."}
+        },
+        {
+          "name": "readBody",
+          "documentation": "Reads the joints of the body of the person that a session of XR tracks in this update.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "joints", "type": "sink<xr.Tracking.BodyJoint>", "documentation": "Receives the 22 joints of the body in the order of `setBody` of `haylen.xr.Tracking`, in the space of the session."}
+          ]
+        },
+        {
+          "name": "readFace",
+          "documentation": "Reads the face of the person that a session of XR tracks in this update.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [],
+          "returns": {"type": "struct<TrackedFace>", "documentation": "The face, or a failure with `notFound` while no session tracks one."}
+        }
+      ]
+    },
+    {
+      "name": "SkeletonModifier3D",
+      "documentation": "A kind of skeleton modifier of a plugin, which makes one modifier for each animator that an app adds it to. Every function runs on the frame thread, and a function that fails reaches the app as an error, while the pose of the character stays as its clips wrote it.",
+      "lua": {"reason": "A script adds a kind of its own with `animation3d.addModifierKind`, whose tables keep the functions of each modifier."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What an app asks of a new modifier.",
+          "fields": [
+            {"name": "description", "type": "variant", "documentation": "The description that the app gave the animator, a map with the name of the kind under `kind` and the settings of the modifier, such as the names of its bones."}
+          ]
+        },
+        {
+          "name": "Values",
+          "documentation": "A run of the values that a modifier keeps between updates.",
+          "fields": [
+            {"name": "values", "type": "list<f32>", "documentation": "The values."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take.",
+          "thread": "frame",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Options>", "documentation": "The description of the modifier."}
+          ],
+          "returns": {"type": "u64", "documentation": "The modifier, a number that the kind picks and that the other functions take."}
+        },
+        {
+          "name": "bind",
+          "documentation": "Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."},
+            {"name": "skeleton", "type": "object<Skeleton3D>", "documentation": "The skeleton, which is valid during the call."}
+          ]
+        },
+        {
+          "name": "apply",
+          "documentation": "Moves the bones of the pose for one update.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."},
+            {"name": "pose", "type": "object<ModifierPose3D>", "documentation": "The pose, which is valid during the call."}
+          ]
+        },
+        {
+          "name": "isMoving",
+          "documentation": "Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a spring that swings on, so an app that draws only what changed draws its next frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the modifier goes on moving the pose."}
+        },
+        {
+          "name": "reset",
+          "documentation": "Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."}
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."},
+            {"name": "values", "type": "sink<Values>", "documentation": "Receives the values in one or more runs, which the engine copies."}
+          ]
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."},
+            {"name": "values", "type": "list<f32>", "documentation": "The values in the order that `save` wrote them."}
+          ]
+        },
+        {
+          "name": "shiftOrigin",
+          "documentation": "Moves the points of the world that a modifier keeps, such as those of a swinging chain, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."},
+            {"name": "offset", "type": "dvec3", "documentation": "The offset in meters."}
+          ]
+        },
+        {
+          "name": "destroy",
+          "documentation": "Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "modifier", "type": "u64", "documentation": "The modifier."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "SkeletonModifiers3D",
+      "kind": "registry",
+      "documentation": "The kinds of skeleton modifiers that plugins add by name, which the `kind` of a description names beside those of the engine, such as `twoBone` and `lookAt`.",
+      "lua": {"module": "haylen.animation3d"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the kind, which starts with the id of the plugin and a dot, such as `mocap.retarget`, and which no other kind holds."},
+            {"name": "modifier", "type": "object<SkeletonModifier3D>", "documentation": "The kind, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<SkeletonModifier3D>", "documentation": "The handle of the kind, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind, whose modifiers then move nothing.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "modifier", "type": "handle<SkeletonModifier3D>", "documentation": "The handle of the kind."}
+          ]
+        }
+      ]
+    }
+  ]
+}

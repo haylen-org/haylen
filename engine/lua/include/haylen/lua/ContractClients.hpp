@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4473166bcb651136391e0405416655a46b9ac502750f1daed280c338c54f12a4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `817e804f439289cb4d8383287c6c6771a3e57537fb0ec91b0efd4286d6c6543e`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
 #include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
+#include "haylen/lua/3d/animation/SkeletonModifiers3DClientBinding.hpp"
 #include "haylen/lua/3d/gltf/ExtensionsClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorCall3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperation3DClientBinding.hpp"
@@ -237,6 +238,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ai::CurveShapeClientBinding::kMetatable, haylen::lua::ai::CurveShapeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::TracksClientBinding::kMetatable, haylen::lua::animation::TracksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::BlendNodesClientBinding::kMetatable, haylen::lua::animation::BlendNodesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::animation3d::SkeletonModifiers3DClientBinding::kMetatable, haylen::lua::animation3d::SkeletonModifiers3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SessionClientBinding::kMetatable, haylen::lua::audio::SessionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::OutputClientBinding::kMetatable, haylen::lua::audio::OutputClientBinding::getMethods());
