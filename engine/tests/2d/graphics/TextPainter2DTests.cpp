@@ -523,4 +523,20 @@ TEST_F(TextPainter2DTest, DrawsTheLinesOfTextOnAPathAlongEachLineOfThePath) {
     EXPECT_NEAR(underline.instances[1].position[1], 0.0F, 0.0001F);
 }
 
+// A ring that grows from nothing is far shorter than its text at first, and the underline goes around it once instead of a million times.
+TEST_F(TextPainter2DTest, DrawsTheLineOfTextAtMostOnceAroundAClosedPath) {
+    const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
+    const std::shared_ptr<text::Font> grid = makeGridFont(page);
+    const text::Style style{.size = 8.0F, .underline = true};
+    const std::shared_ptr<const text::Layout> layout = grid->layout("ABAB", style);
+    const std::array<math::Vec2, 4> ring{math::Vec2{0.0F, 0.0F}, math::Vec2{1e-6F, 0.0F}, math::Vec2{1e-6F, 1e-6F}, math::Vec2{0.0F, 1e-6F}};
+    TextPainter2D painter = makePainter();
+    painter.paintTextOnPath(*layout, TextPath2D(ring, true), style, {}, {});
+
+    // The first and the last piece may share the line that the underline starts in.
+    const TextPainter2D::Batch& underline = painter.getBatches().back();
+    EXPECT_GE(underline.instances.size(), 4U);
+    EXPECT_LE(underline.instances.size(), 5U);
+}
+
 } // namespace haylen::graphics2d

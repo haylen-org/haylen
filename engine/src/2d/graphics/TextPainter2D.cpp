@@ -317,14 +317,14 @@ void TextPainter2D::paintBoxes(const text::Layout& layout, bool underText, math:
     }
 }
 
-// A box on a path, such as an underline or a background, draws one piece along each line of the path that it covers, within the ends of an open path. Each piece starts within the first lap of a closed path, so the end of its line always lies past it.
+// A box on a path, such as an underline or a background, draws one piece along each line of the path that it covers, within the ends of an open path and once around a closed one. Each piece starts within the first lap of a closed path, so the end of its line always lies past it.
 void TextPainter2D::paintBoxOnPath(const math::Rect2D& rect, math::Color color) {
     const float length = path->getLength();
     float from = pathStart + rect.x * blockScale.x;
     float to = pathStart + rect.getRight() * blockScale.x;
     if (path->isClosed()) {
         const float wrapped = path->wrap(from);
-        to = wrapped + (to - from);
+        to = wrapped + std::min(to - from, length);
         from = wrapped;
     } else {
         from = std::max(from, 0.0F);
