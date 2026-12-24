@@ -199,6 +199,49 @@ scene.push({
 })
 ```
 
+## State graphs from plugins
+
+Plugins of every language that calls C make and play state graphs through two services of the [plugin contract](../tools/contract.md), with the same rules and words as scripts:
+
+| Service | What it does |
+| --- | --- |
+| `haylen.animation.StateGraphs` | Makes a graph from the JSON of a [`.animgraph`](../lua-api/animation.md#state-graph-descriptions) file and tells its states and its parameters. |
+| `haylen.animation.StateGraphPlayers` | Sets the parameters and fires the triggers of a player, moves it, enters a state or travels to one, tells where it stands and calls listeners on its changes of state. |
+
+The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes the player of a character, so the code of a plugin is the same in both dimensions. A player moves only when its owner calls `update`, once in each update of the game and before the animator moves, such as in a hook of the stage `haylen.stage.preUpdate`:
+
+```cpp
+#include "haylen/3d/animation/Animators3DClient.hpp"
+#include "haylen/animation/StateGraphPlayersClient.hpp"
+#include "haylen/animation/StateGraphsClient.hpp"
+
+void StudioPlugin::addWalker(std::uint64_t tree, std::uint64_t node) {
+    const haylen::animation::StateGraphsClient graphs(graphsObject);
+    const HaylenHandle graph = graphs.create(owner, {.document = R"({
+        "parameters": {"speed": 0, "jump": "trigger"},
+        "states": {"idle": {"clip": "idle"}, "walk": {"clip": "walk"}, "jump": {"clip": "jump"}},
+        "transitions": [
+            {"from": "idle", "to": "walk", "when": "speed > 0.1", "fade": 0.2},
+            {"from": "walk", "to": "idle", "when": "speed <= 0.1", "fade": 0.2},
+            {"from": "any", "to": "jump", "when": "jump", "fade": 0.1},
+            {"from": "jump", "to": "idle", "exitTime": 1}
+        ]
+    })"});
+    walker = haylen::animation3d::Animators3DClient(animatorsObject).makeStateGraphPlayer(tree, node, graph, owner);
+
+    // The player keeps the graph, so the plugin lets go of it.
+    graphs.release(graph);
+}
+
+void StudioPlugin::preUpdate(float deltaSeconds, float speed) {
+    const haylen::animation::StateGraphPlayersClient players(playersObject);
+    players.setParameter(walker, "speed", haylen::core::Variant::fromNumber(speed));
+    players.update(walker, deltaSeconds);
+}
+```
+
+Scripts and plugins share graphs and players. The function `getInstance` of both services hands an object to scripts as the `StateGraph` or the `StateGraphPlayer` that they know, and `fromInstance` takes one of a script, so a plugin moves the character of an app by the graph of the app. The function `getValue` of `haylen.assets.Assets` gives the graph of an `.animgraph` file.
+
 ## From C++
 
 The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, whose `follow` moves a clip to the share of a pass of another, the `StateGraph`, which `StateGraph::parse` reads from a JSON description through a `core::JsonReader` that names the document, the `BlendTree` of a state, which evaluates into `BlendTree::Leaf` values, and the `StateGraphPlayer`, whose `travel` follows the route that `StateGraph::findRoute` finds. A player drives a `StateGraphPlayer::Target`, an interface of eight methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, whose `play` takes the `StateGraph::Fade` of the transition with its seconds, `curve` and `sync` and whose `blend` takes the leaves of the trees with the share they take together, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The plugin adds the asset type `stateGraph`, which reads `.animgraph` files into a `std::shared_ptr<StateGraph>` and reloads a changed file through `StateGraph::replace`, which every `StateGraphPlayer` of the graph follows, so code that changes a graph it made itself calls it too. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.

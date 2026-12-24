@@ -1005,6 +1005,47 @@
           ]
         },
         {
+          "name": "makeStateGraphPlayer",
+          "documentation": "Makes a player that plays a state graph on the clip of the animator, or on one of its layers, so players on several layers make layers of states. It enters the initial state. Fails with `invalid` for a clip that the skeleton lacks and for a blend tree on a layer.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "graph",
+              "type": "handle<animation.StateGraph>",
+              "documentation": "The graph, one of `haylen.animation.StateGraphs`."
+            },
+            {
+              "name": "layer",
+              "type": "string",
+              "documentation": "The name of the layer, or an empty text for the clip of the animator."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the player, or 0 to keep it until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<animation.StateGraphPlayer>",
+            "documentation": "The player, which `haylen.animation.StateGraphPlayers` moves and releases."
+          }
+        },
+        {
           "name": "makeSnapshotPart",
           "documentation": "Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.",
           "thread": "frame",

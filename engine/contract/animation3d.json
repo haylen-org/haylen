@@ -1112,6 +1112,19 @@
           ]
         },
         {
+          "name": "makeStateGraphPlayer",
+          "documentation": "Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator."},
+            {"name": "graph", "type": "handle<animation.StateGraph>", "documentation": "The graph, one of `haylen.animation.StateGraphs`."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the player, or 0 to keep it until it is released."}
+          ],
+          "returns": {"type": "handle<animation.StateGraphPlayer>", "documentation": "The player, which `haylen.animation.StateGraphPlayers` moves and releases."}
+        },
+        {
           "name": "makeSnapshotPart",
           "documentation": "Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.",
           "thread": "frame",

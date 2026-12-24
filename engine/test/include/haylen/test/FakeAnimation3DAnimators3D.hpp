@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `b263749cf46a7f7bf833f72b0fadd57a667764fb40bb6b1ef651a0028201d4ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2f2d6d44c79007db458bce2072dc3e3f03d925a4133493cf3b235e337ffd9d05`.
 #pragma once
 
 #include <functional>
@@ -34,6 +34,7 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
         std::function<void(std::uint64_t tree, std::uint64_t node, HaylenSink bones)> getBones;
         std::function<void(std::uint64_t tree, std::uint64_t node, haylen::animation3d::Animators3DClient::PoseSpace space, varn_dataview* values)> readPose;
         std::function<void(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner)> listen;
+        std::function<HaylenHandle(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner)> makeStateGraphPlayer;
         std::function<haylen::core::SnapshotPartClient(std::uint64_t tree, std::uint64_t node, HaylenOwner owner)> makeSnapshotPart;
     };
 
@@ -183,6 +184,14 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
             return;
         }
         haylen::core::ContractCallback(heard).release();
+    }
+
+    [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) override {
+        calls.emplace_back("makeStateGraphPlayer");
+        if (answers.makeStateGraphPlayer) {
+            return answers.makeStateGraphPlayer(tree, node, graph, owner);
+        }
+        return {};
     }
 
     [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {

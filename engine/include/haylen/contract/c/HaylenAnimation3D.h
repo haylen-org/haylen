@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `fa3bd8970466d896efd9d58c22bde746cd1d180b2bf3c02c3f24a45d13a7614b`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2cb2754dccfa22cece8d1c26244052dab8cb82eed0ab6b71b34efccb0fa7e1db`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -318,6 +318,8 @@ typedef struct HaylenAnimation3DAnimators3DTable {
     HaylenResult (*readPose)(void* self, uint64_t tree, uint64_t node, uint32_t space, varn_dataview* values, HaylenError* error);
     // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks.
+    HaylenResult (*makeStateGraphPlayer)(void* self, uint64_t tree, uint64_t node, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
     HaylenResult (*makeSnapshotPart)(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenObject* result, HaylenError* error);
 } HaylenAnimation3DAnimators3DTable;

@@ -22,7 +22,10 @@ template <typename Provider, typename Client> class NamedRegistry;
 
 namespace haylen::animation {
 
-// The built-in plugin `haylen.animation`, which keeps the tracks and the blend nodes that plugins add by name for the animators of both dimensions, through the registries `haylen.animation.Tracks` and `haylen.animation.BlendNodes`.
+class StateGraphPlayersService;
+class StateGraphsService;
+
+// The built-in plugin `haylen.animation`, which keeps the tracks and the blend nodes that plugins add by name for the animators of both dimensions, through the registries `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, and which adds the asset type `stateGraph` and, through `haylen.animation.StateGraphs` and `haylen.animation.StateGraphPlayers`, makes the state graphs of plugins and moves their players.
 class AnimationPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.animation.Animation";
@@ -63,6 +66,8 @@ class AnimationPlugin final : public core::Plugin {
 
     std::unique_ptr<core::NamedRegistry<TracksProvider, TrackClient>> tracks;
     std::unique_ptr<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>> blendNodes;
+    std::unique_ptr<StateGraphsService> stateGraphs;
+    std::unique_ptr<StateGraphPlayersService> stateGraphPlayers;
     HaylenObject lifetimesObject{};
 };
 

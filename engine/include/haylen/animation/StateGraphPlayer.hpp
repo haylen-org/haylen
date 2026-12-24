@@ -14,11 +14,17 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation {
 
 // Runs a state graph on a target that plays the clips its states name, such as a sprite animator, one sprite of an animated batch, one layer of a 2D animator or a 3D animator. A player keeps the values of the parameters and the state, picks the point of a directional blend space by its vector, evaluates the blend tree of a state into the leaves that a target blends, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads, or the next transition of the way that `travel` follows. It switches the clips of its target and hands it the leaves of its trees, and never advances it, so the target updates as it always does. A player follows `StateGraph::replace` of its graph, such as the reload of a changed file: it refuses a graph that its target cannot play, as its constructor does, and then keeps the values of the parameters that the new graph names with the same kind and its state where the new graph holds a state of that path, with its time and the clip it plays unless the state plays another one now, or enters the initial state otherwise, while a way that `travel` follows ends.
-class StateGraphPlayer final {
+class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPlayer> {
   public:
+    static void describe(core::TypeBuilder<StateGraphPlayer>& type);
+
     // What a player drives, which each animator of both dimensions implements for itself.
     class Target {
       public:

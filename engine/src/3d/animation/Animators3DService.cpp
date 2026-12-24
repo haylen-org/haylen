@@ -1,12 +1,14 @@
 #include "3d/animation/Animators3DService.hpp"
 
 #include <format>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "3d/animation/ContractSkeleton3D.hpp"
+#include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
@@ -112,6 +114,10 @@ void Animators3DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
         }
     });
     // clang-format on
+}
+
+HaylenHandle Animators3DService::makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) {
+    return animation::ContractStateGraphs::makePlayer(getEngine(), graph, std::make_shared<Animator3D::StateGraphTarget>(find(tree, node)), owner);
 }
 
 std::shared_ptr<const nodes::ComponentType> Animators3DService::getAnimatorType() const {

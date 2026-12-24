@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 #include "animation/AnimatorsService.hpp"
 #include "haylen/2d/animation/Animator2D.hpp"
@@ -35,6 +36,7 @@ class Animators2DService final : public animation::AnimatorsService<AnimatorType
 
     void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) override;
     void readPose(std::uint64_t tree, std::uint64_t node, Animators2DClient::PoseSpace space, varn_dataview* values) override;
+    [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, std::string_view layer, HaylenOwner owner) override;
 
   private:
     // The floats of a bone that `readPose` writes.

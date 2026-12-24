@@ -543,7 +543,7 @@ Plugins of every language that calls C work on the characters of an app through 
 | `haylen.animation3d.Skeletons3D` | Makes a skeleton from its bones, each after its parent. |
 | `haylen.animation3d.Clips3D` | Makes a clip from its tracks and events in memory, such as a take of a motion capture or the face that a voice drives. |
 
-The service `Animators3D` gives the animator its skeleton and its clips, crossfades between them, adds, fades and removes layers and modifiers, sets the blend and its parameter, moves the speed evenly with `fadeSpeed`, and takes the [root motion](#root-motion) out of the pose. It also hands over the bones, reads the whole pose in one call and tells of the events. The name of the clip, the time and the speed are properties of the component `animator3d`, which `haylen.nodes.Trees` sets.
+The service `Animators3D` gives the animator its skeleton and its clips, crossfades between them, adds, fades and removes layers and modifiers, sets the blend and its parameter, moves the speed evenly with `fadeSpeed`, and takes the [root motion](#root-motion) out of the pose. It also makes the player of a [state graph](../core/animation.md#state-graphs-from-plugins), hands over the bones, reads the whole pose in one call and tells of the events. The name of the clip, the time and the speed are properties of the component `animator3d`, which `haylen.nodes.Trees` sets.
 
 This plugin plays a take that it recorded. The animator keeps the clip, so the plugin lets go of its handle at once:
 

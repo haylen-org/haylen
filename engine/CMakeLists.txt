@@ -294,10 +294,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/UtilitySelectorsService.cpp
   src/animation/AnimationPlugin.cpp
   src/animation/BlendTree.cpp
+  src/animation/ContractStateGraphs.cpp
   src/animation/ModifierKinds.cpp
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp
+  src/animation/StateGraphPlayersService.cpp
+  src/animation/StateGraphsService.cpp
   src/assets/AssetIds.cpp
   src/assets/AssetsService.cpp
   src/assets/ContractAsset.cpp

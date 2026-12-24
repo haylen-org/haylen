@@ -35,14 +35,19 @@ template <typename T> class SharedEntries final {
         return entries.add(std::move(object), engine->getKernel().getLifetimes().toLifetime(owner));
     }
 
-    // Returns the object of a handle as the contract hands it out. Throws `ContractError` with `HAYLEN_RESULT_STALE` for a handle that was released or whose owner ended.
-    [[nodiscard]] HaylenInstance getInstance(HaylenHandle handle) const {
+    // Returns the object of a handle, which the pointer keeps while a call runs that may release the handle. Throws `ContractError` with `HAYLEN_RESULT_STALE` for a handle that was released or whose owner ended.
+    [[nodiscard]] std::shared_ptr<T> get(HaylenHandle handle) const {
         const std::shared_ptr<T>* found = entries.find(handle);
         if (found == nullptr) {
             throw ContractError(HAYLEN_RESULT_STALE, std::format("The {} {} was released or its owner ended.", word, handle));
         }
 
-        return {.type = engine->getTypes().get<T>().getId(), .pointer = found->get()};
+        return *found;
+    }
+
+    // Returns the object of a handle as the contract hands it out. Throws as `get` does.
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle handle) const {
+        return {.type = engine->getTypes().get<T>().getId(), .pointer = get(handle).get()};
     }
 
     // Shares an object that a script, C++ or another service hands over. Throws `ContractError` with `HAYLEN_RESULT_INVALID` for an object of another type.

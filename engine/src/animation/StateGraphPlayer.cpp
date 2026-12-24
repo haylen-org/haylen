@@ -7,9 +7,14 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Easing.hpp"
 
 namespace haylen::animation {
+
+void StateGraphPlayer::describe(core::TypeBuilder<StateGraphPlayer>& type) {
+    type.name("StateGraphPlayer");
+}
 
 StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph, std::shared_ptr<Target> playTarget) : graph(std::move(stateGraph)), target(std::move(playTarget)) {
     if (!target) {

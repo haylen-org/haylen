@@ -1,10 +1,13 @@
 #include "2d/animation/Animators2DService.hpp"
 
 #include <format>
+#include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 #include "2d/animation/ContractSkeleton2D.hpp"
+#include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
@@ -59,6 +62,10 @@ void Animators2DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
         }
     });
     // clang-format on
+}
+
+HaylenHandle Animators2DService::makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, std::string_view layer, HaylenOwner owner) {
+    return animation::ContractStateGraphs::makePlayer(getEngine(), graph, std::make_shared<Animator2D::StateGraphTarget>(find(tree, node), std::string(layer)), owner);
 }
 
 std::shared_ptr<const nodes::ComponentType> Animators2DService::getAnimatorType() const {

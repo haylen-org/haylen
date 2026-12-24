@@ -3,18 +3,24 @@
 #include <memory>
 #include <string_view>
 
+#include "animation/StateGraphPlayersService.hpp"
+#include "animation/StateGraphsService.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
 #include "haylen/animation/StateGraph.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/animation/StateGraphPlayersClient.hpp"
+#include "haylen/animation/StateGraphsClient.hpp"
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/NamedRegistry.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::animation {
 
-AnimationPlugin::AnimationPlugin() : tracks(std::make_unique<core::NamedRegistry<TracksProvider, TrackClient>>("animation track", "effects.glow", TracksClient::kName)), blendNodes(std::make_unique<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>>("blend node", "locomotion.walk", BlendNodesClient::kName)) {}
+AnimationPlugin::AnimationPlugin() : tracks(std::make_unique<core::NamedRegistry<TracksProvider, TrackClient>>("animation track", "effects.glow", TracksClient::kName)), blendNodes(std::make_unique<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>>("blend node", "locomotion.walk", BlendNodesClient::kName)), stateGraphs(std::make_unique<StateGraphsService>()), stateGraphPlayers(std::make_unique<StateGraphPlayersService>()) {}
 
 AnimationPlugin::~AnimationPlugin() = default;
 
@@ -24,6 +30,8 @@ void AnimationPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(TracksClient::kName, tracks->getObject());
     definition.provide(BlendNodesClient::kName, blendNodes->getObject());
+    definition.provide(StateGraphsClient::kName, stateGraphs->getObject());
+    definition.provide(StateGraphPlayersClient::kName, stateGraphPlayers->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
 }
 
@@ -31,6 +39,10 @@ void AnimationPlugin::start(core::Engine& engine) {
     const core::LifetimesClient lifetimes(lifetimesObject);
     tracks->start(lifetimes);
     blendNodes->start(lifetimes);
+    engine.getTypes().add<StateGraph>();
+    engine.getTypes().add<StateGraphPlayer>();
+    stateGraphs->start(engine);
+    stateGraphPlayers->start(engine);
     addStateGraphType(engine);
 }
 
@@ -51,6 +63,7 @@ void AnimationPlugin::addStateGraphType(core::Engine& engine) {
             graph->replace(StateGraph::parse(core::JsonReader(document, request.path)));
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<StateGraph>, StateGraph>("stateGraph", engine.getTypes(), [](StateGraph& graph, const assets::Manager::Request&) { return graph.shared_from_this(); });
     // clang-format on
 }
 
@@ -60,6 +73,8 @@ core::Json AnimationPlugin::readDocument(std::span<const std::uint8_t> bytes, co
 }
 
 void AnimationPlugin::stop(core::Engine&) {
+    stateGraphPlayers->stop();
+    stateGraphs->stop();
     blendNodes->stop();
     tracks->stop();
 }

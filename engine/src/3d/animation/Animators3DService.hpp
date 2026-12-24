@@ -45,6 +45,7 @@ class Animators3DService final : public animation::AnimatorsService<AnimatorType
     [[nodiscard]] Animators3DClient::RootDelta getRootDelta(std::uint64_t tree, std::uint64_t node) override;
     void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) override;
     void readPose(std::uint64_t tree, std::uint64_t node, Animators3DClient::PoseSpace space, varn_dataview* values) override;
+    [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) override;
 
   private:
     using BoneFloats = std::span<float, Pose3D::kTransformFloats>;

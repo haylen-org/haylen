@@ -1,6 +1,6 @@
 {
   "context": "animation",
-  "documentation": "The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.",
+  "documentation": "The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk, and with the state graphs that pick what a character plays.",
   "luaModules": ["haylen.animation"],
   "enums": [
     {
@@ -320,6 +320,265 @@
             {"name": "name", "type": "string", "documentation": "The name of the blend node."}
           ],
           "returns": {"type": "object<BlendNode>", "documentation": "The blend node."}
+        }
+      ]
+    },
+    {
+      "name": "StateGraphs",
+      "kind": "singleton",
+      "documentation": "The state graphs that plugins make while the app runs, such as those of a kit of characters or of an editor, and those of the files that the app loads. A graph holds the states of a character, the clip or the blend tree that each one plays and the transitions between them, checked once, and any number of players of both dimensions share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it.",
+      "lua": {"reason": "Scripts make graphs with `animation.newStateGraph` of `haylen.animation`."},
+      "enums": [
+        {
+          "name": "Kind",
+          "documentation": "What a parameter holds.",
+          "values": [
+            {"name": "number", "documentation": "A number, such as a speed."},
+            {"name": "boolean", "documentation": "A boolean, such as whether a character stands on the ground."},
+            {"name": "trigger", "documentation": "A signal that stays set until a transition takes it, such as a jump."},
+            {"name": "vector", "documentation": "A vector of two numbers, such as the direction that a character faces."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a graph is made of.",
+          "fields": [
+            {"name": "document", "type": "string", "documentation": "The JSON of a `.animgraph` file, whose keys the page of `haylen.animation` lists."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "A state of a graph.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The path of the state, with the names of the machines that hold it in front, such as `combat/slash`."}
+          ]
+        },
+        {
+          "name": "Parameter",
+          "documentation": "A parameter of a graph.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the parameter."},
+            {"name": "kind", "type": "enum<Kind>", "documentation": "What it holds."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a graph. Fails with `invalid` for a text that is no JSON and for a state, a transition, a condition or a parameter that the graph cannot hold, with the sentence that names it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner of the graph, or 0 to keep it until it is released."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The description of the graph."}
+          ],
+          "returns": {"type": "handle<StateGraph>", "documentation": "The graph."}
+        },
+        {
+          "name": "getStates",
+          "documentation": "Hands over the states of a graph in the order of the description, those of a machine after one another.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "graph", "type": "handle<StateGraph>", "documentation": "The handle."},
+            {"name": "states", "type": "sink<State>", "documentation": "Receives the states."}
+          ]
+        },
+        {
+          "name": "getParameters",
+          "documentation": "Hands over the parameters of a graph.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "graph", "type": "handle<StateGraph>", "documentation": "The handle."},
+            {"name": "parameters", "type": "sink<Parameter>", "documentation": "Receives the parameters."}
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a graph as an object of the registered type `StateGraph`, which an event, a result of a method or a value of a module hands to scripts, where it is the `StateGraph` of `haylen.animation`. An asset type of a plugin whose `value` is `StateGraph` hands it out too. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "graph", "type": "handle<StateGraph>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a graph that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `StateGraph`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<StateGraph>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a graph go, which its players keep for as long as they play it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "graph", "type": "handle<StateGraph>", "documentation": "The handle."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "StateGraphPlayers",
+      "kind": "singleton",
+      "documentation": "The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.",
+      "lua": {"reason": "Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions."},
+      "enums": [
+        {
+          "name": "Event",
+          "documentation": "What a player reports.",
+          "values": [
+            {"name": "stateChanged", "documentation": "It left a state and entered another one."},
+            {"name": "update", "documentation": "It starts an update, before it reads a parameter, so a listener sets there a parameter that a condition cannot compute, such as a distance to the ground."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "State",
+          "documentation": "Where a player stands.",
+          "fields": [
+            {"name": "state", "type": "string", "documentation": "The path of the state, with the names of the machines that hold it in front, such as `combat/slash`."},
+            {"name": "stateTime", "type": "f32", "documentation": "The seconds since the player entered the state."},
+            {"name": "clip", "type": "string", "documentation": "The clip that plays, which is the heaviest clip of the blend tree of a state that plays one."},
+            {"name": "traveling", "type": "bool", "documentation": "Whether the player follows a way that `travel` set."}
+          ]
+        },
+        {
+          "name": "Moment",
+          "documentation": "What a listener of a player hears.",
+          "fields": [
+            {"name": "event", "type": "enum<Event>", "documentation": "What happened."},
+            {"name": "from", "type": "string", "documentation": "The path of the state that the player left, for `stateChanged`."},
+            {"name": "to", "type": "string", "documentation": "The path of the state that the player entered, for `stateChanged`."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update, for `update`."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setParameter",
+          "documentation": "Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "name", "type": "string", "documentation": "The name of the parameter."},
+            {"name": "value", "type": "variant", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getParameter",
+          "documentation": "Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "name", "type": "string", "documentation": "The name of the parameter."}
+          ],
+          "returns": {"type": "variant", "documentation": "The value."}
+        },
+        {
+          "name": "trigger",
+          "documentation": "Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "name", "type": "string", "documentation": "The name of the trigger."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Takes at most one transition, whose condition holds or that a way leads through, turns a blend space to its vector and blends the clips of a tree. Fails with `failed` for a listener that fails and for an animator whose node is gone.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."}
+          ]
+        },
+        {
+          "name": "enter",
+          "documentation": "Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "state", "type": "string", "documentation": "The path of the state, or of a machine, which enters its initial state."}
+          ]
+        },
+        {
+          "name": "travel",
+          "documentation": "Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "state", "type": "string", "documentation": "The path of the state, or of a machine, which enters its initial state."}
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns where a player stands, whose texts are valid until the player moves.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "struct<State>", "documentation": "The state."}
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."},
+            {"name": "event", "type": "enum<Event>", "documentation": "The kind of the event."},
+            {"name": "heard", "type": "callback<Moment>", "documentation": "The listener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the player."}
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a player as an object of the registered type `StateGraphPlayer`, which an event, a result of a method or a value of a module hands to scripts, where it is the `StateGraphPlayer` of `haylen.animation`. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a player that a script or C++ handed over as an object of the registered type `StateGraphPlayer`, which both sides then share, such as the player of a character whose parameters a plugin sets. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<StateGraphPlayer>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a player go, whose animator goes on with the clip that it plays.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<StateGraphPlayer>", "documentation": "The handle."}
+          ]
         }
       ]
     }

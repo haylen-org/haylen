@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -18,11 +19,17 @@
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation {
 
 // The states of an animated character and the rules that move between them, checked once, which the animators of 2D and of 3D share, read from a description or a `.animgraph` file: parameters (numbers, booleans, triggers and vectors), states that play a clip, the points of a directional blend space, which places clips at the directions of a vector parameter, or a blend tree, submachines whose states join the graph under the path of the machine, such as `combat/slash`, and transitions with a condition, an exit time, a fade and a priority, from a state, from a machine or from any state of a machine. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them in C++, while a condition that they cannot express reads a parameter that a source of the player sets on `StateGraphPlayer::updating`.
-class StateGraph final {
+class StateGraph final : public assets::SharedAsset<StateGraph> {
   public:
+    static void describe(core::TypeBuilder<StateGraph>& type);
+
     // The `from` of a transition that leaves every other state of its machine, which is why no state takes this name.
     static constexpr std::string_view kAnyState = "any";
 

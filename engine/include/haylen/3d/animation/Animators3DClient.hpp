@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `13ffc9a093ecd651316ce40384d2fccbe7862b5f739cd151c509fb66a27718a4`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `b0588a6f3e84f0cf030944a13bc6d2d9601203d483e8affbb376fa02de6b2476`.
 #pragma once
 
 #include <array>
@@ -283,6 +283,14 @@ class Animators3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
         failure.check(code, kName, "listen");
+    }
+
+    [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeStateGraphPlayer(self, tree, node, graph, owner, &result, failure.getError());
+        failure.check(code, kName, "makeStateGraphPlayer");
+        return result;
     }
 
     [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) const {

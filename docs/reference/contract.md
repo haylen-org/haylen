@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 392 of the contract.
+The engine follows version 393 of the contract.
 
 ## The context ai
 
@@ -334,7 +334,7 @@ The option that a selector chose.
 
 ## The context animation
 
-The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.
+The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk, and with the state graphs that pick what a character plays.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation`.
 
@@ -483,6 +483,108 @@ In Lua: the module `haylen.animation` reaches it.
 | `remove(node: handle<BlendNode>)` | Nothing | `frame` | `stale` | Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node. |
 | `find(name: string)` | `object<BlendNode>` | `frame` | `notFound` | Finds a blend node by its name. |
 
+### `haylen.animation.StateGraphs`
+
+A singleton service. The state graphs that plugins make while the app runs, such as those of a kit of characters or of an editor, and those of the files that the app loads. A graph holds the states of a character, the clip or the blend tree that each one plays and the transitions between them, checked once, and any number of players of both dimensions share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it. The C++ layer calls it through `animation::StateGraphsClient` and implements it through `animation::StateGraphsProvider`.
+
+In Lua: Scripts make graphs with `animation.newStateGraph` of `haylen.animation`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<StateGraph>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a graph. Fails with `invalid` for a text that is no JSON and for a state, a transition, a condition or a parameter that the graph cannot hold, with the sentence that names it. |
+| `getStates(graph: handle<StateGraph>, states: sink<State>)` | Nothing | `frame` | `stale` | Hands over the states of a graph in the order of the description, those of a machine after one another. |
+| `getParameters(graph: handle<StateGraph>, parameters: sink<Parameter>)` | Nothing | `frame` | `stale` | Hands over the parameters of a graph. |
+| `getInstance(graph: handle<StateGraph>)` | `instance` | `frame` | `stale` | Returns a graph as an object of the registered type `StateGraph`, which an event, a result of a method or a value of a module hands to scripts, where it is the `StateGraph` of `haylen.animation`. An asset type of a plugin whose `value` is `StateGraph` hands it out too. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<StateGraph>` | `frame` | `invalid`, `stale` | Returns a handle of a graph that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `StateGraph`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(graph: handle<StateGraph>)` | Nothing | `frame` | `stale` | Lets a graph go, which its players keep for as long as they play it. |
+
+#### The enum `StateGraphs.Kind` of animation
+
+What a parameter holds.
+
+| Value | Description |
+| --- | --- |
+| `number` | A number, such as a speed. |
+| `boolean` | A boolean, such as whether a character stands on the ground. |
+| `trigger` | A signal that stays set until a transition takes it, such as a jump. |
+| `vector` | A vector of two numbers, such as the direction that a character faces. |
+
+#### The struct `StateGraphs.Options` of animation
+
+What a graph is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `document` | `string` | The JSON of a `.animgraph` file, whose keys the page of `haylen.animation` lists. |
+
+#### The struct `StateGraphs.State` of animation
+
+A state of a graph.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The path of the state, with the names of the machines that hold it in front, such as `combat/slash`. |
+
+#### The struct `StateGraphs.Parameter` of animation
+
+A parameter of a graph.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the parameter. |
+| `kind` | `enum<Kind>` | What it holds. |
+
+### `haylen.animation.StateGraphPlayers`
+
+A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
+
+In Lua: Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setParameter(player: handle<StateGraphPlayer>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite. |
+| `getParameter(player: handle<StateGraphPlayer>, name: string)` | `variant` | `frame` | `invalid`, `stale` | Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks. |
+| `trigger(player: handle<StateGraphPlayer>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger. |
+| `update(player: handle<StateGraphPlayer>, deltaSeconds: f32)` | Nothing | `frame` | `stale`, `failed` | Takes at most one transition, whose condition holds or that a way leads through, turns a blend space to its vector and blends the clips of a tree. Fails with `failed` for a listener that fails and for an animator whose node is gone. |
+| `enter(player: handle<StateGraphPlayer>, state: string)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks. |
+| `travel(player: handle<StateGraphPlayer>, state: string)` | Nothing | `frame` | `invalid`, `stale` | Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to. |
+| `getState(player: handle<StateGraphPlayer>)` | `struct<State>` | `frame` | `stale` | Returns where a player stands, whose texts are valid until the player moves. |
+| `listen(player: handle<StateGraphPlayer>, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player. |
+| `getInstance(player: handle<StateGraphPlayer>)` | `instance` | `frame` | `stale` | Returns a player as an object of the registered type `StateGraphPlayer`, which an event, a result of a method or a value of a module hands to scripts, where it is the `StateGraphPlayer` of `haylen.animation`. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<StateGraphPlayer>` | `frame` | `invalid`, `stale` | Returns a handle of a player that a script or C++ handed over as an object of the registered type `StateGraphPlayer`, which both sides then share, such as the player of a character whose parameters a plugin sets. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(player: handle<StateGraphPlayer>)` | Nothing | `frame` | `stale` | Lets a player go, whose animator goes on with the clip that it plays. |
+
+#### The enum `StateGraphPlayers.Event` of animation
+
+What a player reports.
+
+| Value | Description |
+| --- | --- |
+| `stateChanged` | It left a state and entered another one. |
+| `update` | It starts an update, before it reads a parameter, so a listener sets there a parameter that a condition cannot compute, such as a distance to the ground. |
+
+#### The struct `StateGraphPlayers.State` of animation
+
+Where a player stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `string` | The path of the state, with the names of the machines that hold it in front, such as `combat/slash`. |
+| `stateTime` | `f32` | The seconds since the player entered the state. |
+| `clip` | `string` | The clip that plays, which is the heaviest clip of the blend tree of a state that plays one. |
+| `traveling` | `bool` | Whether the player follows a way that `travel` set. |
+
+#### The struct `StateGraphPlayers.Moment` of animation
+
+What a listener of a player hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `event` | `enum<Event>` | What happened. |
+| `from` | `string` | The path of the state that the player left, for `stateChanged`. |
+| `to` | `string` | The path of the state that the player entered, for `stateChanged`. |
+| `deltaSeconds` | `f32` | The seconds of the update, for `update`. |
+
 ## The context animation2d
 
 The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.
@@ -606,6 +708,7 @@ In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.a
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton2D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
 | `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+| `makeStateGraphPlayer(tree: u64, node: u64, graph: handle<animation.StateGraph>, layer: string, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `notFound`, `stale`, `invalid` | Makes a player that plays a state graph on the clip of the animator, or on one of its layers, so players on several layers make layers of states. It enters the initial state. Fails with `invalid` for a clip that the skeleton lacks and for a blend tree on a layer. |
 | `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Animators2D.PoseSpace` of animation2d
@@ -882,6 +985,7 @@ In Lua: A script holds the animator itself, the `Animator3D` that `animation3d.a
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton3D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
 | `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+| `makeStateGraphPlayer(tree: u64, node: u64, graph: handle<animation.StateGraph>, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `notFound`, `stale`, `invalid` | Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks. |
 | `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The enum `Animators3D.PoseSpace` of animation3d

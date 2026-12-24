@@ -1,8 +1,5 @@
 #include "haylen/animation/StateGraph.hpp"
 
-#include "haylen/core/EnumTable.hpp"
-#include "haylen/core/FailureList.hpp"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -11,6 +8,10 @@
 #include <numbers>
 #include <stdexcept>
 #include <utility>
+
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FailureList.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::animation {
 
@@ -401,6 +402,10 @@ class StateGraph::Reader final {
     std::optional<core::JsonReader> trees;
     std::vector<Ordered> ordered;
 };
+
+void StateGraph::describe(core::TypeBuilder<StateGraph>& type) {
+    type.name("StateGraph");
+}
 
 StateGraph StateGraph::parse(const core::JsonReader& description) {
     description.requireObject({"parameters", "trees", "states", "transitions", "initial"});

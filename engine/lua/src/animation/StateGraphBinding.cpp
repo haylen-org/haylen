@@ -14,6 +14,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -214,6 +215,8 @@ int StateGraphBinding::open(lua_State* L) {
 void StateGraphBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::animation::StateGraph>(L).property("states", &lua::Binding::native<&states>).property("parameters", &lua::Binding::native<&parameters>).function("newPlayer", &lua::Binding::native<&newPlayer>).install();
     lua::ClassBuilder<haylen::animation::StateGraphPlayer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("trigger", &lua::Binding::native<&trigger>).function("update", &lua::Binding::native<&update>).function("enter", &lua::Binding::native<&enter>).function("travel", &lua::Binding::native<&travel>).function("on", &lua::Binding::native<&on>).property("state", &lua::Binding::native<&state>).property("stateTime", &lua::Binding::native<&stateTime>).property("clip", &lua::Binding::native<&clip>).property("traveling", &lua::Binding::native<&traveling>).install();
+    lua::RegisteredObjects::add<haylen::animation::StateGraph>(L);
+    lua::RegisteredObjects::add<haylen::animation::StateGraphPlayer>(L);
     lua::ClassBuilder<TargetMaker>(L).install();
     lua::Binding::preload(L, "haylen.animation", &lua::Binding::native<&open>);
 }
