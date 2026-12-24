@@ -104,9 +104,14 @@ class GestureTests : TestProjectCase() {
     // Waits until the newest decision of the readout, its top line, matches the pattern, and checks that no later decision, such as a scroll of the list, takes its place. The readout keeps the decisions of the drags that brought the node into view, so only its top line tells who took the finger.
     private fun expectNewestDecision(pattern: String) {
         val expected = decision(pattern)
-        waitUntil("The newest decision of the arena reads \"${newestDecision()}\" instead of \"$pattern\".") { expected.matcher(newestDecision()).matches() }
+        var newest = ""
+        val decided = poll {
+            newest = newestDecision()
+            expected.matcher(newest).matches()
+        }
+        assertTrue("The newest decision of the arena reads \"$newest\" instead of \"$pattern\". ${describeScreen()}", decided)
         Thread.sleep(QUIET)
-        val newest = newestDecision()
+        newest = newestDecision()
         assertTrue("A later decision of the arena, \"$newest\", took the finger.", expected.matcher(newest).matches())
     }
 
