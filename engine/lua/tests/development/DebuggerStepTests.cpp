@@ -149,6 +149,9 @@ TEST_F(DebuggerStepTest, GoesOnInTheCodeThatResumedACoroutineThatEnded) {
         {breakpoints({{{"line", 20}}}), "local co = coroutine.create(function() require('mod').fail(1) end)\nlocal ok = coroutine.resume(co)\nresult = ok"},
         {breakpoints({{{"line", 20}}}), "local call = coroutine.wrap(function() require('mod').fail(1) end)\nlocal ok = pcall(call)\nresult = ok"},
     };
+
+    // The file makes its function on the line where the function ends, so it loads before a breakpoint holds that line.
+    fixture.runLua("require('generator')");
     client.connect(fixture.lua());
     for (const auto& [breakpoint, source] : cases) {
         SCOPED_TRACE(source);
