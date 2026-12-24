@@ -54,11 +54,17 @@ class Shaders3D final {
         return features;
     }
 
-    // Whether every package that the features need finished reading, read or failed, which is false until `preload` starts the reads.
+    // Whether every package that the features need finished reading, read or failed, which is false until `preload` starts the reads. A package of the network counts once its code arrived too, and a surface shader of the engine only once the app asked for it with `get` or `getSurface`, so the views wait while it comes. Throws `std::runtime_error` once with the reason for a package that could not come.
     [[nodiscard]] bool isLoaded() const;
 
-    // The package of the name, such as `mesh3d` or `tone3d-aces`, which starts the reads as `preload` does and waits for the read of its package while it has not finished, without reading on the calling thread, except on a platform without threads besides the frame thread, where the wait runs the read. Throws `std::invalid_argument` with the sentence that names the feature of 3D to declare for a package that the features of the app leave out, and `std::runtime_error` for a package that the package of the app lacks or that does not read.
+    // Whether the index of the packages is still on its way, without which `get` cannot answer before a frame, and starts bringing it. It is false for an app without 3D.
+    [[nodiscard]] bool isWaitingForIndex() const;
+
+    // The package of the name, such as `mesh3d` or `tone3d-aces`, which starts the reads as `preload` does and waits for the read of its package while it has not finished, without reading on the calling thread, except on a platform without threads besides the frame thread, where the wait runs the read. Throws `std::invalid_argument` with the sentence that names the feature of 3D to declare for a package that the features of the app leave out, and `std::runtime_error` for a package that the package of the app lacks, that does not read or that has not arrived, such as one that only a frame asks for before `isLoaded` answers true.
     [[nodiscard]] const graphics::Shader& get(std::string_view name) const;
+
+    // The package of the name as `get` returns it, for a caller that reads what it declares and draws nothing with it, so its code stays where it is.
+    [[nodiscard]] const graphics::Shader& getDeclared(std::string_view name) const;
 
     // The surface shader of the engine of the name, such as `water` or `terrain`, which a material takes as its shader. Throws `std::invalid_argument` for a name that `kSurfaces` does not hold, and as `get` does.
     [[nodiscard]] const graphics::Shader& getSurface(std::string_view name) const;
@@ -67,10 +73,14 @@ class Shaders3D final {
     [[nodiscard]] std::optional<std::string_view> findName(const graphics::Shader& shader) const;
 
   private:
-    // A package that reads on the I/O pool, with the read or the sentence of its failure once it finished.
+    // A package that reads on the I/O pool, with the read or the sentence of its failure once it finished. A package whose header has not arrived waits and reads again. The code of one that the app draws with, which is every package but the surface shaders that it did not ask for, arrives after its index where the packages come from the network.
     struct Entry {
         core::TaskHandle task;
         bool finished = false;
+        bool waiting = false;
+        bool wanted = true;
+        bool arrived = false;
+        bool remote = false;
         graphics::Shader shader;
         std::string failure;
     };
@@ -83,8 +93,20 @@ class Shaders3D final {
         mutable std::mutex mutex;
         mutable std::condition_variable finished;
         bool started = false;
+
+        // Whether everything that the app draws with arrived, so a frame asks no package again.
+        bool settled = false;
         std::map<std::string, Entry, std::less<>> entries;
     };
+
+    void schedule(const std::string& name, Entry& entry) const;
+    static void read(State& shared, const io::Package& source, const std::string& name);
+    [[nodiscard]] static std::string getPath(std::string_view name);
+    [[nodiscard]] static bool isSurface(std::string_view name) noexcept;
+
+    // Asks after the code of a read package and tells whether it is there, with the reason in the entry when it could not come.
+    [[nodiscard]] static bool bringCode(Entry& entry);
+    [[nodiscard]] const graphics::Shader& find(std::string_view name, bool draws) const;
 
     Features3D features;
     const io::Package& package;

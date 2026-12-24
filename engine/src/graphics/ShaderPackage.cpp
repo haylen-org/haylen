@@ -657,6 +657,15 @@ void ShaderPackage::letGo() const noexcept {
     decodedBytes = 0;
 }
 
+bool ShaderPackage::isWaiting() const noexcept {
+    return reader->isWaiting(chunkArea);
+}
+
+// A read of no bytes past the index fails as any read of the code would, and needs no byte that a package cut to one graphics API may lack.
+void ShaderPackage::checkCode() const {
+    static_cast<void>(reader->read(chunkArea, {}));
+}
+
 // A property keeps the numbers of its range only when its flags give it one, and its flags hold no bit that the format does not know.
 ShaderPackage::Property ShaderPackage::readProperty(Cursor& index) {
     Property read{.name = index.readString()};

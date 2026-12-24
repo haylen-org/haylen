@@ -102,6 +102,7 @@
 #include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -209,6 +210,13 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<RenderWorld3D>();
     engine.getTypes().add<Camera3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
+
+    // A script asks for the shaders of its materials as it starts, before any frame, which only the index of the packages answers.
+    if (shaders->isWaitingForIndex()) {
+        indexHold = std::make_unique<core::LifetimeSource>();
+        engine.getStartHolds().hold({.owner = indexHold->getLifetime(), .seconds = kIndexSeconds, .reason = "the index of the shaders of 3D"});
+    }
+
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings);
     composer.addSource(renderer);
@@ -796,6 +804,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
     renderer.setPicking(nullptr);
     renderer.stop();
+    indexHold.reset();
     shaders.reset();
 }
 
@@ -879,6 +888,10 @@ void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::Sta
 
 // The lines that code keeps on the views and the reflection probes that capture by an interval take their time in every frame, also in those that an app that redraws on change skips, and ask for a frame alone once a line ends or a probe in sight captures.
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (indexHold && !shaders->isWaitingForIndex()) {
+        indexHold.reset();
+    }
+
     if (worldPointers) {
         worldPointers->settle();
     }
