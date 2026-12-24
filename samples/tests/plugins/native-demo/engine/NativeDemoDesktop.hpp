@@ -1,39 +1,46 @@
 #pragma once
 
 #include <array>
-#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <span>
+#include <stop_token>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
 #include "NativeDemoGpuFrames.hpp"
+#include "NativeDemoMemory.hpp"
 #include "NativeDemoServices.hpp"
-#include "NativeDemoStore.hpp"
 #include "NativeDemoViews.hpp"
 
 namespace native_demo {
 
-// The desktop half of the engine part of Native Demo, built on the standard library and the threads of each system, which answers the methods and opens the screens of the plugin on macOS, Windows and Linux wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player and in the Windows and Linux apps. It adds its handlers and openers through the contract, sends its events, pushes its video and audio streams, opens its screens over the window of the app and hears the errors that stop the app. Its handlers, their cancels, its openers and its listener run on the frame thread, and its threads only send events, answer calls, end screens and push frames and samples.
+// The desktop half of the engine part of Native Demo, built on the standard library and the threads of each system, which answers the methods and opens the screens of the plugin on macOS, Windows and Linux wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player and in the Windows and Linux apps. It adds its handlers and openers through the contract, sends its events, pushes its video and audio streams, opens its screens over the window of the app and hears the errors that stop the app. Its handlers, their cancels, its openers and its listener run on the frame thread, and its threads, which end as the engine stops the part, only send events, answer calls and push frames and samples.
 // The desktops show the views of engine parts only inside the `nativeView` nodes of the GUIs, which `NativeDemoViews` makes on Windows and Linux, so the banner, the covering native screen and the map, which a plugin places over the app, fail with the code `unsupported`, and so do the file picker and the share sheet, which the desktop systems offer through no shared API, the camera, the microphone and the location, whose desktop APIs differ on each system, and `parameters`, which the Lua API of the plugin answers. The confirm screen, the fake store, the fake ads and the fake sign-in are windows of their own, which `NativeDemoScreen` opens over the window of the app, and the other apps open through the shell of each system.
 class NativeDemoDesktop final {
   public:
     explicit NativeDemoDesktop(NativeDemoServices& contract);
 
-    // Adds the handlers, the openers and the listener of errors unless a native part of the platform answers the plugin, and sends `loaded` retained, so the first listener of the app receives it however late it connects.
-    HaylenResult start(HaylenError* error);
+    // Adds the handlers, the openers and the listener of errors unless a native part of the platform answers the plugin, and sends `loaded` retained, so the first listener of the app receives it however late it connects. The memory is the one of the process part of the plugin, which outlives the engine.
+    HaylenResult start(NativeDemoMemory& kept, HaylenError* error);
+
+    // Ends the threads of the part and waits for them, while a screen that shows stays for the next app.
+    void stop();
 
   private:
     using Json = nlohmann::json;
 
-    // The work that runs on threads of the part, each with a generation that a new start, or stopping, raises, which ends the older threads when they wake up.
+    // The work that runs until the app stops it, each on a thread of its own, which a new start of the same work replaces.
     enum class Work { Ticks, Video, Tone, Burst };
 
     // A call of the app with its parameters and the buffers and views they refer to, which stay valid while the handler runs.
@@ -72,6 +79,7 @@ class NativeDemoDesktop final {
     static constexpr int kToneRate = 44100;
     static constexpr int kToneBlock = 441;
     static constexpr int kBurstsPerSecond = 30;
+    static constexpr std::chrono::milliseconds kOpenerPoll{20};
 
     static const std::array<std::pair<std::string_view, Handler>, 20> kHandlers;
     static const std::array<std::pair<std::string_view, std::string_view>, 17> kUnsupported;
@@ -99,9 +107,16 @@ class NativeDemoDesktop final {
     void failUnsupported(std::uint64_t call, std::string_view message) const;
     void emit(std::string_view event, const Json& payload, bool retain = false, bool batched = false) const;
 
-    // Raises the generation of the work, which ends the threads of the earlier generation, and returns the new one.
-    unsigned restart(Work work);
-    [[nodiscard]] bool isCurrent(Work work, unsigned generation) const;
+    // Ends the thread of the work, which wakes up at once, and runs the body on a new one.
+    void run(Work work, std::function<void(const std::stop_token& stop)> body);
+    void end(Work work);
+
+    // Runs a task that ends by itself on a thread of the part, besides the tasks that still run.
+    void runTask(std::function<void(const std::stop_token& stop)> body);
+
+    // Waits until the time and tells whether the thread goes on, or returns at once when the thread has to end.
+    [[nodiscard]] static bool pause(const std::stop_token& stop, std::chrono::steady_clock::time_point until);
+    [[nodiscard]] static std::chrono::steady_clock::time_point after(std::chrono::steady_clock::time_point started, double seconds);
 
     void echo(const Call& call);
     void echoBytes(const Call& call);
@@ -132,28 +147,29 @@ class NativeDemoDesktop final {
 
     [[nodiscard]] varn_dataview* findView(const Call& call, const Json& token) const;
 
-    void playVideo(unsigned generation, HaylenObject stream, std::shared_ptr<NativeDemoGpuFrames> frames) const;
-    void playTone(unsigned generation, HaylenObject stream, double frequency) const;
-    void sendBursts(unsigned generation, int count, int limit) const;
-    void sendTicks(unsigned generation, double seconds) const;
-    void countPrimes(std::uint64_t call, long long limit) const;
-    void runOpener(std::uint64_t call, const std::string& url) const;
+    static void playVideo(const std::stop_token& stop, HaylenObject stream, const std::shared_ptr<NativeDemoGpuFrames>& frames);
+    static void playTone(const std::stop_token& stop, HaylenObject stream, double frequency);
+    void sendBursts(const std::stop_token& stop, int count, int limit) const;
+    void sendTicks(const std::stop_token& stop, double seconds) const;
+    void countPrimes(const std::stop_token& stop, std::uint64_t call, long long limit) const;
+    void runOpener(const std::stop_token& stop, std::uint64_t call, const std::string& url) const;
 
-    // The screens of the fake store, account and ads tell the app what the person confirmed.
-    void purchased();
-    void signedIn();
-    void rewarded() const;
+    // The screens of the fake store, account and ads tell the app that runs by then what the person confirmed, so they hold nothing of the part.
+    static void purchased(const NativeDemoServices& replies, NativeDemoStore& store);
+    static void signedIn(const NativeDemoServices& replies, NativeDemoStore& store);
+    static void rewarded(const NativeDemoServices& replies);
 
     [[nodiscard]] static Json describeAccount(std::string_view token);
 
     NativeDemoServices& services;
     std::vector<std::string> methods;
-    std::array<std::atomic<unsigned>, 4> generations{};
     std::vector<Wait> waits;
-    std::optional<std::string> lastError;
     unsigned capturedFrames = 0;
-    NativeDemoStore store;
+    NativeDemoMemory* memory = nullptr;
     NativeDemoViews views{services};
+    std::stop_source tasksEnd;
+    std::vector<std::future<void>> tasks;
+    std::array<std::jthread, 4> works;
 };
 
 } // namespace native_demo

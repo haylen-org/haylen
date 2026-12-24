@@ -7,15 +7,15 @@
 #include <cstdint>
 #include <utility>
 
-// The sheet of the screen that shows, which ends the screen once through the engine.
+// The sheet of the screen that shows, which ends the screen once through the engine and then lets go of its place in the record of the screen that shows.
 @interface NativeDemoSheet : NSObject
 
-@property(nonatomic) const native_demo::NativeDemoServices* services;
+@property(nonatomic) native_demo::NativeDemoScreen::Showing* showing;
 @property(nonatomic) uint64_t screen;
 @property(nonatomic, strong) NSWindow* parent;
 @property(nonatomic, strong) NSWindow* sheet;
 
-- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)content;
+- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)content services:(const native_demo::NativeDemoServices&)services;
 - (void)endWithResult:(const std::string&)json ok:(int)ok;
 
 @end
@@ -30,12 +30,14 @@ struct NativeDemoScreen::Showing {
 
 @implementation NativeDemoSheet {
     native_demo::NativeDemoScreen::Content content;
+    native_demo::NativeDemoServices services;
 }
 
-- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)given {
+- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)given services:(const native_demo::NativeDemoServices&)found {
     self = [super init];
     if (self != nil) {
         content = std::move(given);
+        services = found;
     }
     return self;
 }
@@ -61,23 +63,21 @@ struct NativeDemoScreen::Showing {
 
 // The record of the screen that shows holds the only reference to the sheet, so it lets go last, once nothing reads the sheet anymore.
 - (void)endWithResult:(const std::string&)json ok:(int)ok {
-    native_demo::NativeDemoScreen::Showing& showing = native_demo::NativeDemoScreen::getShowing();
-    if (showing.sheet != self) {
+    if (self.showing->sheet != self) {
         return;
     }
     [self.parent endSheet:self.sheet];
-    self.services->finishScreen(self.screen, ok != 0, json);
-    showing.sheet = nil;
+    services.finishScreen(self.screen, ok != 0, json);
+    self.showing->sheet = nil;
 }
 
 @end
 
 namespace native_demo {
 
-NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
-    static Showing* showing = new Showing();
-    return *showing;
-}
+NativeDemoScreen::NativeDemoScreen() : showing(std::make_unique<Showing>()) {}
+
+NativeDemoScreen::~NativeDemoScreen() = default;
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
     const HaylenPlatformNativeHandlesHandles window = services.getWindow();
@@ -90,8 +90,8 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
     NSString* question = @(content.question.c_str());
     NSString* confirmLabel = @(content.confirmLabel.c_str());
     NSString* declineLabel = content.declineLabel ? @(content.declineLabel->c_str()) : nil;
-    NativeDemoSheet* sheet = [[NativeDemoSheet alloc] initWithContent:std::move(content)];
-    sheet.services = &services;
+    NativeDemoSheet* sheet = [[NativeDemoSheet alloc] initWithContent:std::move(content) services:services];
+    sheet.showing = showing.get();
     sheet.screen = screen;
     sheet.parent = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.window));
     sheet.sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 200) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
@@ -114,15 +114,18 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
     column.edgeInsets = NSEdgeInsetsMake(24, 24, 24, 24);
     sheet.sheet.contentView = column;
 
-    getShowing().sheet = sheet;
+    showing->sheet = sheet;
     [sheet.parent beginSheet:sheet.sheet completionHandler:nil];
 }
 
 void NativeDemoScreen::cancel(std::uint64_t screen) {
-    NativeDemoSheet* sheet = getShowing().sheet;
-    if (sheet != nil && sheet.screen == screen) {
-        [sheet endWithResult:R"({"message":"The app gave the screen up.","code":"cancelled"})" ok:0];
+    if (showing->sheet != nil && showing->sheet.screen == screen) {
+        close();
     }
+}
+
+void NativeDemoScreen::close() {
+    [showing->sheet endWithResult:R"({"message":"The app gave the screen up.","code":"cancelled"})" ok:0];
 }
 
 } // namespace native_demo

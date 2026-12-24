@@ -75,7 +75,7 @@ ui.mount(ui.nativeView{plugin = 'native-demo', view = 'video', height = 240,
 
 ## Process part
 
-The `engine` part of `plugin.json` names two entries of one library: `entry`, `haylen_plugin_native_demo`, the plugin of the engine scope of `engine/NativeDemoEngine.cpp`, and `processEntry`, `haylen_plugin_native_demo_process`, the plugin of the process scope of `engine/NativeDemoProcess.cpp`. The process part starts once with the process before its first app and provides the service `native-demo.Engines`, which counts the engines that start in the process. The engine part requires that service and reports the number of its engine in the answer of [`demo.engineInfoAsync()`](#demoengineinfoasync).
+The `engine` part of `plugin.json` names two entries of one library: `entry`, `haylen_plugin_native_demo`, the plugin of the engine scope of `engine/NativeDemoEngine.cpp`, and `processEntry`, `haylen_plugin_native_demo_process`, the plugin of the process scope of `engine/NativeDemoProcess.cpp`. The process part starts once with the process before its first app and provides the service `native-demo.Engines`, which counts the engines that start in the process and keeps the fake store, the fake account, the screen that shows and the last error for the next app. Every engine makes an engine part of its own, which requires that service and reports the number of its engine in the answer of [`demo.engineInfoAsync()`](#demoengineinfoasync).
 
 ## Tests
 

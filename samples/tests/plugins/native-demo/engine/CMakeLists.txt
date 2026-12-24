@@ -11,7 +11,7 @@ target_compile_features(haylen-plugin-native-demo PRIVATE cxx_std_20)
 set_target_properties(haylen-plugin-native-demo PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden OBJCXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 if(NOT HAYLEN_DESKTOP)
-  target_sources(haylen-plugin-native-demo PRIVATE unavailable/NativeDemoDesktop.cpp)
+  target_sources(haylen-plugin-native-demo PRIVATE unavailable/NativeDemoDesktop.cpp unavailable/NativeDemoScreen.cpp)
   return()
 endif()
 

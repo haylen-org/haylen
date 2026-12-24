@@ -3,15 +3,15 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <exception>
+#include <mutex>
 #include <numbers>
 #include <stdexcept>
 #include <string>
-#include <thread>
 
 #include "NativeDemoPicture.hpp"
 #include "NativeDemoPng.hpp"
-#include "NativeDemoScreen.hpp"
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -75,7 +75,8 @@ NativeDemoDesktop::NativeDemoDesktop(NativeDemoServices& contract) : services(co
     }
 }
 
-HaylenResult NativeDemoDesktop::start(HaylenError* error) {
+HaylenResult NativeDemoDesktop::start(NativeDemoMemory& kept, HaylenError* error) {
+    memory = &kept;
     if (services.hasPlatformPart()) {
         return HAYLEN_RESULT_OK;
     }
@@ -87,6 +88,15 @@ HaylenResult NativeDemoDesktop::start(HaylenError* error) {
 
     emit("native-demo.loaded", {{"language", kLanguage}, {"platform", kPlatform}}, true);
     return HAYLEN_RESULT_OK;
+}
+
+void NativeDemoDesktop::stop() {
+    for (std::jthread& work : works) {
+        work = {};
+    }
+
+    tasksEnd.request_stop();
+    tasks.clear();
 }
 
 HaylenResult NativeDemoDesktop::add(HaylenError* error) {
@@ -153,8 +163,8 @@ HaylenResult NativeDemoDesktop::openScreen(void* self, const HaylenPlatformScree
     }
 }
 
-void NativeDemoDesktop::cancelScreen(void*, std::uint64_t id) {
-    NativeDemoScreen::cancel(id);
+void NativeDemoDesktop::cancelScreen(void* self, std::uint64_t id) {
+    static_cast<NativeDemoDesktop*>(self)->memory->screen.cancel(id);
 }
 
 // Keeps the message, the file and the line of the error that stopped the app, which the next app receives when it sends `start`.
@@ -162,7 +172,7 @@ HaylenResult NativeDemoDesktop::hearError(void* user, const HaylenStruct* argume
     auto& part = *static_cast<NativeDemoDesktop*>(user);
     try {
         const NativeDemoServices::AppError heard = part.services.readError(arguments);
-        part.lastError = write({{"message", heard.message}, {"file", heard.file}, {"line", heard.line}, {"language", kLanguage}});
+        part.memory->lastError = write({{"message", heard.message}, {"file", heard.file}, {"line", heard.line}, {"language", kLanguage}});
         return HAYLEN_RESULT_OK;
     } catch (const std::exception& failure) {
         return fail(error, failure.what());
@@ -182,7 +192,7 @@ void NativeDemoDesktop::openConfirm(std::uint64_t screen, const Json& params) {
         .closed = write({{"message", "The person closed the confirm screen."}, {"code", "cancelled"}}),
         .onConfirm = {},
     };
-    NativeDemoScreen::open(services, screen, std::move(content));
+    memory->screen.open(services, screen, std::move(content));
 }
 
 // The purchase screen of the fake store, which asks the person to buy the product and charges nothing.
@@ -194,8 +204,8 @@ void NativeDemoDesktop::openPurchase(std::uint64_t screen, const Json& params) {
         return;
     }
 
-    const std::string transaction = store.newTransaction();
-    store.beginPurchase(*product, transaction);
+    const std::string transaction = memory->store.newTransaction();
+    memory->store.beginPurchase(*product, transaction);
     // clang-format off
     NativeDemoScreen::Content content{
         .title = std::string(product->title),
@@ -205,10 +215,10 @@ void NativeDemoDesktop::openPurchase(std::uint64_t screen, const Json& params) {
         .confirmed = write({{"productId", product->id}, {"transactionId", transaction}, {"receipt", "receipt-" + transaction}, {"language", kLanguage}}),
         .declined = std::nullopt,
         .closed = write({{"message", "The person cancelled the purchase."}, {"code", "cancelled"}}),
-        .onConfirm = [this] { purchased(); },
+        .onConfirm = [replies = services, &store = memory->store] { purchased(replies, store); },
     };
     // clang-format on
-    NativeDemoScreen::open(services, screen, std::move(content));
+    memory->screen.open(services, screen, std::move(content));
 }
 
 void NativeDemoDesktop::openInterstitial(std::uint64_t screen, const Json&) {
@@ -222,7 +232,7 @@ void NativeDemoDesktop::openInterstitial(std::uint64_t screen, const Json&) {
         .closed = write({{"message", "The person closed the ad."}, {"code", "cancelled"}}),
         .onConfirm = {},
     };
-    NativeDemoScreen::open(services, screen, std::move(content));
+    memory->screen.open(services, screen, std::move(content));
 }
 
 void NativeDemoDesktop::openRewarded(std::uint64_t screen, const Json&) {
@@ -235,16 +245,16 @@ void NativeDemoDesktop::openRewarded(std::uint64_t screen, const Json&) {
         .confirmed = write({{"rewarded", true}, {"amount", 50}, {"currency", "coins"}, {"language", kLanguage}}),
         .declined = write({{"rewarded", false}, {"amount", 0}, {"currency", "coins"}, {"language", kLanguage}}),
         .closed = write({{"message", "The person closed the ad."}, {"code", "cancelled"}}),
-        .onConfirm = [this] { rewarded(); },
+        .onConfirm = [replies = services] { rewarded(replies); },
     };
     // clang-format on
-    NativeDemoScreen::open(services, screen, std::move(content));
+    memory->screen.open(services, screen, std::move(content));
 }
 
 // The sign-in screen of the fake account, which signs in one account without a password or the network.
 void NativeDemoDesktop::openSignIn(std::uint64_t screen, const Json&) {
-    const std::string token = store.newTransaction();
-    store.beginSignIn(token);
+    const std::string token = memory->store.newTransaction();
+    memory->store.beginSignIn(token);
     // clang-format off
     NativeDemoScreen::Content content{
         .title = "Sign in to the demo",
@@ -254,10 +264,10 @@ void NativeDemoDesktop::openSignIn(std::uint64_t screen, const Json&) {
         .confirmed = write(describeAccount(token)),
         .declined = std::nullopt,
         .closed = write({{"message", "The person cancelled the sign-in."}, {"code", "cancelled"}}),
-        .onConfirm = [this] { signedIn(); },
+        .onConfirm = [replies = services, &store = memory->store] { signedIn(replies, store); },
     };
     // clang-format on
-    NativeDemoScreen::open(services, screen, std::move(content));
+    memory->screen.open(services, screen, std::move(content));
 }
 
 std::string NativeDemoDesktop::write(const Json& value) {
@@ -308,12 +318,32 @@ void NativeDemoDesktop::emit(std::string_view event, const Json& payload, bool r
     services.emit(event, write(payload), retain, batched);
 }
 
-unsigned NativeDemoDesktop::restart(Work work) {
-    return generations[static_cast<std::size_t>(work)].fetch_add(1) + 1;
+void NativeDemoDesktop::run(Work work, std::function<void(const std::stop_token& stop)> body) {
+    end(work);
+    works[static_cast<std::size_t>(work)] = std::jthread(std::move(body));
 }
 
-bool NativeDemoDesktop::isCurrent(Work work, unsigned generation) const {
-    return generations[static_cast<std::size_t>(work)].load() == generation;
+void NativeDemoDesktop::end(Work work) {
+    works[static_cast<std::size_t>(work)] = {};
+}
+
+void NativeDemoDesktop::runTask(std::function<void(const std::stop_token& stop)> body) {
+    // clang-format off
+    std::erase_if(tasks, [](const std::future<void>& task) { return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+    // clang-format on
+    tasks.push_back(std::async(std::launch::async, std::move(body), tasksEnd.get_token()));
+}
+
+bool NativeDemoDesktop::pause(const std::stop_token& stop, std::chrono::steady_clock::time_point until) {
+    std::mutex mutex;
+    std::condition_variable_any wake;
+    std::unique_lock lock(mutex);
+    wake.wait_until(lock, stop, until, [] { return false; });
+    return !stop.stop_requested();
+}
+
+std::chrono::steady_clock::time_point NativeDemoDesktop::after(std::chrono::steady_clock::time_point started, double seconds) {
+    return started + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
 }
 
 void NativeDemoDesktop::echo(const Call& call) {
@@ -415,7 +445,7 @@ varn_dataview* NativeDemoDesktop::findView(const Call& call, const Json& token) 
 }
 
 void NativeDemoDesktop::startVideo(const Call& call) {
-    const unsigned generation = restart(Work::Video);
+    end(Work::Video);
     const std::optional<HaylenObject> stream = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
     if (!stream) {
         fail(call.id, "The video stream could not open.", "streamFailed");
@@ -432,17 +462,19 @@ void NativeDemoDesktop::startVideo(const Call& call) {
         buffers = failure.what();
     }
 
-    std::thread(&NativeDemoDesktop::playVideo, this, generation, *stream, frames).detach();
+    // clang-format off
+    run(Work::Video, [island = *stream, frames](const std::stop_token& stop) { playVideo(stop, island, frames); });
+    // clang-format on
     succeed(call.id, {{"width", NativeDemoPicture::kVideoWidth}, {"height", NativeDemoPicture::kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"buffers", buffers}, {"language", kLanguage}});
 }
 
 void NativeDemoDesktop::stopVideo(const Call& call) {
-    restart(Work::Video);
+    end(Work::Video);
     succeed(call.id, nullptr);
 }
 
 void NativeDemoDesktop::startTone(const Call& call) {
-    const unsigned generation = restart(Work::Tone);
+    end(Work::Tone);
     const double frequency = readNumber(call.params, "frequency").value_or(440);
     const std::optional<HaylenObject> stream = services.openAudio("tone", kToneRate, 1, HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_INT16, kToneRate);
     if (!stream) {
@@ -450,21 +482,22 @@ void NativeDemoDesktop::startTone(const Call& call) {
         return;
     }
 
-    std::thread(&NativeDemoDesktop::playTone, this, generation, *stream, frequency).detach();
+    // clang-format off
+    run(Work::Tone, [tone = *stream, frequency](const std::stop_token& stop) { playTone(stop, tone, frequency); });
+    // clang-format on
     succeed(call.id, {{"frequency", frequency}, {"sampleRate", kToneRate}, {"channels", 1}, {"format", "int16"}, {"language", kLanguage}});
 }
 
 void NativeDemoDesktop::stopTone(const Call& call) {
-    restart(Work::Tone);
+    end(Work::Tone);
     succeed(call.id, nullptr);
 }
 
 void NativeDemoDesktop::burst(const Call& call) {
-    const unsigned generation = restart(Work::Burst);
     const auto count = static_cast<int>(readNumber(call.params, "count").value_or(100));
     const auto limit = static_cast<int>(readNumber(call.params, "ticks").value_or(30));
     // clang-format off
-    std::thread([this, generation, count, limit] { sendBursts(generation, count, limit); }).detach();
+    run(Work::Burst, [this, count, limit](const std::stop_token& stop) { sendBursts(stop, count, limit); });
     // clang-format on
     succeed(call.id, {{"count", count}, {"ticks", limit}, {"language", kLanguage}});
 }
@@ -478,7 +511,7 @@ void NativeDemoDesktop::compute(const Call& call) {
     const auto bound = static_cast<long long>(*limit);
     const std::uint64_t id = call.id;
     // clang-format off
-    std::thread([this, id, bound] { countPrimes(id, bound); }).detach();
+    runTask([this, id, bound](const std::stop_token& stop) { countPrimes(stop, id, bound); });
     // clang-format on
 }
 
@@ -505,25 +538,22 @@ void NativeDemoDesktop::ticks(const Call& call) {
         return;
     }
 
-    const unsigned generation = restart(Work::Ticks);
+    end(Work::Ticks);
     const bool starts = enabled->get<bool>();
     const double seconds = *interval;
     if (starts) {
         // clang-format off
-        std::thread([this, generation, seconds] { sendTicks(generation, seconds); }).detach();
+        run(Work::Ticks, [this, seconds](const std::stop_token& stop) { sendTicks(stop, seconds); });
         // clang-format on
     }
     succeed(call.id, {{"enabled", starts}, {"interval", seconds}});
 }
 
-// Every app that loads the Lua API sends `start`. The part stops the ticks, the streams and the bursts that an earlier app of the process left running and hands the new app the error that stopped the earlier one.
+// Every app that loads the Lua API sends `start`, and the part hands it the error that stopped the app before it in the process.
 void NativeDemoDesktop::startApp(const Call& call) {
-    for (const Work work : {Work::Ticks, Work::Video, Work::Tone, Work::Burst}) {
-        restart(work);
-    }
-    if (lastError) {
-        services.emit("native-demo.lastError", *lastError, true);
-        lastError.reset();
+    if (memory->lastError) {
+        services.emit("native-demo.lastError", *memory->lastError, true);
+        memory->lastError.reset();
     }
     succeed(call.id, nullptr);
 }
@@ -539,7 +569,7 @@ void NativeDemoDesktop::products(const Call& call) {
 // Answers the products that stay bought and tells the app of each one as restored.
 void NativeDemoDesktop::restorePurchases(const Call& call) {
     Json restored = Json::array();
-    for (const NativeDemoStore::Purchase& purchase : store.getKeptPurchases()) {
+    for (const NativeDemoStore::Purchase& purchase : memory->store.getKeptPurchases()) {
         emit("native-demo.purchaseUpdated", {{"productId", purchase.productId}, {"transactionId", purchase.transactionId}, {"state", "restored"}, {"language", kLanguage}});
         restored.push_back({{"productId", purchase.productId}, {"transactionId", purchase.transactionId}});
     }
@@ -547,12 +577,12 @@ void NativeDemoDesktop::restorePurchases(const Call& call) {
 }
 
 void NativeDemoDesktop::currentUser(const Call& call) {
-    const std::optional<std::string> token = store.getToken();
+    const std::optional<std::string> token = memory->store.getToken();
     succeed(call.id, token ? describeAccount(*token) : Json(nullptr));
 }
 
 void NativeDemoDesktop::signOut(const Call& call) {
-    store.signOut();
+    memory->store.signOut();
     emit("native-demo.userChanged", nullptr);
     succeed(call.id, nullptr);
 }
@@ -583,20 +613,21 @@ void NativeDemoDesktop::openApp(const Call& call) {
 
     // The shell of Windows takes the url at once, while the other systems wait for their opener on a thread of the part.
 #if defined(_WIN32)
-    runOpener(call.id, url);
+    runOpener({}, call.id, url);
 #else
     const std::uint64_t id = call.id;
     // clang-format off
-    std::thread([this, id, url] { runOpener(id, url); }).detach();
+    runTask([this, id, url](const std::stop_token& stop) { runOpener(stop, id, url); });
     // clang-format on
 #endif
 }
 
 // Pushes a frame of the picture into the video stream 30 times per second, with the seconds since the start as its timestamp, in a buffer of the GPU once the graphics API of the app samples it, which skips a frame while the engine holds every buffer, and as pixels before.
-void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream, std::shared_ptr<NativeDemoGpuFrames> frames) const {
+void NativeDemoDesktop::playVideo(const std::stop_token& stop, HaylenObject stream, const std::shared_ptr<NativeDemoGpuFrames>& frames) {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(NativeDemoPicture::kVideoWidth) * NativeDemoPicture::kVideoHeight * 4);
     const auto started = std::chrono::steady_clock::now();
-    for (int frame = 0; isCurrent(Work::Video, generation); ++frame) {
+    bool playing = !stop.stop_requested();
+    for (int frame = 0; playing; ++frame) {
         NativeDemoPicture::drawIsland(pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, frame, true);
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
         if (frames && NativeDemoServices::importsGpuFrames(stream, frames->getKind())) {
@@ -605,18 +636,18 @@ void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream, std:
             NativeDemoServices::pushVideo(stream, pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, NativeDemoPicture::kVideoWidth * 4, elapsed.count());
         }
 
-        std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(frame + 1) / NativeDemoPicture::kFramesPerSecond));
+        playing = pause(stop, after(started, static_cast<double>(frame + 1) / NativeDemoPicture::kFramesPerSecond));
     }
 }
 
 // Synthesizes a sine wave a tenth of a second ahead of the clock, so the voice that plays it never runs dry, while the ring of the stream drops what does not fit when no voice plays it.
-void NativeDemoDesktop::playTone(unsigned generation, HaylenObject stream, double frequency) const {
+void NativeDemoDesktop::playTone(const std::stop_token& stop, HaylenObject stream, double frequency) {
     std::array<std::int16_t, kToneBlock> samples{};
     const double step = 2.0 * std::numbers::pi * frequency / kToneRate;
     const auto started = std::chrono::steady_clock::now();
     double phase = 0.0;
     double written = 0.0;
-    while (isCurrent(Work::Tone, generation)) {
+    do {
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
         while (written < (elapsed.count() + 0.1) * kToneRate) {
             for (std::int16_t& sample : samples) {
@@ -626,42 +657,41 @@ void NativeDemoDesktop::playTone(unsigned generation, HaylenObject stream, doubl
             NativeDemoServices::pushAudio(stream, samples);
             written += kToneBlock;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
+    } while (pause(stop, std::chrono::steady_clock::now() + std::chrono::milliseconds(5)));
 }
 
 // Sends `count` batched events 30 times per second for `limit` ticks, which reach the app as one list per frame, and then `burstDone`.
-void NativeDemoDesktop::sendBursts(unsigned generation, int count, int limit) const {
+void NativeDemoDesktop::sendBursts(const std::stop_token& stop, int count, int limit) const {
     const auto started = std::chrono::steady_clock::now();
     for (int tick = 0; tick < limit; ++tick) {
-        if (!isCurrent(Work::Burst, generation)) {
-            return;
-        }
         for (int index = 0; index < count; ++index) {
             emit("native-demo.burst", {{"tick", tick}, {"index", index}, {"language", kLanguage}}, false, true);
         }
-        std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(tick + 1) / kBurstsPerSecond));
+        if (!pause(stop, after(started, static_cast<double>(tick + 1) / kBurstsPerSecond))) {
+            return;
+        }
     }
     emit("native-demo.burstDone", {{"events", count * limit}, {"ticks", limit}, {"language", kLanguage}});
 }
 
-void NativeDemoDesktop::sendTicks(unsigned generation, double seconds) const {
-    const auto interval = std::chrono::duration<double>(seconds);
-    for (int count = 1;; ++count) {
-        std::this_thread::sleep_for(interval);
-        if (!isCurrent(Work::Ticks, generation)) {
-            return;
-        }
+void NativeDemoDesktop::sendTicks(const std::stop_token& stop, double seconds) const {
+    int count = 0;
+    while (pause(stop, after(std::chrono::steady_clock::now(), seconds))) {
+        ++count;
         emit("native-demo.tick", {{"count", count}, {"thread", "background"}, {"language", kLanguage}});
     }
 }
 
-void NativeDemoDesktop::countPrimes(std::uint64_t call, long long limit) const {
+// The part answers nothing once its engine stops, since the app that asked is gone.
+void NativeDemoDesktop::countPrimes(const std::stop_token& stop, std::uint64_t call, long long limit) const {
     std::vector<bool> composite(static_cast<std::size_t>(std::max(limit, 0LL)));
     long long count = 0;
     for (long long number = 2; number < limit; ++number) {
         if (composite[static_cast<std::size_t>(number)]) {
             continue;
+        }
+        if (stop.stop_requested()) {
+            return;
         }
         ++count;
         for (long long multiple = number * number; multiple < limit; multiple += number) {
@@ -671,10 +701,10 @@ void NativeDemoDesktop::countPrimes(std::uint64_t call, long long limit) const {
     succeed(call, {{"primes", count}, {"thread", "background"}, {"detail", "a thread of the part"}, {"language", kLanguage}});
 }
 
-// Hands the url to the opener of the system, waits for it to take the url over, and answers whether it did.
-void NativeDemoDesktop::runOpener(std::uint64_t call, const std::string& url) const {
+// Hands the url to the opener of the system, waits for it to take the url over, and answers whether it did. An opener that still runs as the engine stops goes on by itself, and nobody hears its answer.
+void NativeDemoDesktop::runOpener(const std::stop_token& stop, std::uint64_t call, const std::string& url) const {
 #if defined(_WIN32)
-    const bool opened = reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    const bool opened = !stop.stop_requested() && reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
     succeed(call, {{"opened", opened}, {"language", kLanguage}});
 #else
 #if defined(__APPLE__)
@@ -687,25 +717,37 @@ void NativeDemoDesktop::runOpener(std::uint64_t call, const std::string& url) co
     std::string address = url;
     std::array<char*, 3> arguments{opener.data(), address.data(), nullptr};
     pid_t child = 0;
-    int status = 1;
-    const bool spawned = posix_spawnp(&child, opener.c_str(), nullptr, nullptr, arguments.data(), environment) == 0;
-    const bool opened = spawned && waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    if (posix_spawnp(&child, opener.c_str(), nullptr, nullptr, arguments.data(), environment) != 0) {
+        succeed(call, {{"opened", false}, {"language", kLanguage}});
+        return;
+    }
+
+    int status = 0;
+    pid_t ended = waitpid(child, &status, WNOHANG);
+    while (ended == 0) {
+        if (!pause(stop, std::chrono::steady_clock::now() + kOpenerPoll)) {
+            return;
+        }
+        ended = waitpid(child, &status, WNOHANG);
+    }
+
+    const bool opened = ended == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
     succeed(call, {{"opened", opened}, {"language", kLanguage}});
 #endif
 }
 
-void NativeDemoDesktop::purchased() {
+void NativeDemoDesktop::purchased(const NativeDemoServices& replies, NativeDemoStore& store) {
     const NativeDemoStore::Purchase purchase = store.completePurchase();
-    emit("native-demo.purchaseUpdated", {{"productId", purchase.productId}, {"transactionId", purchase.transactionId}, {"state", "purchased"}, {"language", kLanguage}});
+    replies.emit("native-demo.purchaseUpdated", write({{"productId", purchase.productId}, {"transactionId", purchase.transactionId}, {"state", "purchased"}, {"language", kLanguage}}));
 }
 
-void NativeDemoDesktop::signedIn() {
+void NativeDemoDesktop::signedIn(const NativeDemoServices& replies, NativeDemoStore& store) {
     const std::string token = store.completeSignIn();
-    emit("native-demo.userChanged", describeAccount(token));
+    replies.emit("native-demo.userChanged", write(describeAccount(token)));
 }
 
-void NativeDemoDesktop::rewarded() const {
-    emit("native-demo.adRewarded", {{"amount", 50}, {"currency", "coins"}, {"language", kLanguage}});
+void NativeDemoDesktop::rewarded(const NativeDemoServices& replies) {
+    replies.emit("native-demo.adRewarded", write({{"amount", 50}, {"currency", "coins"}, {"language", kLanguage}}));
 }
 
 NativeDemoDesktop::Json NativeDemoDesktop::describeAccount(std::string_view token) {

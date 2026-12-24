@@ -54,6 +54,10 @@ HaylenResult NativeDemoServices::start(HaylenError* error) {
 }
 
 void NativeDemoServices::stop() {
+    if (owner == 0) {
+        return;
+    }
+
     static_cast<const HaylenCoreLifetimesTable*>(lifetimes.table)->end(lifetimes.self, std::exchange(owner, 0));
 }
 

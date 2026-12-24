@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,26 +25,24 @@ const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr
 const HaylenPlatformBridgeHandlerTable NativeDemoEngine::kHandlerTable{&NativeDemoEngine::handleCall, &NativeDemoEngine::cancelCall};
 
 HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
-    NativeDemoEngine& instance = getInstance();
-    instance.requirements = {};
-    instance.requirements[0].service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE);
-    instance.requirements[0].resolved = &instance.transports;
-    instance.requirements[1].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
-    instance.requirements[1].resolved = &instance.matchmakers;
-    instance.requirements[2].service = Contract::text(HAYLEN_PLATFORM_WINDOW_SERVICE);
-    instance.requirements[2].resolved = &instance.window;
-    instance.requirements[3].service = Contract::text(HAYLEN_XR_RUNTIMES_SERVICE);
-    instance.requirements[3].flags = HAYLEN_REQUIREMENT_OPTIONAL;
-    instance.requirements[3].resolved = &instance.xrRuntimes;
-    instance.requirements[4].service = Contract::text(NativeDemoProcess::kEngines);
-    instance.requirements[4].resolved = &instance.engines;
-    instance.services.require(std::span(instance.requirements).subspan<5>());
+    auto part = std::make_unique<NativeDemoEngine>();
+    part->requirements[0].service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE);
+    part->requirements[0].resolved = &part->transports;
+    part->requirements[1].service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE);
+    part->requirements[1].resolved = &part->matchmakers;
+    part->requirements[2].service = Contract::text(HAYLEN_PLATFORM_WINDOW_SERVICE);
+    part->requirements[2].resolved = &part->window;
+    part->requirements[3].service = Contract::text(HAYLEN_XR_RUNTIMES_SERVICE);
+    part->requirements[3].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    part->requirements[3].resolved = &part->xrRuntimes;
+    part->requirements[4].service = Contract::text(NativeDemoProcess::kEngines);
+    part->requirements[4].resolved = &part->engines;
+    part->services.require(std::span(part->requirements).subspan<5>());
 
     // The runtime of augmented reality moves its sessions before the XR plugin reads them in the same frame.
-    instance.arHook = {};
-    instance.arHook.stage = Contract::text("haylen.stage.platform");
-    instance.arHook.before = {.items = kBeforeXr.data(), .count = kBeforeXr.size()};
-    instance.arHook.run = &NativeDemoEngine::followRuntime;
+    part->arHook.stage = Contract::text("haylen.stage.platform");
+    part->arHook.before = {.items = kBeforeXr.data(), .count = kBeforeXr.size()};
+    part->arHook.run = &NativeDemoEngine::followRuntime;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -51,19 +50,15 @@ HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     definition->id = Contract::text("native-demo");
     definition->name = Contract::text("Native Demo");
     definition->version = Contract::text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->stages = &instance.arHook;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
+    definition->stages = &part->arHook;
     definition->stageCount = 1;
-    definition->self = &instance;
     definition->start = &NativeDemoEngine::start;
     definition->stop = &NativeDemoEngine::stop;
+    definition->release = &NativeDemoEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
-}
-
-NativeDemoEngine& NativeDemoEngine::getInstance() {
-    static auto* instance = new NativeDemoEngine();
-    return *instance;
 }
 
 HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
@@ -91,14 +86,21 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel*, HaylenErro
         return handled;
     }
 
-    return plugin->desktop.start(error);
+    return plugin->desktop.start(*engines->getMemory(plugin->engines.self), error);
 }
 
-// The end of the owner of the part removes the runtime of augmented reality with everything else the part added.
+// The threads of the part end first, since they still answer calls and send events, and the end of the owner of the part then removes the runtime of augmented reality with everything else the part added.
 void NativeDemoEngine::stop(void* self) {
     auto* plugin = static_cast<NativeDemoEngine*>(self);
+    plugin->desktop.stop();
     plugin->arHandle = 0;
     plugin->services.stop();
+}
+
+// The engine stops only a part that started, so what a failed start left ends here.
+void NativeDemoEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<NativeDemoEngine> part(static_cast<NativeDemoEngine*>(self));
 }
 
 bool NativeDemoEngine::isValid(void*, HaylenInstance) {

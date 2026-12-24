@@ -15,7 +15,7 @@
 
 namespace native_demo {
 
-// The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers, openers and makers of native views that it adds, its video and audio streams, its data views and the window of the app. The platform services belong to the process, so threads of the part answer through them at any time.
+// The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers, openers and makers of native views that it adds, its video and audio streams, its data views and the window of the app. The answers, events and ends of screens belong to the process, so a copy of the services outlives the engine that found them, as the screen that an app opened does, until the process part of the plugin stops.
 class NativeDemoServices final {
   public:
     // A handler of every method of the part and an opener of every screen of the part, which `start` adds under the owner of the part.
@@ -50,6 +50,8 @@ class NativeDemoServices final {
 
     // Makes the owner of what the part adds, which ends when the engine stops the part.
     HaylenResult start(HaylenError* error);
+
+    // Ends the owner, and does nothing without one.
     void stop();
 
     // Adds the handler for each method and the opener for each screen under the owner of the part.

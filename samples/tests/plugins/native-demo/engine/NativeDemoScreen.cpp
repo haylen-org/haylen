@@ -16,7 +16,9 @@
 #include <X11/Xutil.h>
 
 #include <chrono>
+#include <condition_variable>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #endif
 
@@ -30,14 +32,16 @@ struct NativeDemoScreen::Showing {
     static constexpr int kWidth = 440;
     static constexpr int kHeight = 200;
 
-    const NativeDemoServices* services = nullptr;
+    static constexpr std::string_view kGivenUp = R"({"message":"The app gave the screen up.","code":"cancelled"})";
+
+    NativeDemoServices services;
     std::uint64_t screen = 0;
     HWND window = nullptr;
     HWND owner = nullptr;
     Content content;
 
     // Gives the window of the app back its input before the window of the screen goes, so Windows activates the window of the app again.
-    void end(int ok, const std::string& json) {
+    void end(int ok, std::string_view json) {
         HWND ending = window;
         if (ending == nullptr) {
             return;
@@ -45,24 +49,28 @@ struct NativeDemoScreen::Showing {
         window = nullptr;
         EnableWindow(owner, TRUE);
         DestroyWindow(ending);
-        services->finishScreen(screen, ok != 0, json);
+        services.finishScreen(screen, ok != 0, json);
     }
 
+    // The window holds its record from the end of `open` on, and the messages before that one need no record.
     static LRESULT CALLBACK procedure(HWND handle, UINT message, WPARAM wParam, LPARAM lParam) {
-        Showing& showing = getShowing();
+        auto* showing = reinterpret_cast<Showing*>(GetWindowLongPtrW(handle, GWLP_USERDATA));
+        if (showing == nullptr) {
+            return DefWindowProcW(handle, message, wParam, lParam);
+        }
         if (message == WM_COMMAND && LOWORD(wParam) == kConfirm) {
-            if (showing.content.onConfirm) {
-                showing.content.onConfirm();
+            if (showing->content.onConfirm) {
+                showing->content.onConfirm();
             }
-            showing.end(1, showing.content.confirmed);
+            showing->end(1, showing->content.confirmed);
             return 0;
         }
         if (message == WM_COMMAND && LOWORD(wParam) == kDecline) {
-            showing.end(showing.content.declined ? 1 : 0, showing.content.declined.value_or(showing.content.closed));
+            showing->end(showing->content.declined ? 1 : 0, showing->content.declined.value_or(showing->content.closed));
             return 0;
         }
         if (message == WM_CLOSE) {
-            showing.end(0, showing.content.closed);
+            showing->end(0, showing->content.closed);
             return 0;
         }
         return DefWindowProcW(handle, message, wParam, lParam);
@@ -79,11 +87,6 @@ struct NativeDemoScreen::Showing {
         return converted;
     }
 };
-
-NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
-    static Showing* showing = new Showing();
-    return *showing;
-}
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
     const HaylenPlatformNativeHandlesHandles window = services.getWindow();
@@ -115,26 +118,29 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
     const int confirmLeft = content.declineLabel ? Showing::kWidth / 2 + 10 : Showing::kWidth / 2 - 70;
     CreateWindowExW(0, L"BUTTON", Showing::wide(content.confirmLabel).c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, confirmLeft, 96, 140, 32, created, reinterpret_cast<HMENU>(static_cast<INT_PTR>(Showing::kConfirm)), instance, nullptr);
 
-    Showing& showing = getShowing();
-    showing.services = &services;
-    showing.screen = screen;
-    showing.window = created;
-    showing.owner = owner;
-    showing.content = std::move(content);
+    showing->services = services;
+    showing->screen = screen;
+    showing->window = created;
+    showing->owner = owner;
+    showing->content = std::move(content);
+    SetWindowLongPtrW(created, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(showing.get()));
     EnableWindow(owner, FALSE);
     ShowWindow(created, SW_SHOW);
 }
 
 void NativeDemoScreen::cancel(std::uint64_t screen) {
-    Showing& showing = getShowing();
-    if (showing.window != nullptr && showing.screen == screen) {
-        showing.end(0, R"({"message":"The app gave the screen up.","code":"cancelled"})");
+    if (showing->screen == screen) {
+        close();
     }
+}
+
+void NativeDemoScreen::close() {
+    showing->end(0, Showing::kGivenUp);
 }
 
 #else
 
-// The screen that shows and whether the app gave it up, which the frame thread sets and the thread of the window reads under the lock.
+// The screen that shows and the thread of its window, which the frame thread stops when the app gives the screen up.
 struct NativeDemoScreen::Showing {
     static constexpr int kWidth = 440;
     static constexpr int kHeight = 200;
@@ -142,9 +148,10 @@ struct NativeDemoScreen::Showing {
     static constexpr int kDeclineLeft = 70;
     static constexpr std::string_view kGivenUp = R"({"message":"The app gave the screen up.","code":"cancelled"})";
 
-    std::mutex lock;
+    static constexpr std::chrono::milliseconds kPoll{15};
+
     std::uint64_t screen = 0;
-    bool abandoned = false;
+    std::jthread window;
 
     // The left edge of Confirm, at the right of Decline when the screen has one, and alone in the middle otherwise.
     static int confirmLeft(const Content& content) {
@@ -170,13 +177,8 @@ struct NativeDemoScreen::Showing {
         drawButton(display, window, context, confirmLeft(content), content.confirmLabel);
     }
 
-    bool isAbandoned() {
-        const std::scoped_lock guard(lock);
-        return abandoned;
-    }
-
     // Runs the window on a connection of its own until the person answers, closes it or the app gives it up, and ends the screen from this thread.
-    void run(const NativeDemoServices& services, std::uint64_t id, Window owner, const Content& content) {
+    static void run(const std::stop_token& stop, const NativeDemoServices& services, std::uint64_t id, Window owner, const Content& content) {
         Display* display = XOpenDisplay(nullptr);
         if (display == nullptr) {
             services.finishScreen(id, false, R"({"message":"The screen could not reach the X server.","code":"noWindow"})");
@@ -201,8 +203,10 @@ struct NativeDemoScreen::Showing {
 
         std::optional<std::string> ending;
         int ok = 0;
+        std::mutex mutex;
+        std::condition_variable_any wake;
         while (!ending) {
-            if (isAbandoned()) {
+            if (stop.stop_requested()) {
                 ending = std::string(kGivenUp);
                 break;
             }
@@ -226,24 +230,16 @@ struct NativeDemoScreen::Showing {
                     ending = content.closed;
                 }
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            std::unique_lock lock(mutex);
+            wake.wait_for(lock, stop, kPoll, [] { return false; });
         }
 
         XFreeGC(display, graphics);
         XDestroyWindow(display, window);
         XCloseDisplay(display);
-        {
-            const std::scoped_lock guard(lock);
-            screen = 0;
-        }
         services.finishScreen(id, ok != 0, *ending);
     }
 };
-
-NativeDemoScreen::Showing& NativeDemoScreen::getShowing() {
-    static Showing* showing = new Showing();
-    return *showing;
-}
 
 void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t screen, Content content) {
     const HaylenPlatformNativeHandlesHandles window = services.getWindow();
@@ -257,28 +253,29 @@ void NativeDemoScreen::open(const NativeDemoServices& services, std::uint64_t sc
         return;
     }
 
-    Showing& showing = getShowing();
-    {
-        const std::scoped_lock guard(showing.lock);
-        showing.screen = screen;
-        showing.abandoned = false;
-    }
     const auto owner = static_cast<Window>(window.window);
+    showing->screen = screen;
     // clang-format off
-    std::thread([&services, &showing, screen, owner, content = std::move(content)] {
-        showing.run(services, screen, owner, content);
-    }).detach();
+    showing->window = std::jthread([services, screen, owner, content = std::move(content)](const std::stop_token& stop) {
+        Showing::run(stop, services, screen, owner, content);
+    });
     // clang-format on
 }
 
 void NativeDemoScreen::cancel(std::uint64_t screen) {
-    Showing& showing = getShowing();
-    const std::scoped_lock guard(showing.lock);
-    if (showing.screen == screen) {
-        showing.abandoned = true;
+    if (showing->screen == screen) {
+        showing->window.request_stop();
     }
 }
 
+void NativeDemoScreen::close() {
+    showing->window = {};
+}
+
 #endif
+
+NativeDemoScreen::NativeDemoScreen() : showing(std::make_unique<Showing>()) {}
+
+NativeDemoScreen::~NativeDemoScreen() = default;
 
 } // namespace native_demo
