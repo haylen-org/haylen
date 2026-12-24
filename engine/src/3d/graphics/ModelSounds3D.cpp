@@ -13,11 +13,7 @@
 
 namespace haylen::graphics3d {
 
-ModelSounds3D::ModelSounds3D(std::shared_ptr<const ModelData3D::Sounds> value, audio::MixerClient sound) : model(std::move(value)), state(std::make_shared<audio::SoundGraphState>(model->set)), mixer(sound) {
-    if (mixer.isPresent()) {
-        busHandle = audio::MixerValues::findBus(mixer, bus).value_or(HaylenHandle{});
-    }
-}
+ModelSounds3D::ModelSounds3D(std::shared_ptr<const ModelData3D::Sounds> value, audio::MixerClient sound) : model(std::move(value)), state(std::make_shared<audio::SoundGraphState>(model->set)), mixer(sound) {}
 
 std::vector<std::string> ModelSounds3D::getSources() const {
     std::vector<std::string> names;
@@ -78,15 +74,19 @@ void ModelSounds3D::setVolume(float value) {
 
 void ModelSounds3D::setBus(std::string_view name) {
     if (mixer.isPresent()) {
-        const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, name);
-        if (!found) {
-            throw std::invalid_argument(std::format("The audio bus \"{}\" of the sounds of a model does not exist. Add the bus first or name another one.", name));
-        }
-
-        busHandle = *found;
+        busHandle = findBus(name);
     }
 
     bus = name;
+}
+
+HaylenHandle ModelSounds3D::findBus(std::string_view name) const {
+    const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, name);
+    if (!found) {
+        throw std::invalid_argument(std::format("The audio bus \"{}\" of the sounds of a model does not exist. Add the bus first or name another one.", name));
+    }
+
+    return *found;
 }
 
 std::size_t ModelSounds3D::findSource(std::string_view name) const {

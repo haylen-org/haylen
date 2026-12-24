@@ -64,6 +64,7 @@ class ModelSounds3D final {
     friend class ModelVoices3D;
 
     [[nodiscard]] std::size_t findSource(std::string_view name) const;
+    [[nodiscard]] HaylenHandle findBus(std::string_view name) const;
 
     // Takes the sounds of a file that hot reload read again, whose sources go on as those of the same name did, from their start.
     void take(std::shared_ptr<const ModelData3D::Sounds> value);

@@ -162,6 +162,8 @@ void ModelVoices3D::startVoice(const Copy& copy, Voice& voice) const {
         return;
     }
 
+    // The bus may have left the mixer since the last voice started, or come back as another one of its name.
+    copy.sounds->busHandle = sounds.findBus(sounds.bus);
     const ModelData3D::Sounds::Emitter& emitter = sounds.model->emitters[voice.emitter];
     audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(sounds.busHandle);
     options.volume = emitter.gain * sounds.volume;
