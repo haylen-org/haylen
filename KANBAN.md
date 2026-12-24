@@ -1389,7 +1389,7 @@ Ordem do trabalho e dependências entre as fases: primeiro a estabilização do 
 - **Priority:** medium
 - **Complexity:** 8
 - **Finished:** 2026-11-26
-- **Progress:** No `main` em `80ed50923`. A gravidade padrão tem um dono só, `math::Math::kStandardGravity`, com `m.standardGravity` no Lua. Entram também o raio de picking `Ray3D::fromView`, a tabela de unidades em `docs/3d/coordinates.md` e o teste da matriz espelhada. O resto das convenções e da matemática do 3D já existia, com testes e documentação. A verificação passou na nuvem: o `haylen test` do Linux com o GCC e avisos como erros, o formato e o pytest. Os gamepads da Apple leem a constante comum desde `11e3e6ddb`. Falta a execução completa da CI.
+- **Progress:** No `main` em `80ed50923`. A gravidade padrão tem um dono só, `math::Math::kStandardGravity`, com `m.standardGravity` no Lua. Entram também o raio de picking `Ray3D::fromView`, a tabela de unidades em `docs/3d/coordinates.md` e o teste da matriz espelhada. O resto das convenções e da matemática do 3D já existia, com testes e documentação. A verificação passou na nuvem: o `haylen test` do Linux com o GCC e avisos como erros, o formato e o pytest. Os gamepads da Apple leem a constante comum desde `11e3e6ddb`. Os padrões de gravidade do arco de teleporte, do tecido e dos fluidos 3D escrevem o valor à mão, e a correção sai no [KB-269](#kb-269).
   - `Vec3`, `Vec4`, `Mat3` e `Mat4`;
   - `Quat`, com `slerp` e `nlerp`, e `DualQuat`;
   - `Plane`, `Sphere`, `Ray3D`, `Frustum` e `Transform3D`;
@@ -1941,7 +1941,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os draws indiretos estão no `main` em todo device, com o multi-draw e o buffer de contagem onde a GPU os tem, os testes e os docs. Faltam os pacotes de comandos gravados, nativos no WebGPU, no Direct3D 12 e no Vulkan e repetidos nos outros devices.
+- **Progress:** Os draws indiretos estão na `main` em todo device, com o multi-draw e o buffer de contagem onde a GPU os tem, e os pacotes de comandos gravados são o `Device::Bundle`. Ficam as execuções da lista de testes.
 
 #### Description
 
@@ -2186,7 +2186,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: a importação de imagens externas existe em todos os devices e runtimes. Falta o teste de GPU com imagens externas simuladas e a liberação depois das fences.
+- **Progress:** A importação de imagens externas existe em todos os devices e runtimes, com o teste `GpuExternalImageTest`.
 
 #### Description
 
@@ -2446,7 +2446,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-12-21
-- **Progress:** O estágio de compute está no compilador fixado (pacote de formato 11). Faltam as funções de subgrupo, atrás de uma capacidade do dispositivo, e os mapas de fonte.
+- **Progress:** O estágio de compute, as funções de subgrupo atrás de uma capacidade do dispositivo e os mapas de fonte estão no compilador fixado e na engine. Ficam as execuções da lista de testes.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -2510,7 +2510,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-12-21
-- **Progress:** Os deslocamentos dos membros, os passos e as várias saídas estão no compilador fixado. Faltam a máscara dos estágios de um bloco de uniformes que os dois estágios leem, o índice da vista no multiview e a comparação do empacotamento dos membros entre std140, Metal e HLSL.
+- **Progress:** Os deslocamentos dos membros, os passos, as várias saídas e o multiview estão no compilador fixado e na engine. Fica por conferir a máscara dos estágios de um bloco de uniformes que os dois estágios leem.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -4640,7 +4640,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: falta vídeo 360 e 180 no céu, numa esfera e nas camadas de XR, e os quadros de câmera de plugins como textura.
+- **Progress:** O céu, os panoramas de 360 e 180 graus, em mono ou para os dois olhos, com a textura de um vídeo ou de um plugin, e a esfera que os mostra numa malha estão na `main`, com a seção em `docs/3d/cameras.md`. Ficam as execuções da lista de testes.
 
 #### Description
 
@@ -4690,7 +4690,7 @@ Este cartão traz também o componente de nós 3D de luz, registrado pela API de
 
 #### Progress
 
-- Em 2026-12-08 a auditoria conferiu na `main` as luzes direcional, pontual, spot, retangular, hemisférica e ambiente com testes de GPU. Falta o contexto `haylen::lighting3d` com o módulo Lua e o componente de nó, as luzes de disco, o raio da fonte, a temperatura, os cookies, os perfis IES, as luzes negativas e as camadas.
+- As luzes e o contexto `haylen::lighting3d`, com o módulo Lua, estão na `main`. As páginas G3D-059 e G3D-060 esperam as capturas num branch local.
 
 #### Testes pendentes
 
@@ -5418,7 +5418,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Finished:** 2026-12-22
-- **Progress:** Auditoria do código em 2026-12-22: falta usar no animador as trilhas de pesos de morph e de propriedades, e comprimir clipes na preparação.
+- **Progress:** Os clipes, as trilhas, os pesos de morph no animador e a compressão dos clipes na preparação dos modelos estão na `main`. Ficam as execuções da lista de testes.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -5452,7 +5452,7 @@ Este cartão traz também o componente de nós 3D de animador, registrado pela A
 - **Priority:** medium
 - **Complexity:** 7
 - **Finished:** 2026-12-22
-- **Progress:** Na `main`: o skinning por quatérnios duplos na GPU, por instância, com `InstanceOptions::dualQuaternions`, a opção `dualQuaternions` de `world:add` e do componente `mesh3d`. Falta o pré-skinning por compute para as passadas de sombra, com a variante `preskinned` dos programas de sombra, e o skinning na linha onde o device não lê buffers de armazenamento no vértice.
+- **Progress:** Na `main`: o skinning na GPU, com os quatérnios duplos por instância na opção `dualQuaternions` de `world:add` e do componente `mesh3d`, e o pré-skinning por compute do programa `preskin3d`. Ficam as execuções da lista de testes.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -5516,7 +5516,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Na `main`: transições do grafo de estados com `curve` e `sync` no 2D e no 3D, camadas com `sync` e `holding`, a propriedade `holding` dos animadores, `fadeSpeed`, root motion por `Animator3D::RootMotion` com `rootDelta` para um personagem da física, os animadores em jobs a partir de 16 que se movem, o cache de poses e `AnimatorGroup3D` com `animation3d.newAnimatorGroup()`, com testes de C++ e Lua. Falta a entrada A3D-008 do projeto de testes, cuja revisão por capturas fica para janeiro.
+- **Progress:** Na `main`: transições do grafo de estados com `curve` e `sync` no 2D e no 3D, camadas com `sync` e `holding`, a propriedade `holding` dos animadores, `fadeSpeed`, root motion por `Animator3D::RootMotion` com `rootDelta` para um personagem da física, os animadores em jobs a partir de 16 que se movem, o cache de poses e `AnimatorGroup3D` com `animation3d.newAnimatorGroup()`, com testes de C++ e Lua. A página A3D-008 do projeto de testes está na `main`, e a sua revisão por capturas fica para janeiro.
 
 #### Description
 
@@ -5550,7 +5550,7 @@ Este cartão traz também o componente de nós 3D de animador, registrado pela A
 - **Complexity:** 7
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: falta os nós de árvore de mistura, espaços de mistura 1D e 2D, prioridade, ir por caminho, submáquinas, o asset `.animgraph` com o fuzzer e o teste.
+- **Progress:** O grafo de estados, a árvore de mistura e o asset `.animgraph` estão na `main`, com testes e docs. Ficam as execuções da lista de testes.
 
 #### Description
 
@@ -5648,7 +5648,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Finished:** 2026-12-22
-- **Progress:** Auditoria do código em 2026-12-22: falta a mistura da animação para o ragdoll e o teste de passagem e de levantar.
+- **Progress:** A mistura da animação com o ragdoll é o `RagdollModifier3D`, com a página A3D-011 do projeto de testes. Ficam as execuções da lista de testes.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -6242,7 +6242,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-11-26
-- **Progress:** No `main` (`5f0203813`, com o rename dos tipos 2D em `7cbd75119`): a Recast e a Detour v1.6.0 compiladas como `haylen-recast`, o bake em tiles no sistema de jobs a partir de malhas, formas, terrenos e volumes, com tipos de área, custos e filtros, e o arquivo `.navmesh` lido como dado hostil, com o `PolygonValidator` e o fuzzer. O fuzzer achou quatro defeitos do Detour, corrigidos no patch `detour-tile-cache-vertex-removal.patch` e no validador, cada um com o seu teste. Passou com GCC e clang com o sanitizer de endereços em clones novos (3307 testes), nos doze fuzzers e mais 15 minutos do fuzzer da navmesh, e no build da web. A próxima execução completa do `main` dá a prova de todas as plataformas. Ficam para depois o comando `haylen app bake navmesh` e a ferramenta `haylen-navmesh`, que esperavam o glTF.
+- **Progress:** No `main` (`5f0203813`, com o rename dos tipos 2D em `7cbd75119`): a Recast e a Detour v1.6.0 compiladas como `haylen-recast`, o bake em tiles no sistema de jobs a partir de malhas, formas, terrenos e volumes, com tipos de área, custos e filtros, e o arquivo `.navmesh` lido como dado hostil, com o `PolygonValidator` e o fuzzer. O fuzzer achou quatro defeitos do Detour, corrigidos no patch `detour-tile-cache-vertex-removal.patch` e no validador, cada um com o seu teste. Passou com GCC e clang com o sanitizer de endereços em clones novos (3307 testes), nos doze fuzzers e mais 15 minutos do fuzzer da navmesh, e no build da web. A próxima execução completa do `main` dá a prova de todas as plataformas. O comando `haylen app bake navmesh` é escrito no [KB-269](#kb-269).
 
 A execução completa 45888323959 no `main` (`bd32658b6`) passou nos testes do Linux, do macOS e do Windows, nos sanitizers de endereços e de threads, nos fuzzers, nos SDKs e apps de toda plataforma, no projeto de testes e nos testes de UI do Mac e do Android; o job de GPU do Android falhou só num teste do KB-051, e o de UI da Apple só pelo simulador que parou (KB-349).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
@@ -6485,7 +6485,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Finished:** 2026-12-21
-- **Progress:** Faltam o filtro do lado de fora dos cones, a absorção do ar pela distância, a saída multicanal e os componentes de fonte de som e de ouvinte dos nós 3D, que esperam o KB-144.
+- **Progress:** O filtro do lado de fora dos cones, a absorção do ar pela distância, a saída multicanal e os componentes de fonte de som e de ouvinte dos nós 3D estão na `main`. Ficam as execuções da lista de testes.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -6650,7 +6650,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O código está na `main` e foi lido: emissores, forças, colisão, subemissores, observadores, fitas, o asset `.particles3d`, o componente de nó, o registro de módulos do contrato e a API Lua, com o chão de alturas que a cópia de um nó guarda e o limite de efeitos que um arquivo junta. Falta uma correção pequena, em que os subemissores 2D seguem o giro e a colisão do emissor pai como os 3D, e os testes da lista, que ainda não rodaram.
+- **Progress:** O código está na `main` e foi lido: emissores, forças, colisão, subemissores, observadores, fitas, o asset `.particles3d`, o componente de nó, o registro de módulos do contrato e a API Lua, com o chão de alturas que a cópia de um nó guarda e o limite de efeitos que um arquivo junta. Os subemissores 2D seguem o giro e a colisão do emissor pai como os 3D. Ficam os testes da lista, que ainda não rodaram.
 
 #### Description
 
@@ -7451,7 +7451,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `DistanceField2DTest` e `Particles2DTest.ParticlesCollideWithTheShapesOfADistanceField`. Programa `haylen-lua-tests`: suíte `DistanceField2DTest`. Esperado: O campo mede a distância às formas e as partículas batem nelas.
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops:** Player do SDK desktop: `haylen --dev samples/tests --graphics-api <api> -- --test EFX-011` em cada API. Ver com e sem sombras. O campo não tem teste de GPU próprio, então esta captura é a prova. Esperado: As sombras saem suaves e sem faixas, e o contorno tem a borda de um pixel.
+- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops:** Player do SDK desktop: `haylen --dev samples/tests --graphics-api <api> -- --test EFX-011` em cada API. Ver com e sem sombras. O contorno, o brilho e as sombras têm teste de GPU em `GpuRenderer2DTest`. Esperado: As sombras saem suaves e sem faixas, e o contorno tem a borda de um pixel.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=EFX-011` e depois com `webGl2`. Esperado: A cena é igual à do desktop nas duas APIs.
 - [ ] **Celular modesto, como o de GPU Adreno 610:** `haylen app run samples/tests --target android -- --test EFX-011`. Ler o tempo de GPU nas estatísticas com o campo em tela cheia. Esperado: O tempo de GPU cabe no quadro e fica anotado no guia.
 
@@ -7699,7 +7699,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 Etapa: Ferramentas, dependências, SDK e CI.
 
-Ferramenta de host `haylen-model` em `engine/tools/model/`, no SDK de desktop ao lado do `haylen-content` e listada em `hostTools` do manifesto do SDK, a única ferramenta que prepara modelos, sobre a biblioteca de formatos da engine (o leitor e o escritor de glTF e o KTX2): recebe os GLB que o Blender converteu e os glTF do app e faz a otimização (meshopt, quantização, texturas em KTX2, LODs e UV2), a preparação de modelos dos perfis de `models`, a codificação de texturas dos perfis de `textures` e os assados (lightmaps, sondas, navmesh, oclusores, impostores, LODs, colisão por decomposição convexa, fratura e texturas de animação de vértices) por subcomandos, que o build do app e os comandos `haylen app import`, `haylen app export` e `haylen app bake <tipo>` chamam, com saída determinística e cache por hash. O `haylen doctor` lista o Blender como ferramenta opcional da importação 3D, com a versão e o caminho onde o achou, ou com a frase que diz como instalá-lo. Testes: pytest dos comandos com a ferramenta e o Blender gravados, pytest do `doctor` com e sem o Blender, CPU da ferramenta, `docs/tools/commands.md`.
+Ferramenta de host `haylen-model` em `engine/tools/model/`, no SDK de desktop ao lado do `haylen-content` e listada em `hostTools` do manifesto do SDK, a única ferramenta que prepara modelos, sobre a biblioteca de formatos da engine (o leitor e o escritor de glTF e o KTX2): recebe os GLB que o Blender converteu e os glTF do app e faz a otimização (meshopt, quantização, texturas em KTX2, LODs e UV2), a preparação de modelos dos perfis de `models`, a codificação de texturas dos perfis de `textures` e os assados (lightmaps, sondas, navmesh, impostores, LODs, colisão por decomposição convexa, fratura e texturas de animação de vértices) por subcomandos, que o build do app e os comandos `haylen app import`, `haylen app export` e `haylen app bake <tipo>` chamam, com saída determinística e cache por hash. O `haylen doctor` lista o Blender como ferramenta opcional da importação 3D, com a versão e o caminho onde o achou, ou com a frase que diz como instalá-lo. Testes: pytest dos comandos com a ferramenta e o Blender gravados, pytest do `doctor` com e sem o Blender, CPU da ferramenta, `docs/tools/commands.md`.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
@@ -8837,7 +8837,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em trabalho: cada pedido do grupo do 3D e de XR conferido contra a árvore final do ramo grande, em grupos de cerca de dez.
+- **Progress:** Em trabalho: cada pedido do grupo do 3D e de XR é conferido contra o código, em grupos. O primeiro grupo está lido, e dele saem o comando `haylen app bake navmesh`, a gravidade padrão num lugar só e as páginas do projeto de testes das extensões do 3D, dos métodos de sombra com os cáusticos do vidro e do conforto em XR.
 
 #### Description
 
@@ -9198,7 +9198,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Finished:** 2026-12-22
 - **Depends on:** [KB-031 · Suporte 3D e XR](#kb-031)
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** O site já roda as partes web dos plugins de um projeto pelo `pluginList`. Decidido: o contrato do editor ganha o pedido versionado que carrega os plugins antes de cada execução, sem recarregar a página, por endereço ou por bytes, e a parte de engine dos plugins no playground fica com o [KB-745](#kb-745).
+- **Progress:** O pedido `plugins` do contrato do editor carrega os plugins antes de cada execução, sem recarregar a página, por endereço ou por bytes, e está em `docs/tools/build.md`. A parte de engine dos plugins no playground fica com o [KB-745](#kb-745).
 
 #### Description
 
@@ -9259,7 +9259,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Todos os cards do grupo estão conferidos contra a `main`, com o código, o teste e a página de cada um. O grupo não fecha ainda: três defeitos estão em correção (partes da engine que usam um serviço sem o declarar, a interface que ignora um plugin que troca as vistas das cenas, e as partículas 3D que tocam sem passar pelo serviço de som), e o que um plugin nativo ainda não alcança está no [KB-788](#kb-788), no [KB-789](#kb-789), no [KB-790](#kb-790) e no [KB-791](#kb-791).
+- **Progress:** Todos os cards do grupo estão conferidos contra a `main`, com o código, o teste e a página de cada um. Os três defeitos achados estão corrigidos: cada parte da engine declara os serviços que usa, a interface desenha nas vistas que um plugin oferece e os sons das partículas 3D passam pelo serviço de som. Falta o vídeo tocar mudo num app que tira o áudio, e o que um plugin nativo ainda não alcança está no [KB-788](#kb-788), no [KB-789](#kb-789), no [KB-790](#kb-790) e no [KB-791](#kb-791).
 
 #### Description
 
@@ -22153,7 +22153,7 @@ Tarefas: um patch da Box2D, o menor possível e documentado em `docs/tools/build
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 - **Dependencies:** [KB-111](#kb-111): o asset de modelo e o `graphics3d::Model3D`.
-- **Progress:** Na `main`: as texturas de transmissão e espessura, as trilhas de pesos nos morph targets, `KHR_lights_punctual`, as câmeras e luzes do glTF como componentes `camera3d` e `light3d`, a descompressão de meshopt, Draco e quantização, o envio de cada modelo para a GPU espalhado pelos quadros dentro do orçamento e a recarga de um glTF que troca no lugar as malhas, materiais e skins de cada cópia. Faltam a recarga com nós adicionados e removidos, os pesos de morph de `mesh3d` no Lua, o teste de GPU dos arquivos Basis e o teste MDL-008 do projeto de testes.
+- **Progress:** Na `main`: as texturas de transmissão e espessura, as trilhas de pesos nos morph targets, `KHR_lights_punctual`, as câmeras e luzes do glTF como componentes `camera3d` e `light3d`, a descompressão de meshopt, Draco e quantização, o envio de cada modelo para a GPU espalhado pelos quadros dentro do orçamento e a recarga de um glTF que troca no lugar as malhas, materiais e skins de cada cópia. Os pesos de morph de `mesh3d` no Lua, o teste de GPU dos arquivos Basis e a página MDL-008 também estão. Fica por conferir a recarga com nós adicionados e removidos.
 
 #### Description
 
