@@ -49,7 +49,7 @@ bool TangentSpace3D::hasTextureArea(const MeshData3D& mesh, std::size_t face) {
     return std::abs(first.x * second.y - first.y * second.x) > std::numeric_limits<float>::min();
 }
 
-// A tangent that lies across the normal stays as it is, and any other one turns into the plane across the normal by the shortest way.
+// A tangent that lies across the normal stays as it is, and any other one turns into the plane across the normal by the shortest way. The square of a long normal passes what a float holds, and the tangent then holds numbers that are not finite.
 math::Vec3 TangentSpace3D::turnAcross(math::Vec3 tangent, math::Vec3 normal) noexcept {
     const float size = normal.getLengthSquared();
     const float along = math::Vec3::dot(tangent, normal);
@@ -58,7 +58,7 @@ math::Vec3 TangentSpace3D::turnAcross(math::Vec3 tangent, math::Vec3 normal) noe
     }
 
     const math::Vec3 turned = size > 0.0F ? tangent - normal * (along / size) : tangent;
-    return turned.getLengthSquared() < 1e-6F ? findAcross(normal) : turned.getNormalized();
+    return !turned.isFinite() || turned.getLengthSquared() < 1e-6F ? findAcross(normal) : turned.getNormalized();
 }
 
 // The axis of the world farthest from the normal gives the most exact vector across it.

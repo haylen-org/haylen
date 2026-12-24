@@ -155,6 +155,19 @@ TEST_F(MeshData3DTest, GivesTrianglesWithoutAnAreaInTheTextureTangentsAcrossThei
     }
 }
 
+// The squares of the normals of a broken file may pass what a float holds, and the mesh still takes tangents that a surface can light with.
+TEST_F(MeshData3DTest, GivesNormalsOfAnyLengthTangents) {
+    for (const math::Vec3 normal : {math::Vec3{0.0F, 0.0F, 1e25F}, math::Vec3{1e25F, 1e25F, 1e25F}}) {
+        MeshData3D mesh = square();
+        mesh.normals = std::vector<math::Vec3>(4, normal);
+        mesh.generateTangents();
+
+        for (const math::Vec4& tangent : mesh.tangents) {
+            EXPECT_NEAR((math::Vec3{tangent.x, tangent.y, tangent.z}.getLength()), 1.0F, 1e-5F);
+        }
+    }
+}
+
 TEST_F(MeshData3DTest, BoundsEveryPosition) {
     MeshData3D mesh = corner();
     mesh.recomputeBounds();
