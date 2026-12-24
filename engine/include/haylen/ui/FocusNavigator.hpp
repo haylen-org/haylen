@@ -457,7 +457,7 @@ class FocusNavigator final {
     void addItem(TargetId item, const math::Rect2D& bounds, bool play, bool shown, bool inputable);
     [[nodiscard]] std::size_t addNode(const Level& level);
     void switchFocus(const Target* source);
-    void move(const Target& source, FocusDirection direction);
+    void move(const Target& source, FocusDirection direction, bool repeated = false);
     void tab(const Target& source, bool backward);
     void enter(bool backward);
     void apply(const Target& target);
@@ -495,6 +495,9 @@ class FocusNavigator final {
     bool awaited = false;
     std::vector<std::pair<TargetId, Notice>> notices;
     std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
+
+    // The node that used the direction of the last press itself, whose repeats never move the focus off it.
+    std::optional<std::pair<TargetId, FocusDirection>> usedDirection;
     std::optional<std::pair<TargetId, Paging>> pendingPaging;
 
     // The area that a direction scrolls in this frame, and the focused target while the directions scroll away from it, or while it waits out of view, so they go on instead of bringing it back.

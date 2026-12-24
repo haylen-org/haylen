@@ -98,15 +98,21 @@ class GridCollection : public Collection {
         return rowSpan;
     }
 
-    [[nodiscard]] bool scrollsSideways() const noexcept {
-        return sideways.getMaximum() > 0.0;
+    // Whether left or right moves toward the last column.
+    [[nodiscard]] bool isForward(FocusDirection direction) const noexcept {
+        return sideways.isForward(direction);
+    }
+
+    // Whether the columns that are not pinned go on toward a direction.
+    [[nodiscard]] bool scrollsToward(FocusDirection direction) const noexcept {
+        return sideways.canMove(direction);
     }
 
     // Scrolls the columns that are not pinned sideways so a column shows whole in the body of the rows.
     void revealColumn(Context& context, std::size_t column);
 
-    // Scrolls the columns that are not pinned sideways by a step of the theme toward the end or the start.
-    void scrollSideways(Context& context, int step);
+    // Scrolls the columns that are not pinned sideways by a step of the theme toward a direction.
+    void scrollSideways(Context& context, FocusDirection direction);
 
     // The sort that the header shows, or none.
     [[nodiscard]] virtual std::optional<Sort> getSort() const {

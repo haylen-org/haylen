@@ -63,10 +63,8 @@ class DataGrid final : public GridCollection {
     static void describe(KindBuilder<DataGrid>& builder);
 
     // The arrows move between the cells of a grid that selects cells, and scroll a grid of rows sideways while its columns are wider than it.
-    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
-        const bool across = direction == FocusDirection::Left || direction == FocusDirection::Right;
-        return across && (unit == SelectionUnit::Cell || scrollsSideways());
-    }
+    // Left and right move along the cells of a row up to its first and last column, or scroll the columns of a grid of rows up to their ends.
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
 
     // The field of the cell being edited and the fields of the filters hear the keys and the text while they edit.
     bool handleKey(InputContext& input, const KeyEvent& event) override;

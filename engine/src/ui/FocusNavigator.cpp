@@ -137,7 +137,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
 
     for (const auto& [action, direction] : kDirectionActions) {
         if (keys.isPressed(action, true)) {
-            move(*current, direction);
+            move(*current, direction, !keys.isPressed(action));
             return;
         }
     }
@@ -888,7 +888,12 @@ void FocusNavigator::switchFocus(const Target* source) {
     apply(*target);
 }
 
-void FocusNavigator::move(const Target& source, FocusDirection direction) {
+// A control that used the first press of a direction keeps the focus while the press is held, such as a table that scrolls to its end, and the next press moves on.
+void FocusNavigator::move(const Target& source, FocusDirection direction, bool repeated) {
+    if (!repeated) {
+        usedDirection.reset();
+    }
+
     // The first move of a player who could not see the ring only shows where the focus is.
     if (!ringVisible) {
         ringVisible = true;
@@ -898,6 +903,11 @@ void FocusNavigator::move(const Target& source, FocusDirection direction) {
     const Node& node = drawn.nodes[source.node];
     if ((node.usedDirections & toBit(direction)) != 0) {
         pendingDirection = {node.id, direction};
+        usedDirection = pendingDirection;
+        return;
+    }
+
+    if (usedDirection == std::pair(node.id, direction)) {
         return;
     }
 

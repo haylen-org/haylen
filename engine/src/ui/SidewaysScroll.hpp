@@ -4,6 +4,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "ui/ScrollFinger.hpp"
@@ -42,6 +43,17 @@ class SidewaysScroll final {
         return motion.getMaximum();
     }
 
+    // Whether the content continues past the edge that a direction moves toward, once a glide under way ends.
+    [[nodiscard]] bool canMove(FocusDirection direction) const noexcept;
+
+    // Whether left or right moves toward the end of the content, in the direction of the UI when it last moved.
+    [[nodiscard]] bool isForward(FocusDirection direction) const noexcept {
+        return (direction == FocusDirection::Right) != mirrored;
+    }
+
+    // Glides by a step of the theme toward a direction, from where a glide under way ends.
+    void step(Context& context, FocusDirection direction);
+
     [[nodiscard]] bool isGliding() const noexcept {
         return motion.isGliding();
     }
@@ -56,6 +68,9 @@ class SidewaysScroll final {
   private:
     Scroller motion;
     ScrollFinger finger;
+
+    // Whether the content started at its right end when it last moved.
+    bool mirrored = false;
 };
 
 } // namespace haylen::ui

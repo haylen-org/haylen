@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <span>
 #include <string>
 #include <utility>
@@ -11,6 +12,8 @@
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/GamepadState.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -743,11 +746,14 @@ TEST_F(LayoutTest, ShowsTheWholeValueOfTheControlOfASettingsRow) {
     getUi().setTextScale(1.0F);
 }
 
-// The columns of a table keep to the table while they fit, and scroll sideways once the text scale makes them wider than it.
+// The columns of a table keep to the table while they fit, and scroll sideways once the text scale makes them wider than it. A direction that stays down scrolls them to their end, and only the next press moves the focus on.
 TEST_F(LayoutTest, ScrollsATableWhoseColumnsNoLongerFitSideways) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
-        {"kind": "table", "id": "table", "width": 300, "columns": [{"text": "Name"}, {"text": "Score", "width": 120}], "rows": [{"id": "ana", "cells": ["Ana", "120"]}]}
+        {"kind": "row", "children": [
+            {"kind": "table", "id": "table", "width": 300, "columns": [{"text": "Name"}, {"text": "Score", "width": 120}], "rows": [{"id": "ana", "cells": ["Ana", "120"]}]},
+            {"kind": "button", "id": "next", "text": "Next"}
+        ]}
     ]})");
     // clang-format on
     frames(2);
@@ -766,6 +772,21 @@ TEST_F(LayoutTest, ScrollsATableWhoseColumnsNoLongerFitSideways) {
     frames(10);
     EXPECT_NEAR(findDrawnText(getUi(), "Score").origin.x, grown - 40.0F, 1.0F);
     EXPECT_EQ(findDrawnText(getUi(), "120").origin.x, findDrawnText(getUi(), "Score").origin.x);
+
+    wheel(getBounds(*gui, "table").getCenter(), 0.0F, 40.0F, true);
+    frames(10);
+    const math::Rect2D table = getBounds(*gui, "table");
+    click({table.getCenter().x, table.getBottom() - 8.0F});
+    input::GamepadState pad{.connected = true};
+    pad.buttons[static_cast<std::size_t>(input::GamepadButton::DpadRight)] = true;
+    getFixture().device().setGamepad(0, pad);
+    frames(120);
+    EXPECT_LT(findDrawnText(getUi(), "Score").origin.x, grown - 1.0F);
+    EXPECT_FALSE(isFocused(*gui, "next"));
+    getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
+    frames(4);
+    button(input::GamepadButton::DpadRight);
+    EXPECT_TRUE(isFocused(*gui, "next"));
     getUi().setTextScale(1.0F);
 }
 

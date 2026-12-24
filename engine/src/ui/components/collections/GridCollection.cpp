@@ -224,8 +224,8 @@ void GridCollection::revealColumn(Context& context, std::size_t column) {
     sideways.moveTo(context, target);
 }
 
-void GridCollection::scrollSideways(Context& context, int step) {
-    sideways.moveTo(context, sideways.getOffset() + static_cast<double>(step) * context.getMetric(Theme::Metric::ScrollLine));
+void GridCollection::scrollSideways(Context& context, FocusDirection direction) {
+    sideways.step(context, direction);
 }
 
 // The handles at the ends of the resizable titles come after the titles, so they lie over them and a press on the edge between two columns resizes. A sortable title is a button, which screen readers read as selected while the rows are sorted by its column, and any other title reads as a heading.

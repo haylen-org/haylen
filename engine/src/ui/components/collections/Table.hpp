@@ -39,10 +39,9 @@ class Table final : public Component {
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
-    // Left and right scroll a table sideways while its columns are wider than it.
+    // Left and right scroll a table sideways while its columns go on that way.
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
-        const bool across = direction == FocusDirection::Left || direction == FocusDirection::Right;
-        return across && sideways.getMaximum() > 0.0;
+        return sideways.canMove(direction);
     }
 
   protected:

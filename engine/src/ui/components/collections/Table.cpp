@@ -316,8 +316,7 @@ void Table::followSideways(Context& context, const math::Rect2D& bounds) {
     if (sideways.getMaximum() > 0.0) {
         sideways.follow(context, context.getId("##sideways"), bounds, std::nullopt);
         if (direction) {
-            const double step = static_cast<double>(Widgets::getStep(context, *direction)) * context.getMetric(Theme::Metric::ScrollLine);
-            sideways.moveTo(context, sideways.getOffset() + step);
+            sideways.step(context, *direction);
         }
     } else if (sideways.getOffset() != 0.0) {
         sideways.jumpTo(0.0);

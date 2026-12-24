@@ -102,7 +102,7 @@ gui:collection('tasks'):setItems(tasks)
 
 ### Selection
 
-A grid selects whole rows, as a collection does, unless its `selectionUnit` is `'cell'`. A grid of cells selects one cell of a row: a press selects its cell, `select` reports the key of its column as `column` next to the item, and the property `selectedColumn` holds it. Up and down move the focus between the rows, and left and right move it along the cells of the focused row in the order the columns show, scrolling the columns that are not pinned so the focused cell shows whole. In a grid of rows, left and right scroll its columns sideways instead.
+A grid selects whole rows, as a collection does, unless its `selectionUnit` is `'cell'`. A grid of cells selects one cell of a row: a press selects its cell, `select` reports the key of its column as `column` next to the item, and the property `selectedColumn` holds it. Up and down move the focus between the rows, and left and right move it along the cells of the focused row in the order the columns show, scrolling the columns that are not pinned so the focused cell shows whole. In a grid of rows, left and right scroll its columns sideways instead. In both, an arrow pressed again at the first or the last column moves the focus out of the grid.
 
 ```lua
 local ui = require('haylen.ui')

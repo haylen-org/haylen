@@ -154,7 +154,7 @@ ui.mount(ui.column{
 
 #### ui.row(properties)
 
-A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Every other child takes the width of its content, up to the whole width of the row unless it has a `width` of its own. Each child sits across the height by its `align`, which is `'center'` by default in a row.
+A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Every other child takes the width of its content, up to the whole width of the row unless it has a `width` of its own. Children that need more than the row together, such as two controls side by side at a large text scale, run past its end, so give such a row `wrap = true`. Each child sits across the height by its `align`, which is `'center'` by default in a row.
 
 With `align = 'baseline'`, or `alignItems = 'baseline'` on the row, the children line up by the first line of their text. The kinds that show text, such as labels, buttons, text fields, check boxes and badges, report where that line sits, and a column reports the line of its first child. A child without text puts its bottom edge on the line. A row that wraps lines up the children of each line on their own.
 
@@ -1776,7 +1776,7 @@ ui.mount(ui.tree{
 
 #### ui.table(properties)
 
-A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its title. Columns that do not fit the table, such as at a large text scale, scroll sideways under a sideways wheel, the trackpad, a finger and the left and right keys on a row, and fade along the edges past which they continue. Pressing a row selects it and reports `select`, with the row id as `item`.
+A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its title. Columns that do not fit the table, such as at a large text scale, scroll sideways under a sideways wheel, the trackpad, a finger and the left and right keys on a row, and fade along the edges past which they continue. Once nothing is left to scroll that way, the next press of the key moves the focus on. Pressing a row selects it and reports `select`, with the row id as `item`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1967,7 +1967,7 @@ A column with `editable = true` changes in place. A press on the mark of a check
 
 It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollPhysics`, `penScrolls`, `scrollbar`, `cacheAhead`, `cacheBehind`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
 
-In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways.
+In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways. At the first and the last column, the next press moves the focus out of the grid.
 
 It reports every event of a collection besides these.
 

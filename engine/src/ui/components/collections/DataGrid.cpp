@@ -77,13 +77,26 @@ std::size_t DataGrid::getFocusedColumn() const {
     return getColumns().find(focusedColumn).value_or(getColumns().getOrder().front());
 }
 
-void DataGrid::moveAcross(Context& context, FocusDirection direction) {
-    const int step = Widgets::getStep(context, direction);
+bool DataGrid::usesFocusDirection(FocusDirection direction) const noexcept {
     if (unit == SelectionUnit::Row) {
-        scrollSideways(context, step);
+        return scrollsToward(direction);
+    }
+
+    if (direction != FocusDirection::Left && direction != FocusDirection::Right) {
+        return false;
+    }
+
+    const std::size_t place = getColumns().getPlace(getFocusedColumn());
+    return isForward(direction) ? place + 1 < getColumns().getOrder().size() : place > 0;
+}
+
+void DataGrid::moveAcross(Context& context, FocusDirection direction) {
+    if (unit == SelectionUnit::Row) {
+        scrollSideways(context, direction);
         return;
     }
 
+    const int step = Widgets::getStep(context, direction);
     const std::vector<std::size_t>& order = getColumns().getOrder();
     const std::size_t place = getColumns().getPlace(getFocusedColumn());
     const std::size_t next = step < 0 ? (place == 0 ? 0 : place - 1) : std::min(place + 1, order.size() - 1);
