@@ -168,7 +168,6 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FeatureViews3D.hpp"
-#include "support/MaterialShaders.hpp"
 #include "support/ParticleDrift3D.hpp"
 
 namespace haylen::gpu {
@@ -9555,7 +9554,7 @@ TEST_P(GpuRenderer3DTest, ShowsAndLightsTheWorldByTheSkyOfAShader) {
         std::ranges::copy(std::array<float, 4>{color.r, color.g, color.b, 1.0F}, colors.begin() + static_cast<std::ptrdiff_t>(face * 4));
     }
 
-    const graphics::Shader shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces"));
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getSkyFacesShader());
     const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3{0.3F, 1.0F, 0.1F}.getNormalized(), 0.7F);
     // clang-format off
     const auto makeSky = [&](float brightness) {
@@ -9616,7 +9615,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAnti
     constexpr float kSpin = 1.5F;
     std::array<float, 24> colors{};
     std::fill_n(colors.begin(), 8, 1.0F);
-    lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces")), .resolution = 16});
+    lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(core::EmbeddedFiles::getSkyFacesShader()), .resolution = 16});
     sky.set("face_colors", colors);
     sky.set("brightness", std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F});
     sky.set("spin", std::array<float, 1>{kSpin});

@@ -146,6 +146,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/r
 # The simulation of the tests steps in fragment programs, and the raw shader beside it places the vertices of a mesh by one of its states.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/simulation.glsl" SYMBOL getSimulationShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-states.glsl" SYMBOL getRawStatesShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/sky-faces.glsl" SYMBOL getSkyFacesShader)
 # The compute program of the module of 3D particles that the tests add.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/particles-drift3d.glsl" SYMBOL getParticleDrift3DShader)
 # The tone mapping of the image tests of 3D compiles into the eight variants of a tone mapping that the shader library declares, the way the tooling compiles the tone mappings of apps.
