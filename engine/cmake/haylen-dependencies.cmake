@@ -120,7 +120,7 @@ haylen_check_dependency_memory(varn-runtime varn-core)
 # QUIC carries the WebTransport clients and servers of the platforms that open UDP sockets, through ngtcp2 and its crypto backend on the OpenSSL that Varn builds with TLS, whose API of QUIC the backend needs. Only the static library builds, and its addresses are the generic ones of ngtcp2, since the engine hands it addresses that it reads itself and never a socket of the system. The OpenSSL of Varn builds after the configure, so the checks of its symbols of QUIC take their answers from the options. A build without the TLS of Varn, such as the web, has no QUIC.
 # The library clears its secrets on Windows with a function whose header comes only with the socket addresses of the system, so a patch includes that header.
 if(VARN_ENABLE_TLS)
-  set(ngtcp2_patches "${CMAKE_CURRENT_LIST_DIR}/patches/ngtcp2-secure-clear.patch")
+  set(ngtcp2_patches "${CMAKE_CURRENT_LIST_DIR}/patches/ngtcp2-secure-clear.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/ngtcp2-openssl-layer.patch")
   set(ngtcp2_hash 47a45831928b84f6829834326820b25ecc5728a4971dd1b0cbd7dd4aed99c4d7)
   haylen_patched_package_key(ngtcp2_cache_key ${ngtcp2_hash} ${ngtcp2_patches})
   CPMAddPackage(
@@ -203,6 +203,8 @@ if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
     endforeach()
     target_link_libraries(haylen-usrsctp PRIVATE ws2_32 iphlpapi)
     target_link_libraries(haylen-juice PRIVATE ws2_32 bcrypt)
+    # The atomic functions of a shared pointer that libdatachannel calls are deprecated in C++20, whose headers of MSVC turn that warning on for every source that calls them.
+    target_compile_definitions(haylen-datachannel PRIVATE _SILENCE_CXX20_OLD_SHARED_PTR_ATOMIC_SUPPORT_DEPRECATION_WARNING)
     target_link_libraries(haylen-datachannel PRIVATE ws2_32)
   elseif(APPLE)
     target_compile_definitions(haylen-usrsctp PRIVATE HAVE_SYS_QUEUE_H HAVE_NETINET_IP_ICMP_H HAVE_SA_LEN HAVE_SIN_LEN HAVE_SIN6_LEN HAVE_SCONN_LEN __APPLE_USE_RFC_2292)

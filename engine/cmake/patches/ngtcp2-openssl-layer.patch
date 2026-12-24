@@ -1,0 +1,20 @@
+Warns about the crypto layers of the other libraries with the API of OpenSSL only where the layer of OpenSSL itself does not build.
+
+--- a/crypto/CMakeLists.txt
++++ b/crypto/CMakeLists.txt
+@@ -27,13 +27,13 @@
+ 
+ if(HAVE_QUICTLS)
+   add_subdirectory(quictls)
+-elseif(ENABLE_OPENSSL)
++elseif(ENABLE_OPENSSL AND NOT HAVE_OSSL)
+   message(WARNING "libngtcp2_crypto_quictls library is disabled due to lack of good quictls")
+ endif()
+ 
+ if(HAVE_LIBRESSL)
+   add_subdirectory(quictls)
+-elseif(ENABLE_OPENSSL)
++elseif(ENABLE_OPENSSL AND NOT HAVE_OSSL)
+   message(WARNING "libngtcp2_crypto_libressl library is disabled due to lack of good LibreSSL")
+ endif()
+ 

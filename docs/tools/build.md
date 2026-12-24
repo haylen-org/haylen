@@ -887,6 +887,7 @@ The engine builds without warnings. The code of a dependency is an exception, si
 | Dependency | Warning | Where it is off and why |
 | --- | --- | --- |
 | Clipper2 | C4702 of MSVC, unreachable code | The headers of Clipper2, which the engine includes only through `engine/src/math/Clipper2.hpp`, between `#pragma warning(push)` and `#pragma warning(pop)`. The code generator of MSVC reports the clamp that the inline `CheckPrecisionRange` of Clipper2 keeps after a call that always throws, and `/external:W0` does not cover the warnings of the code generator. MSVC keeps the state of such a warning that a function definition starts with, so the functions of the engine keep the warning. |
+| libdatachannel | C4996 of MSVC with the note STL4029, a deprecated function | The target `haylen-datachannel` alone, through the define `_SILENCE_CXX20_OLD_SHARED_PTR_ATOMIC_SUPPORT_DEPRECATION_WARNING` in `engine/cmake/haylen-dependencies.cmake`. The library exchanges its transports through `std::atomic_load` and its siblings on a `std::shared_ptr`, which C++20 deprecates, and the header of MSVC raises the warning in the sources that call them, which `/W0` does not cover. |
 
 ### Deprecated Android calls
 
@@ -1102,6 +1103,10 @@ The sources of TinyEXR hold four things that MSVC does not take. Its header `src
 #### ngtcp2-secure-clear.patch
 
 The library ngtcp2 clears the secrets of a connection on Windows with `SecureZeroMemory`, which `windows.h` declares. Its own header brings the headers of Windows only for the socket addresses of the system, and the engine builds the library with its generic addresses, so nothing declares that function and no program that holds QUIC links on Windows. The patch includes `windows.h` in `lib/ngtcp2_str.c`, the one source that calls it.
+
+#### ngtcp2-openssl-layer.patch
+
+The library ngtcp2 builds a crypto layer for each TLS library that it finds, and QuicTLS and LibreSSL carry the names of OpenSSL. So its configure warns that the layers of both are missing even where it found OpenSSL and builds the layer of OpenSSL, the one that the engine links. The patch keeps those two warnings for a build that has no layer of OpenSSL either.
 
 #### libdatachannel-sctp-lock.patch
 
