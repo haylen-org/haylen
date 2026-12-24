@@ -1,9 +1,12 @@
 #include "3d/graphics/StrokeKit3D.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <iterator>
 #include <utility>
 
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
@@ -30,12 +33,64 @@ DrawOptions3D StrokeKit3D::keepSurface(const DrawOptions3D& draw) noexcept {
     return kept;
 }
 
+// The two zeros are equal, so they hash alike.
+std::uint64_t StrokeKit3D::LookHash::read(float value) noexcept {
+    return std::bit_cast<std::uint32_t>(value + 0.0F);
+}
+
+// The options that the kit keeps the same for every material stay out.
+std::uint64_t StrokeKit3D::LookHash::read(const DrawOptions3D& draw) noexcept {
+    const std::uint32_t flags = (draw.screenSize ? 1U : 0U) | (draw.depthTest ? 2U : 0U) | (draw.lit ? 4U : 0U) | (draw.toneMapped ? 8U : 0U) | (draw.fog ? 16U : 0U);
+    return static_cast<std::uint64_t>(flags) << 32U | static_cast<std::uint32_t>(draw.renderOrder);
+}
+
+// A mix carries its bits upward alone, so the upper half comes down to the bits that pick a bucket.
+std::size_t StrokeKit3D::LookHash::fold(std::uint64_t value) noexcept {
+    return static_cast<std::size_t>(value ^ (value >> 32U));
+}
+
+std::size_t StrokeKit3D::LookHash::operator()(const LineLook& look) const noexcept {
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(read(look.width));
+    hash.mix(read(look.miterLimit));
+    hash.mix(read(look.dashPeriod));
+    for (std::size_t dash = 0; dash < look.dashStarts.size(); ++dash) {
+        hash.mix(read(look.dashStarts[dash]) << 32U | read(look.dashEnds[dash]));
+    }
+
+    hash.mix(read(look.draw));
+    hash.mix(static_cast<std::uint64_t>(look.join) << 16U | static_cast<std::uint64_t>(look.cap) << 8U | (look.translucent ? 1U : 0U));
+    return fold(hash.getValue());
+}
+
+std::size_t StrokeKit3D::LookHash::operator()(const PointKey& key) const noexcept {
+    const PointLook& look = key.look;
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(read(look.size));
+    hash.mix(read(look.rotation));
+    hash.mix(key.texture);
+    hash.mix(read(look.draw));
+    hash.mix(static_cast<std::uint64_t>(look.shape) << 8U | (look.translucent ? 1U : 0U));
+    return fold(hash.getValue());
+}
+
+template <typename Entries, typename IsEnded> void StrokeKit3D::sweep(Entries& entries, std::size_t& questionsLeft, IsEnded isEnded) {
+    if (questionsLeft > 0) {
+        --questionsLeft;
+        return;
+    }
+
+    std::erase_if(entries, [&isEnded](const auto& entry) { return isEnded(entry.second); });
+    questionsLeft = entries.size();
+}
+
 std::shared_ptr<const Material3D> StrokeKit3D::getLineMaterial(const LineLook& look) {
-    std::erase_if(lines, [](const LineEntry& entry) { return entry.material.expired(); });
+    sweep(lines, lineQuestionsLeft, [](const MaterialEntry& entry) { return entry.expired(); });
     LineLook kept = look;
     kept.draw = keepSurface(look.draw);
-    if (const auto found = std::ranges::find(lines, kept, &LineEntry::look); found != lines.end()) {
-        return found->material.lock();
+    MaterialEntry& entry = lines[kept];
+    if (std::shared_ptr<const Material3D> held = entry.lock()) {
+        return held;
     }
 
     const auto join = static_cast<float>(kept.join);
@@ -45,21 +100,20 @@ std::shared_ptr<const Material3D> StrokeKit3D::getLineMaterial(const LineLook& l
     material.set("line_dash_starts", kept.dashStarts);
     material.set("line_dash_ends", kept.dashEnds);
     auto made = std::make_shared<const Material3D>(std::move(material));
-    lines.push_back({.look = kept, .material = made});
+    entry = made;
     return made;
 }
 
 std::shared_ptr<const Material3D> StrokeKit3D::getPointMaterial(const PointLook& look, const graphics::Texture& texture) {
-    std::erase_if(points, [](const PointEntry& entry) { return entry.material.expired(); });
+    sweep(points, pointQuestionsLeft, [](const MaterialEntry& entry) { return entry.expired(); });
     PointLook kept = look;
     kept.draw = keepSurface(look.draw);
-    const std::uint32_t id = texture.isValid() ? texture.getId() : 0;
-    const auto found = std::ranges::find_if(points, [&kept, id](const PointEntry& entry) { return entry.look == kept && entry.texture == id; });
-    if (found != points.end()) {
-        return found->material.lock();
+    const bool textured = texture.isValid();
+    MaterialEntry& entry = points[{.look = kept, .texture = textured ? texture.getId() : 0}];
+    if (std::shared_ptr<const Material3D> held = entry.lock()) {
+        return held;
     }
 
-    const bool textured = texture.isValid();
     Material3D material = Material3D::create(kept.draw.makeMaterial(shaders->get("point3d"), kept.translucent));
     material.set("point_shape", math::Color{kept.size, kept.draw.screenSize ? 1.0F : 0.0F, kept.rotation, 0.0F});
     material.set("point_style", math::Color{static_cast<float>(kept.shape), textured ? 1.0F : 0.0F, textured && texture.isSampledEncoded() ? 1.0F : 0.0F, textured && texture.getResource()->isTarget() ? 1.0F : 0.0F});
@@ -68,7 +122,7 @@ std::shared_ptr<const Material3D> StrokeKit3D::getPointMaterial(const PointLook&
     }
 
     auto made = std::make_shared<const Material3D>(std::move(material));
-    points.push_back({.look = kept, .texture = id, .material = made});
+    entry = made;
     return made;
 }
 
@@ -78,20 +132,23 @@ bool StrokeKit3D::MeshEntry::shows(const std::shared_ptr<const void>& other) con
 }
 
 Mesh3D StrokeKit3D::getMesh(const std::shared_ptr<const void>& data, float reach, core::FunctionRef<Mesh3D()> build) {
-    std::erase_if(meshes, [](const MeshEntry& entry) { return entry.data.expired(); });
-
-    const auto found = std::ranges::find_if(meshes, [&data, reach](const MeshEntry& entry) { return entry.reach == reach && entry.shows(data); });
-    if (found != meshes.end()) {
-        return found->mesh;
+    sweep(meshes, meshQuestionsLeft, [](const MeshEntry& entry) { return entry.data.expired(); });
+    const auto [first, last] = meshes.equal_range(data.get());
+    const auto found = std::find_if(first, last, [&data, reach](const auto& entry) { return entry.second.reach == reach && entry.second.shows(data); });
+    if (found != last) {
+        return found->second.mesh;
     }
 
     Mesh3D mesh = build();
-    meshes.push_back({.data = data, .reach = reach, .mesh = mesh});
+    meshes.emplace(data.get(), MeshEntry{.data = data, .reach = reach, .mesh = mesh});
     return mesh;
 }
 
 void StrokeKit3D::forgetMeshes(const std::shared_ptr<const void>& data) noexcept {
-    std::erase_if(meshes, [&data](const MeshEntry& entry) { return entry.shows(data); });
+    auto [entry, last] = meshes.equal_range(data.get());
+    while (entry != last) {
+        entry = entry->second.shows(data) ? meshes.erase(entry) : std::next(entry);
+    }
 }
 
 Mesh3D StrokeKit3D::createMesh(const MeshData3D& data, bool dynamic) {

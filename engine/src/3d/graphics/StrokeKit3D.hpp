@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <vector>
+#include <unordered_map>
 
 #include "haylen/3d/graphics/DrawOptions3D.hpp"
 #include "haylen/3d/graphics/Lines3D.hpp"
@@ -77,16 +77,24 @@ class StrokeKit3D final {
     }
 
   private:
-    struct LineEntry {
-        LineLook look{};
-        std::weak_ptr<const Material3D> material{};
-    };
+    using MaterialEntry = std::weak_ptr<const Material3D>;
 
-    // A material by what it draws, with its texture named by its number, so the entry holds no texture alive.
-    struct PointEntry {
+    // What points draw with, whose texture its number names, so the key holds no texture alive.
+    struct PointKey {
         PointLook look{};
         std::uint32_t texture = 0;
-        std::weak_ptr<const Material3D> material{};
+
+        friend bool operator==(const PointKey&, const PointKey&) = default;
+    };
+
+    struct LookHash {
+        [[nodiscard]] std::size_t operator()(const LineLook& look) const noexcept;
+        [[nodiscard]] std::size_t operator()(const PointKey& key) const noexcept;
+
+      private:
+        [[nodiscard]] static std::uint64_t read(float value) noexcept;
+        [[nodiscard]] static std::uint64_t read(const DrawOptions3D& draw) noexcept;
+        [[nodiscard]] static std::size_t fold(std::uint64_t value) noexcept;
     };
 
     struct MeshEntry {
@@ -100,11 +108,19 @@ class StrokeKit3D final {
     // Only the settings that reach a material tell two apart, so parts that differ in their layers share one.
     [[nodiscard]] static DrawOptions3D keepSurface(const DrawOptions3D& draw) noexcept;
 
+    // Counts a question down, and lets go of the entries whose material or data ended once as many questions passed as the last sweep left entries. A question so costs the same whatever the kit holds, and what ended never piles up.
+    template <typename Entries, typename IsEnded> static void sweep(Entries& entries, std::size_t& questionsLeft, IsEnded isEnded);
+
     graphics::Device* device = nullptr;
     const Shaders3D* shaders = nullptr;
-    std::vector<LineEntry> lines;
-    std::vector<PointEntry> points;
-    std::vector<MeshEntry> meshes;
+    std::unordered_map<LineLook, MaterialEntry, LookHash> lines;
+    std::unordered_map<PointKey, MaterialEntry, LookHash> points;
+
+    // The meshes by the address of their data, which other data may take once it ended.
+    std::unordered_multimap<const void*, MeshEntry> meshes;
+    std::size_t lineQuestionsLeft = 0;
+    std::size_t pointQuestionsLeft = 0;
+    std::size_t meshQuestionsLeft = 0;
     MeshData3D scratch;
 };
 
