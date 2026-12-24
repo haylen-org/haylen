@@ -274,7 +274,7 @@ TEST_F(ScriptedPluginTest, WrapsAServiceOfTheContractAndCallsTheProviderInsideIt
     EXPECT_TRUE(preferences.remove("audio.volume"));
 }
 
-// The plugin `layers` hands the sink of the generators to the ones inside it, once through a function of its own, and the callback of every timer to the timers inside it from a coroutine.
+// The plugin `layers` hands the sink of the generators to the ones inside it, once through a function of its own, and the callback and the options of every timer, with the source of the process mode that Lua holds no client of, to the timers inside it from a coroutine.
 TEST_F(ScriptedPluginTest, HandsTheSinksAndTheCallbacksItReceivesToTheProviderInsideIt) {
     // clang-format off
     test::LuaFixture fixture({

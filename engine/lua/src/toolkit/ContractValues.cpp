@@ -402,7 +402,8 @@ void ContractValues::installObject(lua_State* L, const char* metatable, const lu
 void ContractValues::pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent) {
     auto* data = static_cast<ObjectData*>(lua_newuserdatauv(L, sizeof(ObjectData), 0));
     *data = ObjectData{.object = object, .ended = false};
-    luaL_getmetatable(L, metatable);
+    // Lua holds no client of an interface that stays out of it, so the first object of one that reaches a script makes its metatable without methods, through which the script hands the object on as it is.
+    Userdata::newMetatable(L, metatable);
     lua_setmetatable(L, -2);
     if (lent != nullptr) {
         lent->add(L);
@@ -437,7 +438,7 @@ void ContractValues::endObject(lua_State* L, int index) {
 }
 
 int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables) {
-    const std::string expected = tables ? std::format("an object \"{}\" or a table that implements it", interfaceName) : std::format("an object \"{}\", which scripts cannot implement since it runs off the frame thread", interfaceName);
+    const std::string expected = tables ? std::format("an object \"{}\" or a table that implements it", interfaceName) : std::format("an object \"{}\" that the engine handed over, since scripts cannot implement it", interfaceName);
     throw std::runtime_error(std::format("Expected {}, got a {}.", expected, luaL_typename(L, index)));
 }
 

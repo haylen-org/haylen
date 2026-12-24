@@ -169,7 +169,7 @@ class ContractValues final {
     // Makes the metatable of the clients of a service or an interface, named after its qualified name, whose `__index` holds the methods of the client, which `lua::ContractClients::install` does for every one as the Lua state starts.
     static void installObject(lua_State* L, const char* metatable, const luaL_Reg* methods);
 
-    // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given.
+    // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given. An object of an interface that stays out of Lua has no methods there, and a script only hands it on.
     static void pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent = nullptr);
 
     // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a call lent and that the call no longer holds.
