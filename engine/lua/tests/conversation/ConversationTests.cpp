@@ -70,6 +70,28 @@ TEST(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatScriptsAdd) {
     EXPECT_NE(fixture.lua("conversation.addStepType('give', function() end)").find("A kind of step of conversations needs a key of the id of its plugin, a dot and a word"), std::string::npos);
 }
 
+TEST(ConversationTest, AFunctionThatEndsAndAddsItselfAgainInsideItsOwnCallStillAnswers) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local conversation = require('haylen.conversation')
+        local talk = conversation.newConversation({nodes = {start = {steps = {{text = 'Three calls.', ['if'] = 'nested.depth() == 3'}, {text = 'Lost.'}}}}})
+        local depth, added = 0, nil
+        local function answer()
+            depth = depth + 1
+            added:disconnect()
+            added = conversation.addFunction('nested.depth', depth < 3 and answer or function() return 3 end)
+            shown = talk:start('start').line.text
+            return 3
+        end
+        added = conversation.addFunction('nested.depth', answer)
+        text = talk:start('start').line.text
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return text .. ' ' .. shown"), "Three calls. Three calls.");
+}
+
 TEST(ConversationTest, ListenersWithoutAnOwnerEndWithTheirStateAndNeverKeepItAlive) {
     test::LuaFixture fixture;
     // clang-format off

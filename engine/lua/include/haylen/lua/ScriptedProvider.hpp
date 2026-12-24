@@ -19,7 +19,7 @@ namespace haylen::lua {
 class Task;
 
 // The base of the providers of the services and interfaces of the plugin contract that a Lua table gives, which `haylen engine contract` generates for every service and interface whose functions all run on the frame thread: the services that the plugin file of a plugin provides or wraps, and the objects that scripts hand to the C++ layer as tables. Each function calls the method of the same name of the table, with the arguments of the call as Lua values and its result read back from the value that the method returns.
-class ScriptedProvider {
+class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
   public:
     // How the table of an answer says that its call failed, by the names of its fields, as the key `failure` of its struct in the description of the contract tells, where a name is null for what the answer does not hold.
     struct FailedAnswer {
@@ -100,10 +100,10 @@ class ScriptedProvider {
     void finish() noexcept;
 
   private:
-    // Counts the calls into the table that run and keeps the provider until they return, since a script may release an object from inside one of its own methods.
+    // Counts the calls into the table that run, so a provider that a script ends from inside one of its own methods stays for them.
     class Call final {
       public:
-        explicit Call(const ScriptedProvider& value) noexcept : held(value.held), provider(value) {
+        explicit Call(const ScriptedProvider& value) noexcept : provider(value) {
             ++provider.runningCalls;
         }
         ~Call() {
@@ -114,7 +114,6 @@ class ScriptedProvider {
         Call& operator=(const Call&) = delete;
 
       private:
-        std::shared_ptr<ScriptedProvider> held;
         const ScriptedProvider& provider;
     };
 
@@ -140,6 +139,9 @@ class ScriptedProvider {
     [[noreturn]] void failMissing(const char* function) const;
 
     void releaseTable() noexcept;
+
+    // Keeps the provider until the end of the frame while one of its methods runs, since a method may end the registration or release the object that kept the provider, whose caller still reads the result out of it once the method returned.
+    void keepForRunningCalls() noexcept;
 
     std::string_view serviceName;
     Reference table;

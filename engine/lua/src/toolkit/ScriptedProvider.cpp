@@ -12,7 +12,9 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Failure.hpp"
+#include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -31,6 +33,7 @@ void ScriptedProvider::bindTable(Reference value) noexcept {
 }
 
 void ScriptedProvider::unbindTable() noexcept {
+    keepForRunningCalls();
     releaseTable();
     unbindObjects();
 }
@@ -43,7 +46,19 @@ void ScriptedProvider::releaseTable() noexcept {
     }
 
     table.reset();
-    mainState = nullptr;
+    if (runningCalls == 0) {
+        mainState = nullptr;
+    }
+}
+
+// The state stays for the failure of a method that ended its own provider, which reaches the app like any other. The providers of the services of a plugin have one owner, the plugin, which no method ends.
+void ScriptedProvider::keepForRunningCalls() noexcept {
+    std::shared_ptr<ScriptedProvider> kept = weak_from_this().lock();
+    if (runningCalls == 0 || mainState == nullptr || kept == nullptr) {
+        return;
+    }
+
+    Runtime::getEngine(mainState).getFrameQueue().post([kept = std::move(kept)] { kept->mainState = nullptr; });
 }
 
 void ScriptedProvider::holdUntilRelease(const std::shared_ptr<ScriptedProvider>& provider) noexcept {
@@ -67,6 +82,7 @@ bool ScriptedProvider::isFinished() const noexcept {
 }
 
 void ScriptedProvider::finish() noexcept {
+    keepForRunningCalls();
     const std::shared_ptr<ScriptedProvider> last = std::move(held);
     table.reset();
     ended = true;
@@ -126,7 +142,7 @@ void ScriptedProvider::callCompleting(lua_State* L, const char* function, int ar
     new (lua_newuserdatauv(L, sizeof(PendingAnswer), 0)) PendingAnswer{.failure = failure, .function = function, .service = serviceName};
 
     // clang-format off
-    const std::shared_ptr<Task> task = Task::start(L, promise + 1, 3, 0, [main = mainState](const std::optional<haylen::core::AppError>& error) {
+    const std::shared_ptr<Task> task = Task::start(L, promise + 1, 3, 0, [main = Runtime::getMainThread(L)](const std::optional<haylen::core::AppError>& error) {
         if (error) {
             Runtime::reportError(main, *error);
         }
