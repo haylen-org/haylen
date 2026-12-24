@@ -79,10 +79,13 @@ jobs:
           image: default
           name: haylen-gpu-tests
       - name: GPU tests on the emulator
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: Tests of the Android libraries
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --libraries --target android
       - name: Report the compiler cache

@@ -127,6 +127,8 @@ jobs:
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Dependencies of cached objects
@@ -168,6 +170,8 @@ jobs:
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Program of the GPU tests
@@ -212,6 +216,8 @@ jobs:
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Program of the GPU tests
@@ -251,10 +257,13 @@ jobs:
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: GPU tests on WebGPU
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGpu
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: GPU tests on WebGL2
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGl2
       - name: Report the compiler cache
@@ -341,10 +350,13 @@ jobs:
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Shaders
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages --sanitizer ${{ matrix.sanitizer }}
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       # The job links the two test programs alone, since every program of the tree with the sanitizers fills the disk of the runner, and only these two run here.
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }} --cmake-target haylen-tests --cmake-target haylen-lua-tests

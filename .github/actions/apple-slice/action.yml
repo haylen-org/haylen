@@ -16,12 +16,15 @@ runs:
         shaders: ${{ inputs.slice }}-release
 
     - name: Build the slice
+      id: shaders
       shell: bash
       run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target ${{ inputs.slice }} --output build/slices/${{ inputs.slice }}
 
     - name: Save the stages of the shaders
       uses: ./.github/actions/shader-stages
       if: always()
+      with:
+        outcome: ${{ steps.shaders.outcome }}
 
     - name: Hand over the slice
       uses: ./.github/actions/sdk

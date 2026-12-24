@@ -196,10 +196,13 @@ jobs:
         with:
           shaders: ios-simulator-debug
       - name: Build the GPU tests for the iOS simulator
+        id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target ios-simulator --build-only
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
       - name: Make the folder of the lock of the simulators
         run: mkdir -p "$HOME/haylen-batch"
       - name: GPU tests on the iOS simulator

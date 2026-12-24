@@ -1,10 +1,15 @@
 name: Shader stages
 description: Saves into the bucket "haylen-ci" the stages of shaders that the job compiled and the bucket lacks, right after the step that compiled them, so a job that fails or runs out of time later has saved them. A job that made no stage uploads nothing.
 
+inputs:
+  outcome:
+    description: The outcome of the step that compiled the shaders, such as `steps.shaders.outcome`. After a step that succeeded the archive holds the stages that the builds of the job used alone, and after any other one also those that the job restored and did not come to.
+    required: true
+
 runs:
   using: composite
   steps:
     - name: Save the stages of the shaders
       if: env.SCCACHE_ENDPOINT != ''
       shell: bash
-      run: python "${{ github.action_path }}/../caches/stages.py" save
+      run: python "${{ github.action_path }}/../caches/stages.py" save "${{ inputs.outcome }}"

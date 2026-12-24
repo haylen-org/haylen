@@ -24,12 +24,15 @@ runs:
 
     # The desktops build the target `player`, and the web and Android build the target of their name, each into the release folder of its engine port. Windows runs the step in PowerShell, since its Bash puts the Perl of Git, which lacks modules that the configure of OpenSSL loads, before the Perl of the image.
     - name: Build the SDK
+      id: shaders
       shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
       run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target ${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'player' }}
 
     - name: Save the stages of the shaders
       uses: ./.github/actions/shader-stages
       if: always()
+      with:
+        outcome: ${{ steps.shaders.outcome }}
 
     - name: Hand over the SDK
       uses: ./.github/actions/sdk
