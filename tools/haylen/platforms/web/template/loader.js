@@ -10,11 +10,13 @@ class HaylenLoader {
     // How long the page waits before it opens again the stream of the build that the browser closed.
     static kBuildRetryMilliseconds = 1000;
 
+    // The tooling names the configuration in the element of this script, so the page alone decides which build of the site it opens.
     static start() {
-        new HaylenLoader().load();
+        new HaylenLoader(document.currentScript.dataset.config).load();
     }
 
-    constructor() {
+    constructor(configuration) {
+        this.configuration = configuration;
         this.splash = new HaylenSplash(document);
         this.address = new URLSearchParams(location.search);
         this.config = null;
@@ -29,7 +31,7 @@ class HaylenLoader {
 
         HaylenLoader.step("The page loads the configuration of the app.");
         try {
-            this.config = await HaylenLoader.readConfig();
+            this.config = await this.readConfig();
         } catch (error) {
             this.splash.fail("The app configuration could not be loaded.", String(error.message || error));
             return;
@@ -63,9 +65,23 @@ class HaylenLoader {
         }
     }
 
+    // The address of a file of the site. The `config.json` of a release names an address for every file, which changes with its content, so a browser that visited an earlier build takes no file of it from its cache. The site of a run in development names none, and its page loads the files by their names.
+    addressOf(name) {
+        const addresses = this.config.addresses;
+        if (addresses === undefined) {
+            return name;
+        }
+
+        if (!Object.hasOwn(addresses, name)) {
+            throw new Error("The file \"config.json\" of the site names no address of \"" + name + "\". Build the app again and upload every file of the site.");
+        }
+
+        return addresses[name];
+    }
+
     // Many servers answer the address of a file that they lack with a page of theirs, and some with the status of a success.
-    static async readConfig() {
-        const response = await HaylenLoader.request("config.json");
+    async readConfig() {
+        const response = await HaylenLoader.request(this.configuration);
         const text = await response.text();
         try {
             return JSON.parse(text);
@@ -116,7 +132,7 @@ class HaylenLoader {
     async showLogo() {
         const icon = document.querySelector("link[rel=icon]");
         const logo = this.splash.logo;
-        const address = this.config.splash.logo;
+        const address = this.addressOf(this.config.splash.logo);
         if (logo === null) {
             icon.href = address;
             return;
@@ -206,10 +222,10 @@ class HaylenLoader {
         }
         HaylenLoader.step("The page checks which graphics APIs the browser offers.");
         await this.checkGraphics();
-        const files = config.release ? config.release.files.map((name) => ({ url: "app/" + name, size: config.sizes["app/" + name] })) : [{ url: "app.zip", size: config.sizes["app.zip"] }];
+        const files = config.release ? config.release.files.map((name) => ({ url: this.addressOf("app/" + name), size: config.sizes["app/" + name] })) : [{ url: this.addressOf("app.zip"), size: config.sizes["app.zip"] }];
         HaylenLoader.step("The page downloads the runtime and the files of the app.");
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
-        const downloads = this.downloadAll([{ url: moduleFile, size: config.sizes[moduleFile] }, ...files]);
+        const downloads = this.downloadAll([{ url: this.addressOf(moduleFile), size: config.sizes[moduleFile] }, ...files]);
         const [runtime, ...packageFiles] = await downloads;
         const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
         const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer());
@@ -247,12 +263,13 @@ class HaylenLoader {
         }
 
         // The page side of the runtime loads the web modules of the plugins of the list before the app starts, and registers the service worker of a site whose plugins add scripts to it.
-        Module.haylen.pluginList = "haylen-plugins.json";
+        Module.haylen.pluginList = this.addressOf("haylen-plugins.json");
+        Module.haylen.addresses = config.addresses;
         if (config.serviceWorker) {
             Module.haylen.serviceWorker = config.serviceWorker;
         }
         HaylenLoader.step("The page starts the runtime.");
-        await HaylenLoader.loadScript(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js");
+        await HaylenLoader.loadScript(this.addressOf(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js"));
     }
 
     // In a run of the app in development, the page follows the build of the site that the run serves. Once a native part of the app changed and the site built again, the server of the new build tells the page, which loads again with the same address, so the new build plays in development as the old one did.

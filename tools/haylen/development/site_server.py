@@ -17,13 +17,13 @@ class SiteServer:
 
     NO_POLICY = "off"
 
-    def __init__(self, folder: Path, host: str, port: int, coep: str = NO_POLICY, coop: str = NO_POLICY, development: DevelopmentServer | None = None) -> None:
+    def __init__(self, folder: Path, host: str, port: int, coep: str = NO_POLICY, coop: str = NO_POLICY, development: DevelopmentServer | None = None, handler: type[WebHandler] = WebHandler) -> None:
         self.folder = folder
         self.host = host
         build = SiteServer.build(folder) if development is not None else ""
-        handler = functools.partial(WebHandler, directory=str(folder), headers=SiteServer.headers(folder, coep, coop), development=development, build=build)
+        answering = functools.partial(handler, directory=str(folder), headers=SiteServer.headers(folder, coep, coop), development=development, build=build)
         try:
-            self.server = LocalServer((host, port), handler)
+            self.server = LocalServer((host, port), answering)
         except OSError as error:
             raise DevelopmentError(f'The web server cannot listen on port {port} of "{host}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
 

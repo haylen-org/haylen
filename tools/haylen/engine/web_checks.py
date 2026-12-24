@@ -13,6 +13,7 @@ from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
+from haylen.engine.caching_handler import CachingHandler
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.headless_firefox import HeadlessFirefox
 from haylen.engine.served_site import ServedSite
@@ -325,6 +326,10 @@ class WebChecks:
         "failedConfiguration": "fails the download of the configuration",
     }
     SHELL_PAGE = "haylen.html"
+    # The update check: two builds of one app at one address, whose files name the build that they come from, on a server that lets the browser keep every file but the page itself for a year.
+    UPDATE_BUILDS = ("first", "second")
+    UPDATE_FILES = ("source/main.lua", "plugins/badge/web/badge.js", "plugins/badge/web/build.js")
+    UPDATE_LINES = ("The app of the update check comes from the {0} build.", "The web modules of the update check come from the {0} and the {0} build.")
 
     def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:
         self.context = context
@@ -369,6 +374,7 @@ class WebChecks:
             "gamepads": self.gamepads,
             "match": self.match,
             "loading": self.loading,
+            "update": self.update,
             "contextLoss": self.context_loss,
             "nativeViews": self.native_views,
             "audioRoute": self.audio_route,
@@ -397,10 +403,14 @@ class WebChecks:
     def drive_in(self, headless: HeadlessBrowser | HeadlessFirefox, driver: str, *arguments: str, seconds: float = 0) -> dict:
         """Runs a driver against a headless browser that it starts, a Chrome through its debugging port or a Firefox through the address of its WebDriver BiDi server, and returns what the driver reported, with the last lines of the output of the browser as `browser`."""
         with headless as address:
-            output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(address), *arguments], seconds=seconds + HeadlessBrowser.DRIVER_SECONDS)
-        report = json.loads(output)
+            report = self.follow(address, driver, *arguments, seconds=seconds)
         report["browser"] = headless.last_lines
         return report
+
+    def follow(self, address: int | str, driver: str, *arguments: str, seconds: float = 0) -> dict:
+        """Runs a driver against a browser that runs and returns what the driver reported."""
+        output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(address), *arguments], seconds=seconds + HeadlessBrowser.DRIVER_SECONDS)
+        return json.loads(output)
 
     @staticmethod
     def check_steps(report: dict, steps: list[str], page: str) -> None:
@@ -523,6 +533,49 @@ class WebChecks:
         WebStartReport.check(report, api, page)
         WebStartReport.check_loading(report, None, page)
         WebStartReport.check_splash(report, page)
+
+    def update(self, api: str | None) -> None:
+        """Opens two release builds of one app one after the other in one browser, from a server that lets it keep every file but the page itself for a year, so the second build starts while the cache of the browser holds the files of the first one."""
+        each = api or GraphicsApi.WEB[0]
+        folder = Repository.BUILD / "tests" / "web-update"
+        with tempfile.TemporaryDirectory() as place:
+            builds = [self.update_build(folder, build, Path(place) / build) for build in WebChecks.UPDATE_BUILDS]
+            served_folder = Path(place) / "served"
+            served_folder.mkdir()
+            headless = HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), "the update check of the web")
+            reports = {}
+            with ServedSite(served_folder, CachingHandler) as served, headless as address:
+                for build, site in zip(WebChecks.UPDATE_BUILDS, builds, strict=True):
+                    Folders.remove(served_folder)
+                    shutil.copytree(site, served_folder)
+                    self.context.terminal.step(f'Opening the {build} build of the update check of the web on "{each}" in a headless browser')
+                    page = served.page(WebChecks.query(each))
+                    reports[build] = self.follow(address, WebStartReport.DRIVER, page, str(WebStartReport.START_SECONDS), seconds=WebStartReport.START_SECONDS)
+        for build, report in reports.items():
+            report["browser"] = headless.last_lines
+            page = f'The page of the {build} build of the update check on "{each}"'
+            WebStartReport.check(report, each, page)
+            WebChecks.check_build(report, build, page)
+        self.context.terminal.success("The second build of a site started with all of its own files while the browser still held the files of the first build under the same names.")
+
+    def update_build(self, folder: Path, build: str, site: Path) -> Path:
+        """Builds the app of the update check with the name of the build in its files and copies its site to `site`."""
+        Folders.remove(folder)
+        shutil.copytree(WebChecks.DATA / "web-update", folder)
+        for name in WebChecks.UPDATE_FILES:
+            path = folder / name
+            path.write_text(re.sub(rf"\b{WebChecks.UPDATE_BUILDS[0]}\b", build, path.read_text(encoding="utf-8")), encoding="utf-8")
+        shutil.copytree(self.site(folder), site)
+        return site
+
+    @staticmethod
+    def check_build(report: dict, build: str, page: str) -> None:
+        """Fails a page whose app or whose web modules come from another build than the one that the server holds."""
+        texts = [entry["text"] for entry in report["log"]]
+        for line in WebChecks.UPDATE_LINES:
+            expected = line.format(build)
+            if not any(expected in text for text in texts):
+                raise BuildError(f'{page} did not log "{expected}", so it mixed its files with those of the build before it.', details="\n".join(texts[-WebChecks.SHOWN_LOG_LINES :]))
 
     def context_loss(self, api: str | None) -> None:
         """Only a WebGL2 context is lost and restored by the browser, while a lost WebGPU device gives way to a new device of its adapter, so the pages draw through WebGL2 and a run on WebGPU alone leaves the check to the runs of WebGL2. The browsers draw through SwiftShader like the GPU tests of the web."""

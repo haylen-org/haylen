@@ -1,4 +1,5 @@
 import dataclasses
+import html
 import json
 import re
 import zipfile
@@ -10,11 +11,13 @@ from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
+from haylen.platforms.web.web_addresses import WebAddresses
 from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
+from haylen.platforms.web.web_verifier import WebVerifier
 from haylen.toolchains.emscripten import Emscripten
 from tests.content.content_fixture import ContentFixture
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
@@ -46,7 +49,7 @@ class WebBackendTest:
         project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
 
         index = (project / "index.html").read_text(encoding="utf-8")
-        assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js"></script>\n' in index
+        assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js" data-config="config.json"></script>\n' in index
         assert index.count('src="loader.js"') == 1
         assert (project / "loader.css").read_text(encoding="utf-8") == ":root {}\n"
         assert sorted(path.name for path in (project / "plugins" / "banner").iterdir()) == ["banner.js", "style.js"]
@@ -128,6 +131,37 @@ class WebBackendTest:
         (built.path / "haylen-worker.js").unlink()
         assert [check.detail for check in backend.verify(built).failures] == ['The site lacks "haylen-worker.js", which a page of the app loads.']
 
+    def test_a_release_site_leads_the_page_to_the_content_of_each_file_and_the_verification_finds_a_file_that_changed(self, fixture: DesktopFixture):
+        backend = WebBackend(fixture.context)
+        app = self.app(fixture)
+        (app / "plugins" / "banner" / "web" / "banner.js").write_text('import { style } from "./style.js";\nexport default class BannerPlugin {}\n', encoding="utf-8")
+        product = fixture.resolve(app, "web")
+        site = backend.build(backend.prepare(product, DesktopFixture.folders(product))).path
+        (site / "app").mkdir()
+        (site / "app" / "app.hmanifest").write_bytes(b"manifest")
+        (site / "app" / "0a1b.hpak").write_bytes(b"shard")
+        addresses = WebAddresses(site)
+        addresses.write()
+
+        index = (site / "index.html").read_text(encoding="utf-8")
+        config = json.loads((site / "config.json").read_text(encoding="utf-8"))
+        assert f'src="{addresses.address("loader.js")}" data-config="{addresses.address("config.json")}"' in index
+        assert config["addresses"]["app/app.hmanifest"] == addresses.address("app/app.hmanifest")
+        assert config["addresses"]["app/0a1b.hpak"] == "app/0a1b.hpak"
+        # One module of a plugin that imports another by its plain path reaches the address that the page itself imports.
+        imports = json.loads(re.search('<script type="importmap">(.*?)</script>', index).group(1))["imports"]
+        assert imports["haylen-plugin:banner"] == imports["./plugins/banner/banner.js"] == f"./{addresses.address('plugins/banner/banner.js')}"
+        assert imports["./plugins/banner/style.js"] == f"./{addresses.address('plugins/banner/style.js')}"
+        assert addresses.problems() == []
+        assert WebVerifier.policy(site / "index.html") == []
+
+        (site / "app" / "app.hmanifest").write_bytes(b"another")
+        (site / "plugins" / "banner" / "style.js").write_text("export const style = 2;\n", encoding="utf-8")
+        assert [re.search('"([^"]+)"', problem).group(1) for problem in WebAddresses(site).problems()] == ["app/app.hmanifest", "plugins/banner/style.js"]
+
+        (site / "index.html").write_text(index.replace("<title>", "<style></style><title>"), encoding="utf-8")
+        assert "before its policy" in WebVerifier.policy(site / "index.html")[0]
+
     def test_a_release_follows_the_release_that_the_request_names(self, fixture: DesktopFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         content = ContentFixture(tmp_path / "content", monkeypatch)
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
@@ -162,7 +196,11 @@ class WebBackendTest:
         contributions = [
             {"type": "web.script", "platforms": ["web"], "src": sdk, "integrity": "sha384-abc"},
             {"type": "web.script", "platforms": ["web"], "file": "web/vendor/local.js"},
-            {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"script-src-elem": ["https://cdn.example.com"], "frame-src": ["https://ads.example.com"]}}},
+            {
+                "type": "web.policy",
+                "platforms": ["web"],
+                "values": {"contentSecurityPolicy": {"script-src-elem": ["https://cdn.example.com"], "frame-src": ["https://ads.example.com"], "frame-ancestors": ["https://portal.example.com"]}},
+            },
         ]
         files = {"web/ads.js": "export default class AdsPlugin {\n    start(context) {}\n}\n", "web/vendor/local.js": "var local = 1;\n"}
         fixture.plugin(app, "ads", ["web"], contributions, files, None, {"web": {"module": "web/ads.js", "userActivation": ["show"]}})
@@ -178,7 +216,8 @@ class WebBackendTest:
         assert listed["ads"]["userActivation"] == ["show"]
 
         headers = json.loads((project / "headers.json").read_text(encoding="utf-8"))["headers"]
-        policy = headers["Content-Security-Policy"]
+        index = (project / "index.html").read_text(encoding="utf-8")
+        policy = html.unescape(re.search('http-equiv="Content-Security-Policy" content="([^"]*)"', index).group(1))
         import_map = '{"imports":{"haylen-plugin:banner":"./plugins/banner/banner.js","haylen-plugin:ads":"./plugins/ads/ads.js"}}'
         assert f"script-src 'self' 'wasm-unsafe-eval' {sdk} {WebPolicy.hash(import_map)};" in policy
         assert "; frame-src 'self' https://ads.example.com;" in policy
@@ -186,10 +225,11 @@ class WebBackendTest:
         assert policy.endswith(f"; script-src-elem 'self' 'wasm-unsafe-eval' {sdk} {WebPolicy.hash(import_map)} https://cdn.example.com")
         assert headers["Permissions-Policy"] == "camera=(self)"
         assert "Cross-Origin-Opener-Policy" not in headers
-        index = (project / "index.html").read_text(encoding="utf-8")
+        # The page cannot carry the directives of who may hold it in a frame, and nothing of the header changes with the content of the site.
+        assert headers["Content-Security-Policy"] == "frame-ancestors https://portal.example.com"
+        assert "frame-ancestors" not in policy
         assert f'<script type="importmap">{import_map}</script>' in index
         assert '<link rel="manifest" href="manifest.webmanifest">' in index
-        assert index.index('http-equiv="Content-Security-Policy"') < index.index("<script")
 
     def test_the_site_of_an_app_with_immersive_sessions_allows_the_tracking_of_webxr(self, fixture: DesktopFixture):
         policy = {"permissionsPolicy": {"camera": ["self"], "xr-spatial-tracking": ["https://editor.example.com"]}}

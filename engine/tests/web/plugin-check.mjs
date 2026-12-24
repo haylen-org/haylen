@@ -88,7 +88,7 @@ class PluginCheck {
         session.failsOn = (entry) => (entry.type === "error" && !entry.text.startsWith(PluginCheck.kStartFailure) ? entry.text : null);
         const body = Buffer.from("globalThis.pageSdkRuns = 100;").toString("base64");
         session.listen("Fetch.requestPaused", ({ requestId }) => session.send("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "text/javascript" }], body }));
-        await session.send("Fetch.enable", { patterns: [{ urlPattern: `*${PluginCheck.kScript}` }] });
+        await session.send("Fetch.enable", { patterns: [{ urlPattern: `*${PluginCheck.kScript}*` }] });
         await session.navigate(this.url);
 
         if (await session.waitForLine(PluginCheck.kStartFailure, { since: 0, seconds: 60 })) {

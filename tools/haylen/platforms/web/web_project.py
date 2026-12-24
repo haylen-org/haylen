@@ -34,7 +34,7 @@ from haylen.resolution.product_licenses import ProductLicenses
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order with the scripts of their SDKs and the methods that need the activation of the person, the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. The head of the page carries the Content Security Policy of the site and the import map of the web modules, `headers.json` names every header of the policy for the server, `manifest.webmanifest` joins the keys of the plugins and the app with those of `haylen.json`, the service worker `haylen-service-worker.js` imports the scripts that the plugins add to it, and `.well-known/` holds the files that associate the domain with the apps of the stores. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order with the scripts of their SDKs and the methods that need the activation of the person, the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. The head of the page carries the Content Security Policy of the site and the import map of the web modules, `headers.json` names for the server the headers of what a page cannot carry, `manifest.webmanifest` joins the keys of the plugins and the app with those of `haylen.json`, the service worker `haylen-service-worker.js` imports the scripts that the plugins add to it, and `.well-known/` holds the files that associate the domain with the apps of the stores. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
@@ -135,10 +135,10 @@ class WebProject:
                     origin=self.product.app.origin,
                 )
 
-        head = [f'<meta http-equiv="Content-Security-Policy" content="{html.escape(policy.content_security_policy(meta=True))}">', f'<link rel="manifest" href="{WebSiteFiles.MANIFEST}">']
+        head = [f'<meta http-equiv="Content-Security-Policy" content="{html.escape(policy.content_security_policy(header=False))}">', f'<link rel="manifest" href="{WebSiteFiles.MANIFEST}">']
         if import_map is not None:
             head.append(f'<script type="importmap">{import_map}</script>')
-        tags = "\n    ".join(f'<script src="{source}"></script>' for source in (WebProject.SPLASH_SCRIPT, WebProject.LOADER))
+        tags = f'<script src="{WebProject.SPLASH_SCRIPT}"></script>\n    <script src="{WebProject.LOADER}" data-config="{WebSiteFiles.CONFIG}"></script>'
         page = index[0].replace(WebProject.HEAD.encode(), "\n    ".join(head).encode()).replace(WebProject.PLACEHOLDER.encode(), tags.encode())
         return page.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
 

@@ -975,7 +975,8 @@ class HaylenWebTransports {
 
 // The content store of a protected release keeps downloaded content in the private file system of the origin through the worker of `haylen-content-store.js`, so a later visit finds it there. The runtime writes the small files of the store, its state, journal, manifests, shard indexes and staged records, to `/content-store` and hands every change to the worker in order, while segments stay with the worker and come in by range when the runtime asks for them. A browser without the private file system, or a store that another tab of the same app holds, leaves the downloads in memory for the visit.
 class HaylenContentStoreLink {
-    constructor() {
+    constructor(runtime) {
+        this.runtime = runtime;
         this.worker = null;
         this.space = 0;
         this.unwrittenBytes = 0;
@@ -1073,7 +1074,7 @@ class HaylenContentStoreLink {
             return;
         }
 
-        this.worker = new Worker(locateFile("haylen-content-store.js"));
+        this.worker = new Worker(this.runtime.page.contentStoreAddress());
         this.worker.onerror = (event) => {
             event.preventDefault();
             this.stop(event.message || "Its script did not load.");
@@ -1850,6 +1851,10 @@ class HaylenPageLink {
         this.callPage("reportFailure", [code, phase, message]);
     }
 
+    contentStoreAddress() {
+        return this.state.contentStore;
+    }
+
     // The bridge of the page ends this worker too, whose runtime never starts.
     refuseStart(message) {
         this.callPage("worker.refuseStart", [message]);
@@ -2501,7 +2506,7 @@ class HaylenRuntime {
         this.pluginLibraries = new HaylenPluginLibraries();
         this.sockets = new HaylenSockets();
         this.webTransports = new HaylenWebTransports();
-        this.contentStore = new HaylenContentStoreLink();
+        this.contentStore = new HaylenContentStoreLink(this);
         this.downloads = new HaylenDownloads(this);
         this.mixer = new HaylenMixer(this);
         this.videoDecoder = new HaylenVideoDecoder(this);

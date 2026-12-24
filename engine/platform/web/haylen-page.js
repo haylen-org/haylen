@@ -4422,7 +4422,7 @@ class HaylenNotices {
 
     read(id, file) {
         this.page.gated.settle(id, async () => {
-            const address = this.page.runtimeFile("licenses/" + file.split("/").map(encodeURIComponent).join("/"));
+            const address = this.page.runtimeFile("licenses/" + file);
             try {
                 const response = await fetch(address);
                 if (!response.ok) {
@@ -6996,7 +6996,7 @@ class HaylenWorkerBridge {
         }
 
         const options = page.options;
-        const script = new URL(options.runtimeUrl || "haylen.js", document.baseURI).href;
+        const script = options.runtimeUrl ? new URL(options.runtimeUrl, document.baseURI).href : page.runtimeFile("haylen.js");
         const offscreen = Module.canvas.transferControlToOffscreen();
         const launch = {
             development: options.development,
@@ -7014,9 +7014,9 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
-        this.thread = new Worker(new URL("haylen-worker.js", script));
+        this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
         this.thread.onerror = (event) => this.fail(event);
         this.post({ type: "start", script, canvas: offscreen, options: launch, state }, [offscreen, ...new Set(moved)]);
@@ -7136,7 +7136,26 @@ class HaylenPage {
 
     // The files of the runtime lie next to its script, whose folder Emscripten knows on the page, while in the Worker mode the page names the script.
     runtimeFile(name) {
-        return this.hostedInWorker ? new URL(name, new URL(this.options.runtimeUrl || "haylen.js", document.baseURI)).href : locateFile(name);
+        const address = HaylenPage.addressOf(this.options, name);
+        return this.hostedInWorker ? new URL(address, new URL(this.options.runtimeUrl || "haylen.js", document.baseURI)).href : locateFile(address);
+    }
+
+    // The engine side starts the worker of the content store, on the page and in the worker of the Worker mode alike.
+    contentStoreAddress() {
+        return this.runtimeFile("haylen-content-store.js");
+    }
+
+    // A page that names `Module.haylen.addresses`, as the sites of releases do, loads each file by its address there, and any other page loads the files by their names.
+    static addressOf(options, name) {
+        if (options.addresses === undefined) {
+            return name.split("/").map(encodeURIComponent).join("/");
+        }
+
+        if (!Object.hasOwn(options.addresses, name)) {
+            throw new Error("The field \"Module.haylen.addresses\" of the page names no address of the file \"" + name + "\". Build the app again.");
+        }
+
+        return options.addresses[name];
     }
 
     // What a plugin or the browser still reports once the runtime ended reaches no engine.

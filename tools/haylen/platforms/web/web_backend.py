@@ -27,6 +27,7 @@ from haylen.model.verification_report import VerificationReport
 from haylen.native.symbol_files import SymbolFiles
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.platforms.web.web_addresses import WebAddresses
 from haylen.platforms.web.web_app_check import WebAppCheck
 from haylen.platforms.web.web_contributions import WebContributions
 from haylen.platforms.web.web_launcher import WebLauncher
@@ -118,6 +119,7 @@ class WebBackend(PlatformBackend):
         site.assemble(page_runtime, release, release_files)
         if release is not None:
             site.minify()
+            WebAddresses(folders.products).write()
         components = tuple(ProductComponent(target=project.target, path=folders.products / "haylen.wasm", kind="runtime") for project in resolved.projects)
         auxiliary = ()
         if release is not None:

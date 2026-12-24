@@ -98,12 +98,16 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.development.answer_gpu_capture(self)
 
+    def caching(self) -> str:
+        """How long a browser may keep the file of the request, which on this machine is never, since its files change while a developer works."""
+        return "no-store, no-cache, must-revalidate"
+
     def end_headers(self) -> None:
         for name, value in self.policy.items():
             self.send_header(name, value)
         self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Cache-Control", self.caching())
         super().end_headers()
 
     def guess_type(self, path: str) -> str:

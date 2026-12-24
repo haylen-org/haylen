@@ -1,0 +1,12 @@
+{
+    "contract": 41,
+    "id": "badge",
+    "name": "Badge",
+    "version": "1.0.0",
+    "description": "Tells the update check of the web which build its web modules come from.",
+    "platforms": ["web"],
+    "parts": {
+        "lua": {},
+        "web": {"module": "web/badge.js"}
+    }
+}

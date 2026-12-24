@@ -1,0 +1,9 @@
+{
+    "name": "Haylen Web Update",
+    "identifier": "com.haylen.app.webupdate",
+    "version": "1.0.0",
+    "category": "developer",
+    "plugins": {
+        "badge": {}
+    }
+}

@@ -1,5 +1,8 @@
+import html
 import json
+import re
 from collections.abc import Mapping
+from pathlib import Path
 
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
@@ -16,16 +19,22 @@ from haylen.model.web_site_files import WebSiteFiles
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.web.wasm_symbols import WasmSymbols
+from haylen.platforms.web.web_addresses import WebAddresses
 from haylen.platforms.web.web_platform import WebPlatform
+from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
 
 
 class WebVerifier:
-    """Checks a built site: the page with its runtime, every plugin with a web module in `haylen-plugins.json` with its module, and in the Release configuration anything that a release never holds, such as Lua text, files of the package as they are, a zipped package or a key of the app, with the symbols of its runtime and the folders of the machine."""
+    """Checks a built site: the page with its runtime, the policy that the page carries, every plugin with a web module in `haylen-plugins.json` with its module, the files of the start in the sizes that `config.json` names, and in the Release configuration the addresses that `WebAddresses` wrote and anything that a release never holds, such as Lua text, files of the package as they are, a zipped package or a key of the app, with the symbols of its runtime and the folders of the machine."""
 
     SOURCE = "web"
+    COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+    POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
+    # What a policy covers only when it comes after it: scripts with the import map, styles, and the links that download a file.
+    COVERED = re.compile(r"""<script\b|<style\b|<link\b[^>]*\brel=["']?(?:stylesheet|preload|modulepreload|prefetch)\b""", re.IGNORECASE)
     # The runtime of the page and the files that it loads from next to its script, which every site holds.
     SITE_FILES = ("index.html", WebProject.LOADER, WebSiteFiles.CONFIG, PluginList.FILE, *WebPlatform.PLAYER_FILES)
 
@@ -44,6 +53,12 @@ class WebVerifier:
             if plugin.part(PluginPart.WEB) is not None and (entry is None or not (site / entry["module"]).is_file()):
                 failed.append(f'The site lacks the web module of the plugin "{plugin.id}" that "haylen-plugins.json" lists. Prepare the app again.')
 
+        if not failed:
+            failed += WebVerifier.start_files(site)
+            failed += WebVerifier.policy(site / "index.html")
+            if resolved.configuration is Configuration.RELEASE:
+                failed += WebAddresses(site).problems()
+
         checks = [VerificationCheck.failed("site", problem, WebVerifier.SOURCE) for problem in failed]
         if not checks:
             checks.append(VerificationCheck.passed("site", f"The site `{Repository.shown(site)}` holds the page, its runtime and the web modules of the plugins.", WebVerifier.SOURCE))
@@ -55,6 +70,38 @@ class WebVerifier:
             ]
             checks += WebVerifier.symbols(product, self.context.environment)
         return VerificationReport(checks=tuple(checks))
+
+    @staticmethod
+    def policy(page: Path) -> list[str]:
+        """The problems of the policy in the `<meta>` element of the page, which covers only what follows it, so it stands before the first script, style and download of the page, and which names the import map by its hash."""
+        text = WebVerifier.COMMENT.sub("", page.read_text(encoding="utf-8"))
+        found = WebVerifier.POLICY.search(text)
+        if found is None:
+            return ['The page "index.html" of the site carries no policy. Keep the mark "{{HEAD}}" in the page that the "files" of "platforms.web" give, and build the app again.']
+
+        problems = []
+        first = WebVerifier.COVERED.search(text)
+        if first is not None and first.start() < found.start():
+            problems.append(
+                'The page "index.html" of the site loads a script, a style or a file before its policy, which covers only what follows it. Move the mark "{{HEAD}}" before them in the page that the "files" of "platforms.web" give, and build the app again.'
+            )
+        import_map = WebAddresses.IMPORT_MAP.search(text)
+        if import_map is not None and WebPolicy.hash(import_map.group(2)) not in html.unescape(found.group(1)):
+            problems.append('The policy of the page "index.html" of the site refuses its import map, whose hash it does not name, so no web module of a plugin loads. Build the app again.')
+        return problems
+
+    @staticmethod
+    def start_files(site: Path) -> list[str]:
+        """The problems of the files that `config.json` names for the start of the app: the splash logo and every download, each of which the site holds in the size that the bar of the splash counts with."""
+        config = json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
+        sizes = config["sizes"]
+        names = (config["splash"]["logo"], *sizes)
+        lacking = [f'The site lacks "{name}", which a page of the app loads.' for name in names if not (site / name).is_file()]
+        return lacking + [
+            f'The file "{name}" of the site changed after the build, which wrote another size for it. Build the app again.'
+            for name, size in sizes.items()
+            if (site / name).is_file() and (site / name).stat().st_size != size
+        ]
 
     @staticmethod
     def symbols(product: BuildProduct, environment: Mapping[str, str]) -> list[VerificationCheck]:

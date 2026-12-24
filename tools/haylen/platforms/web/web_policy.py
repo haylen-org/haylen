@@ -10,7 +10,7 @@ from haylen.model.merged_contribution import MergedContribution
 
 @dataclass(frozen=True)
 class WebPolicy:
-    """The policy of the site of an app, which the page carries in a `<meta>` element and `headers.json` names for the server: the Content Security Policy that the runtime needs, with the sources that the `web.policy` contributions of the plugins and the app add, the addresses of the scripts of the `web.script` contributions and the hashes of the inline scripts of the page, the Permissions-Policy of the features that they allow and the headers of cross-origin isolation when one of them needs it. A source that a directive without sources of its own gains joins the sources of `default-src`, or those of `script-src` and `style-src` for their directives of elements and attributes, so adding a source never takes one away."""
+    """The policy of the site of an app: the page carries its whole Content Security Policy in a `<meta>` element before every script and style, and `headers.json` names for the server what only a header applies, the directives of `HEADER_ONLY`, the Permissions-Policy and cross-origin isolation, none of which changes with the content of the site, so a server that took them once stays right after every build. The policy holds the Content Security Policy that the runtime needs, with the sources that the `web.policy` contributions of the plugins and the app add, the addresses of the scripts of the `web.script` contributions and the hashes of the inline scripts of the page, the Permissions-Policy of the features that they allow and the headers of cross-origin isolation when one of them needs it. A source that a directive without sources of its own gains joins the sources of `default-src`, or those of `script-src` and `style-src` for their directives of elements and attributes, so adding a source never takes one away."""
 
     # What the runtime needs: its scripts and WebAssembly from the site, the blobs of the splash logo and the videos of the app, the inline styles of the overlays of plugins, workers from the site, and any server that the app connects to, through HTTP, WebSocket or WebTransport.
     BASE: ClassVar[Mapping[str, tuple[str, ...]]] = MappingProxyType(
@@ -54,8 +54,7 @@ class WebPolicy:
         directives = {directive: list(sources) for directive, sources in WebPolicy.BASE.items()}
         for directive in sorted(added, key=lambda name: name in WebPolicy.NARROWER):
             sources = added[directive]
-            wider = directives[WebPolicy.NARROWER[directive]] if directive in WebPolicy.NARROWER else WebPolicy.BASE[WebPolicy.FALLBACK]
-            current = directives.setdefault(directive, list(wider))
+            current = directives.setdefault(directive, list(WebPolicy.wider(directive, directives)))
             if sources and current == [WebPolicy.NONE]:
                 current.clear()
             current.extend(source for source in sources if source not in current)
@@ -69,15 +68,21 @@ class WebPolicy:
         return WebPolicy(content_security, MappingProxyType(permissions), values.get("crossOriginIsolated") is True)
 
     @staticmethod
+    def wider(directive: str, directives: Mapping[str, Sequence[str]]) -> Sequence[str]:
+        """The sources that a browser applies while a policy leaves the directive out, which the directive therefore repeats: those of `script-src` or `style-src` for its elements and attributes and those of `default-src` for every other kind of file. A directive that names no kind of file, such as `frame-ancestors` or `sandbox`, has none and holds exactly what the plugins and the app give it."""
+        if directive in WebPolicy.NARROWER:
+            return directives[WebPolicy.NARROWER[directive]]
+        return WebPolicy.BASE[WebPolicy.FALLBACK] if directive.endswith("-src") else ()
+
+    @staticmethod
     def hash(script: str) -> str:
         """The source of an inline script of the page, the base64 of the SHA-256 of its text."""
         digest = hashlib.sha256(script.encode("utf-8")).digest()
         return f"'sha256-{base64.b64encode(digest).decode('ascii')}'"
 
-    def content_security_policy(self, meta: bool) -> str:
-        """The Content Security Policy, for the header or, without the directives that only a header applies, for the `<meta>` element."""
-        directives = [f"{directive} {' '.join(sources)}" for directive, sources in self.content_security.items() if not (meta and directive in WebPolicy.HEADER_ONLY)]
-        return "; ".join(directives)
+    def content_security_policy(self, header: bool) -> str:
+        """The directives of the Content Security Policy that only a header applies, or for the `<meta>` element every other one."""
+        return "; ".join(f"{directive} {' '.join(sources)}".strip() for directive, sources in self.content_security.items() if (directive in WebPolicy.HEADER_ONLY) is header)
 
     def permissions_policy(self) -> str:
         features = []
@@ -88,7 +93,9 @@ class WebPolicy:
 
     def headers(self) -> dict[str, str]:
         """The headers that the server of the site sends with every file."""
-        headers = {WebPolicy.CONTENT_SECURITY_POLICY: self.content_security_policy(meta=False)}
+        headers = {}
+        if WebPolicy.HEADER_ONLY & self.content_security.keys():
+            headers[WebPolicy.CONTENT_SECURITY_POLICY] = self.content_security_policy(header=True)
         if self.permissions:
             headers[WebPolicy.PERMISSIONS_POLICY] = self.permissions_policy()
         if self.isolated:
