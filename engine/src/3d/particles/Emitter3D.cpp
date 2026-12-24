@@ -18,7 +18,7 @@ Emitter3D::Emitter3D(EmitterConfig3D config, std::uint64_t seed, std::shared_ptr
 Emitter3D::~Emitter3D() = default;
 
 void Emitter3D::requireSounds(const EmitterConfig3D& config) const {
-    if (EmitterSimulation3D::playsSounds(config) && (!kit || (kit->isRunning() && kit->getMixer() == nullptr))) {
+    if (EmitterSimulation3D::playsSounds(config) && (!kit || (kit->isRunning() && !kit->getMixer().isPresent()))) {
         throw std::invalid_argument("A particle observer of the action \"sound\" plays through the audio of the app, which this emitter lacks. Make the emitter with the particles module of an app that keeps the plugin \"haylen.audio\".");
     }
 }
@@ -45,7 +45,7 @@ void Emitter3D::step(float deltaSeconds, core::JobSystem* jobs, bool holds) {
         return;
     }
 
-    EmitterSimulation3D::Sink sink{.mixer = kit && kit->isRunning() ? kit->getMixer() : nullptr, .observations = &observations};
+    EmitterSimulation3D::Sink sink{.mixer = kit ? kit->getMixer() : audio::MixerClient{}, .observations = &observations};
     simulation->update(deltaSeconds, jobs, sink);
     if (sink.used == 0) {
         return;

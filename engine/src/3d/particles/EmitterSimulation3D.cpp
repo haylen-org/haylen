@@ -12,7 +12,8 @@
 #include "3d/particles/SpawnShape3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerValues.hpp"
+#include "haylen/audio/SoundObject.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::particles3d {
@@ -889,17 +890,25 @@ void EmitterSimulation3D::act(std::size_t observer, const Emitter3D::Particle& s
 
 void EmitterSimulation3D::playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink) {
     const EmitterConfig3D::Observer::Sound& sound = config.observers[observer].sound;
-    if (sink.mixer == nullptr || soundsPlayed[observer] >= sound.voices) {
+    if (!sink.mixer.isPresent() || soundsPlayed[observer] >= sound.voices) {
         return;
     }
 
-    const std::optional<audio::Mixer::BusId> bus = sink.mixer->findBus(sound.bus);
+    const std::optional<HaylenHandle> bus = audio::MixerValues::findBus(sink.mixer, sound.bus);
     if (!bus) {
         throw std::invalid_argument(std::format("The observer of a particle emitter plays on the audio bus \"{}\", which does not exist. Add the bus before the emitter updates.", sound.bus));
     }
 
+    audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(*bus);
+    options.volume = sound.volume;
+    options.pitch = sound.pitch;
+    options.pitchVariation = sound.pitchVariation;
+    options.positional = true;
+    options.emitter = audio::MixerValues::fromEmitter({.position = seen.position, .velocity = seen.velocity});
+
     ++soundsPlayed[observer];
-    sink.mixer->play(sound.sound, {.bus = *bus, .volume = sound.volume, .pitch = sound.pitch, .pitchVariation = sound.pitchVariation, .emitter = audio::Emitter{.position = seen.position, .velocity = seen.velocity}});
+    const audio::SoundObject played(sound.sound);
+    static_cast<void>(sink.mixer.play(played.getClient(), options));
 }
 
 // The rows keep their storage between updates, the text of their names included.

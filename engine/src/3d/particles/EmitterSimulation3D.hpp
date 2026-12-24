@@ -17,6 +17,7 @@
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
@@ -29,10 +30,6 @@
 #include "haylen/math/Vec4.hpp"
 #include "varn/dataview/DataView.h"
 
-namespace haylen::audio {
-class Mixer;
-}
-
 namespace haylen::core {
 class JobSystem;
 }
@@ -44,7 +41,7 @@ class EmitterSimulation3D final {
   public:
     // What the observers of a step play and tell. The prewarm steps have none, so an effect that starts in the middle of its life makes no noise.
     struct Sink {
-        audio::Mixer* mixer = nullptr;
+        audio::MixerClient mixer{};
         std::vector<Emitter3D::Observation>* observations = nullptr;
         std::size_t used = 0;
     };

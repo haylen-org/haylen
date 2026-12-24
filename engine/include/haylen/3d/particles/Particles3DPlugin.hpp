@@ -116,7 +116,7 @@ class Particles3DPlugin final : public core::Plugin {
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
     HaylenObject graphicsObject{};
     HaylenObject physicsObject{};
-    HaylenObject audioObject{};
+    HaylenObject mixerObject{};
     HaylenObject nodesObject{};
     HaylenObject lifetimesObject{};
 };

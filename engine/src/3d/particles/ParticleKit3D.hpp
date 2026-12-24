@@ -6,12 +6,8 @@
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/graphics/Texture.hpp"
-
-namespace haylen::audio {
-class Audio;
-class Mixer;
-} // namespace haylen::audio
 
 namespace haylen::graphics {
 class Device;
@@ -45,8 +41,8 @@ class ParticleKit3D final {
         friend bool operator==(const Look&, const Look&) = default;
     };
 
-    // An app without the audio plugin has no sounds that an observer could play.
-    ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::Audio* sounds) noexcept;
+    // An app without the audio plugin hands an empty mixer, so no observer plays a sound.
+    ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::MixerClient audioMixer) noexcept;
 
     // Lets go of the device, the shaders and the mixer, before they end. An emitter that a script still holds draws and plays no more.
     void stop() noexcept;
@@ -64,8 +60,10 @@ class ParticleKit3D final {
         return gpuSimulation;
     }
 
-    // The mixer that observers play through, or null without audio.
-    [[nodiscard]] audio::Mixer* getMixer() const;
+    // The mixer that observers play through, which is empty without audio and once the kit stopped.
+    [[nodiscard]] audio::MixerClient getMixer() const noexcept {
+        return mixer;
+    }
 
     // The quad of a particle, from -0.5 to 0.5 along `x` and `y`, whose box holds it turned to any side.
     [[nodiscard]] const graphics3d::Mesh3D& getQuad();
@@ -82,7 +80,7 @@ class ParticleKit3D final {
     graphics::Device* device = nullptr;
     const graphics3d::Shaders3D* shaders = nullptr;
     std::shared_ptr<GpuSimulation3D> gpuSimulation;
-    audio::Audio* audio = nullptr;
+    audio::MixerClient mixer;
     graphics3d::Mesh3D quad;
     std::vector<Entry> entries;
 };

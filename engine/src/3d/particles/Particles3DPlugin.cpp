@@ -16,7 +16,7 @@
 #include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -43,7 +43,7 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject);
-    definition.require(audio::Audio::kService, audioObject, core::PluginDefinition::Need::Optional);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Particles3DPlugin::endFrame>(core::Stages::kEndFrame);
@@ -52,7 +52,7 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
 void Particles3DPlugin::start(core::Engine& engine) {
     modules->start(core::LifetimesClient(lifetimesObject));
     const graphics3d::Graphics3DPlugin& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
-    kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), graphics.getShaders()), engine.findService<audio::Audio>());
+    kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), graphics.getShaders()), engine.findClient<audio::MixerClient>());
     jobs = &engine.getJobs();
     addEffectType(engine);
 

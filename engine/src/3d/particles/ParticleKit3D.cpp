@@ -5,25 +5,20 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
-#include "haylen/audio/Audio.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::particles3d {
 
-ParticleKit3D::ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::Audio* sounds) noexcept : device(&graphicsDevice), shaders(&shaderPackages), gpuSimulation(std::move(sharedSimulation)), audio(sounds) {}
+ParticleKit3D::ParticleKit3D(graphics::Device& graphicsDevice, const graphics3d::Shaders3D& shaderPackages, std::shared_ptr<GpuSimulation3D> sharedSimulation, audio::MixerClient audioMixer) noexcept : device(&graphicsDevice), shaders(&shaderPackages), gpuSimulation(std::move(sharedSimulation)), mixer(audioMixer) {}
 
 void ParticleKit3D::stop() noexcept {
     device = nullptr;
     shaders = nullptr;
     gpuSimulation.reset();
-    audio = nullptr;
+    mixer = {};
     quad = {};
     entries.clear();
-}
-
-audio::Mixer* ParticleKit3D::getMixer() const {
-    return audio != nullptr ? &audio->getMixer() : nullptr;
 }
 
 const graphics3d::Mesh3D& ParticleKit3D::getQuad() {
