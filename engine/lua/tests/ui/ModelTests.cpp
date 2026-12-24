@@ -47,6 +47,14 @@ TEST_F(ModelTest, BindsTheNodesOfAGuiToTheFieldsOfAModelBothWays) {
     frames(1);
     EXPECT_EQ(getLuaFixture().lua("return form:get('name').text .. ' ' .. form:get('volume').value .. ' ' .. table.concat(changes, ', ')"), "Grace 0.75 music=false, name=Grace, volume=0.75");
 
+    // A field that goes away leaves its nodes as they show, and they follow it again once it holds a value.
+    getLuaFixture().runLua("changes = {} settings.name = nil settings.never = nil");
+    frames(1);
+    EXPECT_EQ(getLuaFixture().lua("return form:get('name').text .. ' ' .. tostring(settings.name) .. ' ' .. table.concat(changes, ', ')"), "Grace nil name=nil");
+    getLuaFixture().runLua("settings.name = 'Joan' settings.name = nil settings.name = 'Grace'");
+    frames(1);
+    EXPECT_EQ(getLuaFixture().lua("return form:get('name').text"), "Grace");
+
     getLuaFixture().runLua("form.model = nil settings.name = 'Lin'");
     frames(1);
     EXPECT_EQ(getLuaFixture().lua("return form:get('name').text .. ' ' .. tostring(form.model)"), "Grace nil");

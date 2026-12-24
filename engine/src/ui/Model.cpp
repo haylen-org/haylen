@@ -17,6 +17,11 @@ const core::Json* Model::find(std::string_view field) const {
 }
 
 void Model::set(std::string_view field, core::Json value) {
+    if (value.is_null()) {
+        remove(field);
+        return;
+    }
+
     const core::Json* current = find(field);
     if (current != nullptr && *current == value) {
         return;
@@ -28,6 +33,20 @@ void Model::set(std::string_view field, core::Json value) {
     ++revision;
     revisions.insert_or_assign(name, revision);
     changed.emit(name, stored);
+}
+
+void Model::remove(std::string_view field) {
+    const auto found = values.find(field);
+    if (found == values.end()) {
+        return;
+    }
+
+    // The name may be the one that the field holds.
+    const std::string name(field);
+    values.erase(found);
+    ++revision;
+    revisions.erase(name);
+    changed.emit(name, core::Json());
 }
 
 std::uint64_t Model::getRevision(std::string_view field) const {

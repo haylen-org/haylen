@@ -7201,7 +7201,7 @@ terminal.screenCorners = {m.vec2(200, 100), m.vec2(840, 100), m.vec2(840, 500), 
 
 ## UiModel
 
-A `UiModel`, named `haylen.UiModel` in messages, holds the fields that [`ui.model`](#uimodelfields) gives it for the GUIs that bind them. Its fields read and write by their names, such as `settings.volume`, and a field that the model does not hold reads as `nil`. Writing a field changes every node that binds it before the next drawing of its GUI, and writing the value that the field already holds changes nothing. A field holds a boolean, a number, a string or a table of them, and any other value, such as a function, raises `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.`. Writing a field named `on` raises the error of `ui.model`. One model serves any number of GUIs, such as a form and the summary of its values.
+A `UiModel`, named `haylen.UiModel` in messages, holds the fields that [`ui.model`](#uimodelfields) gives it for the GUIs that bind them. Its fields read and write by their names, such as `settings.volume`, and a field that the model does not hold reads as `nil`. Writing a field changes every node that binds it before the next drawing of its GUI, and writing the value that the field already holds changes nothing. Writing `nil` takes the field away, and the nodes that bind it keep what they show until it holds a value again. A field holds a boolean, a number, a string or a table of them, and any other value, such as a function, raises `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.`. Writing a field named `on` raises the error of `ui.model`. One model serves any number of GUIs, such as a form and the summary of its values.
 
 ```lua
 local ui = require('haylen.ui')
@@ -7213,7 +7213,7 @@ score.points = score.points + 10
 
 ### model:on(event, listener, options)
 
-Listens to the event `'change'` of the model, which tells of every change of a field, whether a script wrote it or a bound node wrote what the person changed, and returns a [`Connection`](signal.md#connection). The listener runs at the end of the frame with the table `{field, value}`, so a node that a drag changes many times tells each of its changes once the frame ends. The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). Any other event raises `A model of the UI has no event "<event>". Its only event is "change".`.
+Listens to the event `'change'` of the model, which tells of every change of a field, whether a script wrote it or a bound node wrote what the person changed, and returns a [`Connection`](signal.md#connection). The listener runs at the end of the frame with the table `{field, value}`, whose `value` is `nil` for a field that was taken away, so a node that a drag changes many times tells each of its changes once the frame ends. The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). Any other event raises `A model of the UI has no event "<event>". Its only event is "change".`.
 
 ```lua
 local ui = require('haylen.ui')
