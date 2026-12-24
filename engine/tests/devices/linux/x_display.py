@@ -1,4 +1,5 @@
 import ctypes
+import subprocess
 
 
 class XDisplay:
@@ -12,6 +13,7 @@ class XDisplay:
     ALL_PLANES = -1
     Z_PIXMAP = 2
     BYTES_PER_PIXEL = 4
+    LAYOUT_SECONDS = 30
 
     class Image(ctypes.Structure):
         """The start of the record `XImage`, whose later fields the tests do not read."""
@@ -35,8 +37,7 @@ class XDisplay:
         self.x11 = ctypes.CDLL("libX11.so.6")
         self.xtst = ctypes.CDLL("libXtst.so.6")
         self.declare()
-        self.display = self.x11.XOpenDisplay(None)
-        assert self.display, "The UI tests found no X11 display to drive the app on."
+        self.display = self.open()
 
     def declare(self) -> None:
         """Gives the functions of X11 that the tests call the types of their arguments, so pointers and resource ids keep their 64 bits."""
@@ -58,8 +59,22 @@ class XDisplay:
         xtst.XTestFakeButtonEvent.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong)
         xtst.XTestFakeKeyEvent.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong)
 
+    def open(self) -> int:
+        """A connection to the display that the environment names."""
+        display = self.x11.XOpenDisplay(None)
+        assert display, "The UI tests found no X11 display to drive the app on."
+        return display
+
     def close(self) -> None:
         self.x11.XCloseDisplay(self.display)
+
+    def use_layout(self, layout: str) -> None:
+        """Gives the keyboard of the display the layout with the name of X11, such as "br". A connection keeps the keys of the layout that it read first, so the display opens again, and the old connection closes last, since the X server goes back to its first layout once nothing is connected to it."""
+        changed = subprocess.run(["setxkbmap", layout], capture_output=True, text=True, timeout=XDisplay.LAYOUT_SECONDS)
+        assert changed.returncode == 0, f'The display does not take the keyboard layout "{layout}": {changed.stderr.strip()}'
+        previous = self.display
+        self.display = self.open()
+        self.x11.XCloseDisplay(previous)
 
     def move(self, x: int, y: int) -> None:
         """Moves the mouse to a point of the screen."""

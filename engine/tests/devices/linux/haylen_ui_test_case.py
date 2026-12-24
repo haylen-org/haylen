@@ -66,6 +66,10 @@ class HaylenUiTestCase(DesktopUiTestCase):
         finally:
             self.display.key(key, False)
 
+    def use_keyboard_layout(self, layout: str) -> None:
+        """Switches the keyboard to the layout with the name of X11, such as "us" or "br", as the settings of a desktop do. The keys of `press` then have the names of that layout, such as "dead_tilde" or "ccedilla"."""
+        self.display.use_layout(layout)
+
     def save_screenshot(self, name: str) -> None:
         """Saves a picture of the window of the app, never the whole screen, as a PNG named after the text in the folder of the screenshots of the run."""
         left, top, width, height = self.tree.bounds(self.window)
