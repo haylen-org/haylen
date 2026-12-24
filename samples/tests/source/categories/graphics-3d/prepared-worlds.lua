@@ -86,7 +86,10 @@ end
 -- The crates stay closed until the world is ready, as a loading screen would stay.
 function PreparedWorlds:prepare()
     haylen.spawn(function()
-        graphics3d.prepareAsync(self:renderWorld(), self:eye(), {owner = self}):await()
+        local _, message = graphics3d.prepareAsync(self:renderWorld(), self:eye(), {owner = self}):await()
+        if message then
+            error(message, 0)
+        end
         self.ready = true
         self.gui:set('ahead', {enabled = true})
         self.gui:set('late', {enabled = true})
