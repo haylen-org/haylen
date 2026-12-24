@@ -5,6 +5,7 @@
 
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenAnimation3D.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNodes.h"
 

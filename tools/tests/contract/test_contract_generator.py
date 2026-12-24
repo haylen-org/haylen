@@ -230,6 +230,10 @@ class ContractGeneratorTest:
         assert generator.check(ToolingFixture(tmp_path).context.process)["version"] == 4
         assert json.loads((folder / "contract.json").read_text(encoding="utf-8"))["version"] == 4
 
+        # Every source includes the headers of the contexts, so the number reaches only the sources that include its own header.
+        headers = [path for path in (tmp_path / "engine").rglob("*.h*") if path.name != "HaylenContractVersion.h"]
+        assert headers and not any("HaylenContractVersion.h" in path.read_text(encoding="utf-8") for path in headers)
+
         # The code that the writers give the generated headers belongs to the contract too, since a prebuilt engine part holds it.
         client = CppLayerWriter.client
         monkeypatch.setattr(CppLayerWriter, "client", lambda *arguments: client(*arguments) + "\n// Another client.\n")

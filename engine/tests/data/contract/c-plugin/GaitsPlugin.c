@@ -7,6 +7,7 @@
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenAnimation2D.h"
 #include "haylen/contract/c/HaylenAnimation3D.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // The services that the plugin requires, and the characters that it moves, one of each kind.

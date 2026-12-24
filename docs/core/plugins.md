@@ -11,7 +11,7 @@ Four words come back on this page:
 - The kernel is the part of the host that hands a plugin the services it asks for.
 - An owner is what everything that a plugin adds belongs to, such as a listener or an entry of a registry. Once the owner ends, all of it leaves.
 
-Every part of the engine is a plugin, and a plugin of an app, of a port or of a closed library is one in exactly the same way. A plugin reaches the engine through the plugin contract, a C interface whose version is `HAYLEN_CONTRACT_VERSION` of `haylen/contract/HaylenContract.h`, so a plugin built in C, C++ or any language that calls C works with every build of the engine of the same contract version.
+Every part of the engine is a plugin, and a plugin of an app, of a port or of a closed library is one in exactly the same way. A plugin reaches the engine through the plugin contract, a C interface whose version is `HAYLEN_CONTRACT_VERSION` of `haylen/contract/c/HaylenContractVersion.h`, so a plugin built in C, C++ or any language that calls C works with every build of the engine of the same contract version.
 
 A plugin describes itself in a `HaylenPluginDefinition`:
 
@@ -225,6 +225,7 @@ A plugin of C fills the definition with its own tables and functions, and keeps 
 #include <string.h>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // The table of the service "c-counter.Counter", which other plugins call.

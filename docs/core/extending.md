@@ -271,6 +271,7 @@ class WindEngine final {
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
 #include "haylen/3d/graphics/Parameters3DClient.hpp"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/PluginParametersClient.hpp"

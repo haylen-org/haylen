@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "haylen/contract/c/HaylenAssets.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenGraphics.h"
 #include "haylen/contract/c/HaylenText.h"

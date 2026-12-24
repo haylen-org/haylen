@@ -5,6 +5,7 @@
 
 #include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/contract/c/HaylenAudio.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 
 // The services that the plugin requires.
 enum { JINGLES_REQUIREMENTS = 3 };

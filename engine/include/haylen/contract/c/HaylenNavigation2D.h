@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `d562f023f48570f9c7034e6e5777b12105610e4e1ad66e38ca7309004812dcc2`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2807ec32bb7741f2a0f909a91d86d1d3d2d0569a20752618a01b1950232ca443`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenDebug.h"
 
 #ifdef __cplusplus

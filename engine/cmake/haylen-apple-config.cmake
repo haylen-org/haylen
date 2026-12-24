@@ -5,6 +5,9 @@ get_filename_component(_haylen_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOL
 if(NOT TARGET haylen::native)
   add_library(haylen::native INTERFACE IMPORTED)
   set_target_properties(haylen::native PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_haylen_prefix}/include")
+
+  include("${CMAKE_CURRENT_LIST_DIR}/haylen-sdk-contract.cmake")
+  haylen_follow_contract("${_haylen_prefix}/include" haylen::native)
 endif()
 
 unset(_haylen_prefix)

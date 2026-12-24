@@ -1,5 +1,6 @@
 #include "{{NAME}}Process.hpp"
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 #include "{{NAME}}Contract.hpp"

@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `018a424fbb627cf9405f44bf90a70271ad3fcf27f0bebd5566f9ae17824fb1b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4a00d18b334c3092322d5b2ffc0f3f86489df3b5c04765d81350ad5997ba2877`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenDebug.h"
 

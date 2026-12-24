@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include <haylen/contract/c/HaylenContractVersion.h>
 #include <haylen/contract/c/HaylenNet.h>
 #include <haylen/contract/c/HaylenXr.h>
 #include <nlohmann/json.hpp>

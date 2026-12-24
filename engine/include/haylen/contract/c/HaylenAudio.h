@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f43041aefd32e155e1a04f1a78d25bc65f46ab342d6a595d47a02412f8df54a8`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `c8c045b3a7f963ce2e1e00589c99b1b71e501c4803d26c48f6847c701a8667e0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"

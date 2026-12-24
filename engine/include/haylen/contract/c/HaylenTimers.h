@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `96b8bf81da9784137d99ee1bb946c819cf3ed8f9c78427f0050f7acecc168eae`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `ef77e20fe420f2404e1814d4d27632f7b998c62e5da260882ce8592114d0f0c3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 #ifdef __cplusplus

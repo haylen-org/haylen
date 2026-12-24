@@ -20,14 +20,14 @@ class CHeaderWriter:
         lines = [
             "#pragma once",
             "",
-            "// The version of the plugin contract that these headers describe, which every plugin records in its definition and the engine compares before the plugin runs.",
+            "// The version of the plugin contract that these headers describe, which every plugin records in its definition and the engine compares before the plugin runs. No other header of the contract includes this one, since the number grows with every change and would compile every source again, so the source that fills a definition includes it.",
             f"enum {{ HAYLEN_CONTRACT_VERSION = {self.description.version} }};",
         ]
         return "\n".join(lines) + "\n"
 
     def header(self, document: dict[str, Any]) -> str:
         context = document["context"]
-        lines = ["#pragma once", "", f'#include "{CHeaderWriter.BOUNDARY}"', f'#include "{CHeaderWriter.VERSION}"']
+        lines = ["#pragma once", "", f'#include "{CHeaderWriter.BOUNDARY}"']
         lines += [f'#include "{CHeaderWriter.FOLDER}/{ContractNames.c_header(other)}"' for other in self.referenced_contexts(document)]
         lines += ["", "#ifdef __cplusplus", 'extern "C" {', "#endif", "", f"// {document['documentation']}"]
 

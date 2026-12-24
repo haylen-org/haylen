@@ -6,6 +6,7 @@
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenAnimation2D.h"
 #include "haylen/contract/c/HaylenAssets.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 
 // The services that the plugin requires, and the frames of the atlas of a puppet.
 enum { PUPPETS_REQUIREMENTS = 4, PUPPETS_FRAMES = 2 };

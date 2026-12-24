@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenNet.h"
 
 // What the courier carries, which the server answers as it is.

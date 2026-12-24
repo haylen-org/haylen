@@ -1,5 +1,7 @@
 #include "{{NAME}}Engine.hpp"
 
+#include "haylen/contract/c/HaylenContractVersion.h"
+
 #include "{{NAME}}Contract.hpp"
 
 #include <algorithm>

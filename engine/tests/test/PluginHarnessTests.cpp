@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/test/FakeCoreLog.hpp"

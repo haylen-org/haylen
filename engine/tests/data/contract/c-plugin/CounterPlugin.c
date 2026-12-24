@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the category of its memory, its counts, its types, its owner and its gauge.

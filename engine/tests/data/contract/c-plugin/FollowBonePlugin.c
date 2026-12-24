@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "haylen/contract/c/HaylenAnimation3D.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // One modifier of an animator, whose address is its number, in the list of its kind.

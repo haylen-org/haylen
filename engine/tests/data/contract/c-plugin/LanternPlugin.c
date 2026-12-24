@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenGraphics2D.h"
 #include "haylen/contract/c/HaylenLighting2D.h"
 #include "haylen/contract/c/HaylenNodes.h"

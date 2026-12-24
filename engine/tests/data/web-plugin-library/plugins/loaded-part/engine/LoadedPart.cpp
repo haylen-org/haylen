@@ -1,5 +1,7 @@
 #include "LoadedPart.hpp"
 
+#include "haylen/contract/c/HaylenContractVersion.h"
+
 #include <exception>
 #include <memory>
 #include <string>

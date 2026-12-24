@@ -5,6 +5,8 @@
 #include <exception>
 #include <memory>
 
+#include <haylen/contract/c/HaylenContractVersion.h>
+
 // The entry of the plugin, which the generated project of an app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_test(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     return native_test_plugin::NativeTestPlugin::define(kernel, definition);

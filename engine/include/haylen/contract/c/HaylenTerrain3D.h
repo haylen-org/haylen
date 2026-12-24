@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `74abb49aa11951a19996025ff12e7fceabc40c64df6c67d2e49ef07fd9a474e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `47ed4fe31f54660e4d5ce782f3bd934491dcb62f9096fda9085d5177aced2448`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 
 #ifdef __cplusplus
 extern "C" {

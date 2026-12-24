@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "NotesPlugin.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNodes.h"
 #include "haylen/contract/c/HaylenScenes.h"

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "haylen/contract/c/HaylenAudio.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenTweens.h"
 

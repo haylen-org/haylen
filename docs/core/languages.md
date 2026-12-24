@@ -21,6 +21,7 @@ This runtime is whole. Its language has one rule: every line of the source is a 
 #include <string.h>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // What the runtime keeps while the process lives.

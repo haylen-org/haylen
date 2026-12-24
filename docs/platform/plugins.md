@@ -2277,6 +2277,8 @@ A plugin may also bring a plugin of the engine, a plugin of the [plugin contract
 
 ```c
 // plugins/my-plugin/engine/MyPluginEngine.c
+#include "haylen/contract/c/HaylenContractVersion.h"
+
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `9694532e846f840d743ae91469651e8f381e135d08c7eb1b6fb63dd7670a84ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `8f9e1f5ca0e932f8f099cc34a64296c8696cde36909ab4fe716256917946ea49`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 
 #ifdef __cplusplus
 extern "C" {

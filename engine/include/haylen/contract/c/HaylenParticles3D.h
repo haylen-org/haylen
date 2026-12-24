@@ -1,8 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8ebff66d7201f04790f194731abcfb2494896f8975ae0d4ecbe2c8168caaebe9`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `63649127c700801d8e3a28f4103b6b9cbc23e84b22443acab43ab6eb82d7a219`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenProcedural3D.h"
 
 #ifdef __cplusplus
