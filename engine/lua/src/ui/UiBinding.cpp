@@ -1366,14 +1366,14 @@ int UiBinding::usingKeyboard(lua_State* L) {
 
 // Returns the table `{gui, id, item, part}` of what holds the focus with `focused()`, or `nil` when no mounted GUI holds it.
 int UiBinding::focused(lua_State* L) {
-    haylen::ui::Ui& plugin = getUi(L);
-    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(plugin.getFocus().getFocusedGui());
+    const haylen::ui::Ui& plugin = getUi(L);
+    const haylen::ui::FocusNavigator& focus = plugin.getKeysFocus();
+    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(focus.getFocusedGui());
     if (!gui) {
         lua_pushnil(L);
         return 1;
     }
 
-    const haylen::ui::FocusNavigator& focus = plugin.getFocus();
     lua_createtable(L, 0, 4);
     pushGui(L, gui);
     lua_setfield(L, -2, "gui");
@@ -1393,13 +1393,12 @@ int UiBinding::focusOwner(lua_State* L) {
 }
 
 int UiBinding::clearFocus(lua_State* L) {
-    haylen::ui::Ui& plugin = getUi(L);
-    plugin.getFocus().clear();
+    getUi(L).clearFocus();
     return 0;
 }
 
 int UiBinding::focusRingVisible(lua_State* L) {
-    lua::Stack::push(L, getUi(L).getFocus().isRingVisible());
+    lua::Stack::push(L, getUi(L).getKeysFocus().isRingVisible());
     return 1;
 }
 

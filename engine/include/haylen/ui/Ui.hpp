@@ -151,6 +151,12 @@ class Ui final {
         return focus;
     }
 
+    // The focus that the keys, the gamepads and the remotes move: that of the surface that holds the keys, or that of the screen.
+    [[nodiscard]] const ui::FocusNavigator& getKeysFocus() const noexcept;
+
+    // Takes the focus away from the GUIs of the screen and of every surface.
+    void clearFocus();
+
     // What holds the keys, the gamepads and the remotes: a control or a play area of the screen, or of the surface that holds the keys in its place, or nothing.
     [[nodiscard]] ui::FocusNavigator::Owner getFocusOwner() const noexcept;
 

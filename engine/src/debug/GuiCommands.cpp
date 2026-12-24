@@ -88,7 +88,7 @@ std::string GuiCommands::describeStyle(ui::Ui& ui, std::string_view id) {
 
 // The nodes from the root of the GUI to the one with the focus, then the targets of the last frame that the search of the focus saw.
 std::string GuiCommands::describeFocus(ui::Ui& ui) {
-    const ui::FocusNavigator& focus = ui.getFocus();
+    const ui::FocusNavigator& focus = ui.getKeysFocus();
     const std::shared_ptr<ui::Gui> gui = ui.findMounted(focus.getFocusedGui());
     std::string text;
     if (!gui) {

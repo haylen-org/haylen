@@ -96,11 +96,13 @@ TEST_F(SurfaceTest, HandsTheKeysToTheSurfaceThatHoldsThem) {
     key(haylen::input::Key::Down);
     key(haylen::input::Key::Down);
     EXPECT_EQ(fixture.lua("return tostring(panel:states('two').focused) .. ' ' .. tostring(screen:states('first').focused) .. ' ' .. tostring(surface.focused)"), "true true true");
+    EXPECT_EQ(fixture.lua("return tostring(ui.focused().gui == panel) .. ' ' .. ui.focused().id .. ' ' .. ui.focusPath().nodes[2].id"), "true two two");
 
     fixture.runLua("surface.focused = false");
     key(haylen::input::Key::Down);
     key(haylen::input::Key::Down);
     EXPECT_EQ(fixture.lua("return tostring(screen:states('second').focused) .. ' ' .. tostring(panel:states('two').focused) .. ' ' .. tostring(surface.focused)"), "true true false");
+    EXPECT_EQ(fixture.lua("return tostring(ui.focused().gui == screen)"), "true");
 }
 
 TEST_F(SurfaceTest, KeepsWhereTheTargetShowsOnTheScreenAndWhetherItDecorates) {

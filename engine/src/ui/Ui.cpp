@@ -699,8 +699,19 @@ const ui::Context& Ui::getKeysContext() const noexcept {
     return focusedSurface != nullptr ? focusedSurface->getContext() : *context;
 }
 
+const ui::FocusNavigator& Ui::getKeysFocus() const noexcept {
+    return focusedSurface != nullptr ? focusedSurface->getFocus() : focus;
+}
+
+void Ui::clearFocus() {
+    focus.clear();
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->getFocus().clear();
+    }
+}
+
 ui::FocusNavigator::Owner Ui::getFocusOwner() const noexcept {
-    return focusedSurface != nullptr ? focusedSurface->getFocus().getOwner() : focus.getOwner();
+    return getKeysFocus().getOwner();
 }
 
 // A text field that edits takes every key, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself. The GUIs of the surface that holds the keys take them the same way in place of those of the screen.
@@ -749,7 +760,7 @@ input::ActionMap::Capture Ui::getCapture() const {
 // A control with the focus answers every navigation action, and otherwise the focus answers the actions it acts on and the navigation the cancel that goes back.
 bool Ui::answers(ui::NavigationInput::Action action) const {
     using Action = ui::NavigationInput::Action;
-    const ui::FocusNavigator& keys = getKeysContext().getFocus();
+    const ui::FocusNavigator& keys = getKeysFocus();
     const bool control = keys.getOwner() == ui::FocusNavigator::Owner::Control;
     switch (action) {
     case Action::Accept:

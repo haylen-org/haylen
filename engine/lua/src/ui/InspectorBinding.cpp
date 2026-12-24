@@ -188,8 +188,8 @@ int InspectorBinding::setLayoutBoundsVisible(lua_State* L) {
 
 // Returns the GUI that holds the focus and its nodes from the root to the focused node as `{gui, nodes, item, part}`, each node `{kind, id}`, or `nil` while no node holds the focus.
 int InspectorBinding::focusPath(lua_State* L) {
-    haylen::ui::Ui& plugin = UiBinding::getUi(L);
-    const haylen::ui::FocusNavigator& focus = plugin.getFocus();
+    const haylen::ui::Ui& plugin = UiBinding::getUi(L);
+    const haylen::ui::FocusNavigator& focus = plugin.getKeysFocus();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(focus.getFocusedGui());
     if (!gui) {
         lua_pushnil(L);

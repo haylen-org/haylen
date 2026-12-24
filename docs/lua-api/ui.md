@@ -4042,7 +4042,7 @@ scene.push(setmetatable({}, Options))
 
 #### ui.focused()
 
-Returns a table that tells what holds the keyboard, gamepad and remote focus, or `nil` when no mounted GUI holds it. The field `gui` is the [`Gui`](#gui), and `id` is the id of the focused node, which is `nil` for a node without an id. Inside a cell of a [`collection`](#uicollectionproperties), `id` is the id of the collection and `item` is the id of the item. Then `part` is the part of the template that holds the focus, or `nil` for a cell that takes the focus as a whole.
+Returns a table that tells what holds the keyboard, gamepad and remote focus, or `nil` when no mounted GUI holds it. While a [surface](#surfacefocused) holds the keys, it tells the focus of its GUIs in place of that of the screen. The field `gui` is the [`Gui`](#gui), and `id` is the id of the focused node, which is `nil` for a node without an id. Inside a cell of a [`collection`](#uicollectionproperties), `id` is the id of the collection and `item` is the id of the item. Then `part` is the part of the template that holds the focus, or `nil` for a cell that takes the focus as a whole.
 
 ```lua
 local scene = require('haylen.scene')
@@ -4086,7 +4086,7 @@ scene.push({
 
 #### ui.clearFocus()
 
-Takes the focus away from every GUI. Call it when gameplay starts, so a key that plays the game never presses a menu control that kept the focus.
+Takes the focus away from every GUI, those of [surfaces](#surface) included. Call it when gameplay starts, so a key that plays the game never presses a menu control that kept the focus.
 
 ```lua
 local ui = require('haylen.ui')
