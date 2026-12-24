@@ -6357,10 +6357,6 @@ math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderW
 
 // Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
-    chooseDecals(view);
-    chooseProbes(view);
-    chooseFogVolumes(view);
-    chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     view.draws.clear();
@@ -17725,9 +17721,17 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     });
     current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
-            if (current.views[index].leader == index) {
-                current.cull(current.views[index]);
+            State::View& view = current.views[index];
+            if (view.leader != index) {
+                continue;
             }
+
+            // The culling gathers the casters of the tiles that the lights of the view planned.
+            current.chooseDecals(view);
+            current.chooseProbes(view);
+            current.chooseFogVolumes(view);
+            current.chooseLights(view);
+            current.cull(view);
         }
     });
     current.prepareCulling();
