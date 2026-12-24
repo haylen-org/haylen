@@ -13,9 +13,9 @@ layout(binding=1) uniform text3d_billboard {
 void haylen_vertex(inout HaylenVertex v) {
     haylen_billboard(v, text_facing.x, text_facing.y > 0.5);
 
-    // The second texture coordinates hold the corner and the size of the glyph in its page, each as two whole numbers of 12 bits in one float, which only the vertex stage reads whole.
-    ivec2 packed = ivec2(v.uv1 + 0.5);
-    v.custom0 = vec4(ivec4(packed.x & 4095, packed.x >> 12, packed.y & 4095, packed.y >> 12));
+    // The second texture coordinates hold the corner and the size of the glyph in its page, one side in each: a corner of 14 bits over a size of 10, the 24 bits that a float keeps whole.
+    ivec2 packed = ivec2(v.uv1);
+    v.custom0 = vec4(ivec4(packed >> 10, packed & 1023));
 }
 @end
 
