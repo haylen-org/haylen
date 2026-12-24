@@ -204,9 +204,9 @@ function Test:loadActions(actions)
     navigation.useActions(actions)
 end
 
--- Keeps a GUI of the test inside its region, such as a bar or a HUD mounted on its own: the node `id` of the GUI, anchored to the safe area, takes the margins that keep it that far inside the region.
-function Test:keepInRegion(gui, id, margin)
-    self.regionGuis[#self.regionGuis + 1] = {gui = gui, id = id, margin = margin or 0, placed = nil}
+-- Keeps a GUI of the test inside its region, such as a bar or a HUD mounted on its own: the node `id` of the GUI, anchored to the safe area, takes the margins that keep it that far inside the region. A bar with `under` at the bottom of the region leaves the content of the test the room above it, at every text scale and in every direction.
+function Test:keepInRegion(gui, id, margin, under)
+    self.regionGuis[#self.regionGuis + 1] = {gui = gui, id = id, margin = margin or 0, under = under, placed = nil, height = nil}
 end
 
 -- Shows the last status, follows the code card through changes of theme, keeps the GUIs of the test inside its region and follows the play area, calling `resize` with the stage-local area whenever its size changes. Tests call it first from their own update.
@@ -255,6 +255,11 @@ function Test:placeRegionGuis()
         if entry.gui.mounted and entry.placed ~= key then
             entry.placed = key
             entry.gui:set(entry.id, {margin = insets})
+        end
+        local bar = entry.under and entry.gui:bounds(entry.id)
+        if bar and entry.height ~= bar.height then
+            entry.height = bar.height
+            self.gui:set('content', {margin = {0, 0, bar.height + margin * 2, 0}})
         end
     end
 end

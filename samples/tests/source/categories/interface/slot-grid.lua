@@ -116,7 +116,7 @@ function SlotGrid:enter()
     end,
         ui.slotGrid{id = 'hotbar', columns = SlotGrid.hotbarSize, slotSize = 88, slots = SlotGrid.slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize), onDrop = onDrop},
     }, {owner = self})
-    self:keepInRegion(self.hotbarGui, 'hotbar-panel', 24)
+    self:keepInRegion(self.hotbarGui, 'hotbar-panel', 24, true)
     self:set('status', {text = 'Drag an item to another slot, to the hotbar or into the chest.'})
 end
 

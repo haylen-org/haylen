@@ -27,7 +27,7 @@ function SharedFocus:enter()
     }
     self.gui.sharedFocus = true
     self.bar = ui.mount(self:barTree(), {owner = self, layer = 1, sharedFocus = true})
-    self:keepInRegion(self.bar, 'bar', 24)
+    self:keepInRegion(self.bar, 'bar', 24, true)
     self:refresh()
 end
 
