@@ -174,8 +174,8 @@ float water3d_hash(vec2 cell) {
     return fract((seeded.x + seeded.y) * seeded.z);
 }
 
-// Value noise of 0 to 1 that blends the hashes of the corners of its cell smoothly, with its slope along both axes and how much of it the pixels show, which falls to 0 where a cell spans less than two pixels, so what reads it fades it to its mean there and far foam never breaks into specks.
-vec4 water3d_noise(vec2 at, vec4 moved) {
+// Value noise of 0 to 1 that blends the hashes of the corners of its cell smoothly, with its slope along both axes and how much of it the pixels show, which falls to 0 where a cell spans less than two pixels, so what reads it fades it to its mean there and far foam never breaks into specks. The columns of `pixel` are how far the coordinates move from the pixel to the ones beside and below it.
+vec4 water3d_noise(vec2 at, mat2 pixel, vec4 moved) {
     vec2 place = at + moved.zw;
     vec2 cell = floor(place) + moved.xy;
     vec2 inside = fract(place);
@@ -184,7 +184,8 @@ vec4 water3d_noise(vec2 at, vec4 moved) {
     vec2 upper = vec2(water3d_hash(cell + vec2(0.0, 1.0)), water3d_hash(cell + vec2(1.0, 1.0)));
     vec2 sides = mix(lower, upper, blend.y);
     vec2 slope = 6.0 * inside * (1.0 - inside) * vec2(sides.y - sides.x, mix(upper.x - lower.x, upper.y - lower.y, blend.x));
-    float shown = 1.0 - smoothstep(0.25, 0.5, max(fwidth(place.x), fwidth(place.y)));
+    vec2 span = abs(pixel[0]) + abs(pixel[1]);
+    float shown = 1.0 - smoothstep(0.25, 0.5, max(span.x, span.y));
     return vec4(mix(sides.x, sides.y, blend.x), slope, shown);
 }
 
@@ -221,9 +222,9 @@ float haylen_coverage(HaylenFragment f) {
 }
 
 // The short waves of a pixel: their slope, their sharpness and the mean square of the slopes that the pixel is too large to show.
-vec4 water3d_slopes(vec2 rest) {
-    vec2 across = dFdx(rest) * haylen_texture_scale();
-    vec2 along = dFdy(rest) * haylen_texture_scale();
+vec4 water3d_slopes(vec2 rest, mat2 pixel) {
+    vec2 across = pixel[0] * haylen_texture_scale();
+    vec2 along = pixel[1] * haylen_texture_scale();
     vec4 waves = vec4(0.0);
     for (int index = 0; index < 3; ++index) {
         vec4 cascade = water_cascades[index];
@@ -234,35 +235,47 @@ vec4 water3d_slopes(vec2 rest) {
 }
 
 // The slope of the wake along both axes and its foam at a pixel, whose slope fades out where the pixel spans more than a few texels, so far wakes never break into specks.
-vec3 water3d_wake_look(vec2 rest) {
+vec3 water3d_wake_look(vec2 rest, mat2 pixel) {
     vec2 at = rest * water_wake[0].x + water_wake[0].yz;
     float next = 1.0 / water_wake[0].w;
     vec3 here = water3d_wake(at);
     vec3 across = water3d_wake(at + vec2(next, 0.0));
     vec3 along = water3d_wake(at + vec2(0.0, next));
     vec3 height = vec3(here.x, across.x, along.x) + vec3(here.y, across.y, along.y) * water_wake[1].x;
-    vec2 pixel = fwidth(at) * water_wake[0].w;
-    float shown = 1.0 - smoothstep(4.0, 12.0, max(pixel.x, pixel.y));
+    vec2 texels = (abs(pixel[0]) + abs(pixel[1])) * water_wake[0].x * water_wake[0].w;
+    float shown = 1.0 - smoothstep(4.0, 12.0, max(texels.x, texels.y));
     return vec3((height.yz - height.x) / water_wake[1].z * shown, here.z);
+}
+
+// The ripples that the current carries the pattern over in one period at a point of the water.
+vec2 water3d_carried(vec2 rest) {
+    vec2 flow = water_flow.xy;
+    if (water_flow.w > 0.0) {
+        flow += textureLod(sampler2D(water_flow_map, water_flow_map_sampler), clamp(rest * water_flow_place.xy + water_flow_place.zw, vec2(0.0), vec2(1.0)), 0.0).xy;
+    }
+    return flow * kWaterFlowPeriod / max(water_surface.z, 1e-3);
 }
 
 // The radians that the phase of each of the four ripples turns by over the size of the ripples, along the way it turns fastest.
 const vec4 kWaterRippleNumbers = vec4(1.7, 2.3, 4.384, 3.818);
 
 // The ripples and the foam of the water around a point, in ripples from the zero of the world: the tilt of the normal along both axes, how much foam covers the water, by the coverage that the crests and the wakes ask for, from 0 for none to 1 for dense foam, and the share of the light that reaches the foam.
-vec4 water3d_pattern(vec2 point, float travel, float coverage) {
+vec4 water3d_pattern(vec2 point, mat2 pixel, float travel, float coverage) {
     // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where a pixel spans more than half a radian of it and is gone at a radian, by the length of the pixel over the water in any direction, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into specks, and those whose crests run away from the eye never stay behind alone as a fan of straight lines.
     vec4 phases = vec4(point.x * 1.7 + travel, point.y * 2.3 - travel * 0.8, (point.x + point.y) * 3.1 - travel * 1.3, (point.x - point.y) * 2.7 + travel * 1.1) + water_ripples;
-    float span = length(dFdx(point)) + length(dFdy(point));
+    float span = length(pixel[0]) + length(pixel[1]);
     vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), span * kWaterRippleNumbers));
     vec2 tilt = (ripples.xy + ripples.zw * 0.5) * water_surface.y * (1.0 - water_detail.x);
 
-    // The foam is a web of threads around cells, the lines where two octaves of noise that drift with the ripples pass their mean. A wide octave bends the first ones and those bend the second ones, so no thread follows the cells of its noise.
+    // The foam is a web of threads around cells, the lines where two octaves of noise that drift with the ripples pass their mean. A wide octave bends the first ones and those bend the second ones, so no thread follows the cells of its noise. The slope of each octave tells how much it bends the next one from pixel to pixel.
     vec2 drift = vec2(travel, -travel * 0.6);
-    vec4 wide = water3d_noise(point * 1.3 + drift * 0.65, water_cells[0]);
+    vec4 wide = water3d_noise(point * 1.3 + drift * 0.65, pixel * 1.3, water_cells[0]);
     vec2 bend = vec2(2.2, -2.2) * (wide.x - 0.5);
-    vec4 threads = water3d_noise(point * 5.3 - drift * 1.7 + bend, water_cells[1]);
-    vec4 fine = water3d_noise(point * 14.7 + drift * 2.3 - bend + 2.4 * (threads.x - 0.5), water_cells[2]);
+    mat2 bent = outerProduct(vec2(2.2, -2.2), wide.yz * pixel * 1.3);
+    mat2 thread_pixel = pixel * 5.3 + bent;
+    vec4 threads = water3d_noise(point * 5.3 - drift * 1.7 + bend, thread_pixel, water_cells[1]);
+    mat2 fine_pixel = pixel * 14.7 - bent + outerProduct(vec2(2.4), threads.yz * thread_pixel);
+    vec4 fine = water3d_noise(point * 14.7 + drift * 2.3 - bend + 2.4 * (threads.x - 0.5), fine_pixel, water_cells[2]);
     vec2 ridges = 1.0 - abs(2.0 * vec2(threads.x, fine.x) - 1.0);
     vec3 octaves = vec3(0.25, 0.45, 0.3);
     float shown = dot(octaves, vec3(wide.w, threads.w, fine.w));
@@ -292,15 +305,19 @@ float water3d_deepness(HaylenFragment f) {
 }
 
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    // How far the water moves from the pixel to the ones beside and below it, which everything that fades by the size of a pixel reads.
+    vec2 rest = f.custom0.yz;
+    mat2 pixel = mat2(dFdx(rest), dFdy(rest));
+
     // The short waves of a wind take the place of the ripples, and those that a pixel is too large to show widen its highlight instead, so the glitter of the sun spreads over far water as it does over the sea.
     vec4 waves = vec4(0.0);
     if (water_detail.x > 0.0) {
-        waves = water3d_slopes(f.custom0.yz);
+        waves = water3d_slopes(rest, pixel);
     }
 
     vec3 wake = vec3(0.0);
     if (water_wake[1].w > 0.0) {
-        wake = water3d_wake_look(f.custom0.yz);
+        wake = water3d_wake_look(rest, pixel);
     }
 
     float side = f.face_normal.y < 0.0 ? -1.0 : 1.0;
@@ -308,25 +325,24 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float roughness = min(sqrt(sqrt(rough * rough + waves.w)), 1.0);
 
     // A current carries the ripples and the foam along. A pattern that ran on would stretch without end where the current changes from place to place, so two copies of it run for a while and start over, each while the other one shows.
-    vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
-    float travel = f.time * water_surface.w / max(water_surface.z, 1e-3);
+    float ripples = 1.0 / max(water_surface.z, 1e-3);
+    vec2 point = rest * ripples;
+    float travel = f.time * water_surface.w * ripples;
 
     // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams, and the foam of a crest grows dense well past it.
     float crest = 1.3 * (1.0 - exp(-max(f.custom0.x + waves.z - water_foam.w, 0.0) / 0.22));
     float coverage = max(max(crest, f.custom0.w * 0.6), wake.z);
     vec4 pattern;
     if (water_flow.z > 0.0) {
-        vec2 flow = water_flow.xy;
-        if (water_flow.w > 0.0) {
-            flow += textureLod(sampler2D(water_flow_map, water_flow_map_sampler), clamp(f.custom0.yz * water_flow_place.xy + water_flow_place.zw, vec2(0.0), vec2(1.0)), 0.0).xy;
-        }
-
-        vec2 carried = flow * kWaterFlowPeriod / max(water_surface.z, 1e-3);
+        vec2 carried = water3d_carried(rest);
+        mat2 bent = mat2(water3d_carried(rest + pixel[0]) - carried, water3d_carried(rest + pixel[1]) - carried);
         float first = fract(f.time / kWaterFlowPeriod);
         float second = fract(f.time / kWaterFlowPeriod + 0.5);
-        pattern = mix(water3d_pattern(point - carried * (first - 0.5), travel, coverage), water3d_pattern(point - carried * (second - 0.5), travel, coverage), abs(2.0 * first - 1.0));
+        vec4 one = water3d_pattern(point - carried * (first - 0.5), pixel * ripples - bent * (first - 0.5), travel, coverage);
+        vec4 other = water3d_pattern(point - carried * (second - 0.5), pixel * ripples - bent * (second - 0.5), travel, coverage);
+        pattern = mix(one, other, abs(2.0 * first - 1.0));
     } else {
-        pattern = water3d_pattern(point, travel, coverage);
+        pattern = water3d_pattern(point, pixel * ripples, travel, coverage);
     }
 
     float foam = pattern.z;
