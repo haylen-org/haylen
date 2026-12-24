@@ -66,7 +66,7 @@ class EditableText final : public LoupeSource {
         // The scroll of a field of many lines, which every field of many lines has.
         Scrolling* scrolling = nullptr;
 
-        // Whether a field of one line leads a list that its owner draws, such as the commands that it finds, so the up and down keys and actions move through the list while the field edits, and the caret stays.
+        // Whether a field of one line leads a list that its owner draws, such as the commands that it finds, so the up and down keys and actions move through the list while the field edits, the caret stays, and the accept of a gamepad or a remote submits the field as its return key does.
         bool leadsList = false;
     };
 

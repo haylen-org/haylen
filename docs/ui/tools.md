@@ -221,7 +221,7 @@ The person picks and runs a command this way:
 
 - Typing ranks the list again, and the highlight goes back to the first row.
 - Up and down move the highlight. While the field edits, the arrow keys of a keyboard and the directions of a gamepad or a remote reach the list, since a field of one line takes neither.
-- Return runs the highlighted command, and a press on a row runs its command. Each run reports `run` with the `command` id, and moves the command to the front of `recent`.
+- Return, or the accept of a gamepad or a remote while the field edits, runs the highlighted command, and a press on a row runs its command. Each run reports `run` with the `command` id, and moves the command to the front of `recent`.
 - Escape, or the cancel of a gamepad or a remote, while the field edits reports `dismiss`, and the app closes the palette.
 
 A command with `enabled = false` shows dimmed and never runs. The property `recent` holds the ids of the commands that ran, the newest first, at most `recentLimit` of them. The app keeps it between runs of the app, such as in its storage, and gives it back when it builds the palette. The list ranks again only when the query, the commands or the recent commands change, so a palette that nobody touches allocates nothing in a frame.

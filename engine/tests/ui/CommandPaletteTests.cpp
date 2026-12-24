@@ -13,6 +13,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -152,6 +153,21 @@ TEST_F(CommandPaletteTest, RunsTheHighlightedCommandWithReturnAndMovesItToTheRec
     gui->set("palette", {{"query", ""}});
     frames(2);
     EXPECT_EQ(getRows(), (std::vector<std::string>{"Stop", "Open project", "Close", "Save"}));
+}
+
+// The space is a key of the accept action too, and while the field edits it types.
+TEST_F(CommandPaletteTest, RunsTheHighlightedCommandWithTheAcceptOfAGamepad) {
+    auto gui = mountPalette();
+    focusPalette(*gui);
+    button(input::GamepadButton::DpadDown);
+    key(input::Key::Space);
+    frames();
+    EXPECT_EQ(countEvents("palette:run"), 0U);
+
+    button(input::GamepadButton::South);
+    frames();
+    EXPECT_EQ(countEvents("palette:run"), 1U);
+    EXPECT_EQ(findLastEvent("run").value, (core::Json{{"command", "open"}}));
 }
 
 TEST_F(CommandPaletteTest, RunsACommandThatThePersonPresses) {

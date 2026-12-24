@@ -2175,7 +2175,7 @@ A command palette is a field that finds commands by their text over the list of 
 
 A command matches the `query` when its text, in the language that the palette shows, holds the characters of the query in order, without regard to case. The best match comes first: a character that starts the text or a word and characters that follow each other weigh most, and commands of the same score keep their order. With an empty query, the list shows the commands of `recent` first, in their order, and then the others in the order of `commands`. Every change of the query, the commands, the recent commands or the language ranks the list again and puts the highlight on the first row.
 
-The palette takes the focus through its field, which edits once it has the focus, as with `autofocus`. Up and down move the highlight, from the arrow keys of a keyboard and the directions of a gamepad or a remote while the field edits, and from the focus while the field has it without editing. Return runs the highlighted command, and a press on a row runs its command. A run reports `run`, plays the press sound and moves the command to the front of `recent`, within `recentLimit`. Escape or the cancel of a gamepad or a remote while the field edits reports `dismiss`. A command with `enabled = false` shows dimmed and never runs. On Apple platforms, Android and the web, the native field of the platform keeps the arrow keys of a keyboard while the field edits, as the [tools guide](../ui/tools.md#command-palettes) explains. Screen readers read the palette as a group named by its `placeholder`, with the field as a text field and the rows that show as the buttons of a list, which run their commands.
+The palette takes the focus through its field, which edits once it has the focus, as with `autofocus`. Up and down move the highlight, from the arrow keys of a keyboard and the directions of a gamepad or a remote while the field edits, and from the focus while the field has it without editing. Return, or the accept of a gamepad or a remote while the field edits, runs the highlighted command, and a press on a row runs its command. A run reports `run`, plays the press sound and moves the command to the front of `recent`, within `recentLimit`. Escape or the cancel of a gamepad or a remote while the field edits reports `dismiss`. A command with `enabled = false` shows dimmed and never runs. On Apple platforms, Android and the web, the native field of the platform keeps the arrow keys of a keyboard while the field edits, as the [tools guide](../ui/tools.md#command-palettes) explains. Screen readers read the palette as a group named by its `placeholder`, with the field as a text field and the rows that show as the buttons of a list, which run their commands.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2189,7 +2189,7 @@ A command is a table with an `id` unique in the palette, a `text` that its row s
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `run` | `command` | The person ran the command with this id, with return or a press on its row. |
+| `run` | `command` | The person ran the command with this id, with return, the accept of a gamepad or a remote, or a press on its row. |
 | `dismiss` | none | The person cancelled the field while it edited, such as with escape. |
 
 The palette checks its commands:

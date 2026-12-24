@@ -443,7 +443,7 @@ void CommandPalette::run(Context& context, std::size_t place) {
     context.emit(*this, Ran{.command = command.id});
 }
 
-// While the field edits, the up and down keys and the directions of a gamepad move the highlight, since a field of one line takes neither, and every other key goes to the field.
+// While the field edits, the up and down keys and the directions of a gamepad move the highlight, since a field of one line takes neither, the return key and the accept of a gamepad run the highlighted command, and every other key goes to the field.
 bool CommandPalette::handleKey(InputContext&, const KeyEvent& event) {
     return editor.handleKey(event);
 }

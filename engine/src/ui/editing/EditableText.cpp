@@ -64,8 +64,10 @@ bool EditableText::handleKey(const KeyEvent& event) {
     }
 
     const std::optional<input::EditingKeys::Binding> binding = input::EditingKeys::find(event.key, event.modifiers, keys);
+
+    // A key that types over a list, such as the space, stays with the field, so it never accepts the row that the list highlights.
     if (!binding) {
-        return false;
+        return leadsList && input::EditingKeys::isTypingKey(event.key);
     }
 
     steps.push_back({.kind = Step::Kind::Command, .command = binding->command, .extend = binding->extend});
@@ -88,7 +90,8 @@ bool EditableText::handleText(const TextEvent& event) {
 
 bool EditableText::handleAction(const ActionEvent& event) {
     const bool vertical = leadsList && (event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down);
-    if (!editingNow || (event.action != NavigationInput::Action::Cancel && !vertical)) {
+    const bool accept = leadsList && event.action == NavigationInput::Action::Accept;
+    if (!editingNow || (event.action != NavigationInput::Action::Cancel && !vertical && !accept)) {
         return false;
     }
 
@@ -98,6 +101,8 @@ bool EditableText::handleAction(const ActionEvent& event) {
 
     if (vertical) {
         listSteps += event.action == NavigationInput::Action::Up ? -1 : 1;
+    } else if (accept) {
+        steps.push_back({.kind = Step::Kind::Submit});
     } else {
         steps.push_back({.kind = Step::Kind::Cancel});
     }
