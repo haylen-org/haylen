@@ -34,7 +34,7 @@ float haylen_cloud_mix(float first, float second, float share) {
 // The clouds of the sky, which a program pastes after the blocks `haylen_media3d`, `haylen_air3d` and `haylen_cloud_shape3d`.
 @block haylen_clouds3d
 // The five vectors of the air, as `haylen_air` reads them. The eye: its height over the sea level, the count of the layers and how many texels of the tile lie along its side. For the sun and the moon: the direction toward the body with the angle from the middle of its disk to its edge, and its light above the air in the units of the sky that the program shows. For each layer, the farthest from the eye first: the place of the eye on its tile, 1 over the meters of the tile and its height, then its coverage, its thickness, the mean thickness of its clouds from 0 to 1 and the share of the light of the bodies that the layers above let through, then its color in linear light.
-layout(binding=3) uniform haylen_clouds3d_params {
+layout(binding=4) uniform haylen_clouds3d_params {
     vec4 cloud_gas;
     vec4 cloud_haze;
     vec4 cloud_haze_extinction;

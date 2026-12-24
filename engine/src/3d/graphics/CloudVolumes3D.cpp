@@ -93,16 +93,13 @@ CloudVolumes3D::Result CloudVolumes3D::march(Images& images, const Frame& frame)
 }
 
 void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target& target) {
-    LayBlock block{
+    const LayBlock block{
         .eyes = makeEyes(frame),
         .place = frame.place,
         .size = {static_cast<float>(images.width), static_cast<float>(images.height), static_cast<float>(frame.detail.pixels), 0.0F},
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
+        .positions = makePositions(frame),
     };
-    for (std::size_t index = 0; index < block.positions.size(); ++index) {
-        const math::Vec3& position = frame.eyes[std::min(index, frame.eyes.size() - 1)].position;
-        block.positions[index] = {position.x, position.y, position.z, 0.0F};
-    }
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const Picture& picture = images.gathered[images.current];
@@ -112,10 +109,7 @@ void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target&
     bindings.textures[1] = picture.clouds.get();
     bindings.samplers[1] = nearest;
     bindings.textures[2] = picture.meters.get();
-    if (target.fog) {
-        bindings.uniformBuffers[kLightsBlock] = {.buffer = target.fog->lights};
-        bindings.storageBuffers[kFogStorage] = target.fog->cells;
-    }
+    bindFog(bindings, target);
     beginDraw(getViewPipeline(Program::Lay, target, images.views), bindings);
     drawTriangle(block);
     if (CloudLayers3D::isVeiled(frame.options, frame.sight)) {
@@ -279,6 +273,7 @@ void CloudVolumes3D::drawVeil(const Frame& frame, const Target& target, int view
         .place = frame.place,
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
         .sky = {frame.horizon, static_cast<float>(AirTables3D::kSkyRows), 0.0F, 0.0F},
+        .positions = makePositions(frame),
     };
     block.toWorld = makeEyes(frame).toWorld;
 
@@ -288,6 +283,7 @@ void CloudVolumes3D::drawVeil(const Frame& frame, const Target& target, int view
     bindings.textures[1] = frame.sky.table;
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat});
     frame.layers.bind(bindings, frame.sky);
+    bindFog(bindings, target);
     beginDraw(getViewPipeline(Program::Veil, target, views), bindings);
     const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(frame.options, frame.sight, frame.sky.scale, CloudLayers3D::Share::Before);
     device.getGpu().applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
@@ -305,6 +301,13 @@ void CloudVolumes3D::beginPicture(const Picture& picture, int width, int height,
     device.getGpu().applyScissor(pixels);
 }
 
+void CloudVolumes3D::bindFog(gpu::Device::Bindings& bindings, const Target& target) {
+    if (target.fog) {
+        bindings.uniformBuffers[kLightsBlock] = {.buffer = target.fog->lights};
+        bindings.storageBuffers[kFogStorage] = target.fog->cells;
+    }
+}
+
 CloudVolumes3D::EyesBlock CloudVolumes3D::makeEyes(const Frame& frame) noexcept {
     EyesBlock block;
     for (std::size_t index = 0; index < block.toWorld.size(); ++index) {
@@ -316,6 +319,12 @@ CloudVolumes3D::EyesBlock CloudVolumes3D::makeEyes(const Frame& frame) noexcept 
         block.depth[index] = eye.reconstruction.depth;
     }
     return block;
+}
+
+std::array<std::array<float, 4>, 2> CloudVolumes3D::makePositions(const Frame& frame) noexcept {
+    const math::Vec3& first = frame.eyes.front().position;
+    const math::Vec3& second = frame.eyes.back().position;
+    return {{{first.x, first.y, first.z, 0.0F}, {second.x, second.y, second.z, 0.0F}}};
 }
 
 std::array<std::array<float, 16>, 2> CloudVolumes3D::makePrevious(const Frame& frame) noexcept {
@@ -361,8 +370,7 @@ gpu::Device::Pipeline CloudVolumes3D::getMotionPipeline(int views) {
 
 // The triangle lies in the pass of the view, whose depth it neither tests nor writes, since it reads the depth of each pixel itself.
 gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Target& target, int views) {
-    const bool fogged = target.fog && program == Program::Lay;
-    const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U) | (static_cast<std::uint64_t>(target.samples) << 16U) | (static_cast<std::uint64_t>(target.format) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U) | (target.adds ? std::uint64_t{1} << 40U : 0U) | (fogged ? std::uint64_t{1} << 41U : 0U);
+    const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U) | (static_cast<std::uint64_t>(target.samples) << 16U) | (static_cast<std::uint64_t>(target.format) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U) | (target.adds ? std::uint64_t{1} << 40U : 0U) | (target.fog ? std::uint64_t{1} << 41U : 0U);
     if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
         return found;
     }
@@ -375,7 +383,7 @@ gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Tar
     if (target.adds) {
         features.push_back(kAdditive);
     }
-    if (fogged) {
+    if (target.fog) {
         features.push_back(kFog);
     }
 

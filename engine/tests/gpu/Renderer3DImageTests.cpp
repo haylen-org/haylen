@@ -9508,7 +9508,7 @@ TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
     EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);
 }
 
-// The fog lies in front of clouds with a body for the meters to them alone, so closed black clouds 300 meters overhead take a little under half of the light of a fog that hides the whole sky behind them, and none of it where the fog leaves the background as it is.
+// The fog lies in front of clouds with a body for the meters to them alone, so closed black clouds 300 meters overhead take a little under half of the light of a fog that hides the whole sky behind them, and none of it where the fog leaves the background as it is. A flat layer half as far, which hides them, takes the light of its own distance.
 TEST_P(GpuRenderer3DTest, LaysTheFogInFrontOfCloudsWithABodyUpToTheirDistance) {
     if (!marchesClouds()) {
         GTEST_SKIP() << kNoCloudVolumes;
@@ -9528,6 +9528,12 @@ TEST_P(GpuRenderer3DTest, LaysTheFogInFrontOfCloudsWithABodyUpToTheirDistance) {
     EXPECT_GT(light, 0.6F * (1.0F - std::exp(-0.6F)) - kLightTolerance);
     EXPECT_LT(light, 0.6F * (1.0F - std::exp(-0.8F)) + kLightTolerance);
 
+    lighting3d::Environment3D::Options veiled = options;
+    veiled.clouds[1] = lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 200.0F, .height = 250.0F, .size = 100.0F, .color = math::Color::black()};
+    world->setEnvironment(lighting3d::Environment3D::create(veiled));
+    EXPECT_NEAR(readScene().getPixel(kSize / 2, kSize / 2).getLinear().r, 0.6F * (1.0F - std::exp(-0.3F)), 0.02F);
+
+    world->setEnvironment(lighting3d::Environment3D::create(options));
     mist.backgroundOpacity = 0.0F;
     world->setFog(lighting3d::Fog3D::create(mist));
     EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().r, 0.05F);

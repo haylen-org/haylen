@@ -72,8 +72,8 @@ class CloudLayers3D final {
         Before,
     };
 
-    // The binding of the block, and the first of the three textures of the clouds, in the programs of the sky and of its bake.
-    static constexpr int kBlock = 3;
+    // The binding of the block, beside that of the lights of a view, and the first of the three textures of the clouds, in the programs of the sky and of its bake.
+    static constexpr int kBlock = 4;
     static constexpr std::size_t kTextures = 2;
 
     // The side of the shadow of a layer in texels at most, whose clouds are blurred by the width of the sun anyway.

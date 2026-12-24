@@ -455,7 +455,7 @@ void main() {
 }
 @end
 
-// The fog between the eye and the clouds. A stage pastes it before `haylen_stereo3d`, whose name of the eye of a pixel is that of the camera in the block of the lights.
+// The fog between the eye and the clouds. A stage pastes it after `haylen_air3d` and before `haylen_stereo3d`, whose name of the eye of a pixel is that of the camera in the block of the lights.
 @block cloudvolumes3d_fog
 #ifdef HAYLEN_FOG
 #ifdef HAYLEN_STEREO
@@ -464,8 +464,6 @@ vec3 fog_eye;
 #define haylen_draw_eye fog_eye
 #endif
 @include_block haylen_view_lights3d
-@include_block haylen_media3d
-@include_block haylen_air3d
 @include_block haylen_view_fog3d
 
 // The light that the fog scatters toward the eye up to a distance along the ray of a pixel, times the exposure of the view, and the share of the light behind it that it lets through. The clouds are a part of the background, so the fog hides as much of them as it hides of the sky, and they hold the air in front of them already.
@@ -497,6 +495,8 @@ vec4 cloud_fog(vec3 direction, float meters, vec2 pixel, int eye) {
 
 @fs cloudvolumes3d_lay_fs
 @include_block haylen_gamut3d
+@include_block haylen_media3d
+@include_block haylen_air3d
 @include_block cloudvolumes3d_fog
 @include_block haylen_stereo3d
 @include_block haylen_view3d
@@ -581,19 +581,21 @@ void main() {
 @end
 
 @fs cloudvolumes3d_veil_fs
-@include_block haylen_stereo3d
 @include_block haylen_gamut3d
 @include_block haylen_media3d
 @include_block haylen_air3d
+@include_block cloudvolumes3d_fog
+@include_block haylen_stereo3d
 @include_block haylen_cloud_shape3d
 @include_block haylen_clouds3d
 
-// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin. The place that takes a pixel of the view to clip space, the factor of the light, 1 for a view that keeps its light compressed, the farthest depth and 1 for a format without light below 0, and the height of the horizon with the rows of the table of the sky.
+// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin. The place that takes a pixel of the view to clip space, the factor of the light, 1 for a view that keeps its light compressed, the farthest depth and 1 for a format without light below 0, and the height of the horizon with the rows of the table of the sky. Then the position of each eye, which the fog starts from.
 layout(binding=0) uniform cloudvolumes3d_veil_params {
     mat4 eye_to_world[2];
     vec4 veil_place;
     vec4 veil_settings;
     vec4 veil_sky;
+    vec4 veil_eyes[2];
 };
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
@@ -622,6 +624,14 @@ void main() {
     }
 
     vec3 color = max(light - sky * through, vec3(0.0)) / hidden * veil_settings.x;
+#ifdef HAYLEN_FOG
+#ifdef HAYLEN_STEREO
+    fog_eye = veil_eyes[haylen_eye].xyz;
+#endif
+    HaylenAir air = haylen_air(cloud_gas, cloud_haze, cloud_haze_extinction, cloud_ozone, cloud_ground);
+    vec4 fog = cloud_fog(direction, haylen_cloud_meters(air, cloud_place[0].w, direction.y), gl_FragCoord.xy, haylen_eye);
+    color = color * fog.a + fog.rgb;
+#endif
     if (veil_settings.w > 0.5) {
         color = haylen_fit_gamut(color, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -646,4 +656,4 @@ void main() {
 @variants cloudvolumes3d_gather [stereo]
 @variants cloudvolumes3d_motion [stereo]
 @variants cloudvolumes3d_lay [additive] [fog] [stereo]
-@variants cloudvolumes3d_veil [additive] [stereo]
+@variants cloudvolumes3d_veil [additive] [fog] [stereo]
