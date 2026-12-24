@@ -73,6 +73,10 @@ class NumberField final : public Component {
 
     static void paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus);
     [[nodiscard]] std::optional<double> parseText() const;
+
+    // The room of both buttons at their whole width, and the room that the editor between them takes to show the longest number of the range.
+    [[nodiscard]] static float getButtonRoom(const Context& context);
+    [[nodiscard]] float measureValue(Context& context);
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 

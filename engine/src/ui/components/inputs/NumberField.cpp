@@ -70,15 +70,27 @@ std::optional<double> NumberField::parseText() const {
 
 // The buttons keep their room at both ends of the longest number of the range, and the text keeps the padding of a control inside its field.
 float NumberField::measureLeastWidth(Context& context) {
-    const float widest = NumberRange::measure(context, value, minimum, maximum, decimals);
-    const float buttons = (context.getMetric(Theme::Metric::ControlHeight) + kButtons.gap) * 2.0F;
-    return buttons + widest + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F + Surfaces::getPadding(context, Theme::Surface::Field).getHorizontal();
+    return getButtonRoom(context) + measureValue(context) + context.getMetric(Theme::Metric::ControlPaddingX);
 }
 
+float NumberField::getButtonRoom(const Context& context) {
+    return (context.getMetric(Theme::Metric::ControlHeight) + kButtons.gap) * 2.0F;
+}
+
+// The editor keeps half the padding of a control at each side of its text.
+float NumberField::measureValue(Context& context) {
+    const float widest = NumberRange::measure(context, value, minimum, maximum, decimals);
+    return widest + context.getMetric(Theme::Metric::ControlPaddingX) + Surfaces::getPadding(context, Theme::Surface::Field).getHorizontal();
+}
+
+// A field offered less room than its number needs, with buttons that gave up all the width they can, reports what it needs, as a label with a long word does, so a row that wraps gives it a line of its own.
 math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
-    const math::Vec2 size{std::min(constraints.getAvailableWidth(), std::max(height * 2.0F + kValueWidth, measureLeastWidth(context))), height};
+    const float shown = measureValue(context);
+    const float needed = std::min(getButtonRoom(context) + shown, std::ceil(shown / kButtons.valueShare));
+    const float wanted = std::max(height * 2.0F + kValueWidth, measureLeastWidth(context));
+    const math::Vec2 size{std::max(needed, std::min(constraints.getAvailableWidth(), wanted)), height};
 
     // The editor between the buttons is as tall as the field, which is all that places its line.
     reportBaseline(EditableText::getBaseline(context, size, {}));

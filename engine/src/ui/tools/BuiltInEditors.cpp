@@ -105,8 +105,9 @@ core::Json BuiltInEditors::makeNamed(core::Json node, std::string_view field) {
     return node;
 }
 
+// The fields that no longer show their numbers side by side, such as at a large text scale, wrap onto more lines.
 core::Json BuiltInEditors::makeRow(core::Json children) {
-    return {{"kind", "row"}, {"gap", 8}, {"grow", 1}, {"children", std::move(children)}};
+    return {{"kind", "row"}, {"gap", 8}, {"lineGap", 8}, {"wrap", true}, {"grow", 1}, {"children", std::move(children)}};
 }
 
 // A number field takes any number unless the fields of its editor bind its range.

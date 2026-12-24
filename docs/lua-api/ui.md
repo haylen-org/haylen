@@ -1231,7 +1231,7 @@ A typed number inside the range reports at once. A number outside the range wait
 
 The on-screen keyboard shows digits, with a decimal separator when `decimals` is above zero. Numeric keypads have no minus sign, so a field whose `min` is negative types on the text keyboard. A minimum above the maximum raises `The property "min" of a "numberField" must not be greater than "max".`.
 
-The field is wide enough for the number it shows and for `min` and `max`. An end of more than six digits before the point, such as a `max` of `1e9` for a field without a limit, takes no room, so there the field follows the number it shows.
+The field is wide enough for the number it shows and for `min` and `max`. An end of more than six digits before the point, such as a `max` of `1e9` for a field without a limit, takes no room, so there the field follows the number it shows. In a row with `wrap = true`, a field that would cut its number takes a line of its own.
 
 ```lua
 local ui = require('haylen.ui')

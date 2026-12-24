@@ -101,6 +101,17 @@ TEST_F(InspectorTest, ShowsAGroupThatComesBackFurtherDown) {
     EXPECT_EQ(getNames({"One", "Two", "a", "b", "c"}), (std::vector<std::string>{"One", "a", "Two", "b", "One", "c"}));
 }
 
+// The fields of an editor that fit side by side take one line, so their row is as tall as the row of an editor of one field.
+TEST_F(InspectorTest, KeepsARowOfSeveralFieldsAsTallAsTheirLine) {
+    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "width": 900, "height": 700, "properties": [{"name": "above", "type": "string"}, {"name": "sides", "type": "edges"}, {"name": "below", "type": "string"}, {"name": "last", "type": "string"}]})");
+    const float above = findDrawnText(getUi(), "above").origin.y;
+    const float sides = findDrawnText(getUi(), "sides").origin.y;
+    const float below = findDrawnText(getUi(), "below").origin.y;
+    const float last = findDrawnText(getUi(), "last").origin.y;
+    EXPECT_NEAR(sides - above, last - below, 1.0F);
+    EXPECT_NEAR(below - sides, last - below, 1.0F);
+}
+
 // An edit changes the value at once and reports it with the events of the next frame, quick edits of one property take one undo, and redo applies them again.
 TEST_F(InspectorTest, MergesQuickEditsOfOnePropertyIntoOneUndo) {
     auto gui = mountInspector();

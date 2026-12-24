@@ -4,8 +4,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -750,6 +752,31 @@ TEST_F(LayoutTest, ShowsTheWholeValueOfTheControlOfASettingsRow) {
     EXPECT_GT(getBounds(*gui, "number").width, 240.0F);
     EXPECT_EQ(getBounds(*gui, "held").width, 240.0F);
     getUi().setTextScale(1.0F);
+}
+
+// A number field that would no longer show its number beside the other children of a row that wraps takes a line of its own.
+TEST_F(LayoutTest, WrapsANumberFieldThatItsRowWouldCut) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "id": "row", "width": 1000, "wrap": true, "children": [{"kind": "slider", "id": "track", "grow": 1}, {"kind": "numberField", "id": "number", "grow": 1, "value": 12.5, "decimals": 2}]}]})");
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "number").getCenter().y, getBounds(*gui, "track").getCenter().y);
+
+    gui->set("row", {{"width", 300}});
+    frames(2);
+    EXPECT_GE(getBounds(*gui, "number").y, getBounds(*gui, "track").getBottom());
+    EXPECT_EQ(getBounds(*gui, "number").width, 300.0F);
+}
+
+// A container of one line keeps a number field inside its edges, however narrow it is.
+TEST_F(LayoutTest, KeepsANumberFieldInsideAContainerNarrowerThanItsNumber) {
+    for (const std::string_view container : {R"("kind": "row")", R"("kind": "row", "wrap": true)", R"("kind": "column", "align": "start")", R"("kind": "stack")", R"("kind": "formField", "label": "Amount")"}) {
+        for (const int grow : {0, 1}) {
+            auto gui = mount(std::format(R"({{"kind": "column", "align": "start", "children": [{{{}, "id": "narrow", "width": 90, "children": [{{"kind": "numberField", "id": "number", "grow": {}, "value": 12.5, "decimals": 2}}]}}]}})", container, grow));
+            frames(2);
+            EXPECT_EQ(getBounds(*gui, "number").x, getBounds(*gui, "narrow").x) << container << ' ' << grow;
+            EXPECT_EQ(getBounds(*gui, "number").width, 90.0F) << container << ' ' << grow;
+            getUi().unmount(*gui);
+        }
+    }
 }
 
 // The columns of a table keep to the table while they fit, and scroll sideways once the text scale makes them wider than it. A direction that stays down scrolls them to their end, and only the next press moves the focus on.
