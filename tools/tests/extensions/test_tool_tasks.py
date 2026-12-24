@@ -33,7 +33,7 @@ mode = start["request"]["arguments"][0]
 if mode == "ok":
     print(json.dumps({"message": "log", "level": "info", "text": "Tiles of " + start["plugin"]["id"] + "."}), flush=True)
     print(json.dumps({"message": "progress", "fraction": 0.5}), flush=True)
-    print(json.dumps({"message": "result", "result": {"start": start}}), flush=True)
+    print(json.dumps({"message": "result", "result": {"start": start, "backwards": start["secrets"]["token"][::-1]}}), flush=True)
 elif mode == "secret":
     sys.stderr.write("The token " + start["secrets"]["token"] + " opened the store.\\n")
     print(json.dumps({"message": "log", "level": "warning", "text": "The token is " + start["secrets"]["token"] + "."}), flush=True)
@@ -82,10 +82,12 @@ else:
 
     def test_a_task_starts_with_the_values_of_its_plugin_and_ends_with_its_result(self, tmp_path):
         fixture, extension, product = self.extension(tmp_path, {"TILES_TOKEN": ToolTasksTest.SECRET})
-        start = self.run(fixture, extension, product, "ok")["start"]
+        result = self.run(fixture, extension, product, "ok")
+        start = result["start"]
+        assert result["backwards"] == ToolTasksTest.SECRET[::-1]
         assert ToolProtocol.engine().validator("message", "start").problems(start) == []
         assert (start["kind"], start["name"], start["plugin"]["id"], start["target"], start["configuration"]) == ("command", "tiles", "tiles", "fake", "debug")
-        assert (start["parameters"], start["secrets"], start["request"]["arguments"]) == ({"style": "dark"}, {"token": ToolTasksTest.SECRET}, ["ok"])
+        assert (start["parameters"], start["secrets"], start["request"]["arguments"]) == ({"style": "dark"}, {"token": "******"}, ["ok"])
         assert "Tiles of tiles." in fixture.output.getvalue()
 
     def test_a_secret_reaches_the_extension_alone(self, tmp_path):
@@ -96,6 +98,12 @@ else:
         assert "The token is ******." in fixture.output.getvalue()
         assert "The token ****** opened the store." in log
         assert ToolTasksTest.SECRET not in json.dumps(product.describe())
+
+    def test_a_secret_of_several_lines_shows_none_of_them(self, tmp_path):
+        key = "-----BEGIN KEY-----\nMIIEvQIBADANBg\n-----END KEY-----"
+        fixture, extension, product = self.extension(tmp_path, {"TILES_TOKEN": key})
+        self.run(fixture, extension, product, "secret")
+        assert "MIIEvQIBADANBg" not in fixture.output.getvalue() + (tmp_path / "logs" / "test.log").read_text(encoding="utf-8")
 
     @pytest.mark.parametrize(
         ("mode", "message"),
