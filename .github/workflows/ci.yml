@@ -185,11 +185,44 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  macos-tests:
+  # The shaders of the Debug build of macOS with their Metal libraries, which only the Metal toolchain of Xcode compiles. The job hands the stages to the engine tests of macOS through the bucket.
+  macos-shaders:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
-    name: macOS Tests
+    name: macOS Shaders
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 240
+    timeout-minutes: 210
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          shaders: macos-debug
+      - name: Shaders
+        id: shaders
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure()
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The job takes the stages of its shaders from `macos-shaders`, whether every shader compiled there or not, and draws the GPU tests on Metal before it builds the rest of the engine tests, so a job that runs out of time has still told how Metal draws. The Macs that a run takes at once are few, so Metal has no job of its own.
+  macos-tests:
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all') }}
+    name: macOS Tests
+    needs: macos-shaders
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -202,20 +235,11 @@ jobs:
       - name: Shaders
         id: shaders
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
-      - name: Save the stages of the shaders
-        uses: ./.github/actions/shader-stages
-        if: always()
-        with:
-          outcome: ${{ steps.shaders.outcome }}
-      - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
-      - name: Program of the GPU tests
-        id: gpu-program
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
       - name: GPU tests on Metal
-        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api metal
+      - name: Engine tests
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure()
