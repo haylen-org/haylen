@@ -2440,10 +2440,12 @@ struct Renderer3D::State {
     LodPrograms3D::Readiness askLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
     void answerLevels(View& view);
     [[nodiscard]] std::uint64_t foldPrograms(const View& view) const;
-    void listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const CopyRange> ranges = {}) const;
 
-    // Lists the draws of a submesh, and returns whether planes cross it whose cuts its material or its clip groups close with caps.
-    bool listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
+    // Lists the draws of an instance, and returns whether any of its surfaces draws, which the clip planes may all cut away.
+    bool listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const CopyRange> ranges = {}) const;
+
+    // Lists the draws of a submesh, and returns what the clip planes do to it.
+    ClipPlanes3D::Side listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const CopyRange> ranges) const;
     static void listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const CopyRange> ranges, bool wipes);
     void prepareCaps(View& view);
@@ -6008,9 +6010,10 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
-        ++view.instances;
-        view.lodDraws += shown.level > 0 ? 1U : 0U;
-        listInstance(view, instances, place, shown.level, shadowed, Listing::Shown, shown.step);
+        if (listInstance(view, instances, place, shown.level, shadowed, Listing::Shown, shown.step)) {
+            ++view.instances;
+            view.lodDraws += shown.level > 0 ? 1U : 0U;
+        }
     }
 
     // A batch that left the view shows its blocks at their levels at once when it comes back.
@@ -6164,8 +6167,7 @@ LodLevels3D::Shown Renderer3D::State::showBlockLevel(View& view, const RenderWor
 void Renderer3D::State::listBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const {
     const Mesh3D& mesh = instances.meshes[place];
     std::ranges::sort(view.seenBlocks, [](const SeenBlock& lhs, const SeenBlock& rhs) { return std::tuple(lhs.level, -lhs.fade, lhs.block) < std::tuple(rhs.level, -rhs.fade, rhs.block); });
-    ++view.instances;
-    view.lodDraws += view.seenBlocks.front().level > 0 ? 1U : 0U;
+    bool drawn = false;
     std::size_t index = 0;
     while (index < view.seenBlocks.size()) {
         const SeenBlock first = view.seenBlocks[index];
@@ -6188,7 +6190,13 @@ void Renderer3D::State::listBlocks(View& view, const RenderWorld3D::Instances& i
 
         view.blockRanges.clear();
         takeBlocks(view.stream, instances, place, view.blockRanges);
-        listInstance(view, instances, place, first.level, shadowed, first.fade < 0 ? Listing::Leaving : Listing::Shown, fades ? std::abs(first.fade) : 0, view.blockRanges);
+        const bool shown = listInstance(view, instances, place, first.level, shadowed, first.fade < 0 ? Listing::Leaving : Listing::Shown, fades ? std::abs(first.fade) : 0, view.blockRanges);
+        drawn = drawn || shown;
+    }
+
+    if (drawn) {
+        ++view.instances;
+        view.lodDraws += view.seenBlocks.front().level > 0 ? 1U : 0U;
     }
 }
 
@@ -6363,7 +6371,7 @@ std::uint64_t Renderer3D::State::foldPrograms(const View& view) const {
 }
 
 // Lists the draws of an instance, or of some ranges of its copies, at a level of detail that draws something, at a step of a change of level, where every surface that fades leaves out the points that the other level draws.
-void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step, std::span<const CopyRange> ranges) const {
+bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step, std::span<const CopyRange> ranges) const {
     if (ranges.empty()) {
         takeWhole(view.wholeRanges, instances, place);
         ranges = view.wholeRanges;
@@ -6378,6 +6386,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
+    bool drawn = false;
     std::optional<std::uint32_t> capped;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
@@ -6386,8 +6395,9 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
         }
 
         const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
-        const bool closes = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
-        if (closes && !capped) {
+        const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+        drawn = drawn || side != ClipPlanes3D::Side::Cut;
+        if (side == ClipPlanes3D::Side::Crossed && !capped && ClipOwners3D::ofSurface(&sight, instances, place, material).findCap() != nullptr) {
             capped = submesh;
         }
     }
@@ -6398,7 +6408,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 
     // A cloud of splats draws no submesh that a pass could draw again with its material.
     if (instances.splats[place]) {
-        return;
+        return drawn;
     }
 
     // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
@@ -6416,32 +6426,34 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
             }
 
             const Draw draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade};
-            listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+            const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .listing = listing, .ranges = ranges});
+            drawn = drawn || side != ClipPlanes3D::Side::Cut;
         }
     }
+
+    return drawn;
 }
 
-// An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws both what the planes keep and what they cross, since a plane may reach the instance later. The splats of a cloud take no planes.
-bool Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
+// An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws each instance whole and cut, since a plane may reach it later. The splats of a cloud take no planes.
+ClipPlanes3D::Side Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
     const ClipOwners3D owners = ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material);
     if (instances.splats[draw.place] || !owners.cuts()) {
         listParts(view, draw, instances, material, listed);
-        return false;
+        return ClipPlanes3D::Side::Kept;
     }
 
-    const ClipPlanes3D::Side side = getClipSide(owners.gather(), instances, draw.place);
+    const ClipPlanes3D::Side side = view.prepares ? ClipPlanes3D::Side::Crossed : getClipSide(owners.gather(), instances, draw.place);
     if (side == ClipPlanes3D::Side::Kept || view.prepares) {
         listParts(view, draw, instances, material, listed);
     }
 
-    if (side != ClipPlanes3D::Side::Crossed && !view.prepares) {
-        return false;
+    if (side == ClipPlanes3D::Side::Crossed) {
+        Draw clipped = draw;
+        clipped.clips = owners.getNumber();
+        listParts(view, clipped, instances, material, listed);
     }
 
-    Draw clipped = draw;
-    clipped.clips = owners.getNumber();
-    listParts(view, clipped, instances, material, listed);
-    return owners.findCap() != nullptr;
+    return side;
 }
 
 // The first of the materials of an instance that asks for caps gives those of the whole instance, whose body is solid between the faces of all its submeshes. A cap shows from the cut side of its plane alone, which only the views of one eye know ahead.
