@@ -8291,7 +8291,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os oito casos, com nove imagens de referência, que faltavam no 3D estão escritos e lidos em um ramo local: camadas do terreno, partículas, borrão de movimento, profundidade de campo, reflexos de lente, oclusão de ambiente pelos dois métodos, luz indireta da tela e água. Os números exatos, os estênceis, os raios de luz, os panoramas, a pele dos personagens e a vegetação têm outros testes que os provam. Faltam as imagens, gravadas no M4 com o próximo player e vistas uma a uma antes de entrar.
+- **Progress:** Os oito casos, com nove imagens de referência, que faltavam no 3D estão escritos e lidos em um ramo local: camadas do terreno, partículas, borrão de movimento, profundidade de campo, reflexos de lente, oclusão de ambiente pelos dois métodos, luz indireta da tela e água. As primeiras imagens mostraram defeitos no borrão de movimento, na profundidade de campo e na oclusão do hemisfério, e a correção dos três está escrita e lida no ramo grande do 3D, com um último acerto no borrão em trabalho. Os números exatos, os estênceis, os raios de luz, os panoramas, a pele dos personagens e a vegetação têm outros testes que os provam. Faltam as imagens finais, gravadas no M4 com o próximo player e vistas uma a uma antes de entrar.
 
 #### Description
 
@@ -8640,7 +8640,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation`, `spatial`, `physics` e `lighting`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo, a ferramenta de modelos, `engine/bench` e os módulos do CMake. Os shaders também estão lidos, com as correções em um ramo local que entra na próxima compilação completa. Do `graphics` do 3D, as seis partes estão lidas e corrigidas na `main`. Estão em leitura os arquivos de `graphics` que mudaram depois da leitura, e faltam os que o último ramo grande do 3D muda.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation`, `spatial`, `physics` e `lighting`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo, a ferramenta de modelos, `engine/bench` e os módulos do CMake. Os shaders também estão lidos, com as correções em um ramo local que entra na próxima compilação completa. Do `graphics` do 3D, as seis partes estão lidas e corrigidas na `main`. Em leitura: os arquivos de `graphics` que mudaram depois da leitura, os 27 arquivos e os 27 shaders do ramo grande do 3D, os modelos de apps, as ferramentas de arte, o CI, o kit de testes e as amostras.
 
 #### Description
 
@@ -9275,7 +9275,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/`, `docs/2d/`, `docs/content/`, `docs/input/`, `docs/audio/`, `docs/xr/`, `docs/ui/`, `docs/tools/` e `docs/platform/` por inteiro, com os exemplos em Lua rodados no player onde ele os alcança, na `main`. Do `docs/3d/` estão prontas todas as páginas, menos as de ambiente, luzes, neblina, mapas de luz e sondas, que ficam para o fim, porque o código delas ainda muda. Em trabalho: `docs/network/`.
+- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/`, `docs/2d/`, `docs/content/`, `docs/input/`, `docs/audio/`, `docs/xr/`, `docs/ui/`, `docs/tools/`, `docs/platform/` e `docs/network/` por inteiro, com os exemplos em Lua rodados no player onde ele os alcança, na `main`. Do `docs/3d/` faltam as seis páginas de ambiente, luzes, neblina, sondas de luz, mapas de luz e sondas de reflexo, agora em trabalho sobre o código final delas. Depois, os exemplos que pedem o próximo player.
 
 #### Description
 
