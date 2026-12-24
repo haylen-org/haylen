@@ -263,12 +263,14 @@ TEST_F(ComponentTypesServiceTest, TellsTheEventsOfAComponentTypeOfAPlugin) {
     // clang-format on
     static_cast<void>(lever.on("pulled", [&first](const core::Variant&) { ++first; }, {.once = true}));
 
+    // clang-format off
     const auto pull = [this, &lever](double force) {
         lever.set("force", core::Variant::fromNumber(0.0));
         fixture.frames(1);
         lever.set("force", core::Variant::fromNumber(force));
         fixture.frames(2);
     };
+    // clang-format on
     pull(0.5);
     EXPECT_TRUE(heard.empty());
     pull(1.5);
