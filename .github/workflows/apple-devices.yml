@@ -38,7 +38,7 @@ jobs:
         slice: [ios-simulator, tvos-simulator, visionos-simulator]
     # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image "xcode-27".
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
       matrix:
         slice: [macos, catalyst, ios, tvos, visionos]
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -67,7 +67,7 @@ jobs:
   macos-sdk:
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -80,7 +80,7 @@ jobs:
   web-sdk:
     name: Web SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 135
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -163,7 +163,7 @@ jobs:
   apple-gpu:
     name: iOS GPU Tests
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7

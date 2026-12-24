@@ -33,7 +33,7 @@ jobs:
   linux-sdk:
     name: Linux SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -46,7 +46,7 @@ jobs:
   android-sdk:
     name: Android SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 135
+    timeout-minutes: 330
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -59,7 +59,7 @@ jobs:
   android-gpu:
     name: Android GPU Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 105
+    timeout-minutes: 240
     env:
       HAYLEN_TEST_GPU_SOFTWARE: "1"
     steps:

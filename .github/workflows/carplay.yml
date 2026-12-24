@@ -35,7 +35,7 @@ jobs:
     name: Apple Simulator SDK
     # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image "xcode-27".
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7

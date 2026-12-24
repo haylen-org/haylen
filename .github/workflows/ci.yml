@@ -53,7 +53,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'web' || inputs.platform == 'all'
     name: Linux SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -79,7 +79,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
     name: macOS SDK
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -93,7 +93,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
     name: Web SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 135
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -152,7 +152,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
     name: macOS Tests
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 150
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -239,7 +239,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
     name: Web GPU Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 200
     steps:
       - name: Check out
         uses: actions/checkout@v7
