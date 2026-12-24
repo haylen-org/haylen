@@ -59,7 +59,11 @@ function Batches:exit()
     Batches.super.exit(self)
 end
 
+-- One round of bursts runs at a time, so the events of two rounds never mix in one count.
 function Batches:send()
+    if self.received then
+        return
+    end
     self:act(function()
         self.results:clear()
         self.sizes = {}
