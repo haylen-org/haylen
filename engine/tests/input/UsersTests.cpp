@@ -113,6 +113,12 @@ TEST_F(UsersTest, PairsTwoUsersWithTwoGamepads) {
     users().pair(firstId, keyboard, input());
     EXPECT_EQ(users().findGamepadUser(0), nullptr);
     EXPECT_THROW(users().add(map(keyboard), input(), {}), std::invalid_argument);
+
+    // The touch controls of one player drive no other, so each user that reads them has a prefix of its own.
+    const ActionMap::Devices touch{.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None, .virtualPrefix = "left."};
+    static_cast<void>(users().add(map(touch), input(), owner.getLifetime()));
+    EXPECT_THROW(users().add(map(touch), input(), {}), std::invalid_argument);
+    EXPECT_NO_THROW(users().add(map({.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None, .virtualPrefix = "right."}), input(), owner.getLifetime()));
 }
 
 // A game that removes its players as the first gamepad leaves hears of no player that is gone, and the gamepad of a player whose scene ended is free for the player of the next scene in the same frame.

@@ -103,6 +103,10 @@ void Users::checkPairing(std::uint32_t id, const ActionMap::Devices& devices) co
             throw std::invalid_argument(std::format("The mouse is paired with user {} already.", other.id));
         }
 
+        if (devices.virtualControls && held.virtualControls && devices.virtualPrefix == held.virtualPrefix) {
+            throw std::invalid_argument(std::format("The virtual controls with the prefix \"{}\" are paired with user {} already. Give each user a \"virtualPrefix\" of its own.", devices.virtualPrefix, other.id));
+        }
+
         const bool bothHoldGamepads = devices.gamepads == ActionMap::Devices::Gamepads::One && held.gamepads == ActionMap::Devices::Gamepads::One;
         if (bothHoldGamepads && devices.gamepad == held.gamepad) {
             throw std::invalid_argument(std::format("The gamepad {} is paired with user {} already.", devices.gamepad + 1, other.id));

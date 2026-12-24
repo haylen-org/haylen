@@ -1216,11 +1216,11 @@ Adds a user that holds only the devices that `options` names and returns its [`U
 | `mouse` | boolean | `false` | Whether the user holds the mouse. |
 | `gamepad` | integer or `false` | `false` | The index of the gamepad that the user holds, from `1` to `8`, or `false` for none. |
 | `virtual` | boolean | `false` | Whether the actions of the user read the virtual controls. |
-| `virtualPrefix` | string | `''` | Text that goes in front of the name of every virtual binding of the user. |
+| `virtualPrefix` | string | `''` | Text that goes in front of the name of every virtual binding of the user, which no other user that reads the virtual controls has. |
 | `actions` | table or string | none | A document table, or the path of a JSON file, that the action map of the user loads. |
 | `owner` | table or userdata | the default owner | The owner whose end removes the user, as [owners](events.md#owners) describe. |
 
-A device that another user holds raises `The gamepad <n> is paired with user <id> already.`, `The keyboard is paired with user <id> already.` or `The mouse is paired with user <id> already.`.
+A device that another user holds raises `The gamepad <n> is paired with user <id> already.`, `The keyboard is paired with user <id> already.` or `The mouse is paired with user <id> already.`, and the virtual controls of another user raise `The virtual controls with the prefix "<prefix>" are paired with user <id> already. Give each user a "virtualPrefix" of its own.`.
 
 ```lua
 local input = require('haylen.input')
@@ -1645,7 +1645,7 @@ input.removeAction('dash')
 
 #### input.clearActions()
 
-Removes every action of the default map.
+Removes every action of the default map, with its contexts and its directions.
 
 ```lua
 local input = require('haylen.input')
@@ -2203,7 +2203,7 @@ player:remove('taunt')
 
 ### map:clear()
 
-Removes every action of the map.
+Removes every action of the map, with its contexts and its directions.
 
 ```lua
 local input = require('haylen.input')
@@ -2828,6 +2828,7 @@ scene.push({
 | `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` | The `vendor` of `input.addGamepadMapping` is missing or out of range. The `product` raises the same kind of sentence. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` or the `scrollSpeed` of `input.addSettings` got `0` or less. |
 | `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
+| `The virtual controls with the prefix "<prefix>" are paired with user <id> already. Give each user a "virtualPrefix" of its own.` | Two users read the virtual controls with one prefix, so the touch controls of one would drive the other. |
 | `The gamepad <n> is paired with user <id> already.` | The function `input.addUser` or the property `user.devices` named a gamepad that another user holds. The keyboard and the mouse raise the same sentence with their names. |
 | `The user <id> was removed or its owner ended.` | A property of a `User` was read after the user was removed. |
 | `The input <n> of "input.emit" is no table. Post each input as a table, such as {type = 'keyDown', key = 'space'}.` | An entry of the list of `input.emit` is not a table. |
