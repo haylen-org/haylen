@@ -78,32 +78,32 @@ float SpriteAnimation2D::getLength(std::size_t frame) const noexcept {
     return frames[frame].ticks > 0 ? static_cast<float>(frames[frame].ticks) : frames[frame].duration;
 }
 
-float SpriteAnimation2D::getDuration() const noexcept {
-    float total = 0.0F;
+double SpriteAnimation2D::getDuration() const noexcept {
+    double total = 0.0;
     for (std::size_t index = 0; index < frames.size(); ++index) {
-        total += getLength(index);
+        total += static_cast<double>(getLength(index));
     }
 
     return total;
 }
 
-float SpriteAnimation2D::getCycleDuration() const noexcept {
-    const float total = getDuration();
+double SpriteAnimation2D::getCycleDuration() const noexcept {
+    const double total = getDuration();
     if (loop != animation::Loop::PingPong || frames.size() <= 1) {
         return total;
     }
 
     // The way back skips the two end frames so they do not show twice in a row.
-    return total + std::max(0.0F, total - getLength(0) - getLength(frames.size() - 1));
+    return total + std::max(0.0, total - static_cast<double>(getLength(0)) - static_cast<double>(getLength(frames.size() - 1)));
 }
 
-std::size_t SpriteAnimation2D::frameAt(float time) const noexcept {
-    const float total = getDuration();
-    if (frames.size() <= 1 || total <= 0.0F) {
+std::size_t SpriteAnimation2D::frameAt(double time) const noexcept {
+    const double total = getDuration();
+    if (frames.size() <= 1 || total <= 0.0) {
         return 0;
     }
 
-    float local = std::max(0.0F, time);
+    double local = std::max(0.0, time);
     bool reversed = false;
     switch (loop) {
     case animation::Loop::Once:
@@ -127,48 +127,48 @@ std::size_t SpriteAnimation2D::frameAt(float time) const noexcept {
 
     if (reversed) {
         for (std::size_t index = frames.size() - 2; index > 0; --index) {
-            if (local < getLength(index)) {
+            if (local < static_cast<double>(getLength(index))) {
                 return index;
             }
 
-            local -= getLength(index);
+            local -= static_cast<double>(getLength(index));
         }
 
         return 1;
     }
 
     for (std::size_t index = 0; index < frames.size(); ++index) {
-        if (local < getLength(index)) {
+        if (local < static_cast<double>(getLength(index))) {
             return index;
         }
 
-        local -= getLength(index);
+        local -= static_cast<double>(getLength(index));
     }
 
     return frames.size() - 1;
 }
 
 // The frames of one pass follow each other in a known order, forward and on ping-pong animations back, so the next change is the end of the frame the time falls in, which shows the next frame of the order.
-SpriteAnimation2D::Change SpriteAnimation2D::getNextChange(float time) const noexcept {
-    const float cycle = getCycleDuration();
+SpriteAnimation2D::Change SpriteAnimation2D::getNextChange(double time) const noexcept {
+    const double cycle = getCycleDuration();
     const std::size_t count = frames.size();
-    if (count <= 1 || cycle <= 0.0F) {
-        return {.time = std::numeric_limits<float>::infinity(), .frame = 0};
+    if (count <= 1 || cycle <= 0.0) {
+        return {.time = std::numeric_limits<double>::infinity(), .frame = 0};
     }
 
-    const float clamped = std::max(0.0F, time);
-    if (loop == animation::Loop::Once && clamped >= getDuration() - getLength(count - 1)) {
-        return {.time = std::numeric_limits<float>::infinity(), .frame = count - 1};
+    const double clamped = std::max(0.0, time);
+    if (loop == animation::Loop::Once && clamped >= getDuration() - static_cast<double>(getLength(count - 1))) {
+        return {.time = std::numeric_limits<double>::infinity(), .frame = count - 1};
     }
 
     // Rounding can place the time at the end of the pass that the division picks, so the change then comes from the pass after it, and a change is always later than the time.
-    float start = loop == animation::Loop::Once ? 0.0F : std::floor(clamped / cycle) * cycle;
+    double start = loop == animation::Loop::Once ? 0.0 : std::floor(clamped / cycle) * cycle;
     const std::size_t steps = loop == animation::Loop::PingPong ? count * 2 - 2 : count;
     const auto frameOf = [count](std::size_t step) { return step < count ? step : count * 2 - 2 - step; };
     for (int pass = 0; pass < 2; ++pass) {
-        float end = start;
+        double end = start;
         for (std::size_t step = 0; step < steps; ++step) {
-            end += getLength(frameOf(step));
+            end += static_cast<double>(getLength(frameOf(step)));
             if (end > clamped) {
                 return {.time = end, .frame = step + 1 < steps ? frameOf(step + 1) : 0};
             }
@@ -177,7 +177,7 @@ SpriteAnimation2D::Change SpriteAnimation2D::getNextChange(float time) const noe
         start = end;
     }
 
-    return {.time = std::nextafter(clamped, std::numeric_limits<float>::infinity()), .frame = frameOf(1)};
+    return {.time = std::nextafter(clamped, std::numeric_limits<double>::infinity()), .frame = frameOf(1)};
 }
 
 } // namespace haylen::animation2d

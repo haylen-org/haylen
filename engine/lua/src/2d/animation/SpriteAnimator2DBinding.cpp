@@ -113,7 +113,7 @@ int SpriteAnimator2DBinding::stop(lua_State* L) {
 
 // Moves the current animation to a time with `animator:seek(time)` and shows its frame there, without events.
 int SpriteAnimator2DBinding::seek(lua_State* L) {
-    check(L).seek(lua::Stack::read<float>(L, 2));
+    check(L).seek(lua::Stack::read<double>(L, 2));
     show(L);
     return 0;
 }
@@ -228,15 +228,15 @@ int SpriteAnimator2DBinding::on(lua_State* L) {
     // clang-format off
     if (kind == Kind::Frame) {
         connection = animator.frameEntered.connect([function = listener.function, main, played = &animator](std::string_view name, std::size_t shown) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = played->getTime(), .frame = shown});
+            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = static_cast<float>(played->getTime()), .frame = shown});
         }, {.owner = listener.lifetime});
     } else if (kind == Kind::Event) {
         connection = animator.eventFired.connect([function = listener.function, main, played = &animator](std::string_view, std::string_view event, std::size_t shown) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = event, .time = played->getTime(), .frame = shown});
+            lua::animation::AnimationEvents::notify(*function, main, {.name = event, .time = static_cast<float>(played->getTime()), .frame = shown});
         }, {.owner = listener.lifetime});
     } else {
         connection = animator.completed.connect([function = listener.function, main, played = &animator](std::string_view name) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = played->getTime()});
+            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = static_cast<float>(played->getTime())});
         }, {.owner = listener.lifetime});
     }
     // clang-format on

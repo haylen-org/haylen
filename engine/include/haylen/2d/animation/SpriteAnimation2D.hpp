@@ -44,24 +44,24 @@ struct SpriteAnimation2D {
     // Adds a named event to a frame counted from zero. Throws `std::out_of_range` for a frame the animation lacks.
     void addEvent(std::size_t frame, std::string name);
 
-    // Times are in seconds, or in ticks for an animation that counts them.
+    // Times are in seconds, or in ticks for an animation that counts them. The time of an animation that loops grows for as long as it plays, so it takes a `double`, which still tells the frames apart after years.
     [[nodiscard]] float getLength(std::size_t frame) const noexcept;
-    [[nodiscard]] float getDuration() const noexcept;
+    [[nodiscard]] double getDuration() const noexcept;
 
     // Returns the length of one full pass, which on ping-pong animations covers the way forward and the way back.
-    [[nodiscard]] float getCycleDuration() const noexcept;
+    [[nodiscard]] double getCycleDuration() const noexcept;
 
     // Returns the frame index shown after the given time, following the loop mode.
-    [[nodiscard]] std::size_t frameAt(float time) const noexcept;
+    [[nodiscard]] std::size_t frameAt(double time) const noexcept;
 
     // The next change of the frame shown: when it happens and the frame it shows.
     struct Change {
-        float time = 0.0F;
+        double time = 0.0;
         std::size_t frame = 0;
     };
 
     // Returns the first change after the given time, at infinity once a one-shot animation shows its last frame for good.
-    [[nodiscard]] Change getNextChange(float time) const noexcept;
+    [[nodiscard]] Change getNextChange(double time) const noexcept;
 };
 
 } // namespace haylen::animation2d

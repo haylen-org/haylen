@@ -243,7 +243,7 @@ int Animation2DBinding::animationFrame(lua_State* L) {
 }
 
 int Animation2DBinding::animationFrameAt(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).frameAt(lua::Stack::read<float>(L, 2)) + 1);
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation2d::SpriteAnimation2D>(L, 1).frameAt(lua::Stack::read<double>(L, 2)) + 1);
     return 1;
 }
 

@@ -151,7 +151,7 @@ TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonThatAPluginMade) {
     EXPECT_EQ(atlas.getFrame("body").originalSize, math::Vec2(8.0F, 16.0F));
     ASSERT_NE(atlas.getFrame("body").findPoint("hand"), nullptr);
     EXPECT_EQ(atlas.getFrame("body").findPoint("hand")->position, math::Vec2(7.0F, 9.0F));
-    EXPECT_FLOAT_EQ(atlas.getAnimation("blink").getDuration(), 0.5F);
+    EXPECT_NEAR(atlas.getAnimation("blink").getDuration(), 0.5, 1e-6);
     EXPECT_EQ(atlas.getAnimation("blink").loop, animation::Loop::Once);
 }
 

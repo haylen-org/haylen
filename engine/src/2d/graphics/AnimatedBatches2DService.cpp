@@ -147,7 +147,7 @@ AnimatedBatches2DClient::State AnimatedBatches2DService::getState(HaylenHandle b
     requireRange(*crowd, sprite, 1);
     const SpriteInstance& shown = crowd->get(sprite);
     const animation2d::BatchAnimator2D& animator = crowd->getAnimator();
-    return {.animation = animator.getAnimation(sprite), .frame = static_cast<std::uint32_t>(animator.getFrame(sprite)), .time = animator.getTime(sprite), .source = shown.source, .size = shown.size, .pivot = shown.pivot};
+    return {.animation = animator.getAnimation(sprite), .frame = static_cast<std::uint32_t>(animator.getFrame(sprite)), .time = static_cast<float>(animator.getTime(sprite)), .source = shown.source, .size = shown.size, .pivot = shown.pivot};
 }
 
 std::uint32_t AnimatedBatches2DService::getCount(HaylenHandle batch) {

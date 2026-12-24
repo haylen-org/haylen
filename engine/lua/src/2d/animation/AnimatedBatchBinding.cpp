@@ -136,7 +136,7 @@ int AnimatedBatchBinding::play(lua_State* L) {
 // Moves a sprite to a time of its animation with `batch:seek(index, time)` and shows its frame there.
 int AnimatedBatchBinding::seek(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
-    batch.getAnimator().seek(checkIndex(L, 2, batch), lua::Stack::read<float>(L, 3));
+    batch.getAnimator().seek(checkIndex(L, 2, batch), lua::Stack::read<double>(L, 3));
     return 0;
 }
 

@@ -30,7 +30,7 @@ TEST_F(SpriteAnimation2DTest, CutsGridsAndPicksFramesOverTime) {
     const animation2d::SpriteAnimation2D all = makeStrip(texture, animation::Loop::Loop);
     ASSERT_EQ(all.frames.size(), 8U);
     EXPECT_EQ(all.frames[5].source, (math::Rect2D{16.0F, 16.0F, 16.0F, 16.0F}));
-    EXPECT_FLOAT_EQ(all.getDuration(), 0.8F);
+    EXPECT_NEAR(all.getDuration(), 0.8, 1e-6);
     EXPECT_EQ(all.frameAt(0.0F), 0U);
     EXPECT_EQ(all.frameAt(0.25F), 2U);
     EXPECT_EQ(all.frameAt(0.85F), 0U);
@@ -177,7 +177,7 @@ TEST_F(SpriteAnimator2DTest, RefusesTimesThatAreNotFinite) {
     EXPECT_THROW(animator.seek(std::numeric_limits<float>::infinity()), std::invalid_argument);
     animator.speed = std::numeric_limits<float>::infinity();
     EXPECT_THROW(animator.update(0.1F), std::invalid_argument);
-    EXPECT_EQ(animator.getTime(), 0.0F);
+    EXPECT_EQ(animator.getTime(), 0.0);
 }
 
 TEST_F(SpriteAnimator2DTest, QueuesAnimationsAfterTheCurrentPass) {
@@ -227,9 +227,9 @@ TEST_F(SpriteAnimator2DTest, QueuesAfterTheCycleInProgress) {
     animator.add("run", makeStrip(texture, animation::Loop::Loop));
     animator.add("idle", makeStrip(texture, animation::Loop::PingPong));
     animator.add("attack", makeStrip(texture, animation::Loop::Once));
-    EXPECT_FLOAT_EQ(animator.getAnimation("run").getCycleDuration(), 0.4F);
-    EXPECT_FLOAT_EQ(animator.getAnimation("idle").getCycleDuration(), 0.6F);
-    EXPECT_FLOAT_EQ(animator.getAnimation("attack").getCycleDuration(), 0.4F);
+    EXPECT_NEAR(animator.getAnimation("run").getCycleDuration(), 0.4, 1e-6);
+    EXPECT_NEAR(animator.getAnimation("idle").getCycleDuration(), 0.6, 1e-6);
+    EXPECT_NEAR(animator.getAnimation("attack").getCycleDuration(), 0.4, 1e-6);
 
     // The loop is inside its third cycle when the queue call comes, so the switch waits for that cycle to end.
     animator.play("run");
@@ -277,6 +277,42 @@ TEST_F(SpriteAnimator2DTest, QueuesAFinishedOneShotAnimationAgainFromItsStart) {
     animator.play("attack");
     animator.update(1.0F);
     EXPECT_EQ(finished, 3);
+
+    // Playing it again at its end keeps it there, so nothing plays after the next update.
+    animator.play("attack");
+    animator.update(0.1F);
+    EXPECT_FALSE(animator.isPlaying());
+    EXPECT_EQ(finished, 3);
+}
+
+// One long frame of the app that passes the last change and the end of an animation leaves the last frame, such as the open lid of a chest.
+TEST_F(SpriteAnimator2DTest, EndsOnTheLastFrameHoweverLongTheUpdate) {
+    test::EngineFixture fixture;
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(256, 16));
+    for (std::size_t count = 2; count <= 16; ++count) {
+        animation2d::SpriteAnimation2D strip = makeStrip(texture, animation::Loop::Once);
+        strip.frames.resize(count);
+        animation2d::SpriteAnimator2D animator;
+        animator.add("open", strip);
+        animator.play("open");
+        animator.update(10.0F);
+        EXPECT_EQ(animator.getFrame(), count - 1);
+    }
+}
+
+// The screen of a shop plays one animation for days, whose steps still move it.
+TEST_F(SpriteAnimator2DTest, KeepsMovingAfterDays) {
+    test::EngineFixture fixture;
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
+    animation2d::SpriteAnimator2D animator;
+    animator.add("wave", SpriteAnimation2D::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {}, .ticksPerFrame = 1}));
+    animator.play("wave");
+    constexpr double kWeek = 60.0 * 60.0 * 60.0 * 24.0 * 7.0;
+    animator.seek(kWeek);
+    for (std::size_t frame = 1; frame <= 4; ++frame) {
+        animator.step(1);
+        EXPECT_EQ(animator.getFrame(), frame % 4);
+    }
 }
 
 } // namespace haylen::animation2d

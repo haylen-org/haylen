@@ -54,16 +54,16 @@ class BatchAnimator2D final {
     void play(std::size_t index, std::string_view animation, bool restart = false);
     [[nodiscard]] const std::string& getAnimation(std::size_t index) const;
     [[nodiscard]] std::size_t getFrame(std::size_t index) const;
-    [[nodiscard]] float getTime(std::size_t index) const;
+    [[nodiscard]] double getTime(std::size_t index) const;
 
     // The frame a member shows.
     [[nodiscard]] const SpriteFrame& getShownFrame(std::size_t index) const;
 
     // Moves a member to a time of its animation and shows its frame there.
-    void seek(std::size_t index, float value);
+    void seek(std::size_t index, double value);
 
     // The length of one full pass of the animation of a member.
-    [[nodiscard]] float getCycleDuration(std::size_t index) const;
+    [[nodiscard]] double getCycleDuration(std::size_t index) const;
     [[nodiscard]] float getSpeed(std::size_t index) const;
     void setSpeed(std::size_t index, float value);
 
@@ -94,9 +94,9 @@ class BatchAnimator2D final {
 
   private:
     struct State {
+        double time = 0.0;
         std::uint32_t animation = 0;
         std::uint32_t frame = 0;
-        float time = 0.0F;
         float speed = 1.0F;
         bool ended = false;
         bool justEnded = false;

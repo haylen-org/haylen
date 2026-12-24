@@ -35,7 +35,7 @@ TEST(SpriteAtlas2DTest, ReadsArrayFramesTagsAndSlices) {
     EXPECT_TRUE(atlas.hasFrame("panel"));
 
     EXPECT_EQ(atlas.getAnimationNames(), (std::vector<std::string>{"back", "bounce", "hit", "walk"}));
-    EXPECT_FLOAT_EQ(atlas.getAnimation("walk").getDuration(), 0.4F);
+    EXPECT_NEAR(atlas.getAnimation("walk").getDuration(), 0.4, 1e-6);
     EXPECT_EQ(atlas.getAnimation("back").frames.front().source.x, 24.0F);
     EXPECT_EQ(atlas.getAnimation("bounce").loop, animation::Loop::PingPong);
     EXPECT_EQ(atlas.getAnimation("hit").loop, animation::Loop::Once);
@@ -47,7 +47,7 @@ TEST(SpriteAtlas2DTest, ReadsArrayFramesTagsAndSlices) {
     EXPECT_FALSE(atlas.hasSlice("marker"));
 
     const SpriteAnimation2D custom = atlas.animationFromFrames({"hero 2", "hero 0"}, 4.0F, animation::Loop::Once);
-    EXPECT_FLOAT_EQ(custom.getDuration(), 0.5F);
+    EXPECT_NEAR(custom.getDuration(), 0.5, 1e-6);
 
     EXPECT_THROW(static_cast<void>(atlas.getFrame("missing")), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(atlas.getAnimation("missing")), std::invalid_argument);

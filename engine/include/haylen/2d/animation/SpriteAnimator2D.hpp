@@ -49,7 +49,7 @@ class SpriteAnimator2D final : public std::enable_shared_from_this<SpriteAnimato
     void stop() noexcept;
 
     // Moves the current animation to a time and shows its frame there, without signals, such as when a character turns and keeps the step it was on.
-    void seek(float value);
+    void seek(double value);
 
     // Advances an animation that counts seconds, or one that counts ticks by whole ticks. Each throws `std::logic_error` for an animation of the other kind.
     void update(float deltaSeconds);
@@ -64,7 +64,7 @@ class SpriteAnimator2D final : public std::enable_shared_from_this<SpriteAnimato
     [[nodiscard]] std::size_t getFrame() const noexcept {
         return frame;
     }
-    [[nodiscard]] float getTime() const noexcept {
+    [[nodiscard]] double getTime() const noexcept {
         return time;
     }
     [[nodiscard]] bool isPlaying() const noexcept {
@@ -88,14 +88,14 @@ class SpriteAnimator2D final : public std::enable_shared_from_this<SpriteAnimato
 
   private:
     // A step that spans more passes than this runs only the last ones, so one call never visits an unbounded number of frames.
-    static constexpr float kMaxPasses = 2.0F;
+    static constexpr double kMaxPasses = 2.0;
 
     void advance(const SpriteAnimation2D& active, float amount);
     void enter(std::size_t shown);
     std::map<std::string, SpriteAnimation2D, std::less<>> animations;
     std::string current;
     std::deque<std::string> pending;
-    float time = 0.0F;
+    double time = 0.0;
     std::size_t frame = 0;
 
     // Counts the animations played, which tells a step that a listener switched animations.

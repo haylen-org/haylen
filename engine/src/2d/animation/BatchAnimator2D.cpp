@@ -121,7 +121,7 @@ std::size_t BatchAnimator2D::getFrame(std::size_t index) const {
     return states[index].frame;
 }
 
-float BatchAnimator2D::getTime(std::size_t index) const {
+double BatchAnimator2D::getTime(std::size_t index) const {
     check(index);
     return states[index].time;
 }
@@ -132,7 +132,7 @@ const SpriteFrame& BatchAnimator2D::getShownFrame(std::size_t index) const {
     return animations[state.animation].frames[state.frame];
 }
 
-void BatchAnimator2D::seek(std::size_t index, float value) {
+void BatchAnimator2D::seek(std::size_t index, double value) {
     check(index);
     states[index].time = value;
     showTime(index);
@@ -146,7 +146,7 @@ void BatchAnimator2D::showTime(std::size_t index) {
     reportFrame(index);
 }
 
-float BatchAnimator2D::getCycleDuration(std::size_t index) const {
+double BatchAnimator2D::getCycleDuration(std::size_t index) const {
     check(index);
     return animations[states[index].animation].getCycleDuration();
 }
@@ -183,7 +183,7 @@ void BatchAnimator2D::advance(float amount, core::JobSystem* jobs) {
         for (std::size_t index = begin; index < end; ++index) {
             State& state = states[index];
             const SpriteAnimation2D& animation = animations[state.animation];
-            state.time += amount * state.speed;
+            state.time += static_cast<double>(amount * state.speed);
             state.justEnded = !state.ended && animation.loop == animation::Loop::Once && state.time >= animation.getDuration();
             state.ended = state.ended || state.justEnded;
             const auto shown = static_cast<std::uint32_t>(animation.frameAt(state.time));
@@ -257,19 +257,19 @@ bool BatchAnimator2D::StateGraphTarget::canBlend() const {
 }
 
 float BatchAnimator2D::StateGraphTarget::getDuration(std::string_view clip) const {
-    return animator->animations[animator->findAnimation(clip)].getCycleDuration();
+    return static_cast<float>(animator->animations[animator->findAnimation(clip)].getCycleDuration());
 }
 
 float BatchAnimator2D::StateGraphTarget::getTime() const {
-    return gone ? 0.0F : animator->getTime(member);
+    return gone ? 0.0F : static_cast<float>(animator->getTime(member));
 }
 
 float BatchAnimator2D::StateGraphTarget::getElapsed() const {
-    return gone ? 0.0F : animator->getTime(member);
+    return gone ? 0.0F : static_cast<float>(animator->getTime(member));
 }
 
 float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
-    return gone ? 0.0F : animator->getCycleDuration(member);
+    return gone ? 0.0F : static_cast<float>(animator->getCycleDuration(member));
 }
 
 void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
@@ -278,7 +278,7 @@ void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float shar
     }
 
     animator->play(member, clip, true);
-    animator->seek(member, share * animator->getCycleDuration(member));
+    animator->seek(member, static_cast<double>(share) * animator->getCycleDuration(member));
 }
 
 // A sprite of a batch shows one frame at a time, so a player refuses the trees of its graph before it hands any leaves.
