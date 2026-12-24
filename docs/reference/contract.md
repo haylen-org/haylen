@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 441 of the contract.
+The engine follows version 442 of the contract.
 
 ## The context ai
 
@@ -23659,7 +23659,7 @@ In Lua: the module `haylen.xr` reaches it.
 
 ## The protocol of tool extensions
 
-The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits.
+The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits, with the status 0 after a `result`.
 
 The [guide of tool extensions](../tools/extensions.md) explains how a plugin declares and runs them.
 
@@ -23668,7 +23668,7 @@ The [guide of tool extensions](../tools/extensions.md) explains how a plugin dec
 | Message | From | Description |
 | --- | --- | --- |
 | `start` | The tooling | The task of the extension, which the tooling writes once, first. |
-| `cancel` | The tooling | Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the `seconds` that its contribution `toolExtension` gives the task. |
+| `cancel` | The tooling | Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited a few seconds later, with every process that it started. |
 | `log` | The extension | A line for the person who runs the command, which the tooling prints as one of its own steps at its level. |
 | `progress` | The extension | How much of the task is done, which the tooling shows while the task runs. |
 | `result` | The extension | The end of a task that succeeded, with the result that its kind describes. |

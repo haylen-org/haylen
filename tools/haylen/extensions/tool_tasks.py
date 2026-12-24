@@ -41,16 +41,20 @@ class ToolTasks:
             extension.command(),
             json.dumps(start),
             lambda line: self.answer(extension, line, secrets, ended),
+            title=extension.title,
             cwd=app.folder,
             env=dict(self.context.environment),
             seconds=extension.seconds,
             last=json.dumps({"message": "cancel"}),
             scrub=lambda text: ToolTasks.masked(text, secrets),
         )
-        if "result" not in ended and "failure" not in ended:
-            raise BuildError(f"{extension.title} ended with exit code {code} before it wrote a result or a failure. The log of the command holds what it wrote on its error output.")
+        ending = f"was stopped by the signal {-code}" if code < 0 else f"ended with exit code {code}"
+        if not ended:
+            raise BuildError(f"{extension.title} {ending} before it wrote a result or a failure. The log of the command holds what it wrote on its error output.")
         if "failure" in ended:
             raise BuildError(f"{extension.title} failed: {ended['failure']}")
+        if code != 0:
+            raise BuildError(f"{extension.title} wrote its result and then {ending}, so the task may not be done. The log of the command holds what it wrote on its error output.")
         result = ended["result"]
         problems = self.protocol.validator("result", kind).problems(result)
         if problems:
@@ -74,13 +78,14 @@ class ToolTasks:
         if not text:
             return False
         try:
-            message = json.loads(line)
-        except json.JSONDecodeError:
+            # Python reads `NaN` and `Infinity`, which JSON does not have, so they count as no value.
+            message = json.loads(line, parse_constant=lambda name: None)
+        except ValueError, RecursionError:
             raise BuildError(
                 f"{extension.title} wrote a line that is no JSON object of the protocol of tool extensions. Write only messages on the output, and anything else on the error output.", details=text
             ) from None
         name = message.get("message") if isinstance(message, dict) else None
-        if name not in self.protocol.messages or self.protocol.messages[name]["from"] != "extension":
+        if not isinstance(name, str) or name not in self.protocol.messages or self.protocol.messages[name]["from"] != "extension":
             raise BuildError(f'{extension.title} wrote a line that is no message of an extension, such as "log" or "result".', details=text)
         problems = self.protocol.validator("message", name).problems(message)
         if problems:

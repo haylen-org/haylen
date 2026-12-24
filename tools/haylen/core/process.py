@@ -56,6 +56,16 @@ class Process:
         return MissingToolchainError(f'The command "{Path(executable).name}" was not found. Install it, or add its folder to "PATH".')
 
     @staticmethod
+    def refused(executable: str, error: OSError) -> BuildError:
+        """The error of a command that the system does not start, such as an executable of another processor."""
+        return BuildError(f'The command "{Path(executable).name}" does not start, and the system says "{error.strerror or error}".')
+
+    @staticmethod
+    def session_flags(session: bool) -> int:
+        """The flags of a process of its own session on Windows, which has no sessions, where a group of processes of its own keeps Ctrl+C away."""
+        return subprocess.CREATE_NEW_PROCESS_GROUP if session and os.name == "nt" else 0
+
+    @staticmethod
     def expired(name: str, seconds: float) -> BuildError:
         return BuildError(f'The command "{name}" did not end within {seconds:g} seconds, so it was stopped.')
 
@@ -110,11 +120,6 @@ class Process:
                 read(line)
             return process.wait()
 
-    @staticmethod
-    def stop(process: subprocess.Popen, expired: threading.Event) -> None:
-        expired.set()
-        process.kill()
-
     def run_quietly(self, parts: list[str], cwd: Path, env: Mapping[str, str] | None, name: str, seconds: float | None, read: Callable[[str], None] | None = None) -> None:
         log_path = self.terminal.log
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,7 +143,7 @@ class Process:
             # The output of the tool ends only with the tool, so a tool that passes its bound is stopped while its lines are read.
             expired = threading.Event()
             ended = threading.Event()
-            bound = threading.Thread(target=Process.watch, args=(process, self.clock, seconds, expired, ended), daemon=True) if seconds is not None else None
+            bound = threading.Thread(target=Process.watch, args=(Child(process, False), self.clock, seconds, expired, ended), daemon=True) if seconds is not None else None
             if bound is not None:
                 bound.start()
             with process:
@@ -173,13 +178,14 @@ class Process:
         first: str,
         answer: Callable[[str], bool],
         *,
+        title: str,
         cwd: Path,
         env: Mapping[str, str] | None,
         seconds: float,
         last: str,
         scrub: Callable[[str], str],
     ) -> int:
-        """Talks with a tool in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. The bound of `seconds` runs on the clock of the context from the moment the tool holds `first`. When the talk breaks off, by an error of `answer`, the bound or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace."""
+        """Talks with a tool, which `title` names in the errors, in lines: writes `first` on its input, hands each line of its output to `answer` until `answer` says that the talk ended, and returns the exit status of the tool, while each line of its error output goes to the log of the command as `scrub` leaves it, such as with its secrets masked. The bound of `seconds` runs on the clock of the context from the start of the tool. When the talk breaks off, by an error of `answer` or the person who stops the command, the tool receives `last` and ends, or is ended, within a grace. The tool runs in a session of its own, so Ctrl+C in the terminal reaches the command alone, and every process that the tool started ends with it, such as the Python that uv runs."""
         parts = [str(part) for part in command]
         log_path = self.terminal.log
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -187,29 +193,45 @@ class Process:
             log.write(f"$ {Terminal.command_line(parts)}\n")
             log.flush()
             try:
-                process = subprocess.Popen(parts, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
+                process = subprocess.Popen(
+                    parts,
+                    cwd=cwd,
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    bufsize=1,
+                    start_new_session=True,
+                    creationflags=Process.session_flags(True),
+                )
             except FileNotFoundError as error:
                 raise Process.missing(parts[0]) from error
+            except OSError as error:
+                raise Process.refused(parts[0], error) from error
+            child = Child(process, True)
             errors = threading.Thread(target=Process.keep_errors, args=(process.stderr, log, scrub), daemon=True)
             errors.start()
             expired = threading.Event()
             talked = threading.Event()
-            bound = threading.Thread(target=Process.watch, args=(process, self.clock, seconds, expired, talked), daemon=True)
+            bound = threading.Thread(target=Process.watch, args=(child, self.clock, seconds, expired, talked), daemon=True)
             ended = False
             with process:
                 try:
-                    # A tool that ends before it reads its input, such as one whose own start fails, tells why by its exit status and its error output.
+                    # The bound runs before the tool reads, since a first line that the pipe does not hold waits for it, and a tool that ends before it reads, such as one whose own start fails, tells why by its exit status and its error output.
+                    bound.start()
                     with contextlib.suppress(BrokenPipeError):
                         process.stdin.write(first + "\n")
                         process.stdin.flush()
-                    bound.start()
                     for line in process.stdout:
                         if answer(line):
                             ended = True
                             break
                     with contextlib.suppress(BrokenPipeError):
                         process.stdin.close()
-                    code = Process.settled(process, parts[0]) if ended else process.wait()
+                    code = Process.settled(process, title) if ended else process.wait()
                 except BaseException:
                     Process.break_off(process, last)
                     raise
@@ -217,18 +239,21 @@ class Process:
                     talked.set()
                     if bound.is_alive():
                         bound.join()
+                    # What the tool left running holds its error output open, so it ends with the tool.
+                    child.kill()
                     errors.join(Process.GRACE_SECONDS)
         if expired.is_set():
-            raise Process.expired(Path(parts[0]).name, seconds)
+            raise BuildError(f"{title} did not end within {seconds:g} seconds, so it was stopped.")
         return code
 
     @staticmethod
-    def watch(process: subprocess.Popen, clock: Clock, seconds: float, expired: threading.Event, ended: threading.Event) -> None:
+    def watch(child: Child, clock: Clock, seconds: float, expired: threading.Event, ended: threading.Event) -> None:
         """Ends a tool once the bound of `seconds` passes on `clock` before `ended` is set, checking at every step of `WATCH_SECONDS` of that clock."""
         deadline = clock.monotonic() + seconds
         while not ended.is_set():
             if clock.monotonic() >= deadline:
-                Process.stop(process, expired)
+                expired.set()
+                child.kill()
                 return
             clock.sleep(Process.WATCH_SECONDS)
 
@@ -238,14 +263,14 @@ class Process:
             log.write(scrub(line))
 
     @staticmethod
-    def settled(process: subprocess.Popen, executable: str) -> int:
+    def settled(process: subprocess.Popen, title: str) -> int:
         """The exit status of a tool that ended its talk, which ends within the grace or fails."""
         try:
             return process.wait(Process.GRACE_SECONDS)
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
-            raise BuildError(f'The command "{Path(executable).name}" answered and did not end within {Process.GRACE_SECONDS} seconds, so it was stopped.') from None
+            raise BuildError(f"{title} answered and did not end within {Process.GRACE_SECONDS} seconds, so it was stopped.") from None
 
     @staticmethod
     def break_off(process: subprocess.Popen, last: str) -> None:
@@ -284,7 +309,7 @@ class Process:
             follows = " Its output follows." if output else ""
             raise BuildError(f"{Process.expired(name, error.timeout).message}{follows}", details=output) from error
         except OSError as error:
-            raise BuildError(f'The command "{name}" does not start, and the system says "{error.strerror or error}".') from error
+            raise Process.refused(parts[0], error) from error
         return Process.Answer(completed.returncode, completed.stdout, completed.stderr)
 
     def settle(self, command: Sequence[object], *, seconds: float, left: str, cwd: Path = Repository.ROOT) -> None:
@@ -312,8 +337,6 @@ class Process:
     ) -> Child:
         """Starts a long-running child, such as an app or a log stream, whose output goes into the file that `output` names or else into a pipe of its lines, and whose error output goes where `errors` says. A child of its own session ends with every process it starts, and Ctrl+C in the terminal reaches the command alone, which then ends the child. The input of the terminal belongs to the tooling, so a child never reads it."""
         parts = [str(part) for part in command]
-        # Windows has no sessions, and a group of processes of its own keeps Ctrl+C away there.
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP if session and os.name == "nt" else 0
         streams = {Child.Errors.MERGED: subprocess.STDOUT, Child.Errors.PIPED: subprocess.PIPE, Child.Errors.DISCARDED: subprocess.DEVNULL, Child.Errors.SHOWN: None}
         try:
             process = subprocess.Popen(
@@ -327,10 +350,10 @@ class Process:
                 encoding="utf-8",
                 errors="replace",
                 start_new_session=session,
-                creationflags=flags,
+                creationflags=Process.session_flags(session),
             )
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error
         except OSError as error:
-            raise BuildError(f'The command "{Path(parts[0]).name}" does not start, and the system says "{error.strerror or error}".') from error
+            raise Process.refused(parts[0], error) from error
         return Child(process, session)

@@ -62,7 +62,8 @@ class Child:
             if self.process.poll() is None:
                 self.process.kill()
             return
-        with contextlib.suppress(ProcessLookupError):
+        # macOS refuses the signal to a session whose processes all ended and wait for the system to take them back.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(self.process.pid, signal.SIGKILL)
 
     def stop(self, seconds: float) -> int | None:

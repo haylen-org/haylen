@@ -1,5 +1,5 @@
 {
-  "documentation": "The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits.",
+  "documentation": "The protocol between the tooling and the tool extensions of plugins. The tooling starts the process of an extension for one task, writes it one JSON object per line on its standard input and reads one JSON object per line from its standard output, while the standard error of the process goes to the log of the command. Every object names its message in `message`. The tooling writes `start` first and `cancel` when the command stops early, and the extension writes any number of `log` and `progress` lines and ends with one `result` or one `failure`, after which its process exits, with the status 0 after a `result`.",
   "messages": [
     {
       "name": "start",
@@ -47,7 +47,7 @@
     {
       "name": "cancel",
       "from": "tooling",
-      "documentation": "Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the `seconds` that its contribution `toolExtension` gives the task.",
+      "documentation": "Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited a few seconds later, with every process that it started.",
       "schema": {"type": "object", "additionalProperties": false, "required": ["message"], "properties": {"message": {"const": "cancel"}}}
     },
     {

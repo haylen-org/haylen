@@ -48,7 +48,7 @@ class ProcessTest:
         process = Process(Terminal(output, output, {}, tmp_path / "command.log"), Clock())
         command = [sys.executable, "-c", "import sys; sys.exit('The tool cannot start.')"]
         # The text is larger than the pipe between the two, so its write waits for a tool that never reads it.
-        code = process.exchange(command, "x" * 1_000_000, lambda line: False, cwd=tmp_path, env=None, seconds=60, last="cancel", scrub=str)
+        code = process.exchange(command, "x" * 1_000_000, lambda line: False, title="The tool", cwd=tmp_path, env=None, seconds=60, last="cancel", scrub=str)
         assert code == 1
         assert "The tool cannot start." in (tmp_path / "command.log").read_text(encoding="utf-8")
 

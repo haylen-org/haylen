@@ -22,12 +22,12 @@ from tests.support.tooling_fixture import ToolingFixture
 
 @pytest.mark.skipif(Host.system() == "windows", reason="Windows starts no script by the interpreter that its first line names, which the extension of the tests is.")
 class ToolTasksTest:
-    """The tasks of a tool extension through the protocol: the start with the values and secrets of the plugin, the log and the result that pass its schemas, a failure, a line that is no message, an extension that ends without an answer or passes its bound, and a secret that the terminal and the log of the command show masked."""
+    """The tasks of a tool extension through the protocol: the start with the values and secrets of the plugin, the log and the result that pass its schemas, a failure, a line that is no message, a failure after the result, an extension that ends without an answer or passes its bound, and a secret that the terminal and the log of the command show masked."""
 
     SECRET = "s3cr3t-value"
     # The extension of the tests, which answers by the first argument of its command.
     SCRIPT = """
-import json, sys, time
+import json, os, subprocess, sys, time
 start = json.loads(sys.stdin.readline())
 mode = start["request"]["arguments"][0]
 if mode == "ok":
@@ -44,8 +44,17 @@ elif mode == "garbage":
     print("hello", flush=True)
 elif mode == "unknown":
     print(json.dumps({"message": "start"}), flush=True)
-elif mode == "sleep":
-    time.sleep(30)
+elif mode == "list":
+    print(json.dumps({"message": ["log"]}), flush=True)
+elif mode == "constant":
+    print('{"message": "progress", "fraction": NaN}', flush=True)
+elif mode == "late":
+    print(json.dumps({"message": "result", "result": {}}), flush=True)
+    sys.exit(4)
+elif mode == "signal":
+    os.kill(os.getpid(), 9)
+elif mode == "child":
+    subprocess.run([sys.executable, "-c", "import time; time.sleep(60)"])
 else:
     sys.exit(3)
 """
@@ -94,6 +103,10 @@ else:
             ("fail", 'The tool extension "tiles" of the plugin "tiles" failed: The tiles are damaged.'),
             ("garbage", "wrote a line that is no JSON object of the protocol of tool extensions."),
             ("unknown", 'wrote a line that is no message of an extension, such as "log" or "result".'),
+            ("list", 'wrote a line that is no message of an extension, such as "log" or "result".'),
+            ("constant", 'The key "fraction" must be a number.'),
+            ("late", "wrote its result and then ended with exit code 4, so the task may not be done."),
+            ("signal", "was stopped by the signal 9 before it wrote a result or a failure."),
             ("exit", "ended with exit code 3 before it wrote a result or a failure."),
         ],
     )
@@ -102,10 +115,11 @@ else:
         with pytest.raises(BuildError, match=re.escape(message)):
             self.run(fixture, extension, product, mode)
 
-    def test_a_task_that_passes_its_bound_is_stopped(self, tmp_path):
+    # The extension waits for a program of its own, which holds its output open, as the Python that uv runs does.
+    def test_a_task_that_passes_its_bound_is_stopped_with_what_it_started(self, tmp_path):
         fixture, extension, product = self.extension(tmp_path, {"TILES_TOKEN": ToolTasksTest.SECRET}, {"seconds": 1})
-        with pytest.raises(BuildError, match=re.escape("did not end within 1 seconds, so it was stopped.")):
-            self.run(fixture, extension, product, "sleep")
+        with pytest.raises(BuildError, match=re.escape('The tool extension "tiles" of the plugin "tiles" did not end within 1 seconds, so it was stopped.')):
+            self.run(fixture, extension, product, "child")
 
     def test_a_required_secret_that_the_environment_lacks_fails_before_the_task(self, tmp_path):
         fixture, extension, product = self.extension(tmp_path, {})
