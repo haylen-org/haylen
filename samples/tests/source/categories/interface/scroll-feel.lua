@@ -50,13 +50,13 @@ function ScrollFeel:enter()
     local cards = {}
     for index, feel in ipairs(ScrollFeel.feels) do
         cards[index] = layout.section(feel.title, {
-            grow = 1,
+            grow = 1, align = 'stretch',
             ui.label{text = feel.text, font = 'caption', color = 'textMuted'},
             ui.scroll{id = feel.physics, grow = 1, height = 0, scrollPhysics = feel.physics, ui.column{gap = 8, children = ScrollFeel.rows(feel.title)}},
         })
     end
     cards[#cards + 1] = layout.section('Nested', {
-        grow = 1,
+        grow = 1, align = 'stretch',
         ui.label{text = 'The morning list hands the finger to its page at its ends.', font = 'caption', color = 'textMuted'},
         ScrollFeel.day(),
     })
