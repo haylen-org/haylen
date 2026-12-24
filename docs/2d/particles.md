@@ -121,7 +121,7 @@ local graphics = require('haylen.graphics')
 local particles2d = require('haylen.particles2d')
 
 local hero = assets.load('sprites/hero.png', 'imageShape2d')
-local dissolve = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, shape = 'image', shapeImage = hero, colorFromImage = true, lifetime = {0.5, 1}, speed = {20, 80}, startSize = 4, endSize = 1})
+local dissolve = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, shape = 'image', shapeImage = hero, colorFromImage = true, maxParticles = 400, lifetime = {0.5, 1}, speed = {20, 80}, startSize = 4, endSize = 1})
 dissolve:burst(400)
 local snow = particles2d.newEmitter({texture = graphics.whiteTexture(), shape = 'rectangle', shapeSize = {960, 10}, direction = 1.5708, rate = 40, lifetime = 8, startSize = 4})
 ```
@@ -626,7 +626,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 
 - `Emitter` (`Emitter.hpp`) simulates and draws one emitter. Its method `getParticle(index)` returns a live particle with the sprite it draws as, for gameplay that reacts to particles and for tests.
 - `EmitterConfig` (`EmitterConfig.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `core::EnumNames<EmitterConfig::Shape>`, which the file parser and the Lua binding read with its `fromName` and `name`.
-- `Effect` (`Effect.hpp`) parses a `.particles` file. Its `Effect::parse(document, path, read)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
+- `Effect` (`Effect.hpp`) parses a `.particles` file. Its `Effect::parse(text, path, read, decoders)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
 - `System` (`System.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
 - `ModulesClient` (`ModulesClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `ModuleProvider` (`ModuleProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig::modules`.
 - `Trail` (`Trail.hpp`) is the ribbon behind one moving point, and `Ribbon` draws the trails of particles as strokes of the renderer.
