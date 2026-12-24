@@ -67,6 +67,9 @@ class Package {
 
     // The resolved path of a package on disk as UTF-8 text, which names its location.
     [[nodiscard]] static std::string resolvedText(const std::filesystem::path& resolved);
+
+    // The sentence for an archive that did not open, from the code of the zip library.
+    [[nodiscard]] static std::string describeRefusal(const std::string& name, int code);
 };
 
 } // namespace haylen::io

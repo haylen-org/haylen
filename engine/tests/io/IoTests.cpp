@@ -252,7 +252,7 @@ TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
         static_cast<void>(Package::open(directory.getPath() / "broken.zip"));
         ADD_FAILURE() << "A file that is no zip archive must be rejected.";
     } catch (const std::runtime_error& error) {
-        EXPECT_TRUE(std::string(error.what()).starts_with("The package archive \"broken.zip\" is not a valid zip file, and the zip reader reported \"")) << error.what();
+        EXPECT_STREQ(error.what(), "The package archive \"broken.zip\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".");
     }
 }
 
@@ -455,6 +455,28 @@ TEST(PackageOpenTest, ReportsAFolderFileItCannotOpen) {
 
     std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
     EXPECT_EQ(message, "The package file \"" + std::string(package->getName()) + "/content/secret.json\" could not be opened.");
+}
+
+TEST(PackageOpenTest, TellsAnArchiveItMayNotReadFromADamagedOne) {
+    test::TemporaryDirectory directory;
+    directory.write("app.zip", "not a zip");
+    const std::filesystem::path locked = directory.getPath() / "app.zip";
+    std::filesystem::permissions(locked, std::filesystem::perms::none);
+
+    if (std::ifstream(locked).is_open()) {
+        std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
+        GTEST_SKIP() << "The user reads files without permission.";
+    }
+
+    std::string message;
+    try {
+        static_cast<void>(Package::open(locked));
+    } catch (const std::runtime_error& error) {
+        message = error.what();
+    }
+
+    std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
+    EXPECT_EQ(message, "The package archive \"app.zip\" could not be read. Check that the app may read the file.");
 }
 #endif
 

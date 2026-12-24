@@ -37,11 +37,7 @@ std::unique_ptr<Package> Package::openZip(const std::filesystem::path& file, std
     int code = ZIP_ER_OK;
     zip_t* archive = zip_open(reinterpret_cast<const char*>(path.c_str()), ZIP_RDONLY, &code);
     if (archive == nullptr) {
-        zip_error_t reason;
-        zip_error_init_with_code(&reason, code);
-        const std::string message = zip_error_strerror(&reason);
-        zip_error_fini(&reason);
-        throw std::runtime_error("The package archive \"" + file.filename().generic_string() + "\" is not a valid zip file, and the zip reader reported \"" + message + "\".");
+        throw std::runtime_error(describeRefusal(file.filename().generic_string(), code));
     }
 
     std::string named = location.has_value() ? std::move(*location) : resolvedText(std::filesystem::canonical(file));
@@ -61,10 +57,10 @@ std::unique_ptr<Package> Package::openZip(std::vector<std::uint8_t> bytes, std::
 
     zip_t* archive = zip_open_from_source(source, ZIP_RDONLY, &error);
     if (archive == nullptr) {
-        const std::string reason = zip_error_strerror(&error);
+        const int code = zip_error_code_zip(&error);
         zip_source_free(source);
         zip_error_fini(&error);
-        throw std::runtime_error("The package archive \"" + name + "\" is not a valid zip file, and the zip reader reported \"" + reason + "\".");
+        throw std::runtime_error(describeRefusal(name, code));
     }
 
     zip_error_fini(&error);
@@ -83,6 +79,15 @@ std::unique_ptr<Package> Package::open(const std::filesystem::path& path, std::o
 std::string Package::resolvedText(const std::filesystem::path& resolved) {
     const std::u8string text = resolved.u8string();
     return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
+
+std::string Package::describeRefusal(const std::string& name, int code) {
+    // A file that the system does not hand over says nothing about the archive in it.
+    if (code == ZIP_ER_OPEN || code == ZIP_ER_READ) {
+        return "The package archive \"" + name + "\" could not be read. Check that the app may read the file.";
+    }
+
+    return "The package archive \"" + name + "\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".";
 }
 
 bool Package::isModuleBytecode(std::string_view) const {
