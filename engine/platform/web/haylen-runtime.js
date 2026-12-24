@@ -2579,6 +2579,10 @@ class HaylenRuntime {
         this.downloads.followStatus();
         this.downloads.instantiateModule();
         Module.preRun.push(() => this.userData.load());
+        this.hearFault = (event) => this.refuseFault(event);
+        self.addEventListener("error", this.hearFault);
+        self.addEventListener("unhandledrejection", this.hearFault);
+
         this.prepareRelease();
         this.prepareLaunch();
 
@@ -2628,6 +2632,30 @@ class HaylenRuntime {
     refuseStart(message) {
         this.editor.refuse(message);
         this.page.refuseStart(message);
+    }
+
+    // The WebAssembly module may stop while it starts the engine, such as by an exception that nothing catches, and the module runs inside a promise of Emscripten that nobody awaits. The page then hears it as any other start that cannot go on, instead of waiting without an end.
+    refuseFault(event) {
+        const fault = event.error ?? event.reason;
+        if (!(fault instanceof WebAssembly.RuntimeError)) {
+            return;
+        }
+
+        console.error(fault.stack ?? fault.message);
+        event.preventDefault();
+        this.unhearFaults();
+        this.refuseStart("Haylen hit an internal error while it started the app, and the browser reported \"" + fault.message + "\". Load the page again, and report the error with the log of the browser if it comes back.");
+    }
+
+    unhearFaults() {
+        self.removeEventListener("error", this.hearFault);
+        self.removeEventListener("unhandledrejection", this.hearFault);
+    }
+
+    // The first app plays, so what stops the module from now on is no failure of the start.
+    reportStarted(app) {
+        this.unhearFaults();
+        this.page.reportStarted(app);
     }
 
     started() {
