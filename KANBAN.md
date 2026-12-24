@@ -6776,7 +6776,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. Os testes na GPU de um Mac acharam dois defeitos da luz que atravessa a água, corrigidos no código e ainda sem rodar de novo. Escritas e lidas num ramo local que espera o ramo grande do 3D: a margem que deixa ver o fundo e a espuma das cristas, que se desfaz em fios com relevo. A página `G3D-067` está escrita em outro ramo e espera as capturas.
+- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. Os testes na GPU de um Mac acharam dois defeitos da luz que atravessa a água, corrigidos no código e ainda sem rodar de novo. A página `G3D-067` achou um terceiro: a água com cáusticas parava o app quando o mesmo quadro também mandava uma textura à placa de vídeo. A correção, com o teste, entra com o ramo grande do 3D. Escritas e lidas num ramo local que espera esse ramo: a margem que deixa ver o fundo e a espuma das cristas, que se desfaz em fios com relevo. A página espera as capturas com a correção.
 
 #### Description
 
@@ -14032,7 +14032,7 @@ Revisar o sample Car Dashboard contra as imagens fornecidas. Corrigir posicionam
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** A causa está achada: na ferramenta que o dono viu, a face de cima da lâmina e a do cabo ficavam no mesmo plano, e a face da frente mudava em 78 de 119 quadros calculados. A chave de fenda de hoje não tem duas faces visíveis no mesmo plano. Faltam os quadros seguidos no M4: a ferramenta antiga piscando, a mesma com o cabo 2 mm mais baixo parada, e o G3D-005 de hoje parado no WebGPU, no WebGL2 e no Metal.
+- **Progress:** A causa está achada: na ferramenta que o dono viu, a face de cima da lâmina e a do cabo ficavam no mesmo plano, e a face da frente mudava em 78 de 119 quadros calculados. A chave de fenda de hoje não tem duas faces visíveis no mesmo plano. No M4, dez quadros parados seguidos do G3D-005 de hoje são iguais em todos os pixels no WebGPU e no WebGL2, nos dois modos, e vinte quadros andando não mostram pisca. Faltam a ferramenta antiga piscando e a mesma com o cabo 2 mm mais baixo parada.
 
 #### Description
 
@@ -20619,7 +20619,7 @@ O modelo de rede de rollback vive num plugin do repositório `haylen-plugins`, m
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** KB-599
-- **Progress:** A causa está medida: 16 amostras giradas por ruído deixam 4,5% de variação entre pixels vizinhos, e a penumbra larga para em 24 texels quando pede até 58. O desenho está aprovado: uma pirâmide das profundidades de cada mapa, que dá uma penumbra lisa e na largura certa sem ruído. Em trabalho num ramo local atrás do ramo grande do 3D.
+- **Progress:** O código está escrito e lido num ramo local que espera o ramo grande do 3D: uma pirâmide das profundidades de cada mapa dá uma penumbra lisa e na largura certa. Num navegador sem placa de vídeo, o erro contra a sombra verdadeira ficou em 1,3% e o granulado em 0,03%. Faltam a imagem de referência nova, os testes na GPU e a medida do custo com o sol em movimento no M4.
 
 #### Description
 
@@ -24607,7 +24607,7 @@ Cada dependência ligada nomeia o seu arquivo de licença e o seu nome SPDX onde
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas como se fossem da engine, até no lugar do tipo `texture`. Um plugin que sai espera acabar o trabalho que ainda roda dentro dele. As luzes 2D usam as palavras e as medidas do 3D. Os testes ainda não rodaram. Escrito e lido num ramo local que espera o ramo grande do 3D: malhas, modelos, mundos com luzes, câmeras e vistas de 3D. Em trabalho: a luz e a animação do 2D, a luz assada e o terreno do 3D.
+- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, com luzes e sombras, mede a luz de um ponto do 2D, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas como se fossem da engine, até no lugar do tipo `texture`. Um plugin que sai espera acabar o trabalho que ainda roda dentro dele. Os personagens 2D aceitam modificadores do esqueleto, como os do 3D. Os testes ainda não rodaram. Escritos e lidos num ramo local que espera o ramo grande do 3D: malhas, modelos, mundos com luzes, câmeras e vistas de 3D, a luz assada e a luz de um ponto, e os terrenos. Em trabalho: a animação do 2D, as fontes dos pedaços de um terreno grande e as células do mapa de blocos.
 
 #### Description
 
