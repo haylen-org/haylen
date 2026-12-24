@@ -7,7 +7,7 @@ import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from compression import zstd
 from pathlib import Path
 from types import MappingProxyType
@@ -22,7 +22,7 @@ class ShaderStages:
 
     The compiler dates a stage each time it takes or makes it, and the restore dates the stages it brings long before the job, so the dates tell the stages that the builds of the job used. A step that compiled the shaders and succeeded used every stage of them, and the archive of its job, whose name starts with "whole-", holds those alone, so the stages of code that no longer exists leave the bucket. A step that failed or ran out of time used only some of them, and the archive, whose name starts with "part-", also holds the restored ones that it did not come to, which the next job may need. A restore takes a whole archive before any part of the same sources.
 
-    The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so the archive holds them unpacked and compresses them together, and the restore packs each one again.
+    The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so the archive holds them unpacked and compresses them together, and the restore packs each one again. The variants of a shader have about the same size, so the archive orders the stages of each stretch of time by their size, which puts those that share the most next to each other and takes about a third off the archive of a cold job.
 
     The compiler removes the stages with the oldest date once its folder passes a limit, which the restore hands the builds of the job, and tells nobody. The stages that the job did not use leave first. The script keeps a mark in the folder that is older than every stage, so once the mark is gone and no unused stage is left, a stage that the job used may be gone too, and the save uploads nothing.
     """
@@ -35,8 +35,9 @@ class ShaderStages:
     PART = "part-"
     # The outcome of a step that succeeded, as GitHub names it.
     SUCCEEDED = "success"
-    # The largest size in GiB at which the compiler trims the folder in a job, which holds every stage of the engine and its tests. A disk with less than twice as much free as the job starts, such as that of a runner of macOS, gives the folder half of what it has.
+    # The largest size in GiB at which the compiler trims the folder in a job, which holds every stage of the engine and its tests with a change of the largest shader, by kind where a kind needs more: the packages of Windows carry two more languages than those of the other systems. A disk with less than twice as much free as the job starts, such as that of a runner of macOS, gives the folder half of what it has.
     SIZE = 13
+    SIZES = MappingProxyType({"windows-debug": 20})
     SIZE_VARIABLE = "HAYLEN_SHADER_STAGES_SIZE"
     # The largest archive in bytes that a save uploads.
     BOUND = 4_000_000_000
@@ -51,6 +52,10 @@ class ShaderStages:
             zstd.CompressionParameter.nb_workers: os.cpu_count() or 1,
         }
     )
+    # The bytes unpacked of the stages that the archive orders by their size together.
+    STRETCH = 1_500_000_000
+    # The most bytes that the header of a frame of Zstandard takes, which tells the size of the stage unpacked.
+    HEADER = 18
     # The compiler packs a stage at the same level with a checksum, which tells it a file that is not whole.
     PACKING = MappingProxyType({zstd.CompressionParameter.compression_level: 1, zstd.CompressionParameter.checksum_flag: 1})
 
@@ -71,7 +76,7 @@ class ShaderStages:
             if len(command) == 4 and command[0] == "restore":
                 # The disk tells its free size only through a folder that exists.
                 stages.folder.mkdir(parents=True, exist_ok=True)
-                size = stages.limit()
+                size = stages.limit(command[1])
                 stages.restore(f"{command[1]}/{command[2]}", command[3], size)
                 with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
                     variables.write(f"{ShaderStages.SIZE_VARIABLE}={size}\n")
@@ -82,9 +87,9 @@ class ShaderStages:
         except Bucket.Error as failure:
             sys.exit(f"::error::{failure}")
 
-    def limit(self) -> int:
-        """The size in GiB that the folder takes at most in this job."""
-        return min(ShaderStages.SIZE, self.free() // (2 * 1024**3))
+    def limit(self, kind: str) -> int:
+        """The size in GiB that the folder of the stages of a kind takes at most in this job."""
+        return min(ShaderStages.SIZES.get(kind, ShaderStages.SIZE), self.free() // (2 * 1024**3))
 
     def restore(self, kind: str, sources: str, size: int) -> None:
         print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {size} GiB of it.")
@@ -142,7 +147,7 @@ class ShaderStages:
         used = {name: size for name, size in held.items() if (self.folder / name).stat().st_mtime_ns >= state["started"]}
         if not self.mark.is_file() and len(used) == len(held):
             print(
-                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job down to stages that the job used, since they alone pass the limit of {os.environ[ShaderStages.SIZE_VARIABLE]} GiB, which the "SIZE" and the free disk give in `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
+                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job down to stages that the job used, since they alone pass the limit of {os.environ[ShaderStages.SIZE_VARIABLE]} GiB, which the "SIZE", the "SIZES" and the free disk give in `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
                 "The folder may lack stages that the build took, so the job uploads nothing."
             )
             return
@@ -190,7 +195,7 @@ class ShaderStages:
         sizes = {}
         damaged = 0
         with tarfile.open(archive, "w:zst", options=dict(ShaderStages.COMPRESSION)) as contents:
-            for name in held:
+            for name in self.ordered(held):
                 try:
                     content = zstd.decompress((self.folder / name).read_bytes())
                 except zstd.ZstdError:
@@ -203,6 +208,28 @@ class ShaderStages:
         if damaged:
             print(f"The archive leaves out {damaged} stages that are not whole, as a build that stopped while it wrote them leaves them, so the next build compiles them.")
         return sizes
+
+    def ordered(self, held: Mapping[str, int]) -> Iterator[str]:
+        """The names of the stages in the order of the archive, which orders each stretch of the time of their use by their size unpacked."""
+        stretch: dict[str, int] = {}
+        bytes_held = 0
+        for name in held:
+            stretch[name] = self.unpacked(name)
+            bytes_held += stretch[name]
+            if bytes_held >= ShaderStages.STRETCH:
+                yield from sorted(stretch, key=stretch.__getitem__)
+                stretch = {}
+                bytes_held = 0
+        yield from sorted(stretch, key=stretch.__getitem__)
+
+    def unpacked(self, name: str) -> int:
+        """The size of a stage unpacked, which the header of its frame tells, or nothing for a file that holds no frame, which the archive then leaves out."""
+        with (self.folder / name).open("rb") as stage:
+            header = stage.read(ShaderStages.HEADER)
+        try:
+            return zstd.get_frame_info(header).decompressed_size or 0
+        except zstd.ZstdError:
+            return 0
 
     def stages(self) -> dict[str, int]:
         """Maps the name of every stage of the folder, its path there, to its size, in the order of the time of their use, which puts the stages of one shader next to each other."""
