@@ -34,7 +34,7 @@ function MediaPreviews:enter()
         code = MediaPreviews.code,
         focus = 'files',
         content = {layout.columns{
-            layout.section('Files', {width = 280, ui.list{id = 'files', items = MediaPreviews.files, selected = MediaPreviews.files[1].id, onSelect = function(event)
+            layout.section('Files', {width = layout.grown(360), ui.list{id = 'files', items = MediaPreviews.files, selected = MediaPreviews.files[1].id, onSelect = function(event)
                 self:show(event.item)
             end}}),
             layout.section('Component "filePreview"', {grow = 1, align = 'stretch',

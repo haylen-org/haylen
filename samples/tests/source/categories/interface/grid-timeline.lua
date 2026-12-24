@@ -118,13 +118,13 @@ end
 
 function GridTimeline:grid()
     return ui.dataGrid{id = 'crates', height = 360, selection = 'single', selectionUnit = 'cell', columns = {
-        {key = 'crate', text = 'Crate', type = 'number', width = 110, pin = 'start'},
-        {key = 'cargo', text = 'Cargo', width = 180, filterable = true, editable = true},
-        {key = 'port', text = 'Port', type = 'choice', options = GridTimeline.ports, editable = true, width = 140},
-        {key = 'weight', text = 'Kilograms', type = 'number', editable = true, width = 140},
-        {key = 'sealed', text = 'Sealed', type = 'check', editable = true, width = 100},
-        {key = 'ship', text = 'Ship', width = 140},
-        {key = 'day', text = 'Day', type = 'number', width = 100},
+        {key = 'crate', text = 'Crate', type = 'number', width = layout.grown(130), pin = 'start'},
+        {key = 'cargo', text = 'Cargo', width = layout.grown(180), filterable = true, editable = true},
+        {key = 'port', text = 'Port', type = 'choice', options = GridTimeline.ports, editable = true, width = layout.grown(140)},
+        {key = 'weight', text = 'Kilograms', type = 'number', editable = true, width = layout.grown(180)},
+        {key = 'sealed', text = 'Sealed', type = 'check', editable = true, width = layout.grown(130)},
+        {key = 'ship', text = 'Ship', width = layout.grown(140)},
+        {key = 'day', text = 'Day', type = 'number', width = layout.grown(110)},
     }, onFilter = function(event) self:filter(event) end, onEdit = function(event) self:edit(event) end, onResizeColumn = function(event)
         self:status(string.format('The column "%s" is %d units wide.', event.column, math.floor(event.width + 0.5)))
     end, onMoveColumn = function(event)
@@ -137,14 +137,14 @@ end
 function GridTimeline:tree()
     return ui.treeTable{id = 'islands', height = 360, selection = 'single', items = self.islands, columns = {
         {key = 'name', text = 'Island'},
-        {key = 'ships', text = 'Ships', width = 90, align = 'end'},
+        {key = 'ships', text = 'Ships', width = layout.grown(120), align = 'end'},
     }, onLoad = function(event) self:loadHarbors(event) end, onToggle = function(event)
         self:status(string.format('The island "%s" %s.', event.item, event.expanded and 'opened' or 'closed'))
     end}
 end
 
 function GridTimeline:timeline()
-    return ui.timeline{id = 'cutscene', duration = 40, snap = 0.5, labelWidth = 140, text = 'The cutscene of the arrival at the harbor', tracks = {
+    return ui.timeline{id = 'cutscene', duration = 40, snap = 0.5, labelWidth = layout.grown(140), text = 'The cutscene of the arrival at the harbor', tracks = {
         {id = 'camera', text = 'Camera', clips = {
             {id = 'wide', start = 0, length = 8, text = 'Wide sea'},
             {id = 'harbor', start = 8, length = 10, text = 'Harbor'},

@@ -18,7 +18,7 @@ ui.scroll{axis = 'horizontal', snap = true, ui.row{gap = 24, children = levelCar
 function WindowsPages.levels()
     local cards = {}
     for index = 1, 10 do
-        cards[index] = ui.card{width = 240, gap = 6,
+        cards[index] = ui.card{width = layout.grown(240), gap = 6,
             ui.label{text = 'Level ' .. index, font = 'heading'},
             ui.label{text = index <= 3 and 'Cleared' or 'Locked', color = index <= 3 and 'successText' or 'textMuted'},
         }
@@ -44,17 +44,18 @@ function WindowsPages:report(text)
     self:set('status', {text = text})
 end
 
--- The window opens docked over its place in the first card, and follows that place through changes of the layout until the player moves it.
+-- The window opens docked over its place in the first card, and follows that place through changes of the layout until the player moves it. It never rises above the region of the test, which scrolls under it.
 function WindowsPages:update(dt)
     WindowsPages.super.update(self, dt)
     local dock = self.gui:bounds('dock')
     if not dock or self.moved then
         return
     end
-    local key = string.format('%.0f %.0f %.0f', dock.x, dock.y, dock.width)
+    local top = math.max(dock.y, self.gui:bounds('region').y)
+    local key = string.format('%.0f %.0f %.0f', dock.x, top, dock.width)
     if key ~= self.docked then
         self.docked = key
-        self.gui:set('bag', {x = dock.x, y = dock.y, width = dock.width})
+        self.gui:set('bag', {x = dock.x, y = top, width = dock.width})
     end
 end
 
@@ -71,7 +72,7 @@ function WindowsPages:columns()
     return layout.columns{
         ui.column{grow = 1, align = 'stretch',
             layout.section('Component "window"', {grow = 1,
-                ui.panel{id = 'dock', height = 330, align = 'stretch', justify = 'center', alignItems = 'center', ui.label{text = 'The window opens here.', color = 'textMuted'}},
+                ui.panel{id = 'dock', height = layout.grown(330), align = 'stretch', justify = 'center', alignItems = 'center', ui.label{text = 'The window opens here.', color = 'textMuted'}},
                 ui.label{text = 'The window floats over the page and takes no room in it.', color = 'textMuted'},
                 ui.button{id = 'open-window', text = 'Open the window', onClick = function() self:openWindow() end},
             }),
@@ -96,7 +97,7 @@ function WindowsPages:columns()
                 },
             }),
             layout.section('Component "scroll" with snapping', {
-                ui.scroll{axis = 'horizontal', snap = true, height = 140, ui.row{gap = 24, children = WindowsPages.levels()}},
+                ui.scroll{axis = 'horizontal', snap = true, height = layout.grown(140), ui.row{gap = 24, children = WindowsPages.levels()}},
             }),
         },
         ui.window{id = 'bag', title = 'Bag', closable = true,
@@ -106,8 +107,8 @@ function WindowsPages:columns()
             end,
             onClose = function() self:report('The window closed.') end,
             ui.accordion{multiple = true, items = {{id = 'food', text = 'Food'}, {id = 'tools', text = 'Tools'}}, expanded = {'food'},
-                ui.row{gap = 12, ui.icon{image = 'interface/icons/apple.png', size = 56}, ui.icon{image = 'interface/icons/fish.png', size = 56}, ui.button{text = 'Eat an apple', onClick = function() self:report('Ate an apple.') end}},
-                ui.row{gap = 12, ui.icon{image = 'interface/icons/hammer.png', size = 56}, ui.icon{image = 'interface/themes/fantasy/icons/key.png', size = 56}},
+                ui.row{wrap = true, gap = 12, ui.icon{image = 'interface/icons/apple.png', size = 56}, ui.icon{image = 'interface/icons/fish.png', size = 56}, ui.button{text = 'Eat an apple', onClick = function() self:report('Ate an apple.') end}},
+                ui.row{wrap = true, gap = 12, ui.icon{image = 'interface/icons/hammer.png', size = 56}, ui.icon{image = 'interface/themes/fantasy/icons/key.png', size = 56}},
             },
         },
     }

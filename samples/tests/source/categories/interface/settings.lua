@@ -3,6 +3,7 @@ local haylen = require('haylen')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
+local layout = require('categories.interface.layout')
 
 local Settings = haylen.class('Settings', Test)
 
@@ -68,17 +69,17 @@ function Settings:form()
     local values = self.values
     return ui.row{justify = 'center',
         ui.panel{width = 1600, align = 'start',
-            ui.row{gap = 48, alignItems = 'start',
-                ui.settingsForm{grow = 1,
+            ui.row{wrap = true, gap = 48, alignItems = 'start',
+                ui.settingsForm{grow = 1, minWidth = layout.grown(600),
                     ui.sectionTitle{text = 'Game'},
                     ui.settingsRow{label = 'Subtitles', caption = 'Show what the characters say', ui.toggle{id = 'subtitles', checked = values.subtitles, onChange = self:change('subtitles')}},
-                    ui.settingsRow{label = 'Difficulty', caption = 'Enemies hit harder on hard', ui.stepper{id = 'difficulty', width = 360, items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = values.difficulty, onChange = self:change('difficulty')}},
-                    ui.settingsRow{label = 'Language', caption = 'Changes every text at once', ui.combo{id = 'language', width = 360, items = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}}, selected = values.language, onChange = self:change('language')}},
+                    ui.settingsRow{label = 'Difficulty', caption = 'Enemies hit harder on hard', ui.stepper{id = 'difficulty', width = layout.grown(360), items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = values.difficulty, onChange = self:change('difficulty')}},
+                    ui.settingsRow{label = 'Language', caption = 'Changes every text at once', ui.combo{id = 'language', width = layout.grown(360), items = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}}, selected = values.language, onChange = self:change('language')}},
                 },
-                ui.settingsForm{grow = 1,
+                ui.settingsForm{grow = 1, minWidth = layout.grown(600),
                     ui.sectionTitle{text = 'Audio'},
-                    ui.settingsRow{label = 'Music', caption = 'The volume of the songs', ui.slider{id = 'music', value = values.music, max = 100, showValue = true, decimals = 0, width = 360, onChange = self:change('music')}},
-                    ui.settingsRow{label = 'Effects', caption = 'The volume of steps, waves and hits', ui.slider{id = 'effects', value = values.effects, max = 100, showValue = true, decimals = 0, width = 360, onChange = self:change('effects')}},
+                    ui.settingsRow{label = 'Music', caption = 'The volume of the songs', ui.slider{id = 'music', value = values.music, max = 100, showValue = true, decimals = 0, width = layout.grown(360), onChange = self:change('music')}},
+                    ui.settingsRow{label = 'Effects', caption = 'The volume of steps, waves and hits', ui.slider{id = 'effects', value = values.effects, max = 100, showValue = true, decimals = 0, width = layout.grown(360), onChange = self:change('effects')}},
                     ui.settingsActions{
                         ui.button{id = 'defaults', text = 'Defaults', variant = 'link', onClick = function()
                             self:show(Settings.defaults)

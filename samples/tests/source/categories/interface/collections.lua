@@ -86,14 +86,14 @@ function Collections:columns()
         }),
         layout.section('Component "table"', {grow = 1, align = 'stretch',
             ui.table{
-                columns = {{text = 'Captain'}, {text = 'Days', width = 90, align = 'center'}, {text = 'Score', width = 120, align = 'end'}},
+                columns = {{text = 'Captain'}, {text = 'Days', width = layout.grown(90), align = 'center'}, {text = 'Score', width = layout.grown(120), align = 'end'}},
                 rows = rows,
                 selected = 'ana',
                 onSelect = function(event) self:report('The table selected "' .. event.item .. '".') end,
             },
         }),
         layout.section('A draggable list of 200 quests', {grow = 1, align = 'stretch',
-            ui.scroll{grow = 1, height = 0, ui.list{id = 'quests', draggable = true, items = self:questItems(), onDrop = function(event) self:reorder(event) end, onSelect = function(event)
+            ui.scroll{grow = 1, height = 0, minHeight = 300, ui.list{id = 'quests', draggable = true, items = self:questItems(), onDrop = function(event) self:reorder(event) end, onSelect = function(event)
                 self:report('The draggable list chose "' .. event.item .. '". Press again to pick it up.')
             end}},
         }),

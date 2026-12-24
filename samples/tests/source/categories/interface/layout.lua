@@ -14,8 +14,30 @@ function layout.icon(name)
     return 'interface/themes/fantasy/icons/' .. name .. '.png'
 end
 
--- A row of columns that fills the test, each starting at the top unless it sets its own `align`.
+-- Text of this scale and larger gets fewer columns, each at least `columnWidth` times the scale wide, and `fullWidth` is as wide as one column ever has to be.
+layout.largeText = 1.75
+layout.columnWidth = 420
+layout.fullWidth = 1200
+
+-- A length that holds text, such as the width of a label or the side of a slot, grown with the text up to twice its size.
+function layout.grown(length)
+    return length * math.max(1, math.min(ui.textScale(), 2))
+end
+
+-- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns move below each other once large text leaves them too little width. The region of the test scrolls to the ones below, so a column that scrolls inside itself keeps a `minHeight`.
 function layout.columns(node)
+    local scale = ui.textScale()
+    if scale >= layout.largeText then
+        node.wrap = true
+        for _, child in ipairs(node) do
+            child.minWidth = child.grow and math.min(layout.columnWidth * scale, layout.fullWidth) or child.minWidth
+        end
+    end
+    return layout.sideBySide(node)
+end
+
+-- A row of columns that fills the test at every text scale, each starting at the top unless it sets its own `align`, for content that fills the region and scrolls inside itself.
+function layout.sideBySide(node)
     for _, child in ipairs(node) do
         child.align = child.align or 'start'
     end

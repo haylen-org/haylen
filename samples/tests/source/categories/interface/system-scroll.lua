@@ -54,7 +54,7 @@ function SystemScroll:enter()
         hint = 'Flick both lists with the same movement of the finger and compare how far and how fast they go.',
         code = SystemScroll.code,
         fixed = true,
-        content = {layout.columns{
+        content = {layout.sideBySide{
             layout.section('Scroll of the GUI', {
                 grow = 1, align = 'stretch',
                 ui.collection{id = 'rows', grow = 1, height = 0, scrollPhysics = 'platform', onScrollEnd = function() self:rested() end,

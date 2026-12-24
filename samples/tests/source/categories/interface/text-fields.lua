@@ -71,7 +71,7 @@ function TextFields:columns()
     }
     return layout.columns{
         layout.section('Keyboards, return keys, limits and secrets', {grow = 3,
-            ui.grid{columns = 3, gap = 20, rowGap = 28, children = keyboards},
+            ui.grid{columns = 3, minColumnWidth = layout.grown(300), gap = 20, rowGap = 28, children = keyboards},
             ui.label{id = 'composition', text = 'No input method composes text.', color = 'textMuted'},
         }),
         ui.column{grow = 1, gap = 24,

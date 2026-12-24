@@ -98,7 +98,7 @@ function SlotGrid:enter()
         content = {layout.columns{
             justify = 'center',
             layout.section('Inventory', {
-                ui.slotGrid{id = 'bag', columns = 4, slots = SlotGrid.slots(self.bag, 'bag', SlotGrid.bagSize), onDrop = onDrop, onSelect = function(event)
+                ui.slotGrid{id = 'bag', columns = 4, slotSize = layout.grown(ui.themeMetric('slotSize')), slots = SlotGrid.slots(self.bag, 'bag', SlotGrid.bagSize), onDrop = onDrop, onSelect = function(event)
                     local item = self.bag[event.item]
                     self:set('status', {text = item and 'Selected the ' .. item.icon .. ' in the inventory.' or 'Selected an empty slot of the inventory.'})
                 end, onDragStart = function(event)
@@ -106,7 +106,7 @@ function SlotGrid:enter()
                     self:set('status', {text = 'Picked up the ' .. (item and item.icon or 'item') .. '.'})
                 end},
             }),
-            layout.section('Chest', {width = 460,
+            layout.section('Chest', {width = layout.grown(460),
                 ui.list{id = 'chest', draggable = true, minHeight = ui.themeMetric('listRowHeight') * 4, items = self:chestItems(), onDrop = onDrop},
             }),
         }},
@@ -114,7 +114,7 @@ function SlotGrid:enter()
     self.hotbarGui = ui.mount(ui.panel{id = 'hotbar-panel', anchor = 'bottom', padding = 12, onCancel = function()
         self:cancel()
     end,
-        ui.slotGrid{id = 'hotbar', columns = SlotGrid.hotbarSize, slotSize = 88, slots = SlotGrid.slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize), onDrop = onDrop},
+        ui.slotGrid{id = 'hotbar', columns = SlotGrid.hotbarSize, slotSize = layout.grown(88), slots = SlotGrid.slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize), onDrop = onDrop},
     }, {owner = self})
     self:keepInRegion(self.hotbarGui, 'hotbar-panel', 24, true)
     self:set('status', {text = 'Drag an item to another slot, to the hotbar or into the chest.'})

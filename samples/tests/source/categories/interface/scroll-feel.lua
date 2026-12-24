@@ -64,7 +64,7 @@ function ScrollFeel:enter()
         hint = 'Flick each list and pull it past its ends with a finger, a wheel or a trackpad, and compare how it slows down and what it does at its ends. Drag the morning list past its end to scroll its page.',
         code = ScrollFeel.code,
         fixed = true,
-        content = {layout.columns(cards)},
+        content = {layout.sideBySide(cards)},
     }
 end
 

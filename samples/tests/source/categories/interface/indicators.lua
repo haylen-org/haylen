@@ -54,7 +54,7 @@ end
 -- A picture wider than its box, shown with one fit over a panel that marks the box.
 function Indicators:fit(fit)
     return ui.column{gap = 4, align = 'center',
-        ui.stack{width = 118, height = 90, ui.panel{align = 'stretch'}, ui.image{image = 'interface/images/landscape.png', fit = fit, align = 'stretch'}},
+        ui.stack{width = layout.grown(118), height = layout.grown(90), ui.panel{align = 'stretch'}, ui.image{image = 'interface/images/landscape.png', fit = fit, align = 'stretch'}},
         ui.label{text = 'Fit "' .. fit .. '"', font = 'caption'},
     }
 end
@@ -68,20 +68,20 @@ function Indicators:columns()
                 Indicators.toneGrid(function(text, tone) return ui.badge{text = text, tone = tone, solid = true} end),
             }),
             layout.section('Status and busy indicators', {grow = 1,
-                ui.row{gap = 24, ui.statusIndicator{text = 'Online'}, ui.statusIndicator{text = 'Away', tone = 'warning'}, ui.statusIndicator{text = 'Offline', tone = 'danger'}},
+                ui.row{wrap = true, gap = 24, ui.statusIndicator{text = 'Online'}, ui.statusIndicator{text = 'Away', tone = 'warning'}, ui.statusIndicator{text = 'Offline', tone = 'danger'}},
                 ui.row{gap = 32, ui.busyIndicator{}, ui.busyIndicator{size = 64, color = 'success'}, ui.busyIndicator{size = 32, color = 'warning'}},
             }),
         },
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Component "circularProgress"', {
-                ui.row{gap = 20,
-                    ui.circularProgress{id = 'ring', size = 80, text = '0%'},
-                    ui.circularProgress{id = 'ring-big', size = 80, thickness = 14, tone = 'success'},
-                    ui.circularProgress{value = 0.6, size = 80, tone = 'danger', text = '3'},
-                    ui.circularProgress{id = 'level', size = 80, thickness = 6, tone = 'warning', text = 'Lv 4'},
+                ui.row{wrap = true, gap = 20,
+                    ui.circularProgress{id = 'ring', size = layout.grown(80), text = '0%'},
+                    ui.circularProgress{id = 'ring-big', size = layout.grown(80), thickness = 14, tone = 'success'},
+                    ui.circularProgress{value = 0.6, size = layout.grown(80), tone = 'danger', text = '3'},
+                    ui.circularProgress{id = 'level', size = layout.grown(80), thickness = 6, tone = 'warning', text = 'Lv 4'},
                 },
             }),
-            layout.section('Cooldowns', {grow = 1, ui.row{gap = 32, self:ability('sword'), self:ability('potion'), self:ability('gem')}}),
+            layout.section('Cooldowns', {grow = 1, ui.row{wrap = true, gap = 32, self:ability('sword'), self:ability('potion'), self:ability('gem')}}),
         },
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Component "progress"', {
@@ -95,7 +95,7 @@ function Indicators:columns()
         },
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Image fits', {
-                ui.row{gap = 12, self:fit('contain'), self:fit('cover'), self:fit('fill')},
+                ui.row{wrap = true, gap = 12, self:fit('contain'), self:fit('cover'), self:fit('fill')},
             }),
             layout.section('Component "avatar"', {grow = 1,
                 ui.row{gap = 16, ui.avatar{name = 'Ana Souza'}, ui.avatar{image = 'interface/images/avatar-ana.png'}, ui.avatar{image = 'interface/images/avatar-leo.png', size = 96}, ui.avatar{name = 'Leo', size = 48}},

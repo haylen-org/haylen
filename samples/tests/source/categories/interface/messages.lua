@@ -31,7 +31,7 @@ end
 function Messages:enter()
     local buttons = {}
     for index, position in ipairs(Messages.positions) do
-        buttons[index] = ui.button{id = 'show-' .. position, text = Messages.names[position], width = 200, onClick = function() self:notify(position) end}
+        buttons[index] = ui.button{id = 'show-' .. position, text = Messages.names[position], width = layout.grown(200), onClick = function() self:notify(position) end}
     end
     self:frame{
         hint = 'Every button shows a message. A list of toasts shows three at most while the others wait, a deck stacks the newest in front, and a snackbar or a banner shows one at a time. A stack waits while the pointer or a finger rests on it, a tap lets a message go and a sideways drag swipes it away.',
@@ -41,7 +41,7 @@ function Messages:enter()
             ui.column{grow = 1, gap = 24,
                 layout.section('Toasts at every position', {
                     ui.segmentedControl{id = 'arrangement', accessibilityLabel = 'Arrangement of the toasts', items = {{id = 'list', text = 'List'}, {id = 'deck', text = 'Deck that opens'}, {id = 'depth', text = 'Deck'}}, selected = 'deck', onChange = function(event) self:arrange(event.value) end},
-                    ui.panel{height = 220, justify = 'spaceBetween', padding = 16,
+                    ui.panel{height = layout.grown(220), justify = 'spaceBetween', padding = 16,
                         ui.row{justify = 'spaceBetween', buttons[1], buttons[2], buttons[3]},
                         ui.label{text = 'The screen', align = 'center', color = 'textMuted'},
                         ui.row{justify = 'spaceBetween', buttons[4], buttons[5], buttons[6]},

@@ -106,14 +106,14 @@ function RecycledLists:columns()
                 ui.button{id = 'shuffle', text = 'Shuffle', onClick = function() self:shuffle() end},
                 ui.button{id = 'jump', text = 'Go to item 150', onClick = function() self.list:scrollTo(150, {align = 'center'}) end},
             },
-            ui.collection{id = 'list', grow = 1, gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
+            ui.collection{id = 'list', grow = 1, height = 0, minHeight = 300, gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
                 header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
                 note = {template = ui.panel{padding = {12, 16},
-                    ui.row{gap = 16, ui.stack{width = 104, ui.icon{image = 'sprites/vector/leaf.svg', size = 36, align = 'center'}}, ui.label{part = 'title', bind = {text = 'title'}, grow = 1}},
+                    ui.row{gap = 16, ui.stack{width = layout.grown(104), ui.icon{image = 'sprites/vector/leaf.svg', size = 36, align = 'center'}}, ui.label{part = 'title', bind = {text = 'title'}, grow = 1}},
                 }},
                 entry = {template = ui.panel{padding = {12, 16},
                     ui.row{gap = 16,
-                        ui.badge{part = 'index', text = '', tone = 'accent', width = 104},
+                        ui.badge{part = 'index', text = '', tone = 'accent', width = layout.grown(104)},
                         ui.column{grow = 1, ui.label{part = 'title', bind = {text = 'title'}}, ui.label{part = 'caption', bind = {text = 'caption'}, font = 'caption', color = 'textMuted'}},
                     },
                 }},
@@ -133,7 +133,7 @@ function RecycledLists:columns()
                     self.gui:set('tiles', {layout = event.value})
                     self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
                 end},
-                ui.collection{id = 'tiles', grow = 1, layout = 'staggered', minCellSize = 190, gap = 10, selection = 'multiple', types = {
+                ui.collection{id = 'tiles', grow = 1, height = 0, minHeight = 300, layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
                     header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},
                     tile = {template = ui.card{gap = 4, padding = {12, 16},
                         ui.label{part = 'title', bind = {text = 'title'}},
@@ -145,8 +145,8 @@ function RecycledLists:columns()
                 end},
             }),
             layout.section('Horizontal shelf', {
-                ui.collection{id = 'shelf', axis = 'horizontal', height = 150, gap = 12, snap = 'item', rememberFocus = true, types = {
-                    shell = {template = ui.card{width = 180, gap = 4,
+                ui.collection{id = 'shelf', axis = 'horizontal', height = layout.grown(150), gap = 12, snap = 'item', rememberFocus = true, types = {
+                    shell = {template = ui.card{width = layout.grown(180), gap = 4,
                         ui.label{part = 'title', bind = {text = 'title'}},
                         ui.contextMenu{part = 'menu', items = {{id = 'polish', text = 'Polish'}, {id = 'sell', text = 'Sell'}}, ui.button{part = 'more', text = 'More', variant = 'link'}},
                     }},

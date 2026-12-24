@@ -63,7 +63,7 @@ function LongLists:loadPage(first, count)
 end
 
 function LongLists:columns()
-    return layout.columns{
+    return layout.sideBySide{
         layout.section('A hundred thousand entries', {grow = 3, align = 'stretch',
             ui.collection{id = 'entries', grow = 1, gap = 4, scrollbar = true, placeholder = 'loading', focusAlign = 'center', types = {
                 entry = {template = ui.panel{padding = {10, 16},
