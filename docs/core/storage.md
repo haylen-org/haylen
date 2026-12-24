@@ -466,8 +466,8 @@ class Game final : public core::Application {
 
 A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed. The error of `decode` decides what the storage makes of the file:
 
-- The error `invalid` says that the bytes are damaged, such as a file that somebody changed. A [save slot](#save-slots) then takes its backup, and the log shows the sentence of `decode`.
-- Every other error, such as `failed`, says that the codec cannot read now, such as before the first unlock of the device hands it its key. The read fails, a write of the slot fails too, and the file stays as it is.
+- The error `invalid` says that the bytes are damaged, such as a file that somebody changed. A [save slot](#save-slots) then takes its backup, the preferences start empty, and the log shows the sentence of `decode`.
+- Every other error, such as `failed`, says that the codec cannot read now, such as before the first unlock of the device hands it its key. The read fails, a write of the slot fails too, and the file stays as it is. Preferences that could not be read as the app started begin with defaults, and a save reads their file again first and adds what changed to it.
 
 The codec also keeps these rules:
 

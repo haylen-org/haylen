@@ -18,6 +18,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -29,6 +30,7 @@
 #include "haylen/storage/FileCodecClient.hpp"
 #include "haylen/storage/FileCodecProvider.hpp"
 #include "haylen/storage/FilesClient.hpp"
+#include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/SaveSlotsClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
@@ -216,6 +218,36 @@ TEST_F(StorageFilesTest, ASlotThatTheCodecCannotReadNowStaysAsItIs) {
 
     *keyless = false;
     EXPECT_EQ(saves.read("hero"), (core::Json{{"level", 2}}));
+}
+
+// An app that starts before the codec has its key goes on with defaults, and what the person chose in earlier runs survives its saves.
+TEST_F(StorageFilesTest, PreferencesThatTheCodecCannotReadNowAreNotReplaced) {
+    const test::TemporaryDirectory directory;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
+    const auto keyless = std::make_shared<std::atomic<bool>>(false);
+    Codec codec(keyless);
+    storage.setCodec(codec.getClient());
+    Preferences chosen(storage);
+    chosen.set("audio.music", 0.5);
+    chosen.set("name", "Ana");
+    chosen.set("tips", {{"seen", 3}});
+    chosen.set("window", {{"width", 800}, {"height", 600}});
+    chosen.save();
+
+    *keyless = true;
+    Preferences started(storage);
+    EXPECT_THROW(started.load(), core::ContractError);
+    started.set("audio.effects", 0.25);
+    started.remove("tips");
+    started.set("window", {{"width", 1024}});
+    EXPECT_THROW(started.save(), core::ContractError);
+
+    *keyless = false;
+    started.save();
+    Preferences later(storage);
+    later.load();
+    EXPECT_EQ(later.getValues(), (core::Json{{"audio", {{"music", 0.5}, {"effects", 0.25}}}, {"name", "Ana"}, {"window", {{"width", 1024}}}}));
 }
 
 TEST_F(StorageFilesTest, AnAddressReadsAFileOfTheStorageAsAnAsset) {

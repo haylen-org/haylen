@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -122,7 +123,8 @@ void StoragePlugin::start(core::Engine& engine) {
     try {
         preferences->load();
     } catch (const std::exception& error) {
-        core::Log::warning("{} The app starts with default preferences, and the next save replaces the file.", core::ExceptionText::describe(error));
+        const std::string_view next = preferences->isUnread() ? "each save reads the file again first and adds what changed to it" : "the next save replaces the file";
+        core::Log::warning("{} The app starts with default preferences, and {}.", core::ExceptionText::describe(error), next);
     }
 
     try {

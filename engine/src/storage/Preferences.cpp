@@ -1,11 +1,13 @@
 #include "haylen/storage/Preferences.hpp"
 
+#include <exception>
 #include <mutex>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/StoredText.hpp"
 
 namespace haylen::storage {
 
@@ -31,16 +33,14 @@ std::vector<std::string> Preferences::splitKey(std::string_view key) {
 }
 
 void Preferences::load() {
-    if (!userStorage.exists(path)) {
-        values = core::Json::object();
-        dirty = false;
-        return;
-    }
-
-    core::Json stored = core::Json::parse(userStorage.readText(path), nullptr, false);
+    unread = !known;
+    core::Json stored = userStorage.exists(path) ? core::Json::parse(StoredText::read(userStorage, path), nullptr, false) : core::Json::object();
+    known = true;
+    unread = false;
     dirty = false;
+    changedKeys.clear();
 
-    if (stored.is_discarded() || !stored.is_object()) {
+    if (!stored.is_object()) {
         values = core::Json::object();
         throw std::runtime_error("The preferences file \"" + path + "\" is damaged.");
     }
@@ -48,7 +48,36 @@ void Preferences::load() {
     values = std::move(stored);
 }
 
+// The values in memory began empty when the file could not be read, so they hold only what the app set since. Each key that it set or removed takes the place of what the file holds, a whole group too.
+void Preferences::readAgain() {
+    if (!unread) {
+        return;
+    }
+
+    core::Json stored = userStorage.exists(path) ? core::Json::parse(StoredText::read(userStorage, path), nullptr, false) : core::Json::object();
+    known = true;
+    unread = false;
+    if (!stored.is_object()) {
+        return;
+    }
+
+    const core::Json changed = std::exchange(values, std::move(stored));
+    for (const std::string& key : std::exchange(changedKeys, {})) {
+        remove(key);
+    }
+
+    values.merge_patch(changed);
+}
+
+void Preferences::markChanged(std::string_view key) {
+    dirty = true;
+    if (unread) {
+        changedKeys.emplace(key);
+    }
+}
+
 void Preferences::save() {
+    readAgain();
     const std::uint64_t save = ++saves;
     {
         const std::scoped_lock lock(writes->mutex);
@@ -63,6 +92,12 @@ void Preferences::save() {
 
 // A write that waited in the queue while a later save reached the disk is left out, so it never puts older values back.
 core::TaskHandle Preferences::saveAsync(UserStorage::Done<void> done, core::Lifetime owner) {
+    try {
+        readAgain();
+    } catch (...) {
+        return userStorage.queue([failure = std::current_exception()] { std::rethrow_exception(failure); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+    }
+
     dirty = false;
     // clang-format off
     return userStorage.queue([&storage = userStorage, file = path, saved = values, save = ++saves, shared = writes] {
@@ -136,11 +171,15 @@ void Preferences::set(std::string_view key, core::Json value) {
     }
 
     (*node)[parts.back()] = std::move(value);
-    dirty = true;
+    markChanged(key);
 }
 
 bool Preferences::remove(std::string_view key) {
     const std::vector<std::string> parts = splitKey(key);
+    if (unread) {
+        markChanged(key);
+    }
+
     core::Json* node = &values;
     for (std::size_t index = 0; index + 1 < parts.size(); ++index) {
         const auto child = node->find(parts[index]);
@@ -157,6 +196,9 @@ bool Preferences::remove(std::string_view key) {
 }
 
 void Preferences::clear() {
+    known = true;
+    unread = false;
+    changedKeys.clear();
     values = core::Json::object();
     dirty = true;
 }

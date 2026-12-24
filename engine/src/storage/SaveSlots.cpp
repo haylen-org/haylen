@@ -8,11 +8,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/StoredText.hpp"
 
 namespace haylen::storage {
 
@@ -102,21 +102,14 @@ SaveSlots::Info SaveSlots::infoOf(std::string_view slot, const core::Json& saved
     return {.slot = std::string(slot), .savedAt = saved.at("savedAt").get<std::int64_t>(), .summary = saved.at("summary"), .version = saved.at("version").get<int>(), .revision = saved.at("revision").get<std::uint64_t>(), .recovered = recovered};
 }
 
-// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read. A file that the codec of the app answers with `invalid`, such as one that somebody changed, reads as no slot at all, so it counts as damaged like one whose checksum does not hold, while every other failure of the codec, such as a key that the system does not hand over yet, says nothing about the file and fails the call.
+// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read.
 std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     if (!userStorage.exists(path)) {
         return std::nullopt;
     }
 
     try {
-        return userStorage.readText(path);
-    } catch (const core::ContractError& refusal) {
-        if (refusal.getResult() != HAYLEN_RESULT_INVALID) {
-            throw;
-        }
-
-        core::Log::warning("The file \"{}\" of a save slot could not be decoded. {}", path, refusal.what());
-        return std::string();
+        return StoredText::read(userStorage, path);
     } catch (const std::runtime_error&) {
         if (userStorage.exists(path)) {
             throw;

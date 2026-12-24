@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,8 +21,10 @@ class Preferences final {
   public:
     explicit Preferences(UserStorage& storage, std::string file = "preferences.json");
 
-    // Replaces the values in memory with the stored file, or with nothing when there is no file yet. A file that cannot be read throws and keeps the values in memory.
+    // Replaces the values in memory with the stored file, or with nothing when there is no file yet. A damaged file throws and leaves no values. A file that cannot be read now throws and keeps the values in memory.
     void load();
+
+    // Writes the values. While the file of the first load could not be read, a save reads it again first and puts what the app set over it, or throws and leaves the file as it is.
     void save();
 
     // Writes a copy of the values with the other operations of the user storage on the I/O pool and answers on the frame thread. The values count as saved from the call until the write fails, which makes them unsaved again.
@@ -37,6 +40,11 @@ class Preferences final {
     [[nodiscard]] bool isDirty() const noexcept {
         return dirty || writes->failed.load();
     }
+
+    // Whether the file of the first load could not be read, so the values hold only what the app set since.
+    [[nodiscard]] bool isUnread() const noexcept {
+        return unread;
+    }
     [[nodiscard]] const core::Json& getValues() const noexcept {
         return values;
     }
@@ -49,6 +57,8 @@ class Preferences final {
         std::atomic<bool> failed = false;
     };
 
+    void readAgain();
+    void markChanged(std::string_view key);
     [[nodiscard]] static std::vector<std::string> splitKey(std::string_view key);
     [[nodiscard]] const core::Json* find(std::string_view key) const;
 
@@ -56,6 +66,13 @@ class Preferences final {
     std::string path;
     core::Json values = core::Json::object();
     bool dirty = false;
+
+    // Whether the values began with what the file held, and whether a load failed before that.
+    bool known = false;
+    bool unread = false;
+
+    // The keys that the app set or removed while the file is unread.
+    std::set<std::string> changedKeys;
 
     // Counts the calls that save, so the writes know their order.
     std::uint64_t saves = 0;

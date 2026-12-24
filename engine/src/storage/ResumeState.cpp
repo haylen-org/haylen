@@ -7,6 +7,7 @@
 
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/StoredText.hpp"
 
 namespace haylen::storage {
 
@@ -19,9 +20,10 @@ void ResumeState::load() {
         return;
     }
 
-    const core::Json stored = core::Json::parse(userStorage.readText(path), nullptr, false);
-    userStorage.remove(path);
-    userStorage.flush();
+    // A file that cannot be read now belongs to the run before, so it goes once this run came back or stopped, as its own would.
+    written = true;
+    const core::Json stored = core::Json::parse(StoredText::read(userStorage, path), nullptr, false);
+    discard();
     const auto savedAt = stored.is_object() ? stored.find("savedAt") : stored.end();
     if (stored.is_discarded() || !stored.is_object() || savedAt == stored.end() || !savedAt->is_number() || !stored.contains("value")) {
         throw std::runtime_error("The resume state \"" + path + "\" is damaged, so the app starts without it.");
