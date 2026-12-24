@@ -115,6 +115,7 @@ class PlayerTest : public ::testing::Test {
         AppPluginsMissed = 16,
         PipelinesMisplaced = 17,
         NextAppMissed = 18,
+        LaunchedAppKept = 19,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -771,6 +772,36 @@ class PlayerTest : public ::testing::Test {
     // The side in pixels that the window of the test of resizes grows to.
     static constexpr std::int32_t kGrownSide = 96;
 
+    // Plays an app that launches a folder without files, and tells whether the launched app shows its failure and whether a page that runs its project again then plays the first app with nothing to return to.
+    [[nodiscard]] static Outcome restartLauncher(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory launcher;
+        launcher.write("haylen.json", R"({"name": "Launcher"})");
+        const test::TemporaryDirectory launched;
+        std::string program = "haylen";
+        std::string package = launcher.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        startedEngines.back()->requestLaunch({.package = launched.getPath()});
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const core::Engine* shown = Player::getEngine();
+        const bool failed = Player::isPlaying() && shown->isLaunched() && shown->getError() != nullptr;
+
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        const core::Engine* running = Player::getEngine();
+        const bool returned = startedEngines.size() == 2 && running == startedEngines.back() && running->getConfig().name == "Launcher" && !running->isLaunched();
+        Player::cleanup();
+        return failed && returned ? Outcome::Clean : Outcome::LaunchedAppKept;
+    }
+
     // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -859,6 +890,12 @@ TEST_F(PlayerTest, KeepsALaunchedAppThroughEveryPressOfBack) {
 TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(driveThroughTheContract))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A launched folder without files fails like any package that cannot play, and what runs the project of the process again, such as a page, plays its first app instead of the one that it launched.
+TEST_F(PlayerTest, PlaysTheFirstAppAgainWhateverAppItLaunched) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(restartLauncher))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // A GPU device that stops working gives way to a replacement at the start of the next frame, on which the app goes on with its state and hears what it missed in its order, and a replacement that stops working within moments ends the app with the status 1.

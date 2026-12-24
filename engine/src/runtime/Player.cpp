@@ -175,11 +175,31 @@ void Player::restart(std::shared_ptr<io::Package> source) {
 
 void Player::restart(const std::function<std::shared_ptr<io::Package>()>& open) {
     Player& runtime = getCurrent();
+    runtime.endLaunched();
     runtime.replace(runtime.load(open));
 }
 
 void Player::restart() {
-    restart(getCurrent().package);
+    Player& runtime = getCurrent();
+    runtime.endLaunched();
+    runtime.restartApp();
+}
+
+// The app that plays starts again as it started, so one that another app launched still returns to it.
+void Player::restartApp() {
+    replace(load([this] { return package; }));
+}
+
+// The engine of the launched app closes before its development session ends, since the plugins of that engine hold it.
+void Player::endLaunched() {
+    if (!launches.isLaunched()) {
+        return;
+    }
+
+    close();
+    while (launches.isLaunched()) {
+        package = launches.pop().package;
+    }
 }
 
 void Player::stage(std::shared_ptr<io::Package> source) {
@@ -192,7 +212,9 @@ DevelopmentSession* Player::getDevelopmentSession() noexcept {
 }
 
 io::OverlayPackage& Player::getOverlay() {
-    auto* overlay = dynamic_cast<io::OverlayPackage*>(getCurrent().package.get());
+    const Player& runtime = getCurrent();
+    const std::shared_ptr<io::Package>& first = runtime.launches.isLaunched() ? runtime.launches.getFirstPackage() : runtime.package;
+    auto* overlay = dynamic_cast<io::OverlayPackage*>(first.get());
     if (overlay == nullptr) {
         throw std::runtime_error("The app plays a protected release, whose files a page never edits.");
     }
@@ -202,10 +224,11 @@ io::OverlayPackage& Player::getOverlay() {
 
 void Player::stop() {
     Player& runtime = getCurrent();
+    runtime.endLaunched();
     runtime.replace(runtime.makeStopped(std::make_shared<io::MemoryPackage>("stopped")));
 }
 
-// The pipelines belong to the app that the process installed, in the folder of its caches, and an app that was updated starts new files, since its build and the version of the plugin contract, which grows with the engine, name them. An app without an identifier keeps no files.
+// The pipelines belong to the app that plays, in the folder of its caches, and an app that was updated starts new files, since its build and the version of the plugin contract, which grows with the engine, name them. An app without an identifier keeps no files.
 std::optional<gpu::PipelineFile::Location> Player::findPipelineCache(const core::AppConfig& config) {
     if (config.identifier.empty()) {
         return std::nullopt;
@@ -279,7 +302,7 @@ void Player::replaceLostDevice() {
 void Player::restoreGraphics() {
     if (!engine->getGraphics().canRestore(*openedDevice)) {
         core::Log::warning("The app starts again, since the GPU that took the place of the lost one is another one, runs another graphics API or has other capabilities.");
-        restart();
+        restartApp();
         return;
     }
 
@@ -478,7 +501,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
     App app;
     try {
         std::shared_ptr<io::Package> source = withOverlay(open());
-        if (source->list("").empty()) {
+        if (source->list("").empty() && !launches.isLaunched()) {
             core::Log::info("The package \"{}\" holds no files, so no app plays until it gets some.", source->getName());
             return makeStopped(std::move(source));
         }
@@ -518,7 +541,7 @@ std::unique_ptr<core::Application> Player::createApplication(std::string_view ki
     return getKernel().getApplications().create(kind);
 }
 
-// A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone. In development the application of the program prepares the session for the apps to come, since the debugger takes requests before the first one.
+// A package without files that no app launched has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone. In development the application of the program prepares the session for the apps to come, since the debugger takes requests before the first one.
 Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     if (DevelopmentSession* session = launches.getDevelopmentSession(); session != nullptr && session->getExtension() == nullptr) {
         session->prepare(*getKernel().getProgram().createApplication());
@@ -617,7 +640,7 @@ void Player::frame(double seconds) {
 
     // A restart or a launch happens between frames, where no engine code is on the stack.
     if (runtime.engine->isRestartRequested()) {
-        restart();
+        runtime.restartApp();
     } else if (const std::optional<core::Engine::Launch>& request = runtime.engine->getLaunchRequest()) {
         runtime.launchPackage(*request);
     }

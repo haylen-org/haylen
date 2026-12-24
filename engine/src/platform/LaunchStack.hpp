@@ -31,6 +31,11 @@ class LaunchStack final {
         return !launchers.empty();
     }
 
+    // The package of the first app of the process, which only an app that another one launched asks for.
+    [[nodiscard]] const std::shared_ptr<io::Package>& getFirstPackage() const noexcept {
+        return launchers.front().package;
+    }
+
     // The arguments that the launch of the process gave the first app, which an app that another app launched never has.
     [[nodiscard]] std::span<const std::string> getArguments() const noexcept {
         return current.arguments;

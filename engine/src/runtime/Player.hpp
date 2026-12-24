@@ -118,17 +118,17 @@ class Player final {
     // The status that the last app quit with, or 1 when the engine could not start, which desktop processes exit with.
     [[nodiscard]] static int getExitStatus() noexcept;
 
-    // Replaces the running app with another package, as if the app had started with it. The window stays open, and a package that fails to open or load shows its error on screen.
+    // Replaces the running app, and every app that launched it, with another package, as if the process had started with it. The window stays open, and a package that fails to open or load shows its error on screen.
     static void restart(std::shared_ptr<io::Package> source);
     static void restart(const std::function<std::shared_ptr<io::Package>()>& open);
 
-    // Starts the last playing app again from its package, which reloads every script.
+    // Starts the app of the process again from its package, which reloads every script, and ends the apps that it launched.
     static void restart();
 
     // Stops the running app and makes the package the one that `restart` starts, such as an empty package that a page fills file by file.
     static void stage(std::shared_ptr<io::Package> source);
 
-    // The overlay of the package that `restart` starts, whose files a page replaces. Throws for a protected release, which plays without one.
+    // The overlay of the package that `restart` starts, whose files a page replaces, also while an app that it launched plays. Throws for a protected release, which plays without one.
     [[nodiscard]] static io::OverlayPackage& getOverlay();
 
     // The development session of the process, or null when it plays the app the way it ships.
@@ -137,7 +137,7 @@ class Player final {
     // Whether the Lua debugger halts the app inside a frame, while the events that reach the player wait for the frames after the halt and the platform layer runs no frame.
     [[nodiscard]] static bool isHalted() noexcept;
 
-    // Ends the running app and leaves an empty screen until the next restart.
+    // Ends the running app, and every app that launched it, and leaves an empty screen until the next restart.
     static void stop();
 
     // Ends the player of the process and closes its window, such as when the page that hosts the web runtime disposes of it, which no app follows.
@@ -220,6 +220,8 @@ class Player final {
     void launchWhenReady();
     void close() noexcept;
     void replace(App app);
+    void restartApp();
+    void endLaunched();
     void enableDevelopment(std::optional<std::filesystem::path> folder, std::string server);
     void launchPackage(const core::Engine::Launch& request);
     void returnToLauncher();
