@@ -45,7 +45,7 @@ TEST(Physics3DTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     debugging.draw(draw.getClient());
     EXPECT_GT(draw.getLines().size(), 0U);
 
-    fixture.runLua("world, place = nil, nil collectgarbage() collectgarbage()");
+    fixture.runLua("place:destroy()");
     draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_TRUE(draw.getLines().empty());
