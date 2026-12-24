@@ -33,6 +33,15 @@ float Theme::readAmount(const core::JsonReader& value) {
     return value.readFloat(0.0F, std::numeric_limits<float>::max());
 }
 
+float Theme::readPositive(const core::JsonReader& value) {
+    const float number = value.readFloat();
+    if (number <= 0.0F) {
+        value.fail("a number above 0");
+    }
+
+    return number;
+}
+
 // Insets are one number for every side, two for the vertical and horizontal sides, or four from the top clockwise.
 math::Insets Theme::readInsets(const core::JsonReader& value) {
     if (value.getValue().is_number()) {
@@ -94,17 +103,20 @@ Theme::Image Theme::readImage(const core::JsonReader& value, const TextureLoader
 
         image.slice = graphics2d::NineSlice2D::fromPieces(texture, rects);
     } else if (!image.whole) {
-        const math::Rect2D area = source ? readRect(*source) : math::Rect2D{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
+        const math::Rect2D whole{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
+        const math::Rect2D asked = source ? readRect(*source) : whole;
+        const math::Rect2D area = asked.isEmpty() ? whole : asked;
         const math::Insets borders = slice ? readInsets(*slice) : math::Insets{};
+        if (borders.getHorizontal() > area.width || borders.getVertical() > area.height) {
+            slice->failBecause("does not fit inside the picture. The left and right borders together take at most its width, and the top and bottom borders at most its height.");
+        }
+
         image.slice = graphics2d::NineSlice2D::fromBorders(texture, area, borders);
     }
 
     value.readInto("fill", image.slice.fill);
     if (const std::optional<core::JsonReader> scale = value.find("scale")) {
-        image.scale = readAmount(*scale);
-        if (image.scale <= 0.0F) {
-            scale->fail("a number above 0");
-        }
+        image.scale = readPositive(*scale);
     }
 
     if (const std::optional<core::JsonReader> padding = value.find("padding")) {
@@ -369,9 +381,15 @@ void Theme::readFonts(Theme& theme, const core::JsonReader& section) {
         const core::JsonReader font = section.at(key);
         font.requireObject({"font", "size", "bold", "italic", "ligatures"});
         FontStyle style = theme.getFont(*role);
-        font.readInto("font", style.font);
+        if (const std::optional<core::JsonReader> family = font.find("font")) {
+            style.font = family->readText();
+            if (style.font.empty()) {
+                family->fail("the name of a font");
+            }
+        }
+
         if (const std::optional<core::JsonReader> size = font.find("size")) {
-            style.size = readAmount(*size);
+            style.size = readPositive(*size);
         }
 
         font.readInto("bold", style.bold);
@@ -662,7 +680,7 @@ void Theme::readElevations(Theme& theme, const core::JsonReader& section) {
         }
 
         if (const std::optional<core::JsonReader> tint = entry.find("tint")) {
-            elevation.tint = readAmount(*tint);
+            elevation.tint = tint->readFloat(0.0F, 1.0F);
         }
 
         theme.setElevation(level, elevation);
@@ -735,7 +753,7 @@ void Theme::readMotion(Theme& theme, const core::JsonReader& section) {
         SpringValues spring = theme.getSpring(*token);
         for (const auto& [field, member] : {std::pair{"stiffness", &spring.stiffness}, std::pair{"damping", &spring.damping}, std::pair{"mass", &spring.mass}}) {
             if (const std::optional<core::JsonReader> number = entry.find(field)) {
-                *member = readAmount(*number);
+                *member = readPositive(*number);
             }
         }
 
@@ -761,7 +779,7 @@ void Theme::readTypeScale(Theme& theme, const core::JsonReader& section) {
         }
 
         if (const std::optional<core::JsonReader> size = step.find("size")) {
-            style.size = readAmount(*size);
+            style.size = readPositive(*size);
         }
 
         if (const std::optional<core::JsonReader> weight = step.find("weight")) {
@@ -792,7 +810,7 @@ void Theme::readForcedColors(Theme& theme, const core::JsonReader& section) {
 
         entry.requireObject({"color", "alpha"});
         const platform::SystemColors::Role color = entry.at("color").readName<platform::SystemColors::Role>();
-        const float alpha = entry.find("alpha") ? readAmount(entry.at("alpha")) : 1.0F;
+        const float alpha = entry.find("alpha") ? entry.at("alpha").readFloat(0.0F, 1.0F) : 1.0F;
         theme.setForcedColor(*role, {.color = color, .alpha = alpha});
     }
 }

@@ -910,6 +910,9 @@ class Theme final {
 
     // A number of 0 or more, such as a metric, a size or a duration.
     [[nodiscard]] static float readAmount(const core::JsonReader& value);
+
+    // A number above 0, such as the size of a font or the scale of a picture.
+    [[nodiscard]] static float readPositive(const core::JsonReader& value);
     [[nodiscard]] static math::Insets readInsets(const core::JsonReader& value);
     [[nodiscard]] static math::Rect2D readRect(const core::JsonReader& value);
     static void checkTiles(const Image& image, const core::JsonReader& value);

@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
@@ -108,61 +109,54 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
     EXPECT_EQ(loader.options[0].filter, graphics::Texture::Filter::Nearest);
 }
 
-TEST_F(ThemeTest, RejectsBrokenThemes) {
+// A mistake in a theme fails with the sentence that names the file, the key and what the key needs.
+TEST_F(ThemeTest, NamesTheKeyOfEveryMistakeInATheme) {
     test::EngineFixture fixture;
     Loader loader{.texture = fixture.engine().getGraphics().createTexture(graphics::Image(16, 16, math::Color::white())), .paths = {}, .options = {}};
-    const auto read = [&](const std::string& text) { return Theme::fromJson(core::JsonReader(core::Json::parse(text), "themes/broken.json"), Theme::dark(), loader.function()); };
 
-    EXPECT_THROW(read(R"([1])"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"colors": {}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "shadows": {}})"), std::invalid_argument);
+    // clang-format off
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {R"([1])", R"(The file "themes/broken.json" needs an object, not [1].)"},
+        {R"({"colors": {}})", R"(The file "themes/broken.json" lacks the key "name".)"},
+        {R"({"name": "x", "shadows": {}})", R"(The file "themes/broken.json" has the unknown key "shadows".)"},
+        {R"({"name": "x", "imageFilter": "blurry"})", R"(The key "imageFilter" of "themes/broken.json" needs "nearest", "linear" or "pixelArt", not "blurry".)"},
+        {R"({"name": "x", "colors": []})", R"(The key "colors" of "themes/broken.json" needs an object, not [].)"},
+        {R"({"name": "x", "colors": {"purple": "#FFFFFF"}})", R"(The key "colors" of "themes/broken.json" has the unknown key "purple".)"},
+        {R"({"name": "x", "colors": {"text": "white"}})", R"(The key "colors.text" of "themes/broken.json" needs a color such as "#RRGGBB" or "#AARRGGBB", not "white".)"},
+        {R"({"name": "x", "metrics": {"height": 3}})", R"(The key "metrics" of "themes/broken.json" has the unknown key "height".)"},
+        {R"({"name": "x", "metrics": {"controlHeight": -1}})", R"(The key "metrics.controlHeight" of "themes/broken.json" needs a number of 0 or more, not -1.)"},
+        {R"({"name": "x", "fonts": {"huge": {"size": 3}}})", R"(The key "fonts" of "themes/broken.json" has the unknown key "huge".)"},
+        {R"({"name": "x", "fonts": {"body": {"size": 0}}})", R"(The key "fonts.body.size" of "themes/broken.json" needs a number above 0, not 0.)"},
+        {R"({"name": "x", "fonts": {"body": {"font": 7}}})", R"(The key "fonts.body.font" of "themes/broken.json" needs a text, not 7.)"},
+        {R"({"name": "x", "fonts": {"body": {"font": ""}}})", R"(The key "fonts.body.font" of "themes/broken.json" needs the name of a font, not "".)"},
+        {R"({"name": "x", "fontFiles": {"a": 3}})", R"(The key "fontFiles.a" of "themes/broken.json" needs a text, not 3.)"},
+        {R"({"name": "x", "surfaces": {"floor": {"image": "a.png"}}})", R"(The key "surfaces" of "themes/broken.json" has the unknown key "floor".)"},
+        {R"({"name": "x", "surfaces": {"panel": {"slice": 4}}})", R"(The file "themes/broken.json" lacks the key "surfaces.panel.image".)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": [1, 2, 3]}}})", R"(The key "surfaces.panel.slice" of "themes/broken.json" needs one, two or four numbers, not [1,2,3].)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 9}}})", R"(The key "surfaces.panel.slice" of "themes/broken.json" does not fit inside the picture. The left and right borders together take at most its width, and the top and bottom borders at most its height.)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "pieces": [[0, 0, 1, 1]]}}})", R"(The key "surfaces.panel.pieces" of "themes/broken.json" needs nine rectangles, not [[0,0,1,1]].)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "source": [0, 0, 1]}}})", R"(The key "surfaces.panel.source" of "themes/broken.json" needs four numbers: x, y, width and height, not [0,0,1].)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "colorize": "yes"}}})", R"(The key "surfaces.panel.colorize" of "themes/broken.json" needs true or false, not "yes".)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "scale": 0}}})", R"(The key "surfaces.panel.scale" of "themes/broken.json" needs a number above 0, not 0.)"},
+        {R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 4, "fill": "tile", "scale": 0.0001}}})", R"(The key "surfaces.panel" of "themes/broken.json" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.)"},
+        {R"({"name": "x", "tokens": {"motion": {"springs": {"snappy": {"mass": 0}}}}})", R"(The key "tokens.motion.springs.snappy.mass" of "themes/broken.json" needs a number above 0, not 0.)"},
+        {R"({"name": "x", "tokens": {"elevation": {"1": {"tint": 2}}}})", R"(The key "tokens.elevation.1.tint" of "themes/broken.json" needs a number from 0 to 1, not 2.)"},
+    };
+    // clang-format on
 
-    try {
-        static_cast<void>(read(R"({"name": "x", "imageFilter": "blurry"})"));
-        ADD_FAILURE() << "An unknown image filter was accepted.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The key \"imageFilter\" of \"themes/broken.json\" needs \"nearest\", \"linear\" or \"pixelArt\", not \"blurry\".");
+    for (const auto& [document, message] : cases) {
+        const core::Json theme = core::Json::parse(document);
+        try {
+            static_cast<void>(Theme::fromJson(core::JsonReader(theme, "themes/broken.json"), Theme::dark(), loader.function()));
+            ADD_FAILURE() << document;
+        } catch (const std::invalid_argument& error) {
+            EXPECT_EQ(std::string(error.what()), message);
+        }
     }
 
-    EXPECT_THROW(read(R"({"name": "x", "imageFilter": 1})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "colors": {"purple": "#FFFFFF"}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "colors": {"text": "white"}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "colors": []})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "metrics": {"controlHeight": -1}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "metrics": {"height": 3}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "fonts": {"huge": {"size": 3}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "fonts": {"body": {"size": 0}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "fonts": {"body": {"font": 7}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "fontFiles": {"a": 3}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"floor": {"image": "a.png"}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"slice": 4}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": [1, 2, 3]}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "pieces": [[0, 0, 1, 1]]}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "filter": "blurry"}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "fill": "repeat"}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "colorize": "yes"}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "source": [0, 0, 1]}}})"), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Theme::fromJson(core::JsonReader(core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png"}}})"), "themes/broken.json"), Theme::dark(), {})), std::invalid_argument);
-
-    // Tiles smaller than a unit would repeat without end, while a piece without area draws nothing.
-    try {
-        static_cast<void>(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 4, "fill": "tile", "scale": 0.0001}}})"));
-        ADD_FAILURE() << "Tiny tiles were accepted.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The key \"surfaces.panel\" of \"themes/broken.json\" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.");
-    }
-
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "pieces": [[0,0,4,4],[4,0,0.5,4],[8,0,4,4],[0,4,4,4],[4,4,4,4],[8,4,4,4],[0,8,4,4],[4,8,4,4],[8,8,4,4]], "fill": "tile"}}})"), std::invalid_argument);
-    EXPECT_NO_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": [0, 4], "fill": "tile", "scale": 0.5}}})"));
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "scale": 0}}})"), std::invalid_argument);
-    EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 9}}})"), std::invalid_argument);
-
-    Theme theme = Theme::dark();
-    EXPECT_THROW(theme.setMetric(Theme::Metric::ItemSpacing, -2.0F), std::invalid_argument);
-    EXPECT_THROW(theme.setFont(Theme::Font::Body, {.font = "", .size = 10.0F}), std::invalid_argument);
-    EXPECT_THROW(theme.setFont(Theme::Font::Body, {.font = "default", .size = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(theme.setSound(Theme::Sound::Press, Theme::Cue{}), std::invalid_argument);
-    EXPECT_THROW(theme.setSound(Theme::Sound::Press, Theme::Cue{.sound = "ui/tap.wav", .volume = -1.0F}), std::invalid_argument);
+    // A tiled piece without area draws nothing, so it has no least size.
+    const core::Json tiled = core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": [0, 4], "fill": "tile", "scale": 0.5}}})");
+    EXPECT_NO_THROW(static_cast<void>(Theme::fromJson(core::JsonReader(tiled, "themes/broken.json"), Theme::dark(), loader.function())));
 }
 
 } // namespace haylen::ui

@@ -3330,9 +3330,11 @@ Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnot
 - `The key "imageFilter" of "<path>" needs "nearest", "linear" or "pixelArt", not <value>.`, and the same for `scrollPhysics`, `tokens.density`, the `filter` and `fill` of surfaces and the colors of `forcedColors`.
 - `The key "highContrast" of "<path>" needs the name of a theme or false, not <value>.`
 - `The key "colors.<name>" of "<path>" needs a color such as "#RRGGBB" or "#AARRGGBB", not <value>.`, and `The key "colors.<name>" of "<path>" names the palette color "<color>", which the palette of the theme does not hold.`
-- `The key "metrics.<name>" of "<path>" needs a number of 0 or more, not <value>.`, and the same for sizes, durations, lengths, tints and the other amounts of the theme.
+- `The key "metrics.<name>" of "<path>" needs a number of 0 or more, not <value>.`, and the same for durations, lengths and the other amounts of the theme.
+- `The key "fonts.<role>.size" of "<path>" needs a number above 0, not <value>.`, and the same for the sizes of the type scale and the numbers of a spring.
+- `The key "tokens.elevation.<level>.tint" of "<path>" needs a number from 0 to 1, not <value>.`, and the same for the `opacity` of a shadow and the `alpha` of a forced color.
 - `The key "fonts.<role>.bold" of "<path>" needs true or false, not <value>.`, and the same for `italic` and `ligatures`.
-- `A theme font needs a font name and a positive size.` for a role with an empty font name or a size of zero.
+- `The key "fonts.<role>.font" of "<path>" needs the name of a font, not "".`, and the same for the fonts of the type scale.
 - The errors of [surface images](#theme-surfaces) and of [theme sounds](#theme-sounds).
 
 A theme of `ui.addTheme` names `the table of "ui.addTheme"` in place of the file, such as `The key "colors.accent" of the table of "ui.addTheme" needs a color such as "#RRGGBB" or "#AARRGGBB", not "brown".`.
@@ -3687,7 +3689,7 @@ The size of a role is the size of its em square in UI units. The em square is th
 | `title` | `48` | Page header titles. |
 | `monospace` | `18` | The text of color fields, code and columns of numbers. |
 
-A font role with an empty font name or a size of zero raises `A theme font needs a font name and a positive size.`. A font name that no TrueType family of the font library answers and that `fontFiles` does not list makes `ui.addTheme` and `ui.loadTheme` fail.
+A font role with an empty font name or a size that is not above 0 raises the errors of [theme files](#theme-files). A font name that no TrueType family of the font library answers and that `fontFiles` does not list makes `ui.addTheme` and `ui.loadTheme` fail.
 
 #### Fonts
 
@@ -3784,6 +3786,7 @@ A surface image raises these errors, where `<surface>` is the key of the surface
 - `The key "<surface>.colorize" of "<path>" needs true or false, not <value>.`
 - `The key "<surface>.pieces" of "<path>" needs nine rectangles, not <value>.`, and `The key "<surface>.pieces[0]" of "<path>" needs four numbers: x, y, width and height, not <value>.`, the same for `source`.
 - `The key "<surface>.slice" of "<path>" needs one, two or four numbers, not <value>.`, the same for `padding`, and `The key "<surface>.slice[0]" of "<path>" needs a number of 0 or more, not <value>.` for a side that is negative.
+- `The key "<surface>.slice" of "<path>" does not fit inside the picture. The left and right borders together take at most its width, and the top and bottom borders at most its height.`
 - `The key "<surface>.scale" of "<path>" needs a number above 0, not <value>.`
 - `The key "<surface>.tint" of "<path>" needs a color such as "#RRGGBB" or "#AARRGGBB", not <value>.`
 - `The key "<surface>" of "<path>" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.`
@@ -7514,7 +7517,6 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The theme "<name>" styles the component "<kind>", which the UI does not know.` | Raised by [Theme files](#theme-files), as its section explains. |
 | `The theme has no color role named "<role>".` | Raised by `ui.themeColor`, as its section explains. |
 | `The theme has no metric named "<name>".` | Raised by `ui.themeMetric`, as its section explains. |
-| `A theme font needs a font name and a positive size.` | Raised by [Theme fonts](#theme-fonts), as its section explains. |
 | `The theme has no font role named "<role>".` | Raised by `ui.themeFont`, as its section explains. |
 | `The theme has no surface named "<surface>".` | Raised by `ui.themeSurface`, as its section explains. |
 | `The UI sound "<path>" could not be loaded.` | Raised by [Theme sounds](#theme-sounds), as its section explains. |
