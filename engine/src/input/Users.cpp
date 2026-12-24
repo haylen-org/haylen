@@ -15,18 +15,18 @@ void Users::start(const core::TypesClient& types, core::EventsClient value) {
     events = value;
 }
 
-const Users::User& Users::add(std::shared_ptr<ActionMap> actions, const Input& input, core::Lifetime owner) {
-    const ActionMap::Devices& devices = actions->getDevices();
-    checkPairing(0, devices);
-    const bool lost = isLost(devices, input);
+const Users::User& Users::add(std::shared_ptr<ActionMap> actions, const Pairing& pairing, const Input& input, core::Lifetime owner) {
+    checkPairing(0, pairing);
+    actions->setDevices(toDevices(pairing));
+    const bool lost = isLost(actions->getDevices(), input);
     return users.emplace_back(User{.id = next++, .actions = std::move(actions), .owner = std::move(owner), .lost = lost});
 }
 
-void Users::pair(std::uint32_t id, const ActionMap::Devices& devices, const Input& input) {
+void Users::pair(std::uint32_t id, const Pairing& pairing, const Input& input) {
     User& user = require(id);
-    checkPairing(id, devices);
-    user.actions->setDevices(devices);
-    user.lost = isLost(devices, input);
+    checkPairing(id, pairing);
+    user.actions->setDevices(toDevices(pairing));
+    user.lost = isLost(user.actions->getDevices(), input);
 }
 
 void Users::remove(std::uint32_t id) noexcept {
@@ -80,12 +80,8 @@ void Users::update(const Input& input) {
 }
 
 // A device belongs to one user at a time, so the keyboard, the mouse and each gamepad read the actions of one player alone.
-void Users::checkPairing(std::uint32_t id, const ActionMap::Devices& devices) const {
-    if (devices.gamepads == ActionMap::Devices::Gamepads::Every) {
-        throw std::invalid_argument("A user pairs with one gamepad or none, never with every gamepad. Name its gamepad, such as {gamepad = 1}, or leave it out with {gamepad = false}.");
-    }
-
-    if (devices.gamepad >= Input::kMaxGamepads) {
+void Users::checkPairing(std::uint32_t id, const Pairing& pairing) const {
+    if (pairing.gamepad && *pairing.gamepad >= Input::kMaxGamepads) {
         throw std::invalid_argument(std::format("A user pairs with one of the gamepads from 1 to {}.", Input::kMaxGamepads));
     }
 
@@ -95,23 +91,35 @@ void Users::checkPairing(std::uint32_t id, const ActionMap::Devices& devices) co
         }
 
         const ActionMap::Devices& held = other.actions->getDevices();
-        if (devices.keyboard && held.keyboard) {
+        if (pairing.keyboard && held.keyboard) {
             throw std::invalid_argument(std::format("The keyboard is paired with user {} already.", other.id));
         }
 
-        if (devices.mouse && held.mouse) {
+        if (pairing.mouse && held.mouse) {
             throw std::invalid_argument(std::format("The mouse is paired with user {} already.", other.id));
         }
 
-        if (devices.virtualControls && held.virtualControls && devices.virtualPrefix == held.virtualPrefix) {
-            throw std::invalid_argument(std::format("The virtual controls with the prefix \"{}\" are paired with user {} already. Give each user a \"virtualPrefix\" of its own.", devices.virtualPrefix, other.id));
+        if (pairing.virtualControls && held.virtualControls && pairing.virtualPrefix == held.virtualPrefix) {
+            throw std::invalid_argument(std::format("The virtual controls with the prefix \"{}\" are paired with user {} already. Give each user a \"virtualPrefix\" of its own.", pairing.virtualPrefix, other.id));
         }
 
-        const bool bothHoldGamepads = devices.gamepads == ActionMap::Devices::Gamepads::One && held.gamepads == ActionMap::Devices::Gamepads::One;
-        if (bothHoldGamepads && devices.gamepad == held.gamepad) {
-            throw std::invalid_argument(std::format("The gamepad {} is paired with user {} already.", devices.gamepad + 1, other.id));
+        const bool holdsGamepad = held.gamepads == ActionMap::Devices::Gamepads::One;
+        if (pairing.gamepad && holdsGamepad && *pairing.gamepad == held.gamepad) {
+            throw std::invalid_argument(std::format("The gamepad {} is paired with user {} already.", *pairing.gamepad + 1, other.id));
         }
     }
+}
+
+ActionMap::Devices Users::toDevices(const Pairing& pairing) {
+    using Gamepads = ActionMap::Devices::Gamepads;
+    return {
+        .keyboard = pairing.keyboard,
+        .mouse = pairing.mouse,
+        .gamepads = pairing.gamepad ? Gamepads::One : Gamepads::None,
+        .gamepad = pairing.gamepad.value_or(0),
+        .virtualControls = pairing.virtualControls,
+        .virtualPrefix = pairing.virtualPrefix,
+    };
 }
 
 bool Users::isLost(const ActionMap::Devices& devices, const Input& input) noexcept {

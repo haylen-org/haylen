@@ -4,6 +4,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/Users.hpp"
 #include "haylen/input/UsersProvider.hpp"
 
 namespace haylen::core {
@@ -33,7 +34,7 @@ class UsersService final : public input::UsersProvider {
     [[nodiscard]] std::uint32_t getGamepadUser(std::uint32_t gamepad) noexcept override;
     [[nodiscard]] bool isLost(std::uint32_t user) override;
 
-    [[nodiscard]] static input::ActionMap::Devices toDevices(const input::UsersClient::Pairing& pairing);
+    [[nodiscard]] static input::Users::Pairing toPairing(const input::UsersClient::Pairing& pairing);
 
   private:
     input::ActionMaps& actions;

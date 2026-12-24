@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/input/Users.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -30,6 +31,8 @@ class UserBinding final {
     [[nodiscard]] static haylen::input::Users& getUsers(lua_State* L);
     // Returns the user of the handle at index 1 and throws for a user that was removed or whose owner ended.
     [[nodiscard]] static const haylen::input::Users::User& requireUser(lua_State* L);
+    // Reads `{keyboard, mouse, gamepad, virtual, virtualPrefix}` of the table at the index, of which a user holds only what it names.
+    [[nodiscard]] static haylen::input::Users::Pairing readPairing(lua_State* L, const lua::Options& fields, int index);
     static void push(lua_State* L, std::uint32_t id);
 
     static int addUser(lua_State* L);

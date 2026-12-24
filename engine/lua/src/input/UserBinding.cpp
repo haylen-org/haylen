@@ -7,6 +7,7 @@
 #include <format>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -38,28 +39,38 @@ const haylen::input::Users::User& UserBinding::requireUser(lua_State* L) {
     return *found;
 }
 
+haylen::input::Users::Pairing UserBinding::readPairing(lua_State* L, const lua::Options& fields, int index) {
+    using Gamepads = haylen::input::ActionMap::Devices::Gamepads;
+    haylen::input::ActionMap::Devices devices{.keyboard = false, .mouse = false, .gamepads = Gamepads::None, .virtualControls = false};
+    ActionMapBinding::readDevices(L, fields, index, devices);
+    return {
+        .keyboard = devices.keyboard,
+        .mouse = devices.mouse,
+        .gamepad = devices.gamepads == Gamepads::One ? std::optional(devices.gamepad) : std::nullopt,
+        .virtualControls = devices.virtualControls,
+        .virtualPrefix = std::move(devices.virtualPrefix),
+    };
+}
+
 void UserBinding::push(lua_State* L, std::uint32_t id) {
     lua::Userdata::emplace<Handle>(L, Handle{.id = id});
 }
 
 // Adds a user with `addUser({keyboard, mouse, gamepad, virtual, virtualPrefix, actions, owner})`, which pairs only the devices that the options name and reads its actions from the document or file of `actions`.
 int UserBinding::addUser(lua_State* L) {
-    haylen::input::ActionMap::Devices devices{.keyboard = false, .mouse = false, .gamepads = haylen::input::ActionMap::Devices::Gamepads::None, .gamepad = 0, .virtualControls = false, .virtualPrefix = {}};
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {ActionMapBinding::kDeviceOptions, kUserOptions});
-    if (fields) {
-        ActionMapBinding::readDevices(L, *fields, 1, devices);
-    }
+    const haylen::input::Users::Pairing pairing = fields ? readPairing(L, *fields, 1) : haylen::input::Users::Pairing{};
 
     const int owner = lua::Owners::pushOwner(L, fields);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const std::shared_ptr<haylen::input::ActionMap> map = engine.getService<haylen::input::ActionMaps>().create(devices);
+    const std::shared_ptr<haylen::input::ActionMap> map = engine.getService<haylen::input::ActionMaps>().create({});
     if (!lua_isnoneornil(L, 1) && lua_getfield(L, 1, "actions") != LUA_TNIL) {
         ActionMapBinding::load(L, *map, lua_gettop(L));
     }
 
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    const std::uint32_t added = getUsers(L).add(map, engine.getService<haylen::input::Input>(), lifetime).id;
+    const std::uint32_t added = getUsers(L).add(map, pairing, engine.getService<haylen::input::Input>(), lifetime).id;
     push(L, added);
     lua::Owners::hold(L, owner);
     return 1;
@@ -116,9 +127,7 @@ int UserBinding::pair(lua_State* L) {
     const std::uint32_t user = lua::Userdata::check<Handle>(L, 1).id;
     luaL_checktype(L, 3, LUA_TTABLE);
     const lua::Options fields(L, 3, {ActionMapBinding::kDeviceOptions});
-    haylen::input::ActionMap::Devices devices{.keyboard = false, .mouse = false, .gamepads = haylen::input::ActionMap::Devices::Gamepads::None, .gamepad = 0, .virtualControls = false, .virtualPrefix = {}};
-    ActionMapBinding::readDevices(L, fields, 3, devices);
-    getUsers(L).pair(user, devices, lua::Runtime::getEngine(L).getService<haylen::input::Input>());
+    getUsers(L).pair(user, readPairing(L, fields, 3), lua::Runtime::getEngine(L).getService<haylen::input::Input>());
     return 0;
 }
 

@@ -60,12 +60,8 @@ class UsersTest : public ::testing::Test {
         return engine->getService<Input>();
     }
 
-    [[nodiscard]] static ActionMap::Devices pairing(std::size_t gamepad) {
-        return {.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::One, .gamepad = gamepad, .virtualControls = false, .virtualPrefix = {}};
-    }
-
-    [[nodiscard]] std::shared_ptr<ActionMap> map(const ActionMap::Devices& devices) const {
-        return engine->getService<ActionMaps>().create(devices);
+    const Users::User& add(const Users::Pairing& pairing, const core::Lifetime& lifetime) const {
+        return users().add(engine->getService<ActionMaps>().create({}), pairing, input(), lifetime);
     }
 
     [[nodiscard]] static ActionMap::Action jump() {
@@ -87,10 +83,10 @@ class UsersTest : public ::testing::Test {
 
 // Two users paired with two gamepads read the presses of their own gamepad alone, and a gamepad belongs to one user at a time.
 TEST_F(UsersTest, PairsTwoUsersWithTwoGamepads) {
-    const Users::User& first = users().add(map(pairing(0)), input(), owner.getLifetime());
+    const Users::User& first = add({.gamepad = 0}, owner.getLifetime());
     const std::uint32_t firstId = first.id;
     first.actions->define(jump());
-    const Users::User& second = users().add(map(pairing(1)), input(), owner.getLifetime());
+    const Users::User& second = add({.gamepad = 1}, owner.getLifetime());
     const std::uint32_t secondId = second.id;
     second.actions->define(jump());
     EXPECT_NE(firstId, secondId);
@@ -105,31 +101,30 @@ TEST_F(UsersTest, PairsTwoUsersWithTwoGamepads) {
     EXPECT_FALSE(users().findUser(firstId)->actions->isPressed("jump"));
     EXPECT_TRUE(users().findUser(secondId)->actions->isPressed("jump"));
 
-    EXPECT_THROW(users().add(map(pairing(1)), input(), {}), std::invalid_argument);
-    EXPECT_THROW(users().pair(firstId, pairing(1), input()), std::invalid_argument);
-    EXPECT_THROW(users().add(map(ActionMap::Devices{}), input(), {}), std::invalid_argument);
+    EXPECT_THROW(add({.gamepad = 1}, {}), std::invalid_argument);
+    EXPECT_THROW(users().pair(firstId, {.gamepad = 1}, input()), std::invalid_argument);
 
-    const ActionMap::Devices keyboard{.keyboard = true, .mouse = true, .gamepads = ActionMap::Devices::Gamepads::None, .gamepad = 0, .virtualControls = false, .virtualPrefix = {}};
+    const Users::Pairing keyboard{.keyboard = true, .mouse = true};
     users().pair(firstId, keyboard, input());
     EXPECT_EQ(users().findGamepadUser(0), nullptr);
-    EXPECT_THROW(users().add(map(keyboard), input(), {}), std::invalid_argument);
+    EXPECT_THROW(add(keyboard, {}), std::invalid_argument);
 
     // The touch controls of one player drive no other, so each user that reads them has a prefix of its own.
-    const ActionMap::Devices touch{.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None, .virtualPrefix = "left."};
-    static_cast<void>(users().add(map(touch), input(), owner.getLifetime()));
-    EXPECT_THROW(users().add(map(touch), input(), {}), std::invalid_argument);
-    EXPECT_NO_THROW(users().add(map({.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None, .virtualPrefix = "right."}), input(), owner.getLifetime()));
+    const Users::Pairing touch{.virtualControls = true, .virtualPrefix = "left."};
+    static_cast<void>(add(touch, owner.getLifetime()));
+    EXPECT_THROW(add(touch, {}), std::invalid_argument);
+    EXPECT_NO_THROW(add({.virtualControls = true, .virtualPrefix = "right."}, owner.getLifetime()));
 }
 
 // A game that removes its players as the first gamepad leaves hears of no player that is gone, and the gamepad of a player whose scene ended is free for the player of the next scene in the same frame.
 TEST_F(UsersTest, FreesTheDevicesOfTheUsersThatLeave) {
     core::LifetimeSource scene;
-    static_cast<void>(users().add(map(pairing(0)), input(), scene.getLifetime()));
+    static_cast<void>(add({.gamepad = 0}, scene.getLifetime()));
     scene.end();
     EXPECT_EQ(users().findGamepadUser(0), nullptr);
 
-    const std::uint32_t first = users().add(map(pairing(0)), input(), owner.getLifetime()).id;
-    const std::uint32_t second = users().add(map(pairing(1)), input(), owner.getLifetime()).id;
+    const std::uint32_t first = add({.gamepad = 0}, owner.getLifetime()).id;
+    const std::uint32_t second = add({.gamepad = 1}, owner.getLifetime()).id;
     const HaylenOwner plugin = find<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
     int heard = 0;
     // clang-format off

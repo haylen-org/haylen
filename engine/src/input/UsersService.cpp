@@ -1,6 +1,8 @@
 #include "input/UsersService.hpp"
 
+#include <cstddef>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -17,7 +19,7 @@ namespace haylen::input {
 std::uint32_t UsersService::add(const input::UsersClient::Pairing& pairing, HaylenOwner owner) {
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     try {
-        return actions.getUsers().add(actions.create(toDevices(pairing)), input, lifetime).id;
+        return actions.getUsers().add(actions.create({}), toPairing(pairing), input, lifetime).id;
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -29,7 +31,7 @@ void UsersService::pair(std::uint32_t user, const input::UsersClient::Pairing& p
     }
 
     try {
-        actions.getUsers().pair(user, toDevices(pairing), input);
+        actions.getUsers().pair(user, toPairing(pairing), input);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -57,15 +59,12 @@ bool UsersService::isLost(std::uint32_t user) {
     return found->lost;
 }
 
-// A pairing names one gamepad from 1 or none with 0, so a user never reads every gamepad.
-input::ActionMap::Devices UsersService::toDevices(const input::UsersClient::Pairing& pairing) {
-    using Gamepads = input::ActionMap::Devices::Gamepads;
-    const bool gamepad = pairing.gamepad != 0;
-    return input::ActionMap::Devices{
+// A pairing of the contract names one gamepad from 1 or none with 0.
+input::Users::Pairing UsersService::toPairing(const input::UsersClient::Pairing& pairing) {
+    return input::Users::Pairing{
         .keyboard = pairing.keyboard,
         .mouse = pairing.mouse,
-        .gamepads = gamepad ? Gamepads::One : Gamepads::None,
-        .gamepad = gamepad ? pairing.gamepad - 1 : 0,
+        .gamepad = pairing.gamepad != 0 ? std::optional<std::size_t>(pairing.gamepad - 1) : std::nullopt,
         .virtualControls = pairing.virtualControls,
         .virtualPrefix = std::string(pairing.virtualPrefix),
     };
