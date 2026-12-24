@@ -82,8 +82,8 @@ function BlendTrees:makeWalker()
     self.walker = self.tree:add({name = 'Walker', position = m.vec3(-Crossfades.radius, 0, 0)})
     self.animator = animation3d.animator(self.walker:addComponent('animator3d'))
     self.animator.skeleton = self.skeleton
-    for _, clip in ipairs(Crossfades.walkerClips()) do
-        self.animator:addClip(clip)
+    for name in pairs(Puppet.gaits) do
+        self.animator:addClip(Puppet.gaitClip(name, Crossfades.radius))
     end
     self.animator:addClip(Puppet.clipOf('wave', Puppet.clips.wave))
     self.animator:addClip(Puppet.clipOf('bow', Puppet.clips.bow))

@@ -7,7 +7,7 @@ local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
-local Models = require('harness.models')
+local Plants = require('categories.nodes-3d.plants')
 local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
@@ -53,10 +53,6 @@ Finding.beds = {
     }},
 }
 
--- The height of each kind of plant and the half width of its box, which a tap picks and its label stays off.
-Finding.heights = {tulip = 0.46, daisy = 0.36, sunflower = 1.35, shrub = 0.5, tree = 1.75}
-Finding.widths = {tulip = 0.12, daisy = 0.14, sunflower = 0.22, shrub = 0.28, tree = 0.42}
-
 function Finding:enter()
     self.tree = nodes3d.tree(scene.world(self))
     self.results = Results(self.entry.code)
@@ -101,25 +97,16 @@ function Finding:enter()
     })
 end
 
--- The meshes of each kind of plant, the models of `plants.glb` with the material of each of their parts, and of a bed, placed in the space of their node.
+-- The meshes of each kind of plant and of a bed, placed in the space of their node.
 function Finding:makeLooks()
-    local stem, leaf, dark, wood = parts.material('leaf'), parts.material('grass'), parts.material('leaf', {roughness = 0.8}), parts.material('wood')
-    local plants = {
-        tulip = {model = 'Tulip', materials = {stem = stem, leaf = leaf, petal = parts.material('coral')}},
-        sunflower = {model = 'Sunflower', materials = {stem = stem, leaf = leaf, petal = parts.material('sun'), heart = wood}},
-        daisy = {model = 'Daisy', materials = {stem = stem, leaf = leaf, petal = parts.material('cream'), heart = parts.material('sun')}},
-        shrub = {model = 'Shrub', materials = {foliage = leaf, darkFoliage = dark}},
-        tree = {model = 'Tree', materials = {trunk = wood, foliage = leaf, darkFoliage = dark}},
-    }
     self.looks = {
         bed = {
-            {mesh = Props.roundedBox(m.vec3(2.0, 0.28, 1.0), 0.05), materials = {wood}, place = m.compose({0, 0.14, 0})},
+            {mesh = Props.roundedBox(m.vec3(2.0, 0.28, 1.0), 0.05), materials = {parts.material('wood')}, place = m.compose({0, 0.14, 0})},
             {mesh = Props.roundedBox(m.vec3(1.84, 0.06, 0.84), 0.02), materials = {parts.material('ink', {roughness = 0.95})}, place = m.compose({0, 0.27, 0})},
         },
     }
-    for kind, plant in pairs(plants) do
-        local model = Models.get('nodes-3d/plants', plant.model)
-        self.looks[kind] = {{mesh = model.mesh, materials = Models.materials(model, plant.materials), place = m.mat4()}}
+    for kind, look in pairs(Plants.looks()) do
+        self.looks[kind] = {{mesh = look.mesh, materials = look.materials, place = m.mat4()}}
     end
 end
 
@@ -140,8 +127,7 @@ function Finding:plant()
             local node = bedNode:add({name = plant.name, position = m.vec3(plant.place[1], 0.3, plant.place[2]), tags = plant.tags, data = {kind = plant.kind, water = 0}})
             self:addLooks(node, plant.kind)
             node:on('destroyed', function(gone) self.removed[#self.removed + 1] = gone.key end, {owner = self})
-            local height, width = Finding.heights[plant.kind], Finding.widths[plant.kind]
-            local label = self:label({node = node, text = '', box = m.box3d({-width, 0, -width}, {width, height, width}), side = 'above', scaleDistance = 7})
+            local label = self:label({node = node, text = '', box = Plants.box(plant.kind), side = 'above', scaleDistance = 7})
             self.plantLabels[#self.plantLabels + 1] = {node = node, label = label}
         end
     end
@@ -230,7 +216,7 @@ function Finding:act(ray)
     local nearest, best = nil, math.huge
     for _, bed in ipairs(self.garden:children()) do
         for _, plant in ipairs(bed:children()) do
-            local height, width = Finding.heights[plant.data.kind], Finding.widths[plant.data.kind]
+            local height, width = Plants.heights[plant.data.kind], Plants.widths[plant.data.kind]
             local box = m.obb3d(plant:toWorld(m.vec3(0, height / 2, 0)), plant.worldRotation, m.vec3(width, height / 2, width))
             local hit = plant.worldEnabled and ray:cast(box)
             if hit and hit.distance < best then
@@ -340,7 +326,7 @@ function Finding:update(dt)
         if plant.worldEnabled and shown < #self.rings then
             shown = shown + 1
             local feet = plant.worldPosition
-            local size = Finding.widths[plant.data.kind] * 2.6
+            local size = Plants.widths[plant.data.kind] * 2.6
             self.rings[shown].transform = m.compose({feet.x, feet.y + 0.02, feet.z}, nil, {size, 1, size})
         end
     end
@@ -351,7 +337,7 @@ function Finding:update(dt)
     self.pickRing.visible = picked and picked.worldEnabled or false
     if picked then
         local feet = picked.worldPosition
-        local size = Finding.widths[picked.data.kind] * 3.4
+        local size = Plants.widths[picked.data.kind] * 3.4
         self.pickRing.transform = m.compose({feet.x, feet.y + 0.03, feet.z}, nil, {size, 1.3, size})
     end
     self.meshes:place()

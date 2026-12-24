@@ -106,5 +106,7 @@ return {
                 tvos = 'An Apple TV shows people no files, so none opens an app.',
                 headless = 'The headless platform has no system that opens files with the app.',
             }},
+        {code = 'PLG-037', dimension = '3d', title = 'Parts of 3D', description = 'Three parts that an app adds to 3D: a pass of "graphics3d.addPass" that shows the shape of a walker through a wall, an extension of glTF whose reader checks the plants of the layout of a garden, and a script node that blends the rest, the walk and the run of the walker by its speed.', module = 'parts-of-3d'},
+        {code = 'PLG-038', dimension = '3d', title = 'Asset and component types', description = 'An asset type that reads ".course" files, rows of characters that become the blocks, the coins and the platforms of a course, a component type whose hooks and methods run each coin, and one whose single function moves every platform, with their properties set on every node and a type that leaves with its components.', module = 'asset-and-component-types'},
     },
 }

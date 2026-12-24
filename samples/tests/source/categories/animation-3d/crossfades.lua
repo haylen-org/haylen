@@ -45,38 +45,6 @@ Crossfades.checkDistance = 3
 Crossfades.mostPin = 0.001
 Crossfades.mostDrift = 0.05
 
--- The clips of the walker: a rest that breathes in place, and a walk and a run whose hips travel one stride along the circle in each pass, the run with longer strides in a shorter pass and leaning forward.
-function Crossfades.walkerClips()
-    local radius = Crossfades.radius
-    local rest = {duration = 2, hips = {0.95, 0.94, 0.95}, turns = {
-        {bone = 'Chest', axis = {1, 0, 0}, angles = {0, 0.03, 0}},
-        {bone = 'UpperArmL', axis = {0, 0, 1}, angles = {0.08, 0.11, 0.08}},
-        {bone = 'UpperArmR', axis = {0, 0, 1}, angles = {-0.08, -0.11, -0.08}},
-    }}
-    local walk = {duration = 1.2, stride = 1, turn = 1 / radius, hips = {0.95, 0.93, 0.92, 0.94, 0.95, 0.93, 0.92, 0.94, 0.95}, turns = {
-        {bone = 'ThighL', axis = {1, 0, 0}, angles = {-0.45, 0, 0.4, 0, -0.45}},
-        {bone = 'ShinL', axis = {1, 0, 0}, angles = {0.1, 0.05, 0.15, 0.7, 0.1}},
-        {bone = 'ThighR', axis = {1, 0, 0}, angles = {0.4, 0, -0.45, 0, 0.4}},
-        {bone = 'ShinR', axis = {1, 0, 0}, angles = {0.15, 0.7, 0.1, 0.05, 0.15}},
-        {bone = 'UpperArmL', axis = {1, 0, 0}, angles = {0.35, 0, -0.35, 0, 0.35}},
-        {bone = 'UpperArmR', axis = {1, 0, 0}, angles = {-0.35, 0, 0.35, 0, -0.35}},
-        {bone = 'ForearmL', axis = {1, 0, 0}, angles = {-0.3, -0.3}},
-        {bone = 'ForearmR', axis = {1, 0, 0}, angles = {-0.3, -0.3}},
-    }}
-    local run = {duration = 0.7, stride = 1.6, turn = 1.6 / radius, hips = {0.9, 0.86, 0.9, 0.96, 0.9, 0.86, 0.9, 0.96, 0.9}, turns = {
-        {bone = 'Spine', axis = {1, 0, 0}, angles = {0.22, 0.22}},
-        {bone = 'ThighL', axis = {1, 0, 0}, angles = {-0.8, 0, 0.6, -0.2, -0.8}},
-        {bone = 'ShinL', axis = {1, 0, 0}, angles = {0.2, 0.15, 0.5, 1.4, 0.2}},
-        {bone = 'ThighR', axis = {1, 0, 0}, angles = {0.6, -0.2, -0.8, 0, 0.6}},
-        {bone = 'ShinR', axis = {1, 0, 0}, angles = {0.5, 1.4, 0.2, 0.15, 0.5}},
-        {bone = 'UpperArmL', axis = {1, 0, 0}, angles = {0.7, 0, -0.7, 0, 0.7}},
-        {bone = 'UpperArmR', axis = {1, 0, 0}, angles = {-0.7, 0, 0.7, 0, -0.7}},
-        {bone = 'ForearmL', axis = {1, 0, 0}, angles = {-1.3, -1.3}},
-        {bone = 'ForearmR', axis = {1, 0, 0}, angles = {-1.3, -1.3}},
-    }}
-    return {Puppet.clipOf('rest', rest), Puppet.clipOf('walk', walk), Puppet.clipOf('run', run)}
-end
-
 -- The state graph of the gaits. Each state takes a transition for every curve, in step and not, so the parameters `curve` and `sync` pick the crossfade while the walker moves on, and the crossfade never starts a clip again.
 function Crossfades.graph()
     local transitions = {}
@@ -143,9 +111,10 @@ function Crossfades:makeWalker()
     self.animator = animation3d.animator(self.walker:addComponent('animator3d'))
     self.animator.skeleton = self.skeleton
     self.durations = {}
-    for _, clip in ipairs(Crossfades.walkerClips()) do
+    for name in pairs(Puppet.gaits) do
+        local clip = Puppet.gaitClip(name, Crossfades.radius)
         self.animator:addClip(clip)
-        self.durations[clip.name] = clip.duration
+        self.durations[name] = clip.duration
     end
     self.animator.rootMotion = {bone = 'Hips'}
     Puppet.dress(self.walker, self.meshes, self.skeleton, self.materials)
