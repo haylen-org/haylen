@@ -249,10 +249,20 @@ bool AutoMapper::matchesFilter(std::string_view filter, std::string_view mapPath
     return true;
 }
 
-// A tile object stands on its origin at its bottom edge, so it lies in the cell above its origin, while other objects lie in the cell of their origin.
-AutoMapper::Cell AutoMapper::objectCell(const Object& object, math::Vec2 tileSize) noexcept {
-    const float y = object.gid != 0 ? object.position.y - tileSize.y * 0.5F : object.position.y;
-    return {static_cast<int>(std::floor(object.position.x / tileSize.x)), static_cast<int>(std::floor(y / tileSize.y))};
+// The objects of an isometric map measure both sides of a cell in the height of a tile.
+math::Vec2 AutoMapper::objectCellSize(const Map2D& map) noexcept {
+    return map.orientation == Map2D::Orientation::Isometric ? math::Vec2{map.tileSize.y, map.tileSize.y} : map.tileSize;
+}
+
+// A tile object stands on its origin at its bottom edge, which on an isometric map is the bottom corner of its cell, so it lies in the cell above its origin, while other objects lie in the cell of their origin.
+AutoMapper::Cell AutoMapper::objectCell(const Object& object, const Map2D& map) noexcept {
+    const math::Vec2 size = objectCellSize(map);
+    math::Vec2 cell = object.position / size;
+    if (object.gid != 0) {
+        cell -= map.orientation == Map2D::Orientation::Isometric ? math::Vec2{0.5F, 0.5F} : math::Vec2{0.0F, 0.5F};
+    }
+
+    return {static_cast<int>(std::floor(cell.x)), static_cast<int>(std::floor(cell.y))};
 }
 
 AutoMapper::Match AutoMapper::matchOf(const Map2D& map, std::uint32_t gid) {
@@ -371,7 +381,7 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
         }
 
         for (const Object& object : output.layer->objects) {
-            const Cell cell = objectCell(object, map.tileSize);
+            const Cell cell = objectCell(object, map);
             filled.insert({cell.y, cell.x});
         }
     }
@@ -492,9 +502,9 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
             }
 
             for (const Object& object : output.layer->objects) {
-                if (std::ranges::find(rule.region, objectCell(object, map.tileSize)) != rule.region.end()) {
+                if (std::ranges::find(rule.region, objectCell(object, map)) != rule.region.end()) {
                     Object placed = object;
-                    placed.position -= math::Vec2{static_cast<float>(rule.origin.x) * map.tileSize.x, static_cast<float>(rule.origin.y) * map.tileSize.y};
+                    placed.position -= math::Vec2{static_cast<float>(rule.origin.x), static_cast<float>(rule.origin.y)} * objectCellSize(map);
                     written.placed.push_back(std::move(placed));
                 }
             }
@@ -517,7 +527,8 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
         rule.options = defaults;
         if (options != nullptr) {
             for (const Object& object : options->objects) {
-                const math::Rect2D area{object.position.x / map.tileSize.x, object.position.y / map.tileSize.y, object.size.x / map.tileSize.x, object.size.y / map.tileSize.y};
+                const math::Vec2 size = objectCellSize(map);
+                const math::Rect2D area{object.position.x / size.x, object.position.y / size.y, object.size.x / size.x, object.size.y / size.y};
                 const bool holds = std::ranges::all_of(rule.region, [&area](Cell cell) { return area.contains(math::Rect2D{static_cast<float>(cell.x), static_cast<float>(cell.y), 1.0F, 1.0F}); });
                 if (holds) {
                     rule.options = readOptions(object.properties, rule.options);
@@ -790,7 +801,7 @@ void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& targe
     ++target.result.matches;
 
     const Map2D& source = *rules.source;
-    const math::Vec2 shift{static_cast<float>(offset.x) * target.map.tileSize.x, static_cast<float>(offset.y) * target.map.tileSize.y};
+    const math::Vec2 shift = math::Vec2{static_cast<float>(offset.x), static_cast<float>(offset.y)} * objectCellSize(target.map);
 
     if (rules.deleteTiles) {
         for (const OutputIndex& output : rule.outputs) {
@@ -799,7 +810,7 @@ void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& targe
                 for (const Cell cell : rule.inputCells) {
                     const Cell at{offset.x + cell.x, offset.y + cell.y};
                     if (layer.objects) {
-                        std::erase_if(cleared.objects, [&](const Object& object) { return objectCell(object, target.map.tileSize) == at; });
+                        std::erase_if(cleared.objects, [&](const Object& object) { return objectCell(object, target.map) == at; });
                     } else {
                         target.setGid(cleared, at, 0);
                     }

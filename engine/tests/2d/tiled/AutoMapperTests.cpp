@@ -185,6 +185,25 @@ TEST_F(AutoMapperTest, DeletesTilesAndPlacesObjects) {
     EXPECT_EQ(result.objectLayers.size(), 1U);
 }
 
+// The objects of an isometric map measure both sides of a cell in the height of a tile, so they follow their rule along both axes of the grid.
+TEST_F(AutoMapperTest, PlacesObjectsOnIsometricMaps) {
+    // clang-format off
+    const auto isometric = [](core::Json json) {
+        json["orientation"] = "isometric";
+        json["tilewidth"] = 32;
+        return json;
+    };
+    // clang-format on
+    Map2D map = parse(isometric(document(3, 1, core::Json::array({layer("ground", 3, 1, {kRock, kRock, kGrass})}))));
+    core::Json rules = isometric(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass})})));
+    rules["layers"].push_back({{"id", 9}, {"type", "objectgroup"}, {"name", "output_spawns"}, {"objects", core::Json::array({{{"id", 1}, {"x", 4}, {"y", 8}, {"point", true}}, {{"id", 2}, {"gid", kMark}, {"x", 16}, {"y", 16}, {"width", 16}, {"height", 16}}})}});
+    EXPECT_EQ(mapper(rules).apply(map, random).matches, 1U);
+    const std::vector<Object>& spawns = test::TiledHelper::layer(map, "spawns").objects;
+    ASSERT_EQ(spawns.size(), 2U);
+    EXPECT_EQ(spawns[0].position, math::Vec2(36.0F, 8.0F));
+    EXPECT_EQ(spawns[1].position, math::Vec2(48.0F, 16.0F));
+}
+
 // A tile from a tileset the map lacks brings that tileset along after the tilesets of the map.
 TEST_F(AutoMapperTest, BringsTheTilesetOfAnOutputTheMapLacks) {
     core::Json lonely = document(2, 1, core::Json::array({layer("ground", 2, 1, {kGrass, 0})}));

@@ -152,7 +152,8 @@ class AutoMapper final {
     static void loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
     [[nodiscard]] static CompiledMap compile(const RuleMap& ruleMap);
     [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);
-    [[nodiscard]] static Cell objectCell(const Object& object, math::Vec2 tileSize) noexcept;
+    [[nodiscard]] static math::Vec2 objectCellSize(const Map2D& map) noexcept;
+    [[nodiscard]] static Cell objectCell(const Object& object, const Map2D& map) noexcept;
     [[nodiscard]] static Options readOptions(const Properties& properties, Options defaults);
     [[nodiscard]] static bool matches(const Entry& entry, std::uint32_t gid, const TargetCondition& target) noexcept;
     [[nodiscard]] static bool satisfies(const CompiledMap& compiled, const Rule& rule, const Target& target, Cell offset);
