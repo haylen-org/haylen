@@ -31,6 +31,11 @@ class PathTessellation final {
     // Returns the stroke of every outline of the path, closed where the path closes it, built with the look of the stroke and the size of its texture in pixels. Throws `std::invalid_argument` for a stroke with widths or colors for each point, which a path does not have, or a stroke whose values cannot draw.
     [[nodiscard]] const Triangles& getStroke(const Path& path, const Stroke& stroke, float pixel, math::Vec2 textureSize, StrokeBuilder& strokes);
 
+    // How many fills and strokes were built, which stays the same while the draws of the path find their triangles kept.
+    [[nodiscard]] std::uint64_t getBuildCount() const noexcept {
+        return builds;
+    }
+
   private:
     // The curves of a path stay within this share of a pixel of their lines.
     static constexpr float kFlatness = 0.25F;
@@ -103,6 +108,7 @@ class PathTessellation final {
     std::vector<Path::Arc> arcs;
     std::uint64_t revision = 0;
     std::uint64_t draws = 0;
+    std::uint64_t builds = 0;
 
     std::array<FillBuild, kBuildsKept> fillBuilds;
     std::vector<math::Vec2> simplePoints;

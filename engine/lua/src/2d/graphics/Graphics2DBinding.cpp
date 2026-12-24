@@ -887,8 +887,8 @@ int Graphics2DBinding::setDebugView(lua_State* L) {
 
 int Graphics2DBinding::stats(lua_State* L) {
     const haylen::graphics2d::Renderer2D::Stats& current = getRenderer(L).getStats();
-    lua_createtable(L, 0, 12);
-    const std::array<std::pair<const char*, std::size_t>, 12> values{{
+    lua_createtable(L, 0, 13);
+    const std::array<std::pair<const char*, std::size_t>, 13> values{{
         {"canvases", current.canvases},
         {"passes", current.passes},
         {"drawCalls", current.drawCalls},
@@ -896,6 +896,7 @@ int Graphics2DBinding::stats(lua_State* L) {
         {"instances", current.instances},
         {"vertices", current.vertices},
         {"indices", current.indices},
+        {"pathBuilds", current.pathBuilds},
         {"lights", current.lights},
         {"occluders", current.occluders},
         {"shadows", current.shadows},

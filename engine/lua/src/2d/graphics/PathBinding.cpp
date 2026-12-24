@@ -186,8 +186,13 @@ int PathBinding::isEmpty(lua_State* L) {
     return 1;
 }
 
+int PathBinding::getBounds(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::Path>(L, 1).getBounds());
+    return 1;
+}
+
 void PathBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::Path>(L).function("moveTo", &lua::Binding::native<&moveTo>).function("lineTo", &lua::Binding::native<&lineTo>).function("quadraticTo", &lua::Binding::native<&quadraticTo>).function("cubicTo", &lua::Binding::native<&cubicTo>).function("arc", &lua::Binding::native<&arc>).function("close", &lua::Binding::native<&close>).function("clear", &lua::Binding::native<&clear>).function("fill", &lua::Binding::native<&fill>).function("stroke", &lua::Binding::native<&stroke>).function("outlines", &lua::Binding::native<&outlines>).property("empty", &lua::Binding::native<&isEmpty>).install();
+    lua::ClassBuilder<haylen::graphics2d::Path>(L).function("moveTo", &lua::Binding::native<&moveTo>).function("lineTo", &lua::Binding::native<&lineTo>).function("quadraticTo", &lua::Binding::native<&quadraticTo>).function("cubicTo", &lua::Binding::native<&cubicTo>).function("arc", &lua::Binding::native<&arc>).function("close", &lua::Binding::native<&close>).function("clear", &lua::Binding::native<&clear>).function("fill", &lua::Binding::native<&fill>).function("stroke", &lua::Binding::native<&stroke>).function("outlines", &lua::Binding::native<&outlines>).property("empty", &lua::Binding::native<&isEmpty>).property("bounds", &lua::Binding::native<&getBounds>).install();
 }
 
 } // namespace haylen::lua::graphics2d

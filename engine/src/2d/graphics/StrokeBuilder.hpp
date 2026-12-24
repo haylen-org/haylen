@@ -22,6 +22,9 @@ class StrokeBuilder final {
     // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points and `textureSize` the size of the texture in pixels. Throws `std::invalid_argument` for a stroke whose values cannot draw.
     void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize);
 
+    // Throws `std::invalid_argument` for a stroke through the points whose values cannot draw, as `build` does before it builds.
+    static void validate(std::span<const math::Vec2> points, const Stroke& stroke);
+
     [[nodiscard]] const std::vector<GpuVertex>& getVertices() const noexcept {
         return vertices;
     }
@@ -48,7 +51,6 @@ class StrokeBuilder final {
         float fade = 1.0F;
     };
 
-    static void validate(std::span<const math::Vec2> points, const Stroke& stroke);
     [[nodiscard]] static Node interpolate(const Node& from, const Node& to, float distance) noexcept;
     [[nodiscard]] int arcSteps(float angle, float half) const noexcept;
 

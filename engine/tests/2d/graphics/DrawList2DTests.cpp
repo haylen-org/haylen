@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
+#include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
@@ -19,6 +21,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -156,6 +159,21 @@ TEST_F(DrawList2DTest, ReplaysTheRangesBetweenItsMarks) {
 
     EXPECT_EQ(parts.draws, whole.draws);
     EXPECT_EQ(parts.stats.drawCalls, whole.stats.drawCalls);
+}
+
+// The bounds of a list hold its paths where their transforms place them, a stroke by half its width around the path, and leave out a path without an outline.
+TEST_F(DrawList2DTest, MeasuresThePathsWhereTheyDraw) {
+    const auto path = std::make_shared<Path>();
+    path->moveTo({0.0F, 0.0F});
+    path->lineTo({30.0F, 10.0F});
+    DrawList2D list;
+    list.add<DrawList2D::PathFill>() = {.path = path, .transform = math::Transform2D::translation({100.0F, 50.0F})};
+    EXPECT_EQ(list.getBounds(), math::Rect2D(100.0F, 50.0F, 30.0F, 10.0F));
+
+    list.clear();
+    list.add<DrawList2D::PathStroke>() = {.path = path, .stroke = {.width = 4.0F}, .transform = math::Transform2D::scaling({2.0F, 2.0F})};
+    list.add<DrawList2D::PathStroke>() = {.path = std::make_shared<Path>(), .stroke = {.width = 400.0F}};
+    EXPECT_EQ(list.getBounds(), math::Rect2D(-4.0F, -4.0F, 68.0F, 28.0F));
 }
 
 } // namespace haylen::graphics2d

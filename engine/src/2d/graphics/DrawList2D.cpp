@@ -1,5 +1,7 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 
+#include <array>
+
 #include "haylen/text/RichText.hpp"
 
 namespace haylen::graphics2d {
@@ -48,6 +50,14 @@ graphics::Texture* DrawList2D::findTexture(Command& command) noexcept {
         return &glass->shape.texture;
     }
 
+    if (auto* fill = std::get_if<PathFill>(&command)) {
+        return &fill->fill.texture;
+    }
+
+    if (auto* line = std::get_if<PathStroke>(&command)) {
+        return &line->stroke.texture;
+    }
+
     if (auto* slice = std::get_if<NineSlice>(&command)) {
         return &slice->slice.texture;
     }
@@ -78,6 +88,12 @@ std::optional<math::Rect2D> DrawList2D::getPainted(const Command& command) {
     }
     if (const auto* line = std::get_if<Polyline>(&command)) {
         return getPainted(line->points, line->width * 0.5F);
+    }
+    if (const auto* fill = std::get_if<PathFill>(&command)) {
+        return getPainted(*fill->path, fill->transform, 0.0F);
+    }
+    if (const auto* line = std::get_if<PathStroke>(&command)) {
+        return getPainted(*line->path, line->transform, line->stroke.width * 0.5F);
     }
     if (const auto* text = std::get_if<Text>(&command)) {
         return text->layout ? std::optional(math::Rect2D(text->position.x, text->position.y, text->layout->size.x, text->layout->size.y)) : std::nullopt;
@@ -143,6 +159,17 @@ std::optional<math::Rect2D> DrawList2D::getPainted(std::span<const math::Vec2> p
     }
 
     return math::Rect2D::fromMinMax(low, high).expanded(reach);
+}
+
+std::optional<math::Rect2D> DrawList2D::getPainted(const Path& path, const math::Transform2D& transform, float reach) {
+    const math::Rect2D bounds = path.getBounds();
+    if (bounds == math::Rect2D{}) {
+        return std::nullopt;
+    }
+
+    const math::Rect2D area = bounds.expanded(reach);
+    const std::array<math::Vec2, 4> corners{transform.apply(area.getMin()), transform.apply({area.getRight(), area.getTop()}), transform.apply(area.getMax()), transform.apply({area.getLeft(), area.getBottom()})};
+    return getPainted(corners, 0.0F);
 }
 
 } // namespace haylen::graphics2d

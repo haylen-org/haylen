@@ -50,6 +50,7 @@ class PathBinding final {
     static int stroke(lua_State* L);
     static int outlines(lua_State* L);
     static int isEmpty(lua_State* L);
+    static int getBounds(lua_State* L);
 
     // Kept from draw to draw on the frame thread, so a stroke drawn every frame allocates nothing once they have grown.
     inline static std::vector<float> dashes;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `55b6cd5f214995ffc55dc46c420c4a0aff7467cc69abc64d02f24a3bda451e65`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `1917aa7e789aadaf953a21fcc8a64bee3eb0fc187316cac1b625d4183e6dec2c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -155,6 +155,46 @@ typedef struct HaylenGraphics2DPolygonShapes2DMorph {
 // The id of the type of `HaylenGraphics2DPolygonShapes2DMorph`, the hash of `haylen.graphics2d.PolygonShapes2D.Morph`.
 static const uint64_t HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_MORPH_TYPE = 0x957CDF3F70E0EC09ULL;
 
+// A command of a path. A line or a curve goes on from the end of the command before it, and after a close from the start of the outline that closed, as a new outline.
+enum HaylenGraphics2DPaths2DVerb { HAYLEN_GRAPHICS2D_PATHS2D_VERB_MOVE = 0, HAYLEN_GRAPHICS2D_PATHS2D_VERB_LINE = 1, HAYLEN_GRAPHICS2D_PATHS2D_VERB_QUADRATIC = 2, HAYLEN_GRAPHICS2D_PATHS2D_VERB_CUBIC = 3, HAYLEN_GRAPHICS2D_PATHS2D_VERB_ARC = 4, HAYLEN_GRAPHICS2D_PATHS2D_VERB_CLOSE = 5 };
+
+// A part of the circle around a center.
+typedef struct HaylenGraphics2DPaths2DArc {
+    HaylenStruct header;
+    HaylenVec2 center;
+    float radius;
+    float startAngle;
+    float sweep;
+} HaylenGraphics2DPaths2DArc;
+
+// The id of the type of `HaylenGraphics2DPaths2DArc`, the hash of `haylen.graphics2d.Paths2D.Arc`.
+static const uint64_t HAYLEN_GRAPHICS2D_PATHS2D_ARC_TYPE = 0x4ABB37248ABE3113ULL;
+
+// The outlines of a path.
+typedef struct HaylenGraphics2DPaths2DCommands {
+    HaylenStruct header;
+    const uint32_t* verbs;
+    size_t verbsCount;
+    const HaylenVec2* points;
+    size_t pointsCount;
+    const HaylenGraphics2DPaths2DArc* arcs;
+    size_t arcsCount;
+} HaylenGraphics2DPaths2DCommands;
+
+// The id of the type of `HaylenGraphics2DPaths2DCommands`, the hash of `haylen.graphics2d.Paths2D.Commands`.
+static const uint64_t HAYLEN_GRAPHICS2D_PATHS2D_COMMANDS_TYPE = 0xD930395B72B5D2BBULL;
+
+// An outline of a path as lines.
+typedef struct HaylenGraphics2DPaths2DOutline {
+    HaylenStruct header;
+    const HaylenVec2* points;
+    size_t pointsCount;
+    bool closed;
+} HaylenGraphics2DPaths2DOutline;
+
+// The id of the type of `HaylenGraphics2DPaths2DOutline`, the hash of `haylen.graphics2d.Paths2D.Outline`.
+static const uint64_t HAYLEN_GRAPHICS2D_PATHS2D_OUTLINE_TYPE = 0x31DA6A01C2BDC515ULL;
+
 // The outline of a shape.
 enum HaylenGraphics2DDrawLists2DShapeKind { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_RECTANGLE = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_KIND_ELLIPSE = 1 };
 
@@ -166,6 +206,12 @@ enum HaylenGraphics2DDrawLists2DJoin { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_JOIN_MITER
 
 // How a line that is not closed ends.
 enum HaylenGraphics2DDrawLists2DCap { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_BUTT = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_ROUND = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CAP_SQUARE = 2 };
+
+// What lies inside the outlines of a path that cross, overlap or hold each other.
+enum HaylenGraphics2DDrawLists2DFillRule { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FILL_RULE_NON_ZERO = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FILL_RULE_EVEN_ODD = 1 };
+
+// How the texture of a line follows its length.
+enum HaylenGraphics2DDrawLists2DTextureMode { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXTURE_MODE_STRETCH = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXTURE_MODE_TILE = 1 };
 
 // The curve of the corners of a box.
 enum HaylenGraphics2DDrawLists2DCornerShape { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_ROUND = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_CUT = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_SUPERELLIPSE = 2, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_CORNER_SHAPE_CONTINUOUS = 3 };
@@ -310,6 +356,46 @@ typedef struct HaylenGraphics2DDrawLists2DLine {
 
 // The id of the type of `HaylenGraphics2DDrawLists2DLine`, the hash of `haylen.graphics2d.DrawLists2D.Line`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE = 0x37AD7AE4FE973EE2ULL;
+
+// How the inside of a path draws, whose outlines all close.
+typedef struct HaylenGraphics2DDrawLists2DPathFill {
+    HaylenStruct header;
+    HaylenColor color;
+    uint32_t fillRule;
+    HaylenHandle texture;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 scale;
+    uint32_t blend;
+    HaylenHandle material;
+} HaylenGraphics2DDrawLists2DPathFill;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DPathFill`, the hash of `haylen.graphics2d.DrawLists2D.PathFill`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_FILL_TYPE = 0x112CAAB23638ADF6ULL;
+
+// How the outlines of a path draw as lines, each closed where the path closes it.
+typedef struct HaylenGraphics2DDrawLists2DPathStroke {
+    HaylenStruct header;
+    float width;
+    HaylenColor color;
+    uint32_t join;
+    uint32_t cap;
+    float miterLimit;
+    HaylenHandle texture;
+    uint32_t textureMode;
+    float textureLength;
+    const float* dashes;
+    size_t dashesCount;
+    float dashOffset;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 scale;
+    uint32_t blend;
+    HaylenHandle material;
+} HaylenGraphics2DDrawLists2DPathStroke;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DPathStroke`, the hash of `haylen.graphics2d.DrawLists2D.PathStroke`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_STROKE_TYPE = 0xBAEDF1CDC8FA37CFULL;
 
 // How a block of text draws.
 typedef struct HaylenGraphics2DDrawLists2DText {
@@ -460,6 +546,25 @@ typedef struct HaylenGraphics2DPolygonShapes2DTable {
     HaylenResult (*contains)(void* self, HaylenHandle shape, HaylenRect area, HaylenVec2 point, bool* result, HaylenError* error);
 } HaylenGraphics2DPolygonShapes2DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DPaths2DTable`.
+static const char HAYLEN_GRAPHICS2D_PATHS2D_SERVICE[] = "haylen.graphics2d.Paths2D";
+
+// The paths of plugins, shapes of outlines made of lines, curves and arcs, which may cross themselves, overlap each other and cut holes. Each one is kept with its triangles until it is released or its owner ends, so `DrawLists2D` fills and strokes it in many lists and frames and builds triangles only for a path, a size of a pixel or a look that changed.
+typedef struct HaylenGraphics2DPaths2DTable {
+    // Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DPaths2DCommands* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a path, which the draws that hold it keep until their list clears.
+    HaylenResult (*release)(void* self, HaylenHandle path, HaylenError* error);
+    // Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then.
+    HaylenResult (*setCommands)(void* self, HaylenHandle path, const HaylenGraphics2DPaths2DCommands* commands, HaylenError* error);
+    // Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite.
+    HaylenResult (*trace)(void* self, HaylenHandle path, HaylenHandle shape, HaylenRect area, HaylenError* error);
+    // Returns the smallest rectangle that holds every line, curve and arc of a path, without the width of a stroke.
+    HaylenResult (*getBounds)(void* self, HaylenHandle path, HaylenRect* result, HaylenError* error);
+    // Writes the outlines of a path as lines into the sink, such as for the bodies of a physics world. Points that repeat the point before them are left out, and so is an outline without a line. Fails with `invalid` for a tolerance that is not above 0.
+    HaylenResult (*readOutlines)(void* self, HaylenHandle path, float tolerance, HaylenSink outlines, HaylenError* error);
+} HaylenGraphics2DPaths2DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DDrawLists2DTable`.
 static const char HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SERVICE[] = "haylen.graphics2d.DrawLists2D";
 
@@ -481,6 +586,10 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     HaylenResult (*addPolygon)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, HaylenColor color, HaylenError* error);
     // Records a line through points, whose segments meet in the joins of one stroke.
     HaylenResult (*addPolyline)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, const HaylenGraphics2DDrawLists2DLine* line, HaylenError* error);
+    // Records the inside of a path, whose edges fade over one pixel, those of its holes and crossings included. The list draws the commands that the path has when it draws, so a path that changes needs no new recording.
+    HaylenResult (*addPathFill)(void* self, HaylenHandle list, HaylenHandle path, const HaylenGraphics2DDrawLists2DPathFill* fill, HaylenError* error);
+    // Records the outlines of a path as lines, solid or dashed, as `addPathFill` records its inside. Fails with `invalid` for a width, a limit, a texture length or dashes that no line can have.
+    HaylenResult (*addPathStroke)(void* self, HaylenHandle list, HaylenHandle path, const HaylenGraphics2DDrawLists2DPathStroke* stroke, HaylenError* error);
     // Returns the size that a block of text takes, its lines wrapped at the width of the text, before a list records it.
     HaylenResult (*measureText)(void* self, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenVec2* result, HaylenError* error);
     // Records a block of text, which the list lays out once as it records it.

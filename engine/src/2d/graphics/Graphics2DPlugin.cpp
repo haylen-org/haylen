@@ -10,6 +10,7 @@
 #include "2d/graphics/Lighting2DService.hpp"
 #include "2d/graphics/Materials2DService.hpp"
 #include "2d/graphics/NodeLights2D.hpp"
+#include "2d/graphics/Paths2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "2d/graphics/TileMaps2DService.hpp"
 #include "FrameComponent2D.hpp"
@@ -30,7 +31,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -42,6 +43,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Canvases2DClient::kName, canvases->getObject());
     definition.provide(DrawLists2DClient::kName, drawLists->getObject());
     definition.provide(Materials2DClient::kName, materials->getObject());
+    definition.provide(Paths2DClient::kName, paths->getObject());
     definition.provide(PolygonShapes2DClient::kName, polygons->getObject());
     definition.provide(TileMaps2DClient::kName, tileMaps->getObject());
     definition.provide(lighting2d::Lighting2DClient::kName, lighting->getObject());
@@ -53,6 +55,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer);
     polygons->start(engine);
+    paths->start(engine);
     materials->start(engine);
     drawLists->start(engine);
     canvases->start(engine);
@@ -122,6 +125,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
     tileMaps->stop();
     drawLists->stop();
     materials->stop();
+    paths->stop();
     polygons->stop();
     renderer.stop();
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `50e98cd6ad84ccbd126a6966c15aacc8eef4e64182bc49f46d6bd792240eae0e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b6b5e7a164aea7bf5ef5165dbc78fa925c8124c18e1d5d09ae18307594451a48`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,8 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         std::function<void(HaylenHandle list, haylen::math::Rect2D rect, const haylen::graphics2d::DrawLists2DClient::Box& box)> addBox;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color)> addPolygon;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, const haylen::graphics2d::DrawLists2DClient::Line& line)> addPolyline;
+        std::function<void(HaylenHandle list, HaylenHandle path, const haylen::graphics2d::DrawLists2DClient::PathFill& fill)> addPathFill;
+        std::function<void(HaylenHandle list, HaylenHandle path, const haylen::graphics2d::DrawLists2DClient::PathStroke& stroke)> addPathStroke;
         std::function<haylen::math::Vec2(std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> measureText;
         std::function<void(HaylenHandle list, std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> addText;
         std::function<void(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Image& image)> addImage;
@@ -91,6 +93,20 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         calls.emplace_back("addPolyline");
         if (answers.addPolyline) {
             answers.addPolyline(list, points, line);
+        }
+    }
+
+    void addPathFill(HaylenHandle list, HaylenHandle path, const haylen::graphics2d::DrawLists2DClient::PathFill& fill) override {
+        calls.emplace_back("addPathFill");
+        if (answers.addPathFill) {
+            answers.addPathFill(list, path, fill);
+        }
+    }
+
+    void addPathStroke(HaylenHandle list, HaylenHandle path, const haylen::graphics2d::DrawLists2DClient::PathStroke& stroke) override {
+        calls.emplace_back("addPathStroke");
+        if (answers.addPathStroke) {
+            answers.addPathStroke(list, path, stroke);
         }
     }
 

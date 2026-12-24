@@ -144,6 +144,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/PixelCanvas.cpp
   src/2d/graphics/MeshFringe.cpp
   src/2d/graphics/Path.cpp
+  src/2d/graphics/PathBounds2D.cpp
+  src/2d/graphics/Paths2DService.cpp
   src/2d/graphics/OutlineFront2D.cpp
   src/2d/graphics/PathTessellation.cpp
   src/2d/graphics/PolygonMesh.cpp

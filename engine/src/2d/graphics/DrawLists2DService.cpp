@@ -7,7 +7,9 @@
 #include <utility>
 
 #include "2d/graphics/Materials2DService.hpp"
+#include "2d/graphics/Paths2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
+#include "2d/graphics/StrokeBuilder.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Material.hpp"
@@ -22,6 +24,8 @@
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
@@ -131,6 +135,53 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
     recorded.closed = line.closed;
 }
 
+void DrawLists2DService::addPathFill(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathFill& fill) {
+    List& found = find(list);
+    const std::shared_ptr<Path>& shown = paths->getPath(path);
+    const auto rule = core::ContractEnums::convert<math::Polygon2D::FillRule>(fill.fillRule, "fill rule");
+    const graphics::Texture texture = getTexture(fill.texture);
+    const graphics::BlendMode::Type blend = toBlend(fill.blend, texture);
+    const Material material = materials->get(fill.material);
+
+    DrawList2D::PathFill& recorded = found.draws.add<DrawList2D::PathFill>();
+    recorded.path = shown;
+    recorded.fill = {.color = toColor(fill.color, fill.blend, blend), .rule = rule, .texture = texture};
+    recorded.transform = math::Transform2D::compose(fill.position, fill.rotation, fill.scale);
+    recorded.blend = blend;
+    recorded.material = material;
+}
+
+void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathStroke& stroke) {
+    List& found = find(list);
+    const std::shared_ptr<Path>& shown = paths->getPath(path);
+    const graphics::Texture texture = getTexture(stroke.texture);
+    const graphics::BlendMode::Type blend = toBlend(stroke.blend, texture);
+    const Material material = materials->get(stroke.material);
+    Stroke look{
+        .width = stroke.width,
+        .color = toColor(stroke.color, stroke.blend, blend),
+        .join = core::ContractEnums::convert<Stroke::Join>(stroke.join, "join"),
+        .cap = core::ContractEnums::convert<Stroke::Cap>(stroke.cap, "cap"),
+        .miterLimit = stroke.miterLimit == 0.0F ? Stroke{}.miterLimit : stroke.miterLimit,
+        .texture = texture,
+        .textureMode = core::ContractEnums::convert<Stroke::TextureMode>(stroke.textureMode, "texture mode"),
+        .textureLength = stroke.textureLength,
+        .dashes = stroke.dashes,
+        .dashOffset = stroke.dashOffset,
+    };
+    core::ContractError::asInvalidResult([&look] { StrokeBuilder::validate({}, look); });
+
+    // The span of the dashes ends with the call, so the command keeps the lengths themselves.
+    look.dashes = {};
+    DrawList2D::PathStroke& recorded = found.draws.add<DrawList2D::PathStroke>();
+    recorded.path = shown;
+    recorded.stroke = look;
+    recorded.dashes.assign(stroke.dashes.begin(), stroke.dashes.end());
+    recorded.transform = math::Transform2D::compose(stroke.position, stroke.rotation, stroke.scale);
+    recorded.blend = blend;
+    recorded.material = material;
+}
+
 // The text lays out once as the list records it, through the family of its name in the font library of the text plugin, so the list draws it every frame without laying it out again.
 void DrawLists2DService::addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) {
     List& found = find(list);
@@ -164,18 +215,16 @@ void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const
     recorded.material = material;
 }
 
-// The colors that the canvases left in a render target are premultiplied by their alpha, so a mesh that shows them blends that way, as an image does.
 void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) {
     List& found = find(list);
     checkMesh(mesh);
-    const graphics::Texture drawn = texture != 0 ? graphics::ContractTextures::getTexture(*engine, texture) : graphics::Texture{};
-    const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(mesh.blend, "blend");
+    const graphics::Texture drawn = getTexture(texture);
+    const graphics::BlendMode::Type blend = toBlend(mesh.blend, drawn);
     const Material material = materials->get(mesh.material);
-    const bool premultiplied = drawn.isValid() && drawn.getResource()->isPremultiplied() && blend == graphics::BlendMode::Type::Alpha;
 
     DrawList2D::Mesh& recorded = found.draws.add<DrawList2D::Mesh>();
     recorded.texture = drawn;
-    recorded.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : blend;
+    recorded.blend = blend;
     recorded.fadeEdges = !mesh.hardEdges;
     recorded.material = material;
     recorded.indices.assign(mesh.indices.begin(), mesh.indices.end());
@@ -185,7 +234,7 @@ void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const 
         recorded.vertices.push_back({
             .position = core::ContractValues::fromC(mesh.points[index]),
             .uv = mesh.coordinates.empty() ? math::Vec2{} : core::ContractValues::fromC(mesh.coordinates[index]),
-            .color = premultiplied ? color.getPremultiplied() : color,
+            .color = toColor(color, mesh.blend, blend),
         });
     }
 }
@@ -245,6 +294,21 @@ void DrawLists2DService::popFilter(HaylenHandle list) {
     List& found = find(list);
     close(found.filters, "pushFilter", "popFilter");
     static_cast<void>(found.draws.add<DrawList2D::PopFilter>());
+}
+
+graphics::Texture DrawLists2DService::getTexture(HaylenHandle texture) const {
+    return texture == 0 ? graphics::Texture{} : graphics::ContractTextures::getTexture(*engine, texture);
+}
+
+graphics::BlendMode::Type DrawLists2DService::toBlend(DrawLists2DClient::Blend blend, const graphics::Texture& texture) {
+    const auto named = core::ContractEnums::convert<graphics::BlendMode::Type>(blend, "blend");
+    const bool premultiplied = texture.isValid() && texture.getResource()->isPremultiplied();
+    return premultiplied && named == graphics::BlendMode::Type::Alpha ? graphics::BlendMode::Type::Premultiplied : named;
+}
+
+math::Color DrawLists2DService::toColor(math::Color color, DrawLists2DClient::Blend named, graphics::BlendMode::Type taken) noexcept {
+    const bool turned = named == DrawLists2DClient::Blend::Alpha && taken == graphics::BlendMode::Type::Premultiplied;
+    return turned ? color.getPremultiplied() : color;
 }
 
 DrawLists2DService::List& DrawLists2DService::find(HaylenHandle list) {

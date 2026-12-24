@@ -336,6 +336,12 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
                 drawPolygon(drawn.points, drawn.color);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polyline>) {
                 drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PathFill>) {
+                fillPath(*drawn.path, drawn.fill, {.blend = drawn.blend, .material = drawn.material}, drawn.transform);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PathStroke>) {
+                Stroke stroke = drawn.stroke;
+                stroke.dashes = drawn.dashes;
+                strokePath(*drawn.path, stroke, {.blend = drawn.blend, .material = drawn.material}, drawn.transform);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Text>) {
                 drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::RichText>) {
@@ -1185,7 +1191,10 @@ void Renderer2D::fillPath(const Path& path, const Path::Fill& fill, const DrawOr
         return;
     }
 
-    const PathTessellation::Triangles& triangles = path.getTessellation().getFill(path, fill.rule, state->getPixelSize() / scale, state->polygons);
+    PathTessellation& tessellation = path.getTessellation();
+    const std::uint64_t built = tessellation.getBuildCount();
+    const PathTessellation::Triangles& triangles = tessellation.getFill(path, fill.rule, state->getPixelSize() / scale, state->polygons);
+    state->stats.pathBuilds += static_cast<std::size_t>(tessellation.getBuildCount() - built);
     state->addTintedMesh(fill.texture.isValid() ? fill.texture : state->white, triangles.vertices, triangles.indices, fill.color, transform, order);
 }
 
@@ -1196,7 +1205,10 @@ void Renderer2D::strokePath(const Path& path, const Stroke& stroke, const DrawOr
     }
 
     const graphics::Texture& used = stroke.texture.isValid() ? stroke.texture : state->white;
-    const PathTessellation::Triangles& triangles = path.getTessellation().getStroke(path, stroke, state->getPixelSize() / scale, used.getSize(), state->strokes);
+    PathTessellation& tessellation = path.getTessellation();
+    const std::uint64_t built = tessellation.getBuildCount();
+    const PathTessellation::Triangles& triangles = tessellation.getStroke(path, stroke, state->getPixelSize() / scale, used.getSize(), state->strokes);
+    state->stats.pathBuilds += static_cast<std::size_t>(tessellation.getBuildCount() - built);
     state->addTintedMesh(used, triangles.vertices, triangles.indices, stroke.color, transform, order);
 }
 
@@ -1817,6 +1829,7 @@ void Renderer2D::reportStats(debug::Counters& counters) const {
     counters.add("instances", "Instances", stats.instances);
     counters.add("vertices", "Vertices", stats.vertices);
     counters.add("indices", "Indices", stats.indices);
+    counters.add("pathBuilds", "Path builds", stats.pathBuilds);
     counters.add("lights", "Lights", stats.lights);
     counters.add("occluders", "Occluders", stats.occluders);
     counters.add("shadows", "Shadow maps", stats.shadows);

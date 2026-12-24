@@ -46,6 +46,7 @@ const PathTessellation::Triangles& PathTessellation::getFill(const Path& path, m
         }
     }
 
+    ++builds;
     Build& build = replaced->build;
     build.revision = 0;
     path.flatten(pixel * kFlatness, build.outlines);
@@ -259,6 +260,7 @@ const PathTessellation::Triangles& PathTessellation::getStroke(const Path& path,
         }
     }
 
+    ++builds;
     Build& build = replaced->build;
     build.revision = 0;
     path.flatten(pixel * kFlatness, build.outlines);

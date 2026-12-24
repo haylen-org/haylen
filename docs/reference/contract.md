@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 368 of the contract.
+The engine follows version 369 of the contract.
 
 ## The context ai
 
@@ -6166,6 +6166,64 @@ How a morph is made.
 | --- | --- | --- |
 | `progress` | `f32` | How far the morph has come when it is made, from 0, its start, to 1, its finish. A progress past either end carries the way on. |
 
+### `haylen.graphics2d.Paths2D`
+
+A singleton service. The paths of plugins, shapes of outlines made of lines, curves and arcs, which may cross themselves, overlap each other and cut holes. Each one is kept with its triangles until it is released or its owner ends, so `DrawLists2D` fills and strokes it in many lists and frames and builds triangles only for a path, a size of a pixel or a look that changed. The C++ layer calls it through `graphics2d::Paths2DClient` and implements it through `graphics2d::Paths2DProvider`.
+
+In Lua: Scripts make paths with `newPath` of `haylen.graphics2d`, which fill and stroke themselves.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Commands>)` | `handle<Path>` | `frame` | `invalid`, `unsupported` | Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take. |
+| `release(path: handle<Path>)` | Nothing | `frame` | `stale` | Lets go of a path, which the draws that hold it keep until their list clears. |
+| `setCommands(path: handle<Path>, commands: struct<Commands>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then. |
+| `trace(path: handle<Path>, shape: handle<PolygonShape2D>, area: rect)` | Nothing | `frame` | `stale`, `invalid` | Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite. |
+| `getBounds(path: handle<Path>)` | `rect` | `frame` | `stale` | Returns the smallest rectangle that holds every line, curve and arc of a path, without the width of a stroke. |
+| `readOutlines(path: handle<Path>, tolerance: f32, outlines: sink<Outline>)` | Nothing | `frame` | `stale`, `invalid` | Writes the outlines of a path as lines into the sink, such as for the bodies of a physics world. Points that repeat the point before them are left out, and so is an outline without a line. Fails with `invalid` for a tolerance that is not above 0. |
+
+#### The enum `Paths2D.Verb` of graphics2d
+
+A command of a path. A line or a curve goes on from the end of the command before it, and after a close from the start of the outline that closed, as a new outline.
+
+| Value | Description |
+| --- | --- |
+| `move` | Starts a new outline at its one point. |
+| `line` | A straight line to its one point. |
+| `quadratic` | A quadratic curve with two points, its control and its end. |
+| `cubic` | A cubic curve with three points, its two controls and its end. |
+| `arc` | The next one of the arcs, joined by a line to the end of the open outline, or starting a new outline when none is open. It takes no point. |
+| `close` | Joins the end of the open outline to its start. It takes no point. |
+
+#### The struct `Paths2D.Arc` of graphics2d
+
+A part of the circle around a center.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `center` | `vec2` | The center of the circle. |
+| `radius` | `f32` | The radius of the circle, from 0. |
+| `startAngle` | `f32` | Where the arc starts, in radians clockwise from the x axis. |
+| `sweep` | `f32` | How far it turns clockwise from there, in radians, or counterclockwise when it is negative. |
+
+#### The struct `Paths2D.Commands` of graphics2d
+
+The outlines of a path.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `verbs` | `list<enum<Verb>>` | The commands in their order, or an empty list for a path that draws nothing. |
+| `points` | `list<vec2>` | The points of the commands one after the other, exactly as many as they take together. |
+| `arcs` | `list<struct<Arc>>` | The arcs, one for each command `arc`. |
+
+#### The struct `Paths2D.Outline` of graphics2d
+
+An outline of a path as lines.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | The points of the lines, which stay valid until the sink returns. |
+| `closed` | `bool` | Whether a line joins the last point to the first one. |
+
 ### `haylen.graphics2d.DrawLists2D`
 
 A singleton service. The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing. The C++ layer calls it through `graphics2d::DrawLists2DClient` and implements it through `graphics2d::DrawLists2DProvider`.
@@ -6182,6 +6240,8 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `addBox(list: handle<DrawList2D>, rect: rect, box: struct<Box>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a box. |
 | `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
 | `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
+| `addPathFill(list: handle<DrawList2D>, path: handle<Paths2D.Path>, fill: struct<PathFill>)` | Nothing | `frame` | `stale`, `unsupported` | Records the inside of a path, whose edges fade over one pixel, those of its holes and crossings included. The list draws the commands that the path has when it draws, so a path that changes needs no new recording. |
+| `addPathStroke(list: handle<DrawList2D>, path: handle<Paths2D.Path>, stroke: struct<PathStroke>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records the outlines of a path as lines, solid or dashed, as `addPathFill` records its inside. Fails with `invalid` for a width, a limit, a texture length or dashes that no line can have. |
 | `measureText(content: string, text: struct<Text>)` | `vec2` | `frame` | `invalid`, `unsupported` | Returns the size that a block of text takes, its lines wrapped at the width of the text, before a list records it. |
 | `addText(list: handle<DrawList2D>, content: string, text: struct<Text>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a block of text, which the list lays out once as it records it. |
 | `addImage(list: handle<DrawList2D>, texture: handle<graphics.Textures.Texture>, image: struct<Image>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them. |
@@ -6245,6 +6305,24 @@ How a line that is not closed ends.
 | `butt` | Flat at its last point. |
 | `round` | Round past its last point. |
 | `square` | Flat past its last point by half its width. |
+
+#### The enum `DrawLists2D.FillRule` of graphics2d
+
+What lies inside the outlines of a path that cross, overlap or hold each other.
+
+| Value | Description |
+| --- | --- |
+| `nonZero` | Every area that the outlines wind around, so an outline wound opposite to the one around it cuts a hole. |
+| `evenOdd` | The areas inside an odd count of outlines, so every overlap cuts a hole whatever the windings. |
+
+#### The enum `DrawLists2D.TextureMode` of graphics2d
+
+How the texture of a line follows its length.
+
+| Value | Description |
+| --- | --- |
+| `stretch` | Once along the whole line. |
+| `tile` | Again and again, each copy as long as the line says. |
 
 #### The enum `DrawLists2D.CornerShape` of graphics2d
 
@@ -6423,6 +6501,43 @@ How a line through points draws, whose edges fade over one pixel.
 | `join` | `enum<Join>` | How its segments meet. |
 | `cap` | `enum<Cap>` | How its ends look. |
 | `closed` | `bool` | Whether the line joins its last point back to its first. |
+
+#### The struct `DrawLists2D.PathFill` of graphics2d
+
+How the inside of a path draws, whose outlines all close.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `color` | `color` | The color of the fill. |
+| `fillRule` | `enum<FillRule>` | What lies inside. |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture stretched over the bounds of the path under the color, such as a gradient, which the list keeps after its handle ends, or 0 for the color alone. |
+| `position` | `vec2` | Where the origin of the path stands. |
+| `rotation` | `f32` | The turn of the path around its origin, in radians. |
+| `scale` | `vec2` | How the path stretches before it turns, such as (1, 1) for its own size. A path with a scale of 0 draws nothing. |
+| `blend` | `enum<Blend>` | How the fill mixes with what lies below it. |
+| `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the fill, or 0 for none. The draw keeps the values that the material has when the list draws. |
+
+#### The struct `DrawLists2D.PathStroke` of graphics2d
+
+How the outlines of a path draw as lines, each closed where the path closes it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `f32` | The width of the line, which the scale stretches too. |
+| `color` | `color` | The color of the line. |
+| `join` | `enum<Join>` | How its segments meet. |
+| `cap` | `enum<Cap>` | How the ends of open outlines and of dashes look. |
+| `miterLimit` | `f32` | How many widths long a sharp corner may be before it is cut, at least 1, or 0 for the 4 of the engine. |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture along the line under the color, which the list keeps after its handle ends, or 0 for the color alone. |
+| `textureMode` | `enum<TextureMode>` | How the texture follows the length of the line. |
+| `textureLength` | `f32` | The length that one copy of the texture covers in the mode `tile`, or 0 for the width times the aspect of the texture. |
+| `dashes` | `list<f32>` | Lengths drawn and left out in turn along the line, or an empty list for a solid line. Every outline starts the pattern again. |
+| `dashOffset` | `f32` | How far into the pattern the line starts. |
+| `position` | `vec2` | Where the origin of the path stands. |
+| `rotation` | `f32` | The turn of the path around its origin, in radians. |
+| `scale` | `vec2` | How the path stretches before it turns, such as (1, 1) for its own size. A path with a scale of 0 draws nothing. |
+| `blend` | `enum<Blend>` | How the line mixes with what lies below it. |
+| `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the line, or 0 for none. The draw keeps the values that the material has when the list draws. |
 
 #### The struct `DrawLists2D.Text` of graphics2d
 

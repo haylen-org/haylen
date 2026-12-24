@@ -761,6 +761,246 @@
       ]
     },
     {
+      "name": "Paths2D",
+      "kind": "singleton",
+      "documentation": "The paths of plugins, shapes of outlines made of lines, curves and arcs, which may cross themselves, overlap each other and cut holes. Each one is kept with its triangles until it is released or its owner ends, so `DrawLists2D` fills and strokes it in many lists and frames and builds triangles only for a path, a size of a pixel or a look that changed.",
+      "lua": {
+        "reason": "Scripts make paths with `newPath` of `haylen.graphics2d`, which fill and stroke themselves."
+      },
+      "enums": [
+        {
+          "name": "Verb",
+          "documentation": "A command of a path. A line or a curve goes on from the end of the command before it, and after a close from the start of the outline that closed, as a new outline.",
+          "values": [
+            {
+              "name": "move",
+              "documentation": "Starts a new outline at its one point."
+            },
+            {
+              "name": "line",
+              "documentation": "A straight line to its one point."
+            },
+            {
+              "name": "quadratic",
+              "documentation": "A quadratic curve with two points, its control and its end."
+            },
+            {
+              "name": "cubic",
+              "documentation": "A cubic curve with three points, its two controls and its end."
+            },
+            {
+              "name": "arc",
+              "documentation": "The next one of the arcs, joined by a line to the end of the open outline, or starting a new outline when none is open. It takes no point."
+            },
+            {
+              "name": "close",
+              "documentation": "Joins the end of the open outline to its start. It takes no point."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Arc",
+          "documentation": "A part of the circle around a center.",
+          "fields": [
+            {
+              "name": "center",
+              "type": "vec2",
+              "documentation": "The center of the circle."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of the circle, from 0."
+            },
+            {
+              "name": "startAngle",
+              "type": "f32",
+              "documentation": "Where the arc starts, in radians clockwise from the x axis."
+            },
+            {
+              "name": "sweep",
+              "type": "f32",
+              "documentation": "How far it turns clockwise from there, in radians, or counterclockwise when it is negative."
+            }
+          ]
+        },
+        {
+          "name": "Commands",
+          "documentation": "The outlines of a path.",
+          "fields": [
+            {
+              "name": "verbs",
+              "type": "list<enum<Verb>>",
+              "documentation": "The commands in their order, or an empty list for a path that draws nothing."
+            },
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of the commands one after the other, exactly as many as they take together."
+            },
+            {
+              "name": "arcs",
+              "type": "list<struct<Arc>>",
+              "documentation": "The arcs, one for each command `arc`."
+            }
+          ]
+        },
+        {
+          "name": "Outline",
+          "documentation": "An outline of a path as lines.",
+          "fields": [
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of the lines, which stay valid until the sink returns."
+            },
+            {
+              "name": "closed",
+              "type": "bool",
+              "documentation": "Whether a line joins the last point to the first one."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the path."
+            },
+            {
+              "name": "options",
+              "type": "struct<Commands>",
+              "documentation": "The outlines of the path."
+            }
+          ],
+          "returns": {
+            "type": "handle<Path>",
+            "documentation": "The handle of the path."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a path, which the draws that hold it keep until their list clears.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "handle<Path>",
+              "documentation": "The path."
+            }
+          ]
+        },
+        {
+          "name": "setCommands",
+          "documentation": "Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "handle<Path>",
+              "documentation": "The path."
+            },
+            {
+              "name": "commands",
+              "type": "struct<Commands>",
+              "documentation": "The new outlines."
+            }
+          ]
+        },
+        {
+          "name": "trace",
+          "documentation": "Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "handle<Path>",
+              "documentation": "The path."
+            },
+            {
+              "name": "shape",
+              "type": "handle<PolygonShape2D>",
+              "documentation": "The shape."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The area that the shape fills, in the units of the path."
+            }
+          ]
+        },
+        {
+          "name": "getBounds",
+          "documentation": "Returns the smallest rectangle that holds every line, curve and arc of a path, without the width of a stroke.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "handle<Path>",
+              "documentation": "The path."
+            }
+          ],
+          "returns": {
+            "type": "rect",
+            "documentation": "The rectangle, which is empty for a path that draws nothing."
+          }
+        },
+        {
+          "name": "readOutlines",
+          "documentation": "Writes the outlines of a path as lines into the sink, such as for the bodies of a physics world. Points that repeat the point before them are left out, and so is an outline without a line. Fails with `invalid` for a tolerance that is not above 0.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "handle<Path>",
+              "documentation": "The path."
+            },
+            {
+              "name": "tolerance",
+              "type": "f32",
+              "documentation": "How far the lines may stray from the curves and arcs, above 0, such as 0.25."
+            },
+            {
+              "name": "outlines",
+              "type": "sink<Outline>",
+              "documentation": "The sink of the outlines."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "DrawLists2D",
       "kind": "singleton",
       "documentation": "The draw lists of plugins, each a command buffer of 2D draws in units of the canvas that draws it, kept until it is released or its owner ends. A list records once and draws every frame through `Canvases2D.draw` until what it draws changes, and clearing it keeps its storage, so a list that records the same draws again allocates nothing.",
@@ -885,6 +1125,34 @@
             {
               "name": "square",
               "documentation": "Flat past its last point by half its width."
+            }
+          ]
+        },
+        {
+          "name": "FillRule",
+          "documentation": "What lies inside the outlines of a path that cross, overlap or hold each other.",
+          "values": [
+            {
+              "name": "nonZero",
+              "documentation": "Every area that the outlines wind around, so an outline wound opposite to the one around it cuts a hole."
+            },
+            {
+              "name": "evenOdd",
+              "documentation": "The areas inside an odd count of outlines, so every overlap cuts a hole whatever the windings."
+            }
+          ]
+        },
+        {
+          "name": "TextureMode",
+          "documentation": "How the texture of a line follows its length.",
+          "values": [
+            {
+              "name": "stretch",
+              "documentation": "Once along the whole line."
+            },
+            {
+              "name": "tile",
+              "documentation": "Again and again, each copy as long as the line says."
             }
           ]
         },
@@ -1354,6 +1622,133 @@
           ]
         },
         {
+          "name": "PathFill",
+          "documentation": "How the inside of a path draws, whose outlines all close.",
+          "fields": [
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the fill."
+            },
+            {
+              "name": "fillRule",
+              "type": "enum<FillRule>",
+              "documentation": "What lies inside."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture stretched over the bounds of the path under the color, such as a gradient, which the list keeps after its handle ends, or 0 for the color alone."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the origin of the path stands."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the path around its origin, in radians."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "How the path stretches before it turns, such as (1, 1) for its own size. A path with a scale of 0 draws nothing."
+            },
+            {
+              "name": "blend",
+              "type": "enum<Blend>",
+              "documentation": "How the fill mixes with what lies below it."
+            },
+            {
+              "name": "material",
+              "type": "handle<Materials2D.Material2D>",
+              "documentation": "The material of `Materials2D` that shades the pixels of the fill, or 0 for none. The draw keeps the values that the material has when the list draws."
+            }
+          ]
+        },
+        {
+          "name": "PathStroke",
+          "documentation": "How the outlines of a path draw as lines, each closed where the path closes it.",
+          "fields": [
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of the line, which the scale stretches too."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the line."
+            },
+            {
+              "name": "join",
+              "type": "enum<Join>",
+              "documentation": "How its segments meet."
+            },
+            {
+              "name": "cap",
+              "type": "enum<Cap>",
+              "documentation": "How the ends of open outlines and of dashes look."
+            },
+            {
+              "name": "miterLimit",
+              "type": "f32",
+              "documentation": "How many widths long a sharp corner may be before it is cut, at least 1, or 0 for the 4 of the engine."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture along the line under the color, which the list keeps after its handle ends, or 0 for the color alone."
+            },
+            {
+              "name": "textureMode",
+              "type": "enum<TextureMode>",
+              "documentation": "How the texture follows the length of the line."
+            },
+            {
+              "name": "textureLength",
+              "type": "f32",
+              "documentation": "The length that one copy of the texture covers in the mode `tile`, or 0 for the width times the aspect of the texture."
+            },
+            {
+              "name": "dashes",
+              "type": "list<f32>",
+              "documentation": "Lengths drawn and left out in turn along the line, or an empty list for a solid line. Every outline starts the pattern again."
+            },
+            {
+              "name": "dashOffset",
+              "type": "f32",
+              "documentation": "How far into the pattern the line starts."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the origin of the path stands."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the path around its origin, in radians."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "How the path stretches before it turns, such as (1, 1) for its own size. A path with a scale of 0 draws nothing."
+            },
+            {
+              "name": "blend",
+              "type": "enum<Blend>",
+              "documentation": "How the line mixes with what lies below it."
+            },
+            {
+              "name": "material",
+              "type": "handle<Materials2D.Material2D>",
+              "documentation": "The material of `Materials2D` that shades the pixels of the line, or 0 for none. The draw keeps the values that the material has when the list draws."
+            }
+          ]
+        },
+        {
           "name": "Text",
           "documentation": "How a block of text draws.",
           "fields": [
@@ -1779,6 +2174,59 @@
               "name": "line",
               "type": "struct<Line>",
               "documentation": "How the line draws."
+            }
+          ]
+        },
+        {
+          "name": "addPathFill",
+          "documentation": "Records the inside of a path, whose edges fade over one pixel, those of its holes and crossings included. The list draws the commands that the path has when it draws, so a path that changes needs no new recording.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "path",
+              "type": "handle<Paths2D.Path>",
+              "documentation": "The path of `Paths2D`, which the list keeps after its handle ends."
+            },
+            {
+              "name": "fill",
+              "type": "struct<PathFill>",
+              "documentation": "How the inside draws."
+            }
+          ]
+        },
+        {
+          "name": "addPathStroke",
+          "documentation": "Records the outlines of a path as lines, solid or dashed, as `addPathFill` records its inside. Fails with `invalid` for a width, a limit, a texture length or dashes that no line can have.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "path",
+              "type": "handle<Paths2D.Path>",
+              "documentation": "The path of `Paths2D`, which the list keeps after its handle ends."
+            },
+            {
+              "name": "stroke",
+              "type": "struct<PathStroke>",
+              "documentation": "How the lines draw."
             }
           ]
         },

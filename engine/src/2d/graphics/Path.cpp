@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "2d/graphics/PathBounds2D.hpp"
 #include "2d/graphics/PathTessellation.hpp"
 #include "haylen/math/Math.hpp"
 #include "math/CurveFlattener.hpp"
@@ -212,6 +213,10 @@ void Path::clear() noexcept {
     arcs.clear();
     hasCurrent = false;
     open = false;
+}
+
+math::Rect2D Path::getBounds() const {
+    return PathBounds2D::measure(*this);
 }
 
 void Path::flatten(float tolerance, Outlines& outlines) const {

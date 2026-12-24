@@ -224,6 +224,7 @@ class Renderer2D final : public graphics::FrameSource {
         std::size_t instances = 0;
         std::size_t vertices = 0;
         std::size_t indices = 0;
+        std::size_t pathBuilds = 0;
         std::size_t lights = 0;
         std::size_t occluders = 0;
         std::size_t shadows = 0;

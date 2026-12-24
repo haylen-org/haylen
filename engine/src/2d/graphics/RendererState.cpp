@@ -1115,16 +1115,20 @@ void RendererState::addPlacedMesh(const graphics::Texture& texture, std::span<co
     addMesh(texture, packed, meshIndices, order, standingY);
 }
 
+// A draw whose blend takes premultiplied colors loses its color with the coverage too, so its edges fade instead of glowing.
 void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order) {
     const std::uint32_t rgb = color.toRgba8() & 0x00FFFFFFU;
     const float alpha = std::clamp(color.a, 0.0F, 1.0F);
+    const bool premultiplied = order.blend == graphics::BlendMode::Type::Premultiplied;
     std::vector<GpuVertex>& packed = scratchVertices;
     packed.clear();
     FrameStorage::reserveFor(packed, meshVertices.size());
     for (const GpuVertex& vertex : meshVertices) {
         const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
-        const auto coverage = static_cast<std::uint32_t>(std::lround(static_cast<float>(vertex.color >> 24U) * alpha));
-        packed.push_back({{position.x, position.y}, {vertex.uv[0], vertex.uv[1]}, rgb | (coverage << 24U)});
+        const std::uint32_t share = vertex.color >> 24U;
+        const auto coverage = static_cast<std::uint32_t>(std::lround(static_cast<float>(share) * alpha));
+        const std::uint32_t shown = premultiplied ? (color * (static_cast<float>(share) / 255.0F)).toRgba8() & 0x00FFFFFFU : rgb;
+        packed.push_back({{position.x, position.y}, {vertex.uv[0], vertex.uv[1]}, shown | (coverage << 24U)});
     }
 
     addMesh(texture, packed, meshIndices, order);

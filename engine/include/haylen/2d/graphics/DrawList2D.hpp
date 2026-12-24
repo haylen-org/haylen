@@ -17,6 +17,7 @@
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Layout.hpp"
@@ -69,6 +71,25 @@ class DrawList2D final {
         Stroke::Join join = Stroke::Join::Round;
         Stroke::Cap cap = Stroke::Cap::Round;
         bool closed = false;
+    };
+
+    // The inside of a path that its owner shares with the list, which draws it from the triangles that the path keeps, as it is when the list draws.
+    struct PathFill {
+        std::shared_ptr<const Path> path;
+        Path::Fill fill;
+        math::Transform2D transform;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+        Material material{};
+    };
+
+    // The outlines of a path as lines, as `PathFill` draws its inside, with the dashes of the stroke kept in storage that the next recording of the command reuses.
+    struct PathStroke {
+        std::shared_ptr<const Path> path;
+        Stroke stroke;
+        std::vector<float> dashes;
+        math::Transform2D transform;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+        Material material{};
     };
 
     // A text laid out once, drawn with the top left of its block at the position, with the family and the characters it shows kept for tools that read what a list drew.
@@ -141,7 +162,7 @@ class DrawList2D final {
         std::uint32_t value = 0;
     };
 
-    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, Mesh, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
+    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, PathFill, PathStroke, Text, RichText, NineSlice, Image, Mesh, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
 
     // Makes room for a count of commands at once, so recording that many allocates no room for them.
     void reserve(std::size_t count) {
@@ -214,6 +235,7 @@ class DrawList2D final {
     [[nodiscard]] static math::Rect2D getPainted(const Box& box);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Mesh& mesh);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Path& path, const math::Transform2D& transform, float reach);
 
     std::vector<Command> commands;
     std::vector<Box> spareBoxes;

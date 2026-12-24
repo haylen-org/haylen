@@ -29,6 +29,9 @@ TEST(Path2DTest, BuildsFillsStrokesAndFlattensPaths) {
     EXPECT_EQ(fixture.lua("local shape, closed = path:outlines(1) return #shape .. ' ' .. tostring(closed[1]) .. ' ' .. shape[1][2].x .. ' ' .. tostring(#shape[2] > 8)"), "2 true 100.0 true");
     EXPECT_EQ(fixture.lua("return #graphics2d.newPath():moveTo(0, 0):lineTo(5, 5):outlines()"), "1");
 
+    EXPECT_EQ(fixture.lua("local bounds = graphics2d.newPath():moveTo(4, 6):lineTo(24, 36).bounds return bounds.x .. ' ' .. bounds.y .. ' ' .. bounds.width .. ' ' .. bounds.height"), "4.0 6.0 20.0 30.0");
+    EXPECT_EQ(fixture.lua("return math.type(graphics2d.stats().pathBuilds)"), "integer");
+
     EXPECT_NE(fixture.lua("graphics2d.newPath():lineTo(1, 1)").find("A path has no point to continue from, so \"moveTo\" comes before its first line or curve."), std::string::npos);
     EXPECT_NE(fixture.lua("graphics2d.newPath():close()").find("A path closes only an outline it has open"), std::string::npos);
     EXPECT_NE(fixture.lua("graphics2d.newPath():arc(0, 0, -1, 0, 1)").find("An arc of a path takes a finite radius of zero or more and finite angles."), std::string::npos);

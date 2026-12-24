@@ -29,6 +29,7 @@ class DrawLists2DService;
 class Lighting2DService;
 class NodeLights2D;
 class Materials2DService;
+class Paths2DService;
 class PolygonShapes2DService;
 class TileMaps2DService;
 
@@ -78,6 +79,7 @@ class Graphics2DPlugin final : public core::Plugin {
 
     Renderer2D renderer;
     std::unique_ptr<PolygonShapes2DService> polygons;
+    std::unique_ptr<Paths2DService> paths;
     std::unique_ptr<Materials2DService> materials;
     std::unique_ptr<DrawLists2DService> drawLists;
     std::unique_ptr<Canvases2DService> canvases;

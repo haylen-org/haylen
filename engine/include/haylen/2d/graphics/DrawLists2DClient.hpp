@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c44050b8a89ccdef691ca2c7a9d676bd20f90cedfd1b7a851813019e62e210ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `22ce4dc4a36ae4bb8b448653d21b86a9592564247db4fae917eade2ed62ad5cb`.
 #pragma once
 
 #include <array>
@@ -59,6 +59,18 @@ class DrawLists2DClient final {
         Butt,
         Round,
         Square,
+    };
+
+    // What lies inside the outlines of a path that cross, overlap or hold each other.
+    enum class FillRule : std::uint32_t {
+        NonZero,
+        EvenOdd,
+    };
+
+    // How the texture of a line follows its length.
+    enum class TextureMode : std::uint32_t {
+        Stretch,
+        Tile,
     };
 
     // The curve of the corners of a box.
@@ -422,6 +434,110 @@ class DrawLists2DClient final {
         }
     };
 
+    // How the inside of a path draws, whose outlines all close.
+    struct PathFill {
+        haylen::math::Color color{};
+        DrawLists2DClient::FillRule fillRule{};
+        HaylenHandle texture{};
+        haylen::math::Vec2 position{};
+        float rotation{};
+        haylen::math::Vec2 scale{};
+        DrawLists2DClient::Blend blend{};
+        HaylenHandle material{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DPathFill toC(const PathFill& value) noexcept {
+            HaylenGraphics2DDrawLists2DPathFill result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_FILL_TYPE;
+            result.header.next = value.next;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.fillRule = static_cast<std::uint32_t>(value.fillRule);
+            result.texture = value.texture;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::toC(value.scale);
+            result.blend = static_cast<std::uint32_t>(value.blend);
+            result.material = value.material;
+            return result;
+        }
+        [[nodiscard]] static PathFill fromC(const HaylenGraphics2DDrawLists2DPathFill& value) noexcept {
+            PathFill result;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.fillRule = static_cast<DrawLists2DClient::FillRule>(value.fillRule);
+            result.texture = value.texture;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::fromC(value.scale);
+            result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
+            result.material = value.material;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the outlines of a path draw as lines, each closed where the path closes it.
+    struct PathStroke {
+        float width{};
+        haylen::math::Color color{};
+        DrawLists2DClient::Join join{};
+        DrawLists2DClient::Cap cap{};
+        float miterLimit{};
+        HaylenHandle texture{};
+        DrawLists2DClient::TextureMode textureMode{};
+        float textureLength{};
+        std::span<const float> dashes{};
+        float dashOffset{};
+        haylen::math::Vec2 position{};
+        float rotation{};
+        haylen::math::Vec2 scale{};
+        DrawLists2DClient::Blend blend{};
+        HaylenHandle material{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DPathStroke toC(const PathStroke& value) noexcept {
+            HaylenGraphics2DDrawLists2DPathStroke result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_STROKE_TYPE;
+            result.header.next = value.next;
+            result.width = value.width;
+            result.color = haylen::core::ContractValues::toC(value.color);
+            result.join = static_cast<std::uint32_t>(value.join);
+            result.cap = static_cast<std::uint32_t>(value.cap);
+            result.miterLimit = value.miterLimit;
+            result.texture = value.texture;
+            result.textureMode = static_cast<std::uint32_t>(value.textureMode);
+            result.textureLength = value.textureLength;
+            result.dashes = value.dashes.data();
+            result.dashesCount = value.dashes.size();
+            result.dashOffset = value.dashOffset;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::toC(value.scale);
+            result.blend = static_cast<std::uint32_t>(value.blend);
+            result.material = value.material;
+            return result;
+        }
+        [[nodiscard]] static PathStroke fromC(const HaylenGraphics2DDrawLists2DPathStroke& value) noexcept {
+            PathStroke result;
+            result.width = value.width;
+            result.color = haylen::core::ContractValues::fromC(value.color);
+            result.join = static_cast<DrawLists2DClient::Join>(value.join);
+            result.cap = static_cast<DrawLists2DClient::Cap>(value.cap);
+            result.miterLimit = value.miterLimit;
+            result.texture = value.texture;
+            result.textureMode = static_cast<DrawLists2DClient::TextureMode>(value.textureMode);
+            result.textureLength = value.textureLength;
+            result.dashes = value.dashesCount == 0 ? std::span<const float>() : std::span<const float>(value.dashes, value.dashesCount);
+            result.dashOffset = value.dashOffset;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::fromC(value.scale);
+            result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
+            result.material = value.material;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a block of text draws.
     struct Text {
         std::string_view family{};
@@ -708,6 +824,20 @@ class DrawLists2DClient final {
         failure.check(code, kName, "addPolyline");
     }
 
+    void addPathFill(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathFill& fill) const {
+        const HaylenGraphics2DDrawLists2DPathFill fillValue = DrawLists2DClient::PathFill::toC(fill);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addPathFill(self, list, path, &fillValue, failure.getError());
+        failure.check(code, kName, "addPathFill");
+    }
+
+    void addPathStroke(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathStroke& stroke) const {
+        const HaylenGraphics2DDrawLists2DPathStroke strokeValue = DrawLists2DClient::PathStroke::toC(stroke);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addPathStroke(self, list, path, &strokeValue, failure.getError());
+        failure.check(code, kName, "addPathStroke");
+    }
+
     [[nodiscard]] haylen::math::Vec2 measureText(std::string_view content, const DrawLists2DClient::Text& text) const {
         const HaylenGraphics2DDrawLists2DText textValue = DrawLists2DClient::Text::toC(text);
         HaylenVec2 result{};
@@ -805,6 +935,14 @@ template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::Join> : Enum
 
 template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::Cap> : EnumTable<haylen::graphics2d::DrawLists2DClient::Cap> {
     static constexpr std::array<Entry, 3> kNames{{{"butt", Value::Butt}, {"round", Value::Round}, {"square", Value::Square}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::FillRule> : EnumTable<haylen::graphics2d::DrawLists2DClient::FillRule> {
+    static constexpr std::array<Entry, 2> kNames{{{"nonZero", Value::NonZero}, {"evenOdd", Value::EvenOdd}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::TextureMode> : EnumTable<haylen::graphics2d::DrawLists2DClient::TextureMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"stretch", Value::Stretch}, {"tile", Value::Tile}}};
 };
 
 template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::CornerShape> : EnumTable<haylen::graphics2d::DrawLists2DClient::CornerShape> {

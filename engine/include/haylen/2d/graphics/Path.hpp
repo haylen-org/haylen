@@ -9,9 +9,11 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -88,6 +90,9 @@ class Path final {
         return arcs;
     }
 
+    // Returns the smallest rectangle that holds every line, curve and arc of the path, without the width of a stroke, and an empty rectangle at the origin for a path without one.
+    [[nodiscard]] math::Rect2D getBounds() const;
+
     // Replaces the outlines with the outlines of the path, whose lines stay within the tolerance of its curves and arcs. Points that repeat the point before them are dropped, and so is an outline without a line. Throws `std::invalid_argument` for a tolerance that is not positive and finite.
     void flatten(float tolerance, Outlines& outlines) const;
 
@@ -113,3 +118,11 @@ class Path final {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Path::Verb> : EnumTable<haylen::graphics2d::Path::Verb> {
+    static constexpr std::array<Entry, 6> kNames{{{"move", Value::Move}, {"line", Value::Line}, {"quadratic", Value::Quadratic}, {"cubic", Value::Cubic}, {"arc", Value::Arc}, {"close", Value::Close}}};
+};
+
+} // namespace haylen::core

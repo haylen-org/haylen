@@ -674,7 +674,7 @@ This is how a path draws:
 - A stroke strokes every outline on its own with `StrokeBuilder`, closed where the path closes it, with the joins, caps, dashes and texture of strokes. Every outline starts its dash pattern and its texture again.
 - A transform places, turns and scales the path. The path builds its triangles in its own units, where one pixel of the destination is the pixel of the canvas over the scale of the transform. So the edges stay one pixel wide at any scale, and the scale also widens the stroke.
 
-`PathTessellation` (`engine/src/2d/graphics/PathTessellation.cpp`) keeps the triangles of the fill and of the stroke of each path between draws. Their vertices are white with the coverage of their point in their alpha, and a draw only tints and places them into the streaming buffer. A path keeps four builds of its fill and four of its stroke, one for each size of a pixel, fill rule or look of a stroke it draws with. A draw that matches none of them builds again the one drawn longest ago. So a path drawn every frame at a few scales, by both rules or with an outline under a thinner line builds nothing again. A path keeps a copy of the commands it built from and compares the new ones with it. So a path that draws again unchanged, also after `path:clear()` and the same commands, allocates nothing. A path whose commands change every frame, such as a wave, tessellates every frame into the storage of the build it replaces. A fill resolves its outlines with the polygon booleans only when they need it: outlines that neither cross nor touch themselves, and whose bounds share no point, already are the simple outlines that the booleans would give, so they fill as they are. So a wave, a blob or a chart whose shape changes every frame allocates nothing once its storage has grown to the sizes it repeats, while a fill whose outlines cross, touch or lie inside each other allocates while the booleans resolve it. A camera that zooms changes the size of a pixel, so its paths tessellate again on every frame of the zoom.
+`PathTessellation` (`engine/src/2d/graphics/PathTessellation.cpp`) keeps the triangles of the fill and of the stroke of each path between draws. Their vertices are white with the coverage of their point in their alpha, and a draw only tints and places them into the streaming buffer. A path keeps four builds of its fill and four of its stroke, one for each size of a pixel, fill rule or look of a stroke it draws with. A draw that matches none of them builds again the one drawn longest ago. So a path drawn every frame at a few scales, by both rules or with an outline under a thinner line builds nothing again. The counter `pathBuilds` of `graphics2d.stats()`, `Renderer2D::Stats::pathBuilds` in C++, tells how many fills and strokes a frame built. A path keeps a copy of the commands it built from and compares the new ones with it. So a path that draws again unchanged, also after `path:clear()` and the same commands, allocates nothing. A path whose commands change every frame, such as a wave, tessellates every frame into the storage of the build it replaces. A fill resolves its outlines with the polygon booleans only when they need it: outlines that neither cross nor touch themselves, and whose bounds share no point, already are the simple outlines that the booleans would give, so they fill as they are. So a wave, a blob or a chart whose shape changes every frame allocates nothing once its storage has grown to the sizes it repeats, while a fill whose outlines cross, touch or lie inside each other allocates while the booleans resolve it. A camera that zooms changes the size of a pixel, so its paths tessellate again on every frame of the zoom.
 
 Each kind of shape has the primitive that suits it best:
 
@@ -703,6 +703,8 @@ scene.push({
     end,
 })
 ```
+
+The property `path.bounds`, `Path::getBounds` in C++, is the smallest rectangle around the lines, curves and arcs of a path, such as to center it or to lay a texture over it. It is exact and flattens nothing.
 
 In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `Path::Fill`, a `Stroke`, a draw order and a `math::Transform2D`. This scene builds a ring with a hole once and draws it every frame from its kept triangles:
 
@@ -1691,7 +1693,7 @@ Labels that stay find their layouts in the cache of their font, so they cost wha
 
 ## Draw lists
 
-A draw list is a command buffer of 2D draws, `graphics2d::DrawList2D`, which records shapes, glass, boxes, polygons, lines, texts, rich texts, nine-slices and images, with the clips, fades and filters around them, and which `Renderer2D::drawList` replays into the open canvas in one call. A list records once and replays every frame until what it draws changes, and clearing it keeps its storage and the storage inside each command, so a list that records the same draws again allocates nothing. The storage keeps the textures too, so a list that nothing draws any more lets go of them with `releaseTextures`. The replay draws inside the transforms, tints and clips that the canvas has open, so one list draws in many places. An image that shows the texture of a render target blends its premultiplied colors by itself, so its tint stays a straight color. A list may hold marks, which the renderer skips and its owner reads to replay the list in parts with the range form of `drawList`, as the UI does to draw the children of a node between what the node paints under them and over them. A clip, a fade or a filter that one part pushes may pop in a later part. The UI records what each node paints into such a list and replays it through this entry, so a UI frame and the same draws made one by one draw the same frame.
+A draw list is a command buffer of 2D draws, `graphics2d::DrawList2D`, which records shapes, glass, boxes, polygons, lines, paths, texts, rich texts, nine-slices and images, with the clips, fades and filters around them, and which `Renderer2D::drawList` replays into the open canvas in one call. A list records once and replays every frame until what it draws changes, and clearing it keeps its storage and the storage inside each command, so a list that records the same draws again allocates nothing. The storage keeps the textures too, so a list that nothing draws any more lets go of them with `releaseTextures`. The replay draws inside the transforms, tints and clips that the canvas has open, so one list draws in many places. An image that shows the texture of a render target blends its premultiplied colors by itself, so its tint stays a straight color. A list may hold marks, which the renderer skips and its owner reads to replay the list in parts with the range form of `drawList`, as the UI does to draw the children of a node between what the node paints under them and over them. A clip, a fade or a filter that one part pushes may pop in a later part. The UI records what each node paints into such a list and replays it through this entry, so a UI frame and the same draws made one by one draw the same frame.
 
 ```cpp
 #include "haylen/2d/graphics/DrawList2D.hpp"
@@ -1715,7 +1717,7 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 
 ### Draw lists of plugins of any language
 
-Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. The function `measureText` returns the size that a text takes, so a plugin places what stands around it. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
+Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, paths, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. The function `measureText` returns the size that a text takes, so a plugin places what stands around it. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
 
 ```cpp
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
@@ -1761,6 +1763,35 @@ HaylenHandle recordMap(const DrawLists2DClient& lists, HaylenHandle map, HaylenO
 void drawMap(const Canvases2DClient& canvases, HaylenHandle screen, HaylenHandle list) {
     canvases.beginTarget(screen, {});
     canvases.draw(list);
+}
+```
+
+#### Paths of plugins
+
+The service `haylen.graphics2d.Paths2D` keeps the [paths](#paths) of plugins, such as a logo, a speech bubble or a route on a map. The function `create` makes one from its commands in one call: the list of moves, lines, quadratic and cubic curves, arcs and closes, the points that they take one after the other, and the arcs. A list then fills it with `addPathFill` and strokes it with `addPathStroke`, by its handle, each at a position with a rotation and a scale, so one path draws in many places. The options are those of `path:fill` and `path:stroke` of Lua: the color, the fill rule, a texture such as a gradient, the width, the joins, the caps and the dashes.
+
+The path belongs to its owner and ends with it, or once `release` lets go of it, while a list that recorded it goes on drawing it. It keeps its triangles between draws, so a frame builds them only for a path that changed, a new size of a pixel or a new look. The function `setCommands` replaces the outlines, which every list that holds the path shows from its next draw without recording again. The function `trace` adds the outline of a [rounded polygon or a morph](#rounded-polygons-and-morphs), `getBounds` tells the rectangle around the path, and `readOutlines` writes its outlines as lines, such as for the bodies of a physics world.
+
+```cpp
+#include <cstdint>
+
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Paths2DClient.hpp"
+
+using haylen::graphics2d::DrawLists2DClient;
+using haylen::graphics2d::Paths2DClient;
+
+// Records a leaf of two curves with a round hole and a dashed line around both.
+HaylenHandle recordLeaf(const Paths2DClient& paths, const DrawLists2DClient& lists, HaylenOwner owner) {
+    static constexpr std::uint32_t kVerbs[] = {HAYLEN_GRAPHICS2D_PATHS2D_VERB_MOVE, HAYLEN_GRAPHICS2D_PATHS2D_VERB_QUADRATIC, HAYLEN_GRAPHICS2D_PATHS2D_VERB_QUADRATIC, HAYLEN_GRAPHICS2D_PATHS2D_VERB_CLOSE, HAYLEN_GRAPHICS2D_PATHS2D_VERB_ARC, HAYLEN_GRAPHICS2D_PATHS2D_VERB_CLOSE};
+    static constexpr HaylenVec2 kPoints[] = {{0.0F, 60.0F}, {60.0F, -20.0F}, {120.0F, 60.0F}, {60.0F, 140.0F}, {0.0F, 60.0F}};
+    static constexpr float kDashes[] = {8.0F, 4.0F};
+    const HaylenGraphics2DPaths2DArc hole[] = {Paths2DClient::Arc::toC({.center = {60.0F, 60.0F}, .radius = 12.0F, .sweep = 6.2831853F})};
+    const HaylenHandle leaf = paths.create(owner, {.verbs = kVerbs, .points = kPoints, .arcs = hole});
+    const HaylenHandle list = lists.create(owner, {.capacity = 2});
+    lists.addPathFill(list, leaf, {.color = {0.3F, 0.7F, 0.4F, 1.0F}, .fillRule = DrawLists2DClient::FillRule::EvenOdd, .position = {40.0F, 40.0F}, .scale = {1.0F, 1.0F}});
+    lists.addPathStroke(list, leaf, {.width = 3.0F, .color = haylen::math::Color::white(), .join = DrawLists2DClient::Join::Round, .dashes = kDashes, .position = {40.0F, 40.0F}, .scale = {1.0F, 1.0F}});
+    return list;
 }
 ```
 

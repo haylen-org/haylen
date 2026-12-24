@@ -2017,6 +2017,7 @@ Returns a table with the counters of the renderer for the current frame. The dra
 | `instances` | Sprite instances uploaded to the GPU. |
 | `vertices` | Mesh and polygon vertices uploaded. |
 | `indices` | Mesh and polygon indices uploaded. |
+| `pathBuilds` | Fills and strokes of [paths](#path) whose triangles were built, which is 0 in a frame whose paths draw as they did before. |
 | `lights` | Lights drawn. |
 | `occluders` | Occluders drawn. |
 | `shadows` | Shadow maps cast, one per light with shadows. |
@@ -4201,6 +4202,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `bounds` | Rect | read | The smallest rectangle that holds every line, curve and arc of the path in its own units, without the width of a stroke. It is empty at the origin for a path without any. |
 | `empty` | boolean | read | Whether the path has no command. |
 
 ### path:moveTo(x, y)

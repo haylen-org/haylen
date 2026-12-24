@@ -34,13 +34,14 @@ class FontFamily;
 namespace haylen::graphics2d {
 
 class Materials2DService;
+class Paths2DService;
 class PolygonShapes2DService;
 
 // The provider of `haylen.graphics2d.DrawLists2D`, which keeps the draw lists of plugins by their handles, each one recorded into a `DrawList2D` that `Canvases2DService` sends to the 2D renderer in one call. A list ends once it is released or its owner ends.
 class DrawLists2DService final : public DrawLists2DProvider {
   public:
-    // Takes the services whose polygons and morphs the shapes and boxes of the lists name and whose materials the draws take, which outlive this one.
-    DrawLists2DService(const PolygonShapes2DService& polygonShapes, const Materials2DService& pluginMaterials) noexcept : polygons(&polygonShapes), materials(&pluginMaterials) {}
+    // Takes the services whose polygons and morphs the shapes and boxes of the lists name, whose paths the lists fill and stroke and whose materials the draws take, which outlive this one.
+    DrawLists2DService(const PolygonShapes2DService& polygonShapes, const Paths2DService& pluginPaths, const Materials2DService& pluginMaterials) noexcept : polygons(&polygonShapes), paths(&pluginPaths), materials(&pluginMaterials) {}
 
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, whose text plugin lays the texts out and whose platform plugin finds the video streams of plugins, once the plugin starts.
     void start(core::Engine& owner) noexcept {
@@ -61,6 +62,8 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) override;
     void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) override;
     void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) override;
+    void addPathFill(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathFill& fill) override;
+    void addPathStroke(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathStroke& stroke) override;
     [[nodiscard]] math::Vec2 measureText(std::string_view content, const DrawLists2DClient::Text& text) override;
     void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) override;
     void addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) override;
@@ -101,6 +104,15 @@ class DrawLists2DService final : public DrawLists2DProvider {
     [[nodiscard]] Box2D toBox(const DrawLists2DClient::Box& box) const;
     [[nodiscard]] static Filter2D::ColorMatrix toMatrix(std::span<const float> colors);
 
+    // Returns the texture of a handle, or an empty one for the handle 0.
+    [[nodiscard]] graphics::Texture getTexture(HaylenHandle texture) const;
+
+    // Returns the blend that a draw takes over a texture. The colors that the canvases left in a render target are premultiplied by their alpha, so a draw that shows them mixes that way, as an image does.
+    [[nodiscard]] static graphics::BlendMode::Type toBlend(DrawLists2DClient::Blend blend, const graphics::Texture& texture);
+
+    // Returns the color of a draw in the form that its blend takes, where a draw whose texture made it premultiplied keeps the straight color that the plugin named.
+    [[nodiscard]] static math::Color toColor(math::Color color, DrawLists2DClient::Blend named, graphics::BlendMode::Type taken) noexcept;
+
     // Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a mesh that cannot draw.
     static void checkMesh(const DrawLists2DClient::Mesh& mesh);
 
@@ -108,6 +120,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
     static void copyPoints(std::span<const HaylenVec2> points, std::vector<math::Vec2>& target);
 
     const PolygonShapes2DService* polygons;
+    const Paths2DService* paths;
     const Materials2DService* materials;
     core::Engine* engine = nullptr;
     std::map<HaylenHandle, std::unique_ptr<List>> lists;

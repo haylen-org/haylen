@@ -16,6 +16,8 @@
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Materials2DClient.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
+#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Paths2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PolygonShapes2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -30,6 +32,7 @@
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
@@ -371,6 +374,15 @@ TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
     }
     for (const DrawLists2DClient::Cap value : core::EnumNames<DrawLists2DClient::Cap>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::Cap>(value, "cap")));
+    }
+    for (const DrawLists2DClient::FillRule value : core::EnumNames<DrawLists2DClient::FillRule>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<math::Polygon2D::FillRule>(value, "fill rule")));
+    }
+    for (const DrawLists2DClient::TextureMode value : core::EnumNames<DrawLists2DClient::TextureMode>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::TextureMode>(value, "texture mode")));
+    }
+    for (const Paths2DClient::Verb value : core::EnumNames<Paths2DClient::Verb>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Path::Verb>(value, "command of a path")));
     }
     for (const DrawLists2DClient::CornerShape value : core::EnumNames<DrawLists2DClient::CornerShape>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::CornerShape>(value, "corner shape")));

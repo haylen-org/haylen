@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -17,8 +18,11 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -327,8 +331,49 @@ TEST(PathDraw2DTest, TintsAndPlacesTheTrianglesOfAPath) {
     EXPECT_EQ(state.vertices[1].color, 0x400000FFU);
     EXPECT_EQ(state.vertices[2].color, 0x000000FFU);
     EXPECT_FLOAT_EQ(state.vertices[0].uv[1], 0.25F);
+
+    // A blend that takes premultiplied colors fades the color with the coverage too.
+    state.addTintedMesh(target.getTexture(), vertices, indices, haylen::math::Color{0.5F, 0.0F, 0.0F, 0.5F}, {}, {.blend = haylen::graphics::BlendMode::Type::Premultiplied});
+    ASSERT_EQ(state.vertices.size(), 6U);
+    EXPECT_EQ(state.vertices[3].color, 0x80000080U);
+    EXPECT_EQ(state.vertices[4].color, 0x40000040U);
+    EXPECT_EQ(state.vertices[5].color, 0x00000000U);
     state.closeCanvas();
     state.resetFrame();
+}
+
+// The bounds of a path are those of its lines at a tolerance that nobody sees, for each command, for outlines that go on after a close and for arcs that pass the axes of their circle in both directions.
+TEST(PathDraw2DTest, MeasuresTheBoundsOfEveryCommand) {
+    constexpr float kFine = 0.0005F;
+    std::vector<Path> paths(7);
+    paths[0].moveTo({5.0F, -3.0F});
+    paths[0].quadraticTo({60.0F, 90.0F}, {-10.0F, 20.0F});
+    paths[1].moveTo({0.0F, 0.0F});
+    paths[1].cubicTo({120.0F, -80.0F}, {-90.0F, 60.0F}, {30.0F, 10.0F});
+    paths[2].arc({10.0F, 20.0F}, 30.0F, 0.4F, 2.0F);
+    paths[3].moveTo({200.0F, 0.0F});
+    paths[3].arc({10.0F, 20.0F}, 30.0F, 0.4F, -5.0F);
+    paths[4].arc({10.0F, 20.0F}, 30.0F, -9.0F, 15.0F);
+    paths[5].moveTo({1.0F, 2.0F});
+    paths[5].lineTo({50.0F, 2.0F});
+    paths[5].lineTo({50.0F, 40.0F});
+    paths[5].close();
+    paths[5].quadraticTo({-40.0F, 10.0F}, {1.0F, 30.0F});
+    paths[6].moveTo({0.0F, 0.0F});
+    paths[6].cubicTo({10.0F, 10.0F}, {20.0F, 20.0F}, {30.0F, 30.0F});
+    paths[6].moveTo({900.0F, 900.0F});
+    for (std::size_t index = 0; index < paths.size(); ++index) {
+        Path::Outlines lines;
+        paths[index].flatten(kFine, lines);
+        const haylen::math::Rect2D expected = haylen::math::Geometry2D::bounds(lines.points);
+        const haylen::math::Rect2D measured = paths[index].getBounds();
+        EXPECT_NEAR(measured.getLeft(), expected.getLeft(), 0.01F) << index;
+        EXPECT_NEAR(measured.getTop(), expected.getTop(), 0.01F) << index;
+        EXPECT_NEAR(measured.getRight(), expected.getRight(), 0.01F) << index;
+        EXPECT_NEAR(measured.getBottom(), expected.getBottom(), 0.01F) << index;
+    }
+
+    EXPECT_EQ(Path().getBounds(), haylen::math::Rect2D{});
 }
 
 // A path filled and stroked every frame, also at two scales, by both rules and with two strokes, and one whose commands are given again every frame, draw without allocating once their storage has grown.
