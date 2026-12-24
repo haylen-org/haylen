@@ -152,8 +152,14 @@ void Crowd3D::setTargets(std::span<const float> values) {
         throw std::invalid_argument("The targets of " + std::to_string(ids.size()) + " agents need " + std::to_string(ids.size() * 3) + " numbers, but there are " + std::to_string(values.size()) + ".");
     }
 
+    // One bad target refuses them all, so no agent leaves for a list that the app got an error for.
+    const std::span<const float> targets = values.first(ids.size() * 3);
+    if (!std::ranges::all_of(targets, [](float value) { return std::isfinite(value); })) {
+        throw std::invalid_argument("The target of an agent must be a point of finite numbers.");
+    }
+
     for (std::size_t index = 0; index < ids.size(); ++index) {
-        setTarget(ids[index], {values[index * 3], values[index * 3 + 1], values[index * 3 + 2]});
+        setTarget(ids[index], {targets[index * 3], targets[index * 3 + 1], targets[index * 3 + 2]});
     }
 }
 

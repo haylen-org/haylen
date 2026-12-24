@@ -145,6 +145,15 @@ void CrowdState::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSec
     // clang-format on
 }
 
+void CrowdState::clearTarget(Agent& agent) noexcept {
+    agent.targetPolygon = 0;
+    agent.targetPosition = {};
+    agent.desired = {};
+    agent.pathRequest = DT_PATHQ_INVALID;
+    agent.replan = false;
+    agent.target = Target::None;
+}
+
 void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSeconds) {
     if (agent.state != Crowd3D::AgentState::Walking) {
         return;
@@ -165,6 +174,7 @@ void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSecond
             agent.partial = false;
             agent.boundary.reset();
             agent.state = Crowd3D::AgentState::Invalid;
+            agent.velocity = {};
             return;
         }
 
@@ -187,7 +197,7 @@ void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSecond
         if (agent.targetPolygon == 0) {
             agent.corridor.reset(polygon, agent.position.data());
             agent.partial = false;
-            agent.target = Target::None;
+            clearTarget(agent);
             return;
         }
     }

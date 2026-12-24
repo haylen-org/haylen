@@ -298,4 +298,24 @@ TEST_F(Crowd3DTest, ChangesTheValuesOfAnAgentOnItsWay) {
     EXPECT_FLOAT_EQ(crowd.getAgentOptions(id).maxSpeed, 1.0F);
 }
 
+TEST_F(Crowd3DTest, StopsAnAgentWhoseTargetGoesAway) {
+    NavMesh3D mesh = plaza(true);
+    Crowd3D crowd(mesh);
+    const Crowd3D::AgentId id = crowd.addAgent({.position = {-20.0F, 0.0F, 50.0F}, .radius = 0.4F, .maxSpeed = 4.0F});
+    ASSERT_TRUE(crowd.setTarget(id, {20.0F, 0.0F, 50.0F}));
+    for (int step = 0; step < 30; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_GT(crowd.getVelocity(id).getLength(), 3.0F);
+
+    // The obstacle takes the ground around the target away, farther than a new place for it lies.
+    static_cast<void>(mesh.addObstacle(NavObstacle3D::box({20.0F, 1.0F, 50.0F}, {6.0F, 1.0F, 6.0F})));
+    for (int step = 0; step < 40; ++step) {
+        mesh.update(nullptr);
+        crowd.step(kStep);
+    }
+    EXPECT_FALSE(crowd.getTarget(id).has_value());
+    EXPECT_EQ(crowd.getVelocity(id), math::Vec3{});
+}
+
 } // namespace haylen::navigation3d

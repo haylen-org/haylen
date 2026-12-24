@@ -115,13 +115,7 @@ void CrowdBackend3D::setVelocity(Crowd3D::AgentId id, math::Vec3 velocity) {
 }
 
 void CrowdBackend3D::clearTarget(Crowd3D::AgentId id) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
-    agent.targetPolygon = 0;
-    agent.targetPosition = {};
-    agent.desired = {};
-    agent.pathRequest = DT_PATHQ_INVALID;
-    agent.replan = false;
-    agent.target = CrowdState::Target::None;
+    CrowdState::clearTarget(state->agents[state->requireSlot(id)]);
 }
 
 bool CrowdBackend3D::setPosition(Crowd3D::AgentId id, math::Vec3 position) {

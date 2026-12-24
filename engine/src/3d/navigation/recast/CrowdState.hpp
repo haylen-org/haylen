@@ -149,6 +149,9 @@ struct CrowdState {
     void rebuildIds();
     void requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan);
 
+    // Leaves the agent without a target, so it slows down and stands.
+    static void clearTarget(Agent& agent) noexcept;
+
     // Runs a phase for every active agent, spread over the job system with a workspace for each share.
     void forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSeconds);
     void runShare(std::size_t begin, std::size_t end, Phase phase, float deltaSeconds);
