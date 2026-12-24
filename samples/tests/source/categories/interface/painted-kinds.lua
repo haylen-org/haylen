@@ -58,7 +58,6 @@ function PaintedKinds:enter()
             }),
         }},
     }
-    self:describeBars()
     self:status('The chart paints the catch of three harbors.')
 end
 
@@ -69,7 +68,7 @@ function PaintedKinds:change(harbor, value)
     self:status(string.format('The %s harbor caught %d percent of its nets.', harbor, math.floor(value * 100 + 0.5)))
 end
 
--- Describes the bars of the chart to screen readers at the places that the chart paints them, which the bounds of the chart give.
+-- Describes the bars of the chart to screen readers at the places that the chart paints them, which the bounds of the chart give once a frame laid it out.
 function PaintedKinds:describeBars()
     local area = self.gui:bounds('chart')
     local bounds = {x = 0, y = 0, width = area.width, height = area.height}
@@ -84,6 +83,10 @@ end
 function PaintedKinds:update(dt)
     Test.update(self, dt)
     local area = self.gui:bounds('chart')
+    if not area then
+        return
+    end
+
     if area.width ~= self.describedWidth or area.height ~= self.describedHeight then
         self.describedWidth = area.width
         self.describedHeight = area.height

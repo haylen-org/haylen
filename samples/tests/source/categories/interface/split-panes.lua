@@ -74,7 +74,6 @@ function SplitPanes:enter()
     self:frame{
         hint = 'Drag the grips between the panes with the mouse or a finger. The arrow keys and the directional pad move the grip with the focus, and the other arrows pick the next grip. Narrow the list and its detail to see them collapse into one stack.',
         code = SplitPanes.code,
-        focus = 'three',
         content = {self:panes()},
     }
     self.gui.sharedFocus = true

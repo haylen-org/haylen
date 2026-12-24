@@ -97,7 +97,7 @@ function GridTimeline:edit(event)
 end
 
 -- The harbors of an island arrive a moment after it opens, as from a server, and take the place of the row that loads.
-function GridTimeline:load(event)
+function GridTimeline:loadHarbors(event)
     self:status(string.format('The tree table asks for the harbors of "%s".', event.item))
     timer.after(GridTimeline.loadSeconds, function()
         for _, island in ipairs(self.islands) do
@@ -137,8 +137,8 @@ end
 function GridTimeline:tree()
     return ui.treeTable{id = 'islands', height = 360, selection = 'single', items = self.islands, columns = {
         {key = 'name', text = 'Island'},
-        {key = 'ships', text = 'Ships', type = 'number', width = 90},
-    }, onLoad = function(event) self:load(event) end, onToggle = function(event)
+        {key = 'ships', text = 'Ships', width = 90, align = 'end'},
+    }, onLoad = function(event) self:loadHarbors(event) end, onToggle = function(event)
         self:status(string.format('The island "%s" %s.', event.item, event.expanded and 'opened' or 'closed'))
     end}
 end

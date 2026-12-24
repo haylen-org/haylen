@@ -20,7 +20,7 @@ ui.commandPalette{id = 'commands', commands = {{id = 'undo', text = 'Undo', shor
 
 -- The style that the card starts with and that the command "Reset the style" brings back.
 InspectorCommands.startStyle = {
-    background = 'surface',
+    background = 'raised',
     opacity = 1,
     radius = 12,
     padding = {16, 24},
