@@ -37,7 +37,7 @@ class KeyframeEffect final {
 
   private:
     // Returns the time of the keys that a glyph plays at a time of the text, before the first key, wrapped by the length of the keys or held at the last key.
-    [[nodiscard]] float place(float time) const noexcept;
+    [[nodiscard]] float place(double time) const noexcept;
 
     // Returns the key that the keys reach at a time between their first and last key.
     [[nodiscard]] Key sample(float time) const noexcept;

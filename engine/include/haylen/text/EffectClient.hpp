@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `ddca93d7e8d3716ca6a8dd70ee26db048e2b72da33cefc956c2523c65cb84709`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `5f0204ab458a3603533c450ac6abee7f3c3ee1075b5bdf83bc2a7fabe3034bc7`.
 #pragma once
 
 #include <cstdint>
@@ -58,7 +58,7 @@ class EffectClient final {
 
     // The glyphs of one tag in one frame.
     struct Run {
-        float time{};
+        double time{};
         std::span<HaylenTextEffectGlyph> glyphs{};
         const HaylenStruct* next = nullptr;
 

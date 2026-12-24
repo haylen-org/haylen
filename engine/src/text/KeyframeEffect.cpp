@@ -28,7 +28,7 @@ KeyframeEffect::KeyframeEffect(Options value) : options(std::move(value)) {
 }
 
 void KeyframeEffect::apply(const Effect::Run& run, const Effect::Parameters& parameters) const {
-    const float elapsed = run.time * parameters.getNumber("speed", 1.0F);
+    const double elapsed = run.time * parameters.getNumber("speed", 1.0F);
     for (Effect::Glyph& glyph : run.glyphs) {
         const float delay = static_cast<float>(glyph.index) * options.stagger;
         const Key key = sample(place(elapsed - delay));
@@ -37,7 +37,7 @@ void KeyframeEffect::apply(const Effect::Run& run, const Effect::Parameters& par
     }
 }
 
-float KeyframeEffect::place(float time) const noexcept {
+float KeyframeEffect::place(double time) const noexcept {
     const float first = options.keys.front().time;
     const float last = options.keys.back().time;
     const float length = last - first;
@@ -46,11 +46,11 @@ float KeyframeEffect::place(float time) const noexcept {
     }
 
     if (!options.loop) {
-        return std::min(time, last);
+        return static_cast<float>(std::min<double>(time, last));
     }
 
-    const float cycles = (time - first) / length;
-    return first + (cycles - std::floor(cycles)) * length;
+    const double cycles = (time - first) / length;
+    return first + static_cast<float>(cycles - std::floor(cycles)) * length;
 }
 
 KeyframeEffect::Key KeyframeEffect::sample(float time) const noexcept {

@@ -446,9 +446,9 @@ RichText& TextPlugin::getDrawnText(std::string_view markup, const RichTextOption
 
     DrawnText& drawn = found->second;
     drawn.used = true;
-    const auto time = static_cast<float>(seconds);
-    if (time > drawn.text->getTime()) {
-        drawn.text->update(time - drawn.text->getTime());
+    const double passed = seconds - drawn.text->getTime();
+    if (passed > 0.0) {
+        drawn.text->update(static_cast<float>(passed));
     }
 
     return *drawn.text;

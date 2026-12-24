@@ -249,7 +249,7 @@ void RichText2DBinding::runEffect(lua_State* main, ScriptedEffect& effect, const
         effect.run.push(L);
         lua_pushinteger(L, static_cast<lua_Integer>(run.glyphs.size()));
         lua_setfield(L, -2, "count");
-        lua_pushnumber(L, static_cast<lua_Number>(run.time));
+        lua_pushnumber(L, run.time);
         lua_setfield(L, -2, "time");
         effect.attributes.push(L);
         fillAttributes(L, parameters);

@@ -415,6 +415,25 @@ TEST_F(RichTextLayoutTest, RunsEachEffectOnceOverTheGlyphsOfItsTag) {
     EXPECT_EQ(allocations.getTotal(), 0U);
 }
 
+// A text that an app shows for months, such as the title of a kiosk, moves as smoothly as in its first minute.
+TEST_F(RichTextLayoutTest, MovesItsEffectsSmoothlyAfterMonths) {
+    std::vector<double> times;
+    const core::Connection noting = registry()->addEffect("note", [&times](const Effect::Run& run, const Effect::Parameters&) { times.push_back(run.time); });
+    const KeyframeEffect looping({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}}}});
+    const core::Connection loop = registry()->addEffect("loop", [looping](const Effect::Run& run, const Effect::Parameters& parameters) { looping.apply(run, parameters); });
+
+    RichText text = make("[note]a[/note][loop]b[/loop][wave amp=100 freq=1]c[/wave]");
+    const Layout laid = text.getLayout();
+    text.update(8'388'608.0F);
+    static_cast<void>(text.getFrame());
+    text.update(0.25F);
+    const Layout& frame = text.getFrame();
+    ASSERT_EQ(times.size(), 2U);
+    EXPECT_EQ(times[1] - times[0], 0.25);
+    EXPECT_NEAR(glyphOf(frame, U'b').position.y - glyphOf(laid, U'b').position.y, -2.5F, 0.001F);
+    EXPECT_NEAR(glyphOf(frame, U'c').position.y - glyphOf(laid, U'c').position.y, std::sin(8'388'608.25 + glyphOf(laid, U'c').position.x / 50.0) * 10.0, 0.001);
+}
+
 // A keyframe effect moves every glyph along its keys, each glyph later than the one before it by the stagger, multiplies its color, and plays faster with the attribute speed.
 TEST_F(RichTextLayoutTest, PlaysTheKeysOfAKeyframeEffect) {
     const KeyframeEffect rising({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}}}, .stagger = 0.5F, .loop = false});

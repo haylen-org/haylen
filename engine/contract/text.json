@@ -24,7 +24,7 @@
           "name": "Run",
           "documentation": "The glyphs of one tag in one frame.",
           "fields": [
-            {"name": "time", "type": "f32", "documentation": "The seconds that the text has run."},
+            {"name": "time", "type": "f64", "documentation": "The seconds that the text has run."},
             {"name": "glyphs", "type": "mutableList<struct<Glyph>>", "documentation": "The glyphs of the tag in the order of the text, in storage that the engine reuses in every frame."}
           ]
         }

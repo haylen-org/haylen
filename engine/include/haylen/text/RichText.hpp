@@ -46,7 +46,7 @@ class RichText final {
 
     // Moves the effects and the reveal forward.
     void update(float deltaSeconds);
-    [[nodiscard]] float getTime() const noexcept {
+    [[nodiscard]] double getTime() const noexcept {
         return time;
     }
 
@@ -144,7 +144,7 @@ class RichText final {
     std::uint64_t framedGeneration = 0;
     std::uint64_t frameRevision = 0;
     float revealClock = 0.0F;
-    float time = 0.0F;
+    double time = 0.0;
     bool frameDirty = true;
     bool revealDirty = true;
     bool applyingEffects = false;

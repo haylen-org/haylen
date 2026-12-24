@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 463 of the contract.
+The engine follows version 464 of the contract.
 
 ## The context ai
 
@@ -20857,7 +20857,7 @@ The glyphs of one tag in one frame.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `time` | `f32` | The seconds that the text has run. |
+| `time` | `f64` | The seconds that the text has run. |
 | `glyphs` | `mutableList<struct<Glyph>>` | The glyphs of the tag in the order of the text, in storage that the engine reuses in every frame. |
 
 ### `haylen.text.EffectParameters`

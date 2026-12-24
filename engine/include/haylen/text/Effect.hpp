@@ -30,7 +30,7 @@ class Effect final {
     // The glyphs of one tag in one frame, in the order of the text, and the seconds the text has run. The glyphs live in storage that the text reuses every frame.
     struct Run {
         std::span<Glyph> glyphs;
-        float time = 0.0F;
+        double time = 0.0;
     };
 
     // The attributes of an effect tag, where a value given as `[name=value]` is the attribute named `value`. Numbers and colors are read once, when the markup is set, rather than for every glyph.
@@ -75,7 +75,7 @@ class Effect final {
     static constexpr double kShakeSteps = 4611686018427387904.0;
 
     [[nodiscard]] static float ease(float value, float curve) noexcept;
-    [[nodiscard]] static float pingPong(float value, float length) noexcept;
+    [[nodiscard]] static float pingPong(double value, double length) noexcept;
     [[nodiscard]] static float randomAngle(std::size_t character, std::int64_t step) noexcept;
 };
 

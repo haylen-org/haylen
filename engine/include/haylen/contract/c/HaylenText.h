@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `47417e6e5b34dab233b71fe99fe0bdb2774ba71acf80e23c30d5ddd04087474b`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `dd22f21457dcb7d8c99349fe24b06a74bb188702f574db1f74dee0dd591dffed`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -28,7 +28,7 @@ static const uint64_t HAYLEN_TEXT_EFFECT_GLYPH_TYPE = 0x028A2E9AEE3BDB3CULL;
 // The glyphs of one tag in one frame.
 typedef struct HaylenTextEffectRun {
     HaylenStruct header;
-    float time;
+    double time;
     HaylenTextEffectGlyph* glyphs;
     size_t glyphsCount;
 } HaylenTextEffectRun;

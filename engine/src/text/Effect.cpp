@@ -71,13 +71,13 @@ float Effect::ease(float value, float curve) noexcept {
     return 0.0F;
 }
 
-float Effect::pingPong(float value, float length) noexcept {
-    if (length == 0.0F) {
+float Effect::pingPong(double value, double length) noexcept {
+    if (length == 0.0) {
         return 0.0F;
     }
 
-    const float cycle = (value - length) / (length * 2.0F);
-    return std::fabs((cycle - std::floor(cycle)) * length * 2.0F - length);
+    const double cycle = (value - length) / (length * 2.0);
+    return static_cast<float>(std::fabs((cycle - std::floor(cycle)) * length * 2.0 - length));
 }
 
 // A stable pseudo-random angle for a character at a step of the shake, so the same time always shakes the same way.
@@ -93,7 +93,7 @@ void Effect::wave(const Run& run, const Parameters& parameters) {
     const float amplitude = parameters.getNumber("amp", 20.0F);
     const float frequency = parameters.getNumber("freq", 5.0F);
     for (Glyph& glyph : run.glyphs) {
-        glyph.offset.y += std::sin(frequency * run.time + glyph.position.x / kPhaseSpan) * amplitude / 10.0F;
+        glyph.offset.y += static_cast<float>(std::sin(run.time * frequency + glyph.position.x / kPhaseSpan)) * amplitude / 10.0F;
     }
 }
 
@@ -101,7 +101,7 @@ void Effect::wave(const Run& run, const Parameters& parameters) {
 void Effect::shake(const Run& run, const Parameters& parameters) {
     const float rate = std::max(parameters.getNumber("rate", 20.0F), 0.001F);
     const float level = parameters.getNumber("level", 5.0F);
-    const double steps = static_cast<double>(run.time) * static_cast<double>(rate);
+    const double steps = run.time * static_cast<double>(rate);
     const double whole = std::floor(steps);
     const auto step = static_cast<std::int64_t>(std::fmod(whole, kShakeSteps));
     const auto blend = static_cast<float>(std::min((steps - whole) * 2.0, 1.0));
@@ -118,8 +118,8 @@ void Effect::tornado(const Run& run, const Parameters& parameters) {
     const float radius = parameters.getNumber("radius", 10.0F);
     const float frequency = parameters.getNumber("freq", 1.0F);
     for (Glyph& glyph : run.glyphs) {
-        const float phase = frequency * run.time + glyph.position.x / kPhaseSpan;
-        glyph.offset += math::Vec2{std::sin(phase), std::cos(phase)} * radius;
+        const double phase = run.time * frequency + glyph.position.x / kPhaseSpan;
+        glyph.offset += math::Vec2{static_cast<float>(std::sin(phase)), static_cast<float>(std::cos(phase))} * radius;
     }
 }
 
@@ -140,14 +140,15 @@ void Effect::rainbow(const Run& run, const Parameters& parameters) {
     const float value = parameters.getNumber("val", 0.8F);
     const float speed = parameters.getNumber("speed", 1.0F);
     for (Glyph& glyph : run.glyphs) {
-        glyph.color = math::Color::fromHsv(frequency * std::fabs(run.time * speed + glyph.position.x / kPhaseSpan), saturation, value, glyph.color.a);
+        const double turns = std::fabs(run.time * speed + glyph.position.x / kPhaseSpan) * frequency;
+        glyph.color = math::Color::fromHsv(static_cast<float>(turns - std::floor(turns)), saturation, value, glyph.color.a);
     }
 }
 
 void Effect::pulse(const Run& run, const Parameters& parameters) {
     const float frequency = std::max(parameters.getNumber("freq", 1.0F), 0.001F);
     const math::Color tint = parameters.getColor("color", math::Color{1.0F, 1.0F, 1.0F, 0.25F});
-    const float amount = ease(pingPong(run.time, 1.0F / frequency) * frequency, parameters.getNumber("ease", -2.0F));
+    const float amount = ease(pingPong(run.time, 1.0 / frequency) * frequency, parameters.getNumber("ease", -2.0F));
     for (Glyph& glyph : run.glyphs) {
         glyph.color = math::Color::lerp(glyph.color, glyph.color * tint, amount);
     }

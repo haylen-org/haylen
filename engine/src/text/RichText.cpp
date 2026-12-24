@@ -91,7 +91,7 @@ void RichText::readMarkup(std::string value) {
     parameters = std::move(attributes);
     effectStarts.clear();
     layouts.clear();
-    time = 0.0F;
+    time = 0.0;
     resetReveal();
 }
 
