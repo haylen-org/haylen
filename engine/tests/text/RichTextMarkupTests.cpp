@@ -51,7 +51,7 @@ TEST_F(RichTextMarkupTest, ReadsTheAlignmentAndDirectionNamesOfTheTextStyle) {
     }
 
     EXPECT_NE(errorOf(nested).find("Rich text nests at most 256 tags inside each other."), std::string::npos);
-    EXPECT_EQ(errorOf("[ul bullet=\"a\nb\"]x[/ul]"), "Rich text markup at line 1, column 1: The \"bullet\" of \"[ul]\" is one line of text.");
+    EXPECT_EQ(errorOf("[ul bullet=\"a\nb\"]x[/ul]"), "Rich text markup at line 1, column 1: The \"bullet\" of \"[ul]\" is one line of at most 64 characters.");
 }
 
 TEST_F(RichTextMarkupTest, NestsInlineStylesAndMergesRuns) {
