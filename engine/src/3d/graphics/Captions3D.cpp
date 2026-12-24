@@ -61,6 +61,7 @@ struct Captions3D::State {
     void expire();
     void rebuild();
     void place(const RenderWorld3D::View& view);
+    void placeFlat(const RenderWorld3D::View& view, float fit, float lowest, float reach);
     void placeBeforeHead(const RenderWorld3D::View& view, float fit, float lowest);
     void follow(Direction target);
     void hold(math::Vec3 foot, math::Vec3 toViewer, math::Vec3 up, float scale);
@@ -205,13 +206,34 @@ void Captions3D::State::placeBeforeHead(const RenderWorld3D::View& view, float f
     hold(view.viewer + forward * options.distance, -forward, math::Vec3::up(), options.distance * fit);
 }
 
-// The projection tells how much of a meter in front of the camera the view shows, so the captions of a narrow view shrink to fit into it.
+// An orthographic view shows everything at one size however far it lies, so the captions face against the way the camera looks and take the size that they have at the reach, the distance at which a perspective shows as much of the world.
+void Captions3D::State::placeFlat(const RenderWorld3D::View& view, float fit, float lowest, float reach) {
+    const math::Vec3 ahead = view.camera.getForward();
+    const math::Vec3 up = view.camera.getUp();
+    if (options.placement == Placement::Head) {
+        const float drop = std::tan(std::min(options.elevation, lowest)) * reach;
+        hold(view.viewer + ahead * options.distance - up * drop, -ahead, up, reach * fit);
+        return;
+    }
+
+    const bool steep = std::abs(ahead.y) > std::sin(kSteepest);
+    hold(options.point, -ahead, steep ? up : math::Vec3::up(), reach * fit);
+}
+
+// The projection tells how much of a meter in front of the camera the view shows, so the captions of a narrow view shrink to fit into it. An orthographic view counts as the perspective with the field of view of its camera.
 void Captions3D::State::place(const RenderWorld3D::View& view) {
     const math::Mat4 projection = view.camera.getProjectionMatrix(view.pixels, math::Mat4::DepthRange::ZeroToOne, false);
     const bool flat = view.camera.projection == Camera3D::Projection::Orthographic;
-    const float across = flat ? std::numeric_limits<float>::infinity() : kViewShare / std::abs(projection.values[0]);
-    const float lowest = flat ? options.elevation : std::atan(kViewShare / std::abs(projection.values[5]));
-    const float fit = std::min(1.0F, 2.0F * across / panel.getOptions().size.x);
+    const float aspect = view.pixels.x / view.pixels.y;
+    const float tall = flat ? std::tan(view.camera.getVerticalFieldOfView(aspect) * 0.5F) : 1.0F / std::abs(projection.values[5]);
+    const float wide = flat ? tall * aspect : 1.0F / std::abs(projection.values[0]);
+    const float lowest = std::atan(kViewShare * tall);
+    const float fit = std::min(1.0F, 2.0F * kViewShare * wide / panel.getOptions().size.x);
+    if (flat) {
+        placeFlat(view, fit, lowest, 1.0F / (std::abs(projection.values[5]) * tall));
+        return;
+    }
+
     if (options.placement == Placement::Head) {
         placeBeforeHead(view, fit, lowest);
         return;
@@ -246,6 +268,10 @@ std::uint64_t Captions3D::show(const Caption& caption) {
     const ui::TextValue text = ui::TextValue::fromJson(caption.text, "caption.text");
     if (text.isEmpty()) {
         throw std::invalid_argument("A caption needs a text.");
+    }
+
+    if (!caption.speaker.is_null()) {
+        static_cast<void>(ui::TextValue::fromJson(caption.speaker, "caption.speaker"));
     }
 
     if (caption.duration && !(std::isfinite(*caption.duration) && *caption.duration >= 0.0F)) {

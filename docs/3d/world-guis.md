@@ -106,7 +106,7 @@ cook:show('Fresh bread!')
 
 The placement `'head'`, the default, keeps them before the eyes of the person, a little under the middle. On a screen they hold still in the picture. In a headset, text that is glued to the head is tiring, so they wait while the head turns up to `slack` and then glide back within about `followTime` seconds. While the system asks for reduced motion they follow at once, without gliding. The placement `'world'` stands them on the `point`, such as above the head of a character, facing the person.
 
-Both keep the same size to the eye at any distance, so they stay readable. They draw over the world unless `depthTest` is on. Each line shows for as long as it takes to read, for the seconds of `duration`, or until `captions:remove` takes it away when `duration` is 0. At most three lines show at once, the newest at the bottom. They use the fonts and colors of the theme, follow the text scale and the contrast that the person chose, and screen readers read them.
+Both keep the same size to the eye at any distance, so they stay readable. In an orthographic view they take the share of the view that they take in a perspective with the `fieldOfView` of the camera. They draw over the world unless `depthTest` is on. Each line shows for as long as it takes to read, for the seconds of `duration`, or until `captions:remove` takes it away when `duration` is 0. At most three lines show at once, the newest at the bottom. They use the fonts and colors of the theme, follow the text scale and the contrast that the person chose, and screen readers read them.
 
 ## On nodes
 

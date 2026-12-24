@@ -149,6 +149,32 @@ TEST_F(Captions3DTest, StandsOnAPointOfTheWorldAtOneSize) {
     EXPECT_NEAR(getFoot().y, 1.0F, 1e-3F);
 }
 
+// An orthographic view shows the captions at one share of its height, however much of the world it shows and however far its camera stands.
+TEST_F(Captions3DTest, KeepsItsSizeInAnOrthographicView) {
+    camera.projection = Camera3D::Projection::Orthographic;
+    camera.position = {0.0F, 0.0F, 40.0F};
+    camera.orthographicSize = 10.0F;
+    const auto getShare = [this] { return world->getInstances().transforms[0].applyVector({1.0F, 0.0F, 0.0F}).getLength() / camera.orthographicSize; };
+    const std::shared_ptr<Captions3D> captions = add({.placement = Captions3D::Placement::World});
+    static_cast<void>(captions->show({.text = "Fresh bread!", .duration = 0.0F}));
+    frames(4);
+    ASSERT_TRUE(isShown());
+    const float share = getShare();
+    EXPECT_GT(share, 0.2F);
+    EXPECT_LT(share, 1.5F);
+
+    camera.position = {0.0F, 0.0F, 80.0F};
+    frames(1);
+    EXPECT_NEAR(getShare(), share, 1e-3F);
+
+    captions->setOptions({.placement = Captions3D::Placement::Head});
+    camera.orthographicSize = 30.0F;
+    frames(1);
+    EXPECT_NEAR(getShare(), share, 1e-3F);
+    EXPECT_LT(getFoot().y, -3.0F);
+    EXPECT_GT(getFoot().y, -15.0F);
+}
+
 // A caption leaves after the seconds it asked for, or those that its text takes to read, and one of 0 seconds waits for the app.
 TEST_F(Captions3DTest, LeavesOnceItsTimeEnds) {
     const std::shared_ptr<Captions3D> captions = add({});
@@ -195,7 +221,9 @@ TEST_F(Captions3DTest, RefusesCaptionsThatNobodyReads) {
     const std::shared_ptr<Captions3D> captions = add({});
     EXPECT_THROW(static_cast<void>(captions->show({.text = ""})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(captions->show({.text = "Late", .duration = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(captions->show({.text = "Who?", .speaker = true})), std::invalid_argument);
     EXPECT_EQ(captions->getCount(), 0U);
+    EXPECT_NO_THROW(static_cast<void>(captions->show({.text = "Me."})));
 }
 
 } // namespace haylen::graphics3d
