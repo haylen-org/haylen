@@ -10,6 +10,7 @@
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
@@ -113,6 +114,42 @@ TEST_F(PhysicsCharacter3DTest, StopsAtASlopeSteeperThanItsOwn) {
     run(world, 120);
     EXPECT_LT(hero.getTransform().position.y, 0.6F);
     EXPECT_LT(hero.getTransform().position.x, 0.6F);
+}
+
+// A character that jumps under a ceiling falls at once instead of hanging there until gravity used up its jump, and one that runs into a wall keeps only what goes along the wall.
+TEST_F(PhysicsCharacter3DTest, LosesTheVelocityThatAWallOrACeilingStops) {
+    World world({}, backend);
+    addFloor(world);
+    world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 1.0F, 4.0F}}), .position = {0.0F, 2.6F, 0.0F}});
+    world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1.0F, 4.0F, 40.0F}}), .position = {12.0F, 2.0F, 0.0F}});
+    Character3D jumper(world, {.shape = standing(1.8F)});
+    Character3D runner(world, {.shape = standing(1.8F), .position = {10.0F, 0.0F, 0.0F}});
+    run(world, 5);
+    jumper.setVelocity({0.0F, 8.0F, 0.0F});
+    runner.setVelocity({4.0F, 0.0F, 1.0F});
+
+    run(world, 6);
+    EXPECT_LT(jumper.getVelocity().y, 0.0F);
+    EXPECT_GT(jumper.getTransform().position.y, 0.1F);
+    run(world, 54);
+    EXPECT_TRUE(jumper.isOnGround());
+    EXPECT_NEAR(runner.getVelocity().x, 0.0F, 0.01F);
+    EXPECT_NEAR(runner.getVelocity().z, 1.0F, 0.01F);
+}
+
+// A teleport shows at once, without a slide from the old place, in a world that blends what it draws.
+TEST_F(PhysicsCharacter3DTest, DrawsATeleportWhereItEnds) {
+    World world({.interpolate = true}, backend);
+    addFloor(world);
+    Character3D hero(world, {.shape = standing(1.8F)});
+    RigidCharacter3D other(world, {.shape = standing(1.8F), .position = {0.0F, 0.0F, 5.0F}});
+    run(world, 3);
+
+    hero.setTransform({.position = {20.0F, 0.0F, 0.0F}});
+    other.setTransform({.position = {20.0F, 0.0F, 5.0F}});
+    ASSERT_TRUE(hero.getBody());
+    EXPECT_EQ(world.getInterpolatedTransform(*hero.getBody(), 0.0F).position.x, 20.0F);
+    EXPECT_EQ(world.getInterpolatedTransform(other.getBody(), 0.0F).position.x, 20.0F);
 }
 
 TEST_F(PhysicsCharacter3DTest, StepsUpStairsWithinItsStepHeightAndNotTallerOnes) {

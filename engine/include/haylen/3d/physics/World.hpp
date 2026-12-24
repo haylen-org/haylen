@@ -433,6 +433,9 @@ class World final {
     // A teleport puts a body where the world did not see it move, so it draws there at once.
     void forgetMotion(Simulation::BodyId id);
 
+    // Finds the ground of every rigid character again, which a restored state put on other ground than the last step left it on.
+    void findGrounds();
+
     // The soft body leaves the simulation with its attachments.
     void destroySoftBody(Simulation::SoftBodyId id);
     void attachSoftVertex(Simulation::SoftBodyId softBody, std::uint32_t vertex, const Body& body);

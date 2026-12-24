@@ -1,6 +1,7 @@
 #include "haylen/3d/physics/World.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -14,6 +15,9 @@
 #include "3d/physics/WorldSlots.hpp"
 #include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/CharacterMotion3D.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
+#include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -653,16 +657,30 @@ void World::drawDebug(const debug::DebugDrawClient& target) const {
 // The trees of the articulations join the hash of the simulation, so a world without them keeps the hash of its simulation.
 std::uint64_t World::computeStateHash() const {
     const std::uint64_t simulated = getSimulation().computeStateHash();
-    if (articulations.empty()) {
+    if (articulations.empty() && characters.empty()) {
         return simulated;
     }
 
     core::Fnv1a<std::uint64_t> hash(simulated);
+    for (const Character3D* character : characters) {
+        const auto [position, rotation] = character->motion->getTransform();
+        const math::Vec3 velocity = character->velocity;
+        for (const float value : {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, velocity.x, velocity.y, velocity.z}) {
+            hash.mix(std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
     for (const Articulation3D* articulation : articulations) {
         articulation->mixState(hash);
     }
 
     return hash.getValue();
+}
+
+void World::findGrounds() {
+    for (const RigidCharacter3D* character : rigidCharacters) {
+        character->motion->findGround();
+    }
 }
 
 void World::save(WorldState3D& state) const {
@@ -719,7 +737,9 @@ void World::restore(const WorldState3D& state) {
         motion.id = 0;
     }
 
+    jointBreaks.clear();
     collectEvents();
+    findGrounds();
 }
 
 void World::encode(std::vector<std::byte>& bytes) const {
@@ -733,6 +753,9 @@ void World::decode(std::span<const std::byte> bytes) {
     for (Motion& motion : motions) {
         motion.id = 0;
     }
+
+    jointBreaks.clear();
+    findGrounds();
 }
 
 ContactEvent3D World::makeContact(const Simulation::Event& event) {

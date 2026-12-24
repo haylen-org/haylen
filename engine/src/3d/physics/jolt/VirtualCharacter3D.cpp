@@ -2,6 +2,8 @@
 
 #include <Jolt/Physics/Body/BodyLockInterface.h>
 
+#include <algorithm>
+
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/GroundReader3D.hpp"
@@ -96,15 +98,53 @@ void VirtualCharacter3D::refreshContacts() {
     character->RefreshContacts({}, layerFilter, innerBodies, {}, allocator);
 }
 
+// Only a character that stood on ground it can climb sticks to the floor. Jolt counts a wall or a ceiling that a character touches as ground too, from which a character that jumped would drop onto the floor within one step.
 math::Vec3 VirtualCharacter3D::move(math::Vec3 velocity, math::Vec3 gravity, float deltaSeconds) {
     const JPH::Vec3 up = character->GetUp();
     JPH::CharacterVirtual::ExtendedUpdateSettings update;
-    update.mStickToFloorStepDown = -up * floorDistance;
+    const bool stood = character->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+    update.mStickToFloorStepDown = stood ? -up * floorDistance : JPH::Vec3::sZero();
     update.mWalkStairsStepUp = up * stepHeight;
     const QueryFilter layerFilter(layers, mask, false);
+    const JPH::RVec3 from = character->GetPosition();
     character->SetLinearVelocity(Converter::toJolt(velocity));
     character->ExtendedUpdate(deltaSeconds, Converter::toJolt(gravity), update, {}, layerFilter, innerBodies, {}, allocator);
+    character->SetLinearVelocity(readKeptVelocity(from, deltaSeconds));
     return Converter::fromJolt(character->GetLinearVelocity());
+}
+
+// Jolt leaves the velocity of a character as it was given. A wall takes the sideways part toward it and a ceiling the part that rises, each down to the speed that the character reached that way, so a character that arrives in this step or steps up a stair keeps what it made of it. A dynamic body beside the character takes nothing, since the character goes on pushing it.
+JPH::Vec3 VirtualCharacter3D::readKeptVelocity(JPH::RVec3Arg from, float deltaSeconds) const {
+    const JPH::Vec3 up = character->GetUp();
+    const JPH::Vec3 made = JPH::Vec3(character->GetPosition() - from) / deltaSeconds;
+    JPH::Vec3 kept = character->GetLinearVelocity();
+    // clang-format off
+    const auto limit = [&](JPH::Vec3Arg toward, JPH::Vec3Arg contact) {
+        const float wanted = (kept - contact).Dot(toward);
+        const float reached = std::max((made - contact).Dot(toward), 0.0F);
+        if (wanted > reached) {
+            kept -= toward * (wanted - reached);
+        }
+    };
+    // clang-format on
+
+    for (const JPH::CharacterContact& contact : character->GetActiveContacts()) {
+        if (!contact.mHadCollision || contact.mWasDiscarded || contact.mSurfaceNormal.Dot(up) >= character->GetCosMaxSlopeAngle()) {
+            continue;
+        }
+
+        const float rise = contact.mContactNormal.Dot(up);
+        const JPH::Vec3 sideways = contact.mContactNormal - up * rise;
+        if (sideways.LengthSq() > kFlat && contact.mMotionTypeB != JPH::EMotionType::Dynamic) {
+            limit(-sideways.Normalized(), contact.mLinearVelocity);
+        }
+
+        if (rise < -kCeiling) {
+            limit(up, contact.mLinearVelocity);
+        }
+    }
+
+    return kept;
 }
 
 void VirtualCharacter3D::refreshGround() {

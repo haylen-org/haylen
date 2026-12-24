@@ -84,6 +84,28 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     EXPECT_EQ(scene.character->getTransform().position.x, walker.x);
 }
 
+// The players of a match compare hashes to find where their worlds part, also when only a character went another way, and a rigid character that jumped since the save stands again after the restore, so it can jump at once.
+TEST_F(PhysicsWorldState3DTest, KnowsTheCharactersOfTheWorld) {
+    Scene scene(backend);
+    const auto feet = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+    RigidCharacter3D jumper(scene.world, {.shape = feet, .position = {-6.0F, 0.65F, 0.0F}});
+    scene.run(30);
+    ASSERT_TRUE(jumper.isOnGround());
+    WorldState3D state;
+    scene.world.save(state);
+    const std::uint64_t saved = scene.world.computeStateHash();
+
+    scene.character->setVelocity({0.0F, 0.0F, 1.0F});
+    EXPECT_NE(scene.world.computeStateHash(), saved);
+    jumper.setVelocity({0.0F, 5.0F, 0.0F});
+    scene.run(10);
+    ASSERT_FALSE(jumper.isOnGround());
+
+    scene.world.restore(state);
+    EXPECT_TRUE(jumper.isOnGround());
+    EXPECT_EQ(scene.world.computeStateHash(), saved);
+}
+
 // A command that reaches a world of the snapshots late, such as the push of a player whose message took three steps, makes it go back to the step before the command and play the steps again, which reach every hash of a world that had the command in time.
 TEST_F(PhysicsWorldState3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOfAWorldThatHadItInTime) {
     core::TypeRegistry types;

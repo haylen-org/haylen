@@ -87,6 +87,8 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     void setOptions(const Options& value);
 
   private:
+    friend class World;
+
     void check(const Options& value) const;
     void requireLive() const;
 

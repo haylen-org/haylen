@@ -42,8 +42,15 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     void restoreState(JPH::StreamIn& stream);
 
   private:
+    // Takes from the velocity of the last move what the contacts kept from the way that the character made in it. Ground that the character can climb takes nothing, since the character walks along it at its full speed.
+    [[nodiscard]] JPH::Vec3 readKeptVelocity(JPH::RVec3Arg from, float deltaSeconds) const;
+
     // Finds the contacts of the character again where it stands now, after a teleport.
     void refreshContacts();
+
+    // The squared length below which the sideways part of a normal points nowhere, and how far a normal leans down before its contact is a ceiling.
+    static constexpr float kFlat = 1.0e-6F;
+    static constexpr float kCeiling = 0.01F;
 
     Simulation& simulation;
     JPH::PhysicsSystem& system;

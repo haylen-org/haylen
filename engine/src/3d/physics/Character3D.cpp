@@ -102,11 +102,17 @@ void Character3D::setOptions(const Options& value) {
     const std::shared_ptr<const CollisionShape3D> shape = options.shape;
     const math::Vec3 position = options.position;
     const math::Quat rotation = options.rotation;
+    const bool masked = value.mask != options.mask;
     options = value;
     options.shape = shape;
     options.position = position;
     options.rotation = rotation;
     motion->configure(options);
+    if (body && masked) {
+        CollisionFilter filter = body->getFilter();
+        filter.mask = options.mask;
+        body->setFilter(filter);
+    }
 }
 
 // A character on ground it can climb rides the velocity of the ground, walks along the ground at the full length of its sideways velocity, which it keeps, and the ground holds what pulls it down. Anywhere else, and while it rises, as in a jump, the gravity of the world pulls it.
@@ -160,6 +166,9 @@ void Character3D::setTransform(const Body::Transform& value) {
     requireLive();
     QueryValidator3D::checkTransform(value);
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
+    if (body) {
+        world.forgetMotion(body->getId());
+    }
 }
 
 CharacterGround3D Character3D::getGround() const {

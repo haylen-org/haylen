@@ -111,6 +111,7 @@ void RigidCharacter3D::setTransform(const Body::Transform& value) {
     QueryValidator3D::checkTransform(value);
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
     motion->findGround();
+    world.forgetMotion(body.getId());
 }
 
 CharacterGround3D RigidCharacter3D::getGround() const {

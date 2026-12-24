@@ -1441,12 +1441,12 @@ hero:destroy()
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `velocity` | Vec3 | read and write | The velocity of the character itself, without that of the ground it rides. The character adds gravity to it while nothing holds it, and a move keeps the share of it that the geometry let through. |
+| `velocity` | Vec3 | read and write | The velocity of the character itself, without that of the ground it rides. The character adds gravity to it while nothing holds it, and a move keeps the share of it that the geometry let through, so a wall takes the part toward it and a ceiling ends a jump, while a dynamic body that it pushes takes nothing. |
 | `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
 | `onGround` | boolean | read | Whether the character stands on ground it can climb. |
 | `shape` | CollisionShape3D | read | The shape, which `switchShape` changes. |
 | `body` | Body3D or nil | read | The body of the character, a kinematic body that moves with it and switches with its shape unless `innerShape` named one, or `nil` for a character without one. Its category, mask, events and data change through it, while destroying it or changing its type or shape raises `The body of a 3D character belongs to the character. Change it through the character.`. |
-| `up`, `maxSlopeAngle`, `stepHeight`, `floorDistance`, `mass`, `strength`, `recoverySpeed`, `gravity`, `mask` and `enabled` | | read and write | The options of the same names. |
+| `up`, `maxSlopeAngle`, `stepHeight`, `floorDistance`, `mass`, `strength`, `recoverySpeed`, `gravity`, `mask` and `enabled` | | read and write | The options of the same names. Writing `mask` gives it to the body of the character too. |
 | `padding`, `predictiveDistance` | number | read | The options of the same names. |
 | `valid` | boolean | read | Whether the character and its world live. |
 

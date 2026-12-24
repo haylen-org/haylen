@@ -73,7 +73,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     // Moves the character by its velocity now, as the step does. Throws `std::logic_error` once the character is destroyed.
     void update(float deltaSeconds);
 
-    // The velocity of the character itself, in meters per second, without that of the ground it rides. On ground it can climb, the character walks along the ground at the full length of the sideways part of its velocity, uphill and downhill alike, and keeps that sideways velocity. The character falls by adding gravity to it while nothing holds it, it slides down ground steeper than its slope, and a move keeps the share of it that the geometry let through, so a character that runs into a wall stops along the wall.
+    // The velocity of the character itself, in meters per second, without that of the ground it rides. On ground it can climb, the character walks along the ground at the full length of the sideways part of its velocity, uphill and downhill alike, and keeps that sideways velocity. The character falls by adding gravity to it while nothing holds it, it slides down ground steeper than its slope, and a move keeps the share of it that the geometry let through, so a character that runs into a wall stops along the wall and a ceiling ends a jump, while a dynamic body that it pushes takes nothing from it.
     [[nodiscard]] math::Vec3 getVelocity() const;
     void setVelocity(math::Vec3 value);
 
@@ -94,7 +94,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
         return options;
     }
 
-    // Changes every option but the shape, the position, the rotation and the body, which their own setters and the body change. Throws as the constructor does.
+    // Changes every option but the shape, the position, the rotation and the body, which their own setters and the body change, and gives a new mask to the body too. Throws as the constructor does.
     void setOptions(const Options& value);
 
   private:
