@@ -16,11 +16,11 @@ runs:
       shell: bash
       run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
 
-    # Both runs play, so a page that fails in the first one hides no failure of the videos.
+    # Every run plays, so a page that fails in the first one hides no failure of the videos. The names end without a line break, whose carriage return on Windows would join the last path.
     - name: Play the test project
       shell: bash
       run: |
-        product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
+        product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"], end="")' < build/test-project.json)
         read -r player native plugins package <<< "$product"
         status=0
         for tests in "--section system" "--test VID-001" "--test VID-002"; do
