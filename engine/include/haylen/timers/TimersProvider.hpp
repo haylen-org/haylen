@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `a4565163decf4a6c7a65d50732f88af92dc260b0a8141e6adc3dba86516e24cf`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `001a7f94e2acf843cd9184c6b62b7b4766d53b5423438c293118e50a34653318`.
 #pragma once
 
 #include <cstdint>
@@ -44,8 +44,8 @@ class TimersProvider {
     // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
-    [[nodiscard]] virtual HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
-    [[nodiscard]] virtual HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenHandle after(double seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenHandle every(double seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
     virtual void cancel(HaylenHandle timer) = 0;
     virtual void pause(HaylenHandle timer) = 0;
     virtual void resume(HaylenHandle timer) = 0;
@@ -57,7 +57,7 @@ class TimersProvider {
     TimersProvider() = default;
 
   private:
-    static HaylenResult afterEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+    static HaylenResult afterEntry(void* self, double seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&]() noexcept {
             haylen::core::ContractArguments::release(fired);
@@ -75,7 +75,7 @@ class TimersProvider {
         // clang-format on
     }
 
-    static HaylenResult everyEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+    static HaylenResult everyEntry(void* self, double seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "every", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&]() noexcept {
             haylen::core::ContractArguments::release(fired);

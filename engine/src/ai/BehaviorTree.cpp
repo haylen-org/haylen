@@ -168,7 +168,7 @@ void BehaviorTree::resetNode(std::uint32_t index) {
     State& node = nodes[index];
     node.current = 0;
     node.finished = 0;
-    node.elapsed = 0.0F;
+    node.elapsed = 0.0;
     node.results.clear();
     if (node.behavior) {
         node.behavior->reset();
@@ -277,10 +277,10 @@ BehaviorStatus BehaviorTree::run(std::uint32_t index, float deltaSeconds) {
         return result;
     }
     case Kind::Timeout: {
-        node.elapsed += deltaSeconds;
+        node.elapsed += static_cast<double>(deltaSeconds);
         const BehaviorStatus result = run(node.children.front(), deltaSeconds);
         if (result != BehaviorStatus::Running) {
-            node.elapsed = 0.0F;
+            node.elapsed = 0.0;
             return result;
         }
 
@@ -292,9 +292,9 @@ BehaviorStatus BehaviorTree::run(std::uint32_t index, float deltaSeconds) {
         return result;
     }
     case Kind::Wait:
-        node.elapsed += deltaSeconds;
+        node.elapsed += static_cast<double>(deltaSeconds);
         if (node.elapsed >= node.seconds) {
-            node.elapsed = 0.0F;
+            node.elapsed = 0.0;
             return BehaviorStatus::Success;
         }
 

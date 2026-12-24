@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -152,8 +153,8 @@ class TimerSchedulerTest : public ::testing::Test {
 TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     int once = 0;
     int repeated = 0;
-    timers.after(0.5F, [&] { ++once; });
-    const Connection repeating = timers.every(0.25F, [&] { ++repeated; }, 3);
+    timers.after(0.5, [&] { ++once; });
+    const Connection repeating = timers.every(0.25, [&] { ++repeated; }, 3);
 
     step(0.3);
     EXPECT_EQ(once, 0);
@@ -167,14 +168,48 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     EXPECT_EQ(repeated, 3);
     EXPECT_FALSE(repeating.isConnected());
     EXPECT_EQ(timers.size(), 0U);
-    EXPECT_THROW(static_cast<void>(timers.every(0.25F, [] {}, 0)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(timers.after(0.25F, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timers.every(0.25, [] {}, 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timers.after(0.25, {})), std::invalid_argument);
+}
+
+// A week is long enough that a second of 32 bits loses every frame of it. The first minute counts frame by frame, the rest in one step, and the timer fires in the frame that ends the week and again a week later.
+TEST(TimerSchedulerWaitTest, FiresAfterAWeekToTheFrame) {
+    constexpr double kWeek = 604'800.0;
+    for (const double frame : {1.0 / 60.0, 1.0 / 144.0}) {
+        TimerScheduler timers;
+        FrameClock clock(1.0 / 60.0, kWeek, FrameClock::kMaxFixedSteps);
+        int fired = 0;
+        timers.every(kWeek, [&fired] { ++fired; }, -1, {.unscaled = true});
+        // clang-format off
+        const auto step = [&](double seconds) {
+            clock.advance(seconds);
+            timers.count(clock);
+            timers.fire(clock);
+        };
+        // clang-format on
+
+        const int frames = static_cast<int>(std::round(60.0 / frame));
+        for (int index = 0; index < frames; ++index) {
+            step(frame);
+        }
+
+        step(kWeek - 60.0 - frame / 2.0);
+        EXPECT_EQ(fired, 0);
+        step(frame);
+        EXPECT_EQ(fired, 1);
+
+        // The next week starts at the time that was due, half a frame before the timer fired.
+        step(kWeek - frame);
+        EXPECT_EQ(fired, 1);
+        step(frame);
+        EXPECT_EQ(fired, 2);
+    }
 }
 
 // The time of every frame counts, also of a frame that fires nothing, and the count says when a timer is due, so an app that redraws on change updates the frame that fires it.
 TEST_F(TimerSchedulerTest, CountsTheTimeOfEveryFrameAndSaysWhenATimerIsDue) {
     int fired = 0;
-    timers.after(0.5F, [&fired] { ++fired; });
+    timers.after(0.5, [&fired] { ++fired; });
 
     clock.advance(0.3);
     EXPECT_FALSE(timers.count(clock));
@@ -185,30 +220,30 @@ TEST_F(TimerSchedulerTest, CountsTheTimeOfEveryFrameAndSaysWhenATimerIsDue) {
     EXPECT_EQ(fired, 1);
 
     // A closed scheduler ends its timers and starts no more, as the app stops.
-    const Connection waiting = timers.every(1.0F, [] {});
+    const Connection waiting = timers.every(1.0, [] {});
     timers.close();
     EXPECT_FALSE(waiting.isConnected());
-    EXPECT_THROW(static_cast<void>(timers.after(0.1F, [] {})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(timers.after(0.1, [] {})), std::logic_error);
 }
 
 TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {
-    for (const float seconds : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+    for (const double seconds : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) {
         EXPECT_THROW(static_cast<void>(timers.after(seconds, [] {})), std::invalid_argument);
         EXPECT_THROW(static_cast<void>(timers.every(seconds, [] {}, 1)), std::invalid_argument);
     }
 
     // A delay below 0 still fires on the next update.
     int fired = 0;
-    timers.after(-1.0F, [&fired] { ++fired; });
+    timers.after(-1.0, [&fired] { ++fired; });
     step(0.0);
     EXPECT_EQ(fired, 1);
 }
 
 TEST_F(TimerSchedulerTest, CountsTheTimersThatHaveNotEnded) {
     LifetimeSource owner;
-    timers.after(1.0F, [] {});
-    Connection cancelled = timers.after(1.0F, [] {});
-    timers.after(1.0F, [] {}, {.owner = owner.getLifetime()});
+    timers.after(1.0, [] {});
+    Connection cancelled = timers.after(1.0, [] {});
+    timers.after(1.0, [] {}, {.owner = owner.getLifetime()});
     EXPECT_EQ(timers.size(), 3U);
     cancelled.disconnect();
     owner.end();
@@ -217,7 +252,7 @@ TEST_F(TimerSchedulerTest, CountsTheTimersThatHaveNotEnded) {
 
 TEST_F(TimerSchedulerTest, PauseCancelAndClear) {
     int calls = 0;
-    Connection timer = timers.every(0.1F, [&] { ++calls; });
+    Connection timer = timers.every(0.1, [&] { ++calls; });
     timer.setBlocked(true);
     EXPECT_TRUE(timer.isBlocked());
     step(1.0);
@@ -232,7 +267,7 @@ TEST_F(TimerSchedulerTest, PauseCancelAndClear) {
     EXPECT_EQ(calls, 1);
     EXPECT_FALSE(timer.isConnected());
 
-    const Connection cleared = timers.after(0.1F, [&] { ++calls; });
+    const Connection cleared = timers.after(0.1, [&] { ++calls; });
     timers.clear();
     step(1.0);
     EXPECT_EQ(calls, 1);
@@ -242,12 +277,12 @@ TEST_F(TimerSchedulerTest, PauseCancelAndClear) {
 TEST_F(TimerSchedulerTest, TimersEndWithTheLifetimeOfTheirOwner) {
     std::vector<std::string> fired;
     LifetimeSource owner;
-    const Connection kept = timers.every(0.1F, [&] { fired.emplace_back("kept"); });
-    const Connection owned = timers.every(0.1F, [&] { fired.emplace_back("owned"); }, -1, {.owner = owner.getLifetime()});
+    const Connection kept = timers.every(0.1, [&] { fired.emplace_back("kept"); });
+    const Connection owned = timers.every(0.1, [&] { fired.emplace_back("owned"); }, -1, {.owner = owner.getLifetime()});
 
     // A timer that ends its owner in the same update stops the timer of that owner before it fires.
     // clang-format off
-    const Connection ending = timers.after(0.05F, [&] {
+    const Connection ending = timers.after(0.05, [&] {
         fired.emplace_back("ending");
         owner.end();
     });
@@ -266,15 +301,15 @@ TEST_F(TimerSchedulerTest, CallbacksCanScheduleAndCancelTimers) {
     Connection pending;
 
     // clang-format off
-    timers.after(0.1F, [&] {
+    timers.after(0.1, [&] {
         events.emplace_back("first");
-        pending = timers.after(0.1F, [&] { events.emplace_back("second"); });
+        pending = timers.after(0.1, [&] { events.emplace_back("second"); });
         EXPECT_TRUE(pending.isConnected());
     });
     // clang-format on
 
-    Connection cancelled = timers.after(0.1F, [&] { events.emplace_back("cancelled"); });
-    timers.after(0.05F, [&cancelled] { cancelled.disconnect(); });
+    Connection cancelled = timers.after(0.1, [&] { events.emplace_back("cancelled"); });
+    timers.after(0.05, [&cancelled] { cancelled.disconnect(); });
 
     step(0.2);
     EXPECT_EQ(events, (std::vector<std::string>{"first"}));
@@ -287,13 +322,13 @@ TEST_F(TimerSchedulerTest, ClearingFromACallbackDropsEveryTimerWithTheOnesItCrea
     int calls = 0;
     Connection created;
     // clang-format off
-    timers.after(0.1F, [&] {
-        created = timers.after(0.1F, [&calls] { ++calls; });
+    timers.after(0.1, [&] {
+        created = timers.after(0.1, [&calls] { ++calls; });
         timers.clear();
     });
     // clang-format on
 
-    timers.every(0.15F, [&calls] { calls += 10; });
+    timers.every(0.15, [&calls] { calls += 10; });
 
     step(0.2);
     EXPECT_EQ(calls, 0);
@@ -305,7 +340,7 @@ TEST_F(TimerSchedulerTest, ClearingFromACallbackDropsEveryTimerWithTheOnesItCrea
 
 TEST_F(TimerSchedulerTest, ZeroIntervalRepeatsOncePerUpdate) {
     int calls = 0;
-    timers.every(0.0F, [&] { ++calls; });
+    timers.every(0.0, [&] { ++calls; });
     step(1.0);
     step(1.0);
     EXPECT_EQ(calls, 2);
@@ -323,10 +358,10 @@ TEST_F(TimerSchedulerTest, TinyIntervalsRunABoundedNumberOfTimesPerUpdate) {
 
 TEST_F(TimerSchedulerTest, ProcessModesAndUnscaledTime) {
     std::vector<std::string> fired;
-    timers.after(0.5F, [&] { fired.emplace_back("pausable"); });
-    timers.after(0.5F, [&] { fired.emplace_back("menu"); }, {.processMode = ProcessMode::WhenPaused});
-    timers.after(0.5F, [&] { fired.emplace_back("always"); }, {.processMode = ProcessMode::Always, .unscaled = true});
-    timers.after(0.5F, [&] { fired.emplace_back("disabled"); }, {.processMode = ProcessMode::Disabled});
+    timers.after(0.5, [&] { fired.emplace_back("pausable"); });
+    timers.after(0.5, [&] { fired.emplace_back("menu"); }, {.processMode = ProcessMode::WhenPaused});
+    timers.after(0.5, [&] { fired.emplace_back("always"); }, {.processMode = ProcessMode::Always, .unscaled = true});
+    timers.after(0.5, [&] { fired.emplace_back("disabled"); }, {.processMode = ProcessMode::Disabled});
 
     // While paused with the time scale at zero, only the unscaled timer that always runs and the one that runs when paused move, and only the unscaled one makes progress.
     clock.setPaused(true);
@@ -347,8 +382,8 @@ TEST_F(TimerSchedulerTest, ProcessModesAndUnscaledTime) {
 TEST_F(TimerSchedulerTest, InheritingTimersFollowTheModeOfTheirParent) {
     ProcessMode parent = ProcessMode::Pausable;
     int calls = 0;
-    timers.every(0.1F, [&] { ++calls; }, -1, {.parentMode = [&parent] { return parent; }});
-    timers.every(0.1F, [&] { calls += 100; }, -1, {.processMode = ProcessMode::Pausable, .parentMode = [] { return ProcessMode::Always; }});
+    timers.every(0.1, [&] { ++calls; }, -1, {.parentMode = [&parent] { return parent; }});
+    timers.every(0.1, [&] { calls += 100; }, -1, {.processMode = ProcessMode::Pausable, .parentMode = [] { return ProcessMode::Always; }});
 
     clock.setPaused(true);
     step(0.1);
@@ -361,7 +396,7 @@ TEST_F(TimerSchedulerTest, InheritingTimersFollowTheModeOfTheirParent) {
 
 TEST_F(TimerSchedulerTest, AConnectionScopeCancelsItsTimers) {
     int calls = 0;
-    const Connection connection = timers.every(0.1F, [&] { ++calls; });
+    const Connection connection = timers.every(0.1, [&] { ++calls; });
     {
         ConnectionScope scope;
         scope.add(connection);
@@ -383,13 +418,13 @@ TEST_F(TimerSchedulerTest, RestoresTheTimersOfAStepOfASimulation) {
     snapshots.add("timers", part.getClient());
 
     std::vector<int> fired;
-    timers.after(0.25F, [&] { fired.push_back(1); });
-    const Connection repeating = timers.every(0.1F, [&] { fired.push_back(2); }, 2);
+    timers.after(0.25, [&] { fired.push_back(1); });
+    const Connection repeating = timers.every(0.1, [&] { fired.push_back(2); }, 2);
     const std::uint64_t start = snapshots.save(0);
-    timers.advance(0.1F);
-    timers.advance(0.1F);
-    const Connection later = timers.after(1.0F, [&] { fired.push_back(3); });
-    timers.advance(0.1F);
+    timers.advance(0.1);
+    timers.advance(0.1);
+    const Connection later = timers.after(1.0, [&] { fired.push_back(3); });
+    timers.advance(0.1);
     EXPECT_EQ(fired, (std::vector<int>{2, 2, 1}));
     EXPECT_FALSE(repeating.isConnected());
 
@@ -400,25 +435,25 @@ TEST_F(TimerSchedulerTest, RestoresTheTimersOfAStepOfASimulation) {
 
     fired.clear();
     for (int index = 0; index < 3; ++index) {
-        timers.advance(0.1F);
+        timers.advance(0.1);
     }
 
     EXPECT_EQ(fired, (std::vector<int>{2, 2, 1}));
     EXPECT_NE(snapshots.save(1), start);
-    EXPECT_THROW(timers.advance(-1.0F), std::invalid_argument);
+    EXPECT_THROW(timers.advance(-1.0), std::invalid_argument);
 }
 
 // A step inside a step would end the timers that the outer one still walks.
 TEST_F(TimerSchedulerTest, RefusesAStepFromTheCallbackOfATimer) {
     int calls = 0;
     // clang-format off
-    timers.after(0.1F, [&] {
+    timers.after(0.1, [&] {
         ++calls;
-        EXPECT_THROW(timers.advance(1.0F), std::logic_error);
+        EXPECT_THROW(timers.advance(1.0), std::logic_error);
     });
     // clang-format on
-    timers.after(0.2F, [&] { ++calls; });
-    timers.advance(0.2F);
+    timers.after(0.2, [&] { ++calls; });
+    timers.advance(0.2);
     EXPECT_EQ(calls, 2);
 }
 

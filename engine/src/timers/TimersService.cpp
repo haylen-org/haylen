@@ -16,14 +16,14 @@
 namespace haylen::timers {
 
 // The callback and the parent are held before anything can fail, so a refused timer releases them too.
-HaylenHandle TimersService::after(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
+HaylenHandle TimersService::after(double seconds, HaylenCallback fired, const TimersClient::Options& options) {
     std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
     const core::TimerScheduler::Options scheduled = toScheduled(options, std::move(parentMode));
     return keep(timers.after(seconds, std::move(run), scheduled));
 }
 
-HaylenHandle TimersService::every(float seconds, HaylenCallback fired, const TimersClient::Options& options) {
+HaylenHandle TimersService::every(double seconds, HaylenCallback fired, const TimersClient::Options& options) {
     std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
     if (options.count == 0) {
@@ -66,7 +66,7 @@ void TimersService::forgetEnded() {
 }
 
 // The callback lives in the function of the timer, so the scheduler releases it on the frame thread once the timer ended, whichever way it ended, and the end of the owner releases it at once.
-std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle id, float seconds, HaylenOwner owner) {
+std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle id, double seconds, HaylenOwner owner) {
     core::ContractCallback held(fired);
     if (!held.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a callback.");

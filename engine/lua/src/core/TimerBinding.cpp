@@ -34,7 +34,7 @@ std::optional<lua::Options> TimerBinding::findOptions(lua_State* L, int index, b
 
 // Shared by `timer.after(seconds, fn, options)` and `timer.every(seconds, fn, options)`, which return the handle of the timer. A timer with an owner holds its function through the owner and ends with it, and one that inherits its process mode follows the mode of its owner.
 int TimerBinding::start(lua_State* L, bool repeating) {
-    const auto seconds = lua::Stack::read<float>(L, 1);
+    const auto seconds = lua::Stack::read<double>(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = findOptions(L, 3, repeating);
     haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
@@ -64,7 +64,7 @@ int TimerBinding::start(lua_State* L, bool repeating) {
 // The timers of a scheduler of a simulation follow no mode of an owner, since the steps of the simulation run them.
 int TimerBinding::startScheduled(lua_State* L, bool repeating) {
     haylen::core::TimerScheduler& timers = lua::Userdata::check<haylen::core::TimerScheduler>(L, 1);
-    const auto seconds = lua::Stack::read<float>(L, 2);
+    const auto seconds = lua::Stack::read<double>(L, 2);
     luaL_checktype(L, 3, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = findOptions(L, 4, repeating);
     haylen::core::TimerScheduler::Options options;
@@ -102,7 +102,7 @@ int TimerBinding::startScheduled(lua_State* L, bool repeating) {
 }
 
 // The callback keeps the link of the timer alive until the service releases it, so the handle reads the timer while it lives and the end of the owner cancels it through the service.
-haylen::core::Connection TimerBinding::startService(lua_State* L, int owner, haylen::timers::TimersClient::Options options, float seconds, bool repeating, std::function<void()> run) {
+haylen::core::Connection TimerBinding::startService(lua_State* L, int owner, haylen::timers::TimersClient::Options options, double seconds, bool repeating, std::function<void()> run) {
     const haylen::timers::TimersClient timers = getClient(L);
     auto timer = std::make_shared<ServiceTimer>(timers);
     options.parent = lua::core::ScriptedProcessModeSource::lend(L, owner, options.processMode);
@@ -122,7 +122,7 @@ haylen::core::Connection TimerBinding::startService(lua_State* L, int owner, hay
 // Waits with `timer.waitAsync(seconds, {owner, processMode, unscaled, cancel})` on the clock of the timers, so the wait stops with the pause and follows the time scale, and returns a promise that resolves with `true` once the time passed. An owner or a cancellation that ends first stops the timer and rejects the promise with the code `cancelled`.
 int TimerBinding::waitAsync(lua_State* L) {
     lua_settop(L, 2);
-    const auto seconds = lua::Stack::read<float>(L, 1);
+    const auto seconds = lua::Stack::read<double>(L, 1);
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWaitFields, kCancelFields});
     haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
     if (fields) {
@@ -171,7 +171,7 @@ int TimerBinding::schedulerEvery(lua_State* L) {
 }
 
 int TimerBinding::advance(lua_State* L) {
-    lua::Userdata::check<haylen::core::TimerScheduler>(L, 1).advance(lua::Stack::read<float>(L, 2));
+    lua::Userdata::check<haylen::core::TimerScheduler>(L, 1).advance(lua::Stack::read<double>(L, 2));
     return 0;
 }
 

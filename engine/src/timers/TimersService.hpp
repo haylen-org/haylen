@@ -26,8 +26,8 @@ class TimersService final : public TimersProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) override;
-    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) override;
+    [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const TimersClient::Options& options) override;
+    [[nodiscard]] HaylenHandle every(double seconds, HaylenCallback fired, const TimersClient::Options& options) override;
     void cancel(HaylenHandle timer) override;
     void pause(HaylenHandle timer) override;
     void resume(HaylenHandle timer) override;
@@ -39,7 +39,7 @@ class TimersService final : public TimersProvider {
     void forgetEnded();
 
   private:
-    [[nodiscard]] std::function<void()> makeRun(HaylenCallback fired, HaylenHandle id, float seconds, HaylenOwner owner);
+    [[nodiscard]] std::function<void()> makeRun(HaylenCallback fired, HaylenHandle id, double seconds, HaylenOwner owner);
     [[nodiscard]] core::TimerScheduler::Options toScheduled(const TimersClient::Options& options, std::function<core::ProcessMode()> parentMode) const;
     [[nodiscard]] HaylenHandle keep(core::Connection connection);
     [[nodiscard]] core::Connection& find(HaylenHandle timer);

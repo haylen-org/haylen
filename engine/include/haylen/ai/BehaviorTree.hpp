@@ -144,7 +144,7 @@ class BehaviorTree final {
         float seconds = 0.0F;
         std::size_t current = 0;
         int finished = 0;
-        float elapsed = 0.0F;
+        double elapsed = 0.0;
         double readyAt = 0.0;
         std::vector<BehaviorStatus> results{};
     };

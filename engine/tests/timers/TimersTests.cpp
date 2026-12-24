@@ -80,9 +80,9 @@ TEST_F(TimersTest, FiresTimersWithTheirHandlesAndReleasesTheirCallbacksOnce) {
     ASSERT_TRUE(timers.isPresent());
 
     const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
-    const HaylenHandle once = timers.after(0.25F, record(), options);
-    const HaylenHandle twice = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 2, .owner = 0, .next = nullptr});
-    const HaylenHandle paused = timers.every(0.1F, record(), options);
+    const HaylenHandle once = timers.after(0.25, record(), options);
+    const HaylenHandle twice = timers.every(0.1, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 2, .owner = 0, .next = nullptr});
+    const HaylenHandle paused = timers.every(0.1, record(), options);
     timers.pause(paused);
     EXPECT_EQ(timers.getCount(), 3U);
 
@@ -110,7 +110,7 @@ TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
     const core::LifetimesClient lifetimes(engine.findObject(core::Names::intern(core::LifetimesClient::kName)));
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
 
-    static_cast<void>(timers.every(0.1F, record(), {.processMode = core::ProcessMode::Always, .parent = {}, .unscaled = true, .count = -1, .owner = owner, .next = nullptr}));
+    static_cast<void>(timers.every(0.1, record(), {.processMode = core::ProcessMode::Always, .parent = {}, .unscaled = true, .count = -1, .owner = owner, .next = nullptr}));
     fixture.frames(1, 0.1);
     EXPECT_EQ(firings.size(), 1U);
     lifetimes.end(owner);
@@ -118,7 +118,7 @@ TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
 
     // A cancelled timer never runs, and the end of its owner releases its callback before any update follows.
     const HaylenOwner other = lifetimes.create({.parent = 0, .next = nullptr});
-    const HaylenHandle cancelled = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = other, .next = nullptr});
+    const HaylenHandle cancelled = timers.every(0.1, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = other, .next = nullptr});
     timers.cancel(cancelled);
     lifetimes.end(other);
     EXPECT_EQ(releases, 2);
@@ -126,10 +126,10 @@ TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
     EXPECT_EQ(firings.size(), 1U);
 
     const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
-    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.every(0.1F, record(), options)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(std::numeric_limits<float>::infinity(), record(), options)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(0.1F, {}, options)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = owner, .next = nullptr})); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.every(0.1, record(), options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(std::numeric_limits<double>::infinity(), record(), options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(0.1, {}, options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.after(0.1, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = owner, .next = nullptr})); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(resultOf([&] { timers.pause(99); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 5);
 }
@@ -141,7 +141,7 @@ TEST_F(TimersTest, FollowsTheModeOfItsParentAndTellsItsState) {
     const TimersClient timers = findTimers(engine);
     ParentSource parent;
 
-    const HaylenHandle timer = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .parent = parent.getClient(), .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
+    const HaylenHandle timer = timers.every(0.1, record(), {.processMode = core::ProcessMode::Inherit, .parent = parent.getClient(), .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
     engine.setPaused(true);
     fixture.frames(1, 0.1);
     EXPECT_EQ(firings.size(), 1U);
@@ -161,7 +161,7 @@ TEST_F(TimersTest, FollowsTheModeOfItsParentAndTellsItsState) {
 
     // A refused timer releases its parent too.
     const TimersClient::Options refused{.processMode = core::ProcessMode::Inherit, .parent = parent.getClient(), .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
-    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.every(0.1F, record(), refused)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(timers.every(0.1, record(), refused)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(parent.releases, 2);
 }
 
@@ -169,7 +169,7 @@ TEST_F(TimersTest, FollowsTheModeOfItsParentAndTellsItsState) {
 TEST_F(TimersTest, AsksAnAppThatRedrawsOnChangeForTheFrameThatFiresATimer) {
     test::EngineFixture fixture({{"haylen.json", R"({"name": "Timers", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}});
     const TimersClient timers = findTimers(fixture.engine());
-    static_cast<void>(timers.every(0.5F, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr}));
+    static_cast<void>(timers.every(0.5, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr}));
 
     fixture.frames(16, 0.125);
     EXPECT_EQ(firings.size(), 4U);

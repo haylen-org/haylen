@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f0e43f45cdf9231b81fed385d1561641be462b7ad10261d11194b19f3538568e`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `a38faa40f5770c16c6343188cca653b4c72f55aa156200662cf10e5bbd83034e`.
 #pragma once
 
 #include <cstdint>
@@ -79,7 +79,7 @@ class TimersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) const {
+    [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const TimersClient::Options& options) const {
         const HaylenTimersTimersOptions optionsValue = TimersClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -88,7 +88,7 @@ class TimersClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) const {
+    [[nodiscard]] HaylenHandle every(double seconds, HaylenCallback fired, const TimersClient::Options& options) const {
         const HaylenTimersTimersOptions optionsValue = TimersClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

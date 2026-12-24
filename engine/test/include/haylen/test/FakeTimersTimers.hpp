@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `ae3fd3973390ed98a69ce2f4b4176d317acaf97ebfd7b991c13b3f303c870d2e`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `8c639ce6137abb65874de364a46efdcd4273c4be659825c88e66b9fcd6ad73aa`.
 #pragma once
 
 #include <functional>
@@ -14,8 +14,8 @@ namespace haylen::test {
 class FakeTimersTimers final : public haylen::timers::TimersProvider {
   public:
     struct Answers {
-        std::function<HaylenHandle(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options)> after;
-        std::function<HaylenHandle(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options)> every;
+        std::function<HaylenHandle(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options)> after;
+        std::function<HaylenHandle(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options)> every;
         std::function<void(HaylenHandle timer)> cancel;
         std::function<void(HaylenHandle timer)> pause;
         std::function<void(HaylenHandle timer)> resume;
@@ -27,7 +27,7 @@ class FakeTimersTimers final : public haylen::timers::TimersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
+    [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
         calls.emplace_back("after");
         if (answers.after) {
             return answers.after(seconds, fired, options);
@@ -36,7 +36,7 @@ class FakeTimersTimers final : public haylen::timers::TimersProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
+    [[nodiscard]] HaylenHandle every(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
         calls.emplace_back("every");
         if (answers.every) {
             return answers.every(seconds, fired, options);

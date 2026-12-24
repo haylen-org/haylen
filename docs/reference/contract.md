@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 472 of the contract.
+The engine follows version 473 of the contract.
 
 ## The context ai
 
@@ -21262,8 +21262,8 @@ In Lua: the module `haylen.timer` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `after(seconds: f32, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires once after the seconds, or in the next update for seconds of 0 or less. The callback is released on the frame thread once the timer ended. |
-| `every(seconds: f32, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires at every interval, as many times as the count of its options says. A timer fires at most a bounded number of times in one update and drops the intervals it still owes after that. |
+| `after(seconds: f64, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires once after the seconds, or in the next update for seconds of 0 or less. The callback is released on the frame thread once the timer ended. |
+| `every(seconds: f64, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires at every interval, as many times as the count of its options says. A timer fires at most a bounded number of times in one update and drops the intervals it still owes after that. |
 | `cancel(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Cancels a timer, which then never fires again. |
 | `pause(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Pauses a timer where it is. |
 | `resume(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Lets a paused timer run again from where it stood. |

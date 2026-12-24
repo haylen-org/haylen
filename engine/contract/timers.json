@@ -67,7 +67,7 @@
           "parameters": [
             {
               "name": "seconds",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The delay, which must be finite."
             },
             {
@@ -98,7 +98,7 @@
           "parameters": [
             {
               "name": "seconds",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The interval, which must be finite."
             },
             {

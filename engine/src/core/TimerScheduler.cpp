@@ -13,19 +13,19 @@
 
 namespace haylen::core {
 
-Connection TimerScheduler::after(float delaySeconds, std::function<void()> callback) {
+Connection TimerScheduler::after(double delaySeconds, std::function<void()> callback) {
     return after(delaySeconds, std::move(callback), Options{});
 }
 
-Connection TimerScheduler::after(float delaySeconds, std::function<void()> callback, Options options) {
-    return add(0.0F, delaySeconds, 1, std::move(callback), options);
+Connection TimerScheduler::after(double delaySeconds, std::function<void()> callback, Options options) {
+    return add(0.0, delaySeconds, 1, std::move(callback), options);
 }
 
-Connection TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count) {
+Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback, int count) {
     return every(intervalSeconds, std::move(callback), count, Options{});
 }
 
-Connection TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count, Options options) {
+Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback, int count, Options options) {
     if (count == 0) {
         throw std::invalid_argument("A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.");
     }
@@ -37,7 +37,7 @@ ProcessMode TimerScheduler::resolveMode(const Options& options) {
     return options.processMode == ProcessMode::Inherit && options.parentMode ? options.parentMode() : options.processMode;
 }
 
-Connection TimerScheduler::add(float interval, float delay, int count, std::function<void()> callback, Options options) {
+Connection TimerScheduler::add(double interval, double delay, int count, std::function<void()> callback, Options options) {
     if (closed) {
         throw std::logic_error("The app stopped, so it starts no more timers.");
     }
@@ -51,8 +51,8 @@ Connection TimerScheduler::add(float interval, float delay, int count, std::func
     }
 
     auto timer = std::make_shared<Timer>();
-    timer->interval = std::max(0.0F, interval);
-    timer->remaining = std::max(0.0F, delay);
+    timer->interval = std::max(0.0, interval);
+    timer->remaining = std::max(0.0, delay);
     timer->repeatsLeft = count;
     timer->options = std::move(options);
     timer->callback = std::move(callback);
@@ -93,7 +93,7 @@ bool TimerScheduler::count(const FrameClock& clock) {
         }
 
         timer->remaining -= getStep(*timer, clock);
-        firing = firing || (timer->remaining <= 0.0F && timer->repeatsLeft != 0);
+        firing = firing || (timer->remaining <= 0.0 && timer->repeatsLeft != 0);
     }
 
     return firing;
@@ -109,7 +109,7 @@ void TimerScheduler::fire(const FrameClock& clock) {
         const bool running = isRunning(timer, clock);
         timer.firedThisUpdate = !running;
         timer.callsThisUpdate = 0;
-        if (running && timer.remaining <= 0.0F && timer.repeatsLeft != 0) {
+        if (running && timer.remaining <= 0.0 && timer.repeatsLeft != 0) {
             due.emplace_back(timer.remaining, index);
         }
     }
@@ -134,15 +134,15 @@ void TimerScheduler::fire(const FrameClock& clock) {
             timer.remaining += timer.interval;
 
             // A timer that owes more calls than one update runs, as one with a tiny interval does, drops the rest of its debt.
-            if (++timer.callsThisUpdate >= kMaxCallsPerUpdate && timer.remaining <= 0.0F) {
+            if (++timer.callsThisUpdate >= kMaxCallsPerUpdate && timer.remaining <= 0.0) {
                 timer.remaining = timer.interval;
             }
 
-            timer.firedThisUpdate = timer.interval <= 0.0F;
+            timer.firedThisUpdate = timer.interval <= 0.0;
             timer.cancelled = timer.repeatsLeft == 0;
             timer.callback();
 
-            if (!timer.isEnded() && !timer.paused && !timer.firedThisUpdate && timer.remaining <= 0.0F) {
+            if (!timer.isEnded() && !timer.paused && !timer.firedThisUpdate && timer.remaining <= 0.0) {
                 due.emplace_back(timer.remaining, index);
                 std::ranges::push_heap(due, std::greater<>());
             }
@@ -155,8 +155,8 @@ void TimerScheduler::fire(const FrameClock& clock) {
     finishUpdate();
 }
 
-void TimerScheduler::advance(float seconds) {
-    if (!std::isfinite(seconds) || seconds < 0.0F) {
+void TimerScheduler::advance(double seconds) {
+    if (!std::isfinite(seconds) || seconds < 0.0) {
         throw std::invalid_argument("A timer scheduler advances by a finite number of seconds of 0 or more.");
     }
 
@@ -216,8 +216,8 @@ std::uint64_t TimerScheduler::computeStateHash() const {
             continue;
         }
 
-        hash.mix(std::bit_cast<std::uint32_t>(timer->interval));
-        hash.mix(std::bit_cast<std::uint32_t>(timer->remaining));
+        hash.mix(std::bit_cast<std::uint64_t>(timer->interval));
+        hash.mix(std::bit_cast<std::uint64_t>(timer->remaining));
         hash.mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(timer->repeatsLeft)));
         hash.mix(timer->paused ? 1U : 0U);
     }
@@ -229,8 +229,8 @@ bool TimerScheduler::isRunning(const Timer& timer, const FrameClock& clock) {
     return !timer.isEnded() && !timer.paused && clock.canProcess(resolveMode(timer.options));
 }
 
-float TimerScheduler::getStep(const Timer& timer, const FrameClock& clock) noexcept {
-    return static_cast<float>(timer.options.unscaled ? clock.getUnscaledDelta() : clock.getDelta());
+double TimerScheduler::getStep(const Timer& timer, const FrameClock& clock) noexcept {
+    return timer.options.unscaled ? clock.getUnscaledDelta() : clock.getDelta();
 }
 
 void TimerScheduler::finishUpdate() {

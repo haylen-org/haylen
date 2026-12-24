@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `42c3bea136b9b16759281bac98eb317cf7ad7383cdce58666f4aae4e99098597`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `96b8bf81da9784137d99ee1bb946c819cf3ed8f9c78427f0050f7acecc168eae`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,9 +39,9 @@ static const char HAYLEN_TIMERS_TIMERS_SERVICE[] = "haylen.timers.Timers";
 // The timers of one engine, which fire in the stage `haylen.stage.update` before the plugins and the scenes update.
 typedef struct HaylenTimersTimersTable {
     // Starts a timer that fires once after the seconds, or in the next update for seconds of 0 or less. The callback is released on the frame thread once the timer ended.
-    HaylenResult (*after)(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error);
+    HaylenResult (*after)(void* self, double seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error);
     // Starts a timer that fires at every interval, as many times as the count of its options says. A timer fires at most a bounded number of times in one update and drops the intervals it still owes after that.
-    HaylenResult (*every)(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error);
+    HaylenResult (*every)(void* self, double seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error);
     // Cancels a timer, which then never fires again.
     HaylenResult (*cancel)(void* self, HaylenHandle timer, HaylenError* error);
     // Pauses a timer where it is.

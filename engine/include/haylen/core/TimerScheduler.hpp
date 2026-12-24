@@ -43,8 +43,8 @@ class TimerScheduler final {
     struct State {
         struct Entry {
             std::shared_ptr<Timer> timer;
-            float interval = 0.0F;
-            float remaining = 0.0F;
+            double interval = 0.0;
+            double remaining = 0.0;
             int repeatsLeft = 0;
             bool paused = false;
         };
@@ -53,10 +53,10 @@ class TimerScheduler final {
     };
 
     // Seconds of 0 or less fire on the next update, and seconds that are not finite throw `std::invalid_argument`.
-    Connection after(float delaySeconds, std::function<void()> callback);
-    Connection after(float delaySeconds, std::function<void()> callback, Options options);
-    Connection every(float intervalSeconds, std::function<void()> callback, int count = -1);
-    Connection every(float intervalSeconds, std::function<void()> callback, int count, Options options);
+    Connection after(double delaySeconds, std::function<void()> callback);
+    Connection after(double delaySeconds, std::function<void()> callback, Options options);
+    Connection every(double intervalSeconds, std::function<void()> callback, int count = -1);
+    Connection every(double intervalSeconds, std::function<void()> callback, int count, Options options);
 
     void clear() noexcept;
 
@@ -70,7 +70,7 @@ class TimerScheduler final {
     void fire(const FrameClock& clock);
 
     // Counts the seconds of one step of a simulation that runs its own steps, such as a match, and fires the timers that are due, so a scheduler of the simulation runs by its steps rather than by the frames. Its timers count the seconds whatever their time scale and as a game that is not paused. Throws `std::invalid_argument` for seconds that are negative or not finite, and `std::logic_error` from the callback of a timer, since an update of the scheduler runs then.
-    void advance(float seconds);
+    void advance(double seconds);
 
     // Keeps the timers that run now in the state, which `restore` takes back, so the snapshots of a simulation hold its timers through a `core::StatePart`. The timers that ended or that lost their owner stay out of it. Both throw `std::logic_error` from the callback of a timer, since an update of the scheduler runs then.
     void save(State& state) const;
@@ -84,8 +84,9 @@ class TimerScheduler final {
 
   private:
     struct Timer final : Connection::Link {
-        float interval = 0.0F;
-        float remaining = 0.0F;
+        // The seconds of 32 bits lose the time of a frame once a wait lasts hours, so the times keep 64.
+        double interval = 0.0;
+        double remaining = 0.0;
         int repeatsLeft = 0;
         Options options;
         bool paused = false;
@@ -115,9 +116,9 @@ class TimerScheduler final {
 
     [[nodiscard]] static ProcessMode resolveMode(const Options& options);
     [[nodiscard]] static bool isRunning(const Timer& timer, const FrameClock& clock);
-    [[nodiscard]] static float getStep(const Timer& timer, const FrameClock& clock) noexcept;
+    [[nodiscard]] static double getStep(const Timer& timer, const FrameClock& clock) noexcept;
 
-    Connection add(float interval, float delay, int count, std::function<void()> callback, Options options);
+    Connection add(double interval, double delay, int count, std::function<void()> callback, Options options);
     void finishUpdate();
     void requireIdle() const;
 
@@ -125,7 +126,7 @@ class TimerScheduler final {
     std::vector<std::shared_ptr<Timer>> pending;
 
     // The due timers of the running update, as a heap of their remaining time and their place in the list, which every update reuses.
-    std::vector<std::pair<float, std::size_t>> due;
+    std::vector<std::pair<double, std::size_t>> due;
     bool updating = false;
     bool closed = false;
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d9612fc1e3eec9e3281cf1ba4a9f6efaaaf813ee96f3c6bf391638d587c38227`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1cf58af8972a4612a946fdc032cfd6fb47255ea9dc6ebce63c9888f1fe97b57e`.
 #pragma once
 
 #include <exception>
@@ -24,7 +24,7 @@ class ScriptedTimersProvider final : public haylen::timers::TimersProvider, publ
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle after(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
+    [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("after", [&](lua_State* L) {
@@ -38,7 +38,7 @@ class ScriptedTimersProvider final : public haylen::timers::TimersProvider, publ
         return result;
     }
 
-    [[nodiscard]] HaylenHandle every(float seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
+    [[nodiscard]] HaylenHandle every(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("every", [&](lua_State* L) {
