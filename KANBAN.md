@@ -7848,7 +7848,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O jogo está pronto em um ramo local, lido por inteiro e jogado por inteiro na versão final: uma volta completa sem erro e 24 lutas com jogadores simulados, todas vencidas. As primeiras imagens estão bonitas e mostraram quatro pontos, já escritos: a chuva, as sombras na capa e na qualidade rápida e a conta de robôs vencidos, que se perdia ao fechar o jogo. Falta a água vista de longe, que é da engine. Ele entra na `main` depois das imagens novas.
+- **Progress:** O jogo está pronto em um ramo local, lido por inteiro e jogado por inteiro sem erro. As imagens da cidade, da tempestade e do pôr do sol estão aprovadas. As últimas mostraram a chuva em faixas largas perto da câmera, a marca de um objetivo atrás da câmera sem direção e os painéis de vida e de carga largos demais, e os três já estão corrigidos. Faltam as imagens de uma luta com um robô, e com elas o jogo entra na `main`.
 
 #### Description
 
@@ -17415,7 +17415,7 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - **Complexity:** 6
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-376](#kb-376), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536), [KB-538](#kb-538), [KB-539](#kb-539), [KB-540](#kb-540)
-- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. No repositório de plugins, todos seguem essa forma. As seis páginas que usam a parte nativa do plugin de demonstração passaram num player sem janela de um Mac. Um motor de física de um plugin passa a dizer o que oferece, e o que ele não tem responde com um erro claro: está lido e entra na `main` nesta ordem, física e depois navegação. Um projeto de fora compila a física e a navegação 2D só com os cabeçalhos do SDK instalado, e ainda não rodou em máquina nenhuma. Faltam essa rodada e a matriz completa do CI.
+- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. Um motor de física ou de navegação de um plugin, em 2D e em 3D, diz o que oferece, e o que ele não tem responde com um erro claro. No repositório de plugins, todos seguem essa forma. As seis páginas que usam a parte nativa do plugin de demonstração passaram num player sem janela de um Mac. Um projeto de fora compila a física e a navegação 2D só com os cabeçalhos do SDK instalado, e ainda não rodou em máquina nenhuma. Faltam essa rodada, uma tabela de Lua sem uma função obrigatória ser recusada já no registro, e a matriz completa do CI.
 
 #### Description
 
@@ -17435,6 +17435,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 - [x] **Qualquer desktop:** `haylen engine test`: `NavMesh2DTest.*`, `Crowd2DTest.*`, `Navigation2DTest.*`, `Backends2DTest.*`. Esperado: Tudo passa. Os arquivos de malha gravados antes continuam a abrir, com os mesmos bytes.
 - [x] **Qualquer desktop:** `haylen engine test`: `PhysicsServices2DTest.*`, `BackendRegistry2DTest.*`, `World2DTest.*`, `PluginCallsTest.*`. Esperado: Tudo passa. Um backend que um plugin soma sai com o dono dele ou quando o plugin o remove, e nenhum passo o chama depois.
 - [ ] **macOS ou Linux, com AddressSanitizer:** `haylen engine test --sanitizer address`, olhando `Backends2DTest` e `PhysicsServices2DTest`. Esperado: Nenhum acesso a um objeto de um plugin que já saiu.
+- [ ] **Mac M4 ou uma máquina Linux com as ferramentas da web:** `haylen sdk build --target web`, depois `haylen sdk build --target web --dynamic-runtime` e `haylen engine test --target web --dynamic-runtime`. Esperado: A parte nativa de um plugin carregada na página responde ao app, vinda de um endereço ou de bytes, e de novo depois de um reinício. Uma biblioteca que não baixa mostra uma vez a frase que diz o arquivo, o plugin e o motivo, e o editor ainda roda outro projeto.
 
 #### Attachments
 
@@ -23603,7 +23604,7 @@ Todo pipeline do renderizador 3D usa faces da frente no sentido anti-horário e 
 - **Priority:** critical
 - **Complexity:** 6
 - **Parent:** [KB-021](#kb-021)
-- **Progress:** Em trabalho nos dois Macs alugados e no CI.
+- **Progress:** Em trabalho no Mac M4, numa máquina Windows da nuvem e no CI. O Windows compila os dois programas de teste, e os dois arquivos que só falhavam lá já têm a causa. No Linux, os testes da placa de vídeo saíram do job dos testes, que não cabia no limite de tempo numa rodada fria. O mesmo desenho está decidido para o Windows, cujos shaders passam a compilar no Linux, e para o macOS.
 
 #### Description
 
