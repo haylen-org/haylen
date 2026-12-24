@@ -2415,7 +2415,7 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | --- | --- | --- |
 | `play` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
 | `seek` | `time` | The person moved the playhead, in seconds. |
-| `fail` | `message`, `unsupported` | The video could not play, with the sentence of the reason, and `unsupported` set when the platform has no decoder of its format, such as a Linux system without the plugins of GStreamer for it. |
+| `fail` | `code`, `message` | The video could not play, with the sentence of the reason. The `code` is `'unsupported'` when the platform has no decoder of its format, such as a Linux system without the plugins of GStreamer for it, and `'failed'` otherwise. |
 
 ```lua
 local ui = require('haylen.ui')

@@ -5,11 +5,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Signal.hpp"
@@ -130,10 +132,15 @@ class Video final {
         return error;
     }
 
-    // Whether the platform had no decoder for the video, which `failed` reports with the code `unsupported`.
-    [[nodiscard]] bool isUnsupported() const noexcept {
-        return unsupported;
+    // The code of the failure that apps compare, `unsupported` where neither the platform nor a plugin has a decoder for the video and `failed` for every other one, or empty.
+    [[nodiscard]] std::string_view getErrorCode() const noexcept {
+        if (state != State::Failed) {
+            return {};
+        }
+
+        return unsupported ? "unsupported" : core::Failure::kFailed;
     }
+
     [[nodiscard]] bool isPlaying() const noexcept {
         return playing;
     }

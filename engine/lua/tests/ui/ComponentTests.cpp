@@ -575,7 +575,7 @@ TEST_F(ComponentTest, TellsLuaWhyAVideoViewDoesNotPlay) {
     EXPECT_NE(getLuaFixture().lua("gui:set('clip', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
 
     ASSERT_TRUE(getLuaFixture().frameUntil([this] { return getLuaFixture().lua("return tostring(failed ~= nil)") == "true"; }));
-    EXPECT_EQ(getLuaFixture().lua("return tostring(failed.unsupported) .. ' ' .. failed.message"), "true This platform has no decoder of video files.");
+    EXPECT_EQ(getLuaFixture().lua("return failed.code .. ' ' .. failed.message"), "unsupported This platform has no decoder of video files.");
 }
 
 // A view that a script adds shows the files of its asset type in file previews until it disconnects, after which the view of the engine shows them again.

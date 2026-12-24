@@ -98,7 +98,7 @@ int VideoBinding::loadAsync(lua_State* L) {
     });
     connections->second = video->failed.connect([promise, weak, connections](const std::string& message) {
         const std::shared_ptr<haylen::graphics::Video> refused = weak.lock();
-        promise.reject(haylen::core::Failure{.code = std::string(refused != nullptr && refused->isUnsupported() ? "unsupported" : haylen::core::Failure::kFailed), .message = message});
+        promise.reject(haylen::core::Failure{.code = std::string(refused != nullptr ? refused->getErrorCode() : haylen::core::Failure::kFailed), .message = message});
         connections->first.disconnect();
         connections->second.disconnect();
     });
@@ -158,7 +158,7 @@ int VideoBinding::on(lua_State* L) {
                     lua_createtable(main, 0, 2);
                     lua::Stack::push(main, message);
                     lua_setfield(main, -2, "message");
-                    lua::Stack::push(main, std::string_view(video.isUnsupported() ? "unsupported" : "failed"));
+                    lua::Stack::push(main, video.getErrorCode());
                     lua_setfield(main, -2, "code");
                     lua::Runtime::protectedCall(main, 1, 0);
                 }

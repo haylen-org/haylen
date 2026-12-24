@@ -55,15 +55,15 @@ class VideoView final : public Component {
         }
     };
 
-    // The video could not play, with the sentence of the reason and whether the platform has no decoder for it.
+    // The video could not play, with the code of `graphics::Video::getErrorCode` and the sentence of the reason.
     struct Failed {
         static constexpr std::string_view kName = "fail";
 
+        std::string code;
         std::string message;
-        bool unsupported = false;
 
         static void describe(core::TypeBuilder<Failed>& type) {
-            type.name("VideoViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::message>("message").field<&Failed::unsupported>("unsupported");
+            type.name("VideoViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::code>("code").field<&Failed::message>("message");
         }
     };
 

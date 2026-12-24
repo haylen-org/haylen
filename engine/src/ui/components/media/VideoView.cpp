@@ -55,7 +55,7 @@ void VideoView::render(Context& context, const math::Rect2D& bounds) {
         failure = playback->getError();
         playing = false;
         invalidatePaint();
-        context.emit(*this, Failed{.message = failure, .unsupported = playback->isUnsupported()});
+        context.emit(*this, Failed{.code = std::string(playback->getErrorCode()), .message = failure});
     }
 
     duration = playback->getDuration();
