@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -47,7 +48,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again.
+    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again, and how many times `playing` went off.
     struct Entry {
         Settings settings{};
         Node3D node{};
@@ -57,6 +58,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         bool loop = true;
         std::optional<HaylenHandle> voice{};
         bool begun = false;
+        std::uint64_t stops = 0;
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -82,6 +84,11 @@ class SoundComponent3D final : public nodes::ComponentType {
         // Loads the sound that the settings name and checks the rest, which throws as the assets of the engine and the mixer do for a sound that does not load or values that cannot play. A voice whose sound, bus or loop changes begins again, one whose volume or pitch changes keeps playing with them, and one whose `playing` goes off stops at once, so it begins again when `playing` comes back in the same frame. A new `startAt` waits until the sound begins.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
+
+        // How many times `playing` was turned off, which tells a part that turned a sound on, such as a timeline player, whether another part took the sound over since.
+        [[nodiscard]] std::uint64_t getStops(std::size_t index) const noexcept {
+            return entries[index].stops;
+        }
 
         // Starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
         void run(nodes::Phase phase, const Batch& batch) override;

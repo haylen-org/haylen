@@ -2,14 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "3d/nodes/SoundComponent3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FrameThread.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Quat.hpp"
@@ -58,6 +62,14 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
     // clang-format on
     static_cast<void>(timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()}));
     static_cast<void>(timeline->onFollowed([this] { reportCamera(); }, {.owner = following.getLifetime()}));
+}
+
+TimelinePlayer3D::~TimelinePlayer3D() {
+    try {
+        stopSounds();
+    } catch (const std::exception& error) {
+        core::Log::error("A timeline player ended and could not stop a sound that it played: {}", core::ExceptionText::describe(error));
+    }
 }
 
 TimelinePlayer3D::Bindings TimelinePlayer3D::bind(const Timeline3D& sequence) const {
@@ -379,19 +391,29 @@ void TimelinePlayer3D::startSound(const Timeline3D::SoundSegment& segment, Sound
     component.set("playing", core::Variant::fromBool(false));
     component.set("startAt", core::Variant::fromNumber(segment.offset + (inside * pitch)));
     component.set("playing", core::Variant::fromBool(true));
+    binding.stops = countStops(component);
     binding.playing = true;
 }
 
+// A sound that another player or the app began again since is theirs, so it plays on.
 void TimelinePlayer3D::stopSound(SoundBinding& binding) {
     if (!binding.playing) {
         return;
     }
 
     binding.playing = false;
-    if (binding.component.isValid()) {
+    if (binding.component.isValid() && countStops(binding.component) == binding.stops) {
         binding.component.set("playing", core::Variant::fromBool(false));
         binding.component.set("startAt", core::Variant::fromNumber(binding.heldStart));
     }
+}
+
+// A type of a plugin that takes the place of the sounds of the engine counts none, so its sounds always stop.
+std::uint64_t TimelinePlayer3D::countStops(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const auto* sounds = dynamic_cast<const nodes3d::SoundComponent3D::Pool*>(&place.pool);
+    return sounds != nullptr ? sounds->getStops(place.index) : 0;
 }
 
 void TimelinePlayer3D::stopSounds() {

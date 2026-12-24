@@ -76,6 +76,10 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
     entry.soundPath = settings.sound;
     entry.bus = bus;
     entry.loop = settings.loop;
+    if (!settings.playing) {
+        ++entry.stops;
+    }
+
     if (changed || !settings.playing) {
         stopVoice(entry);
         return;

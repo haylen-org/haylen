@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,7 +28,7 @@ template <typename T> class TypeBuilder;
 
 namespace haylen::animation3d {
 
-// Plays a `Timeline3D` on the nodes under a root, with a time that moves by the seconds of each update times its speed and wraps or turns at the ends as its loop mode says, or stops at its end once. Every update and every time set shows the sequence at its time: each animator of a clip track pauses and shows the clip of the segment at that time, or the crossfade between the clips of two segments that overlap there, holding the first segment before it starts and the last pose of a segment after it ends, each track of keys writes its property where its value changed, and the camera is the node of the last cut at that time, or of the first cut before it. A sound plays while updates move the time forward through its segment, from the offset of the segment, or from the point that matches the time when the time enters the segment past its start, as after a time set or a pause, at the pitch of its component. A time set, a pause and a time that moves backward or stands still stop every sound. The player reports each change of the camera, and in an update also the events it passes and the end of a sequence that plays once, on the thread that moves it.
+// Plays a `Timeline3D` on the nodes under a root, with a time that moves by the seconds of each update times its speed and wraps or turns at the ends as its loop mode says, or stops at its end once. Every update and every time set shows the sequence at its time: each animator of a clip track pauses and shows the clip of the segment at that time, or the crossfade between the clips of two segments that overlap there, holding the first segment before it starts and the last pose of a segment after it ends, each track of keys writes its property where its value changed, and the camera is the node of the last cut at that time, or of the first cut before it. A sound plays while updates move the time forward through its segment, from the offset of the segment, or from the point that matches the time when the time enters the segment past its start, as after a time set or a pause, at the pitch of its component. A time set, a pause, a time that moves backward or stands still and the end of the player stop every sound that it plays, and leave a sound that something else began again since. The player reports each change of the camera, and in an update also the events it passes and the end of a sequence that plays once, on the thread that moves it.
 class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlayer3D> {
   public:
     static void describe(core::TypeBuilder<TimelinePlayer3D>& type);
@@ -47,6 +48,7 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
 
     // Finds every node, animator, clip, sound component and property that the sequence names under the root, through the component types, which outlive the player and which it reads again when the sequence is replaced, and shows the sequence at the time of the options. Throws `std::invalid_argument` for no sequence, a root that is gone, a node that the root lacks under it, a node of a clip track without an animator or whose animator lacks a clip of a segment, a node of a sound without a `sound3d` component, a component type that the types lack, a node without a component of a track, a property that the type lacks or cannot write, a value of a key that the property cannot take, a key that travels on a property whose values hold until the next key, such as a text, a speed that is not finite and a time outside the sequence.
     TimelinePlayer3D(std::shared_ptr<const Timeline3D> timeline, nodes3d::Node3D root, const nodes::ComponentTypes& types, const Options& options);
+    ~TimelinePlayer3D();
 
     TimelinePlayer3D(const TimelinePlayer3D&) = delete;
     TimelinePlayer3D& operator=(const TimelinePlayer3D&) = delete;
@@ -130,6 +132,9 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
 
         // The start that the component held before the player set it, which it takes back once the sound stops.
         float heldStart = 0.0F;
+
+        // How many times the sound was stopped before the player began it, which grows once something else stops it.
+        std::uint64_t stops = 0;
     };
 
     // Where a track stands at a time: the last key it reached and the share of the way to the next one.
@@ -203,6 +208,7 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
     void playSounds(float moved, bool wrapped);
     static void startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside);
     static void stopSound(SoundBinding& binding);
+    [[nodiscard]] static std::uint64_t countStops(const nodes::Component& component);
     void stopSounds();
 
     void report(bool completes);

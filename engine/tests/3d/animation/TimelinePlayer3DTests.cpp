@@ -248,6 +248,20 @@ TEST_F(TimelinePlayer3DTest, PlaysTheSoundsOfTheSegmentsFromTheMatchingPoint) {
     EXPECT_FALSE(playing());
 }
 
+// A sound loops until something stops it, so a player that goes takes its sound along, and leaves the sound that a later player of the same sequence began.
+TEST_F(TimelinePlayer3DTest, StopsItsSoundsAsItEnds) {
+    const std::shared_ptr<Timeline3D> timeline = read(R"({"duration": 4, "sounds": [{"start": 0, "duration": 4, "node": "Speaker", "offset": 0.25}]})");
+    const auto playing = [this] { return sound.get("playing").getBool(); };
+    std::shared_ptr<TimelinePlayer3D> first = play(timeline);
+    first->update(0.1F);
+    std::shared_ptr<TimelinePlayer3D> second = play(timeline);
+    second->update(0.1F);
+    first.reset();
+    EXPECT_TRUE(playing());
+    second.reset();
+    EXPECT_FALSE(playing());
+}
+
 // The segments of one node share its component, so the sound that ends never stops the one that starts, also where the time wraps to a segment before it.
 TEST_F(TimelinePlayer3DTest, HandsTheSoundOfANodeFromOneSegmentToTheNext) {
     const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 2, "sounds": [{"start": 0, "duration": 1, "node": "Speaker", "offset": 0.1}, {"start": 1, "duration": 1, "node": "Speaker", "offset": 0.2}]})"), {.loop = animation::Loop::Loop});
