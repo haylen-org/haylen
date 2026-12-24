@@ -392,6 +392,25 @@ TEST_P(GpuRenderer2DTest, DrawsSprites) {
     // clang-format on
 }
 
+// The outline of a long sprite mirrored across its diagonal shows whole on its four sides.
+TEST_P(GpuRenderer2DTest, OutlinesASpriteMirroredAcrossItsDiagonal) {
+    const graphics::Texture bar = fixture->engine().getGraphics().createTexture(graphics::Image(32, 8, math::Color::white()));
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("outline of a mirrored sprite", [&bar](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.draw({.texture = bar, .position = {64.0F, 64.0F}, .size = {8.0F, 32.0F}, .flip = {.diagonal = true}, .effect = {.outlineWidth = 4.0F, .outlineColor = {0.0F, 0.0F, 1.0F, 1.0F}}});
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    EXPECT_GT(image->getPixel(64, 64).r, 0.98F);
+    for (const auto& [x, y] : {std::pair{57, 64}, std::pair{70, 64}, std::pair{64, 45}, std::pair{64, 82}}) {
+        const math::Color color = image->getPixel(x, y);
+        EXPECT_TRUE(color.b > 0.9F && color.r < 0.1F) << "The outline does not show at " << x << ", " << y << ".";
+    }
+}
+
 // A texture of a lossless WebP image draws exactly as a texture of the same pixels, the four colored cells of `engine/tests/data/images/checker.png` with a translucent lower half, whose WebP file the test holds.
 TEST_P(GpuRenderer2DTest, DrawsAWebpTextureAsTheSamePixels) {
     static constexpr std::array<std::uint8_t, 80> kWebp{0x52, 0x49, 0x46, 0x46, 0x48, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4C, 0x3B, 0x00, 0x00, 0x00, 0x2F, 0x0F, 0xC0, 0x03, 0x10, 0x1F, 0x20, 0x10, 0x20, 0xC6, 0x24, 0x2A, 0x52, 0x22, 0x4D, 0x48, 0x40, 0x74, 0xD9, 0x18, 0xFF, 0x77, 0x18, 0x23, 0x24, 0x20, 0x4E, 0xC8, 0xB2, 0x89, 0xE6, 0x0B, 0x04, 0x12, 0xD4, 0xD9, 0x22, 0x3D, 0xB8, 0x15, 0x67, 0x31, 0x10, 0x66, 0x1B, 0x4D, 0x72, 0x92, 0x93, 0xBC, 0xF7, 0x19, 0x44, 0xF4, 0x3F, 0xA0, 0xBE, 0x4D, 0x3F, 0x00};

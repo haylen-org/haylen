@@ -397,7 +397,9 @@ void Renderer2D::draw(const Sprite& sprite) {
         }
 
         sprite.effect.validate();
-        const std::array<GpuInstance, 2> affected{gpu, GpuInstance::makeEffect(sprite.effect, source.getSize())};
+        // The columns of the source run down the quad of a sprite mirrored across its diagonal.
+        const math::Vec2 shown = sprite.flip.diagonal ? math::Vec2{source.height, source.width} : source.getSize();
+        const std::array<GpuInstance, 2> affected{gpu, GpuInstance::makeEffect(sprite.effect, shown)};
         state->addInstances(Program::Effect, sprite.order, sprite.texture, affected, sprite.position.y);
         return;
     }
