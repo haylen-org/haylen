@@ -83,6 +83,9 @@ if(WIN32 AND CMAKE_HOST_WIN32 AND "hlsl5" IN_LIST haylen_package_languages)
   set(HAYLEN_SHADER_HLSL_BYTECODE ON)
 endif()
 
+# The lines of the Haylen source sit inside the Metal libraries and the DXIL of a package, so with them any change that moves a line compiles both again for each stage below it.
+option(HAYLEN_SHADER_SOURCE_MAPS "Give the shader packages of the engine in a Debug build the files and lines of their Haylen source, which the frame captures of GPU tools step through." OFF)
+
 # Compiles a source of the Haylen shader language into a shader package with every variant that the source declares and the code of the shader languages that the build draws with, with the Metal libraries of an Apple build and, in the packages that the engine embeds, the bytecode of the HLSL of an optimized Windows build. With `SYMBOL` the package is embedded in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, and without it the package is a file of `DIRECTORY`, or of `HAYLEN_SHADERS_DIR` without one, named after the source or after `FILE`. The property `HAYLEN_SHADER_PACKAGES` of the target lists the embedded packages, which `haylen_join_shaders` builds, and `HAYLEN_SHADER_FILES` the files, which `haylen_join_shader_files` builds. `DEPENDS` names the files of other folders that the source includes, and `WITHOUT` the features whose variants the package leaves out. The shader tool of a port with a device of its own writes the code of that device into the package through the compiler. The command line of the compiler never grows with the variants, which the source declares.
 function(haylen_compile_shader target)
   cmake_parse_arguments(PARSE_ARGV 1 SHADER "" "SOURCE;SYMBOL;FILE;DIRECTORY" "DEPENDS;WITHOUT")
@@ -132,9 +135,8 @@ function(haylen_compile_shader target)
   get_filename_component(folder "${SHADER_SOURCE}" DIRECTORY)
   file(GLOB library CONFIGURE_DEPENDS "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/*.glsl" "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/3d/*.glsl" "${folder}/*.glsl")
 
-  # A Debug build with the full debug information gives its packages the source maps that the frame captures of GPU tools show the source of a shader with.
   set(source_map "")
-  if(HAYLEN_DEBUG_INFO STREQUAL "FULL")
+  if(HAYLEN_SHADER_SOURCE_MAPS)
     set(source_map "$<$<CONFIG:Debug>:--source-map>")
   endif()
   add_custom_command(
