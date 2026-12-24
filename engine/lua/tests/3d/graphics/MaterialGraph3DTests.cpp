@@ -87,6 +87,9 @@ TEST_F(MaterialGraph3DTest, SavesTheGraphOfAScriptThroughTheDevelopmentServer) {
     test::LuaFixture fixture({}, nullptr, {.developmentServer = server.getUrl("ws", "/haylen/development?token=test")});
     build(fixture);
     EXPECT_EQ(fixture.lua("return #graph:problems() .. ' ' .. graph:document().nodes[half].type"), "0 multiply");
+    EXPECT_EQ(fixture.lua("return graph.features"), "nil");
+    fixture.runLua("graph.features = {'shadows', 'skinning'}");
+    EXPECT_EQ(fixture.lua("return table.concat(graphics3d.newMaterialGraph(graph.text).features, ' ')"), "shadows skinning");
     EXPECT_EQ(fixture.lua("return graphics3d.newMaterialGraph(graph.text).text == graph.text"), "true");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getDevelopmentSession()->isConnected(); }));
 

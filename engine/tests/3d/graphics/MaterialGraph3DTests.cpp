@@ -41,11 +41,13 @@ TEST_F(MaterialGraph3DTest, WritesTheFileThatTheCompilerReads) {
     const std::string tinted = graph.addNode("multiply", {.inputs = {{"a", Graph::Link{.node = color, .channels = "rgb"}}, {"b", Graph::Link{.parameter = "tint"}}}});
     graph.addNode("surface", {.id = "out", .inputs = {{"baseColor", Graph::Link{.node = tinted}}, {"roughness", 0.6F}, {"emission", math::Vec3{0.1F, 0.0F, 0.0F}}}});
     graph.removeInput("out", "emission");
+    graph.setFeatures(std::vector<std::string>{"shadows", "skinning"});
 
     EXPECT_EQ(color, "texture1");
     EXPECT_EQ(tinted, "multiply2");
     // clang-format off
     EXPECT_EQ(graph.getDocument(), core::Json::parse(R"({
+        "features": ["shadows", "skinning"],
         "parameters": {
             "tint": {"type": "vec3", "color": true, "group": "Look"},
             "albedo": {"type": "texture"},

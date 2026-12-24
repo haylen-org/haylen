@@ -180,6 +180,15 @@ std::vector<std::string_view> Shader::getFeatures() const {
     return names;
 }
 
+std::vector<std::string_view> Shader::getTakenFeatures() const {
+    const ShaderPackage& package = *getChecked().package;
+    return package.getFeatureNames(package.getTaken());
+}
+
+std::optional<std::vector<std::string_view>> Shader::getGraphFeatures() const {
+    return getChecked().package->getGraphFeatures();
+}
+
 std::vector<std::string_view> Shader::getProgramFeatures(std::string_view program) const {
     const ShaderResource& shader = getChecked();
     return shader.package->getFeatureNames(shader.getInfo(program).key);

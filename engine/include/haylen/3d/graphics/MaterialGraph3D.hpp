@@ -98,6 +98,10 @@ class MaterialGraph3D final {
     // Reads the text of a `.materialgraph` file, whose name the message of a mistake shows. Throws `std::invalid_argument` for text that is no graph.
     [[nodiscard]] static MaterialGraph3D parse(std::string_view text, std::string_view name);
 
+    // The features of 3D that the material draws with, by the names of `Features3D::kFeatures`, so its shader compiles only the variants that they and the app need. Nothing takes every feature that the app keeps. Throws `std::invalid_argument` for a name that is no feature, or a name given twice.
+    void setFeatures(const std::optional<std::vector<std::string>>& names);
+    [[nodiscard]] std::optional<std::vector<std::string>> getFeatures() const;
+
     // A name that the graph holds already takes the new value in its place.
     void addParameter(const std::string& name, const Parameter& parameter);
     void addFunction(const std::string& name, const Function& function);
@@ -122,7 +126,7 @@ class MaterialGraph3D final {
     // Gives the input its default again.
     void removeInput(std::string_view id, std::string_view input, std::string_view subgraph = {});
 
-    // The graph as the document of its file, whose keys `parameters`, `nodes`, `functions` and `subgraphs` hold everything by name.
+    // The graph as the document of its file, whose keys `parameters`, `nodes`, `functions` and `subgraphs` hold everything by name and whose key `features` lists the features of 3D it draws with.
     [[nodiscard]] const core::Json& getDocument() const noexcept {
         return document;
     }

@@ -4352,6 +4352,7 @@ The graph of a material that a tool builds, whose [guide](../3d/material-graphs.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `features` | table or nil | Read and write | The [features of 3D](../3d/material-graphs.md#the-features-of-a-graph) that the material draws with, a list of the names of `graphics3d.features` of `haylen.json`, such as `{'shadows', 'skinning'}`. A `nil`, the default, takes every feature that the app keeps. A name that is no feature of 3D, or a name given twice, raises a sentence that names it. |
 | `text` | string | Read | The text of the `.materialgraph` file, the same for the same graph in whatever order its parts came. |
 
 ### graphics3d.newMaterialGraph(text)
@@ -4428,7 +4429,7 @@ Removes the subgraph with its nodes.
 
 ### graph:document()
 
-Returns a copy of the graph as the table of its file, with `parameters`, `nodes`, `functions` and `subgraphs`.
+Returns a copy of the graph as the table of its file, with `features`, `parameters`, `nodes`, `functions` and `subgraphs`.
 
 ### graph:problems()
 

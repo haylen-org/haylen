@@ -166,8 +166,8 @@ class AppShaders:
                 output.unlink(missing_ok=True)
                 skipped.append(source)
                 continue
-            # The package of a shader of 3D also follows the features of 3D that the app leaves out.
-            left_out = ",".join(self.features.left_out) if is_3d else ""
+            # The package of a shader of 3D also follows the features of 3D that the app or its own graph leaves out.
+            left_out = ",".join(self.left_out(source, AppShaders.owner(prefix), str(package.to_package(source))))
             graph = AppShaders.file_digest(source) if source.suffix == AppShaders.GRAPH else ""
             inputs = hashlib.sha256(f"{shared}:{name}:{left_out}:{graph}".encode()).hexdigest()
             entry = {"inputs": inputs, "package": AppShaders.file_digest(output)}
@@ -286,8 +286,9 @@ class AppShaders:
             return
         AppShaders.check_source(source, text, owner, path)
         port = self.port_arguments(port_tool) if port_tool is not None else []
-        # A graph, a surface, a sky or a raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
-        without = [part for feature in self.features.left_out for part in ("--without", feature)] if AppShaders.is_3d(source) else []
+        # A graph, a surface, a sky or a raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine, and a graph also those of the features that its own list lacks.
+        left_out = self.left_out(source, owner, path)
+        without = [part for feature in left_out for part in ("--without", feature)]
         command = [
             str(ShaderCompiler.path(self.context)),
             str(source.resolve()),
@@ -316,6 +317,35 @@ class AppShaders:
         """Puts the package of a material graph that the tooling made in the place of the graph, whose owner and package path name it in a failure."""
         self.compile(graph, graph.with_suffix(".shader"), self.port_tool(), owner, path)
         graph.unlink()
+
+    def left_out(self, source: Path, owner: str, path: str) -> tuple[str, ...]:
+        """The features of the shaders of 3D whose variants a source leaves out, none for a source of 2D. A material graph that names its `features` keeps only what they keep, and a name that is no feature of 3D, or that the features of the app leave out, stops the build. The compiler reports a graph that is no JSON and a list of anything but names."""
+        if not AppShaders.is_3d(source):
+            return ()
+        named = AppShaders.graph_features(source)
+        if named is None:
+            return self.features.left_out
+        for name in named:
+            if name not in self.features.names:
+                rule = f'names "{name}" in its "features", while a feature of 3D is one of {", ".join(f'"{known}"' for known in self.features.names)}.'
+            elif name not in self.features.kept:
+                rule = f'names "{name}" in its "features", while "graphics3d.features" of `haylen.json` leaves it out of the app. Add "{name}" to "graphics3d.features", or take it out of the graph.'
+            else:
+                continue
+            raise ShaderError(f"The material graph `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The material graph {rule}")
+        return self.features.left_out_by(named)
+
+    @staticmethod
+    def graph_features(source: Path) -> list[str] | None:
+        """The names in the `features` of a material graph, or nothing for a graph without a list of names and for any other source."""
+        if source.suffix != AppShaders.GRAPH:
+            return None
+        try:
+            document = json.loads(source.read_text(encoding="utf-8"))
+        except FileNotFoundError, json.JSONDecodeError:
+            return None
+        named = document.get("features") if isinstance(document, dict) else None
+        return named if isinstance(named, list) and all(isinstance(name, str) for name in named) else None
 
     def port_arguments(self, tool: Path) -> list[str]:
         """The arguments that run the shader tool of a port through the compiler, on the code of the first shader language of the port, as the build of the engine runs it: a CMake script through `cmake -P`, and any other tool as it is."""

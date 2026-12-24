@@ -51,6 +51,8 @@ class MaterialGraph3DBinding final {
     static int removeNode(lua_State* L);
     static int setInput(lua_State* L);
     static int getDocument(lua_State* L);
+    static int getFeatures(lua_State* L);
+    static int setFeatures(lua_State* L);
     static int getText(lua_State* L);
     static int getProblems(lua_State* L);
     static int saveAsync(lua_State* L);
