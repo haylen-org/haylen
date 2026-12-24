@@ -25,7 +25,7 @@ class LentBackend2D;
 // The provider of `haylen.navigation2d.Backends2D`, which adds the backends of plugins to the backends of the plugin `haylen.navigation2d` under their names and lends the backends of the engine, such as the built-in `delaunay`, to the plugins that wrap them. A mesh that a backend made stays usable after the backend leaves.
 class Backends2DService final : public Backends2DProvider {
   public:
-    explicit Backends2DService(BackendRegistry2D& registry) noexcept;
+    explicit Backends2DService(BackendRegistry2D& entries) noexcept;
     ~Backends2DService() override;
 
     Backends2DService(const Backends2DService&) = delete;

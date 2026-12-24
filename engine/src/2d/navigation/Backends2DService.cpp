@@ -12,7 +12,7 @@
 
 namespace haylen::navigation2d {
 
-Backends2DService::Backends2DService(BackendRegistry2D& registry) noexcept : backends(registry) {}
+Backends2DService::Backends2DService(BackendRegistry2D& entries) noexcept : backends(entries) {}
 
 Backends2DService::~Backends2DService() = default;
 

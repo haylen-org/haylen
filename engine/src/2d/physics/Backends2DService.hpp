@@ -26,7 +26,7 @@ class Worlds2DService;
 // The provider of `haylen.physics2d.Backends2D`, which adds the backends of plugins to the backends of the plugin `haylen.physics2d` under their names and lends the backends of the engine, such as the built-in `box2d`, to the plugins that wrap them. A backend that leaves destroys the worlds that it simulates first.
 class Backends2DService final : public Backends2DProvider {
   public:
-    Backends2DService(BackendRegistry2D& registry, Worlds2DService& made, Shapes2DService& lender) noexcept;
+    Backends2DService(BackendRegistry2D& entries, Worlds2DService& made, Shapes2DService& lender) noexcept;
     ~Backends2DService() override;
 
     Backends2DService(const Backends2DService&) = delete;

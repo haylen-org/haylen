@@ -12,7 +12,7 @@
 
 namespace haylen::physics2d {
 
-Backends2DService::Backends2DService(BackendRegistry2D& registry, Worlds2DService& made, Shapes2DService& lender) noexcept : backends(registry), worlds(made), shapes(lender) {}
+Backends2DService::Backends2DService(BackendRegistry2D& entries, Worlds2DService& made, Shapes2DService& lender) noexcept : backends(entries), worlds(made), shapes(lender) {}
 
 Backends2DService::~Backends2DService() = default;
 
