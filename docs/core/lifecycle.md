@@ -1187,37 +1187,98 @@ void openLevel(haylen::core::Engine& engine, const haylen::core::Lifetime& menu)
 }
 ```
 
-The built-in plugin `haylen.scenes` owns the stack, which C++ finds with `engine.getService<haylen::core::SceneManager>()`. Plugins of every language add types of scenes by name through the service `haylen.scenes.SceneTypes` of the [contract](../reference/contract.md), whose object hears every hook of each scene of the type with the handle of the scene, and change the stack through `haylen.scenes.Scenes`. A change names its transition effect and its easing curve, and its callback hears whether it `completed`, was `dropped` or `failed` with the sentence of the error. `Scenes.getOwner` gives the owner of a scene, which ends when the scene unloads, so what a plugin registers with it ends with the scene. `Scenes.getTree` gives the key of the tree of its 2D or 3D nodes, which [nodes from plugins](../2d/nodes.md#nodes-from-plugins) puts to use.
+The built-in plugin `haylen.scenes` owns the stack, which C++ finds with `engine.getService<haylen::core::SceneManager>()`.
+
+### Scenes from a plugin
+
+Plugins of every language add types of scenes by name through the service `haylen.scenes.SceneTypes` of the [contract](../reference/contract.md), and change the stack through `haylen.scenes.Scenes`. The object of a type hears every hook of each scene of the type with the handle of the scene, and answers in `isTransparent` and `getProcessMode` whether the scenes below it show and when it runs in the game pause. A change names its transition effect and its easing curve, and its callback hears whether it `completed`, was `dropped` or `failed` with the sentence of the error.
+
+- `Scenes.getOwner` gives the owner of a scene, which ends when the scene unloads, so what a plugin registers with it ends with the scene.
+- `Scenes.getTree` gives the key of the tree of its 2D or 3D nodes, which [nodes from plugins](../2d/nodes.md#nodes-from-plugins) puts to use.
+- `Scenes.makeScene` makes a scene of a type without showing it, which `preload` loads ahead of time and `pushScene` shows later. `Scenes.lendScene` hands out a scene again by its handle.
+- `Scenes.describe` tells the name and the state of a scene, how far its load is and whether it takes the input.
+
+The hook `load` never blocks the frame. It returns `false` when the scene is ready, or starts its work, such as a job or a download, and returns `true`, which keeps the load open. The plugin then tells how far the load is with `Scenes.setLoadProgress` and ends it with `Scenes.completeLoad`, or with `Scenes.failLoad` and the sentence that says why. Work that belongs to the owner of the scene ends with a scene that is dropped while it loads, so nothing ends a load that is gone.
 
 ```cpp
-#include "haylen/core/Names.hpp"
+#include "haylen/core/JobsClient.hpp"
 #include "haylen/scenes/SceneTypeProvider.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 
-// A map screen of the plugin "maps", which the plugin pushes with a fade of half a second.
+// A map screen of the plugin "maps", which decodes its tiles on the task pool while the screen before it fades out.
 class Overview final : public haylen::scenes::SceneTypeProvider {
   public:
-    void load(HaylenHandle, const haylen::core::Variant&) override {}
-    void enter(HaylenHandle, const haylen::core::Variant&) override {}
-    void exit(HaylenHandle) override {}
-    void unload(HaylenHandle) override {}
-    void pause(HaylenHandle) override {}
-    void resume(HaylenHandle) override {}
-    void fixedUpdate(HaylenHandle, float) override {}
-    void update(HaylenHandle, float) override {}
-    void lateUpdate(HaylenHandle, float) override {}
-    void render(HaylenHandle) override {}
-    void ui(HaylenHandle) override {}
+    explicit Overview(haylen::core::Engine& engine) : jobs(engine.getClient<haylen::core::JobsClient>()), scenes(engine.getClient<haylen::scenes::ScenesClient>()) {}
+
+    [[nodiscard]] bool load(HaylenHandle scene, const haylen::core::Variant&) override {
+        using Jobs = haylen::core::JobsClient;
+        const HaylenCallback work = haylen::core::ContractCallback::make<Jobs::Run>([decoded = tiles](const Jobs::Run&) { decoded->decode(); });
+        const HaylenCallback completion = haylen::core::ContractCallback::make<Jobs::Completion>([this, scene](const Jobs::Completion& ended) {
+            if (ended.outcome == Jobs::Outcome::Completed) {
+                scenes.completeLoad(scene);
+            } else {
+                scenes.failLoad(scene, ended.message);
+            }
+        });
+        static_cast<void>(jobs.schedule(work, {.pool = Jobs::Pool::Task, .owner = scenes.getOwner(scene), .completion = completion}));
+        return true;
+    }
+
+    void render(HaylenHandle) override {
+        tiles->draw();
+    }
+
+    [[nodiscard]] bool isTransparent(HaylenHandle) override {
+        return false;
+    }
+
+    [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle) override {
+        return haylen::core::ProcessMode::Inherit;
+    }
+
+    // The other hooks of a scene, such as `enter` and `update`, follow the same form.
+
+  private:
+    haylen::core::JobsClient jobs;
+    haylen::scenes::ScenesClient scenes;
+    std::shared_ptr<MapTiles> tiles = std::make_shared<MapTiles>();
 };
 
 void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner owner) {
-    const haylen::scenes::SceneTypesClient types(engine.findObject(haylen::core::Names::intern(haylen::scenes::SceneTypesClient::kName)));
-    const haylen::scenes::ScenesClient scenes(engine.findObject(haylen::core::Names::intern(haylen::scenes::ScenesClient::kName)));
-    static_cast<void>(types.add("maps.Overview", overview.getClient(), owner));
-    static_cast<void>(scenes.push("maps.Overview", {.parameters = {}, .transition = "fade", .seconds = 0.5F, .easing = "quadOut", .custom = {}, .inputDuringChange = false, .motionReduction = haylen::core::MotionReduction::Keep, .owner = owner, .ended = {}, .next = nullptr}));
+    static_cast<void>(engine.getClient<haylen::scenes::SceneTypesClient>().add("maps.Overview", overview.getClient(), owner));
+    static_cast<void>(engine.getClient<haylen::scenes::ScenesClient>().push("maps.Overview", {.transition = "fade", .seconds = 0.5F, .easing = "quadOut", .owner = owner}));
 }
 ```
+
+A plugin also draws its own transitions. An object of the interface `haylen.scenes.Transition` goes into `custom` of one change, or a factory that `haylen.scenes.Effects` keeps under a name makes one for every change that names it, those of scripts included. The engine asks `getNeeds` once: the progress at which the transition covers the screen, or `0` for one that shows both scenes, the progress at which the scenes that leave exit, and a format of depth for a transition that reads how far the surfaces lie. It then calls `render` in every frame with the handles of the two images and the eased progress. A handle stays the same while its image does, so a plugin takes the texture of the image from `haylen.graphics.RenderTargets` once and draws it with any renderer. The curve is the one of `ease` for a transition in `custom` and the `easing` of the change for a named one.
+
+```cpp
+// A curtain that falls over the scene that leaves and rises over the one that comes, drawn by the plugin with a draw list of its own.
+class Curtain final : public haylen::scenes::TransitionProvider {
+  public:
+    [[nodiscard]] haylen::scenes::TransitionClient::Needs getNeeds() override {
+        return {.switchProgress = 0.5F, .exitProgress = 0.5F};
+    }
+
+    [[nodiscard]] float ease(float progress) override {
+        return progress * progress * (3.0F - 2.0F * progress);
+    }
+
+    void render(const haylen::scenes::TransitionClient::Frames& frames) override {
+        const bool falls = frames.progress <= 0.5F;
+        drawImage(falls ? frames.outgoing : frames.incoming);
+        drawVelvet(falls ? 2.0F * frames.progress : 2.0F - 2.0F * frames.progress);
+    }
+
+    // The engine lets go of the transition once the change ended.
+    void release() noexcept override {
+        delete this;
+    }
+};
+```
+
+A [loading view](#loading-preloading-and-errors) of a plugin is an object of the interface `haylen.scenes.LoadingView` in the struct `Loading` that the plugin chains to the change. It hears `enter`, `update`, `render`, `ui` and `exit` with the progress and the message of the load, and `release` once the change let go of it. The engine runs only scenes of its own, those of scripts and those of the types that plugins add, and refuses a `haylen.scenes.Scene` of another implementation with `unsupported`.
 
 ### The app from a plugin
 

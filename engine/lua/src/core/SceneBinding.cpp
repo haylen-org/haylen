@@ -157,13 +157,14 @@ void SceneBinding::readChange(lua_State* L, Request& request) {
 }
 
 // The objects that the service releases are lent last, once nothing of the script can fail before the call.
-void SceneBinding::lend(Request& request) {
+void SceneBinding::lend(lua_State* L, Request& request) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     if (request.effect) {
-        request.change.custom = haylen::scenes::TransitionObject::lend(std::move(request.effect), std::move(request.ease));
+        request.change.custom = haylen::scenes::TransitionObject::lend(engine, std::move(request.effect), std::move(request.ease));
     }
 
     if (request.view) {
-        request.loading.view = haylen::scenes::LoadingViewObject::lend(std::move(request.view));
+        request.loading.view = haylen::scenes::LoadingViewObject::lend(engine, std::move(request.view));
     }
 
     request.chained = haylen::scenes::ScenesClient::Loading::toC(request.loading);
@@ -210,7 +211,7 @@ int SceneBinding::push(lua_State* L) {
     readChange(L, request);
     const haylen::scenes::ScenesClient scenes = getClient(L);
     std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
-    lend(request);
+    lend(L, request);
     scenes.pushScene(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     return 0;
 }
@@ -220,7 +221,7 @@ int SceneBinding::replace(lua_State* L) {
     readChange(L, request);
     const haylen::scenes::ScenesClient scenes = getClient(L);
     std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
-    lend(request);
+    lend(L, request);
     scenes.replaceScene(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     return 0;
 }
@@ -228,7 +229,7 @@ int SceneBinding::replace(lua_State* L) {
 int SceneBinding::pop(lua_State* L) {
     Request request;
     readOptions(L, 1, lua::Options::find(L, 1, {kTransitionFields}), request);
-    lend(request);
+    lend(L, request);
     getClient(L).pop(request.change);
     return 0;
 }
@@ -237,7 +238,7 @@ int SceneBinding::popTo(lua_State* L) {
     const auto level = lua::Stack::read<std::uint32_t>(L, 1);
     Request request;
     readOptions(L, 2, lua::Options::find(L, 2, {kTransitionFields}), request);
-    lend(request);
+    lend(L, request);
     getClient(L).popTo(level, request.change);
     return 0;
 }
@@ -245,7 +246,7 @@ int SceneBinding::popTo(lua_State* L) {
 int SceneBinding::popToRoot(lua_State* L) {
     Request request;
     readOptions(L, 1, lua::Options::find(L, 1, {kTransitionFields}), request);
-    lend(request);
+    lend(L, request);
     getClient(L).popTo(1, request.change);
     return 0;
 }
@@ -277,7 +278,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
     });
     // clang-format on
-    lend(request);
+    lend(L, request);
     getClient(L).preload(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     // clang-format off
     promise.tie(L, 3, "scene.preloadAsync", [&engine, held] {

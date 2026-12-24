@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1742848b1da2314f6fea13971cb4cd9e1b6f5f3c85495cbda47e3b260e01b65d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4b14b04d42265126969346e90552ac67d623e5d89bd4e47b588e9cef014dd70d`.
 #pragma once
 
 #include <array>
@@ -20,18 +20,24 @@ class SceneTypeClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 12> methods{{
+        static constexpr std::array<luaL_Reg, 18> methods{{
             {"load", &load},
             {"enter", &enter},
+            {"enterTransitionFinished", &enterTransitionFinished},
+            {"exitTransitionStarted", &exitTransitionStarted},
             {"exit", &exit},
             {"unload", &unload},
             {"pause", &pause},
             {"resume", &resume},
+            {"paused", &paused},
+            {"unpaused", &unpaused},
             {"fixedUpdate", &fixedUpdate},
             {"update", &update},
             {"lateUpdate", &lateUpdate},
             {"render", &render},
             {"ui", &ui},
+            {"isTransparent", &isTransparent},
+            {"getProcessMode", &getProcessMode},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -44,8 +50,9 @@ class SceneTypeClientBinding final {
             const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto parameters = haylen::lua::VariantConverter::read(L, 3);
-            client.load(scene, parameters);
-            return 0;
+            const auto result = client.load(scene, parameters);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }
@@ -57,6 +64,28 @@ class SceneTypeClientBinding final {
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto parameters = haylen::lua::VariantConverter::read(L, 3);
             client.enter(scene, parameters);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int enterTransitionFinished(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.enterTransitionFinished(scene);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int exitTransitionStarted(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.exitTransitionStarted(scene);
             return 0;
         });
         // clang-format on
@@ -101,6 +130,28 @@ class SceneTypeClientBinding final {
             const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.resume(scene);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int paused(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.paused(scene);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int unpaused(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.unpaused(scene);
             return 0;
         });
         // clang-format on
@@ -160,6 +211,30 @@ class SceneTypeClientBinding final {
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.ui(scene);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int isTransparent(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.isTransparent(scene);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getProcessMode(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getProcessMode(scene);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

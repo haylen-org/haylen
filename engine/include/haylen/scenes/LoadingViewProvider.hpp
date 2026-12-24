@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `2d45234a2a33e9ec152be979749856d08fcda6157e5ae067f07f94e48fdc456e`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9ccc7f37df90dcfd6cc0fceaed244eec9e9a2c712e79ef717c0be4e9c6b57d31`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/scenes/LoadingViewClient.hpp"
@@ -38,18 +39,58 @@ class LoadingViewProvider {
         return {};
     }
 
+    virtual void enter() = 0;
+    virtual void exit() = 0;
+    virtual void update(float delta, const LoadingViewClient::Progress& progress) = 0;
+    virtual void render(const LoadingViewClient::Progress& progress) = 0;
+    virtual void ui(const LoadingViewClient::Progress& progress) = 0;
     virtual void release() noexcept = 0;
 
   protected:
     LoadingViewProvider() = default;
 
   private:
+    static HaylenResult enterEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "enter", {}}, [&] { static_cast<LoadingViewProvider*>(self)->enter(); });
+    }
+
+    static HaylenResult exitEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "exit", {}}, [&] { static_cast<LoadingViewProvider*>(self)->exit(); });
+    }
+
+    static HaylenResult updateEntry(void* self, float delta, const HaylenScenesLoadingViewProgress* progress, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "update", {{progress == nullptr ? nullptr : &progress->header, HAYLEN_SCENES_LOADING_VIEW_PROGRESS_TYPE, "haylen.scenes.LoadingView.Progress"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(progress->header.next, static_cast<LoadingViewProvider*>(self)->getKnownChains(), LoadingViewClient::kName, "update");
+            static_cast<LoadingViewProvider*>(self)->update(delta, LoadingViewClient::Progress::fromC(*progress));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult renderEntry(void* self, const HaylenScenesLoadingViewProgress* progress, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "render", {{progress == nullptr ? nullptr : &progress->header, HAYLEN_SCENES_LOADING_VIEW_PROGRESS_TYPE, "haylen.scenes.LoadingView.Progress"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(progress->header.next, static_cast<LoadingViewProvider*>(self)->getKnownChains(), LoadingViewClient::kName, "render");
+            static_cast<LoadingViewProvider*>(self)->render(LoadingViewClient::Progress::fromC(*progress));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult uiEntry(void* self, const HaylenScenesLoadingViewProgress* progress, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "ui", {{progress == nullptr ? nullptr : &progress->header, HAYLEN_SCENES_LOADING_VIEW_PROGRESS_TYPE, "haylen.scenes.LoadingView.Progress"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(progress->header.next, static_cast<LoadingViewProvider*>(self)->getKnownChains(), LoadingViewClient::kName, "ui");
+            static_cast<LoadingViewProvider*>(self)->ui(LoadingViewClient::Progress::fromC(*progress));
+        });
+        // clang-format on
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LoadingViewClient::kName, "release", {}}, [&]() noexcept { static_cast<LoadingViewProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenScenesLoadingViewTable& getTable() noexcept {
-        static constexpr HaylenScenesLoadingViewTable table{.release = &LoadingViewProvider::releaseEntry};
+        static constexpr HaylenScenesLoadingViewTable table{.enter = &LoadingViewProvider::enterEntry, .exit = &LoadingViewProvider::exitEntry, .update = &LoadingViewProvider::updateEntry, .render = &LoadingViewProvider::renderEntry, .ui = &LoadingViewProvider::uiEntry, .release = &LoadingViewProvider::releaseEntry};
         return table;
     }
 };

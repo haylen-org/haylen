@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3783419a9feac8eced228e4ea6396748b05a1663bbc4d15b2287bc7d489e069d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cdb599b4b7c2f9739f962ad8a12afce33a19b96aaa6d6feb5e38167d9b4e92e`.
 #pragma once
 
 #include <exception>
@@ -15,6 +15,7 @@
 #include "haylen/scenes/SceneClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/scenes/ScenesProvider.hpp"
+#include "haylen/scenes/State.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::lua::scenes {
@@ -54,6 +55,36 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         });
         // clang-format on
         return result;
+    }
+
+    void completeLoad(HaylenHandle scene) override {
+        // clang-format off
+        runMethod("completeLoad", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void failLoad(HaylenHandle scene, std::string_view message) override {
+        // clang-format off
+        runMethod("failLoad", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            haylen::lua::Stack::push(L, message);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void setLoadProgress(HaylenHandle scene, float value, std::string_view message) override {
+        // clang-format off
+        runMethod("setLoadProgress", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            haylen::lua::Stack::push(L, value);
+            haylen::lua::Stack::push(L, message);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
     }
 
     void pop(const haylen::scenes::ScenesClient::Change& options) override {
@@ -138,6 +169,46 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
             callMethod(L, 2, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] haylen::scenes::SceneClient makeScene(std::string_view type) override {
+        haylen::scenes::SceneClient result{};
+        // clang-format off
+        runMethod("makeScene", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, type);
+            callMethod(L, 1, 1);
+            result = readScenesSceneObject(L, -1);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"makeScene\" of \"haylen.scenes.Scenes\", which the function returned it to");
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::scenes::SceneClient lendScene(HaylenHandle scene) override {
+        haylen::scenes::SceneClient result{};
+        // clang-format off
+        runMethod("lendScene", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 1);
+            result = readScenesSceneObject(L, -1);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"lendScene\" of \"haylen.scenes.Scenes\", which the function returned it to");
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::scenes::ScenesClient::Description describe(haylen::scenes::SceneClient scene) override {
+        results.clear();
+        haylen::lua::ContractValues::Lent lent;
+        haylen::scenes::ScenesClient::Description result{};
+        // clang-format off
+        runMethod("describe", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            callMethod(L, 1, 1);
+            result = readScenesScenesDescription(L, -1, results);
+        });
+        // clang-format on
+        return result;
     }
 
     void popTo(std::uint32_t level, const haylen::scenes::ScenesClient::Change& options) override {
@@ -280,6 +351,19 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         return haylen::scenes::SceneClient();
     }
 
+    [[nodiscard]] static haylen::scenes::ScenesClient::Description readScenesScenesDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::scenes::ScenesClient::Description result;
+        haylen::lua::ContractValues::readField(L, table, "scene", [&] { result.scene = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::scenes::State>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "progress", [&] { result.progress = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "takingInput", [&] { result.takingInput = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
     [[nodiscard]] static haylen::scenes::ScenesClient::Ended readScenesScenesEnded(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -297,6 +381,8 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.scenes.Transition", "Scripts call the objects of the interface \"haylen.scenes.Transition\" and implement none. Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one. Implement it in the engine part of the plugin.");
         return haylen::scenes::TransitionClient();
     }
+
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::scenes

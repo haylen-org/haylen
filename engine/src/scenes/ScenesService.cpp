@@ -22,21 +22,34 @@
 #include "haylen/scenes/SceneObject.hpp"
 #include "haylen/scenes/TransitionObject.hpp"
 #include "nodes/NodeKeys.hpp"
+#include "scenes/ContractLoadingView.hpp"
 
 namespace haylen::scenes {
 
 HaylenHandle ScenesService::push(std::string_view type, const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options, take(options));
-    std::shared_ptr<PluginScene> scene = makeScene(type);
+    std::shared_ptr<PluginScene> scene = makePluginScene(type);
     stack.push(scene, std::move(change));
     return scene->getHandle();
 }
 
 HaylenHandle ScenesService::replace(std::string_view type, const ScenesClient::Change& options) {
     core::SceneManager::Options change = toOptions(options, take(options));
-    std::shared_ptr<PluginScene> scene = makeScene(type);
+    std::shared_ptr<PluginScene> scene = makePluginScene(type);
     stack.replace(scene, std::move(change));
     return scene->getHandle();
+}
+
+void ScenesService::completeLoad(HaylenHandle scene) {
+    requireMade(scene)->completeLoad();
+}
+
+void ScenesService::failLoad(HaylenHandle scene, std::string_view message) {
+    requireMade(scene)->failLoad(message);
+}
+
+void ScenesService::setLoadProgress(HaylenHandle scene, float value, std::string_view message) {
+    requireMade(scene)->setLoadProgress(value, message);
 }
 
 void ScenesService::pop(const ScenesClient::Change& options) {
@@ -75,7 +88,7 @@ void ScenesService::pushScene(SceneClient scene, const ScenesClient::Change& opt
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
     lent.missing = !scene.isPresent();
-    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    lent.foreign = !taken && !lent.missing;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.push(std::move(taken), std::move(change));
 }
@@ -84,9 +97,26 @@ void ScenesService::replaceScene(SceneClient scene, const ScenesClient::Change& 
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
     lent.missing = !scene.isPresent();
-    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    lent.foreign = !taken && !lent.missing;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.replace(std::move(taken), std::move(change));
+}
+
+SceneClient ScenesService::makeScene(std::string_view type) {
+    return SceneObject::lend(makePluginScene(type), lentScenes);
+}
+
+SceneClient ScenesService::lendScene(HaylenHandle scene) {
+    return SceneObject::lend(requireMade(scene), lentScenes);
+}
+
+ScenesClient::Description ScenesService::describe(SceneClient scene) {
+    const std::shared_ptr<core::Scene> described = requireScene(scene);
+    const auto* plugin = dynamic_cast<const PluginScene*>(described.get());
+    core::SceneLoad::Progress progress = described->getLoadProgress();
+    describedName = described->getName();
+    describedMessage = std::move(progress.message);
+    return {.scene = plugin == nullptr ? 0 : plugin->getHandle(), .name = describedName, .state = described->getState(), .progress = progress.value, .message = describedMessage, .takingInput = stack.isTakingInput(*described), .next = nullptr};
 }
 
 void ScenesService::popTo(std::uint32_t level, const ScenesClient::Change& options) {
@@ -99,7 +129,7 @@ void ScenesService::preload(SceneClient scene, const ScenesClient::Change& optio
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
     lent.missing = !scene.isPresent();
-    lent.foreign = lent.foreign || (!taken && !lent.missing);
+    lent.foreign = !taken && !lent.missing;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.preload(std::move(taken), std::move(change.parameters), std::move(change.completion), std::move(change.owner));
 }
@@ -140,7 +170,7 @@ TransitionClient ScenesService::makeEffect(std::string_view name, const ScenesCl
         return {};
     }
 
-    return TransitionObject::lend(std::move(effect), {});
+    return TransitionObject::lend(*engine, std::move(effect), {});
 }
 
 void ScenesService::forgetEnded() {
@@ -157,7 +187,7 @@ std::shared_ptr<PluginScene> ScenesService::requireMade(HaylenHandle scene) cons
     return alive;
 }
 
-std::shared_ptr<PluginScene> ScenesService::makeScene(std::string_view type) {
+std::shared_ptr<PluginScene> ScenesService::makePluginScene(std::string_view type) {
     const std::optional<SceneTypeClient> found = types.find(type);
     if (!found) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("There is no type of scene named \"{}\". Add the type with \"SceneTypes.add\" first.", type));
@@ -181,30 +211,28 @@ std::shared_ptr<core::Scene> ScenesService::takeScene(SceneClient scene) noexcep
     return taken;
 }
 
-ScenesService::Lent ScenesService::take(const ScenesClient::Change& options) {
+ScenesService::Lent ScenesService::take(const ScenesClient::Change& options) const {
     Lent lent;
     if (options.custom.isPresent()) {
-        const TransitionObject* transition = TransitionObject::find(options.custom);
         lent.custom = true;
-        lent.foreign = transition == nullptr;
-        if (transition != nullptr) {
+        if (const TransitionObject* transition = TransitionObject::find(options.custom)) {
             lent.effect = transition->getEffect();
             lent.curve = transition->getCurve();
+            options.custom.release();
+        } else {
+            lent.built = std::make_shared<ContractTransition>(*engine, options.custom);
         }
-
-        options.custom.release();
     }
 
     const auto* loading = core::ContractChain::find<HaylenScenesScenesLoading>(options.next, HAYLEN_SCENES_SCENES_LOADING_TYPE);
     const LoadingViewClient view = loading == nullptr ? LoadingViewClient() : LoadingViewClient(loading->view);
     if (view.isPresent()) {
-        const LoadingViewObject* lentView = LoadingViewObject::find(view);
-        lent.foreign = lent.foreign || lentView == nullptr;
-        if (lentView != nullptr) {
+        if (const LoadingViewObject* lentView = LoadingViewObject::find(view)) {
             lent.view = lentView->getView();
+            view.release();
+        } else {
+            lent.view = std::make_shared<ContractLoadingView>(view);
         }
-
-        view.release();
     }
 
     return lent;
@@ -217,7 +245,7 @@ std::shared_ptr<core::Scene> ScenesService::requireScene(SceneClient scene) {
 
     const SceneObject* lent = SceneObject::find(scene);
     if (lent == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The scenes of the engine take only the scenes that the engine lends, such as the scenes of scripts.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kForeignScene));
     }
 
     return lent->getScene();
@@ -236,8 +264,15 @@ core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::C
         }
 
         transition.duration = options.seconds;
-        transition.ease = std::move(lent.curve);
-        transition.effect = std::move(lent.effect);
+        if (lent.built) {
+            lent.built->readNeeds();
+            transition.ease = math::EasingCurve::custom([built = lent.built](float progress) { return built->ease(progress); });
+            transition.effect = std::move(lent.built);
+        } else {
+            transition.ease = std::move(lent.curve);
+            transition.effect = std::move(lent.effect);
+        }
+
         return transition;
     }
 
@@ -291,7 +326,7 @@ core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::C
     // clang-format on
 }
 
-// The callback is held first, so a change that the service refuses, for an object of another implementation or a value that does not fit, releases it too.
+// The callback is held first, so a change that the service refuses, for a scene of another implementation or a value that does not fit, releases it too.
 core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change& options, Lent lent) const {
     core::SceneManager::Completion completion = toCompletion(options);
     if (lent.missing) {
@@ -299,7 +334,7 @@ core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change&
     }
 
     if (lent.foreign) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The scenes of the engine take only the scenes, transitions and loading views that the engine lends, such as those of scripts.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kForeignScene));
     }
 
     core::SceneManager::Options change{.transition = toTransition(options, lent), .parameters = options.parameters};

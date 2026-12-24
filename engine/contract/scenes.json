@@ -58,6 +58,48 @@
           "documentation": "Toward the bottom right corner."
         }
       ]
+    },
+    {
+      "name": "State",
+      "documentation": "Where a scene is in the life that every scene passes through. A scene that unloaded can load again.",
+      "values": [
+        {
+          "name": "created",
+          "documentation": "The scene never loaded."
+        },
+        {
+          "name": "loading",
+          "documentation": "The scene loads what it needs."
+        },
+        {
+          "name": "loaded",
+          "documentation": "The scene loaded and waits to enter."
+        },
+        {
+          "name": "entering",
+          "documentation": "The scene is on the stack and the transition of its change still plays."
+        },
+        {
+          "name": "active",
+          "documentation": "The scene is on top of the stack."
+        },
+        {
+          "name": "covered",
+          "documentation": "Another scene sits on top of the scene."
+        },
+        {
+          "name": "exiting",
+          "documentation": "The transition of a change takes the scene off the screen."
+        },
+        {
+          "name": "exited",
+          "documentation": "The scene left the stack and unloads next."
+        },
+        {
+          "name": "unloaded",
+          "documentation": "The scene let go of what it loaded."
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -70,7 +112,7 @@
       "functions": [
         {
           "name": "load",
-          "documentation": "Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. A failure fails the load, which the change reports.",
+          "documentation": "Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -86,7 +128,11 @@
               "type": "variant",
               "documentation": "The parameters of the change."
             }
-          ]
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the load goes on after the call, until `Scenes.completeLoad` or `Scenes.failLoad` ends it."
+          }
         },
         {
           "name": "enter",
@@ -105,6 +151,36 @@
               "name": "parameters",
               "type": "variant",
               "documentation": "The parameters of the change."
+            }
+          ]
+        },
+        {
+          "name": "enterTransitionFinished",
+          "documentation": "The transition that brought the scene on top finished, and input reaches the scene again.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ]
+        },
+        {
+          "name": "exitTransitionStarted",
+          "documentation": "The transition that takes the scene off the top of the screen starts.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
             }
           ]
         },
@@ -165,6 +241,36 @@
               "name": "scene",
               "type": "handle<Scene>",
               "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "paused",
+          "documentation": "The game pause, or its end, stops the scene by its process mode.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ]
+        },
+        {
+          "name": "unpaused",
+          "documentation": "The end of the game pause, or its start, lets the scene run again by its process mode.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
             }
           ]
         },
@@ -257,12 +363,50 @@
               "documentation": "The scene."
             }
           ]
+        },
+        {
+          "name": "isTransparent",
+          "documentation": "Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the scene lets the scenes below it show."
+          }
+        },
+        {
+          "name": "getProcessMode",
+          "documentation": "Tells when the scene runs in the game pause. The engine asks in every frame.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ],
+          "returns": {
+            "type": "enum<core.ProcessMode>",
+            "documentation": "The mode, where `inherit` takes the mode of the scene below."
+          }
         }
       ]
     },
     {
       "name": "Scene",
-      "documentation": "A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.",
+      "documentation": "A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine runs the scenes that the engine lends, those of scripts and those that `Scenes.makeScene` makes of the types that plugins add, and refuses any other with `unsupported`.",
       "lua": {
         "called": "Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one."
       },
@@ -278,14 +422,111 @@
     },
     {
       "name": "Transition",
-      "documentation": "A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are.",
+      "documentation": "A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of a plugin or of scripts. The service renders the scenes before and after the change into two images and asks the transition to draw them over the frame.",
       "lua": {
         "called": "Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one."
       },
+      "structs": [
+        {
+          "name": "Needs",
+          "documentation": "What a transition needs from the change that plays it.",
+          "fields": [
+            {
+              "name": "switchProgress",
+              "type": "f32",
+              "documentation": "The eased progress, from 0 to 1, at which the transition covers the whole screen, where the scenes change and wait for the next one to load, or 0 for a transition that shows both scenes throughout, which starts once the next scene loaded."
+            },
+            {
+              "name": "exitProgress",
+              "type": "f32",
+              "documentation": "The eased progress, from 0 to 1, after which a transition that shows both scenes no longer draws the outgoing image, where the scenes that leave exit."
+            },
+            {
+              "name": "depth",
+              "type": "bool",
+              "documentation": "Whether the images keep the depth of the scenes in a texture, for a transition that reads how far their surfaces lie."
+            },
+            {
+              "name": "depthFormat",
+              "type": "enum<gpu.PixelFormat>",
+              "documentation": "The format of that depth, for a transition that needs it."
+            }
+          ]
+        },
+        {
+          "name": "Frames",
+          "documentation": "What a transition draws in one frame. The handles belong to the engine, stay the same while the images do and go stale once the transition is released.",
+          "fields": [
+            {
+              "name": "outgoing",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The image of the scenes before the change, with the pixels of the screen, which keeps their last frame once they stop."
+            },
+            {
+              "name": "incoming",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The image of the scenes after the change, or 0 until the next scene enters."
+            },
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The eased progress of the transition, which a curve that overshoots carries past 0 and 1."
+            }
+          ]
+        }
+      ],
       "functions": [
         {
+          "name": "getNeeds",
+          "documentation": "Tells what the transition needs, which the service asks once as it takes the transition.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Needs>",
+            "documentation": "What the transition needs."
+          }
+        },
+        {
+          "name": "ease",
+          "documentation": "Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `easing` instead.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The share of the seconds of the change that passed, from 0 to 1."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The eased progress."
+          }
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the transition over the frame, after every scene drew into its image, with the canvases or the passes of a renderer.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frames",
+              "type": "struct<Frames>",
+              "documentation": "The images and the progress."
+            }
+          ]
+        },
+        {
           "name": "release",
-          "documentation": "Lets go of the transition, which the service calls once it took the transition or refused it.",
+          "documentation": "Lets go of the transition, which the service calls once it refused the transition or the change that plays it ended.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -294,14 +535,103 @@
     },
     {
       "name": "LoadingView",
-      "documentation": "A view that its maker built whole, which shows while the next scene of a change loads, such as a view of scripts. The service of the engine takes back the views that the engine lends as they are.",
+      "documentation": "A view that its maker built whole, which shows while the next scene of a change loads, such as a view of a plugin or of scripts. It runs on real time, so it animates while the game is paused, and draws over the covered screen or over the scenes that still show.",
       "lua": {
         "reason": "Scripts give their loading views in the options of `haylen.scene`, which lends them to the service, so no script implements one."
       },
+      "structs": [
+        {
+          "name": "Progress",
+          "documentation": "How far the load of the next scene is.",
+          "fields": [
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The progress, from 0 to 1."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "What the scene says about its load, or an empty text."
+            }
+          ]
+        }
+      ],
       "functions": [
         {
+          "name": "enter",
+          "documentation": "The view appears.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "exit",
+          "documentation": "The view leaves, once the next scene loaded and the view faded out.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "update",
+          "documentation": "Updates the view once in each frame that shows it.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "delta",
+              "type": "f32",
+              "documentation": "The seconds since the last frame, on real time."
+            },
+            {
+              "name": "progress",
+              "type": "struct<Progress>",
+              "documentation": "The progress of the load."
+            }
+          ]
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the view.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "progress",
+              "type": "struct<Progress>",
+              "documentation": "The progress of the load."
+            }
+          ]
+        },
+        {
+          "name": "ui",
+          "documentation": "Draws the interface of the view, after `render`.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "progress",
+              "type": "struct<Progress>",
+              "documentation": "The progress of the load."
+            }
+          ]
+        },
+        {
           "name": "release",
-          "documentation": "Lets go of the view, which the service calls once it took the view or refused it.",
+          "documentation": "Lets go of the view, which the service calls once it refused the view or the change that shows it ended.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -317,7 +647,7 @@
       "functions": [
         {
           "name": "make",
-          "documentation": "Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own.",
+          "documentation": "Makes the effect for the options of a change as a transition, one of its own or one that the engine lends, whose easing curve the change replaces with its own.",
           "thread": "frame",
           "errors": [
             "failed",
@@ -393,7 +723,7 @@
               "type": "object<Transition>",
               "optional": true,
               "taken": true,
-              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing`, or none for a change that names its effect."
+              "documentation": "A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect."
             },
             {
               "name": "inputDuringChange",
@@ -465,6 +795,42 @@
               "documentation": "The color that the effect fades through or fills with."
             }
           ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a scene is and how far its load is.",
+          "fields": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of a scene of a type that a plugin added, which the hooks of the type receive, or 0 for a scene that C++ or a script built."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type of the scene, or the name that its maker gave it."
+            },
+            {
+              "name": "state",
+              "type": "enum<State>",
+              "documentation": "Where the scene is in its life."
+            },
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The progress of the load, from 0 to 1, which is 1 once the scene loaded."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "What the scene says about its load, or an empty text."
+            },
+            {
+              "name": "takingInput",
+              "type": "bool",
+              "documentation": "Whether the scene hears the input of the player now."
+            }
+          ]
         }
       ],
       "functions": [
@@ -523,6 +889,69 @@
             "type": "handle<Scene>",
             "documentation": "The handle of the scene, which its hooks receive."
           }
+        },
+        {
+          "name": "completeLoad",
+          "documentation": "Ends the load of a scene whose `load` answered that it goes on, so the scene enters. It fails with `invalid` for a scene whose load does not go on, and with `stale` once the change of the scene was dropped, which unloaded it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ]
+        },
+        {
+          "name": "failLoad",
+          "documentation": "Fails the load of a scene whose `load` answered that it goes on, which the change reports. It fails with `invalid` for a scene whose load does not go on.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence that says what failed."
+            }
+          ]
+        },
+        {
+          "name": "setLoadProgress",
+          "documentation": "Tells how far the load of a scene is, which its loading view shows. It fails with `invalid` for a scene that does not load.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            },
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The progress, from 0 to 1."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "What the load does now, or an empty text."
+            }
+          ]
         },
         {
           "name": "pop",
@@ -658,6 +1087,65 @@
               "documentation": "How the change plays."
             }
           ]
+        },
+        {
+          "name": "makeScene",
+          "documentation": "Makes a scene of a type without showing it, for the functions that take a scene, such as `preload`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the type, such as `maps.Overview`."
+            }
+          ],
+          "returns": {
+            "type": "object<Scene>",
+            "documentation": "The scene, which the caller releases or hands to a function that takes it."
+          }
+        },
+        {
+          "name": "lendScene",
+          "documentation": "Lends a scene of a type by its handle, so the caller asks about a scene that it preloaded or puts it on the stack.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The handle of the scene."
+            }
+          ],
+          "returns": {
+            "type": "object<Scene>",
+            "documentation": "The scene, which the caller releases or hands to a function that takes it."
+          }
+        },
+        {
+          "name": "describe",
+          "documentation": "Describes a scene, which stays with the caller.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "object<Scene>",
+              "documentation": "The scene."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description, whose texts last until the next call."
+          }
         },
         {
           "name": "popTo",

@@ -36,7 +36,7 @@ haylen::scenes::TransitionClient ScriptedEffectFactory::make(const haylen::scene
 
     auto effect = std::make_shared<ScriptedTransition>(state, -1);
     lua_pop(state, 1);
-    return haylen::scenes::TransitionObject::lend(std::move(effect), {});
+    return haylen::scenes::TransitionObject::lend(lua::Runtime::getEngine(state), std::move(effect), {});
 }
 
 void ScriptedEffectFactory::disconnect() {

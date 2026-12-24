@@ -47,7 +47,7 @@ class SceneBinding final {
     static void readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request);
     // Reads the change of a push or a replace, with the scene at index 1 and its options at index 2.
     static void readChange(lua_State* L, Request& request);
-    static void lend(Request& request);
+    static void lend(lua_State* L, Request& request);
 
     static void pushScene(lua_State* L, const haylen::core::Scene& scene);
     // Pushes the table of a lent scene, or `false` for a scene that scripts did not make, and releases the lent scene.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `32120eaaf8c6f34bc24df1a81aa31abe9eaeafadf8ebe5ff5f96cfb617b3aaaa`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `e9d841f9884a14bc3c0af6df5de249a69c8bbee351e2e97a7a5b769e6902eb41`.
 #pragma once
 
 #include <functional>
@@ -13,33 +13,54 @@ namespace haylen::test {
 class FakeScenesSceneType final : public haylen::scenes::SceneTypeProvider {
   public:
     struct Answers {
-        std::function<void(HaylenHandle scene, const haylen::core::Variant& parameters)> load;
+        std::function<bool(HaylenHandle scene, const haylen::core::Variant& parameters)> load;
         std::function<void(HaylenHandle scene, const haylen::core::Variant& parameters)> enter;
+        std::function<void(HaylenHandle scene)> enterTransitionFinished;
+        std::function<void(HaylenHandle scene)> exitTransitionStarted;
         std::function<void(HaylenHandle scene)> exit;
         std::function<void(HaylenHandle scene)> unload;
         std::function<void(HaylenHandle scene)> pause;
         std::function<void(HaylenHandle scene)> resume;
+        std::function<void(HaylenHandle scene)> paused;
+        std::function<void(HaylenHandle scene)> unpaused;
         std::function<void(HaylenHandle scene, float step)> fixedUpdate;
         std::function<void(HaylenHandle scene, float delta)> update;
         std::function<void(HaylenHandle scene, float delta)> lateUpdate;
         std::function<void(HaylenHandle scene)> render;
         std::function<void(HaylenHandle scene)> ui;
+        std::function<bool(HaylenHandle scene)> isTransparent;
+        std::function<haylen::core::ProcessMode(HaylenHandle scene)> getProcessMode;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    void load(HaylenHandle scene, const haylen::core::Variant& parameters) override {
+    [[nodiscard]] bool load(HaylenHandle scene, const haylen::core::Variant& parameters) override {
         calls.emplace_back("load");
         if (answers.load) {
-            answers.load(scene, parameters);
+            return answers.load(scene, parameters);
         }
+        return {};
     }
 
     void enter(HaylenHandle scene, const haylen::core::Variant& parameters) override {
         calls.emplace_back("enter");
         if (answers.enter) {
             answers.enter(scene, parameters);
+        }
+    }
+
+    void enterTransitionFinished(HaylenHandle scene) override {
+        calls.emplace_back("enterTransitionFinished");
+        if (answers.enterTransitionFinished) {
+            answers.enterTransitionFinished(scene);
+        }
+    }
+
+    void exitTransitionStarted(HaylenHandle scene) override {
+        calls.emplace_back("exitTransitionStarted");
+        if (answers.exitTransitionStarted) {
+            answers.exitTransitionStarted(scene);
         }
     }
 
@@ -68,6 +89,20 @@ class FakeScenesSceneType final : public haylen::scenes::SceneTypeProvider {
         calls.emplace_back("resume");
         if (answers.resume) {
             answers.resume(scene);
+        }
+    }
+
+    void paused(HaylenHandle scene) override {
+        calls.emplace_back("paused");
+        if (answers.paused) {
+            answers.paused(scene);
+        }
+    }
+
+    void unpaused(HaylenHandle scene) override {
+        calls.emplace_back("unpaused");
+        if (answers.unpaused) {
+            answers.unpaused(scene);
         }
     }
 
@@ -104,6 +139,22 @@ class FakeScenesSceneType final : public haylen::scenes::SceneTypeProvider {
         if (answers.ui) {
             answers.ui(scene);
         }
+    }
+
+    [[nodiscard]] bool isTransparent(HaylenHandle scene) override {
+        calls.emplace_back("isTransparent");
+        if (answers.isTransparent) {
+            return answers.isTransparent(scene);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle scene) override {
+        calls.emplace_back("getProcessMode");
+        if (answers.getProcessMode) {
+            return answers.getProcessMode(scene);
+        }
+        return {};
     }
 };
 

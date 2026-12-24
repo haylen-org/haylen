@@ -1069,6 +1069,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/procedural/ScatterTypes.cpp
   src/procedural/TileRules.cpp
   src/procedural/TileSolver.cpp
+  src/scenes/ContractLoadingView.cpp
+  src/scenes/ContractTransition.cpp
   src/scenes/EffectsService.cpp
   src/scenes/LoadingViewObject.cpp
   src/scenes/PluginScene.cpp

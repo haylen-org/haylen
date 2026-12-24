@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e83d2a7ef6955d72bf85c5a56ce4b9c9475344235433bf917da55192ca033df5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b59eac575fcfb1c0b726fad2449a9cfb34c0bd6ef7a4b50a2db6625c0b2cd8ac`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 
 namespace haylen::lua::scenes {
 
-// The client of the interface `haylen.scenes.Scene` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.
+// The client of the interface `haylen.scenes.Scene` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine runs the scenes that the engine lends, those of scripts and those that `Scenes.makeScene` makes of the types that plugins add, and refuses any other with `unsupported`.
 class SceneClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.scenes.Scene";

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `7532b830618b9b7ad678abfd6c08e7c9de127f805e5b99fa95e3550db2457a9b`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `2c0f12bcdb216dfe105bc5f3ba1f356b16829b19e4297f70bb9d6dcc9589b790`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,7 @@
 #include "haylen/scenes/LoadingViewClient.hpp"
 #include "haylen/scenes/Outcome.hpp"
 #include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/State.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::scenes {
@@ -144,6 +145,41 @@ class ScenesClient final {
         }
     };
 
+    // What a scene is and how far its load is.
+    struct Description {
+        HaylenHandle scene{};
+        std::string_view name{};
+        State state{};
+        float progress{};
+        std::string_view message{};
+        bool takingInput{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenScenesScenesDescription toC(const Description& value) noexcept {
+            HaylenScenesScenesDescription result{};
+            result.header.type = HAYLEN_SCENES_SCENES_DESCRIPTION_TYPE;
+            result.header.next = value.next;
+            result.scene = value.scene;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.state = static_cast<std::uint32_t>(value.state);
+            result.progress = value.progress;
+            result.message = haylen::core::ContractValues::toC(value.message);
+            result.takingInput = value.takingInput;
+            return result;
+        }
+        [[nodiscard]] static Description fromC(const HaylenScenesScenesDescription& value) noexcept {
+            Description result;
+            result.scene = value.scene;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.state = static_cast<State>(value.state);
+            result.progress = value.progress;
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.takingInput = value.takingInput;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.scenes.Scenes";
 
     ScenesClient() = default;
@@ -172,6 +208,24 @@ class ScenesClient final {
         const HaylenResult code = table->replace(self, haylen::core::ContractValues::toC(type), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "replace");
         return result;
+    }
+
+    void completeLoad(HaylenHandle scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->completeLoad(self, scene, failure.getError());
+        failure.check(code, kName, "completeLoad");
+    }
+
+    void failLoad(HaylenHandle scene, std::string_view message) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->failLoad(self, scene, haylen::core::ContractValues::toC(message), failure.getError());
+        failure.check(code, kName, "failLoad");
+    }
+
+    void setLoadProgress(HaylenHandle scene, float value, std::string_view message) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setLoadProgress(self, scene, value, haylen::core::ContractValues::toC(message), failure.getError());
+        failure.check(code, kName, "setLoadProgress");
     }
 
     void pop(const ScenesClient::Change& options) const {
@@ -217,6 +271,32 @@ class ScenesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->replaceScene(self, scene.getObject(), &optionsValue, failure.getError());
         failure.check(code, kName, "replaceScene");
+    }
+
+    [[nodiscard]] SceneClient makeScene(std::string_view type) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeScene(self, haylen::core::ContractValues::toC(type), &result, failure.getError());
+        failure.check(code, kName, "makeScene");
+        failure.require(result, kName, "makeScene");
+        return SceneClient(result);
+    }
+
+    [[nodiscard]] SceneClient lendScene(HaylenHandle scene) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->lendScene(self, scene, &result, failure.getError());
+        failure.check(code, kName, "lendScene");
+        failure.require(result, kName, "lendScene");
+        return SceneClient(result);
+    }
+
+    [[nodiscard]] ScenesClient::Description describe(SceneClient scene) const {
+        HaylenScenesScenesDescription result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->describe(self, scene.getObject(), &result, failure.getError());
+        failure.check(code, kName, "describe");
+        return ScenesClient::Description::fromC(result);
     }
 
     void popTo(std::uint32_t level, const ScenesClient::Change& options) const {

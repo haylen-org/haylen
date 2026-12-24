@@ -7,16 +7,17 @@
 #include "haylen/scenes/TransitionProvider.hpp"
 
 namespace haylen::core {
+class Engine;
 class TransitionEffect;
-}
+} // namespace haylen::core
 
 namespace haylen::scenes {
 
-// The effect of a transition of the engine with the easing curve of its progress, lent as an object of the contract, which a change of `haylen.scenes.Scenes` takes as its `custom` transition and which `makeEffect` and the factories of effects return, while the service of the engine takes the effect and the curve behind it back as they are.
+// The effect of a transition of the engine with the easing curve of its progress, lent as an object of the contract, which a change of `haylen.scenes.Scenes` takes as its `custom` transition and which `makeEffect` and the factories of effects return, while the service of the engine takes the effect and the curve behind it back as they are and a service of a plugin plays it through its functions.
 class TransitionObject final : public TransitionProvider {
   public:
-    // Lends the effect with its curve and returns the client of the lent object, which the receiver releases once.
-    [[nodiscard]] static TransitionClient lend(std::shared_ptr<core::TransitionEffect> effect, math::EasingCurve curve);
+    // Lends the effect with its curve, which draws in the frames of the engine, and returns the client of the lent object, which the receiver releases once.
+    [[nodiscard]] static TransitionClient lend(core::Engine& engine, std::shared_ptr<core::TransitionEffect> effect, math::EasingCurve curve);
 
     // Returns the lent transition of the engine behind an object of the contract, or null for a transition of another implementation.
     [[nodiscard]] static TransitionObject* find(const TransitionClient& transition) noexcept;
@@ -29,11 +30,15 @@ class TransitionObject final : public TransitionProvider {
         return curve;
     }
 
+    [[nodiscard]] TransitionClient::Needs getNeeds() override;
+    [[nodiscard]] float ease(float progress) override;
+    void render(const TransitionClient::Frames& frames) override;
     void release() noexcept override;
 
   private:
-    TransitionObject(std::shared_ptr<core::TransitionEffect> lent, math::EasingCurve lentCurve) noexcept;
+    TransitionObject(core::Engine& engineOfEffect, std::shared_ptr<core::TransitionEffect> lent, math::EasingCurve lentCurve) noexcept;
 
+    core::Engine& engine;
     std::shared_ptr<core::TransitionEffect> effect;
     math::EasingCurve curve;
 };

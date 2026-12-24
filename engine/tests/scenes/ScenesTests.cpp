@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "CurtainPlugin.h"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -15,12 +16,13 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/graphics/RenderTargetsClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/scenes/Direction.hpp"
 #include "haylen/scenes/EffectFactoryProvider.hpp"
 #include "haylen/scenes/EffectsClient.hpp"
-#include "haylen/scenes/LoadingViewProvider.hpp"
 #include "haylen/scenes/Outcome.hpp"
 #include "haylen/scenes/SceneClient.hpp"
 #include "haylen/scenes/SceneObject.hpp"
@@ -28,6 +30,7 @@
 #include "haylen/scenes/SceneTypeProvider.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/scenes/State.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
 #include "haylen/scenes/TransitionObject.hpp"
 #include "haylen/scenes/TransitionProvider.hpp"
@@ -41,17 +44,25 @@ namespace haylen::scenes {
 // The scenes that plugins of every language put on the stack through `haylen.scenes.Scenes`, of the types they add through `haylen.scenes.SceneTypes`: a scene hears every hook of its life with its handle, owns what its owner holds until it unloads, and a change reports how it ended once and refuses what it cannot play.
 class ScenesTest : public ::testing::Test {
   protected:
-    // A type of scene that writes the hooks of its scenes in the journal, by the order of the handles, and fails the loads that `failing` asks for.
+    // A type of scene that writes the hooks of its scenes in the journal, by the order of the handles, fails the loads that `failing` asks for, keeps those open that `continuing` asks for and answers the mode and whether its scenes are transparent.
     class Journal final : public SceneTypeProvider {
       public:
-        void load(HaylenHandle scene, const core::Variant& parameters) override {
+        [[nodiscard]] bool load(HaylenHandle scene, const core::Variant& parameters) override {
             entries.push_back(std::format("{} load {}", scene, parameters.isNil() ? 0.0 : parameters.getNumber()));
             if (failing) {
                 throw std::runtime_error("The journal of the test has no page to load.");
             }
+
+            return continuing;
         }
         void enter(HaylenHandle scene, const core::Variant& parameters) override {
             entries.push_back(std::format("{} enter {}", scene, parameters.isNil() ? 0.0 : parameters.getNumber()));
+        }
+        void enterTransitionFinished(HaylenHandle scene) override {
+            entries.push_back(std::format("{} enterTransitionFinished", scene));
+        }
+        void exitTransitionStarted(HaylenHandle scene) override {
+            entries.push_back(std::format("{} exitTransitionStarted", scene));
         }
         void exit(HaylenHandle scene) override {
             entries.push_back(std::format("{} exit", scene));
@@ -64,6 +75,12 @@ class ScenesTest : public ::testing::Test {
         }
         void resume(HaylenHandle scene) override {
             entries.push_back(std::format("{} resume", scene));
+        }
+        void paused(HaylenHandle scene) override {
+            entries.push_back(std::format("{} paused", scene));
+        }
+        void unpaused(HaylenHandle scene) override {
+            entries.push_back(std::format("{} unpaused", scene));
         }
         void fixedUpdate(HaylenHandle, float) override {
             ++steps;
@@ -80,9 +97,18 @@ class ScenesTest : public ::testing::Test {
         void ui(HaylenHandle) override {
             ++interfaces;
         }
+        [[nodiscard]] bool isTransparent(HaylenHandle) override {
+            return transparent;
+        }
+        [[nodiscard]] core::ProcessMode getProcessMode(HaylenHandle) override {
+            return mode;
+        }
 
         std::vector<std::string> entries;
         bool failing = false;
+        bool continuing = false;
+        bool transparent = false;
+        core::ProcessMode mode = core::ProcessMode::Inherit;
         int steps = 0;
         int updates = 0;
         int lateUpdates = 0;
@@ -90,9 +116,26 @@ class ScenesTest : public ::testing::Test {
         int interfaces = 0;
     };
 
-    // A scene, a transition and a loading view of another implementation, which the service of the engine refuses and releases.
-    class Foreign final : public SceneProvider, public TransitionProvider, public LoadingViewProvider {
+    // A scene of another implementation, which the service of the engine refuses and releases.
+    class Foreign final : public SceneProvider {
       public:
+        void release() noexcept override {
+            ++releases;
+        }
+
+        int releases = 0;
+    };
+
+    // A transition of a plugin that covers the screen at a progress that no change reaches.
+    class Endless final : public TransitionProvider {
+      public:
+        [[nodiscard]] TransitionClient::Needs getNeeds() override {
+            return {.switchProgress = 2.0F, .exitProgress = 1.0F};
+        }
+        [[nodiscard]] float ease(float progress) override {
+            return progress;
+        }
+        void render(const TransitionClient::Frames&) override {}
         void release() noexcept override {
             ++releases;
         }
@@ -103,13 +146,18 @@ class ScenesTest : public ::testing::Test {
     // A factory of an effect of a plugin, which lends the same recording effect for every change and keeps the directions it was asked for.
     class Factory final : public EffectFactoryProvider {
       public:
+        explicit Factory(core::Engine& engineOfEffect) noexcept : engine(engineOfEffect) {}
+
         TransitionClient make(const ScenesClient::EffectOptions& options) override {
             directions.push_back(options.direction);
-            return TransitionObject::lend(effect, {});
+            return TransitionObject::lend(engine, effect, {});
         }
 
         std::shared_ptr<test::RecordingEffect> effect = std::make_shared<test::RecordingEffect>(0.5F, 1.0F);
         std::vector<Direction> directions;
+
+      private:
+        core::Engine& engine;
     };
 
     // Counts the releases of the callbacks that hold it.
@@ -159,6 +207,22 @@ class ScenesTest : public ::testing::Test {
         return {.view = {}, .delay = 0.0F, .minimumTime = 0.0F, .fadeOut = 0.0F, .unloadBeforeLoad = false, .next = nullptr};
     }
 
+    // Returns what the service tells about a scene of a type of a plugin, with the texts of its own.
+    struct Told {
+        State state = State::Created;
+        std::string name;
+        float progress = 0.0F;
+        std::string message;
+        bool takingInput = false;
+    };
+    [[nodiscard]] Told tell(HaylenHandle scene) const {
+        const SceneClient lent = scenes.lendScene(scene);
+        const ScenesClient::Description description = scenes.describe(lent);
+        Told told{.state = description.state, .name = std::string(description.name), .progress = description.progress, .message = std::string(description.message), .takingInput = description.takingInput};
+        lent.release();
+        return told;
+    }
+
     [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
         try {
             call();
@@ -169,13 +233,14 @@ class ScenesTest : public ::testing::Test {
         return HAYLEN_RESULT_OK;
     }
 
-    // The journal and the records outlive the engine, whose stop still calls the scenes that the stack holds.
+    // The journals and the records outlive the engine, whose stop still calls the scenes that the stack holds.
     Journal journal;
+    Journal menus;
     std::vector<std::string> endings;
     int releases = 0;
 
     // The app redraws on change, so a change that plays asks for its frames, and a change that did not would not end.
-    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Scenes", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}};
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Scenes", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}, nullptr, {.appPlugins = {{.id = "c-curtains", .entry = &haylen_plugin_c_curtains}}}};
     core::Engine* engine = nullptr;
     ScenesClient scenes;
     SceneTypesClient types;
@@ -191,7 +256,7 @@ TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
     const HaylenHandle first = scenes.push("test.Journal", options);
     fixture.frames(2);
     EXPECT_EQ(scenes.getDepth(), 1U);
-    EXPECT_EQ(journal.entries, (std::vector<std::string>{std::format("{} load 7", first), std::format("{} enter 7", first)}));
+    EXPECT_EQ(journal.entries, (std::vector<std::string>{std::format("{} load 7", first), std::format("{} enter 7", first), std::format("{} enterTransitionFinished", first)}));
     EXPECT_GT(journal.updates, 0);
     EXPECT_GT(journal.lateUpdates, 0);
     EXPECT_GT(journal.renders, 0);
@@ -205,7 +270,13 @@ TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
     scenes.pop(recorded());
     fixture.frames(2);
 
-    const std::vector<std::string> expected{std::format("{} load 7", first), std::format("{} enter 7", first), std::format("{} load 0", second), std::format("{} pause", first), std::format("{} enter 0", second), std::format("{} exit", second), std::format("{} unload", second), std::format("{} resume", first)};
+    // clang-format off
+    const std::vector<std::string> expected{
+        std::format("{} load 7", first), std::format("{} enter 7", first), std::format("{} enterTransitionFinished", first),
+        std::format("{} load 0", second), std::format("{} exitTransitionStarted", first), std::format("{} pause", first), std::format("{} enter 0", second), std::format("{} enterTransitionFinished", second),
+        std::format("{} exitTransitionStarted", second), std::format("{} exit", second), std::format("{} unload", second), std::format("{} resume", first), std::format("{} enterTransitionFinished", first),
+    };
+    // clang-format on
     EXPECT_EQ(journal.entries, expected);
     EXPECT_EQ(endings, (std::vector<std::string>{"completed ", "completed ", "completed "}));
     EXPECT_EQ(releases, 3);
@@ -243,6 +314,105 @@ TEST_F(ScenesTest, ReportsALoadThatFails) {
     EXPECT_NE(endings.front().find("The journal of the test has no page to load."), std::string::npos);
     EXPECT_NE(engine->getError(), nullptr);
     EXPECT_EQ(scenes.getDepth(), 0U);
+}
+
+// A scene of a plugin that loads over frames keeps its load open until its handle ends it, tells how far it is, and enters from a preload or fails with the sentence of the plugin.
+TEST_F(ScenesTest, EndsALoadThatGoesOnThroughTheHandleOfItsScene) {
+    journal.continuing = true;
+    const SceneClient made = scenes.makeScene("test.Journal");
+    const HaylenHandle scene = scenes.describe(made).scene;
+    EXPECT_EQ(tell(scene).state, State::Created);
+    EXPECT_EQ(resultOf([&] { scenes.completeLoad(scene); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { scenes.setLoadProgress(scene, 0.5F, ""); }), HAYLEN_RESULT_INVALID);
+
+    scenes.preload(made, recorded());
+    fixture.frames(3);
+    scenes.setLoadProgress(scene, 0.5F, "Turning the pages");
+    EXPECT_EQ(resultOf([&] { scenes.setLoadProgress(scene, 2.0F, ""); }), HAYLEN_RESULT_INVALID);
+    const Told loading = tell(scene);
+    EXPECT_EQ(loading.state, State::Loading);
+    EXPECT_EQ(loading.name, "test.Journal");
+    EXPECT_EQ(loading.progress, 0.5F);
+    EXPECT_EQ(loading.message, "Turning the pages");
+    EXPECT_FALSE(loading.takingInput);
+    EXPECT_TRUE(endings.empty());
+
+    scenes.completeLoad(scene);
+    engine->requestRedraw();
+    fixture.frames(1);
+    EXPECT_EQ(endings, std::vector<std::string>{"completed "});
+    EXPECT_EQ(tell(scene).state, State::Loaded);
+    EXPECT_EQ(resultOf([&] { scenes.completeLoad(scene); }), HAYLEN_RESULT_INVALID);
+    scenes.pushScene(scenes.lendScene(scene), change());
+    fixture.frames(1);
+    EXPECT_EQ(tell(scene).state, State::Active);
+    EXPECT_TRUE(tell(scene).takingInput);
+
+    endings.clear();
+    const HaylenHandle torn = scenes.push("test.Journal", recorded());
+    fixture.frames(1);
+    scenes.failLoad(torn, "The page is torn.");
+    fixture.frames(2);
+    EXPECT_EQ(endings, std::vector<std::string>{"failed The page is torn."});
+    EXPECT_EQ(journal.entries.back(), std::format("{} unload", torn));
+    EXPECT_EQ(scenes.getDepth(), 1U);
+}
+
+// A menu of a plugin that runs in the pause and lets the scene below it show draws over that scene, which hears that the pause stops it.
+TEST_F(ScenesTest, AsksASceneWhenItRunsAndWhatShowsBelowIt) {
+    menus.transparent = true;
+    menus.mode = core::ProcessMode::WhenPaused;
+    static_cast<void>(types.add("test.Menu", menus.getClient(), owner));
+    const HaylenHandle level = scenes.push("test.Journal", change());
+    fixture.frames(1);
+    engine->setPaused(true);
+    fixture.frames(1);
+    EXPECT_EQ(journal.entries.back(), std::format("{} paused", level));
+
+    const HaylenHandle menu = scenes.push("test.Menu", change());
+    fixture.frames(1);
+    const int updates = journal.updates;
+    const int renders = journal.renders;
+    engine->requestRedraw();
+    fixture.frames(1);
+    EXPECT_GT(menus.updates, 0);
+    EXPECT_GT(menus.renders, 0);
+    EXPECT_EQ(journal.updates, updates);
+    EXPECT_GT(journal.renders, renders);
+
+    engine->setPaused(false);
+    fixture.frames(1);
+    EXPECT_EQ(menus.entries.back(), std::format("{} paused", menu));
+}
+
+// The theater of C opens a show that loads over frames behind its own curtain, which draws the images of the scenes, with a poster of its own that hears the progress, and the engine lets go of the curtain and the poster once the change ended.
+TEST_F(ScenesTest, PlaysTheTransitionAndTheLoadingViewOfAPlugin) {
+    static_cast<void>(scenes.push("test.Journal", change()));
+    fixture.frames(1);
+    const HaylenObject object = engine->findObject(core::Names::intern(TEST_CURTAINS_SERVICE));
+    ASSERT_NE(object.table, nullptr);
+    const auto& curtains = *static_cast<const TestCurtainsTable*>(object.table);
+    ASSERT_EQ(curtains.open(object.self, 0.4F, nullptr), HAYLEN_RESULT_OK);
+    fixture.frames(5, 0.1);
+    const TestCurtainsRecord& record = *curtains.tell(object.self);
+    const Told loading = tell(record.show);
+    EXPECT_EQ(loading.state, State::Loading);
+    EXPECT_GT(loading.progress, 0.0F);
+    EXPECT_EQ(loading.message, "Lighting the lamps");
+    EXPECT_TRUE(scenes.isTransitioning());
+    EXPECT_EQ(record.held, 2U);
+    EXPECT_EQ(record.finished, 0U);
+
+    fixture.frames(12, 0.1);
+    EXPECT_EQ(engine->getError(), nullptr);
+    EXPECT_EQ(tell(record.show).state, State::Active);
+    EXPECT_FALSE(scenes.isTransitioning());
+    EXPECT_EQ(record.finished, 1U);
+    EXPECT_GT(record.leaving, 0U);
+    EXPECT_GT(record.coming, 0U);
+    EXPECT_GT(record.posters, 0U);
+    EXPECT_EQ(record.progress, static_cast<float>(TEST_CURTAINS_STEPS - 1) / static_cast<float>(TEST_CURTAINS_STEPS));
+    EXPECT_EQ(record.held, 0U);
 }
 
 // A transition plays on real time with the effect and the curve of its name, and asks for the frames of an app that redraws on change until it ends.
@@ -312,7 +482,7 @@ TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 1.0F);
     ScenesClient::Change options = recorded();
     options.seconds = 0.5F;
-    options.custom = TransitionObject::lend(effect, {});
+    options.custom = TransitionObject::lend(*engine, effect, {});
     const HaylenScenesScenesLoading loading = ScenesClient::Loading::toC(quickLoading());
     options.next = &loading.header;
     scenes.replaceScene(SceneObject::lend(level), options);
@@ -328,33 +498,29 @@ TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
     EXPECT_EQ(releases, 4);
 }
 
-// The service of the engine refuses the scenes, transitions and views of other implementations, which it cannot run, and releases those of a change with its callback, while a question about a scene leaves it with the caller.
-TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
+// The service of the engine refuses the scenes of other implementations, which it cannot run, and a transition that no change can play, and releases those of a change with its callback, while a question about a scene leaves it with the caller.
+TEST_F(ScenesTest, RefusesTheObjectsThatItCannotPlay) {
     std::vector<std::string> log;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     Foreign foreign;
-    EXPECT_EQ(resultOf([&] { scenes.pushScene(foreign.SceneProvider::getClient(), recorded()); }), HAYLEN_RESULT_UNSUPPORTED);
+    Endless endless;
+    EXPECT_EQ(resultOf([&] { scenes.pushScene(foreign.getClient(), recorded()); }), HAYLEN_RESULT_UNSUPPORTED);
 
     ScenesClient::Change options = recorded();
-    options.custom = foreign.TransitionProvider::getClient();
-    EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
-
-    ScenesClient::Loading viewed = quickLoading();
-    viewed.view = foreign.LoadingViewProvider::getClient();
-    const HaylenScenesScenesLoading loading = ScenesClient::Loading::toC(viewed);
-    options = recorded();
-    options.next = &loading.header;
-    EXPECT_EQ(resultOf([&] { scenes.replaceScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.isPreloaded(foreign.SceneProvider::getClient())); }), HAYLEN_RESULT_UNSUPPORTED);
+    options.seconds = 0.5F;
+    options.custom = endless.getClient();
+    EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.isPreloaded(foreign.getClient())); }), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(resultOf([&] { scenes.cancelPreload(SceneObject::make(menu)->getClient()); }), HAYLEN_RESULT_INVALID);
 
     options = recorded();
     options.transition = "fade";
-    options.custom = TransitionObject::lend(std::make_shared<test::RecordingEffect>(0.5F, 1.0F), {});
+    options.custom = TransitionObject::lend(*engine, std::make_shared<test::RecordingEffect>(0.5F, 1.0F), {});
     EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_INVALID);
 
-    EXPECT_EQ(foreign.releases, 3);
-    EXPECT_EQ(releases, 4);
+    EXPECT_EQ(foreign.releases, 1);
+    EXPECT_EQ(endless.releases, 1);
+    EXPECT_EQ(releases, 3);
     EXPECT_TRUE(endings.empty());
     EXPECT_TRUE(log.empty());
     EXPECT_EQ(scenes.getDepth(), 0U);
@@ -362,7 +528,7 @@ TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
 
 // A plugin names an effect in `haylen.scenes.Effects`, which a change asks for by its name and `makeEffect` makes with the options of the change, until the plugin removes it.
 TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
-    Factory factory;
+    Factory factory(*engine);
     const EffectsClient effects(engine->findObject(core::Names::intern(EffectsClient::kName)));
     const HaylenHandle added = effects.add("test.band", factory.getClient(), owner);
     EXPECT_EQ(resultOf([&] { static_cast<void>(effects.add("test.band", factory.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
@@ -371,6 +537,17 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
     const TransitionObject* lent = TransitionObject::find(made);
     ASSERT_NE(lent, nullptr);
     EXPECT_EQ(lent->getEffect(), factory.effect);
+
+    // A plugin that plays its own changes draws the effect of the engine with images of its own.
+    const auto targets = engine->getClient<graphics::RenderTargetsClient>();
+    const HaylenHandle image = targets.create(owner, {.width = 8, .height = 4});
+    EXPECT_EQ(made.getNeeds().switchProgress, 0.5F);
+    made.render({.outgoing = image, .incoming = 0, .progress = made.ease(0.25F), .next = nullptr});
+    EXPECT_EQ(factory.effect->progresses, std::vector<float>{0.25F});
+    EXPECT_EQ(factory.effect->last.outgoing.getWidth(), 8);
+    EXPECT_FALSE(factory.effect->last.incoming.isValid());
+    factory.effect->progresses.clear();
+    factory.effect->last = {};
     made.release();
     EXPECT_EQ(factory.directions, std::vector<Direction>{Direction::UpRight});
 

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `259b849891bd59e78b71203ca92d98e4e8db8d5574ba90af4fda22d817c27e65`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd305c7d967641047c706f3b022e5ed9b5d8f20d8b59f96e4e26042f7ed34b71`.
 #pragma once
 
 #include <lua.hpp>
 #include <string_view>
 
+#include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
@@ -24,14 +25,17 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
         return getObject();
     }
 
-    void load(HaylenHandle scene, const haylen::core::Variant& parameters) override {
+    [[nodiscard]] bool load(HaylenHandle scene, const haylen::core::Variant& parameters) override {
+        bool result{};
         // clang-format off
         runMethod("load", [&](lua_State* L) {
             haylen::lua::Stack::push(L, scene);
             haylen::lua::VariantConverter::push(L, parameters);
-            callMethod(L, 2, 0);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        return result;
     }
 
     void enter(HaylenHandle scene, const haylen::core::Variant& parameters) override {
@@ -40,6 +44,24 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
             haylen::lua::Stack::push(L, scene);
             haylen::lua::VariantConverter::push(L, parameters);
             callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void enterTransitionFinished(HaylenHandle scene) override {
+        // clang-format off
+        runMethod("enterTransitionFinished", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void exitTransitionStarted(HaylenHandle scene) override {
+        // clang-format off
+        runMethod("exitTransitionStarted", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 0);
         });
         // clang-format on
     }
@@ -74,6 +96,24 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
     void resume(HaylenHandle scene) override {
         // clang-format off
         runMethod("resume", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void paused(HaylenHandle scene) override {
+        // clang-format off
+        runMethod("paused", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void unpaused(HaylenHandle scene) override {
+        // clang-format off
+        runMethod("unpaused", [&](lua_State* L) {
             haylen::lua::Stack::push(L, scene);
             callMethod(L, 1, 0);
         });
@@ -126,6 +166,30 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
             callMethod(L, 1, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] bool isTransparent(HaylenHandle scene) override {
+        bool result{};
+        // clang-format off
+        runMethod("isTransparent", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle scene) override {
+        haylen::core::ProcessMode result{};
+        // clang-format off
+        runMethod("getProcessMode", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scene);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 };
 

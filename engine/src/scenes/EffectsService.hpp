@@ -14,6 +14,7 @@
 #include "haylen/scenes/EffectsProvider.hpp"
 
 namespace haylen::core {
+class Engine;
 class LifetimesService;
 class SceneManager;
 } // namespace haylen::core
@@ -25,8 +26,8 @@ class EffectsService final : public EffectsProvider {
   public:
     explicit EffectsService(core::SceneManager& manager) noexcept : stack(manager) {}
 
-    // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesService& owners);
+    // Takes the engine, in whose frames the effects draw, and the owners of the kernel once the engine starts the plugin.
+    void start(core::Engine& owner, core::LifetimesService& owners);
 
     // Removes every effect, which the stop of the plugin needs.
     void stop() noexcept;
@@ -35,12 +36,13 @@ class EffectsService final : public EffectsProvider {
     void remove(HaylenHandle factory) override;
 
   private:
-    // Makes the effect of a factory and takes it back from the transition that the factory lent, or returns nothing while the factory makes none.
-    [[nodiscard]] static std::shared_ptr<core::TransitionEffect> make(EffectFactoryClient factory, const core::TransitionEffect::Options& options);
+    // Makes the effect of a factory, which plays the transition that the factory returned, or returns nothing while the factory makes none.
+    [[nodiscard]] static std::shared_ptr<core::TransitionEffect> make(core::Engine& engine, EffectFactoryClient factory, const core::TransitionEffect::Options& options);
 
     [[nodiscard]] core::ContractRegistry<EffectFactoryClient>& require() const;
 
     core::SceneManager& stack;
+    core::Engine* engine = nullptr;
     core::LifetimesService* lifetimes = nullptr;
     std::unique_ptr<core::ContractRegistry<EffectFactoryClient>> registry;
     std::map<HaylenHandle, core::Connection> named;

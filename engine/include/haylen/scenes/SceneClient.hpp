@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `79444e0e9aa4d24e1a7b0209dd506d9b362fdf4e0b8b2701039e0c68fe8da2ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `64ee0817705eb3eca42a819cba1b487342f427f91d1264c25f4c2bb159dd944a`.
 #pragma once
 
 #include <string_view>
@@ -9,7 +9,7 @@
 
 namespace haylen::scenes {
 
-// The client of the interface `haylen.scenes.Scene`, which calls the table of its provider. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are.
+// The client of the interface `haylen.scenes.Scene`, which calls the table of its provider. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine runs the scenes that the engine lends, those of scripts and those that `Scenes.makeScene` makes of the types that plugins add, and refuses any other with `unsupported`.
 class SceneClient final {
   public:
     static constexpr std::string_view kName = "haylen.scenes.Scene";

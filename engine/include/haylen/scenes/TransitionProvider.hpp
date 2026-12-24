@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8adc9db2f72e8b43285a592c7913aaf1c75005d906b8b9d49326d59215eb59e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5070427c6a023e290d010c7a6b0d9bfb0876a58825e770bfeac869a7ff72f711`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
@@ -38,18 +39,38 @@ class TransitionProvider {
         return {};
     }
 
+    [[nodiscard]] virtual TransitionClient::Needs getNeeds() = 0;
+    [[nodiscard]] virtual float ease(float progress) = 0;
+    virtual void render(const TransitionClient::Frames& frames) = 0;
     virtual void release() noexcept = 0;
 
   protected:
     TransitionProvider() = default;
 
   private:
+    static HaylenResult getNeedsEntry(void* self, HaylenScenesTransitionNeeds* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "getNeeds", {}}, [&] { *result = TransitionClient::Needs::toC(static_cast<TransitionProvider*>(self)->getNeeds()); });
+    }
+
+    static HaylenResult easeEntry(void* self, float progress, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "ease", {}}, [&] { *result = static_cast<TransitionProvider*>(self)->ease(progress); });
+    }
+
+    static HaylenResult renderEntry(void* self, const HaylenScenesTransitionFrames* frames, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "render", {{frames == nullptr ? nullptr : &frames->header, HAYLEN_SCENES_TRANSITION_FRAMES_TYPE, "haylen.scenes.Transition.Frames"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(frames->header.next, static_cast<TransitionProvider*>(self)->getKnownChains(), TransitionClient::kName, "render");
+            static_cast<TransitionProvider*>(self)->render(TransitionClient::Frames::fromC(*frames));
+        });
+        // clang-format on
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "release", {}}, [&]() noexcept { static_cast<TransitionProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenScenesTransitionTable& getTable() noexcept {
-        static constexpr HaylenScenesTransitionTable table{.release = &TransitionProvider::releaseEntry};
+        static constexpr HaylenScenesTransitionTable table{.getNeeds = &TransitionProvider::getNeedsEntry, .ease = &TransitionProvider::easeEntry, .render = &TransitionProvider::renderEntry, .release = &TransitionProvider::releaseEntry};
         return table;
     }
 };

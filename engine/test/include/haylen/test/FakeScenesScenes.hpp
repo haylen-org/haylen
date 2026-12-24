@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8df59262f02ab47afe1d7fbd452d7d2d4268ea88f3b834bfeaeacc91881b5b22`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5868bdc9b37a7abf830447b4a546c0624f19c452ee0dac8f1c7735b6d8f50f7b`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,9 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
     struct Answers {
         std::function<HaylenHandle(std::string_view type, const haylen::scenes::ScenesClient::Change& options)> push;
         std::function<HaylenHandle(std::string_view type, const haylen::scenes::ScenesClient::Change& options)> replace;
+        std::function<void(HaylenHandle scene)> completeLoad;
+        std::function<void(HaylenHandle scene, std::string_view message)> failLoad;
+        std::function<void(HaylenHandle scene, float value, std::string_view message)> setLoadProgress;
         std::function<void(const haylen::scenes::ScenesClient::Change& options)> pop;
         std::function<HaylenOwner(HaylenHandle scene)> getOwner;
         std::function<std::uint64_t(HaylenHandle scene, std::uint32_t dimension)> getTree;
@@ -22,6 +25,9 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
         std::function<bool()> isTransitioning;
         std::function<void(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options)> pushScene;
         std::function<void(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options)> replaceScene;
+        std::function<haylen::scenes::SceneClient(std::string_view type)> makeScene;
+        std::function<haylen::scenes::SceneClient(HaylenHandle scene)> lendScene;
+        std::function<haylen::scenes::ScenesClient::Description(haylen::scenes::SceneClient scene)> describe;
         std::function<void(std::uint32_t level, const haylen::scenes::ScenesClient::Change& options)> popTo;
         std::function<void(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options)> preload;
         std::function<void(haylen::scenes::SceneClient scene)> cancelPreload;
@@ -49,6 +55,27 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
             return answers.replace(type, options);
         }
         return {};
+    }
+
+    void completeLoad(HaylenHandle scene) override {
+        calls.emplace_back("completeLoad");
+        if (answers.completeLoad) {
+            answers.completeLoad(scene);
+        }
+    }
+
+    void failLoad(HaylenHandle scene, std::string_view message) override {
+        calls.emplace_back("failLoad");
+        if (answers.failLoad) {
+            answers.failLoad(scene, message);
+        }
+    }
+
+    void setLoadProgress(HaylenHandle scene, float value, std::string_view message) override {
+        calls.emplace_back("setLoadProgress");
+        if (answers.setLoadProgress) {
+            answers.setLoadProgress(scene, value, message);
+        }
     }
 
     void pop(const haylen::scenes::ScenesClient::Change& options) override {
@@ -102,6 +129,30 @@ class FakeScenesScenes final : public haylen::scenes::ScenesProvider {
         if (answers.replaceScene) {
             answers.replaceScene(scene, options);
         }
+    }
+
+    [[nodiscard]] haylen::scenes::SceneClient makeScene(std::string_view type) override {
+        calls.emplace_back("makeScene");
+        if (answers.makeScene) {
+            return answers.makeScene(type);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::scenes::SceneClient lendScene(HaylenHandle scene) override {
+        calls.emplace_back("lendScene");
+        if (answers.lendScene) {
+            return answers.lendScene(scene);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::scenes::ScenesClient::Description describe(haylen::scenes::SceneClient scene) override {
+        calls.emplace_back("describe");
+        if (answers.describe) {
+            return answers.describe(scene);
+        }
+        return {};
     }
 
     void popTo(std::uint32_t level, const haylen::scenes::ScenesClient::Change& options) override {

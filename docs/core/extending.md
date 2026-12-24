@@ -528,7 +528,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | `haylen.nodes.ComponentTypes` | Component types of nodes of both dimensions. | `nodes.addComponentType` | [`haylen.nodes`](../lua-api/nodes.md#nodesaddcomponenttypetype-options) |
 | `haylen.nodes.PrefabKinds` | Kinds of assets that build nodes, as a prefab does. | - | [Below](#nodes-of-a-scene) |
 | `haylen.scenes.Effects` | Effects of the transitions of scenes. | `scene.addEffect` | [`haylen.scene`](../lua-api/scene.md#sceneaddeffectname-factory-options) |
-| `haylen.scenes.SceneTypes` | Kinds of scenes that changes name. | `contributes` | [Lifecycle](lifecycle.md#from-c) |
+| `haylen.scenes.SceneTypes` | Kinds of scenes that changes name. | `contributes` | [Lifecycle](lifecycle.md#scenes-from-a-plugin) |
 | `haylen.storage.SaveBackends` | Stores of the save slots outside the device. | - | [Below](#a-backend-of-save-slots) |
 | `haylen.storage.SettingsSections` | Settings that the preferences keep. | `contributes` | [Settings of the subsystems](storage.md#settings-of-the-subsystems) |
 | `haylen.tweens.Easings` | Easing curves. | `tween.addEasing`, `contributes` | [A plugin of Lua](#a-plugin-of-lua) |

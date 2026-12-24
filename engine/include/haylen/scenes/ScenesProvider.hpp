@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `afeb7559109c00e2cc1ecffe48225093ba0f9630ec9539f997529927c62a60d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ad9dda3c103dea398d90342a22104d91e87ef8feaff6d17f4f079e01028c5963`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,9 @@ class ScenesProvider {
 
     [[nodiscard]] virtual HaylenHandle push(std::string_view type, const ScenesClient::Change& options) = 0;
     [[nodiscard]] virtual HaylenHandle replace(std::string_view type, const ScenesClient::Change& options) = 0;
+    virtual void completeLoad(HaylenHandle scene) = 0;
+    virtual void failLoad(HaylenHandle scene, std::string_view message) = 0;
+    virtual void setLoadProgress(HaylenHandle scene, float value, std::string_view message) = 0;
     virtual void pop(const ScenesClient::Change& options) = 0;
     [[nodiscard]] virtual HaylenOwner getOwner(HaylenHandle scene) = 0;
     [[nodiscard]] virtual std::uint64_t getTree(HaylenHandle scene, std::uint32_t dimension) = 0;
@@ -52,6 +55,9 @@ class ScenesProvider {
     [[nodiscard]] virtual bool isTransitioning() noexcept = 0;
     virtual void pushScene(SceneClient scene, const ScenesClient::Change& options) = 0;
     virtual void replaceScene(SceneClient scene, const ScenesClient::Change& options) = 0;
+    [[nodiscard]] virtual SceneClient makeScene(std::string_view type) = 0;
+    [[nodiscard]] virtual SceneClient lendScene(HaylenHandle scene) = 0;
+    [[nodiscard]] virtual ScenesClient::Description describe(SceneClient scene) = 0;
     virtual void popTo(std::uint32_t level, const ScenesClient::Change& options) = 0;
     virtual void preload(SceneClient scene, const ScenesClient::Change& options) = 0;
     virtual void cancelPreload(SceneClient scene) = 0;
@@ -81,6 +87,18 @@ class ScenesProvider {
             *result = static_cast<ScenesProvider*>(self)->replace(haylen::core::ContractValues::fromC(type), ScenesClient::Change::fromC(*options));
         });
         // clang-format on
+    }
+
+    static HaylenResult completeLoadEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "completeLoad", {}}, [&] { static_cast<ScenesProvider*>(self)->completeLoad(scene); });
+    }
+
+    static HaylenResult failLoadEntry(void* self, HaylenHandle scene, HaylenString message, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "failLoad", {}}, [&] { static_cast<ScenesProvider*>(self)->failLoad(scene, haylen::core::ContractValues::fromC(message)); });
+    }
+
+    static HaylenResult setLoadProgressEntry(void* self, HaylenHandle scene, float value, HaylenString message, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "setLoadProgress", {}}, [&] { static_cast<ScenesProvider*>(self)->setLoadProgress(scene, value, haylen::core::ContractValues::fromC(message)); });
     }
 
     static HaylenResult popEntry(void* self, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
@@ -124,6 +142,18 @@ class ScenesProvider {
             static_cast<ScenesProvider*>(self)->replaceScene(SceneClient(scene), ScenesClient::Change::fromC(*options));
         });
         // clang-format on
+    }
+
+    static HaylenResult makeSceneEntry(void* self, HaylenString type, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "makeScene", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->makeScene(haylen::core::ContractValues::fromC(type)).getObject(); });
+    }
+
+    static HaylenResult lendSceneEntry(void* self, HaylenHandle scene, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "lendScene", {}}, [&] { *result = static_cast<ScenesProvider*>(self)->lendScene(scene).getObject(); });
+    }
+
+    static HaylenResult describeEntry(void* self, HaylenObject scene, HaylenScenesScenesDescription* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "describe", {}}, [&] { *result = ScenesClient::Description::toC(static_cast<ScenesProvider*>(self)->describe(SceneClient(scene))); });
     }
 
     static HaylenResult popToEntry(void* self, uint32_t level, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
@@ -174,7 +204,7 @@ class ScenesProvider {
     }
 
     [[nodiscard]] static const HaylenScenesScenesTable& getTable() noexcept {
-        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getTree = &ScenesProvider::getTreeEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry, .pushScene = &ScenesProvider::pushSceneEntry, .replaceScene = &ScenesProvider::replaceSceneEntry, .popTo = &ScenesProvider::popToEntry, .preload = &ScenesProvider::preloadEntry, .cancelPreload = &ScenesProvider::cancelPreloadEntry, .isPreloaded = &ScenesProvider::isPreloadedEntry, .clear = &ScenesProvider::clearEntry, .getScene = &ScenesProvider::getSceneEntry, .getLoadingViewOpacity = &ScenesProvider::getLoadingViewOpacityEntry, .makeEffect = &ScenesProvider::makeEffectEntry};
+        static constexpr HaylenScenesScenesTable table{.push = &ScenesProvider::pushEntry, .replace = &ScenesProvider::replaceEntry, .completeLoad = &ScenesProvider::completeLoadEntry, .failLoad = &ScenesProvider::failLoadEntry, .setLoadProgress = &ScenesProvider::setLoadProgressEntry, .pop = &ScenesProvider::popEntry, .getOwner = &ScenesProvider::getOwnerEntry, .getTree = &ScenesProvider::getTreeEntry, .getDepth = &ScenesProvider::getDepthEntry, .isTransitioning = &ScenesProvider::isTransitioningEntry, .pushScene = &ScenesProvider::pushSceneEntry, .replaceScene = &ScenesProvider::replaceSceneEntry, .makeScene = &ScenesProvider::makeSceneEntry, .lendScene = &ScenesProvider::lendSceneEntry, .describe = &ScenesProvider::describeEntry, .popTo = &ScenesProvider::popToEntry, .preload = &ScenesProvider::preloadEntry, .cancelPreload = &ScenesProvider::cancelPreloadEntry, .isPreloaded = &ScenesProvider::isPreloadedEntry, .clear = &ScenesProvider::clearEntry, .getScene = &ScenesProvider::getSceneEntry, .getLoadingViewOpacity = &ScenesProvider::getLoadingViewOpacityEntry, .makeEffect = &ScenesProvider::makeEffectEntry};
         return table;
     }
 };

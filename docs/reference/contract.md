@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 402 of the contract.
+The engine follows version 403 of the contract.
 
 ## The context ai
 
@@ -17920,6 +17920,22 @@ The direction that an effect of a transition moves in, such as the side that a s
 | `downLeft` | Toward the bottom left corner. |
 | `downRight` | Toward the bottom right corner. |
 
+#### The enum `State` of scenes
+
+Where a scene is in the life that every scene passes through. A scene that unloaded can load again.
+
+| Value | Description |
+| --- | --- |
+| `created` | The scene never loaded. |
+| `loading` | The scene loads what it needs. |
+| `loaded` | The scene loaded and waits to enter. |
+| `entering` | The scene is on the stack and the transition of its change still plays. |
+| `active` | The scene is on top of the stack. |
+| `covered` | Another scene sits on top of the scene. |
+| `exiting` | The transition of a change takes the scene off the screen. |
+| `exited` | The scene left the stack and unloads next. |
+| `unloaded` | The scene let go of what it loaded. |
+
 ### `haylen.scenes.SceneType`
 
 An interface. A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads. The C++ layer calls it through `scenes::SceneTypeClient` and implements it through `scenes::SceneTypeProvider`.
@@ -17928,21 +17944,27 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `load(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. A failure fails the load, which the change reports. |
+| `load(scene: handle<Scene>, parameters: variant)` | `bool` | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports. |
 | `enter(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | The scene enters the stack with the parameters of the change. |
+| `enterTransitionFinished(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that brought the scene on top finished, and input reaches the scene again. |
+| `exitTransitionStarted(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that takes the scene off the top of the screen starts. |
 | `exit(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scene leaves the stack. |
 | `unload(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too. |
 | `pause(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. |
 | `resume(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. |
+| `paused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The game pause, or its end, stops the scene by its process mode. |
+| `unpaused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The end of the game pause, or its start, lets the scene run again by its process mode. |
 | `fixedUpdate(scene: handle<Scene>, step: f32)` | Nothing | `frame` | `failed` | Takes one fixed step while the scene runs on top. |
 | `update(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once in each frame that updates the app while it runs on top. |
 | `lateUpdate(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`. |
 | `render(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the world of the scene in each view of the frame that shows it. |
 | `ui(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the interface of the scene in each view of the frame that shows it, after the world. |
+| `isTransparent(scene: handle<Scene>)` | `bool` | `frame` | `failed` | Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame. |
+| `getProcessMode(scene: handle<Scene>)` | `enum<core.ProcessMode>` | `frame` | `failed` | Tells when the scene runs in the game pause. The engine asks in every frame. |
 
 ### `haylen.scenes.Scene`
 
-An interface. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine takes back the scenes that the engine lends as they are. The C++ layer calls it through `scenes::SceneClient` and implements it through `scenes::SceneProvider`.
+An interface. A scene that its maker built whole with its hooks, such as a scene of scripts, which a service of scenes puts on its stack or preloads. The service of the engine runs the scenes that the engine lends, those of scripts and those that `Scenes.makeScene` makes of the types that plugins add, and refuses any other with `unsupported`. The C++ layer calls it through `scenes::SceneClient` and implements it through `scenes::SceneProvider`.
 
 In Lua: scripts call its objects and implement none. Scripts hand the tables of their scenes to `haylen.scene`, which lends them to the service, so no script implements one.
 
@@ -17952,23 +17974,61 @@ In Lua: scripts call its objects and implement none. Scripts hand the tables of 
 
 ### `haylen.scenes.Transition`
 
-An interface. A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of scripts with an effect and a curve of its own. The service of the engine takes back the transitions that the engine lends as they are. The C++ layer calls it through `scenes::TransitionClient` and implements it through `scenes::TransitionProvider`.
+An interface. A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of a plugin or of scripts. The service renders the scenes before and after the change into two images and asks the transition to draw them over the frame. The C++ layer calls it through `scenes::TransitionClient` and implements it through `scenes::TransitionProvider`.
 
 In Lua: scripts call its objects and implement none. Scripts describe their transitions in the options of `haylen.scene`, which lends them to the service, so no script implements one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `release()` | Nothing | `frame` | None | Lets go of the transition, which the service calls once it took the transition or refused it. |
+| `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Tells what the transition needs, which the service asks once as it takes the transition. |
+| `ease(progress: f32)` | `f32` | `frame` | `failed` | Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `easing` instead. |
+| `render(frames: struct<Frames>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the transition over the frame, after every scene drew into its image, with the canvases or the passes of a renderer. |
+| `release()` | Nothing | `frame` | None | Lets go of the transition, which the service calls once it refused the transition or the change that plays it ended. |
+
+#### The struct `Transition.Needs` of scenes
+
+What a transition needs from the change that plays it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `switchProgress` | `f32` | The eased progress, from 0 to 1, at which the transition covers the whole screen, where the scenes change and wait for the next one to load, or 0 for a transition that shows both scenes throughout, which starts once the next scene loaded. |
+| `exitProgress` | `f32` | The eased progress, from 0 to 1, after which a transition that shows both scenes no longer draws the outgoing image, where the scenes that leave exit. |
+| `depth` | `bool` | Whether the images keep the depth of the scenes in a texture, for a transition that reads how far their surfaces lie. |
+| `depthFormat` | `enum<gpu.PixelFormat>` | The format of that depth, for a transition that needs it. |
+
+#### The struct `Transition.Frames` of scenes
+
+What a transition draws in one frame. The handles belong to the engine, stay the same while the images do and go stale once the transition is released.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outgoing` | `handle<graphics.RenderTargets.RenderTarget>` | The image of the scenes before the change, with the pixels of the screen, which keeps their last frame once they stop. |
+| `incoming` | `handle<graphics.RenderTargets.RenderTarget>` | The image of the scenes after the change, or 0 until the next scene enters. |
+| `progress` | `f32` | The eased progress of the transition, which a curve that overshoots carries past 0 and 1. |
 
 ### `haylen.scenes.LoadingView`
 
-An interface. A view that its maker built whole, which shows while the next scene of a change loads, such as a view of scripts. The service of the engine takes back the views that the engine lends as they are. The C++ layer calls it through `scenes::LoadingViewClient` and implements it through `scenes::LoadingViewProvider`.
+An interface. A view that its maker built whole, which shows while the next scene of a change loads, such as a view of a plugin or of scripts. It runs on real time, so it animates while the game is paused, and draws over the covered screen or over the scenes that still show. The C++ layer calls it through `scenes::LoadingViewClient` and implements it through `scenes::LoadingViewProvider`.
 
 In Lua: Scripts give their loading views in the options of `haylen.scene`, which lends them to the service, so no script implements one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `release()` | Nothing | `frame` | None | Lets go of the view, which the service calls once it took the view or refused it. |
+| `enter()` | Nothing | `frame` | `failed` | The view appears. |
+| `exit()` | Nothing | `frame` | `failed` | The view leaves, once the next scene loaded and the view faded out. |
+| `update(delta: f32, progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the view once in each frame that shows it. |
+| `render(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the view. |
+| `ui(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the interface of the view, after `render`. |
+| `release()` | Nothing | `frame` | None | Lets go of the view, which the service calls once it refused the view or the change that shows it ended. |
+
+#### The struct `LoadingView.Progress` of scenes
+
+How far the load of the next scene is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `f32` | The progress, from 0 to 1. |
+| `message` | `string` | What the scene says about its load, or an empty text. |
 
 ### `haylen.scenes.EffectFactory`
 
@@ -17978,7 +18038,7 @@ In Lua: Scripts add their effects with `scene.addEffect`, which hands the servic
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `make(options: struct<Scenes.EffectOptions>)` | `object<Transition> or none` | `frame` | `failed`, `unsupported` | Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own. |
+| `make(options: struct<Scenes.EffectOptions>)` | `object<Transition> or none` | `frame` | `failed`, `unsupported` | Makes the effect for the options of a change as a transition, one of its own or one that the engine lends, whose easing curve the change replaces with its own. |
 
 ### `haylen.scenes.Scenes`
 
@@ -17990,6 +18050,9 @@ In Lua: the module `haylen.scene` reaches it.
 | --- | --- | --- | --- | --- |
 | `push(type: string, options: struct<Change>)` | `handle<Scene>` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Loads a scene of a type and puts it on top of the stack, which covers the scene below. |
 | `replace(type: string, options: struct<Change>)` | `handle<Scene>` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Loads a scene of a type and puts it in place of the scene on top of the stack. |
+| `completeLoad(scene: handle<Scene>)` | Nothing | `frame` | `invalid`, `stale` | Ends the load of a scene whose `load` answered that it goes on, so the scene enters. It fails with `invalid` for a scene whose load does not go on, and with `stale` once the change of the scene was dropped, which unloaded it. |
+| `failLoad(scene: handle<Scene>, message: string)` | Nothing | `frame` | `invalid`, `stale` | Fails the load of a scene whose `load` answered that it goes on, which the change reports. It fails with `invalid` for a scene whose load does not go on. |
+| `setLoadProgress(scene: handle<Scene>, value: f32, message: string)` | Nothing | `frame` | `invalid`, `stale` | Tells how far the load of a scene is, which its loading view shows. It fails with `invalid` for a scene that does not load. |
 | `pop(options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Takes the scene on top off the stack, which uncovers the scene below. |
 | `getOwner(scene: handle<Scene>)` | `owner` | `frame` | `stale` | Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers. |
 | `getTree(scene: handle<Scene>, dimension: u32)` | `u64` | `frame` | `stale`, `notFound`, `invalid` | Returns the key of the tree of the nodes of a dimension in the world of a scene, which the functions of `haylen.nodes.Trees` take. The world makes the tree the first time it is asked for, and it ends with the scene. |
@@ -17997,6 +18060,9 @@ In Lua: the module `haylen.scene` reaches it.
 | `isTransitioning()` | `bool` | `frame` | None | Tells whether a change of the stack plays. |
 | `pushScene(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded. |
 | `replaceScene(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded. |
+| `makeScene(type: string)` | `object<Scene>` | `frame` | `invalid`, `notFound` | Makes a scene of a type without showing it, for the functions that take a scene, such as `preload`. |
+| `lendScene(scene: handle<Scene>)` | `object<Scene>` | `frame` | `stale` | Lends a scene of a type by its handle, so the caller asks about a scene that it preloaded or puts it on the stack. |
+| `describe(scene: object<Scene>)` | `struct<Description>` | `frame` | `invalid`, `unsupported` | Describes a scene, which stays with the caller. |
 | `popTo(level: u32, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is. |
 | `preload(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
 | `cancelPreload(scene: object<Scene>)` | Nothing | `frame` | `invalid`, `unsupported` | Unloads a preloaded scene that no change took, stopping its load when it still runs. |
@@ -18025,7 +18091,7 @@ How a change of the stack plays.
 | `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
 | `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
-| `custom` | `taken object<Transition> or none` | A transition that its maker built whole, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
+| `custom` | `taken object<Transition> or none` | A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
 | `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
@@ -18051,6 +18117,19 @@ How an effect of a transition draws.
 | --- | --- | --- |
 | `direction` | `enum<Direction>` | The direction that the effect moves in. |
 | `color` | `color` | The color that the effect fades through or fills with. |
+
+#### The struct `Scenes.Description` of scenes
+
+What a scene is and how far its load is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `scene` | `handle<Scene>` | The handle of a scene of a type that a plugin added, which the hooks of the type receive, or 0 for a scene that C++ or a script built. |
+| `name` | `string` | The name of the type of the scene, or the name that its maker gave it. |
+| `state` | `enum<State>` | Where the scene is in its life. |
+| `progress` | `f32` | The progress of the load, from 0 to 1, which is 1 once the scene loaded. |
+| `message` | `string` | What the scene says about its load, or an empty text. |
+| `takingInput` | `bool` | Whether the scene hears the input of the player now. |
 
 ### `haylen.scenes.SceneTypes`
 

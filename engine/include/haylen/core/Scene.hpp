@@ -1,7 +1,5 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,13 +8,13 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/scenes/State.hpp"
 
 namespace haylen::nodes {
 class World;
@@ -30,17 +28,7 @@ template <typename T> class TypeBuilder;
 // A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene updates and hears the input of the player, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. A scene hears that input through `input::Input::listen` with its lifetime as the owner, and its listener checks `SceneManager::isTakingInput`. Connections a scene listens with, and any connection added to its scope, end when it unloads. Every scene owns a `nodes::World` from the start of its load until it unloads, with its trees of nodes and the parts of its world, such as its physics worlds and its render world, which pauses while the scene is covered and is destroyed once the scene unloaded.
 class Scene {
   public:
-    enum class State : std::uint8_t {
-        Created,
-        Loading,
-        Loaded,
-        Entering,
-        Active,
-        Covered,
-        Exiting,
-        Exited,
-        Unloaded,
-    };
+    using State = scenes::State;
 
     virtual ~Scene() = default;
 
@@ -127,10 +115,6 @@ class Scene {
     std::shared_ptr<nodes::World> world;
     ConnectionScope connections;
     LifetimeSource lifetime;
-};
-
-template <> struct EnumNames<haylen::core::Scene::State> : EnumTable<haylen::core::Scene::State> {
-    static constexpr std::array<Entry, 9> kNames{{{"created", Value::Created}, {"loading", Value::Loading}, {"loaded", Value::Loaded}, {"entering", Value::Entering}, {"active", Value::Active}, {"covered", Value::Covered}, {"exiting", Value::Exiting}, {"exited", Value::Exited}, {"unloaded", Value::Unloaded}}};
 };
 
 } // namespace haylen::core

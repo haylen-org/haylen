@@ -1,12 +1,14 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `acc1a550477d9d9d9e603e9e19e535bb178ffdd9106647780ada0feb93392c48`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8ba6b4313aa54e1053ad575fbec6c8ad993a9b3013c9e0735ecd4cf1f079f76f`.
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenScenes.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::scenes {
@@ -26,16 +28,30 @@ class SceneTypeClient final {
         return {table, self};
     }
 
-    void load(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+    [[nodiscard]] bool load(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+        bool result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->load(self, scene, haylen::core::ContractValues::toC(parameters), failure.getError());
+        const HaylenResult code = table->load(self, scene, haylen::core::ContractValues::toC(parameters), &result, failure.getError());
         failure.check(code, kName, "load");
+        return result;
     }
 
     void enter(HaylenHandle scene, const haylen::core::Variant& parameters) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->enter(self, scene, haylen::core::ContractValues::toC(parameters), failure.getError());
         failure.check(code, kName, "enter");
+    }
+
+    void enterTransitionFinished(HaylenHandle scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->enterTransitionFinished(self, scene, failure.getError());
+        failure.check(code, kName, "enterTransitionFinished");
+    }
+
+    void exitTransitionStarted(HaylenHandle scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->exitTransitionStarted(self, scene, failure.getError());
+        failure.check(code, kName, "exitTransitionStarted");
     }
 
     void exit(HaylenHandle scene) const {
@@ -60,6 +76,18 @@ class SceneTypeClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, scene, failure.getError());
         failure.check(code, kName, "resume");
+    }
+
+    void paused(HaylenHandle scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->paused(self, scene, failure.getError());
+        failure.check(code, kName, "paused");
+    }
+
+    void unpaused(HaylenHandle scene) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->unpaused(self, scene, failure.getError());
+        failure.check(code, kName, "unpaused");
     }
 
     void fixedUpdate(HaylenHandle scene, float step) const {
@@ -90,6 +118,22 @@ class SceneTypeClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->ui(self, scene, failure.getError());
         failure.check(code, kName, "ui");
+    }
+
+    [[nodiscard]] bool isTransparent(HaylenHandle scene) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isTransparent(self, scene, &result, failure.getError());
+        failure.check(code, kName, "isTransparent");
+        return result;
+    }
+
+    [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle scene) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getProcessMode(self, scene, &result, failure.getError());
+        failure.check(code, kName, "getProcessMode");
+        return static_cast<haylen::core::ProcessMode>(result);
     }
 
   private:
