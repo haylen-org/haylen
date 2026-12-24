@@ -7,13 +7,14 @@
 
 namespace haylen::ui {
 
-void DragSession::hold(const PayloadView& value, math::Vec2 pressStart, math::Vec2 pressPosition) {
+void DragSession::hold(const PayloadView& value, const Backend& backend, math::Vec2 pressStart, math::Vec2 pressPosition) {
     payload.type.assign(value.type);
     payload.source.assign(value.source);
     payload.item.assign(value.item);
     payload.image.assign(value.image);
     start = pressStart;
     position = pressPosition;
+    dragging = &backend;
     device = Device::Pointer;
     active = true;
     held = true;
@@ -50,9 +51,15 @@ void DragSession::cancel() noexcept {
     active = false;
 }
 
+void DragSession::leave(const Backend& backend) noexcept {
+    if (isDragged() && dragging == &backend) {
+        active = false;
+    }
+}
+
 // A drag of the pointer lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that, taken or not. The press of the areas tells both, since it also follows a finger that the UI holds from its pointer while a field edits.
 void DragSession::advance(const Backend& backend) noexcept {
-    if (!isDragged()) {
+    if (!isDragged() || dragging != &backend) {
         return;
     }
 

@@ -1495,7 +1495,7 @@ std::optional<math::Vec2> Component::followDrag(Context& context) {
         return std::nullopt;
     }
 
-    drag.hold({.type = common.dragType, .source = id, .item = id}, press->start, press->position);
+    drag.hold({.type = common.dragType, .source = id, .item = id}, context.getBackend(), press->start, press->position);
     context.carryItem();
     addInteraction(InteractionState::State::Dragging);
     return press->position - press->start;

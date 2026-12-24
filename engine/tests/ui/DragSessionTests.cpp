@@ -9,6 +9,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/RecordedEvent.hpp"
 #include "support/UiFixture.hpp"
@@ -80,6 +81,18 @@ TEST_F(DragSessionTest, DropsNothingWhenTheWindowLosesTheFocus) {
     pointer(platform::Event::Type::MouseUp, getFirstRow("basket"));
     frames(3);
     EXPECT_EQ(countDrops(), 0U);
+}
+
+// The pointer of the screen alone moves what it drags, whatever the pointers of a surface that shows beside it do.
+TEST_F(DragSessionTest, DropsOnTheScreenWhileASurfaceShows) {
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 300, .height = 200});
+    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Panel"})"), Placement::Screen), *surface);
+    frames(2);
+
+    carryToBasket();
+    touch(platform::Event::Type::TouchEnded, 1, getFirstRow("basket"));
+    frames(3);
+    EXPECT_EQ(countDrops(), 1U);
 }
 
 } // namespace haylen::ui

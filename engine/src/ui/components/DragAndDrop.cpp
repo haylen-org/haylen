@@ -25,7 +25,7 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
     const bool dragging = common.draggable && press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
     if (dragging && press->down) {
-        drag.hold(payload, press->start, press->position);
+        drag.hold(payload, context.getBackend(), press->start, press->position);
         context.carryItem();
         drawPicture(context, image, bounds, press->start, press->position);
         result.dragged = true;

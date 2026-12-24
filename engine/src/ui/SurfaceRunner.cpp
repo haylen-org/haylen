@@ -17,6 +17,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/TextPlugin.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiHandover.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -100,6 +101,7 @@ void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool ho
     drawing = surface->isVisible() && surface->getTarget().isValid();
     keys = holdsKeys;
     if (!drawing) {
+        context->getDrag().leave(backend);
         return;
     }
 

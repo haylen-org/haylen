@@ -38,8 +38,8 @@ class DragSession final {
         std::string_view image{};
     };
 
-    // Keeps the drag of the pointer while the press of its source holds it in every frame, from where the press went down to where it is, and lets go of it where the press ended. Holding the same payload again allocates nothing.
-    void hold(const PayloadView& value, math::Vec2 pressStart, math::Vec2 pressPosition);
+    // Keeps the drag of the pointer while the press of its source holds it in every frame, from where the press went down to where it is, in the `backend` whose pointer makes the press, and lets go of it where the press ended. Holding the same payload again allocates nothing.
+    void hold(const PayloadView& value, const Backend& backend, math::Vec2 pressStart, math::Vec2 pressPosition);
     void release(math::Vec2 pressPosition) noexcept;
 
     // Starts to carry a payload through the focus.
@@ -48,7 +48,10 @@ class DragSession final {
     // Ends the drag without a drop, such as when cancel puts a carried payload back or its source stops drawing.
     void cancel() noexcept;
 
-    // Starts a frame of the UI: a drag of the pointer whose source no longer holds it or whose press was cancelled ends, and one whose pointer lifted lets go where it lifted.
+    // Ends the drag that the pointer of a backend makes, such as once its surface stops drawing.
+    void leave(const Backend& backend) noexcept;
+
+    // Starts a frame of a backend, which follows the drag of its own pointer alone: a drag whose source no longer holds it or whose press was cancelled ends, and one whose pointer lifted lets go where it lifted.
     void advance(const Backend& backend) noexcept;
 
     [[nodiscard]] bool isActive() const noexcept {
@@ -99,6 +102,7 @@ class DragSession final {
     math::Vec2 start;
     math::Vec2 position;
     Device device = Device::Pointer;
+    const Backend* dragging = nullptr;
     bool active = false;
     bool held = false;
     bool releasing = false;

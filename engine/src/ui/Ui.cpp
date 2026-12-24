@@ -929,6 +929,7 @@ void Ui::endSurfaces() {
 
         ui::Surface* surface = runner->getSurface().get();
         surface->close();
+        drag.leave(runner->getContext().getBackend());
         runner->endTree();
         for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
             if (entry->surface == surface) {
