@@ -69,6 +69,26 @@ TEST_F(Joint3DTest, KeepsAHingeWithinItsLimitsUnderAStrongTorque) {
     EXPECT_GT(hinge.getLoad().torque, 0.0F);
 }
 
+// Half a turn written with four digits rounds up past pi, and a joint that takes it moves its body as one that takes the exact angle.
+TEST_F(Joint3DTest, TakesHalfATurnAsPeopleWriteIt) {
+    for (const Joint3D::Type type : {Joint3D::Type::Hinge, Joint3D::Type::SwingTwist}) {
+        PhysicsWorld3D world({.gravity = {}}, backend);
+        std::vector<Body3D> bodies;
+        for (const float half : {3.1416F, math::Math::kPi}) {
+            const math::Vec3 point{0.0F, static_cast<float>(bodies.size()) * 10.0F, 0.0F};
+            bodies.push_back(world.addBody({.shape = plank, .position = point}));
+            Joint3D joint = world.addJoint(type, bodies.back(), std::nullopt, {.point = point, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -half, .upper = half, .halfConeAngle = half, .planeHalfConeAngle = half});
+            joint.setLimits(-half, half);
+            EXPECT_EQ(joint.getUpper(), math::Math::kPi);
+            bodies.back().setAngularVelocity({0.0F, 4.0F, 0.0F});
+        }
+
+        run(world, 90);
+        EXPECT_EQ(bodies.front().getRotation(), bodies.back().getRotation());
+        EXPECT_NEAR(bodies.front().getAngularVelocity().y, 4.0F, 0.4F);
+    }
+}
+
 TEST_F(Joint3DTest, KeepsABallJointInsideItsConeUnderStress) {
     PhysicsWorld3D world({}, backend);
     Body3D weight = world.addBody({.shape = crate, .position = {0.0F, -2.0F, 0.0F}});

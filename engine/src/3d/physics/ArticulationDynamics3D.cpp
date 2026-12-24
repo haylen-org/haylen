@@ -7,6 +7,7 @@
 
 #include "3d/physics/ArticulationSolver3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -58,9 +59,10 @@ ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulatio
     joint.anchorInLink = rotation.getInverse().rotate(link.point - link.position);
     joint.axis = rotation.getInverse().rotate(link.axis.getNormalized()).getNormalized();
     if (link.joint == Articulation3D::JointType::Spherical) {
+        constexpr math::AngleLimit kHalfTurn = math::AngleLimit::halfTurn();
         joint.swingLimit = link.swingLimit ? std::optional(halfOf(*link.swingLimit)) : std::nullopt;
-        joint.twistLower = link.lower ? std::optional(halfOf(*link.lower)) : std::nullopt;
-        joint.twistUpper = link.upper ? std::optional(halfOf(*link.upper)) : std::nullopt;
+        joint.twistLower = link.lower ? std::optional(halfOf(kHalfTurn.toExact(*link.lower))) : std::nullopt;
+        joint.twistUpper = link.upper ? std::optional(halfOf(kHalfTurn.toExact(*link.upper))) : std::nullopt;
         return joint;
     }
 

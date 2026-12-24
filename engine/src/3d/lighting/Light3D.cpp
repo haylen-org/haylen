@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/graphics/TextureResource.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::lighting3d {
 
@@ -54,12 +55,13 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("The direction of a light must be a finite vector longer than 0.");
     }
 
-    if (!(value.innerConeAngle >= 0.0F && value.innerConeAngle < value.outerConeAngle && value.outerConeAngle <= math::Math::kHalfPi)) {
+    const float outerConeAngle = math::AngleLimit::quarterTurn().toExact(value.outerConeAngle);
+    if (!math::AngleLimit::quarterTurn().holds(value.outerConeAngle) || !(value.innerConeAngle >= 0.0F && value.innerConeAngle < outerConeAngle)) {
         throw std::invalid_argument("The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.");
     }
 
     // One shadow map covers the cone of a spot light, which a perspective covers only below a right angle on each side.
-    if (value.type == Type::Spot && value.castsShadows && !(value.outerConeAngle < math::Math::kHalfPi)) {
+    if (value.type == Type::Spot && value.castsShadows && !(outerConeAngle < math::Math::kHalfPi)) {
         throw std::invalid_argument("The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.");
     }
 
@@ -138,6 +140,7 @@ Light3D Light3D::check(const Light3D& value) {
     }
 
     Light3D checked = value;
+    checked.outerConeAngle = outerConeAngle;
     checked.direction = value.direction / length;
     checked.shadowPlane = math::Plane3D::fromNormal(value.shadowPlane.normal, value.shadowPlane.distance);
     if (!value.isArea() && !value.profile && !value.cookie.isValid()) {

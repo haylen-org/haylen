@@ -16,6 +16,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::gltf {
 
@@ -1715,10 +1716,12 @@ void DocumentParser3D::readLights() {
             const std::string cone = Diagnostics3D::key("spot", owner);
             light.spot.innerConeAngle = readOptionalFloat(*spot, "innerConeAngle", cone).value_or(0.0F);
             light.spot.outerConeAngle = readOptionalFloat(*spot, "outerConeAngle", cone).value_or(math::Math::kPi / 4.0F);
-            if (!(light.spot.innerConeAngle >= 0.0F && light.spot.innerConeAngle < light.spot.outerConeAngle && light.spot.outerConeAngle <= math::Math::kPi / 2.0F)) {
+            const float outerConeAngle = math::AngleLimit::quarterTurn().toExact(light.spot.outerConeAngle);
+            if (!math::AngleLimit::quarterTurn().holds(light.spot.outerConeAngle) || !(light.spot.innerConeAngle >= 0.0F && light.spot.innerConeAngle < outerConeAngle)) {
                 diagnostics.invalid(Problem::InvalidLight, "the cone of " + owner + " does not run from an inner angle of 0 or more to a wider outer angle of at most a right angle");
             }
 
+            light.spot.outerConeAngle = outerConeAngle;
             static_cast<void>(readExtensions(*spot, cone));
         }
 
@@ -1912,10 +1915,10 @@ GltfAudioEmitter3D::Positional DocumentParser3D::readPositional(const core::Json
     };
     // clang-format on
     constexpr double kAny = std::numeric_limits<double>::max();
-    constexpr double kTurn = math::Math::kTau;
+    constexpr math::AngleLimit kTurn = math::AngleLimit::fullTurn();
     GltfAudioEmitter3D::Positional positional;
-    positional.cone.innerAngle = read("coneInnerAngle", math::Math::kTau, kTurn);
-    positional.cone.outerAngle = read("coneOuterAngle", math::Math::kTau, kTurn);
+    positional.cone.innerAngle = kTurn.toExact(read("coneInnerAngle", math::Math::kTau, kTurn.getWritten()));
+    positional.cone.outerAngle = kTurn.toExact(read("coneOuterAngle", math::Math::kTau, kTurn.getWritten()));
     positional.cone.outerGain = read("coneOuterGain", 0.0F, kAny);
     positional.falloff.minDistance = read("refDistance", 1.0F, kAny);
     positional.falloff.rolloff = read("rolloffFactor", 1.0F, kAny);

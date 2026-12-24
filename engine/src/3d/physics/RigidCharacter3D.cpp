@@ -11,6 +11,7 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -31,6 +32,7 @@ RigidCharacter3D::RigidCharacter3D(PhysicsWorld3D& owner, Options settings) : wo
     CharacterChecks3D::checkShape(world, options.shape);
     QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
     options.rotation = options.rotation.getNormalized();
+    options.maxSlopeAngle = math::AngleLimit::quarterTurn().toExact(options.maxSlopeAngle);
     motion = world.changeSimulation().createRigidCharacter(options);
     body = world.adoptBody(motion->getBodyId());
     motion->findGround();
@@ -83,7 +85,7 @@ void RigidCharacter3D::setOptions(const Options& value) {
     }
 
     options.up = value.up;
-    options.maxSlopeAngle = value.maxSlopeAngle;
+    options.maxSlopeAngle = math::AngleLimit::quarterTurn().toExact(value.maxSlopeAngle);
     motion->configure(options);
 }
 

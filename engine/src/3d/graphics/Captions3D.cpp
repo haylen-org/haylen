@@ -25,6 +25,7 @@
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -86,7 +87,7 @@ void Captions3D::Options::check() const {
         throw std::invalid_argument("The distance of the captions of a world must be a finite number of meters above 0.");
     }
 
-    if (!(std::abs(elevation) <= math::Math::kPi * 0.5F)) {
+    if (!math::AngleLimit::quarterTurn().holdsEitherWay(elevation)) {
         throw std::invalid_argument("The elevation of the captions of a world must be an angle within a quarter turn, in radians.");
     }
 
@@ -185,7 +186,7 @@ void Captions3D::State::hold(math::Vec3 foot, math::Vec3 toViewer, math::Vec3 up
 // A view on the screen holds the captions still in its picture. A headset keeps them upright and lets the head turn before they follow, and they keep their way while the head looks straight up or down, where no way ahead is left.
 void Captions3D::State::placeBeforeHead(const RenderWorld3D::View& view, float fit, float lowest) {
     const Camera3D& camera = view.camera;
-    const float elevation = std::min(options.elevation, lowest);
+    const float elevation = std::min(math::AngleLimit::quarterTurn().toExact(options.elevation), lowest);
     const math::Vec3 ahead = camera.getForward();
     if (view.screenOrder) {
         const math::Vec3 up = camera.getUp();
@@ -211,7 +212,7 @@ void Captions3D::State::placeFlat(const RenderWorld3D::View& view, float fit, fl
     const math::Vec3 ahead = view.camera.getForward();
     const math::Vec3 up = view.camera.getUp();
     if (options.placement == Placement::Head) {
-        const float drop = std::tan(std::min(options.elevation, lowest)) * reach;
+        const float drop = std::tan(std::min(math::AngleLimit::quarterTurn().toExact(options.elevation), lowest)) * reach;
         hold(view.viewer + ahead * options.distance - up * drop, -ahead, up, reach * fit);
         return;
     }

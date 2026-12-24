@@ -28,6 +28,11 @@ class JointValidator3D final {
     static void requireAxis(Joint3D::Axis axis, const Joint3D::AxisSettings& value);
     static void requireTurnMotor(const Joint3D::Motor& value);
 
+    // The checked values as a simulation takes them, whose angles end at exactly half a turn, which `3.1416` rounds up past.
+    [[nodiscard]] static float toExactLimit(Joint3D::Type type, float limit) noexcept;
+    [[nodiscard]] static Joint3D::AxisSettings toExact(Joint3D::Axis axis, Joint3D::AxisSettings value);
+    [[nodiscard]] static Joint3D::Options toExact(Joint3D::Type type, Joint3D::Options options);
+
     // Throws `std::logic_error` when the joint of the type has no motor in the slot.
     static void requireMotorSlot(Joint3D::Type type, Joint3D::MotorSlot slot);
 
@@ -41,6 +46,7 @@ class JointValidator3D final {
     static void requireDirection(std::string_view what, math::Vec3 value);
     static void requirePerpendicular(math::Vec3 axis, math::Vec3 normal);
     [[nodiscard]] static bool turnsAroundAxis(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool turnsAroundAxis(Joint3D::Axis axis) noexcept;
 };
 
 } // namespace haylen::physics3d

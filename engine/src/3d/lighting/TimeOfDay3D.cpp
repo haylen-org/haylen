@@ -6,6 +6,8 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "math/AngleLimit.hpp"
+
 namespace haylen::lighting3d {
 
 TimeOfDay3D::TimeOfDay3D(const Options& moment) : options(moment) {
@@ -14,9 +16,11 @@ TimeOfDay3D::TimeOfDay3D(const Options& moment) : options(moment) {
         throw std::invalid_argument("A time of day takes finite numbers.");
     }
 
-    if (std::abs(options.latitude) > std::numbers::pi_v<float> * 0.5F) {
+    if (!math::AngleLimit::quarterTurn().holdsEitherWay(options.latitude)) {
         throw std::invalid_argument("The latitude of a time of day must be from -pi / 2, the south pole, to pi / 2, the north pole.");
     }
+
+    options.latitude = math::AngleLimit::quarterTurn().toExact(options.latitude);
 }
 
 math::Vec3 TimeOfDay3D::getSunDirection() const {

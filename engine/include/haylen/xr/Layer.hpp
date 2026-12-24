@@ -64,6 +64,9 @@ class Layer final {
   private:
     friend class Session;
 
+    // The shape with angles of at most the exact turn, which `6.2832` rounds up past, as the runtime takes it.
+    [[nodiscard]] static Shape toExact(Shape value) noexcept;
+
     Layer(Session& parent, const Shape& value, core::Lifetime holder) : shape(value), session(&parent), owner(std::move(holder)) {}
 
     [[nodiscard]] std::size_t getImageCount() const noexcept {

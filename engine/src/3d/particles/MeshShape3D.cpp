@@ -13,13 +13,13 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/spatial/MeshBvh3D.hpp"
-#include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::particles3d {
 
 MeshShape3D::MeshShape3D(const graphics3d::MeshData3D& mesh, const Options& options, const animation3d::SkinWeights3D* skinWeights) {
-    if (options.volumeSegments == 0 || options.volumeSegments > kMaxVolumeSegments || !(options.edgeAngle >= 0.0F && options.edgeAngle <= math::Math::kPi)) {
+    if (options.volumeSegments == 0 || options.volumeSegments > kMaxVolumeSegments || !math::AngleLimit::halfTurn().holds(options.edgeAngle)) {
         throw std::invalid_argument(std::format("The shape of a mesh needs from 1 to {} volume segments and an edge angle from 0 to pi radians.", kMaxVolumeSegments));
     }
 

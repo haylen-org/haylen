@@ -16,6 +16,7 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/math/Mat3.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -107,7 +108,7 @@ void Articulation3D::checkLink(std::size_t index, const Link& link) const {
         throw std::invalid_argument(std::format("Link {} of a 3D articulation has a \"swingLimit\", which only a spherical joint takes.", number));
     }
 
-    const float reach = link.joint == JointType::Spherical ? std::numbers::pi_v<float> : std::numeric_limits<float>::max();
+    const float reach = link.joint == JointType::Spherical ? math::AngleLimit::halfTurn().getWritten() : std::numeric_limits<float>::max();
     for (const std::optional<float>& limit : {link.lower, link.upper}) {
         if (limit && (!std::isfinite(*limit) || std::abs(*limit) > reach)) {
             throw std::invalid_argument(std::format("Link {} of a 3D articulation needs a finite \"lower\" and \"upper\", within half a turn either way for a spherical joint.", number));

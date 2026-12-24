@@ -341,7 +341,7 @@ Joint3D PhysicsWorld3D::addJoint(Joint3D::Type type, const Body3D& first, const 
     JointValidator3D::checkOptions(type, options);
 
     const std::optional<Simulation3D::BodyId> secondId = second ? std::optional<Simulation3D::BodyId>(second->getId()) : std::nullopt;
-    const Simulation3D::JointId id = simulated.addJoint(type, first.getId(), secondId, options);
+    const Simulation3D::JointId id = simulated.addJoint(type, first.getId(), secondId, JointValidator3D::toExact(type, options));
     if (options.breakForce || options.breakTorque) {
         breakables.push_back({.id = id, .limits = {.force = options.breakForce, .torque = options.breakTorque}});
     }

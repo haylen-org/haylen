@@ -4,7 +4,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -50,12 +50,16 @@ bool JointValidator3D::turnsAroundAxis(Joint3D::Type type) noexcept {
     return type == Joint3D::Type::Hinge || type == Joint3D::Type::SwingTwist;
 }
 
+bool JointValidator3D::turnsAroundAxis(Joint3D::Axis axis) noexcept {
+    return axis == Joint3D::Axis::RotationX || axis == Joint3D::Axis::RotationY || axis == Joint3D::Axis::RotationZ;
+}
+
 void JointValidator3D::requireLimits(Joint3D::Type type, float lower, float upper) {
     if (!std::isfinite(lower) || !std::isfinite(upper) || lower > upper) {
         throw std::invalid_argument("The limits of a 3D joint must be finite numbers, the lower one not above the upper one.");
     }
 
-    if (turnsAroundAxis(type) && (lower < -math::Math::kPi || upper > math::Math::kPi)) {
+    if (turnsAroundAxis(type) && (!math::AngleLimit::halfTurn().holdsEitherWay(lower) || !math::AngleLimit::halfTurn().holdsEitherWay(upper))) {
         throw std::invalid_argument("The limits of the angle of a 3D joint lie within half a turn, from -pi to pi radians.");
     }
 
@@ -71,9 +75,38 @@ void JointValidator3D::requireSpring(const Joint3D::Spring& value) {
 }
 
 void JointValidator3D::requireConeAngle(float value) {
-    if (!std::isfinite(value) || value < 0.0F || value > math::Math::kPi) {
+    if (!math::AngleLimit::halfTurn().holds(value)) {
         throw std::invalid_argument("The half angle of the cone of a 3D joint must be from 0 to pi radians.");
     }
+}
+
+// The limits of a length and of a way along an axis are no angles, so they stay as they are.
+float JointValidator3D::toExactLimit(Joint3D::Type type, float limit) noexcept {
+    return turnsAroundAxis(type) ? math::AngleLimit::halfTurn().toExact(limit) : limit;
+}
+
+Joint3D::AxisSettings JointValidator3D::toExact(Joint3D::Axis axis, Joint3D::AxisSettings value) {
+    if (turnsAroundAxis(axis) && value.mode == Joint3D::AxisMode::Limited) {
+        value.lower = math::AngleLimit::halfTurn().toExact(value.lower);
+        value.upper = math::AngleLimit::halfTurn().toExact(value.upper);
+    }
+
+    return value;
+}
+
+Joint3D::Options JointValidator3D::toExact(Joint3D::Type type, Joint3D::Options options) {
+    if (options.lower) {
+        options.lower = toExactLimit(type, *options.lower);
+        options.upper = toExactLimit(type, *options.upper);
+    }
+
+    options.halfConeAngle = math::AngleLimit::halfTurn().toExact(options.halfConeAngle);
+    options.planeHalfConeAngle = math::AngleLimit::halfTurn().toExact(options.planeHalfConeAngle);
+    for (std::size_t axis = 0; axis < options.axes.size(); ++axis) {
+        options.axes[axis] = toExact(static_cast<Joint3D::Axis>(axis), options.axes[axis]);
+    }
+
+    return options;
 }
 
 void JointValidator3D::requireRatio(float value) {
@@ -109,7 +142,7 @@ void JointValidator3D::requireMotor(Joint3D::Type type, const Joint3D::Motor& va
 }
 
 void JointValidator3D::requireAxis(Joint3D::Axis axis, const Joint3D::AxisSettings& value) {
-    const bool turns = axis == Joint3D::Axis::RotationX || axis == Joint3D::Axis::RotationY || axis == Joint3D::Axis::RotationZ;
+    const bool turns = turnsAroundAxis(axis);
     if (value.mode == Joint3D::AxisMode::Limited) {
         requireLimits(turns ? Joint3D::Type::Hinge : Joint3D::Type::Slider, value.lower, value.upper);
     }

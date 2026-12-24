@@ -10,6 +10,7 @@
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3D.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -31,6 +32,7 @@ TrackedVehicle3D::TrackedVehicle3D(PhysicsWorld3D& owner, Options settings) : wo
     const Body3D::Options chassis = VehicleHelper3D::describeChassis(options);
     check(options);
     options.rotation = chassis.rotation;
+    options.maxPitchRollAngle = math::AngleLimit::halfTurn().toExact(options.maxPitchRollAngle);
     body = world.addBody(chassis);
     try {
         motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);

@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -17,7 +17,7 @@ void CharacterChecks3D::checkUp(math::Vec3 up) {
 }
 
 void CharacterChecks3D::checkSlope(float maxSlopeAngle) {
-    if (!std::isfinite(maxSlopeAngle) || maxSlopeAngle < 0.0F || maxSlopeAngle > math::Math::kPi * 0.5F) {
+    if (!math::AngleLimit::quarterTurn().holds(maxSlopeAngle)) {
         throw std::invalid_argument("The \"maxSlopeAngle\" of a 3D character must be an angle from 0 to a quarter turn, in radians.");
     }
 }

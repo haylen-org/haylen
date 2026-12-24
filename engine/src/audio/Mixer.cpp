@@ -14,7 +14,7 @@
 #include "audio/StreamSource.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::audio {
 
@@ -89,7 +89,7 @@ void Mixer::requireEmitter(const Emitter& emitter) {
     }
 
     const Emitter::Cone& cone = emitter.cone;
-    const bool angles = cone.innerAngle >= 0.0F && cone.outerAngle >= cone.innerAngle && cone.outerAngle <= math::Math::kTau;
+    const bool angles = cone.innerAngle >= 0.0F && cone.outerAngle >= cone.innerAngle && math::AngleLimit::fullTurn().holds(cone.outerAngle);
     const bool gains = cone.outerGain >= 0.0F && cone.outerGain <= 1.0F && cone.outerHighGain >= 0.0F && cone.outerHighGain <= 1.0F;
     if (!angles || !gains) {
         throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.");

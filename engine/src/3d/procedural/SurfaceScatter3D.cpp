@@ -12,6 +12,7 @@
 #include <tuple>
 
 #include "haylen/math/Random.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::procedural3d {
 
@@ -277,7 +278,7 @@ void SurfaceScatter3D::check(const Surface& surface, const Options& options) {
     if (std::ranges::any_of(options.mask, [](float share) { return !(share >= 0.0F && share <= 1.0F); })) {
         throw std::invalid_argument("The mask of a scatter holds shares from 0 to 1.");
     }
-    if (!(options.maxSlope >= 0.0F && options.maxSlope <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(options.maxSlope)) {
         throw std::invalid_argument("The steepest slope of a scatter runs from 0 to half a turn.");
     }
     if (!(options.minScale > 0.0F) || !(options.maxScale >= options.minScale) || !std::isfinite(options.maxScale) || !std::isfinite(options.offset)) {

@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Random.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -1170,7 +1171,7 @@ std::vector<std::uint8_t> MeshTools3D::findFlatEdges(const MeshData3D& mesh, flo
 // Each triangle takes the order of its three coordinates that splits the fewest vertices, since a vertex keeps one value for every triangle that agrees on it.
 MeshTools3D::WithBarycentrics MeshTools3D::addBarycentrics(const MeshData3D& mesh, const BarycentricOptions& options) {
     mesh.validate();
-    if (!(options.edgeAngle >= 0.0F && options.edgeAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(options.edgeAngle)) {
         throw std::invalid_argument("The edge angle of the barycentric coordinates of a mesh must be an angle from 0 to pi radians.");
     }
 
@@ -1856,7 +1857,7 @@ void MeshTools3D::stitchLightmap(const MeshData3D& mesh, const Lightmap& lightma
     if (options.iterations < 1 || options.iterations > 1024) {
         throw std::invalid_argument(std::format("The stitch of a lightmap takes from 1 to 1024 iterations, but it is {}.", options.iterations));
     }
-    if (!(options.smoothingAngle >= 0.0F && options.smoothingAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(options.smoothingAngle)) {
         throw std::invalid_argument("The smoothing angle of the stitch of a lightmap must be from 0 to pi radians.");
     }
 

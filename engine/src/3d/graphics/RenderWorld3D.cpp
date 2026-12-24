@@ -18,6 +18,7 @@
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -2664,7 +2665,7 @@ RenderWorld3D::DecalOptions RenderWorld3D::checkDecal(const DecalOptions& value)
         throw std::invalid_argument("The region of a decal must have a finite place and a finite width and height above 0, in shares of its textures.");
     }
 
-    if (!(value.maxAngle > 0.0F && value.maxAngle <= math::Math::kPi) || !(value.fadeAngle >= 0.0F && value.fadeAngle <= value.maxAngle)) {
+    if (!(value.maxAngle > 0.0F && math::AngleLimit::halfTurn().holds(value.maxAngle)) || !(value.fadeAngle >= 0.0F && value.fadeAngle <= value.maxAngle)) {
         throw std::invalid_argument("The largest angle of a decal must be above 0 and at most pi radians, and its fade from 0 to that angle.");
     }
 

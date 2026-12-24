@@ -6,7 +6,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -15,7 +15,7 @@ void EdgeLines3D::Options::check() const {
         throw std::invalid_argument(std::format("The width of the edge lines must be above 0 and at most {} points.", kMaxWidth));
     }
 
-    if (!(normal >= 0.0F && normal <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(normal)) {
         throw std::invalid_argument("The turn of the normals that draws an edge line must be an angle from 0 to half a turn, in radians.");
     }
 

@@ -13,6 +13,7 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/text/Outlines.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -1355,7 +1356,7 @@ std::vector<math::Vec3> Primitives3D::lineBox(const LineBoxOptions& options) {
 
 std::vector<math::Vec3> Primitives3D::edges(const MeshData3D& mesh, float thresholdAngle) {
     mesh.validate();
-    if (!(thresholdAngle >= 0.0F && thresholdAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(thresholdAngle)) {
         throw std::invalid_argument("The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.");
     }
 

@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::navigation3d {
 
@@ -25,7 +26,7 @@ void TeleportArc3D::Options::check() const {
         throw std::invalid_argument("The \"segments\" of the arc of a teleport are from 1 to 256.");
     }
 
-    if (!(maxSlope >= 0.0F && maxSlope <= math::Math::kHalfPi)) {
+    if (!math::AngleLimit::quarterTurn().holds(maxSlope)) {
         throw std::invalid_argument("The \"maxSlope\" of the arc of a teleport is an angle in radians from 0 to a right angle.");
     }
 
@@ -36,11 +37,13 @@ void TeleportArc3D::Options::check() const {
 
 TeleportArc3D::TeleportArc3D(const Options& value) : options(value) {
     options.check();
+    options.maxSlope = math::AngleLimit::quarterTurn().toExact(options.maxSlope);
 }
 
 void TeleportArc3D::setOptions(const Options& value) {
     value.check();
     options = value;
+    options.maxSlope = math::AngleLimit::quarterTurn().toExact(value.maxSlope);
 }
 
 // The point flies along the aim and falls under gravity, and each segment between two moments of its flight is cast until one meets the world, whose hit ends the arc.

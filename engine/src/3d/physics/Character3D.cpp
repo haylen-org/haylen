@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -34,6 +35,7 @@ Character3D::Character3D(PhysicsWorld3D& owner, Options settings) : world(owner)
 
     QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
     options.rotation = options.rotation.getNormalized();
+    options.maxSlopeAngle = math::AngleLimit::quarterTurn().toExact(options.maxSlopeAngle);
     motion = world.changeSimulation().createCharacter(options);
     if (options.innerBody) {
         body = world.adoptBody(motion->getBodyId());
@@ -107,6 +109,7 @@ void Character3D::setOptions(const Options& value) {
     options.shape = shape;
     options.position = position;
     options.rotation = rotation;
+    options.maxSlopeAngle = math::AngleLimit::quarterTurn().toExact(value.maxSlopeAngle);
     motion->configure(options);
     if (body && masked) {
         CollisionFilter3D filter = body->getFilter();

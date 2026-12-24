@@ -14,6 +14,7 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -202,11 +203,11 @@ bool ModelParts3D::writeLight(gltf::GltfLight3D& light, const gltf::GltfAnimatio
         return true;
     case Property::SpotInnerConeAngle:
     case Property::SpotOuterConeAngle:
-        if (value.x < 0.0F || value.x > math::Math::kPi * 0.5F) {
+        if (!math::AngleLimit::quarterTurn().holds(value.x)) {
             return false;
         }
 
-        (pointer.property == Property::SpotInnerConeAngle ? light.spot.innerConeAngle : light.spot.outerConeAngle) = value.x;
+        (pointer.property == Property::SpotInnerConeAngle ? light.spot.innerConeAngle : light.spot.outerConeAngle) = math::AngleLimit::quarterTurn().toExact(value.x);
         return true;
     default:
         if (value.x < 0.0F) {

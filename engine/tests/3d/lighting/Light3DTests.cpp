@@ -58,4 +58,9 @@ TEST_F(Light3DTest, TintsItsColorByItsTemperature) {
     }
 }
 
+TEST_F(Light3DTest, TakesARightAngleAsPeopleWriteItForItsCone) {
+    const Light3D checked = Light3D::check({.type = Light3D::Type::Spot, .outerConeAngle = 1.5708F});
+    EXPECT_EQ(checked.outerConeAngle, math::Math::kHalfPi);
+}
+
 } // namespace haylen::lighting3d

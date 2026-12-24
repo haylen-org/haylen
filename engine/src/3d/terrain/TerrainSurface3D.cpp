@@ -10,7 +10,7 @@
 
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::terrain3d {
 
@@ -36,8 +36,7 @@ void TerrainSurface3D::setOptions(Options value) {
         throw std::invalid_argument("The numbers of a terrain surface must be finite.");
     }
 
-    const float rightAngle = math::Math::kPi / 2.0F;
-    if (value.slopeStart < 0.0F || value.slopeFinish > rightAngle || value.slopeFinish <= value.slopeStart) {
+    if (value.slopeStart < 0.0F || !math::AngleLimit::quarterTurn().holds(value.slopeFinish) || value.slopeFinish <= value.slopeStart) {
         throw std::invalid_argument("The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.");
     }
 

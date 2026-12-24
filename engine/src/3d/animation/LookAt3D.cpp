@@ -9,6 +9,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Quat.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::animation3d {
 
@@ -21,7 +22,7 @@ LookAt3D::LookAt3D(Settings value) : settings(std::move(value)) {
         throw std::invalid_argument("A look at a target needs a forward direction with a finite length above zero.");
     }
 
-    if (!(settings.maxAngle >= 0.0F && settings.maxAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(settings.maxAngle)) {
         throw std::invalid_argument("A look at a target needs a largest angle from 0 to pi.");
     }
 }
@@ -106,7 +107,7 @@ std::shared_ptr<LookAt3D> LookAt3D::read(const core::JsonReader& description) {
     }
 
     if (const std::optional<core::JsonReader> maxAngle = description.find("maxAngle")) {
-        value.maxAngle = maxAngle->readFloat(0.0F, math::Math::kPi);
+        value.maxAngle = maxAngle->readFloat(0.0F, math::AngleLimit::halfTurn().getWritten());
     }
 
     return std::make_shared<LookAt3D>(std::move(value));

@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/core/JsonReader.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::animation3d {
 
@@ -25,17 +26,18 @@ math::Quat JointLimit3D::clamp(const math::Quat& local, const math::Quat& rest, 
 
 JointLimit3D JointLimit3D::read(const core::JsonReader& description) {
     description.requireObject({"cone", "minTwist", "maxTwist"});
+    constexpr float kHalfTurn = math::AngleLimit::halfTurn().getWritten();
     JointLimit3D limit;
     if (const std::optional<core::JsonReader> cone = description.find("cone")) {
-        limit.cone = cone->readFloat(0.0F, math::Math::kPi);
+        limit.cone = cone->readFloat(0.0F, kHalfTurn);
     }
 
     if (const std::optional<core::JsonReader> minimum = description.find("minTwist")) {
-        limit.minTwist = minimum->readFloat(-math::Math::kPi, math::Math::kPi);
+        limit.minTwist = minimum->readFloat(-kHalfTurn, kHalfTurn);
     }
 
     if (const std::optional<core::JsonReader> maximum = description.find("maxTwist")) {
-        limit.maxTwist = maximum->readFloat(limit.minTwist, math::Math::kPi);
+        limit.maxTwist = maximum->readFloat(limit.minTwist, kHalfTurn);
     }
 
     if (limit.minTwist > limit.maxTwist) {

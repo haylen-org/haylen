@@ -5,14 +5,18 @@
 #include <stdexcept>
 
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
 FlyControl3D::FlyControl3D(const Options& value) : options(value) {
-    const float limit = math::Math::kPi * 0.5F;
-    if (!(value.minPitch >= -limit && value.maxPitch <= limit && value.minPitch <= value.maxPitch)) {
+    constexpr math::AngleLimit kQuarterTurn = math::AngleLimit::quarterTurn();
+    if (!kQuarterTurn.holdsEitherWay(value.minPitch) || !kQuarterTurn.holdsEitherWay(value.maxPitch) || value.minPitch > value.maxPitch) {
         throw std::invalid_argument("The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.");
     }
+
+    options.minPitch = kQuarterTurn.toExact(options.minPitch);
+    options.maxPitch = kQuarterTurn.toExact(options.maxPitch);
     checkAmount(value.speed, "speed");
     checkAmount(value.fastFactor, "fast factor");
     checkAmount(value.rotateSpeed, "rotate speed");

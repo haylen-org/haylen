@@ -18,7 +18,7 @@
 #include "3d/graphics/CornerKey3D.hpp"
 #include "3d/graphics/TangentSpace3D.hpp"
 #include "3d/graphics/VertexCodec3D.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -379,7 +379,7 @@ int MeshData3D::wrapPixel(float value, int size) noexcept {
 // Corners at one position take the faces around it, so the seams of the texture coordinates stay smooth, and a corner of a degenerate triangle, which has no face of its own, takes every face around it.
 std::vector<std::uint32_t> MeshData3D::generateNormals(float smoothingAngle) {
     validate();
-    if (!(smoothingAngle >= 0.0F && smoothingAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(smoothingAngle)) {
         throw std::invalid_argument("The smoothing angle of the normals of a mesh must be an angle from 0 to pi radians.");
     }
 

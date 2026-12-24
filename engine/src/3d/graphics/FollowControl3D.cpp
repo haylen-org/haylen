@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -16,10 +16,13 @@ FollowControl3D::FollowControl3D(Options value) : options(std::move(value)) {
     if (!(std::isfinite(options.minDistance) && options.minDistance > 0.0F && std::isfinite(options.maxDistance) && options.maxDistance >= options.minDistance && std::isfinite(options.distance))) {
         throw std::invalid_argument("The distances of a follow control must be finite numbers above 0, with the least at most the most.");
     }
-    const float limit = math::Math::kPi * 0.5F;
-    if (!(options.minPitch >= -limit && options.maxPitch <= limit && options.minPitch <= options.maxPitch)) {
+    constexpr math::AngleLimit kQuarterTurn = math::AngleLimit::quarterTurn();
+    if (!kQuarterTurn.holdsEitherWay(options.minPitch) || !kQuarterTurn.holdsEitherWay(options.maxPitch) || options.minPitch > options.maxPitch) {
         throw std::invalid_argument("The pitch limits of a follow control must lie within a right angle up and down, with the least at most the most.");
     }
+
+    options.minPitch = kQuarterTurn.toExact(options.minPitch);
+    options.maxPitch = kQuarterTurn.toExact(options.maxPitch);
     checkAmount(options.rotateSpeed, "rotate speed");
     checkZoomShare(options.zoomSpeed);
     checkAmount(options.margin, "margin");

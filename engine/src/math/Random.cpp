@@ -7,6 +7,7 @@
 
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::math {
 
@@ -131,7 +132,7 @@ Vec3 Random::inSphere(float radius) noexcept {
 }
 
 Vec3 Random::inCone(Vec3 axis, float angle) {
-    if (!(angle >= 0.0F && angle <= Math::kPi)) {
+    if (!AngleLimit::halfTurn().holds(angle)) {
         throw std::invalid_argument("A random cone needs an angle from 0 to pi radians.");
     }
 

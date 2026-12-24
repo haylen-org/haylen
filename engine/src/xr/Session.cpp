@@ -910,12 +910,13 @@ void Session::dropTracking() noexcept {
 }
 
 // A runtime that composes no layers answers `unsupported`, and the layer then draws into images of the engine that the 3D renderer lays into the views.
-std::shared_ptr<Layer> Session::addLayer(const Layer::Shape& shape, core::Lifetime holder) {
+std::shared_ptr<Layer> Session::addLayer(const Layer::Shape& asked, core::Lifetime holder) {
     if (!client.isPresent()) {
         throw std::logic_error("The session of XR ended, so it takes no layer.");
     }
 
-    Layer::check(shape);
+    Layer::check(asked);
+    const Layer::Shape shape = Layer::toExact(asked);
     if (layers.size() >= Layer::kMaxLayers) {
         throw std::invalid_argument("An XR session holds at most 16 layers. Remove a layer before adding another.");
     }

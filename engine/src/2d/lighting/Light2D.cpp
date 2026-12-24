@@ -7,6 +7,7 @@
 
 #include "2d/lighting/ShadowMap2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::lighting2d {
 
@@ -42,7 +43,7 @@ void Light2D::validate() const {
         throw std::invalid_argument("A light scale must be positive.");
     }
 
-    if (type == Type::Spot && !(innerConeAngle >= 0.0F && innerConeAngle <= outerConeAngle && outerConeAngle > 0.0F && outerConeAngle <= math::Math::kPi)) {
+    if (type == Type::Spot && !(innerConeAngle >= 0.0F && innerConeAngle <= outerConeAngle && outerConeAngle > 0.0F && math::AngleLimit::halfTurn().holds(outerConeAngle))) {
         throw std::invalid_argument("A spot light needs an outer angle of at most half a turn from its direction and an inner angle from 0 to the outer angle.");
     }
 

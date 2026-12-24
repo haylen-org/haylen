@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/graphics/Image.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -21,7 +22,7 @@ void SvgExport3D::check() const {
         throw std::invalid_argument("The option \"edgeWidth\" of an SVG image of a 3D view must be a finite number that is not negative.");
     }
 
-    if (!(edgeAngle >= 0.0F && edgeAngle <= math::Math::kPi)) {
+    if (!math::AngleLimit::halfTurn().holds(edgeAngle)) {
         throw std::invalid_argument("The option \"edgeAngle\" of an SVG image of a 3D view must be an angle from 0 to pi radians.");
     }
 

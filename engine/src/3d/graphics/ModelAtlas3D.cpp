@@ -26,6 +26,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::graphics3d {
 
@@ -121,7 +122,7 @@ void ModelAtlas3D::Options::check() const {
         throw std::invalid_argument("The \"unitsPerMeter\" of a model atlas must be a finite number above 0.");
     }
 
-    if (!(pitch >= 0.0F && pitch <= math::Math::kPi * 0.5F)) {
+    if (!math::AngleLimit::quarterTurn().holds(pitch)) {
         throw std::invalid_argument("The \"pitch\" of a model atlas must lie from 0, at the side of the models, to a quarter turn over them, in radians.");
     }
 
@@ -152,6 +153,7 @@ void ModelAtlas3D::ModelOptions::check() const {
 
 ModelAtlas3D::ModelAtlas3D(core::Engine& running, Graphics3DPlugin& plugin, Options value, const core::Lifetime& owner) : engine(running), graphics(plugin), options(std::move(value)) {
     options.check();
+    options.pitch = math::AngleLimit::quarterTurn().toExact(options.pitch);
     const Camera3D start = graphics.makeCamera();
     camera.projection = Camera3D::Projection::Orthographic;
     camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), options.yaw) * math::Quat::fromAxisAngle(math::Vec3::right(), -options.pitch);

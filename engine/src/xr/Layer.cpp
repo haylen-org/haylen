@@ -6,6 +6,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/xr/Session.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::xr {
 
@@ -19,8 +20,9 @@ void Layer::setShape(const Shape& value) {
         throw std::invalid_argument("An XR layer keeps its kind, its layout, its space and the size of its image. Add another layer to change them.");
     }
 
-    session->updateLayer(*this, value);
-    shape = value;
+    const Shape exact = toExact(value);
+    session->updateLayer(*this, exact);
+    shape = exact;
 }
 
 const graphics::RenderTarget& Layer::getTarget() const {
@@ -64,6 +66,14 @@ Layer::Shape Layer::getDefaultShape(Kind kind, SessionClient::Space space) noexc
     return shape;
 }
 
+Layer::Shape Layer::toExact(Shape value) noexcept {
+    value.centralAngle = math::AngleLimit::fullTurn().toExact(value.centralAngle);
+    value.centralHorizontalAngle = math::AngleLimit::fullTurn().toExact(value.centralHorizontalAngle);
+    value.upperVerticalAngle = math::AngleLimit::quarterTurn().toExact(value.upperVerticalAngle);
+    value.lowerVerticalAngle = math::AngleLimit::quarterTurn().toExact(value.lowerVerticalAngle);
+    return value;
+}
+
 void Layer::check(const Shape& value) {
     const auto finite = [](float number) { return std::isfinite(number); };
     const SessionClient::Pose& pose = value.pose;
@@ -83,7 +93,8 @@ void Layer::check(const Shape& value) {
         throw std::invalid_argument("The image of an XR layer of the layout \"topAndBottom\" needs an even height, half for each eye.");
     }
 
-    const float turn = math::Math::kTau;
+    constexpr math::AngleLimit kQuarterTurn = math::AngleLimit::quarterTurn();
+    constexpr math::AngleLimit kFullTurn = math::AngleLimit::fullTurn();
     switch (value.kind) {
     case Kind::Quad:
         if (!(value.width > 0.0F && finite(value.width) && value.height > 0.0F && finite(value.height))) {
@@ -91,16 +102,16 @@ void Layer::check(const Shape& value) {
         }
         return;
     case Kind::Cylinder:
-        if (!(value.radius > 0.0F && finite(value.radius) && value.centralAngle > 0.0F && value.centralAngle <= turn && value.aspectRatio > 0.0F && finite(value.aspectRatio))) {
+        if (!(value.radius > 0.0F && finite(value.radius) && value.centralAngle > 0.0F && kFullTurn.holds(value.centralAngle) && value.aspectRatio > 0.0F && finite(value.aspectRatio))) {
             throw std::invalid_argument("A cylinder layer needs a radius above 0 meters, a central angle above 0 and at most a turn and an aspect ratio above 0.");
         }
         return;
     case Kind::Equirect:
-        if (!(value.radius >= 0.0F && finite(value.radius) && value.centralHorizontalAngle > 0.0F && value.centralHorizontalAngle <= turn)) {
+        if (!(value.radius >= 0.0F && finite(value.radius) && value.centralHorizontalAngle > 0.0F && kFullTurn.holds(value.centralHorizontalAngle))) {
             throw std::invalid_argument("An equirect layer needs a radius of 0 or more meters and a central horizontal angle above 0 and at most a turn.");
         }
 
-        if (!(value.lowerVerticalAngle >= -math::Math::kHalfPi && value.lowerVerticalAngle < value.upperVerticalAngle && value.upperVerticalAngle <= math::Math::kHalfPi)) {
+        if (!kQuarterTurn.holdsEitherWay(value.lowerVerticalAngle) || !kQuarterTurn.holdsEitherWay(value.upperVerticalAngle) || value.lowerVerticalAngle >= value.upperVerticalAngle) {
             throw std::invalid_argument("An equirect layer needs a lower vertical angle below its upper one, both from straight down to straight up.");
         }
         return;

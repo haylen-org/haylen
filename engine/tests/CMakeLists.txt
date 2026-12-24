@@ -547,6 +547,7 @@ set(HAYLEN_TEST_SOURCES
   localization/CatalogSourcesTests.cpp
   localization/CatalogTests.cpp
   localization/PluralRulesTests.cpp
+  math/AngleLimitTests.cpp
   math/BatchMathTests.cpp
   math/ColorSpaceTests.cpp
   math/ColorTransformTests.cpp

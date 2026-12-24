@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::math {
 
@@ -13,7 +14,7 @@ float Photometry::pointIntensity(float lumens) noexcept {
 
 // A cone whose edge lies `outerAngle` from its axis covers a solid angle of two pi times one minus the cosine of that angle.
 float Photometry::spotIntensity(float lumens, float outerAngle) {
-    if (!(outerAngle > 0.0F && outerAngle <= Math::kPi)) {
+    if (!(outerAngle > 0.0F && AngleLimit::halfTurn().holds(outerAngle))) {
         throw std::invalid_argument("The cone of a spot light needs an outer angle above 0 and at most pi radians.");
     }
 

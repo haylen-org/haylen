@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::gltf {
 
@@ -52,7 +53,7 @@ std::optional<PointerRange3D> PointerRange3D::find(GltfAnimationPointer3D::Prope
         return PointerRange3D{.min = std::numeric_limits<float>::min(), .words = "be above 0"};
     case Property::SpotInnerConeAngle:
     case Property::SpotOuterConeAngle:
-        return PointerRange3D{.min = 0.0F, .max = math::Math::kHalfPi, .words = "lie from 0 to pi / 2"};
+        return PointerRange3D{.min = 0.0F, .max = math::AngleLimit::quarterTurn().getWritten(), .words = "lie from 0 to pi / 2"};
     case Property::PerspectiveYfov:
         return PointerRange3D{.min = std::numeric_limits<float>::min(), .max = std::nextafter(math::Math::kPi, 0.0F), .words = "lie between 0 and pi, without either end"};
     case Property::ScatterAnisotropy:

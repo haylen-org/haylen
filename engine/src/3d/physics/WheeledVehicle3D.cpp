@@ -11,7 +11,7 @@
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -34,6 +34,15 @@ WheeledVehicle3D::WheeledVehicle3D(PhysicsWorld3D& owner, Options settings) : wo
     const Body3D::Options chassis = VehicleHelper3D::describeChassis(options);
     check(options);
     options.rotation = chassis.rotation;
+    options.maxPitchRollAngle = math::AngleLimit::halfTurn().toExact(options.maxPitchRollAngle);
+    for (Wheel& wheel : options.wheels) {
+        wheel.maxSteerAngle = math::AngleLimit::quarterTurn().toExact(wheel.maxSteerAngle);
+    }
+
+    if (options.lean) {
+        options.lean->maxAngle = math::AngleLimit::quarterTurn().toExact(options.lean->maxAngle);
+    }
+
     body = world.addBody(chassis);
     try {
         motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
@@ -72,7 +81,7 @@ void WheeledVehicle3D::destroy() noexcept {
 void WheeledVehicle3D::check(const Options& value) const {
     for (const Wheel& wheel : value.wheels) {
         const std::array<float, 3> limits{wheel.maxSteerAngle, wheel.maxBrakeTorque, wheel.maxHandBrakeTorque};
-        if (!VehicleHelper3D::isNonNegative(limits) || wheel.maxSteerAngle > 0.5F * math::Math::kPi) {
+        if (!VehicleHelper3D::isNonNegative(limits) || !math::AngleLimit::quarterTurn().holds(wheel.maxSteerAngle)) {
             throw std::invalid_argument("The \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their \"maxSteerAngle\" an angle from 0 to a quarter turn, in radians.");
         }
 
@@ -110,7 +119,7 @@ void WheeledVehicle3D::check(const Options& value) const {
 
     if (value.lean) {
         const std::array<float, 3> balance{value.lean->maxAngle, value.lean->springConstant, value.lean->springDamping};
-        if (!VehicleHelper3D::isNonNegative(balance) || value.lean->maxAngle > 0.5F * math::Math::kPi) {
+        if (!VehicleHelper3D::isNonNegative(balance) || !math::AngleLimit::quarterTurn().holds(value.lean->maxAngle)) {
             throw std::invalid_argument("The \"lean\" of a 3D motorcycle needs a \"maxAngle\" from 0 to a quarter turn, in radians, and a \"springConstant\" and a \"springDamping\" of zero or more.");
         }
     }

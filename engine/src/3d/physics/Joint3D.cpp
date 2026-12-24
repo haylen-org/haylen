@@ -10,7 +10,7 @@
 #include "3d/physics/WorldSlots3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
-#include "haylen/math/Math.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -152,8 +152,9 @@ float Joint3D::getUpper() const {
 
 void Joint3D::setLimits(float lower, float upper) {
     PhysicsWorld3D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Distance, Type::SwingTwist, Type::Pulley}, "limits");
-    JointValidator3D::requireLimits(owner.changeSimulation().getJointType(id), lower, upper);
-    owner.changeSimulation().setJointLimits(id, lower, upper);
+    const Type type = owner.changeSimulation().getJointType(id);
+    JointValidator3D::requireLimits(type, lower, upper);
+    owner.changeSimulation().setJointLimits(id, JointValidator3D::toExactLimit(type, lower), JointValidator3D::toExactLimit(type, upper));
 }
 
 Joint3D::Spring Joint3D::getLimitSpring() const {
@@ -183,7 +184,7 @@ float Joint3D::getHalfConeAngle() const {
 void Joint3D::setHalfConeAngle(float value) {
     PhysicsWorld3D& owner = checkedWorld({Type::Cone, Type::SwingTwist}, "a cone");
     JointValidator3D::requireConeAngle(value);
-    owner.changeSimulation().setJointValue(id, Value::HalfConeAngle, value);
+    owner.changeSimulation().setJointValue(id, Value::HalfConeAngle, math::AngleLimit::halfTurn().toExact(value));
 }
 
 float Joint3D::getPlaneHalfConeAngle() const {
@@ -193,7 +194,7 @@ float Joint3D::getPlaneHalfConeAngle() const {
 void Joint3D::setPlaneHalfConeAngle(float value) {
     PhysicsWorld3D& owner = checkedWorld({Type::SwingTwist}, "a plane cone");
     JointValidator3D::requireConeAngle(value);
-    owner.changeSimulation().setJointValue(id, Value::PlaneHalfConeAngle, value);
+    owner.changeSimulation().setJointValue(id, Value::PlaneHalfConeAngle, math::AngleLimit::halfTurn().toExact(value));
 }
 
 float Joint3D::getRatio() const {
@@ -261,7 +262,7 @@ Joint3D::AxisSettings Joint3D::getAxis(Axis axis) const {
 void Joint3D::setAxis(Axis axis, const AxisSettings& value) {
     PhysicsWorld3D& owner = checkedWorld({Type::SixDof}, "axes of their own");
     JointValidator3D::requireAxis(axis, value);
-    owner.changeSimulation().setJointAxis(id, axis, value);
+    owner.changeSimulation().setJointAxis(id, axis, JointValidator3D::toExact(axis, value));
 }
 
 } // namespace haylen::physics3d

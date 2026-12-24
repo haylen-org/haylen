@@ -11,6 +11,7 @@
 #include "3d/physics/JointValidator3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "math/AngleLimit.hpp"
 
 namespace haylen::physics3d {
 
@@ -595,7 +596,7 @@ void PortableState3D::applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id
     simulation.setJointPriority(id, joint.priority);
     world.setBreakLimits(id, {.force = joint.breakForce, .torque = joint.breakTorque});
     if (hasLimits(joint.type)) {
-        simulation.setJointLimits(id, joint.lower, joint.upper);
+        simulation.setJointLimits(id, JointValidator3D::toExactLimit(joint.type, joint.lower), JointValidator3D::toExactLimit(joint.type, joint.upper));
     }
 
     if (hasLimitSpring(joint.type)) {
@@ -607,7 +608,7 @@ void PortableState3D::applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id
     }
 
     if (hasCone(joint.type)) {
-        simulation.setJointValue(id, Joint3D::Value::HalfConeAngle, joint.halfConeAngle);
+        simulation.setJointValue(id, Joint3D::Value::HalfConeAngle, math::AngleLimit::halfTurn().toExact(joint.halfConeAngle));
     }
 
     if (hasMotor(joint.type)) {
@@ -615,7 +616,7 @@ void PortableState3D::applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id
     }
 
     if (joint.type == Joint3D::Type::SwingTwist) {
-        simulation.setJointValue(id, Joint3D::Value::PlaneHalfConeAngle, joint.planeHalfConeAngle);
+        simulation.setJointValue(id, Joint3D::Value::PlaneHalfConeAngle, math::AngleLimit::halfTurn().toExact(joint.planeHalfConeAngle));
         simulation.setJointMotor(id, Joint3D::MotorSlot::Swing, joint.swingMotor);
         simulation.setTargetAngularVelocity(id, joint.targetAngularVelocity);
     }
@@ -626,7 +627,8 @@ void PortableState3D::applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id
 
     if (joint.type == Joint3D::Type::SixDof) {
         for (std::size_t axis = 0; axis < joint.axes.size(); ++axis) {
-            simulation.setJointAxis(id, static_cast<Joint3D::Axis>(axis), joint.axes[axis]);
+            const auto each = static_cast<Joint3D::Axis>(axis);
+            simulation.setJointAxis(id, each, JointValidator3D::toExact(each, joint.axes[axis]));
         }
     }
 }
