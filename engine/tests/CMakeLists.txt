@@ -453,6 +453,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/PictureTurnTests.cpp
   graphics/VectorFormatsServiceTests.cpp
   graphics/VideoDecodersTests.cpp
+  graphics/VideosServiceTests.cpp
   graphics/NativeInteropTests.cpp
   graphics/PresenterServiceTests.cpp
   graphics/QueuedWorkTests.cpp

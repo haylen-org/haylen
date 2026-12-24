@@ -267,6 +267,22 @@ scene.push(Trailer)
 
 The frame thread does little for a video: it picks a frame and uploads it to the texture, once per frame at most, and the renderer keeps the memory of that upload so a video that changes every frame allocates nothing. The heavy work runs on the pools, and the media framework of the platform decodes on the video hardware of the device where it has one. So the cost that the app controls is the size of the picture, since each upload copies every pixel of it, and the number of videos that play at once. Pause or release a video that nobody sees, such as a monitor of a level that the camera left.
 
+## From a plugin
+
+A plugin of any language plays the videos of the app through the service `haylen.graphics.Videos` of the [plugin contract](../tools/contract.md), whose C++ client is `graphics::VideosClient`. The function `open` takes the path of the asset, how the video plays and a listener that hears `ready`, `complete` and `failed`, and returns a handle for `play`, `pause`, `seek`, `follow`, `setPlayback`, `getState` and `close`. A volume or a rate of 0 counts as 1, and `muted` turns the sound off. The video closes with its owner. The file opens through the same decoders as every video, so a format that a plugin adds plays here too.
+
+The function `getTexture` returns the picture as a handle of `haylen.graphics.Textures`, which stays the same for the life of the video. A draw list draws it, and `getInstance` of that service hands it to a script as a texture of `haylen.graphics`.
+
+```cpp
+using haylen::graphics::VideosClient;
+
+void Billboard::open() {
+    videos = engine.getClient<VideosClient>();
+    clip = videos.open("videos/spot.mp4", {.playback = {.muted = true, .loop = true}, .autoplay = true}, haylen::core::ContractCallback::make<VideosClient::Event>([this](const VideosClient::Event& event) { hear(event); }), owner);
+    picture = videos.getTexture(clip, owner);
+}
+```
+
 ## From C++
 
 A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the decoders of `haylen.graphics.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.

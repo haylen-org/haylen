@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "graphics/VideoDecodersService.hpp"
+#include "graphics/VideosService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
@@ -13,11 +14,16 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
+#include "haylen/graphics/VideosClient.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "io/LentPackageReader.hpp"
 
 namespace haylen::graphics {
+
+VideoPlugin::VideoPlugin() : service(std::make_unique<VideosService>()) {}
+
+VideoPlugin::~VideoPlugin() = default;
 
 void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.video");
@@ -25,6 +31,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     decoders = std::make_shared<VideoDecodersService>();
     definition.provide(*this);
     definition.provide(VideoDecodersClient::kName, decoders->getObject());
+    definition.provide(VideosClient::kName, service->getObject());
     definition.require(ExternalTextures::kService, externalTexturesObject);
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::SystemVideoDecodersClient::kName, systemDecodersObject, core::PluginDefinition::Need::Optional);
@@ -34,6 +41,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
 
 void VideoPlugin::start(core::Engine& engine) {
     decoders->start(engine.getKernel().getLifetimes(), platform::SystemVideoDecodersClient(systemDecodersObject));
+    service->start(engine, *this);
 
     // clang-format off
     reloads = core::ScopedConnection(engine.getEvents().on<assets::Manager::AssetReloaded>([this, &engine](const assets::Manager::AssetReloaded& reloaded, core::EventBus::Event&) {
@@ -45,6 +53,7 @@ void VideoPlugin::start(core::Engine& engine) {
 }
 
 void VideoPlugin::stop(core::Engine&) {
+    service->stop();
     for (const std::shared_ptr<Video>& video : videos) {
         video->close();
     }

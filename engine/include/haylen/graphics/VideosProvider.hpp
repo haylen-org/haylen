@@ -1,0 +1,110 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9140c5485ba919461bf5e7e30bcd92cf0b3dee25b113891e628a1e7c53a89cd5`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/graphics/VideosClient.hpp"
+
+namespace haylen::graphics {
+
+// The base of an implementation of `haylen.graphics.Videos`, whose object fills the table of the contract with the functions of the class.
+class VideosProvider {
+  public:
+    virtual ~VideosProvider() = default;
+
+    VideosProvider(const VideosProvider&) = delete;
+    VideosProvider& operator=(const VideosProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] VideosClient getClient() noexcept {
+        return VideosClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static VideosProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<VideosProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle open(std::string_view path, const VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner) = 0;
+    virtual void play(HaylenHandle video) = 0;
+    virtual void pause(HaylenHandle video) = 0;
+    virtual void seek(HaylenHandle video, double seconds) = 0;
+    virtual void follow(HaylenHandle video, double seconds) = 0;
+    virtual void setPlayback(HaylenHandle video, const VideosClient::Playback& playback) = 0;
+    [[nodiscard]] virtual VideosClient::State getState(HaylenHandle video) = 0;
+    [[nodiscard]] virtual HaylenHandle getTexture(HaylenHandle video, HaylenOwner owner) = 0;
+    virtual void close(HaylenHandle video) = 0;
+
+  protected:
+    VideosProvider() = default;
+
+  private:
+    static HaylenResult openEntry(void* self, HaylenString path, const HaylenGraphicsVideosOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE, "haylen.graphics.Videos.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<VideosProvider*>(self)->getKnownChains(), VideosClient::kName, "open");
+            *result = static_cast<VideosProvider*>(self)->open(haylen::core::ContractValues::fromC(path), VideosClient::Options::fromC(*options), listener, owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult playEntry(void* self, HaylenHandle video, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "play", {}}, [&] { static_cast<VideosProvider*>(self)->play(video); });
+    }
+
+    static HaylenResult pauseEntry(void* self, HaylenHandle video, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "pause", {}}, [&] { static_cast<VideosProvider*>(self)->pause(video); });
+    }
+
+    static HaylenResult seekEntry(void* self, HaylenHandle video, double seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "seek", {}}, [&] { static_cast<VideosProvider*>(self)->seek(video, seconds); });
+    }
+
+    static HaylenResult followEntry(void* self, HaylenHandle video, double seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "follow", {}}, [&] { static_cast<VideosProvider*>(self)->follow(video, seconds); });
+    }
+
+    static HaylenResult setPlaybackEntry(void* self, HaylenHandle video, const HaylenGraphicsVideosPlayback* playback, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "setPlayback", {{playback == nullptr ? nullptr : &playback->header, HAYLEN_GRAPHICS_VIDEOS_PLAYBACK_TYPE, "haylen.graphics.Videos.Playback"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(playback->header.next, static_cast<VideosProvider*>(self)->getKnownChains(), VideosClient::kName, "setPlayback");
+            static_cast<VideosProvider*>(self)->setPlayback(video, VideosClient::Playback::fromC(*playback));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult getStateEntry(void* self, HaylenHandle video, HaylenGraphicsVideosState* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "getState", {}}, [&] { *result = VideosClient::State::toC(static_cast<VideosProvider*>(self)->getState(video)); });
+    }
+
+    static HaylenResult getTextureEntry(void* self, HaylenHandle video, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "getTexture", {}}, [&] { *result = static_cast<VideosProvider*>(self)->getTexture(video, owner); });
+    }
+
+    static HaylenResult closeEntry(void* self, HaylenHandle video, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "close", {}}, [&] { static_cast<VideosProvider*>(self)->close(video); });
+    }
+
+    [[nodiscard]] static const HaylenGraphicsVideosTable& getTable() noexcept {
+        static constexpr HaylenGraphicsVideosTable table{.open = &VideosProvider::openEntry, .play = &VideosProvider::playEntry, .pause = &VideosProvider::pauseEntry, .seek = &VideosProvider::seekEntry, .follow = &VideosProvider::followEntry, .setPlayback = &VideosProvider::setPlaybackEntry, .getState = &VideosProvider::getStateEntry, .getTexture = &VideosProvider::getTextureEntry, .close = &VideosProvider::closeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::graphics

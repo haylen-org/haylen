@@ -1183,6 +1183,173 @@
       ]
     },
     {
+      "name": "Videos",
+      "kind": "singleton",
+      "documentation": "The videos of the app, each a file that plays into a texture with its sound through the mixer. A decoder of `haylen.graphics.VideoDecoders` or of the platform reads the file on the workers, so neither opening nor decoding holds a frame up.",
+      "lua": {"reason": "Scripts do the same through `haylen.video`."},
+      "enums": [
+        {
+          "name": "Status",
+          "documentation": "How far a video got.",
+          "values": [
+            {"name": "loading", "documentation": "Its file loads or its decoder opens."},
+            {"name": "ready", "documentation": "It plays when it is asked to."},
+            {"name": "failed", "documentation": "It cannot play, for the reason in `failure` of its state."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What a video tells.",
+          "values": [
+            {"name": "ready", "documentation": "Its size and its length are known, and it plays from now on."},
+            {"name": "complete", "documentation": "It played to its end, which one that loops never does."},
+            {"name": "failed", "documentation": "It cannot play."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Playback",
+          "documentation": "How a video plays, which may change while it does.",
+          "fields": [
+            {"name": "volume", "type": "f32", "documentation": "The volume of its sound from 0, where 0 counts as 1 and `muted` turns the sound off."},
+            {"name": "rate", "type": "f32", "documentation": "The speed from 0.25 to 4, or 0 for 1, which the sound follows."},
+            {"name": "muted", "type": "bool", "documentation": "Whether it plays without its sound."},
+            {"name": "loop", "type": "bool", "documentation": "Whether it starts again at its end."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How a video opens.",
+          "fields": [
+            {"name": "bus", "type": "string", "documentation": "The bus of the mixer that its sound plays through, or an empty text for `music`."},
+            {"name": "playback", "type": "struct<Playback>", "documentation": "How it plays."},
+            {"name": "autoplay", "type": "bool", "documentation": "Whether it plays as soon as it is ready."},
+            {"name": "processMode", "type": "enum<core.ProcessMode>", "documentation": "Whether it plays while the game is paused, where `inherit` plays as `pausable`."},
+            {"name": "target", "type": "handle<Textures.Texture>", "documentation": "A dynamic flat texture that shows the picture in place of one of the video, or 0."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "What a video tells, valid while the listener runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "message", "type": "string", "documentation": "Why the video failed, or an empty text."},
+            {"name": "unsupported", "type": "bool", "documentation": "Whether it failed since no decoder of the platform or of a plugin reads the file."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What a video is now. Its text is valid until the next call.",
+          "fields": [
+            {"name": "status", "type": "enum<Status>", "documentation": "How far the video got."},
+            {"name": "playing", "type": "bool", "documentation": "Whether it plays, or will once it is ready."},
+            {"name": "ended", "type": "bool", "documentation": "Whether it stands at its end."},
+            {"name": "seeking", "type": "bool", "documentation": "Whether the picture of the time that it moved to is still to come."},
+            {"name": "time", "type": "f64", "documentation": "The time that it plays at in seconds."},
+            {"name": "duration", "type": "f64", "documentation": "Its length in seconds, or 0 until it is ready."},
+            {"name": "width", "type": "u32", "documentation": "The width of its upright picture in pixels, or 0 until it is ready."},
+            {"name": "height", "type": "u32", "documentation": "The height of its upright picture in pixels, or 0 until it is ready."},
+            {"name": "frameCount", "type": "u64", "documentation": "How many frames its texture showed."},
+            {"name": "failure", "type": "string", "documentation": "Why it failed, or an empty text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens the video at a path of the assets of the app, such as `videos/intro.mp4`, which downloads first when it is not on the device. The call returns at once, and a file that cannot load or play fails the video later, which the listener hears. The video closes with its owner, with `close` and with the app.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the asset."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the video opens."},
+            {"name": "listener", "type": "callback<Event>", "documentation": "Hears what the video tells on the frame thread. It may close the video."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end closes the video, or 0 for a video that lasts until it is closed."}
+          ],
+          "returns": {"type": "handle<Video>", "documentation": "The handle of the video."}
+        },
+        {
+          "name": "play",
+          "documentation": "Plays from the current time, or from the start once the video ended. A video that still loads plays once it is ready.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."}
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Holds the video where it is.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."}
+          ]
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves the video to a time within it, whose picture shows as soon as it is decoded.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."},
+            {"name": "seconds", "type": "f64", "documentation": "The time in seconds."}
+          ]
+        },
+        {
+          "name": "follow",
+          "documentation": "Moves the video to the time that another clock gives in every frame, such as that of a timeline, around the end for a video that loops. A step ahead plays on and a jump seeks, so a video that a person scrubs shows its pictures on the way.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."},
+            {"name": "seconds", "type": "f64", "documentation": "The time in seconds."}
+          ]
+        },
+        {
+          "name": "setPlayback",
+          "documentation": "Changes how the video plays.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."},
+            {"name": "playback", "type": "struct<Playback>", "documentation": "How it plays from now on."}
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns what the video is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."}
+          ],
+          "returns": {"type": "struct<State>", "documentation": "The state of the video."}
+        },
+        {
+          "name": "getTexture",
+          "documentation": "Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the texture, or 0 for one that lasts until it is released."}
+          ],
+          "returns": {"type": "handle<Textures.Texture>", "documentation": "The texture of `haylen.graphics.Textures`, which its caller releases there."}
+        },
+        {
+          "name": "close",
+          "documentation": "Stops the video and lets go of its decoder. A texture of it that somebody holds keeps the last picture.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "video", "type": "handle<Video>", "documentation": "The video."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "VideoDecoders",
       "kind": "registry",
       "documentation": "The decoders of video files, which every video of the engine opens its file through. A file whose first bytes a decoder of a plugin recognizes opens through it, the decoder added last first, and every other file opens through the decoders of the platform of `haylen.platform.SystemVideoDecoders`.",

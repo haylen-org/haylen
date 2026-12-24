@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `360e2ebbe9449fa7c162d223e19f6fb4d57ff55d679ebe01b4a984c595b6c522`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b046ab2ff7834c99cb8893566c38e04c9c041ce6a253ccaf537dde078fee839f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"
@@ -391,6 +392,66 @@ typedef struct HaylenGraphicsRenderTargetsDescription {
 // The id of the type of `HaylenGraphicsRenderTargetsDescription`, the hash of `haylen.graphics.RenderTargets.Description`.
 static const uint64_t HAYLEN_GRAPHICS_RENDER_TARGETS_DESCRIPTION_TYPE = 0xCE4EA0D288DA513BULL;
 
+// How far a video got.
+enum HaylenGraphicsVideosStatus { HAYLEN_GRAPHICS_VIDEOS_STATUS_LOADING = 0, HAYLEN_GRAPHICS_VIDEOS_STATUS_READY = 1, HAYLEN_GRAPHICS_VIDEOS_STATUS_FAILED = 2 };
+
+// What a video tells.
+enum HaylenGraphicsVideosEventKind { HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_READY = 0, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_COMPLETE = 1, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_FAILED = 2 };
+
+// How a video plays, which may change while it does.
+typedef struct HaylenGraphicsVideosPlayback {
+    HaylenStruct header;
+    float volume;
+    float rate;
+    bool muted;
+    bool loop;
+} HaylenGraphicsVideosPlayback;
+
+// The id of the type of `HaylenGraphicsVideosPlayback`, the hash of `haylen.graphics.Videos.Playback`.
+static const uint64_t HAYLEN_GRAPHICS_VIDEOS_PLAYBACK_TYPE = 0x9AE5E85AD47BFFF6ULL;
+
+// How a video opens.
+typedef struct HaylenGraphicsVideosOptions {
+    HaylenStruct header;
+    HaylenString bus;
+    HaylenGraphicsVideosPlayback playback;
+    bool autoplay;
+    uint32_t processMode;
+    HaylenHandle target;
+} HaylenGraphicsVideosOptions;
+
+// The id of the type of `HaylenGraphicsVideosOptions`, the hash of `haylen.graphics.Videos.Options`.
+static const uint64_t HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE = 0x677D05D647F818D7ULL;
+
+// What a video tells, valid while the listener runs.
+typedef struct HaylenGraphicsVideosEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString message;
+    bool unsupported;
+} HaylenGraphicsVideosEvent;
+
+// The id of the type of `HaylenGraphicsVideosEvent`, the hash of `haylen.graphics.Videos.Event`.
+static const uint64_t HAYLEN_GRAPHICS_VIDEOS_EVENT_TYPE = 0x3CDE2AA7EE892151ULL;
+
+// What a video is now. Its text is valid until the next call.
+typedef struct HaylenGraphicsVideosState {
+    HaylenStruct header;
+    uint32_t status;
+    bool playing;
+    bool ended;
+    bool seeking;
+    double time;
+    double duration;
+    uint32_t width;
+    uint32_t height;
+    uint64_t frameCount;
+    HaylenString failure;
+} HaylenGraphicsVideosState;
+
+// The id of the type of `HaylenGraphicsVideosState`, the hash of `haylen.graphics.Videos.State`.
+static const uint64_t HAYLEN_GRAPHICS_VIDEOS_STATE_TYPE = 0x1C6B116192139D14ULL;
+
 // A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsFrameSourceTable {
     // Starts a frame, before the app draws it.
@@ -604,6 +665,31 @@ typedef struct HaylenGraphicsRenderTargetsTable {
     // Lets a target go, whose memory returns once nothing draws it.
     HaylenResult (*release)(void* self, HaylenHandle target, HaylenError* error);
 } HaylenGraphicsRenderTargetsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVideosTable`.
+static const char HAYLEN_GRAPHICS_VIDEOS_SERVICE[] = "haylen.graphics.Videos";
+
+// The videos of the app, each a file that plays into a texture with its sound through the mixer. A decoder of `haylen.graphics.VideoDecoders` or of the platform reads the file on the workers, so neither opening nor decoding holds a frame up.
+typedef struct HaylenGraphicsVideosTable {
+    // Opens the video at a path of the assets of the app, such as `videos/intro.mp4`, which downloads first when it is not on the device. The call returns at once, and a file that cannot load or play fails the video later, which the listener hears. The video closes with its owner, with `close` and with the app.
+    HaylenResult (*open)(void* self, HaylenString path, const HaylenGraphicsVideosOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Plays from the current time, or from the start once the video ended. A video that still loads plays once it is ready.
+    HaylenResult (*play)(void* self, HaylenHandle video, HaylenError* error);
+    // Holds the video where it is.
+    HaylenResult (*pause)(void* self, HaylenHandle video, HaylenError* error);
+    // Moves the video to a time within it, whose picture shows as soon as it is decoded.
+    HaylenResult (*seek)(void* self, HaylenHandle video, double seconds, HaylenError* error);
+    // Moves the video to the time that another clock gives in every frame, such as that of a timeline, around the end for a video that loops. A step ahead plays on and a jump seeks, so a video that a person scrubs shows its pictures on the way.
+    HaylenResult (*follow)(void* self, HaylenHandle video, double seconds, HaylenError* error);
+    // Changes how the video plays.
+    HaylenResult (*setPlayback)(void* self, HaylenHandle video, const HaylenGraphicsVideosPlayback* playback, HaylenError* error);
+    // Returns what the video is now.
+    HaylenResult (*getState)(void* self, HaylenHandle video, HaylenGraphicsVideosState* result, HaylenError* error);
+    // Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`.
+    HaylenResult (*getTexture)(void* self, HaylenHandle video, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Stops the video and lets go of its decoder. A texture of it that somebody holds keeps the last picture.
+    HaylenResult (*close)(void* self, HaylenHandle video, HaylenError* error);
+} HaylenGraphicsVideosTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVideoDecodersTable`.
 static const char HAYLEN_GRAPHICS_VIDEO_DECODERS_SERVICE[] = "haylen.graphics.VideoDecoders";

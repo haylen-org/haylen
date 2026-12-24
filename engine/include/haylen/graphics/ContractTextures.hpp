@@ -15,6 +15,9 @@ class ContractTextures final {
   public:
     [[nodiscard]] static Texture getTexture(const core::Engine& engine, HaylenHandle texture);
     [[nodiscard]] static RenderTarget getTarget(const core::Engine& engine, HaylenHandle target);
+
+    // Hands a texture of the engine to a plugin, such as the picture of a video or the surface of an embedded app, as a handle under an owner that the plugin releases.
+    [[nodiscard]] static HaylenHandle share(core::Engine& engine, Texture texture, HaylenOwner owner);
 };
 
 } // namespace haylen::graphics

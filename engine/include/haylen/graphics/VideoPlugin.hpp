@@ -16,11 +16,18 @@
 namespace haylen::graphics {
 
 class VideoDecodersService;
+class VideosService;
 
-// Plays the videos of the app with the decoders of `haylen.graphics.VideoDecoders`, which it provides with the decoders that plugins add and the decoders of the platform of `haylen.platform.SystemVideoDecoders`, keeping each one current at the start of every frame until it is released or the app stops. The files come from the asset `video`, so they follow the delivery of the content, and a file that changes opens its videos again at the time they show.
+// Plays the videos of the app with the decoders of `haylen.graphics.VideoDecoders`, which it provides with the decoders that plugins add and the decoders of the platform of `haylen.platform.SystemVideoDecoders`, keeping each one current at the start of every frame until it is released or the app stops. The files come from the asset `video`, so they follow the delivery of the content, and a file that changes opens its videos again at the time they show. Plugins of any language play videos through `haylen.graphics.Videos`, which it provides too.
 class VideoPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.video.Video";
+
+    VideoPlugin();
+    ~VideoPlugin() override;
+
+    VideoPlugin(const VideoPlugin&) = delete;
+    VideoPlugin& operator=(const VideoPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -71,6 +78,7 @@ class VideoPlugin final : public core::Plugin {
     // The decoders that every video opens its file through, which the openers of the videos keep while they run on the workers.
     std::shared_ptr<VideoDecodersService> decoders;
     std::vector<std::shared_ptr<Video>> videos;
+    std::unique_ptr<VideosService> service;
     std::vector<Loading> loading;
     core::ScopedConnection reloads;
 

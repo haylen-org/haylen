@@ -21,9 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/core/TypeRegistry.hpp"
-#include "haylen/graphics/Texture.hpp"
-#include "haylen/graphics/TexturesClient.hpp"
+#include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "io/ContractPackage.hpp"
@@ -146,13 +144,7 @@ EmbeddedAppsClient::State EmbeddedAppsService::getState(HaylenHandle app) {
 
 HaylenHandle EmbeddedAppsService::getTexture(HaylenHandle app, HaylenOwner owner) {
     const std::shared_ptr<EmbeddedRuntime> runtime = find(app);
-    const graphics::TexturesClient textures = engine->findClient<graphics::TexturesClient>();
-    if (!textures.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The app runs without the graphics of the engine, so no texture shows an embedded app.");
-    }
-
-    graphics::Texture texture = runtime->getTexture();
-    return textures.fromInstance({.type = engine->getTypes().get<graphics::Texture>().getId(), .pointer = &texture}, owner);
+    return graphics::ContractTextures::share(*engine, runtime->getTexture(), owner);
 }
 
 void EmbeddedAppsService::close(HaylenHandle app) {

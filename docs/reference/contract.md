@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 361 of the contract.
+The engine follows version 362 of the contract.
 
 ## The context ai
 
@@ -5837,6 +5837,94 @@ What a render target is now.
 | `depth` | `bool` | Whether it has a depth. |
 | `depthTexture` | `bool` | Whether its depth stays as a texture. |
 | `emptied` | `bool` | Whether its pixels went with a lost GPU device and nothing drew into it since. |
+
+### `haylen.graphics.Videos`
+
+A singleton service. The videos of the app, each a file that plays into a texture with its sound through the mixer. A decoder of `haylen.graphics.VideoDecoders` or of the platform reads the file on the workers, so neither opening nor decoding holds a frame up. The C++ layer calls it through `graphics::VideosClient` and implements it through `graphics::VideosProvider`.
+
+In Lua: Scripts do the same through `haylen.video`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(path: string, options: struct<Options>, listener: callback<Event>, owner: owner)` | `handle<Video>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Opens the video at a path of the assets of the app, such as `videos/intro.mp4`, which downloads first when it is not on the device. The call returns at once, and a file that cannot load or play fails the video later, which the listener hears. The video closes with its owner, with `close` and with the app. |
+| `play(video: handle<Video>)` | Nothing | `frame` | `stale`, `failed` | Plays from the current time, or from the start once the video ended. A video that still loads plays once it is ready. |
+| `pause(video: handle<Video>)` | Nothing | `frame` | `stale`, `failed` | Holds the video where it is. |
+| `seek(video: handle<Video>, seconds: f64)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the video to a time within it, whose picture shows as soon as it is decoded. |
+| `follow(video: handle<Video>, seconds: f64)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the video to the time that another clock gives in every frame, such as that of a timeline, around the end for a video that loops. A step ahead plays on and a jump seeks, so a video that a person scrubs shows its pictures on the way. |
+| `setPlayback(video: handle<Video>, playback: struct<Playback>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes how the video plays. |
+| `getState(video: handle<Video>)` | `struct<State>` | `frame` | `stale` | Returns what the video is now. |
+| `getTexture(video: handle<Video>, owner: owner)` | `handle<Textures.Texture>` | `frame` | `stale`, `failed` | Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`. |
+| `close(video: handle<Video>)` | Nothing | `frame` | `stale` | Stops the video and lets go of its decoder. A texture of it that somebody holds keeps the last picture. |
+
+#### The enum `Videos.Status` of graphics
+
+How far a video got.
+
+| Value | Description |
+| --- | --- |
+| `loading` | Its file loads or its decoder opens. |
+| `ready` | It plays when it is asked to. |
+| `failed` | It cannot play, for the reason in `failure` of its state. |
+
+#### The enum `Videos.EventKind` of graphics
+
+What a video tells.
+
+| Value | Description |
+| --- | --- |
+| `ready` | Its size and its length are known, and it plays from now on. |
+| `complete` | It played to its end, which one that loops never does. |
+| `failed` | It cannot play. |
+
+#### The struct `Videos.Playback` of graphics
+
+How a video plays, which may change while it does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `volume` | `f32` | The volume of its sound from 0, where 0 counts as 1 and `muted` turns the sound off. |
+| `rate` | `f32` | The speed from 0.25 to 4, or 0 for 1, which the sound follows. |
+| `muted` | `bool` | Whether it plays without its sound. |
+| `loop` | `bool` | Whether it starts again at its end. |
+
+#### The struct `Videos.Options` of graphics
+
+How a video opens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bus` | `string` | The bus of the mixer that its sound plays through, or an empty text for `music`. |
+| `playback` | `struct<Playback>` | How it plays. |
+| `autoplay` | `bool` | Whether it plays as soon as it is ready. |
+| `processMode` | `enum<core.ProcessMode>` | Whether it plays while the game is paused, where `inherit` plays as `pausable`. |
+| `target` | `handle<Textures.Texture>` | A dynamic flat texture that shows the picture in place of one of the video, or 0. |
+
+#### The struct `Videos.Event` of graphics
+
+What a video tells, valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `message` | `string` | Why the video failed, or an empty text. |
+| `unsupported` | `bool` | Whether it failed since no decoder of the platform or of a plugin reads the file. |
+
+#### The struct `Videos.State` of graphics
+
+What a video is now. Its text is valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `enum<Status>` | How far the video got. |
+| `playing` | `bool` | Whether it plays, or will once it is ready. |
+| `ended` | `bool` | Whether it stands at its end. |
+| `seeking` | `bool` | Whether the picture of the time that it moved to is still to come. |
+| `time` | `f64` | The time that it plays at in seconds. |
+| `duration` | `f64` | Its length in seconds, or 0 until it is ready. |
+| `width` | `u32` | The width of its upright picture in pixels, or 0 until it is ready. |
+| `height` | `u32` | The height of its upright picture in pixels, or 0 until it is ready. |
+| `frameCount` | `u64` | How many frames its texture showed. |
+| `failure` | `string` | Why it failed, or an empty text. |
 
 ### `haylen.graphics.VideoDecoders`
 
