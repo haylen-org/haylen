@@ -35,7 +35,6 @@ class ProvidedDisplays final {
     // Hands the running engine input that a provided display received, which reaches `input::Input` with the id of the display in `Event::display`. Input that comes while no engine runs reaches no app, as the input of a window that no app shows.
     void postInput(std::string_view id, Event event);
 
-    // Returns the provided display with the id, or null.
     [[nodiscard]] const Displays::Provided* find(std::string_view id) const noexcept;
 
     [[nodiscard]] std::span<const Displays::Provided> getAll() const noexcept {

@@ -186,7 +186,6 @@ class TextInput {
     // Shows the edit menu of the system over the target with the commands that the field offers, and the command that the person picks comes back as a `TextCommand` event. Throws `core::ContractError` with `unsupported` where the system has no such menu, so the UI shows its own.
     virtual void showEditMenu(std::uint64_t field, const math::Rect2D& target, std::span<const EditCommand> commands);
 
-    // Hides the edit menu of the system.
     virtual void hideEditMenu() {}
 };
 

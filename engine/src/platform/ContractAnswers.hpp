@@ -16,7 +16,6 @@ class ContractAnswers final {
     // Makes the callback of the contract that hands each answer to the function.
     [[nodiscard]] static HaylenCallback make(std::function<void(SystemAnswer answer)> function);
 
-    // Hands the answer to a callback of the contract.
     static void send(const core::ContractCallback& callback, const SystemAnswer& value);
 
     // Holds a callback of the contract in a function that hands it each answer, which a provider passes to the code of its platform.

@@ -16,7 +16,6 @@ class ContractClipboard final {
     // Makes the callback of the contract that hands the answer and the text of each read to the function.
     [[nodiscard]] static HaylenCallback make(std::function<void(SystemAnswer answer, std::string text)> function);
 
-    // Hands the answer and the text of a read to a callback of the contract.
     static void send(const core::ContractCallback& callback, const SystemAnswer& answer, std::string_view text);
 };
 

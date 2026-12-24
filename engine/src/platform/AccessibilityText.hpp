@@ -23,7 +23,6 @@ class AccessibilityText final {
     // The character that holds a place in the unit, where a place at or past the end of the value is the count of the characters.
     [[nodiscard]] static std::uint32_t findCharacter(std::span<const std::uint32_t> starts, std::uint32_t place, std::uint32_t length) noexcept;
 
-    // The length of the value in the unit.
     [[nodiscard]] static std::uint32_t getLength(const AccessibilityElement& element, Unit unit) noexcept;
 
   private:

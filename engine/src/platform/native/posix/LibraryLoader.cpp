@@ -28,7 +28,7 @@ std::vector<std::string> LibraryLoader::getFileNames(std::string_view name) {
 #endif
 }
 
-// Android extracts the libraries of the APK where the linker finds them by name, Apple apps keep theirs in the frameworks of their bundle, and Linux apps next to their executable and in its folder "lib". A port of another POSIX system loads the libraries that the app names by their paths and the ones of the search folders.
+// Android extracts the libraries of the APK where the linker finds them by name, Apple apps keep theirs in the frameworks of their bundle, and Linux apps next to their executable and in its folder `lib`. A port of another POSIX system loads the libraries that the app names by their paths and the ones of the search folders.
 std::vector<std::filesystem::path> LibraryLoader::getFolders() {
 #if defined(__ANDROID__)
     return {std::filesystem::path()};
