@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/core/SerialQueue.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::metal {
 

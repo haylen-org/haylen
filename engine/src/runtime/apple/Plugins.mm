@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenPluginContext+Runtime.h"

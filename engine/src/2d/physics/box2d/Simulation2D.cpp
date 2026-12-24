@@ -17,7 +17,7 @@
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/Fnv1a.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d::box2d {
 

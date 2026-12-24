@@ -14,7 +14,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/apple/xr/Runtime.hpp"
 
 namespace haylen::platform::apple::xr {

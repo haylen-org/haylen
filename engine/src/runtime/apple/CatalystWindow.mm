@@ -1,7 +1,7 @@
 #import "runtime/apple/CatalystWindow.hpp"
 
 #if TARGET_OS_MACCATALYST
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #import "runtime/apple/HaylenScreenSceneDelegate.h"
 

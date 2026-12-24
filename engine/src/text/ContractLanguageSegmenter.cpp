@@ -7,7 +7,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::text {
 

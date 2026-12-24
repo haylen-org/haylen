@@ -9,8 +9,8 @@
 
 #include "haylen/core/Log.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Displays.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/DisplayFrames.hpp"
 #import "runtime/apple/HaylenDisplayView.h"

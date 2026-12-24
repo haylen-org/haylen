@@ -1,7 +1,7 @@
 #import "runtime/apple/HaylenScreenSceneDelegate.h"
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/HaylenScreen+Runtime.h"
 #import "runtime/apple/Screens.hpp"

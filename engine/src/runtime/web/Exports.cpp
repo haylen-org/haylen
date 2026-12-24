@@ -5,6 +5,7 @@
 #include <span>
 
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/Output.hpp"
@@ -12,7 +13,6 @@
 #include "haylen/platform/PeerConnectionsClient.hpp"
 #include "haylen/platform/WebSocketConnectionClient.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"

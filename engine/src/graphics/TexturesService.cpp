@@ -22,7 +22,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics {
 

@@ -8,8 +8,8 @@
 
 #include "audio/ChannelMap.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/port/Contract.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 

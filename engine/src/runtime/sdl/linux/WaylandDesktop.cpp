@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/linux/Glib.hpp"
 #include "runtime/linux/WaylandInputRegion.hpp"

@@ -8,7 +8,7 @@
 
 #include "gpu/vulkan/Conversions.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::vulkan {
 

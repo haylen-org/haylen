@@ -52,7 +52,7 @@
 #include "gpu/metal/UploadMemory.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::metal {
 

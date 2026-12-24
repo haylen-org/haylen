@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/HaylenConnection+Runtime.h"
 #import "runtime/apple/NativeViews.hpp"

@@ -10,7 +10,7 @@
 #include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::debug {
 

@@ -7,7 +7,7 @@
 #include "assets/ContractRequest.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::assets {
 

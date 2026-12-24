@@ -4,8 +4,8 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "io/ContractPackageReader.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::io {
 

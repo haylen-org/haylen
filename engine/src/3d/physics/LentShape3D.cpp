@@ -2,7 +2,7 @@
 
 #include "3d/physics/ContractTypes3D.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics3d {
 

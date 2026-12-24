@@ -5,7 +5,7 @@
 #include <ole2.h>
 #include <uiautomation.h>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"

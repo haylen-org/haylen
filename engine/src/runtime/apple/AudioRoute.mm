@@ -2,7 +2,7 @@
 
 #if TARGET_OS_OSX
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #else
 #import <AVFoundation/AVFoundation.h>
 

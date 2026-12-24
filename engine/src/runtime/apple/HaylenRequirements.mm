@@ -8,7 +8,7 @@
 #endif
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/HaylenRequirement+Runtime.h"
 
 using haylen::platform::BoundaryGuard;

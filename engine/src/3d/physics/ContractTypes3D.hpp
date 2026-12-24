@@ -40,7 +40,7 @@
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Ray3D.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics3d {
 

@@ -5,7 +5,7 @@
 #include <variant>
 
 #include "2d/physics/box2d/Converter2D.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d::box2d {
 

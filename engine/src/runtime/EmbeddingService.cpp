@@ -10,7 +10,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 
 namespace haylen::platform {

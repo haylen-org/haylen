@@ -11,7 +11,7 @@
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics3d {
 

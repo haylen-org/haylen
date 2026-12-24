@@ -8,7 +8,7 @@
 #import <UIKit/UIKit.h>
 #endif
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Strings.hpp"
 
 namespace haylen::platform::apple {

@@ -21,7 +21,7 @@
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::navigation3d {
 

@@ -2,8 +2,8 @@
 
 #include <string>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #import "runtime/apple/HaylenNativeViewHost.h"
 

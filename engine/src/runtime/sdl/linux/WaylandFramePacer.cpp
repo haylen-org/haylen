@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/linux/Glib.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/linux/WaylandDisplays.hpp"

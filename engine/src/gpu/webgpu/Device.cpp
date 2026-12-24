@@ -21,7 +21,7 @@
 #include "gpu/webgpu/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 // The page keeps the video frames of producers by id, in a browser that has `VideoFrame`, and WebGPU samples one as an external texture, in colors whatever the format of its planes, until the page closes the frame.
 // clang-format off

@@ -1,7 +1,7 @@
 #include "runtime/linux/Memory.hpp"
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/Glib.hpp"

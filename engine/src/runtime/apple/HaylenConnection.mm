@@ -1,6 +1,6 @@
 #import "runtime/apple/HaylenConnection+Runtime.h"
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 using haylen::platform::BoundaryGuard;
 

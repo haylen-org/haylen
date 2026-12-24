@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/platform/AudioStream.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 

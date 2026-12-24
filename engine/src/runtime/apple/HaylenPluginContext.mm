@@ -8,8 +8,8 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/PluginStreams.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/Bridge.hpp"

@@ -12,7 +12,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics3d {
 

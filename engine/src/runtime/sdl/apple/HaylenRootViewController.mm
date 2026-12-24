@@ -1,7 +1,7 @@
 #import "runtime/sdl/apple/HaylenRootViewController.h"
 
 #if (TARGET_OS_IOS && !TARGET_OS_MACCATALYST) || TARGET_OS_VISION
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/Displays.hpp"
 

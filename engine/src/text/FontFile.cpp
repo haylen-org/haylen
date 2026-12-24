@@ -8,7 +8,7 @@
 
 #include <hb-ot.h>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "text/GlyphTables.hpp"
 
 namespace haylen::text {

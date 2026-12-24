@@ -12,7 +12,7 @@
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/io/PackageReader.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 

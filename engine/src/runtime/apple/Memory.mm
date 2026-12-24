@@ -4,8 +4,8 @@
 #import <UIKit/UIKit.h>
 #endif
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
 

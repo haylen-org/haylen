@@ -9,7 +9,7 @@
 #import <UIKit/UIKit.h>
 #endif
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 
 namespace haylen::platform::apple {

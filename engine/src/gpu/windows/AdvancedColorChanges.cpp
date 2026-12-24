@@ -8,7 +8,7 @@
 
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu {
 

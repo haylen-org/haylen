@@ -1,7 +1,7 @@
 #import "runtime/apple/HaylenThemeView.h"
 
 #if !TARGET_OS_OSX
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Theme.hpp"
 
 using haylen::platform::BoundaryGuard;

@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #import "runtime/apple/HaylenTextField.h"

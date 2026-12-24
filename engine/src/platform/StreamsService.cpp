@@ -6,7 +6,7 @@
 
 #include "graphics/PlatformFrames.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/PushedFrames.hpp"
 
 namespace haylen::platform {

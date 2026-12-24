@@ -22,7 +22,7 @@
 #include <SDL3/SDL_system.h>
 
 #include "haylen/core/EngineHolds.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 
 #import "runtime/apple/BackgroundTaskFrames.hpp"

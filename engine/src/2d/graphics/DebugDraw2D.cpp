@@ -1,8 +1,8 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/text/Style.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics2d {
 

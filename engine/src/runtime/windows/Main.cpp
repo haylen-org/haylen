@@ -11,7 +11,7 @@
 
 #include <objbase.h>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/NoticesFolder.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"

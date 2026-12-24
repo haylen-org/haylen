@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/BatteryReader.hpp"
 #include "runtime/linux/Glib.hpp"

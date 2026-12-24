@@ -3,7 +3,7 @@
 #if TARGET_OS_OSX
 #include <cstdlib>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"

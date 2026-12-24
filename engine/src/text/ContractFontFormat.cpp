@@ -3,7 +3,7 @@
 #include <memory>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "text/ContractFontFace.hpp"
 
 namespace haylen::text {

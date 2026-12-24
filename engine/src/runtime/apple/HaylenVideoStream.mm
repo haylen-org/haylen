@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 using haylen::core::Log;
 using haylen::platform::BoundaryGuard;

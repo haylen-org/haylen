@@ -1,7 +1,7 @@
 #import "runtime/apple/HaylenOverlayLayer.h"
 
 #include "haylen/math/Insets.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/HaylenOverlayItem+Runtime.h"
 

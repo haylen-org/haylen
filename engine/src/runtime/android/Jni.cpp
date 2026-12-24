@@ -5,7 +5,7 @@
 #include <string>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataViewJni.h"
 #include "varn/http/AndroidHttpBridge.h"
 

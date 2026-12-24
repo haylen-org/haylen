@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "audio/ContractSoundStream.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "io/LentPackageReader.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::audio {

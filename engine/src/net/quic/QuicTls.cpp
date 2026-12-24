@@ -12,8 +12,8 @@
 #include <stdexcept>
 
 #include "haylen/core/Hex.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "net/NetworkAddress.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "varn/tls/SystemTrust.h"
 
 namespace haylen::net {

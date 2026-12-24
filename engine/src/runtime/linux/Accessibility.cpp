@@ -10,7 +10,7 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/core/Version.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"

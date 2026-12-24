@@ -5,7 +5,7 @@
 #include "3d/animation/ContractModifierPose3D.hpp"
 #include "3d/animation/ContractSkeleton3D.hpp"
 #include "core/VariantJson.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::animation3d {
 

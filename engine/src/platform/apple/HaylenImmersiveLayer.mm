@@ -2,8 +2,8 @@
 
 #include <stdexcept>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/xr/SessionClient.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/xr/Runtime.hpp"
 

@@ -7,9 +7,9 @@
 
 #include <core/Shape.h>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "math/CurveFlattener.hpp"
 #include "math/HalfFloat.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "text/FontFile.hpp"
 #include "text/OutlineDistances.hpp"
 

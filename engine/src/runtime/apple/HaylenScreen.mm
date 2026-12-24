@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"

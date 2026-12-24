@@ -12,9 +12,9 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyConnection.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "net/LobbyPlace.hpp"
 #include "net/LobbyProtocol.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
 

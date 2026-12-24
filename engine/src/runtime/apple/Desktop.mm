@@ -6,8 +6,8 @@
 #include <utility>
 
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 

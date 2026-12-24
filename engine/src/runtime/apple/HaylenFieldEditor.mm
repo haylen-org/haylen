@@ -7,7 +7,7 @@
 #include <optional>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #import "runtime/apple/Strings.hpp"
 #import "runtime/apple/TextInput.hpp"

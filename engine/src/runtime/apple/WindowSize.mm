@@ -4,7 +4,7 @@
 #import <UIKit/UIKit.h>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 
 namespace haylen::platform::apple {

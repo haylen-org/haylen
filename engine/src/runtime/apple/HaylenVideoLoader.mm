@@ -8,7 +8,7 @@
 #include <span>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Strings.hpp"
 
 using haylen::platform::BoundaryGuard;

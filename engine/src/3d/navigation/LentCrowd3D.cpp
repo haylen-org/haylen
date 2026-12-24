@@ -5,7 +5,7 @@
 #include "3d/navigation/ContractTypes3D.hpp"
 #include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::navigation3d {
 

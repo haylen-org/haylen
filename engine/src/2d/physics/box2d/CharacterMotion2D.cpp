@@ -10,7 +10,7 @@
 #include "2d/physics/box2d/Simulation2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Math.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d::box2d {
 

@@ -13,7 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/net/Failure.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
 

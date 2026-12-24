@@ -2,8 +2,8 @@
 
 #include <utility>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/TextCurve.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 
 namespace haylen::platform::linux {

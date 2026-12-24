@@ -3,7 +3,7 @@
 #include <stdexcept>
 
 #include "haylen/audio/Effect.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 

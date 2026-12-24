@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "haylen/net/WebTransport.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
 

@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <string>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "runtime/Player.hpp"

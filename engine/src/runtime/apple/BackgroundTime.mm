@@ -2,7 +2,7 @@
 
 #if !TARGET_OS_OSX
 #include "haylen/platform/BackgroundHoldsClient.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Strings.hpp"
 
 namespace haylen::platform::apple {

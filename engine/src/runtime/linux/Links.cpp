@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/Glib.hpp"

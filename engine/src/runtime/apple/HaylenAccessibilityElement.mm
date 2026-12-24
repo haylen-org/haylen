@@ -8,9 +8,9 @@
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/AccessibilityText.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/HaylenAccessibilityView.h"

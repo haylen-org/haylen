@@ -5,8 +5,8 @@
 
 #include <SDL3/SDL_mouse.h>
 
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/sdl/Runtime.hpp"
 
 namespace haylen::platform::sdl::apple {

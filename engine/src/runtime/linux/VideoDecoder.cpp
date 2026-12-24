@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::platform::linux {
 

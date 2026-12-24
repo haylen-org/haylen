@@ -7,7 +7,7 @@
 
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/Strings.hpp"

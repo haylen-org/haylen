@@ -10,7 +10,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/DisplayFrames.hpp"

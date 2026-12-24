@@ -110,6 +110,7 @@ class LuaReachTest:
             "haylen/localization/PluralRules.hpp": "The catalogs pick the plural forms of the CLDR with it, and Lua reaches them through `localization.pluralCategory`, which asks the catalogs.",
             "haylen/math/Morph2D.hpp": "The 2D renderer matches the corners of the two ends of a morph with it, which Lua makes with `graphics2d.newMorph`.",
             "haylen/net/WebRtcPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua connects players through it with `haylen.net.newWebRtcSession`.",
+            "haylen/platform/BoundaryGuard.hpp": "The entries that code of another language calls run their C++ through it, which scripts never write, and the guard of every binding turns its failures into Lua errors.",
             "haylen/platform/InputClock.hpp": "The platforms stamp the inputs with it, whose times the UI reads for the speed of a finger.",
             "haylen/platform/PixelDensityCap.hpp": "The platform caps the drawable of the window with it, which Lua asks for with `window.maxPixelDensity`.",
             "haylen/platform/SystemFont.hpp": "The runtime of a platform hands the faces of the system to the font library, which Lua reaches by its families.",

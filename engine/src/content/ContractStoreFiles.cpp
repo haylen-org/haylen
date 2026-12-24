@@ -6,7 +6,7 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::content {

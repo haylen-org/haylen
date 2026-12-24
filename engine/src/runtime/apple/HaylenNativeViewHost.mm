@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/core/ContractCallback.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 #import "runtime/apple/HaylenViewRequest+Runtime.h"

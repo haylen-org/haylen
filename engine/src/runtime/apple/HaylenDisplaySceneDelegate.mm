@@ -1,7 +1,7 @@
 #import "runtime/apple/HaylenDisplaySceneDelegate.h"
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/Displays.hpp"
 #import "runtime/apple/Outputs.hpp"

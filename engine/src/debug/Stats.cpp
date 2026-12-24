@@ -13,12 +13,12 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/net/SocketsClient.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/timers/TimersClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::debug {
 

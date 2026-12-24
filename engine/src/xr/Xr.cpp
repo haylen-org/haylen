@@ -17,7 +17,7 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::xr {
 

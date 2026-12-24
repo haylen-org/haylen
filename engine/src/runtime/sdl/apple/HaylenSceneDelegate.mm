@@ -3,8 +3,8 @@
 #if !TARGET_OS_OSX
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"

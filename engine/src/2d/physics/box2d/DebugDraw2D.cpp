@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "haylen/core/ContractValues.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d::box2d {
 

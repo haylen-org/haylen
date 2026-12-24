@@ -9,7 +9,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/windows/CompositionOverlay.hpp"
 

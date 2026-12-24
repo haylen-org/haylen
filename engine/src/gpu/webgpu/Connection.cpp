@@ -9,7 +9,7 @@
 
 #include "gpu/webgpu/Conversions.hpp"
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 // A page offers the XR device to WebGPU only through the binding of WebXR and WebGPU, and a worker has no WebXR.
 // clang-format off

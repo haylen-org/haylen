@@ -9,7 +9,7 @@
 
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 
 using haylen::core::LifetimeSource;

@@ -1,6 +1,6 @@
 #include "runtime/linux/PowerSaving.hpp"
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/Glib.hpp"
 

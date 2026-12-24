@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "haylen/core/Log.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::opengl {
 

@@ -12,8 +12,8 @@
 
 #include "core/WideText.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "platform/AccessibilityText.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/windows/AccessibilityElement.hpp"
 #include "runtime/windows/AccessibilityTree.hpp"
 

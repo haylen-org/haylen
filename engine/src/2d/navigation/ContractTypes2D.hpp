@@ -21,7 +21,7 @@
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::navigation2d {
 

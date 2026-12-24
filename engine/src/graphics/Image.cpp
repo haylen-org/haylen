@@ -14,7 +14,7 @@
 #include <utility>
 
 #include "graphics/PixelMemory.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "webp/decode.h"
 
 #define STB_IMAGE_IMPLEMENTATION

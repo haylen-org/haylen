@@ -25,9 +25,9 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/Polygon2D.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/sdl/linux/WaylandDesktop.hpp"
 #include "runtime/sdl/linux/WaylandDisplays.hpp"
 

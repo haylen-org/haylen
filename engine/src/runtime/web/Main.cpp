@@ -10,8 +10,8 @@
 #include <emscripten/emscripten.h>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/InputClock.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/sdl/Layer.hpp"

@@ -6,7 +6,7 @@
 #include <cstring>
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/Glib.hpp"
 

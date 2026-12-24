@@ -3,7 +3,7 @@
 #if !TARGET_OS_OSX && !TARGET_OS_TV
 #include <utility>
 
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 
 using haylen::platform::BoundaryGuard;
 using haylen::platform::Event;

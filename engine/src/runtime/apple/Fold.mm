@@ -2,7 +2,7 @@
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 #include "haylen/math/Rect2D.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 
 namespace haylen::platform::apple {

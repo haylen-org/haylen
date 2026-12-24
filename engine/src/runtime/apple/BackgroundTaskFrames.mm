@@ -2,7 +2,7 @@
 
 #if !TARGET_OS_OSX
 #include "haylen/core/BackgroundTasks.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 

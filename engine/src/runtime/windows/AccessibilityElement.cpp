@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "core/WideText.hpp"
-#include "platform/BoundaryGuard.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/windows/AccessibilityHostedWindow.hpp"
 #include "runtime/windows/AccessibilityRoot.hpp"
 #include "runtime/windows/AccessibilityTextRange.hpp"
