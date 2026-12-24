@@ -3,6 +3,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/SceneView.hpp"
@@ -53,9 +54,11 @@ void ScenesPlugin::start(core::Engine& engine) {
 
 // The scenes hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and nothing changes the stack once the app stopped.
 void ScenesPlugin::stop(core::Engine&) {
-    manager.close();
+    core::FailureList failures;
+    failures.attempt([this] { manager.close(); });
     typesService.clear();
     effectsService.stop();
+    failures.raise();
 }
 
 // A change plays on real time, so it asks for the frames of an app that redraws on change until it ends.

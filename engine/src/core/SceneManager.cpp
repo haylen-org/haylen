@@ -137,13 +137,15 @@ bool SceneManager::isPreloaded(const Scene& scene) const {
     return std::ranges::any_of(preloaded, [&scene](const std::shared_ptr<Scene>& candidate) { return candidate.get() == &scene; });
 }
 
-// The views of the last frame still hold their scenes, which must go while the plugins that made them still run.
+// The views of the last frame still hold their scenes, which must go while the plugins that made them still run, also when a scene fails to leave.
 void SceneManager::close() {
     closed = true;
-    clear();
+    FailureList failures;
+    failures.attempt([this] { clear(); });
     views.clear();
     openedView.reset();
     plainView.scenes.clear();
+    failures.raise();
 }
 
 void SceneManager::clear() {
