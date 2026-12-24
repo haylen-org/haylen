@@ -136,6 +136,7 @@ TEST_F(AnimatedBatches2DServiceTest, ACallThatFailsLeavesTheCrowdAsItWas) {
     EXPECT_EQ(readFailure([&] { batches.remove(crowd, std::array{1U, 0U, 1U}); }), "The list of sprites to remove names the sprite 1 twice.");
     EXPECT_EQ(readFailure([&] { batches.play(crowd, std::array{0U, 3U}, "fall"); }), "The animated batch has no sprite 3. It holds 3 sprites, counted from 0.");
     EXPECT_EQ(readFailure([&] { batches.play(crowd, std::array{0U}, "swim"); }), "The animated batch has no animation \"swim\".");
+    EXPECT_EQ(readFailure([&] { batches.listen(crowd, {}, 0); }), "A listener of an animated batch needs a callback.");
     EXPECT_EQ(batches.getCount(crowd), 3U);
     EXPECT_EQ(batches.get(crowd, 0).animation, "walk");
     EXPECT_NE(readFailure([&] { batches.step(crowd, 1); }).find("\"update\" moves it"), std::string::npos);
