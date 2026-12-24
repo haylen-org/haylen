@@ -68,20 +68,22 @@ World::~World() {
 
 // The helpers that hold parts of the simulation let go of them first, while the simulation still lives.
 void World::destroy() noexcept {
-    if (simulation == nullptr) {
+    if (simulation == nullptr || ending) {
         return;
     }
 
     finishReads();
-    while (!destroyHooks.empty()) {
-        const std::function<void()> hook = std::move(destroyHooks.front().second);
-        destroyHooks.erase(destroyHooks.begin());
-        hook();
+    ending = true;
+    while (std::exchange(destroyHooksWait, false)) {
+        destroyHooks.emit();
     }
+
+    destroyHooks.clear();
 
     WorldSlots::release(key);
     key = 0;
-    hooks.clear();
+    beforeHooks.clear();
+    afterHooks.clear();
     originHooks.clear();
     breakables.clear();
     softAttachments.clear();
@@ -265,7 +267,7 @@ void World::step(float deltaSeconds) {
     checkLive();
     checkStepTime(deltaSeconds);
     const SteppingScope scope(stepping);
-    runHooks(StepPhase::Before, deltaSeconds);
+    beforeHooks.emit(deltaSeconds);
     if (simulation == nullptr) {
         return;
     }
@@ -288,7 +290,7 @@ void World::step(float deltaSeconds) {
         recordMotion();
     }
 
-    runHooks(StepPhase::After, deltaSeconds);
+    afterHooks.emit(deltaSeconds);
 }
 
 void World::checkJointBodies(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) const {
@@ -379,46 +381,23 @@ void World::breakJoints() {
     }
 }
 
-std::uint64_t World::addStepHook(StepPhase phase, StepHook hook) {
+core::Connection World::addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner) {
     checkLive();
-    const std::uint64_t id = nextHook++;
-    hooks.push_back(std::make_shared<Hook>(Hook{.id = id, .phase = phase, .function = std::move(hook)}));
-    return id;
+    core::Signal<float>& hooks = phase == StepPhase::Before ? beforeHooks : afterHooks;
+    return hooks.connect(std::move(hook), {.owner = std::move(owner)});
 }
 
-void World::removeStepHook(std::uint64_t id) {
-    const auto found = std::ranges::find_if(hooks, [id](const std::shared_ptr<Hook>& hook) { return hook->id == id; });
-    if (found == hooks.end()) {
-        return;
-    }
-
-    (*found)->removed = true;
-    hooks.erase(found);
-}
-
-std::uint64_t World::addDestroyHook(std::function<void()> hook) {
+core::Connection World::addDestroyHook(std::function<void()> hook, core::Lifetime owner) {
     checkLive();
-    const std::uint64_t id = nextHook++;
-    destroyHooks.emplace_back(id, std::move(hook));
-    return id;
+    destroyHooksWait = true;
+    return destroyHooks.connect(std::move(hook), {.once = true, .owner = std::move(owner)});
 }
 
-void World::removeDestroyHook(std::uint64_t id) {
-    std::erase_if(destroyHooks, [id](const std::pair<std::uint64_t, std::function<void()>>& each) { return each.first == id; });
-}
-
-std::uint64_t World::addOriginHook(OriginHook hook) {
+core::Connection World::addOriginHook(OriginHook hook, core::Lifetime owner) {
     checkLive();
-    const std::uint64_t id = nextHook++;
-    originHooks.emplace_back(id, std::move(hook));
-    return id;
+    return originHooks.connect(std::move(hook), {.owner = std::move(owner)});
 }
 
-void World::removeOriginHook(std::uint64_t id) {
-    std::erase_if(originHooks, [id](const std::pair<std::uint64_t, OriginHook>& each) { return each.first == id; });
-}
-
-// A hook may add or remove hooks, so the hooks run from a copy, and a hook that a hook before it removed or a destroyed world stops the run.
 void World::shiftOrigin(math::Vec3 offset) {
     if (!offset.isFinite()) {
         throw std::invalid_argument("The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
@@ -449,15 +428,7 @@ void World::shiftOrigin(math::Vec3 offset) {
         motion.current.position -= offset;
     }
 
-    const std::vector<std::pair<std::uint64_t, OriginHook>> running = originHooks;
-    for (const auto& [id, hook] : running) {
-        const bool present = std::ranges::any_of(originHooks, [id](const std::pair<std::uint64_t, OriginHook>& each) { return each.first == id; });
-        if (simulation == nullptr || !present) {
-            continue;
-        }
-
-        hook(offset);
-    }
+    originHooks.emit(offset);
 }
 
 // The simulation moves by floats, which hold a move of whole meters exactly up to thousands of kilometers, so a longer or a finer one takes a few moves until nothing is left.
@@ -471,21 +442,6 @@ void World::setOrigin(math::DVec3 value) {
     }
 
     origin = value;
-}
-
-// A hook may add, remove or run hooks and destroy the world, so the phase runs a snapshot of them, holding each one while it runs, and stops once the world is gone.
-void World::runHooks(StepPhase phase, float deltaSeconds) {
-    const std::size_t base = runningHooks.size();
-    const RunningScope scope(runningHooks, base);
-    runningHooks.insert(runningHooks.end(), hooks.begin(), hooks.end());
-    const std::size_t end = runningHooks.size();
-
-    for (std::size_t index = base; index < end && simulation != nullptr; ++index) {
-        const std::shared_ptr<Hook> hook = runningHooks[index];
-        if (!hook->removed && hook->phase == phase) {
-            hook->function(deltaSeconds);
-        }
-    }
 }
 
 // A body that moved in the step before keeps its transform of that step as the previous one, and a body seen moving for the first time starts from where it is.

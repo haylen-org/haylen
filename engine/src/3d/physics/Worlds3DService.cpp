@@ -54,9 +54,9 @@ void Worlds3DService::listWorlds(HaylenSink sink) noexcept {
 HaylenHandle Worlds3DService::addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) {
     const std::shared_ptr<World> found = require(world);
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    const std::uint64_t id = found->addStepHook(ContractTypes3D::toEnum<World::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
+    const core::Connection step = found->addStepHook(ContractTypes3D::toEnum<World::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
 
-    const HaylenHandle handle = hooks.add({.world = found, .id = id, .ending = {}});
+    const HaylenHandle handle = hooks.add({.step = step, .ending = {}});
     hooks.find(handle)->ending = lifetime.onEnd([this, handle] { dropHook(handle); });
     return handle;
 }
@@ -88,9 +88,7 @@ void Worlds3DService::dropHook(HaylenHandle hook) noexcept {
 
 void Worlds3DService::endHook(Hook& hook) noexcept {
     hook.ending.disconnect();
-    if (const std::shared_ptr<World> world = hook.world.lock(); world != nullptr && !world->isDestroyed()) {
-        world->removeStepHook(hook.id);
-    }
+    hook.step.disconnect();
 }
 
 } // namespace haylen::physics3d

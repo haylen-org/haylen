@@ -56,9 +56,9 @@ void Worlds2DService::listWorlds(HaylenSink sink) noexcept {
 HaylenHandle Worlds2DService::addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) {
     const std::shared_ptr<World2D> found = require(world);
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    const std::uint64_t id = found->addStepHook(ContractTypes2D::toEnum<World2D::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
+    const core::Connection step = found->addStepHook(ContractTypes2D::toEnum<World2D::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
 
-    const HaylenHandle handle = hooks.add({.world = found, .id = id, .ending = {}});
+    const HaylenHandle handle = hooks.add({.step = step, .ending = {}});
     hooks.find(handle)->ending = lifetime.onEnd([this, handle] { dropHook(handle); });
     return handle;
 }
@@ -116,9 +116,7 @@ void Worlds2DService::dropHelper(HaylenHandle helper) noexcept {
 
 void Worlds2DService::endHook(Hook& hook) noexcept {
     hook.ending.disconnect();
-    if (const std::shared_ptr<World2D> world = hook.world.lock(); world != nullptr && !world->isDestroyed()) {
-        world->removeStepHook(hook.id);
-    }
+    hook.step.disconnect();
 }
 
 // The world lets the helper go before the helper ends.

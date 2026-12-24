@@ -6,6 +6,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -76,8 +77,8 @@ class RigidCharacter3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t ending = 0;
+    core::Connection hook;
+    core::Connection ending;
     std::unique_ptr<RigidCharacterMotion3D> motion;
     Body body;
 };

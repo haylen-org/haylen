@@ -255,8 +255,8 @@ TEST(Physics2DTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerE
         end)
         after = world:addStepHook('after', function() order[#order + 1] = 'after ' .. tostring(ball.linearVelocity.x > 0) end, {owner = owner})
         world:step(0.5)
-        world:removeStepHook(before)
-        world:removeStepHook(before)
+        before:disconnect()
+        before:disconnect()
         world:step(0.5)
         owner = nil
         collectgarbage()

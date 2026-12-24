@@ -45,8 +45,7 @@ void GltfPhysics3D::destroy() noexcept {
     }
 
     valid = false;
-    world.removeStepHook(hook);
-    hook = 0;
+    hook.disconnect();
     if (!world.isDestroyed()) {
         for (const Follower& each : followers) {
             world.changeSimulation().removeIgnoredPair(each.sensor.getId(), each.body.getId());

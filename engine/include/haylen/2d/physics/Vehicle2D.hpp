@@ -13,6 +13,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -120,7 +121,7 @@ class Vehicle2D final : public WorldHelper2D {
     float brake = 0.0F;
     float driveTorque = 0.0F;
     float brakeTorque = 0.0F;
-    std::uint64_t hook = 0;
+    core::Connection hook;
 };
 
 } // namespace haylen::physics2d

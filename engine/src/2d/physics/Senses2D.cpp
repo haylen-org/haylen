@@ -27,14 +27,13 @@ Senses2D::~Senses2D() {
 }
 
 void Senses2D::destroy() noexcept {
-    if (hook == 0) {
+    if (destroyed) {
         return;
     }
 
-    world.removeStepHook(hook);
-    world.removeDestroyHook(destroyHook);
-    hook = 0;
-    destroyHook = 0;
+    destroyed = true;
+    hook.disconnect();
+    destroyHook.disconnect();
     for (Sight2D* sight : sights) {
         sight->senses = nullptr;
     }
@@ -48,7 +47,7 @@ void Senses2D::destroy() noexcept {
 }
 
 void Senses2D::requireLive() const {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The senses of the 2D physics world were destroyed.");
     }
 }

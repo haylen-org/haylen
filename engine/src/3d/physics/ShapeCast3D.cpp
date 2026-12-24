@@ -29,10 +29,9 @@ ShapeCast3D::~ShapeCast3D() {
 }
 
 void ShapeCast3D::destroy() noexcept {
-    world.removeStepHook(hook);
-    hook = 0;
-    world.removeOriginHook(originHook);
-    originHook = 0;
+    destroyed = true;
+    hook.disconnect();
+    originHook.disconnect();
     hit.reset();
 }
 
@@ -45,7 +44,7 @@ void ShapeCast3D::checkShape(const std::shared_ptr<const CollisionShape3D>& valu
 }
 
 void ShapeCast3D::update() {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The shape cast was destroyed.");
     }
 

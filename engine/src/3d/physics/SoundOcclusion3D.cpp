@@ -30,14 +30,13 @@ SoundOcclusion3D::~SoundOcclusion3D() {
 }
 
 void SoundOcclusion3D::destroy() noexcept {
-    if (hook == 0) {
+    if (destroyed) {
         return;
     }
 
-    world.removeStepHook(hook);
-    world.removeDestroyHook(ending);
-    hook = 0;
-    ending = 0;
+    destroyed = true;
+    hook.disconnect();
+    ending.disconnect();
     for (const Followed& followed : voices) {
         clear(followed.voice);
     }
@@ -72,7 +71,7 @@ void SoundOcclusion3D::setOptions(Options value) {
 }
 
 void SoundOcclusion3D::add(HaylenHandle voice) {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The 3D sound occlusion was destroyed.");
     }
 

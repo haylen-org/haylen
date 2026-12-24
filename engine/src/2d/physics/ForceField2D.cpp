@@ -33,7 +33,7 @@ ForceField2D::~ForceField2D() {
 
 // The bodies that sleep in the field rest on what it does to them, such as a crate that floats in water, so they wake and fall once it goes.
 void ForceField2D::destroy() {
-    if (hook == 0) {
+    if (destroyed) {
         return;
     }
 
@@ -42,8 +42,8 @@ void ForceField2D::destroy() {
     }
 
     world.removeHelper(*this);
-    world.removeStepHook(hook);
-    hook = 0;
+    destroyed = true;
+    hook.disconnect();
     bodyCount = 0;
 }
 

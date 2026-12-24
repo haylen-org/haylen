@@ -26,8 +26,10 @@
 #include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/2d/physics/WorldStats2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -96,7 +98,7 @@ class World2D final {
     World2D& operator=(const World2D&) = delete;
 
     // Ends the simulation at once with its bodies, shapes, joints and step hooks, before the last owner lets the object go. Every handle of the world turns invalid, and every later call that needs the simulation throws `std::logic_error`. Destroying a destroyed world does nothing.
-    void destroy();
+    void destroy() noexcept;
     [[nodiscard]] bool isDestroyed() const noexcept {
         return simulation == nullptr;
     }
@@ -110,13 +112,11 @@ class World2D final {
     // Releases the length limits of the ropes that lost a link, runs the hooks before the step, advances the simulation, which breaks the joints loaded beyond their limits, and runs the hooks after the step.
     void step(float deltaSeconds);
 
-    // Adds a function that runs at the given phase of every step until it is removed or the world is destroyed, which is how vehicles, force fields and fluids act on the world, and returns its id. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those removed since.
-    std::uint64_t addStepHook(StepPhase phase, StepHook hook);
-    void removeStepHook(std::uint64_t id);
+    // Adds a function that runs at the given phase of every step until its connection or its owner ends or the world is destroyed, which is how vehicles, force fields and fluids act on the world. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those that ended since. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
+    core::Connection addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner = {});
 
-    // Adds a function that runs once when the world ends, before its simulation goes, which is how what acts on the world, such as its senses, ends with it. A function may remove functions, which then never run. Removing a function that the world does not hold does nothing.
-    std::uint64_t addDestroyHook(std::function<void()> hook);
-    void removeDestroyHook(std::uint64_t id);
+    // Adds a function that runs once when the world ends, before its simulation goes, which is how what acts on the world, such as its senses, ends with it. A function may disconnect other functions, which then never run, and a function added while the world ends runs after them. A function must not let an exception escape, since the end of a world cannot fail. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
+    core::Connection addDestroyHook(std::function<void()> hook, core::Lifetime owner = {});
 
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener2D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
     void addContactListener(ContactListener2D& listener);
@@ -309,29 +309,6 @@ class World2D final {
         World2D& world;
     };
 
-    struct Hook {
-        std::uint64_t id = 0;
-        StepPhase phase = StepPhase::Before;
-        StepHook function;
-        bool removed = false;
-    };
-
-    // Drops the hooks a phase took into the shared list of running hooks when the phase ends, even when a hook throws.
-    class RunningScope final {
-      public:
-        RunningScope(std::vector<std::shared_ptr<Hook>>& list, std::size_t size) noexcept : entries(list), base(size) {}
-        ~RunningScope() {
-            entries.resize(base);
-        }
-
-        RunningScope(const RunningScope&) = delete;
-        RunningScope& operator=(const RunningScope&) = delete;
-
-      private:
-        std::vector<std::shared_ptr<Hook>>& entries;
-        std::size_t base;
-    };
-
     // A joint that holds only while every joint of its chain holds, such as the length limit of a rope, which goes once any link of the rope is cut or broken.
     struct ChainTie {
         std::uint64_t joint = 0;
@@ -384,7 +361,6 @@ class World2D final {
 
     void tieToChain(const Joint2D& joint, std::span<const Joint2D> chain);
     void releaseBrokenChains();
-    void runHooks(StepPhase phase, float deltaSeconds);
     void collectJointBreaks();
     void recordMotion();
     void readContacts(Simulation2D::Event kind, std::vector<ContactEvent2D>& target) const;
@@ -406,12 +382,13 @@ class World2D final {
     mutable Events events;
     std::vector<JointBreak> jointBreaks;
     std::vector<std::uint64_t> destroyedBodies;
-    std::vector<std::shared_ptr<Hook>> hooks;
-    std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
+    core::Signal<float> beforeHooks;
+    core::Signal<float> afterHooks;
+    core::Signal<> destroyHooks;
 
-    // The hooks of the phases that run, which every phase reuses, so a step allocates nothing once it has grown. A phase that a hook starts by stepping the world again takes its hooks above those of the phase it interrupts.
-    std::vector<std::shared_ptr<Hook>> runningHooks;
-    std::uint64_t nextHook = 1;
+    // Whether a hook of the end waits for its call, and whether the world ends now or ended.
+    bool destroyHooksWait = false;
+    bool ending = false;
     std::vector<ChainTie> chainTies;
     std::vector<Motion> motions;
     std::vector<Simulation2D::Move> moves;

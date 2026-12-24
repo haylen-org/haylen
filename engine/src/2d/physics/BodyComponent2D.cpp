@@ -161,7 +161,7 @@ BodyEvents2D::Signals& BodyComponent2D::Pool::getSignals(std::size_t index) {
 
 void BodyComponent2D::Pool::attach(const std::shared_ptr<World2D>& world) {
     if (attached) {
-        attached->removeStepHook(stepHook);
+        stepHook.disconnect();
     }
 
     attached = world;

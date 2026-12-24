@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -52,8 +51,7 @@ class Worlds2DService final : public Worlds2DProvider {
 
   private:
     struct Hook {
-        std::weak_ptr<World2D> world;
-        std::uint64_t id = 0;
+        core::Connection step;
         core::Connection ending;
     };
 

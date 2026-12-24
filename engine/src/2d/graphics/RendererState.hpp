@@ -50,6 +50,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteFlip.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -291,10 +292,8 @@ struct RendererState {
     // Turns the layout of every text draw into instances, reusing its batches from draw to draw.
     TextPainter painter;
 
-    // The canvas overlays by id, the copy of them that runs as a canvas closes, and whether they are drawing, which keeps them from running inside each other. The copy shares the functions, so taking it allocates nothing once it has grown.
-    std::vector<std::pair<std::uint64_t, std::shared_ptr<const Renderer2D::CanvasOverlay>>> overlays;
-    std::vector<std::shared_ptr<const Renderer2D::CanvasOverlay>> overlaySnapshot;
-    std::uint64_t nextOverlay = 1;
+    // The canvas overlays, which run as a canvas closes, and whether they are drawing, which keeps them from running inside each other.
+    core::Signal<Renderer2D&> overlays;
     bool drawingOverlays = false;
 
     math::Rect2D pixelRect{};

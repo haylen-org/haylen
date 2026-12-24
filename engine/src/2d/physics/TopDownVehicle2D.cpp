@@ -25,7 +25,7 @@ TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : wo
 
 TopDownVehicle2D::~TopDownVehicle2D() {
     world.removeHelper(*this);
-    world.removeStepHook(hook);
+    hook.disconnect();
     destroy();
 }
 

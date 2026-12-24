@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -33,7 +34,7 @@ class Grabber3D final {
     // Stops the grabber at once and lets go of what it holds. Destroying a destroyed grabber does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Takes the first body that the ray hits, such as the ray under the pointer, when that body is dynamic, holds it by the point it hit and aims at that point, and tells whether it took one. Throws as `World::raycast` does for the ray.
@@ -75,8 +76,9 @@ class Grabber3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t originHook = 0;
+    core::Connection hook;
+    core::Connection originHook;
+    bool destroyed = false;
     std::optional<Body> held;
 
     // The point that the grabber holds, in the space of the body, from its position.

@@ -30,10 +30,9 @@ Raycast3D::~Raycast3D() {
 }
 
 void Raycast3D::destroy() noexcept {
-    world.removeStepHook(hook);
-    hook = 0;
-    world.removeOriginHook(originHook);
-    originHook = 0;
+    destroyed = true;
+    hook.disconnect();
+    originHook.disconnect();
     hit.reset();
 }
 
@@ -63,7 +62,7 @@ math::Ray3D Raycast3D::getRay() const {
 }
 
 void Raycast3D::update() {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The ray cast was destroyed.");
     }
 

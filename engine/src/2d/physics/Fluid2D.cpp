@@ -594,7 +594,7 @@ Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), option
 
 Fluid2D::~Fluid2D() {
     world.removeHelper(*this);
-    world.removeStepHook(hook);
+    hook.disconnect();
 }
 
 bool Fluid2D::spawn(math::Vec2 position, math::Vec2 velocity) {

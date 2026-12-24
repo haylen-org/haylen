@@ -11,6 +11,7 @@
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
 
 namespace haylen::physics3d {
 
@@ -42,7 +43,7 @@ class SoundOcclusion3D final {
     // Stops the occlusion at once, before the object goes, and lets every voice it followed sound unoccluded. Destroying a destroyed occlusion does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     [[nodiscard]] const Options& getOptions() const noexcept {
@@ -89,8 +90,9 @@ class SoundOcclusion3D final {
     World& world;
     audio::MixerClient mixer;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t ending = 0;
+    core::Connection hook;
+    core::Connection ending;
+    bool destroyed = false;
     std::vector<Followed> voices;
     std::vector<math::Vec3> targets;
     RayBatch3D batch;

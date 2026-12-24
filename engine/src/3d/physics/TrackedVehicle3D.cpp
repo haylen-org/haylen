@@ -36,8 +36,7 @@ void TrackedVehicle3D::destroy() noexcept {
         return;
     }
 
-    world.removeDestroyHook(ending);
-    ending = 0;
+    ending.disconnect();
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());

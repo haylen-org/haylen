@@ -19,6 +19,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -148,7 +149,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         nodes2d::NodeTree2D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<World2D> attached;
-        std::uint64_t stepHook = 0;
+        core::Connection stepHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;

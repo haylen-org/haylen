@@ -9,6 +9,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
@@ -69,7 +70,7 @@ class Fracture3D final {
     // Stops the fracture at once. The bodies and pieces stay in the world. Destroying a destroyed fracture does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Makes a dynamic body of the world breakable, replacing what it had. Throws `std::invalid_argument` for a body that is not a live dynamic body of the world, an energy that is not positive and finite, cuts outside 1 to `kMaxCuts`, pieces without a shape, of another backend or not finite, and a body without pieces whose shape cannot be cut.
@@ -132,7 +133,8 @@ class Fracture3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
+    core::Connection hook;
+    bool destroyed = false;
     math::Random random;
     std::vector<Entry> entries;
     std::vector<LivePiece> pieces;

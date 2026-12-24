@@ -35,6 +35,7 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -1150,12 +1151,12 @@ TEST(Renderer2DTest, RunsCanvasOverlaysWithoutAllocating) {
 
     const std::array<float, 16> corners{};
     // clang-format off
-    const std::uint64_t overlay = renderer.addCanvasOverlay([corners](Renderer2D& drawing) {
+    core::Connection overlay = renderer.addCanvasOverlay([corners](Renderer2D& drawing) {
         drawing.drawRect({corners[0], corners[1], 4.0F, 4.0F}, math::Color::white());
     });
     // clang-format on
     EXPECT_EQ(measure(), empty);
-    renderer.removeCanvasOverlay(overlay);
+    overlay.disconnect();
 }
 
 // Once its storage has grown, a frame that draws every kind of draw allocates no more than an empty frame, so the renderer, the text painter and the submission reuse what they hold.

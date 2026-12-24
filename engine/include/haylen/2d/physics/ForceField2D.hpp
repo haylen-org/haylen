@@ -12,6 +12,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -85,7 +86,7 @@ class ForceField2D final : public WorldHelper2D {
     // Stops the field for good, which also happens when it is destroyed.
     void destroy();
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Returns the bounds of the area and the number of bodies the field pushed in the last step.
@@ -126,7 +127,8 @@ class ForceField2D final : public WorldHelper2D {
     // The dynamic parts in the bounds of the area, in the world, sorted by their bodies.
     std::vector<Simulation2D::Part> targets;
     std::size_t bodyCount = 0;
-    std::uint64_t hook = 0;
+    core::Connection hook;
+    bool destroyed = false;
 };
 
 } // namespace haylen::physics2d

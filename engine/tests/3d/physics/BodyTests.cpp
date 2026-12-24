@@ -15,6 +15,8 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -383,7 +385,7 @@ TEST_F(PhysicsBody3DTest, RunsItsStepHooksAroundEachStep) {
     Body body = world.addBody({.shape = ball, .linearDamping = 0.0F});
     std::vector<std::string> calls;
     // clang-format off
-    const std::uint64_t before = world.addStepHook(World::StepPhase::Before, [&](float) {
+    core::Connection before = world.addStepHook(World::StepPhase::Before, [&](float) {
         calls.emplace_back("before");
         body.applyForce({body.getMass(), 0.0F, 0.0F});
     });
@@ -393,11 +395,29 @@ TEST_F(PhysicsBody3DTest, RunsItsStepHooksAroundEachStep) {
     EXPECT_EQ(calls, (std::vector<std::string>{"before", "after"}));
     EXPECT_NEAR(body.getLinearVelocity().x, kStep, 1.0e-5F);
 
-    world.removeStepHook(before);
+    before.disconnect();
     world.addStepHook(World::StepPhase::Before, [&](float) { world.destroy(); });
     world.step(kStep);
     EXPECT_TRUE(world.isDestroyed());
     EXPECT_EQ(calls.size(), 2U);
+}
+
+TEST_F(PhysicsBody3DTest, RunsNoHookWhoseOwnerEnded) {
+    World world({}, backend);
+    std::vector<std::string> calls;
+    core::LifetimeSource owner;
+    world.addStepHook(World::StepPhase::Before, [&owner](float) { owner.end(); });
+    world.addStepHook(World::StepPhase::Before, [&calls](float) { calls.emplace_back("step"); }, owner.getLifetime());
+    world.addOriginHook([&calls](math::Vec3) { calls.emplace_back("origin"); }, owner.getLifetime());
+    world.addDestroyHook([&calls] { calls.emplace_back("end"); }, owner.getLifetime());
+
+    // What starts to act on the world while it ends still hears the end.
+    world.addDestroyHook([&world, &calls] { world.addDestroyHook([&calls] { calls.emplace_back("late end"); }); });
+
+    world.step(kStep);
+    world.shiftOrigin({8.0F, 0.0F, 0.0F});
+    world.destroy();
+    EXPECT_EQ(calls, (std::vector<std::string>{"late end"}));
 }
 
 TEST_F(PhysicsBody3DTest, TurnsItsHandlesInvalidOnceTheBodyOrItsWorldGoes) {

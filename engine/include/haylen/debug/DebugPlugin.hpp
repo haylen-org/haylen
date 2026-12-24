@@ -446,7 +446,7 @@ class DebugPlugin final : public core::Plugin {
     platform::CrashReportsClient crashReports;
     debug::Counters lastRendering;
     std::uint64_t listener = 0;
-    std::uint64_t overlay = 0;
+    core::Connection overlay;
     std::optional<input::Key> toggleKey = input::Key::F3;
     std::optional<input::Key> drawKey = input::Key::F4;
     debug::StatsDisplay::Mode statsMode = debug::StatsDisplay::Mode::Off;

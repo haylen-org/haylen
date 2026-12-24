@@ -71,8 +71,9 @@ template <typename... Args> class Signal final {
         }
 
         // Slots connected during an emit wait outside the list the emit walks.
-        std::vector<std::shared_ptr<Entry>>& destination = state->emitting > 0 ? state->added : state->entries;
-        insertByPriority(destination, entry);
+        const bool waits = state->emitting > 0;
+        insertByPriority(waits ? state->added : state->entries, entry);
+        state->changed = state->changed || waits;
         return Connection(std::weak_ptr<Connection::Link>(entry));
     }
 
@@ -111,6 +112,7 @@ template <typename... Args> class Signal final {
         }
 
         state->added.clear();
+        state->changed = state->emitting > 0;
 
         if (state->emitting == 0) {
             state->entries.clear();
@@ -198,6 +200,7 @@ template <typename... Args> class Signal final {
             connected = false;
 
             if (const std::shared_ptr<State> owning = signal.lock()) {
+                owning->changed = true;
                 owning->compact();
             }
         }
@@ -219,19 +222,25 @@ template <typename... Args> class Signal final {
         int emitting = 0;
         bool blocked = false;
 
+        // Whether a slot left or waits to join, so an emit of a signal that stays as it was only calls its slots.
+        bool changed = false;
+
         void dropEnded() {
             for (const std::shared_ptr<Entry>& entry : entries) {
                 entry->connected = entry->connected && !entry->owner.isEnded();
             }
 
+            changed = true;
             compact();
         }
 
         // Removes disconnected slots and merges the slots connected during emits, unless an emit is still walking the list.
         void compact() {
-            if (emitting > 0) {
+            if (emitting > 0 || !changed) {
                 return;
             }
+
+            changed = false;
 
             // The slots that leave go only once the list is whole again, since one that owns a connection of the same signal disconnects it as it goes.
             const auto kept = std::stable_partition(entries.begin(), entries.end(), [](const std::shared_ptr<Entry>& entry) { return entry->connected; });

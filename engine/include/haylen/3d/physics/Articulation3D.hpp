@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -230,8 +231,8 @@ class Articulation3D final {
     math::Vec3 givenAngular{};
     float sleepTime = 0.0F;
     bool awake = true;
-    std::uint64_t ending = 0;
-    std::uint64_t origin = 0;
+    core::Connection ending;
+    core::Connection origin;
     bool destroyed = false;
 };
 

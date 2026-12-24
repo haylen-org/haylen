@@ -13,6 +13,7 @@
 #include "haylen/2d/tiled/Layer.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -34,7 +35,7 @@ class TileCollision2D final {
         return *map;
     }
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Returns the bodies in map order. The body of a tile layer stays while the layer does, even without shapes, so the tiles that edits place later collide on it.
@@ -79,7 +80,8 @@ class TileCollision2D final {
     std::shared_ptr<const tiled::Map2D> map;
     std::map<std::uint32_t, Entry> entries;
     std::uint64_t revision = 0;
-    std::uint64_t hook = 0;
+    core::Connection hook;
+    bool destroyed = false;
 };
 
 } // namespace haylen::physics2d

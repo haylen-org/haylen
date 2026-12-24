@@ -28,8 +28,10 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -150,13 +152,11 @@ class World final {
     // Runs the hooks before the step, solves the articulations, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
 
-    // Adds a function that runs at the given phase of every step until it is removed or the world is destroyed, which is how helpers act on the world in C++, and returns its id. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those removed since.
-    std::uint64_t addStepHook(StepPhase phase, StepHook hook);
-    void removeStepHook(std::uint64_t id);
+    // Adds a function that runs at the given phase of every step until its connection or its owner ends or the world is destroyed, which is how helpers act on the world in C++. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those that ended since. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
+    core::Connection addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner = {});
 
-    // Adds a function that runs once when the world ends, before its simulation goes, which is how a helper that holds a part of the simulation, such as the motion of a vehicle or a character, lets go of it, so the helper turns invalid with its world instead of reaching into a simulation that is gone. A function may remove functions, which then never run. Removing a function that the world does not hold does nothing.
-    std::uint64_t addDestroyHook(std::function<void()> hook);
-    void removeDestroyHook(std::uint64_t id);
+    // Adds a function that runs once when the world ends, before its simulation goes, which is how a helper that holds a part of the simulation, such as the motion of a vehicle or a character, lets go of it, so the helper turns invalid with its world instead of reaching into a simulation that is gone. A function may disconnect other functions, which then never run, and a function added while the world ends runs after them. A function must not let an exception escape, since the end of a world cannot fail. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
+    core::Connection addDestroyHook(std::function<void()> hook, core::Lifetime owner = {});
 
     // Moves the origin of the world to the point at the offset: every body, soft body, character and joint moves by the opposite of the offset without waking or changing its velocity, the transforms that interpolation keeps move with them, and the origin hooks move the points that helpers keep in the world, such as the place of a force field. A world that reaches far from its origin moves it back near the camera, since floats lose precision far from it, and the physics world of a `nodes::World` moves with the origin of its 3D tree, through `nodes3d::NodeTree3D::shiftOrigin`. Throws `std::invalid_argument` for an offset that is not finite, and `std::logic_error` inside a step and once the world is destroyed.
     void shiftOrigin(math::Vec3 offset);
@@ -172,9 +172,8 @@ class World final {
         return stepping;
     }
 
-    // Adds a function that the world calls with the offset of every shift of its origin, once the bodies moved, and returns its id for `removeOriginHook`. Throws `std::logic_error` once the world is destroyed.
-    std::uint64_t addOriginHook(OriginHook hook);
-    void removeOriginHook(std::uint64_t id);
+    // Adds a function that the world calls with the offset of every shift of its origin, once the bodies moved, until its connection or its owner ends or the world is destroyed. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
+    core::Connection addOriginHook(OriginHook hook, core::Lifetime owner = {});
 
     // Copies the transform of every body into the values, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, or moves every body to them, which syncs thousands of models with their bodies in one call. With a blend from 0 to 1, a world that interpolates gives each body between its transforms of the last two steps. Every body must be a live body of the world, and the values must hold seven floats for each one. Throws `std::invalid_argument` otherwise, and `std::logic_error` for a blend in a world that does not interpolate.
     void readTransforms(std::span<const Body> bodies, std::span<float> values, std::optional<float> blend = std::nullopt) const;
@@ -337,29 +336,6 @@ class World final {
         BreakLimits limits;
     };
 
-    struct Hook {
-        std::uint64_t id = 0;
-        StepPhase phase = StepPhase::Before;
-        StepHook function;
-        bool removed = false;
-    };
-
-    // Drops the hooks a phase took into the shared list of running hooks when the phase ends, even when a hook throws.
-    class RunningScope final {
-      public:
-        RunningScope(std::vector<std::shared_ptr<Hook>>& list, std::size_t size) noexcept : entries(list), base(size) {}
-        ~RunningScope() {
-            entries.resize(base);
-        }
-
-        RunningScope(const RunningScope&) = delete;
-        RunningScope& operator=(const RunningScope&) = delete;
-
-      private:
-        std::vector<std::shared_ptr<Hook>>& entries;
-        std::size_t base;
-    };
-
     // Marks that the world runs a step while it lives, inside the step of a hook too.
     class SteppingScope final {
       public:
@@ -441,7 +417,6 @@ class World final {
     // Sorts the events of the last step of the simulation into the lists of the world.
     void collectEvents();
     [[nodiscard]] ContactEvent3D makeContact(const Simulation::Event& event);
-    void runHooks(StepPhase phase, float deltaSeconds);
     void recordMotion();
     [[nodiscard]] Body::Transform blendMotion(Simulation::BodyId id, float blend) const;
     void checkTransforms(std::span<const Body> bodies, std::size_t valueCount) const;
@@ -496,11 +471,14 @@ class World final {
     float lastStep = 0.0F;
     std::size_t bodyCount = 0;
 
-    std::vector<std::shared_ptr<Hook>> hooks;
-    std::vector<std::shared_ptr<Hook>> runningHooks;
-    std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
-    std::vector<std::pair<std::uint64_t, OriginHook>> originHooks;
-    std::uint64_t nextHook = 1;
+    core::Signal<float> beforeHooks;
+    core::Signal<float> afterHooks;
+    core::Signal<math::Vec3> originHooks;
+    core::Signal<> destroyHooks;
+
+    // Whether a hook of the end waits for its call, and whether the world ends now or ended.
+    bool destroyHooksWait = false;
+    bool ending = false;
 
     // The characters of the world in the order they were made, whose velocities a saved state holds.
     std::vector<Character3D*> characters;

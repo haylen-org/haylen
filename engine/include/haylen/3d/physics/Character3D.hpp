@@ -7,6 +7,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -95,8 +96,8 @@ class Character3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t ending = 0;
+    core::Connection hook;
+    core::Connection ending;
     std::unique_ptr<CharacterMotion3D> motion;
     std::optional<Body> body;
     math::Vec3 velocity{};

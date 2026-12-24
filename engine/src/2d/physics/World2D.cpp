@@ -82,25 +82,23 @@ World2D::~World2D() {
     destroy();
 }
 
-void World2D::destroy() {
-    if (isDestroyed()) {
+void World2D::destroy() noexcept {
+    if (isDestroyed() || ending) {
         return;
     }
 
     finishReads();
-    while (!destroyHooks.empty()) {
-        const std::function<void()> hook = std::move(destroyHooks.front().second);
-        destroyHooks.erase(destroyHooks.begin());
-        hook();
+    ending = true;
+    while (std::exchange(destroyHooksWait, false)) {
+        destroyHooks.emit();
     }
 
-    for (const std::shared_ptr<Hook>& hook : hooks) {
-        hook->removed = true;
-    }
+    destroyHooks.clear();
 
     WorldSlots2D::release(key);
     key = 0;
-    hooks.clear();
+    beforeHooks.clear();
+    afterHooks.clear();
     events = {};
     jointBreaks.clear();
     destroyedBodies.clear();
@@ -233,32 +231,16 @@ void World2D::removeHelper(WorldHelper2D& helper) noexcept {
     std::erase(helpers, &helper);
 }
 
-std::uint64_t World2D::addStepHook(StepPhase phase, StepHook hook) {
+core::Connection World2D::addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner) {
     checkLive();
-    const std::uint64_t id = nextHook++;
-    hooks.push_back(std::make_shared<Hook>(Hook{.id = id, .phase = phase, .function = std::move(hook)}));
-    return id;
+    core::Signal<float>& hooks = phase == StepPhase::Before ? beforeHooks : afterHooks;
+    return hooks.connect(std::move(hook), {.owner = std::move(owner)});
 }
 
-void World2D::removeStepHook(std::uint64_t id) {
-    const auto found = std::ranges::find_if(hooks, [id](const std::shared_ptr<Hook>& hook) { return hook->id == id; });
-    if (found == hooks.end()) {
-        return;
-    }
-
-    (*found)->removed = true;
-    hooks.erase(found);
-}
-
-std::uint64_t World2D::addDestroyHook(std::function<void()> hook) {
+core::Connection World2D::addDestroyHook(std::function<void()> hook, core::Lifetime owner) {
     checkLive();
-    const std::uint64_t id = nextHook++;
-    destroyHooks.emplace_back(id, std::move(hook));
-    return id;
-}
-
-void World2D::removeDestroyHook(std::uint64_t id) {
-    std::erase_if(destroyHooks, [id](const std::pair<std::uint64_t, std::function<void()>>& each) { return each.first == id; });
+    destroyHooksWait = true;
+    return destroyHooks.connect(std::move(hook), {.once = true, .owner = std::move(owner)});
 }
 
 void World2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> chain) {
@@ -288,21 +270,6 @@ void World2D::releaseBrokenChains() {
     // clang-format on
 }
 
-// A hook may add, remove or run hooks, so the phase runs a snapshot of them, holding each one while it runs.
-void World2D::runHooks(StepPhase phase, float deltaSeconds) {
-    const std::size_t base = runningHooks.size();
-    const RunningScope scope(runningHooks, base);
-    runningHooks.insert(runningHooks.end(), hooks.begin(), hooks.end());
-    const std::size_t end = runningHooks.size();
-
-    for (std::size_t index = base; index < end; ++index) {
-        const std::shared_ptr<Hook> hook = runningHooks[index];
-        if (!hook->removed && hook->phase == phase) {
-            hook->function(deltaSeconds);
-        }
-    }
-}
-
 bool World2D::isDroppingThrough(const Body2D& body) const {
     return getSimulation().isDroppingThrough(body.getId());
 }
@@ -313,7 +280,7 @@ void World2D::step(float deltaSeconds) {
     ValueValidator2D::checkNotNegative(deltaSeconds, "A step of a 2D physics world takes a time of zero seconds or more.");
     releaseBrokenChains();
     const auto hooksStart = std::chrono::steady_clock::now();
-    runHooks(StepPhase::Before, deltaSeconds);
+    beforeHooks.emit(deltaSeconds);
     auto hookTime = std::chrono::steady_clock::now() - hooksStart;
 
     // A hook that destroyed the world ends the step.
@@ -334,7 +301,7 @@ void World2D::step(float deltaSeconds) {
     countObjects();
 
     const auto afterStart = std::chrono::steady_clock::now();
-    runHooks(StepPhase::After, deltaSeconds);
+    afterHooks.emit(deltaSeconds);
     hookTime += std::chrono::steady_clock::now() - afterStart;
     hookMilliseconds = std::chrono::duration<float, std::milli>(hookTime).count();
 }

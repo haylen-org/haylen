@@ -86,7 +86,6 @@ class WorldBinding final {
     static int step(lua_State* L);
     static int on(lua_State* L);
     static int addStepHook(lua_State* L);
-    static int removeStepHook(lua_State* L);
     static int wakeAll(lua_State* L);
     static int destroy(lua_State* L);
     static int isDestroyed(lua_State* L);

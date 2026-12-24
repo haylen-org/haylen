@@ -46,8 +46,8 @@ TEST(PhysicsHelper3DTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheir
         end)
         after = world:addStepHook('after', function() order[#order + 1] = 'after ' .. string.format('%.3f', ball.linearVelocity.x) end, {owner = owner})
         world:step(0.5)
-        world:removeStepHook(before)
-        world:removeStepHook(before)
+        before:disconnect()
+        before:disconnect()
         world:step(0.5)
         owner = nil
         collectgarbage()

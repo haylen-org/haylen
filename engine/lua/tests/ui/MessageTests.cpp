@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -12,6 +11,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -81,7 +81,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
         std::vector<haylen::math::Rect2D> blocks;
         haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
         // clang-format off
-        const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
+        haylen::core::Connection overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const haylen::graphics2d::Renderer2D::Drawn& drawn) {
                 if (drawn.text) {
                     blocks.push_back(haylen::math::Geometry2D::bounds(drawn.corners));
@@ -90,7 +90,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
         });
         // clang-format on
         frames();
-        renderer.removeCanvasOverlay(overlay);
+        overlay.disconnect();
         std::ranges::sort(blocks, [](const haylen::math::Rect2D& first, const haylen::math::Rect2D& second) { return first.y > second.y; });
         return blocks;
     }

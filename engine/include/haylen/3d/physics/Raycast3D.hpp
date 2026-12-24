@@ -6,6 +6,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -38,7 +39,7 @@ class Raycast3D final {
     // Stops the casts at once, before the object goes, and forgets the last hit. Destroying a destroyed ray cast does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Casts the ray now, as the step does, which suits a ray that the app moved since the step. Throws `std::logic_error` once the body it moves with or the cast is destroyed.
@@ -72,8 +73,9 @@ class Raycast3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t originHook = 0;
+    core::Connection hook;
+    core::Connection originHook;
+    bool destroyed = false;
     std::optional<RaycastHit3D> hit;
 
     // The bodies the ray skips, with the body it moves with, which every cast reuses.

@@ -40,10 +40,8 @@ void RigidCharacter3D::destroy() noexcept {
         return;
     }
 
-    world.removeStepHook(hook);
-    world.removeDestroyHook(ending);
-    hook = 0;
-    ending = 0;
+    hook.disconnect();
+    ending.disconnect();
     world.forgetBody(body.getId());
     motion.reset();
 }

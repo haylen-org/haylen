@@ -152,10 +152,8 @@ void Chain3D::destroy() noexcept {
 
     destroyed = true;
     tethered = false;
-    world.removeStepHook(hook);
-    hook = 0;
-    world.removeOriginHook(originHook);
-    originHook = 0;
+    hook.disconnect();
+    originHook.disconnect();
     if (endTether && endTether->isValid()) {
         endTether->destroy();
     }

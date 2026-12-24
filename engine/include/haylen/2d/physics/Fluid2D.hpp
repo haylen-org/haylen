@@ -8,6 +8,7 @@
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -115,7 +116,7 @@ class Fluid2D final : public WorldHelper2D {
     float restDensity = 1.0F;
     float clumpKernel = 1.0F;
     float stepMilliseconds = 0.0F;
-    std::uint64_t hook = 0;
+    core::Connection hook;
     std::vector<math::Vec2> positions;
     std::vector<math::Vec2> previous;
     std::vector<math::Vec2> velocities;

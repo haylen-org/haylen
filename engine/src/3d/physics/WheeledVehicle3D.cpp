@@ -50,10 +50,8 @@ void WheeledVehicle3D::destroy() noexcept {
         return;
     }
 
-    world.removeDestroyHook(ending);
-    world.removeStepHook(steering);
-    ending = 0;
-    steering = 0;
+    ending.disconnect();
+    steering.disconnect();
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());

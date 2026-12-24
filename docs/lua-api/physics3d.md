@@ -371,7 +371,7 @@ end, {owner = self})
 
 ### world:addStepHook(phase, hook, options)
 
-Adds a function that `world:step` calls in every step with the time of the step, and returns its id. A hook of the phase `'before'` runs before the world advances, where forces apply, and a hook of `'after'` runs once the world advanced, before the listeners of the events of the step. A hook runs once for each step, never once for each body, so a hook that acts on many bodies at once suits Lua, and a helper that acts on every body each step, such as a [force field](#forcefield3d), runs in C++. The table `options` takes `owner`, and a hook ends with its owner, or with the default owner without one. A hook may add and remove hooks and destroy the world, and each phase runs the hooks it held when it began, except those removed since. A phase that is neither raises a bad argument error with `unknown value`.
+Adds a function that `world:step` calls in every step with the time of the step, and returns its [`Connection`](signal.md#connection), whose `disconnect()` takes the function out again. A hook of the phase `'before'` runs before the world advances, where forces apply, and a hook of `'after'` runs once the world advanced, before the listeners of the events of the step. A hook runs once for each step, never once for each body, so a hook that acts on many bodies at once suits Lua, and a helper that acts on every body each step, such as a [force field](#forcefield3d), runs in C++. The table `options` takes `owner`, and a hook ends with its owner, or with the default owner without one. A hook may add and remove hooks and destroy the world, and each phase runs the hooks it held when it began, except those that ended since. A phase that is neither raises a bad argument error with `unknown value`.
 
 ```lua
 world:addStepHook('before', function(seconds)
@@ -379,14 +379,6 @@ world:addStepHook('before', function(seconds)
         balloon:applyForce({0, balloon.mass * 12, 0})
     end
 end, {owner = self})
-```
-
-### world:removeStepHook(id)
-
-Removes the hook of the id, which does nothing for a hook that is gone.
-
-```lua
-world:removeStepHook(lift)
 ```
 
 ### world:newBodyList(bodies)
@@ -821,7 +813,7 @@ print(type(saved)) -- userdata
 
 ## StepHooks3D
 
-A `StepHooks3D`, named `haylen.StepHooks3D` in messages, holds the step hooks that [`world:addStepHook`](#worldaddstephookphase-hook-options) adds to a world. The world keeps it for itself, so an app never holds one. It has no methods or properties, and the world adds and removes its hooks.
+A `StepHooks3D`, named `haylen.StepHooks3D` in messages, holds the step hooks that [`world:addStepHook`](#worldaddstephookphase-hook-options) adds to a world. The world keeps it for itself, so an app never holds one. It has no methods or properties.
 
 ## RayBatch3D
 

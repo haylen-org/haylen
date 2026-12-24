@@ -962,12 +962,16 @@ world:addStepHook('before', function(seconds)
 end, {owner = self})
 ```
 
-C++ code adds hooks with `World::addStepHook`, which also run when C++ steps the world. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins act on every body of an area in every step without a call of Lua for each one.
+C++ code adds hooks with `World::addStepHook`, which also run when C++ steps the world. It returns a `core::Connection`, whose `disconnect` takes the function out again, and takes the `core::Lifetime` of an owner last, which ends the hook with it. The functions of `World::addOriginHook`, which hear every shift of the origin, and of `World::addDestroyHook`, which run once as the world ends, work the same way. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins act on every body of an area in every step without a call of Lua for each one.
 
 ```cpp
-const std::uint64_t wind = world.addStepHook(haylen::physics3d::World::StepPhase::Before, [&sail](float) {
+// The class of the ship keeps the `core::LifetimeSource`, so the wind ends with the ship.
+haylen::core::Connection wind = world.addStepHook(haylen::physics3d::World::StepPhase::Before, [&sail](float) {
     sail.applyForce({4.0F, 0.0F, 0.0F});
-});
+}, lifetime.getLifetime());
+
+// The wind falls earlier.
+wind.disconnect();
 ```
 
 ## Helpers

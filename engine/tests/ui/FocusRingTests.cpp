@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -11,6 +10,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -68,7 +68,7 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     bool framing = false;
     graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
     // clang-format off
-    const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
+    core::Connection overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
         frame.clear();
         drawing.visitDrawn([&](const graphics2d::Renderer2D::Drawn& drawn) {
             if (drawn.text || !drawn.label.empty()) {
@@ -85,7 +85,7 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     // The image loads on the worker threads, so the frames go on until the frame draws with it.
     ASSERT_TRUE(getFixture().frameUntil([&] { return !frame.empty(); }));
     frames(1);
-    renderer.removeCanvasOverlay(overlay);
+    overlay.disconnect();
     math::Rect2D covered = frame.front();
     for (const math::Rect2D& piece : frame) {
         covered = covered.merged(piece);

@@ -1200,14 +1200,8 @@ void Renderer2D::strokePath(const Path& path, const Stroke& stroke, const DrawOr
     state->addTintedMesh(used, triangles.vertices, triangles.indices, stroke.color, transform, order);
 }
 
-std::uint64_t Renderer2D::addCanvasOverlay(CanvasOverlay overlay) {
-    const std::uint64_t id = state->nextOverlay++;
-    state->overlays.emplace_back(id, std::make_shared<const CanvasOverlay>(std::move(overlay)));
-    return id;
-}
-
-void Renderer2D::removeCanvasOverlay(std::uint64_t id) {
-    std::erase_if(state->overlays, [id](const auto& entry) { return entry.first == id; });
+core::Connection Renderer2D::addCanvasOverlay(CanvasOverlay overlay, core::Lifetime owner) {
+    return state->overlays.connect(std::move(overlay), {.owner = std::move(owner)});
 }
 
 const Renderer2D::CanvasOptions& Renderer2D::getCanvasOptions() const {
@@ -1537,16 +1531,10 @@ void Renderer2D::drawFlash() {
     drawRect(getCanvasBounds().expanded(1.0F), flash, {.layer = std::numeric_limits<int>::max() / 2 - 1, .unshaded = true});
 }
 
-// The overlays run on a copy of their list, so one may add or remove overlays, and they never run inside each other.
+// An overlay may add or remove overlays, and they never run inside each other.
 void Renderer2D::runOverlays() {
     if (state->overlays.empty() || state->drawingOverlays) {
         return;
-    }
-
-    std::vector<std::shared_ptr<const CanvasOverlay>>& overlays = state->overlaySnapshot;
-    FrameStorage::reserveFor(overlays, state->overlays.size());
-    for (const auto& entry : state->overlays) {
-        overlays.push_back(entry.second);
     }
 
     state->clearPlacement();
@@ -1556,17 +1544,13 @@ void Renderer2D::runOverlays() {
     state->layerOffset = 0;
     state->drawingOverlays = true;
     try {
-        for (const std::shared_ptr<const CanvasOverlay>& overlay : overlays) {
-            (*overlay)(*this);
-        }
+        state->overlays.emit(*this);
     } catch (...) {
-        overlays.clear();
         state->drawingOverlays = false;
         state->closeCanvas();
         throw;
     }
 
-    overlays.clear();
     state->drawingOverlays = false;
 }
 

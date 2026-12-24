@@ -122,7 +122,7 @@ void DebugPlugin::start(core::Engine& engine) {
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
     static_cast<void>(addDrawer(std::string(kAudioDrawing), [this, &engine](const DebugDrawClient& target) { audioDrawing->draw(engine, target); }, getLifetime()));
-    overlay = engine.getService<haylen::graphics2d::Renderer2D>().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getService<haylen::graphics2d::Renderer2D>().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); }, getLifetime());
 
     statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);
     inspectorWindow = std::make_shared<debug::InspectorWindow>(*this, inspector, development);
@@ -165,7 +165,7 @@ void DebugPlugin::stop(core::Engine& engine) {
     detachTrace();
     trace.reset();
     setPassTiming(false);
-    engine.getService<haylen::graphics2d::Renderer2D>().removeCanvasOverlay(overlay);
+    overlay.disconnect();
     setObjectEvents(false);
     core::Log::removeListener(listener);
     removeMonitors([](const MonitorEntry&) { return true; });

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -10,6 +9,7 @@
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -120,8 +120,8 @@ class Chain3D final {
 
     // How many links from the start keep their tethers, which shrinks when a joint of the chain goes.
     std::size_t cut = 0;
-    std::uint64_t hook = 0;
-    std::uint64_t originHook = 0;
+    core::Connection hook;
+    core::Connection originHook;
 };
 
 } // namespace haylen::physics3d

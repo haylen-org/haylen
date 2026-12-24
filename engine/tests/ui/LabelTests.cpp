@@ -2,12 +2,12 @@
 
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -29,7 +29,7 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
         std::vector<math::Rect2D> blocks;
         graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
         // clang-format off
-        const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](graphics2d::Renderer2D& drawing) {
+        core::Connection overlay = renderer.addCanvasOverlay([&blocks](graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const graphics2d::Renderer2D::Drawn& drawn) {
                 if (drawn.text) {
                     blocks.push_back(math::Geometry2D::bounds(drawn.corners));
@@ -38,7 +38,7 @@ class LabelTest : public ::testing::Test, public test::UiFixture {
         });
         // clang-format on
         frames();
-        renderer.removeCanvasOverlay(overlay);
+        overlay.disconnect();
 
         for (math::Rect2D& block : blocks) {
             block = block.translated(-getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());

@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -154,8 +155,8 @@ class WheeledVehicle3D final {
 
     World& world;
     Options options;
-    std::uint64_t ending = 0;
-    std::uint64_t steering = 0;
+    core::Connection ending;
+    core::Connection steering;
     std::unique_ptr<WheeledVehicleMotion3D> motion;
     Body body;
     Input input{};

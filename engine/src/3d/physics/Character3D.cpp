@@ -50,10 +50,8 @@ Character3D::~Character3D() {
 // The body leaves the count of the world before the motion takes it out of the simulation.
 void Character3D::destroy() noexcept {
     std::erase(world.characters, this);
-    world.removeStepHook(hook);
-    world.removeDestroyHook(ending);
-    hook = 0;
-    ending = 0;
+    hook.disconnect();
+    ending.disconnect();
     if (body) {
         world.forgetBody(body->getId());
         body.reset();

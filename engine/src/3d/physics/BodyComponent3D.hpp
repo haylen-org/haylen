@@ -15,6 +15,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/BodyEvents3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -146,7 +147,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<World> attached;
-        std::uint64_t stepHook = 0;
+        core::Connection stepHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;

@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -117,7 +118,7 @@ class TrackedVehicle3D final {
 
     World& world;
     Options options;
-    std::uint64_t ending = 0;
+    core::Connection ending;
     std::unique_ptr<TrackedVehicleMotion3D> motion;
     Body body;
     Input input{};

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -17,6 +16,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
@@ -80,7 +80,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
         std::map<std::string, math::Rect2D, std::less<>> drawn;
         graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
         // clang-format off
-        const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
+        core::Connection overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
             std::string current;
             drawing.visitDrawn([&](const graphics2d::Renderer2D::Drawn& quad) {
                 if (quad.text) {
@@ -96,7 +96,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
         });
         // clang-format on
         fixture->frames(1);
-        renderer.removeCanvasOverlay(overlay);
+        overlay.disconnect();
         return drawn;
     }
 

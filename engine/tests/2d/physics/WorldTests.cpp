@@ -19,6 +19,8 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
@@ -474,17 +476,17 @@ TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     EXPECT_FALSE(body.isValid());
 }
 
-// A hook may add and remove hooks while the step runs them: each phase runs the hooks it had when it began, except those removed since, and a step that repeats allocates nothing.
+// A hook may add and remove hooks while the step runs them: each phase runs the hooks it had when it began, except those that ended since, and a step that repeats allocates nothing.
 TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
     World2D world{{}, backend};
     std::vector<std::string> runs;
-    std::uint64_t second = 0;
-    std::uint64_t first = 0;
+    core::Connection second;
+    core::Connection first;
     // clang-format off
     first = world.addStepHook(World2D::StepPhase::Before, [&](float) {
         runs.emplace_back("first");
-        world.removeStepHook(first);
-        world.removeStepHook(second);
+        first.disconnect();
+        second.disconnect();
 
         for (int index = 0; index < 64; ++index) {
             world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("added"); });
@@ -492,7 +494,7 @@ TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
     });
     // clang-format on
     second = world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("second"); });
-    const std::uint64_t third = world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("third"); });
+    core::Connection third = world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("third"); });
 
     world.step(1.0F / 60.0F);
     EXPECT_EQ(runs, (std::vector<std::string>{"first", "third"}));
@@ -502,7 +504,7 @@ TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
     EXPECT_EQ(runs.size(), 65U);
     EXPECT_EQ(runs.front(), "third");
 
-    world.removeStepHook(third);
+    third.disconnect();
     runs.reserve(256);
     world.step(1.0F / 60.0F);
     const test::AllocationTracker tracker;
@@ -513,6 +515,22 @@ TEST_F(World2DTest, RunsHooksThatAddAndRemoveHooks) {
     world.addStepHook(World2D::StepPhase::Before, [&world](float) { world.destroy(); });
     world.step(1.0F / 60.0F);
     EXPECT_TRUE(world.isDestroyed());
+}
+
+TEST_F(World2DTest, RunsNoHookWhoseOwnerEnded) {
+    World2D world{{}, backend};
+    std::vector<std::string> runs;
+    core::LifetimeSource owner;
+    world.addStepHook(World2D::StepPhase::Before, [&owner](float) { owner.end(); });
+    world.addStepHook(World2D::StepPhase::Before, [&runs](float) { runs.emplace_back("step"); }, owner.getLifetime());
+    world.addDestroyHook([&runs] { runs.emplace_back("end"); }, owner.getLifetime());
+
+    // What starts to act on the world while it ends still hears the end.
+    world.addDestroyHook([&world, &runs] { world.addDestroyHook([&runs] { runs.emplace_back("late end"); }); });
+
+    world.step(1.0F / 60.0F);
+    world.destroy();
+    EXPECT_EQ(runs, (std::vector<std::string>{"late end"}));
 }
 
 TEST_F(World2DTest, ReportsTheOutlinesOfEveryPart) {

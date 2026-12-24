@@ -8,6 +8,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/ai/PerceptionClock.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -38,7 +39,7 @@ class Senses2D final {
     // Stops the senses at once, before the object goes, as the end of their world does, and loses the targets in view in their perceptions. Destroying destroyed senses does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Takes a noise that the hearings hear in the next step. Throws `std::invalid_argument` for a position that is not finite, a range that is not a finite number above zero, a loudness out of 0 to 1 and a source that is not a live body of the world.
@@ -84,8 +85,9 @@ class Senses2D final {
     void listen();
 
     World2D& world;
-    std::uint64_t hook = 0;
-    std::uint64_t destroyHook = 0;
+    core::Connection hook;
+    core::Connection destroyHook;
+    bool destroyed = false;
     std::vector<Sight2D*> sights;
     std::vector<Hearing2D*> hearings;
     std::vector<Noise> noises;

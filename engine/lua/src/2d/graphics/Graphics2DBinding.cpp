@@ -318,31 +318,18 @@ int Graphics2DBinding::addCanvasOverlay(lua_State* L) {
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 1, 2);
     haylen::graphics2d::Renderer2D& renderer = getRenderer(L);
     lua_State* main = lua::Runtime::getMainThread(L);
-    auto link = std::make_shared<OverlayLink>(renderer);
-    // clang-format off
-    link->setId(renderer.addCanvasOverlay([link, function = listener.function, main](haylen::graphics2d::Renderer2D& drawing) {
-        runOverlay(*function, *link, main, drawing);
-    }));
-    // clang-format on
-    lua::Owners::pushConnection(L, listener, haylen::core::Connection(link));
+    haylen::core::Connection connection = renderer.addCanvasOverlay([function = listener.function, main](haylen::graphics2d::Renderer2D& drawing) { runOverlay(*function, main, drawing); }, listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
 }
 
-void Graphics2DBinding::runOverlay(const lua::Owners::Function& function, const OverlayLink& link, lua_State* L, haylen::graphics2d::Renderer2D& renderer) {
-    if (link.isBlocked() || !function.push(L)) {
+void Graphics2DBinding::runOverlay(const lua::Owners::Function& function, lua_State* L, haylen::graphics2d::Renderer2D& renderer) {
+    if (!function.push(L)) {
         return;
     }
 
     lua::Stack::push(L, renderer.getCanvasKind());
     lua::Runtime::protectedCall(L, 1, 0);
-}
-
-// The renderer lets go of the overlay, and with it of the last hold on this link but the one of the connection that disconnects it.
-void Graphics2DBinding::OverlayLink::disconnect() {
-    haylen::graphics2d::Renderer2D* held = std::exchange(renderer, nullptr);
-    if (held != nullptr) {
-        held->removeCanvasOverlay(id);
-    }
 }
 
 int Graphics2DBinding::beginWorld(lua_State* L) {

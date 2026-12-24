@@ -10,6 +10,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -116,7 +117,7 @@ class TopDownVehicle2D final : public WorldHelper2D {
     bool handBrake = false;
     float steeringAngle = 0.0F;
     bool drifting = false;
-    std::uint64_t hook = 0;
+    core::Connection hook;
 };
 
 } // namespace haylen::physics2d

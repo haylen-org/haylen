@@ -9,6 +9,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
@@ -90,7 +91,7 @@ class ForceField3D final {
     // Stops the field at once, before the object goes. Destroying a destroyed field does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     [[nodiscard]] const Options& getOptions() const noexcept {
@@ -144,8 +145,9 @@ class ForceField3D final {
 
     World& world;
     Options options;
-    std::uint64_t hook = 0;
-    std::uint64_t originHook = 0;
+    core::Connection hook;
+    core::Connection originHook;
+    bool destroyed = false;
     std::size_t bodyCount = 0;
     float time = 0.0F;
 

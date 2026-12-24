@@ -1,12 +1,12 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <vector>
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/core/Connection.hpp"
 
 namespace haylen::gltf {
 struct Document;
@@ -79,7 +79,7 @@ class GltfPhysics3D final {
     std::vector<NodeBody> bodies;
     std::vector<NodeJoint> joints;
     std::vector<Follower> followers;
-    std::uint64_t hook = 0;
+    core::Connection hook;
     bool valid = false;
 };
 

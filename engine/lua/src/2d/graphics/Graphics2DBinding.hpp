@@ -14,7 +14,6 @@
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -46,31 +45,6 @@ class Graphics2DBinding final {
     [[nodiscard]] static haylen::graphics2d::Renderer2D::CanvasOptions readCanvasOptions(lua_State* L, int index);
 
   private:
-    // The overlay that a script added to every canvas, which leaves the renderer once its connection or its owner ends. The overlay holds its link, so the link lives as long as the renderer keeps the overlay.
-    class OverlayLink final : public haylen::core::Connection::Link {
-      public:
-        explicit OverlayLink(haylen::graphics2d::Renderer2D& value) noexcept : renderer(&value) {}
-
-        void setId(std::uint64_t value) noexcept {
-            id = value;
-        }
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return renderer != nullptr;
-        }
-        void setBlocked(bool value) override {
-            blocked = value;
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
-
-      private:
-        haylen::graphics2d::Renderer2D* renderer;
-        std::uint64_t id = 0;
-        bool blocked = false;
-    };
-
     static constexpr std::array<std::string_view, 1> kPickFields{"pick"};
     static constexpr std::array<std::string_view, 11> kCanvasFields{"sort", "order", "visibilityMask", "ambientLight", "clear", "highDynamicRange", "toneMapping", "exposure", "whitePoint", "postProcess", "debugDrawings"};
     static constexpr std::array<std::string_view, 5> kFadeFields{"length", "left", "top", "right", "bottom"};
@@ -125,7 +99,7 @@ class Graphics2DBinding final {
     [[nodiscard]] static haylen::debug::Picking::Placement placeRect(const haylen::math::Rect2D& rect, float rotation);
 
     static int addCanvasOverlay(lua_State* L);
-    static void runOverlay(const lua::Owners::Function& function, const OverlayLink& link, lua_State* L, haylen::graphics2d::Renderer2D& renderer);
+    static void runOverlay(const lua::Owners::Function& function, lua_State* L, haylen::graphics2d::Renderer2D& renderer);
 
     static int beginWorld(lua_State* L);
     static int beginScreen(lua_State* L);

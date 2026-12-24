@@ -194,10 +194,8 @@ void Articulation3D::destroy() noexcept {
 
     destroyed = true;
     std::erase(world.articulations, this);
-    world.removeDestroyHook(ending);
-    world.removeOriginHook(origin);
-    ending = 0;
-    origin = 0;
+    ending.disconnect();
+    origin.disconnect();
     for (std::size_t index = 0; index < links.size(); ++index) {
         const Body& link = links[index];
         for (std::size_t other = 0; other < index; ++other) {

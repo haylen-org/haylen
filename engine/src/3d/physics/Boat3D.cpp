@@ -26,8 +26,8 @@ Boat3D::~Boat3D() {
 }
 
 void Boat3D::destroy() noexcept {
-    world.removeStepHook(hook);
-    hook = 0;
+    destroyed = true;
+    hook.disconnect();
     inWater = false;
 }
 
@@ -53,7 +53,7 @@ void Boat3D::check() const {
 }
 
 void Boat3D::requireLive() const {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The 3D boat was destroyed.");
     }
 }

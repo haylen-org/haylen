@@ -28,8 +28,8 @@ Fracture3D::~Fracture3D() {
 }
 
 void Fracture3D::destroy() noexcept {
-    world.removeStepHook(hook);
-    hook = 0;
+    destroyed = true;
+    hook.disconnect();
     entries.clear();
     pieces.clear();
     breaks.clear();

@@ -26,10 +26,9 @@ Grabber3D::~Grabber3D() {
 }
 
 void Grabber3D::destroy() noexcept {
-    world.removeStepHook(hook);
-    hook = 0;
-    world.removeOriginHook(originHook);
-    originHook = 0;
+    destroyed = true;
+    hook.disconnect();
+    originHook.disconnect();
     held.reset();
 }
 

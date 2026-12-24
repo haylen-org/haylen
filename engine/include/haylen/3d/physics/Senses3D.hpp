@@ -8,6 +8,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/ai/PerceptionClock.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -38,7 +39,7 @@ class Senses3D final {
     // Stops the senses at once, before the object goes, as the end of their world does, and loses the targets in view in their perceptions. Destroying destroyed senses does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Takes a noise that the hearings hear in the next step. Throws `std::invalid_argument` for a position out of the range of a query, a range that is not a finite number above zero, a loudness out of 0 to 1 and a source that is not a live body of the world.
@@ -85,9 +86,10 @@ class Senses3D final {
     void listen();
 
     World& world;
-    std::uint64_t hook = 0;
-    std::uint64_t destroyHook = 0;
-    std::uint64_t originHook = 0;
+    core::Connection hook;
+    core::Connection destroyHook;
+    core::Connection originHook;
+    bool destroyed = false;
     std::vector<Sight3D*> sights;
     std::vector<Hearing3D*> hearings;
     std::vector<Noise> noises;

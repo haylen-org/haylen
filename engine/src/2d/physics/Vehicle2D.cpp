@@ -34,7 +34,7 @@ Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), op
 
 Vehicle2D::~Vehicle2D() {
     world.removeHelper(*this);
-    world.removeStepHook(hook);
+    hook.disconnect();
     destroy();
 }
 

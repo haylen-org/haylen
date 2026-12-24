@@ -10,6 +10,7 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/platform/Event.hpp"
@@ -55,14 +56,14 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
         bool found = false;
         haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
         // clang-format off
-        const std::uint64_t overlay = renderer.addCanvasOverlay([&found, path](haylen::graphics2d::Renderer2D& drawing) {
+        haylen::core::Connection overlay = renderer.addCanvasOverlay([&found, path](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&found, path](const haylen::graphics2d::Renderer2D::Drawn& drawn) {
                 found = found || drawn.label == path;
             });
         });
         // clang-format on
         frames();
-        renderer.removeCanvasOverlay(overlay);
+        overlay.disconnect();
         return found;
     }
 };

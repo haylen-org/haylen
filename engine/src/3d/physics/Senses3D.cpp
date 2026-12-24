@@ -32,16 +32,14 @@ Senses3D::~Senses3D() {
 }
 
 void Senses3D::destroy() noexcept {
-    if (hook == 0) {
+    if (destroyed) {
         return;
     }
 
-    world.removeStepHook(hook);
-    world.removeDestroyHook(destroyHook);
-    world.removeOriginHook(originHook);
-    hook = 0;
-    destroyHook = 0;
-    originHook = 0;
+    destroyed = true;
+    hook.disconnect();
+    destroyHook.disconnect();
+    originHook.disconnect();
     for (Sight3D* sight : sights) {
         sight->senses = nullptr;
     }
@@ -55,7 +53,7 @@ void Senses3D::destroy() noexcept {
 }
 
 void Senses3D::requireLive() const {
-    if (hook == 0) {
+    if (destroyed) {
         throw std::logic_error("The senses of the 3D physics world were destroyed.");
     }
 }

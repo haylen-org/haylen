@@ -29,8 +29,8 @@ TileCollision2D::~TileCollision2D() {
 }
 
 void TileCollision2D::destroy() {
-    world.removeStepHook(hook);
-    hook = 0;
+    destroyed = true;
+    hook.disconnect();
     destroyAll();
 }
 

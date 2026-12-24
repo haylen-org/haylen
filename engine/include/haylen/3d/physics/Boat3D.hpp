@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cstdint>
-
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -42,7 +41,7 @@ class Boat3D final {
     // Stops the boat at once and leaves its body to the world. Destroying a destroyed boat does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
-        return hook != 0;
+        return !destroyed;
     }
 
     // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the boat is destroyed. A throttle wakes the body.
@@ -69,7 +68,8 @@ class Boat3D final {
     World& world;
     const ForceField3D& water;
     Options options;
-    std::uint64_t hook = 0;
+    core::Connection hook;
+    bool destroyed = false;
     Input input{};
     bool inWater = false;
 };

@@ -37,7 +37,9 @@
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/2d/graphics/TextPath2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -377,9 +379,8 @@ class Renderer2D final : public graphics::FrameSource {
     // Offers a thing that the open canvas draws to the picking, with its placement in the coordinates of the pushed transforms: the transform from the space of its position to the canvas and its corners in the canvas. Only world and screen canvases that reach the screen take part, and a draw inside a group takes the place of the canvas around the group. It needs an active canvas.
     void offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer);
 
-    // Runs an overlay in every canvas just before it closes, with the clips and layer offsets of the canvas cleared, such as the debug drawings of the engine. Overlays never run while an overlay draws. The returned id removes the overlay.
-    std::uint64_t addCanvasOverlay(CanvasOverlay overlay);
-    void removeCanvasOverlay(std::uint64_t id);
+    // Runs an overlay in every canvas just before it closes, with the clips and layer offsets of the canvas cleared, such as the debug drawings of the engine. Overlays never run while an overlay draws, and an overlay leaves once its connection or its owner ends.
+    core::Connection addCanvasOverlay(CanvasOverlay overlay, core::Lifetime owner = {});
 
     // Returns the kind of the open canvas. It needs an active canvas.
     [[nodiscard]] CanvasKind getCanvasKind() const;
