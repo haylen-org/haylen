@@ -19,10 +19,14 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::particles3d {
 
 // A particle effect file of 3D holds the options of `particles3d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB`, ranges take a number or `[min, max]`, a rotation takes `[x, y, z, w]` and a box `{"min", "max"}`. The `modules` of an emitter name the modules of plugins, which `resolveModules` finds once the file is read, and `applyAssets` gives the emitters what their files name.
-struct Effect3D {
+struct Effect3D : std::enable_shared_from_this<Effect3D> {
     // A mesh of a glTF file by its place among the meshes of the file, counted from 0.
     struct MeshFile {
         std::string path;
@@ -79,6 +83,9 @@ struct Effect3D {
     EmitterConfig3D config;
     Files files;
     std::vector<Part> parts;
+
+    // Registers the type as `ParticleEffect3D`, the name that scripts and plugins know it by.
+    static void describe(core::TypeBuilder<Effect3D>& type);
 
     [[nodiscard]] bool isComposite() const noexcept {
         return !parts.empty();

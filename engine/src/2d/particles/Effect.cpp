@@ -10,11 +10,16 @@
 #include <utility>
 
 #include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::particles2d {
+
+void Effect::describe(core::TypeBuilder<Effect>& type) {
+    type.name("ParticleEffect2D");
+}
 
 math::Rect2D Effect::readRect(const core::JsonReader& value) {
     if (!value.isList() || value.size() != 4) {

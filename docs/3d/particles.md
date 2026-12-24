@@ -462,6 +462,33 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 
 The engine cannot know how far the program of a module carries a particle, so nothing but the `bounds` of the emitter limits the box that culls it. Give such an emitter `bounds` where you can, since it draws in every view without them. A module may also keep its particles younger than their lifetime, and they then live on until it lets them age.
 
+## Emitters of nodes from plugins
+
+A plugin plays particles in the nodes of the app too, such as one that throws sparks where two ships collide. It adds the component `particles3d` to a node through `haylen.nodes.Trees`, and the service `haylen.particles3d.Emitters3D` does the rest by the keys of the tree and of the node:
+
+- The function `setEffect` plays an effect in the component. An effect is an object of the registered type `ParticleEffect3D`, which `getValue` of `haylen.assets.Assets` returns for an asset of the type `particles3d`. The function `load` of that service loads a `.particles3d` file, and `decode` makes an effect from the text of one that the plugin wrote itself.
+- The functions `burst`, `start`, `stop`, `restart` and `clear` steer the emitter of a name of the effect, or every emitter for an empty name.
+- The function `getFacts` counts the particles and tells whether the emitters still emit or live, so a plugin removes a node whose effect ended.
+
+```cpp
+#include "haylen/3d/particles/Emitters3DClient.hpp"
+#include "haylen/assets/AssetsClient.hpp"
+
+void SparksPlugin::strike(std::uint64_t tree, std::uint64_t node) {
+    static constexpr std::string_view kSparks = R"({"texture": "spark.png", "rate": 0, "lifetime": 0.4, "speed": [1, 4], "spread": 6.2, "startSize": 0.05, "endSize": 0})";
+    const haylen::assets::AssetsClient assets(assetsObject);
+    const haylen::particles3d::Emitters3DClient emitters(emittersObject);
+
+    // The image loads from the folder `effects/` of the content, where the name puts the effect.
+    const HaylenHandle effect = assets.decode("", "effects/strike.particles3d", std::as_bytes(std::span(kSparks)), {}, 0);
+    emitters.setEffect(tree, node, assets.getValue(effect));
+    assets.release(effect);
+    emitters.burst(tree, node, "", 40);
+}
+```
+
+The component keeps the effect while it plays, so the plugin lets its asset go at once. A plugin that strikes often keeps the asset instead and plays it again. Every function is listed in [the contract reference](../reference/contract.md).
+
 ## GPU simulation
 
 An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.

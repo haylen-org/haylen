@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -34,6 +36,7 @@ class AssetsService final : public AssetsProvider {
 
     [[nodiscard]] HaylenHandle load(std::string_view type, std::string_view path, const core::Variant& options, HaylenOwner owner) override;
     void preload(std::string_view type, std::string_view path, const core::Variant& options, HaylenOwner owner, HaylenCallback loaded) override;
+    [[nodiscard]] HaylenHandle decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const core::Variant& options, HaylenOwner owner) override;
     void release(HaylenHandle asset) override;
     [[nodiscard]] HaylenInstance getValue(HaylenHandle asset) override;
 

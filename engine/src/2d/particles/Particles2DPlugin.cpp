@@ -6,8 +6,10 @@
 #include <utility>
 #include <vector>
 
-#include "ParticlesComponent2D.hpp"
+#include "2d/particles/Emitters2DService.hpp"
+#include "2d/particles/ParticlesComponent2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
+#include "haylen/2d/particles/Emitters2DClient.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/2d/particles/ModulesClient.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -27,7 +29,7 @@
 
 namespace haylen::particles2d {
 
-Particles2DPlugin::Particles2DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)) {}
+Particles2DPlugin::Particles2DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), emittersService(std::make_unique<Emitters2DService>(*this)) {}
 
 Particles2DPlugin::~Particles2DPlugin() = default;
 
@@ -36,6 +38,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("2D particles");
     definition.provide(*this);
     definition.provide(ModulesClient::kName, modules->getObject());
+    definition.provide(Emitters2DClient::kName, emittersService->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
@@ -127,6 +130,9 @@ void Particles2DPlugin::start(core::Engine& engine) {
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(particles);
     }
+
+    emittersService->start(engine, particles);
+    engine.getAssets().addKind<std::shared_ptr<Effect>, Effect>("particles2d", engine.getTypes(), [](Effect& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
 }
 
 void Particles2DPlugin::stop(core::Engine&) {

@@ -170,7 +170,7 @@ end)
 
 ### Assets from bytes
 
-An app also makes assets from bytes that never were files of its package, such as a picture or a level that it downloaded, a model that the person picked or a recording of the [storage](../lua-api/storage.md). The function [`assets.decode(name, bytes)`](../lua-api/assets.md#assetsdecodename-bytes-type-options) runs the decoder and the finalizer of the type of the name on them, at once, and `assets.decodeAsync` decodes on the task pool. Every asset type takes bytes this way, the types of plugins and scripts too, so nothing about a type changes for bytes. The name stands for the path: its extension picks the type, messages name it, and the files that the asset names, such as the tilesets of a map, load from the package as a load of a file loads them. An asset from bytes stays out of the asset cache and its events, since no path of the package names it.
+An app also makes assets from bytes that never were files of its package, such as a picture or a level that it downloaded, a model that the person picked or a recording of the [storage](../lua-api/storage.md). The function [`assets.decode(name, bytes)`](../lua-api/assets.md#assetsdecodename-bytes-type-options) runs the decoder and the finalizer of the type of the name on them, at once, and `assets.decodeAsync` decodes on the task pool. Every asset type takes bytes this way, the types of plugins and scripts too, so nothing about a type changes for bytes. The name stands for the path: its extension picks the type, messages name it, and the files that the asset names, such as the tilesets of a map, load from the package as a load of a file loads them. An asset from bytes stays out of the asset cache and its events, since no path of the package names it. A plugin makes assets from bytes the same way with `decode` of the service `haylen.assets.Assets`.
 
 ```lua
 local async = require('async')
@@ -228,7 +228,7 @@ print(island.type, island.value.width)
 
 The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture or `Sounds.getInstance` for a sound. Every load then hands out a texture or a sound like any other, to scripts, the UI, the mixer and every renderer.
 
-The types `texture`, `sound`, `spriteAtlas2d`, `skeleton2d`, `navMesh2d` and `navMesh3d` of the engine share their values this way, as `Texture`, `Sound`, `SpriteAtlas`, `Skeleton2D`, `NavMesh2D` and `NavMesh3D`. These rules hold for such a type:
+The types `texture`, `sound`, `spriteAtlas2d`, `skeleton2d`, `navMesh2d`, `navMesh3d`, `particles2d` and `particles3d` of the engine share their values this way, as `Texture`, `Sound`, `SpriteAtlas`, `Skeleton2D`, `NavMesh2D`, `NavMesh3D`, `ParticleEffect2D` and `ParticleEffect3D`. These rules hold for such a type:
 
 - A load that names the type of the engine finds the type of the plugin by the extension. So `ui.image('art/floor.tile')` and a material that names `art/floor.tile` work. When two types claim one extension, the one added last answers.
 - The loads take the options of the type of the engine, such as `filter`, besides the options of the plugin. The engine checks them, and the plugin reads them from the request and makes its object with them.

@@ -1,7 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `81b1e255f976f390010e1f5d87a5492872c33fc0a92b83b6e7df3644901c34a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `c3799f5e677dea2f82f5c87397866103d32ec00363adde1d0ef0a96f135b4c2a`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -62,6 +64,14 @@ class AssetsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->preload(self, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(path), haylen::core::ContractValues::toC(options), owner, loaded, failure.getError());
         failure.check(code, kName, "preload");
+    }
+
+    [[nodiscard]] HaylenHandle decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->decode(self, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(bytes), haylen::core::ContractValues::toC(options), owner, &result, failure.getError());
+        failure.check(code, kName, "decode");
+        return result;
     }
 
     void release(HaylenHandle asset) const {

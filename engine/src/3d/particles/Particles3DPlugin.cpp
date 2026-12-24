@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/particles/Emitters3DService.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticlesComponent3D.hpp"
@@ -15,6 +16,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/3d/particles/ModulesClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -33,7 +35,7 @@
 
 namespace haylen::particles3d {
 
-Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)) {}
+Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), emittersService(std::make_unique<Emitters3DService>(*this)) {}
 
 Particles3DPlugin::~Particles3DPlugin() = default;
 
@@ -42,6 +44,7 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D particles");
     definition.provide(*this);
     definition.provide(ModulesClient::kName, modules->getObject());
+    definition.provide(Emitters3DClient::kName, emittersService->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(gltf::GltfPlugin::kService, gltfObject);
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
@@ -64,6 +67,9 @@ void Particles3DPlugin::start(core::Engine& engine) {
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(particles);
     }
+
+    emittersService->start(engine, particles);
+    engine.getAssets().addKind<std::shared_ptr<Effect3D>, Effect3D>(kType, engine.getTypes(), [](Effect3D& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
 }
 
 void Particles3DPlugin::stop(core::Engine&) {

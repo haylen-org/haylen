@@ -300,6 +300,11 @@ class Manager final {
         return (*view)(decodeResource(makeMemoryRequest(type, name, std::move(bytes), options)));
     }
 
+    // Makes an asset of any type from bytes in memory, as `decode` does, without the value that its type hands out, such as an asset that a plugin decodes through `haylen.assets.Assets`.
+    [[nodiscard]] std::shared_ptr<void> holdDecoded(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options = core::Json::object()) {
+        return decodeResource(makeMemoryRequest(type, name, std::move(bytes), options));
+    }
+
     // Makes an asset of a type from bytes in memory in the background, as `decode` does, and returns the handle of the load.
     template <typename T> [[nodiscard]] Handle<T> decodeAsync(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, AsyncOptions options) {
         std::shared_ptr<const View<T>> view = getView<T>(type);

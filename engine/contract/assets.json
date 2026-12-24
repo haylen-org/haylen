@@ -424,7 +424,7 @@
       "kind": "singleton",
       "documentation": "The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset.",
       "lua": {
-        "reason": "Scripts load, preload and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it."
+        "reason": "Scripts load, preload, decode and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it."
       },
       "structs": [
         {
@@ -518,6 +518,20 @@
               "documentation": "The callback that receives how the load ended."
             }
           ]
+        },
+        {
+          "name": "decode",
+          "documentation": "Makes an asset now from bytes in memory instead of a file of the package, such as a picture that the plugin downloaded or an effect of particles whose text it wrote, and holds it as `load` does. Each call makes an asset of its own, which no other load shares. It fails with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for bytes that the type cannot read.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "failed", "stale"],
+          "parameters": [
+            {"name": "type", "type": "string", "documentation": "The name of the asset type, or an empty text for the type of the extension of the name."},
+            {"name": "name", "type": "string", "documentation": "The path that the asset would have as a file, such as `downloads/level.tmj`. Messages name it, and the files that the asset names load from its folder in the content."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, which the call copies."},
+            {"name": "options", "type": "variant", "documentation": "The options of the load, a map whose keys the type takes, or none for its defaults."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end lets the asset go, or 0 for an asset that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Asset>", "documentation": "The handle of the asset, which `release` takes."}
         },
         {
           "name": "release",

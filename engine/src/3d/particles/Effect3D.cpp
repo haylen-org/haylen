@@ -6,9 +6,14 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::particles3d {
+
+void Effect3D::describe(core::TypeBuilder<Effect3D>& type) {
+    type.name("ParticleEffect3D");
+}
 
 EmitterConfig3D::CountRange Effect3D::readCountRange(const core::JsonReader& value) {
     const auto [least, most] = value.readCountRange();

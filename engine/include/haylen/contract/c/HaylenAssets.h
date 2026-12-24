@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `17362615fcdbbad902dcd3af11942f3054aa1f5036c5753d8ab57c0b37793280`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f99ff3ec8046202c22a0d01de44658414a6191308698bbd14bc36af8f1ef7f5e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -137,6 +137,8 @@ typedef struct HaylenAssetsAssetsTable {
     HaylenResult (*load)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback.
     HaylenResult (*preload)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenCallback loaded, HaylenError* error);
+    // Makes an asset now from bytes in memory instead of a file of the package, such as a picture that the plugin downloaded or an effect of particles whose text it wrote, and holds it as `load` does. Each call makes an asset of its own, which no other load shares. It fails with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for bytes that the type cannot read.
+    HaylenResult (*decode)(void* self, HaylenString type, HaylenString name, HaylenBytes bytes, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets an asset go, which leaves the cache once nothing else holds it.
     HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
     // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.

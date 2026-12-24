@@ -28,6 +28,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
@@ -1169,6 +1170,7 @@ void Particles2DBinding::pushImageShape(lua_State* L, std::shared_ptr<haylen::pa
 }
 
 void Particles2DBinding::install(lua_State* L) {
+    lua::RegisteredObjects::add<haylen::particles2d::Effect>(L);
     lua::ClassBuilder<haylen::particles2d::Effect>(L).property("texturePath", &lua::Binding::native<&effectTexturePath>).property("config", &lua::Binding::native<&effectConfig>).property("composite", &lua::Binding::native<&effectComposite>).property("parts", &lua::Binding::native<&effectParts>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::Effect>>).install();
     lua::ClassBuilder<haylen::particles2d::ImageShape>(L).property("count", &lua::Binding::native<&shapeCount>).property("width", &lua::Binding::native<&shapeWidth>).property("height", &lua::Binding::native<&shapeHeight>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::ImageShape>>).install();
     lua::ClassBuilder<haylen::particles2d::Emitter>(L).function("configure", &lua::Binding::native<&emitterConfigure>).function("positions", &lua::Binding::native<&emitterPositions>).function("readPositions", &lua::Binding::native<&emitterReadPositions>).function("update", &lua::Binding::native<&emitterUpdate>).function("draw", &lua::Binding::native<&emitterDraw>).function("burst", &lua::Binding::native<&emitterBurst>).function("clear", &lua::Binding::native<&emitterClear>).function("restart", &lua::Binding::native<&emitterRestart>).function("particle", &lua::Binding::native<&emitterParticle>).function("setAttractor", &lua::Binding::native<&emitterSetAttractor>).function("setShapePoints", &lua::Binding::native<&emitterSetShapePoints>).function("setCollisionWorld", &lua::Binding::native<&emitterSetCollisionWorld>).function("setCollisionField", &lua::Binding::native<&emitterSetCollisionField>).nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Emitter::position>("position").field<&haylen::particles2d::Emitter::scale>("scale").field<&haylen::particles2d::Emitter::rotation>("rotation").field<&haylen::particles2d::Emitter::mirrored>("mirrored").field<&haylen::particles2d::Emitter::emitting>("emitting").property("count", &lua::Binding::native<&emitterCount>).property("alive", &lua::Binding::native<&emitterAlive>).property("simulation", &lua::Binding::native<&emitterSimulation>).property("cycleTime", &lua::Binding::native<&emitterCycleTime>).property("config", &lua::Binding::native<&emitterConfig>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::Emitter>>).install();

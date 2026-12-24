@@ -1,6 +1,6 @@
 {
   "context": "particles2d",
-  "documentation": "The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.",
+  "documentation": "The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.",
   "luaModules": ["haylen.particles2d"],
   "interfaces": [
     {
@@ -88,6 +88,105 @@
             {"name": "name", "type": "string", "documentation": "The name of the module."}
           ],
           "returns": {"type": "object<Module>", "documentation": "The module."}
+        }
+      ]
+    },
+    {
+      "name": "Emitters2D",
+      "kind": "singleton",
+      "documentation": "The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks.",
+      "lua": {"reason": "Scripts play an effect with `particles2d.setEffect` and take the emitter or the system that plays with `particles2d.emitter` and `particles2d.system` of `haylen.particles2d`, which offer the same functions."},
+      "structs": [
+        {
+          "name": "Facts",
+          "documentation": "What the emitters of a component do.",
+          "fields": [
+            {"name": "emitters", "type": "u32", "documentation": "How many emitters the facts cover, 0 for a component that plays nothing yet."},
+            {"name": "count", "type": "u32", "documentation": "How many particles they hold together. An emitter that simulates on the GPU reads the number back from it, so it tells the particles of a few frames ago."},
+            {"name": "emitting", "type": "bool", "documentation": "Whether one of them spawns particles by itself."},
+            {"name": "alive", "type": "bool", "documentation": "Whether one of them emits or still holds particles, so a plugin removes the node of an effect that ended."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setEffect",
+          "documentation": "Plays an effect in the component from its start, in the place of what it played. The component keeps the effect for as long as it plays, and saving the nodes leaves it out, unlike the path in its property `effect`.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "effect", "type": "instance", "documentation": "The effect, an object of the registered type `ParticleEffect2D`, such as the one that `haylen.assets.Assets.getValue` returns."}
+          ]
+        },
+        {
+          "name": "burst",
+          "documentation": "Spawns particles at once at the place of the node as it stands now, besides those that the emitter spawns by itself. An emitter holds at most its `maxParticles`.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."},
+            {"name": "count", "type": "u32", "documentation": "How many particles each emitter spawns."}
+          ]
+        },
+        {
+          "name": "start",
+          "documentation": "Lets the emitters spawn particles by themselves again, from where their cycle stopped, or from the start of the cycle once it ended.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."}
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops the emitters from spawning particles by themselves. The particles that live go on until their lives end, and `burst` still spawns some.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."}
+          ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Removes the particles and plays the emitters from their start again.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."}
+          ]
+        },
+        {
+          "name": "clear",
+          "documentation": "Removes the particles, while the emitters go on.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."}
+          ]
+        },
+        {
+          "name": "getFacts",
+          "documentation": "Returns what the emitters do now. A component that plays nothing yet answers with no emitters.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "emitter", "type": "string", "documentation": "The name that the effect gives the emitter, or an empty text for every emitter that plays in the component."}
+          ],
+          "returns": {"type": "struct<Facts>", "documentation": "What the emitters do."}
         }
       ]
     }

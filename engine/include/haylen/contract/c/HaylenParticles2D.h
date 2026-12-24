@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `8cb9752cc9767943c66eb526f2adc7b2f3cf4f702c1c4dce3f329416ea91b93e`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `40d8afe132498565227901b484eebb1731d37cd483a0b1d4c2ada79e58f6dada`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.
+// The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.
 
 // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in the units of the world, or relative to the emitter for an emitter in local space.
 typedef struct HaylenParticles2DModuleStep {
@@ -24,6 +24,18 @@ typedef struct HaylenParticles2DModuleStep {
 
 // The id of the type of `HaylenParticles2DModuleStep`, the hash of `haylen.particles2d.Module.Step`.
 static const uint64_t HAYLEN_PARTICLES2D_MODULE_STEP_TYPE = 0xF061FF72B4C2146DULL;
+
+// What the emitters of a component do.
+typedef struct HaylenParticles2DEmitters2DFacts {
+    HaylenStruct header;
+    uint32_t emitters;
+    uint32_t count;
+    bool emitting;
+    bool alive;
+} HaylenParticles2DEmitters2DFacts;
+
+// The id of the type of `HaylenParticles2DEmitters2DFacts`, the hash of `haylen.particles2d.Emitters2D.Facts`.
+static const uint64_t HAYLEN_PARTICLES2D_EMITTERS2D_FACTS_TYPE = 0x50C87AC903EB19A3ULL;
 
 // A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.
 typedef struct HaylenParticles2DModuleTable {
@@ -47,6 +59,27 @@ typedef struct HaylenParticles2DModulesTable {
     // Finds a module by its name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenParticles2DModulesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenParticles2DEmitters2DTable`.
+static const char HAYLEN_PARTICLES2D_EMITTERS2D_SERVICE[] = "haylen.particles2d.Emitters2D";
+
+// The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks.
+typedef struct HaylenParticles2DEmitters2DTable {
+    // Plays an effect in the component from its start, in the place of what it played. The component keeps the effect for as long as it plays, and saving the nodes leaves it out, unlike the path in its property `effect`.
+    HaylenResult (*setEffect)(void* self, uint64_t tree, uint64_t node, HaylenInstance effect, HaylenError* error);
+    // Spawns particles at once at the place of the node as it stands now, besides those that the emitter spawns by itself. An emitter holds at most its `maxParticles`.
+    HaylenResult (*burst)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, uint32_t count, HaylenError* error);
+    // Lets the emitters spawn particles by themselves again, from where their cycle stopped, or from the start of the cycle once it ended.
+    HaylenResult (*start)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, HaylenError* error);
+    // Stops the emitters from spawning particles by themselves. The particles that live go on until their lives end, and `burst` still spawns some.
+    HaylenResult (*stop)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, HaylenError* error);
+    // Removes the particles and plays the emitters from their start again.
+    HaylenResult (*restart)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, HaylenError* error);
+    // Removes the particles, while the emitters go on.
+    HaylenResult (*clear)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, HaylenError* error);
+    // Returns what the emitters do now. A component that plays nothing yet answers with no emitters.
+    HaylenResult (*getFacts)(void* self, uint64_t tree, uint64_t node, HaylenString emitter, HaylenParticles2DEmitters2DFacts* result, HaylenError* error);
+} HaylenParticles2DEmitters2DTable;
 
 #ifdef __cplusplus
 }

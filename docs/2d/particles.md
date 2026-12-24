@@ -369,6 +369,33 @@ class GpuWind final : public haylen::particles2d::ModuleProvider {
 } // namespace weather_plugin
 ```
 
+## Emitters of nodes from plugins
+
+A plugin plays particles in the nodes of the app too, such as one that throws sparks where two ships collide. It adds the component `particles2d` to a node through `haylen.nodes.Trees`, and the service `haylen.particles2d.Emitters2D` does the rest by the keys of the tree and of the node:
+
+- The function `setEffect` plays an effect in the component. An effect is an object of the registered type `ParticleEffect2D`, which `getValue` of `haylen.assets.Assets` returns for an asset of the type `particles2d`. The function `load` of that service loads a `.particles` file, and `decode` makes an effect from the text of one that the plugin wrote itself.
+- The functions `burst`, `start`, `stop`, `restart` and `clear` steer the emitter of a name of the effect, or every emitter for an empty name.
+- The function `getFacts` counts the particles and tells whether the emitters still emit or live, so a plugin removes a node whose effect ended.
+
+```cpp
+#include "haylen/2d/particles/Emitters2DClient.hpp"
+#include "haylen/assets/AssetsClient.hpp"
+
+void SparksPlugin::strike(std::uint64_t tree, std::uint64_t node) {
+    static constexpr std::string_view kSparks = R"({"texture": "spark.png", "rate": 0, "lifetime": 0.4, "speed": [80, 200], "spread": 6.2, "startSize": 6, "endSize": 0})";
+    const haylen::assets::AssetsClient assets(assetsObject);
+    const haylen::particles2d::Emitters2DClient emitters(emittersObject);
+
+    // The image loads from the folder `effects/` of the content, where the name puts the effect.
+    const HaylenHandle effect = assets.decode("", "effects/strike.particles", std::as_bytes(std::span(kSparks)), {}, 0);
+    emitters.setEffect(tree, node, assets.getValue(effect));
+    assets.release(effect);
+    emitters.burst(tree, node, "", 40);
+}
+```
+
+The component keeps the effect while it plays, so the plugin lets its asset go at once. A plugin that strikes often keeps the asset instead and plays it again. Every function is listed in [the contract reference](../reference/contract.md).
+
 ## Trails
 
 A trail is a ribbon behind a moving point. There are two kinds:

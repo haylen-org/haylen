@@ -1,5 +1,6 @@
 #include "assets/AssetsService.hpp"
 
+#include <cstdint>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -44,6 +45,20 @@ void AssetsService::preload(std::string_view type, std::string_view path, const 
         deliver(id, done, callback, holder, asked);
     }, lifetime.getLifetime()));
     // clang-format on
+}
+
+HaylenHandle AssetsService::decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const core::Variant& options, HaylenOwner owner) {
+    const core::Lifetime holder = lifetimes.toLifetime(owner);
+    const Asked asked = ask(type, name, options);
+    const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
+    std::shared_ptr<void> asset;
+    try {
+        asset = assets.holdDecoded(asked.type, asked.path, {first, first + bytes.size()}, asked.options);
+    } catch (const LoadError& failure) {
+        throw toContractError(failure);
+    }
+
+    return entries.add(makeHeld(asked, std::move(asset)), holder);
 }
 
 void AssetsService::release(HaylenHandle asset) {

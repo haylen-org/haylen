@@ -5,6 +5,7 @@
 #include "3d/particles/ParticleOptions3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -60,6 +61,7 @@ int Effect3DBinding::getParts(lua_State* L) {
 }
 
 void Effect3DBinding::install(lua_State* L) {
+    lua::RegisteredObjects::add<Effect3D>(L);
     // clang-format off
     lua::ClassBuilder<Effect3D>(L)
         .property("composite", &lua::Binding::method<&Effect3D::isComposite>)

@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `59cdac7ccf1f17dcacd7c92360e2665ad7ef2553adb1dc8127a43c2332d49857`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `12fab124995d89a9a4f533bbf0eca7a53bf3514d73f1e67e680f154266a89ed7`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -43,6 +44,7 @@ class AssetsProvider {
 
     [[nodiscard]] virtual HaylenHandle load(std::string_view type, std::string_view path, const haylen::core::Variant& options, HaylenOwner owner) = 0;
     virtual void preload(std::string_view type, std::string_view path, const haylen::core::Variant& options, HaylenOwner owner, HaylenCallback loaded) = 0;
+    [[nodiscard]] virtual HaylenHandle decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle asset) = 0;
     [[nodiscard]] virtual HaylenInstance getValue(HaylenHandle asset) = 0;
 
@@ -58,6 +60,10 @@ class AssetsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preload", {}}, [&] { static_cast<AssetsProvider*>(self)->preload(haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(options), owner, loaded); });
     }
 
+    static HaylenResult decodeEntry(void* self, HaylenString type, HaylenString name, HaylenBytes bytes, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "decode", {}}, [&] { *result = static_cast<AssetsProvider*>(self)->decode(haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(bytes), haylen::core::ContractValues::fromC(options), owner); });
+    }
+
     static HaylenResult releaseEntry(void* self, HaylenHandle asset, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "release", {}}, [&] { static_cast<AssetsProvider*>(self)->release(asset); });
     }
@@ -67,7 +73,7 @@ class AssetsProvider {
     }
 
     [[nodiscard]] static const HaylenAssetsAssetsTable& getTable() noexcept {
-        static constexpr HaylenAssetsAssetsTable table{.load = &AssetsProvider::loadEntry, .preload = &AssetsProvider::preloadEntry, .release = &AssetsProvider::releaseEntry, .getValue = &AssetsProvider::getValueEntry};
+        static constexpr HaylenAssetsAssetsTable table{.load = &AssetsProvider::loadEntry, .preload = &AssetsProvider::preloadEntry, .decode = &AssetsProvider::decodeEntry, .release = &AssetsProvider::releaseEntry, .getValue = &AssetsProvider::getValueEntry};
         return table;
     }
 };

@@ -25,9 +25,10 @@ template <typename Provider, typename Client> class NamedRegistry;
 namespace haylen::particles2d {
 
 struct Effect;
+class Emitters2DService;
 class ParticlesComponent2D;
 
-// Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache and whose modules resolve before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It registers the `particles2d` component type of 2D nodes in the nodes plugin, and provides the registry `haylen.particles2d.Modules` of the modules of particles that plugins add by name. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
+// Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache and whose modules resolve before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It registers the `particles2d` component type of 2D nodes in the nodes plugin, and provides the registry `haylen.particles2d.Modules` of the modules of particles that plugins add by name and the service `haylen.particles2d.Emitters2D`, through which they play effects in the nodes and steer their emitters. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
 class Particles2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles2d.Particles2D";
@@ -82,6 +83,7 @@ class Particles2DPlugin final : public core::Plugin {
     std::shared_ptr<GpuSimulation2D> gpuSimulation;
     std::shared_ptr<const ParticlesComponent2D> particles;
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
+    std::unique_ptr<Emitters2DService> emittersService;
     HaylenObject nodesObject{};
     HaylenObject lifetimesObject{};
     HaylenObject imageDecodersObject{};

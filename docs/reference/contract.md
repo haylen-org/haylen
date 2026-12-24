@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 376 of the contract.
+The engine follows version 377 of the contract.
 
 ## The context ai
 
@@ -1131,12 +1131,13 @@ In Lua: Asset types decode their files on the threads of the workers, where Lua 
 
 A singleton service. The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset. The C++ layer calls it through `assets::AssetsClient` and implements it through `assets::AssetsProvider`.
 
-In Lua: Scripts load, preload and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it.
+In Lua: Scripts load, preload, decode and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `load(type: string, path: string, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load. |
 | `preload(type: string, path: string, options: variant, owner: owner, loaded: callback<Loaded>)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback. |
+| `decode(type: string, name: string, bytes: bytes, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Makes an asset now from bytes in memory instead of a file of the package, such as a picture that the plugin downloaded or an effect of particles whose text it wrote, and holds it as `load` does. Each call makes an asset of its own, which no other load shares. It fails with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for bytes that the type cannot read. |
 | `release(asset: handle<Asset>)` | Nothing | `frame` | `stale` | Lets an asset go, which leaves the cache once nothing else holds it. |
 | `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`. |
 
@@ -10147,7 +10148,7 @@ In Lua: A kind is an object of `haylen.nodes.PrefabKind`, which stays out of Lua
 
 ## The context particles2d
 
-The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.
+The particles of 2D, which the built-in plugin `haylen.particles2d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles2d`.
 
@@ -10189,9 +10190,36 @@ In Lua: the module `haylen.particles2d` reaches it.
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
 | `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
 
+### `haylen.particles2d.Emitters2D`
+
+A singleton service. The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks. The C++ layer calls it through `particles2d::Emitters2DClient` and implements it through `particles2d::Emitters2DProvider`.
+
+In Lua: Scripts play an effect with `particles2d.setEffect` and take the emitter or the system that plays with `particles2d.emitter` and `particles2d.system` of `haylen.particles2d`, which offer the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setEffect(tree: u64, node: u64, effect: instance)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Plays an effect in the component from its start, in the place of what it played. The component keeps the effect for as long as it plays, and saving the nodes leaves it out, unlike the path in its property `effect`. |
+| `burst(tree: u64, node: u64, emitter: string, count: u32)` | Nothing | `frame` | `notFound`, `stale` | Spawns particles at once at the place of the node as it stands now, besides those that the emitter spawns by itself. An emitter holds at most its `maxParticles`. |
+| `start(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Lets the emitters spawn particles by themselves again, from where their cycle stopped, or from the start of the cycle once it ended. |
+| `stop(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Stops the emitters from spawning particles by themselves. The particles that live go on until their lives end, and `burst` still spawns some. |
+| `restart(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Removes the particles and plays the emitters from their start again. |
+| `clear(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Removes the particles, while the emitters go on. |
+| `getFacts(tree: u64, node: u64, emitter: string)` | `struct<Facts>` | `frame` | `notFound`, `stale` | Returns what the emitters do now. A component that plays nothing yet answers with no emitters. |
+
+#### The struct `Emitters2D.Facts` of particles2d
+
+What the emitters of a component do.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `emitters` | `u32` | How many emitters the facts cover, 0 for a component that plays nothing yet. |
+| `count` | `u32` | How many particles they hold together. An emitter that simulates on the GPU reads the number back from it, so it tells the particles of a few frames ago. |
+| `emitting` | `bool` | Whether one of them spawns particles by itself. |
+| `alive` | `bool` | Whether one of them emits or still holds particles, so a plugin removes the node of an effect that ended. |
+
 ## The context particles3d
 
-The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express.
+The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles3d`.
 
@@ -10232,6 +10260,33 @@ In Lua: the module `haylen.particles3d` reaches it.
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
 | `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+
+### `haylen.particles3d.Emitters3D`
+
+A singleton service. The particles of the 3D nodes, the `particles3d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles3d`: `haylen.assets.Assets.load` loads it from a `.particles3d` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks. The C++ layer calls it through `particles3d::Emitters3DClient` and implements it through `particles3d::Emitters3DProvider`.
+
+In Lua: Scripts play an effect with `particles3d.setEffect` and take the emitter or the system that plays with `particles3d.emitter` and `particles3d.system` of `haylen.particles3d`, which offer the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setEffect(tree: u64, node: u64, effect: instance)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Plays an effect in the component from its start, in the place of what it played. The component keeps the effect for as long as it plays, and saving the nodes leaves it out, unlike the path in its property `effect`. |
+| `burst(tree: u64, node: u64, emitter: string, count: u32)` | Nothing | `frame` | `notFound`, `stale` | Spawns particles at once at the place of the node as it stands now, besides those that the emitter spawns by itself. An emitter holds at most its `maxParticles`. |
+| `start(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Lets the emitters spawn particles by themselves again, from where their cycle stopped, or from the start of the cycle once it ended. |
+| `stop(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Stops the emitters from spawning particles by themselves. The particles that live go on until their lives end, and `burst` still spawns some. |
+| `restart(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Removes the particles and plays the emitters from their start again. |
+| `clear(tree: u64, node: u64, emitter: string)` | Nothing | `frame` | `notFound`, `stale` | Removes the particles, while the emitters go on. |
+| `getFacts(tree: u64, node: u64, emitter: string)` | `struct<Facts>` | `frame` | `notFound`, `stale` | Returns what the emitters do now. A component that plays nothing yet answers with no emitters. |
+
+#### The struct `Emitters3D.Facts` of particles3d
+
+What the emitters of a component do.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `emitters` | `u32` | How many emitters the facts cover, 0 for a component that plays nothing yet. |
+| `count` | `u32` | How many particles they hold together. An emitter that simulates on the GPU reads the number back from it, so it tells the particles of a few frames ago. |
+| `emitting` | `bool` | Whether one of them spawns particles by itself. |
+| `alive` | `bool` | Whether one of them emits or still holds particles, so a plugin removes the node of an effect that ended. |
 
 ## The context physics2d
 

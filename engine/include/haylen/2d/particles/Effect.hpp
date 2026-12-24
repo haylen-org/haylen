@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -19,10 +20,14 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::particles2d {
 
 // A particle effect file holds the options of `particles2d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB` and ranges take a number or `[min, max]`. The `modules` of an emitter name the modules of plugins, which `resolveModules` finds once the file is read.
-struct Effect {
+struct Effect : std::enable_shared_from_this<Effect> {
     // The files an emitter of the effect names, which the loader turns into textures, in the shape of its sub-emitters.
     struct Files {
         std::string texture;
@@ -60,6 +65,9 @@ struct Effect {
     EmitterConfig config;
     Files files;
     std::vector<Part> parts;
+
+    // Registers the type as `ParticleEffect2D`, the name that scripts and plugins know it by.
+    static void describe(core::TypeBuilder<Effect>& type);
 
     [[nodiscard]] bool isComposite() const noexcept {
         return !parts.empty();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `0e80c368e137b711e0d254feb98a6f38aab64e88e9beeba56eeae6ddcba9f09d`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `22a6d37388314380bbdd838fd2beef3b8bd185d6cc38db0dbf0f507e151770b3`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,7 @@ class FakeAssetsAssets final : public haylen::assets::AssetsProvider {
     struct Answers {
         std::function<HaylenHandle(std::string_view type, std::string_view path, const haylen::core::Variant& options, HaylenOwner owner)> load;
         std::function<void(std::string_view type, std::string_view path, const haylen::core::Variant& options, HaylenOwner owner, HaylenCallback loaded)> preload;
+        std::function<HaylenHandle(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner)> decode;
         std::function<void(HaylenHandle asset)> release;
         std::function<HaylenInstance(HaylenHandle asset)> getValue;
     };
@@ -38,6 +39,14 @@ class FakeAssetsAssets final : public haylen::assets::AssetsProvider {
             return;
         }
         haylen::core::ContractCallback(loaded).release();
+    }
+
+    [[nodiscard]] HaylenHandle decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner) override {
+        calls.emplace_back("decode");
+        if (answers.decode) {
+            return answers.decode(type, name, bytes, options, owner);
+        }
+        return {};
     }
 
     void release(HaylenHandle asset) override {
