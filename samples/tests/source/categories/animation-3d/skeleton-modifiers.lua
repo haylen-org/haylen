@@ -72,7 +72,7 @@ Modifiers.feet = {kind = 'footPlacement', hips = 'Hips', legs = {
     {upper = 'ThighL', middle = 'ShinL', ['end'] = 'FootL', pole = {0, 0, 1}},
     {upper = 'ThighR', middle = 'ShinR', ['end'] = 'FootR', pole = {0, 0, 1}},
 }}
-Modifiers.look = {kind = 'lookAt', bones = {'Spine', 'Chest', 'Head'}, maxAngle = 1.4}
+Modifiers.gaze = {kind = 'lookAt', bones = {'Spine', 'Chest', 'Head'}, maxAngle = 1.4}
 Modifiers.reach = {kind = 'twoBone', upper = 'UpperArmL', middle = 'ForearmL', ['end'] = 'HandL', pole = {0.4, -0.6, -1}}
 
 -- How long the modifiers that the toggles turn on and off take to come in and go out, in seconds.
@@ -106,7 +106,7 @@ function Modifiers:enter()
     end
 
     self.animator:addModifier('feet', Modifiers.feet)
-    self.animator:addModifier('look', Modifiers.look, {target = self.ballPoint})
+    self.animator:addModifier('look', Modifiers.gaze, {target = self.ballPoint})
     self.animator:addModifier('reach', Modifiers.reach, {target = self.ballPoint, weight = 0.8})
     self:addTail()
 

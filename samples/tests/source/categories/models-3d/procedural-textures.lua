@@ -36,14 +36,14 @@ function ProceduralTextures:enter()
     self:frame({
         hint = 'The file holds no pictures, only the steps that paint them. Pick how many texels each board gets, and the model loads again with sharper or coarser pictures from the same small file.',
         controls = {
-            ui.formField{label = 'Texels along each side', ui.stepper{id = 'size', items = ProceduralTextures.sizes, selected = tostring(self.size), onChange = function(event) self:load(tonumber(event.value)) end}},
+            ui.formField{label = 'Texels along each side', ui.stepper{id = 'size', items = ProceduralTextures.sizes, selected = tostring(self.size), onChange = function(event) self:paint(tonumber(event.value)) end}},
         },
     })
-    self:load(self.size)
+    self:paint(self.size)
 end
 
 -- The boards that show stay until the new ones arrive, and a load that a newer choice overtook leaves nothing behind.
-function ProceduralTextures:load(size)
+function ProceduralTextures:paint(size)
     self.size = size
     self:setCode((ProceduralTextures.code:gsub('proceduralSize = %d+', 'proceduralSize = ' .. size)))
     haylen.spawn(function()

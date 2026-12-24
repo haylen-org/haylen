@@ -87,7 +87,7 @@ function MorphTargets:loadBlob()
             morphTargets = targets,
             label = primitive.material.name,
         })
-        self.instances[index] = world:add({mesh = mesh, materials = {MorphTargets.material(primitive.material)}})
+        self.instances[index] = world:add({mesh = mesh, materials = {MorphTargets.partMaterial(primitive.material)}})
         self.vertexCount = self.vertexCount + targets.vertexCount
         self.memorySize = self.memorySize + targets.memorySize
         if index == 1 then
@@ -98,7 +98,7 @@ function MorphTargets:loadBlob()
 end
 
 -- The material of a part, with the base color of the file, which glTF gives in linear light and a material takes in sRGB, and its roughness. The skin is white and takes its color and its blush from the colors of its vertices.
-function MorphTargets.material(source)
+function MorphTargets.partMaterial(source)
     local base = source.baseColorFactor or m.vec4(1, 1, 1, 1)
     return graphics3d.newMaterial({baseColor = m.fromLinear(m.color(base.x, base.y, base.z, base.w)), roughness = source.roughnessFactor or 1, metallic = source.metallicFactor or 1})
 end

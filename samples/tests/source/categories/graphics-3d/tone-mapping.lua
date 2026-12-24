@@ -67,7 +67,7 @@ function ToneMapping:enter()
 
     self.right = {curve = 'agx', grading = 'none'}
     self.left = {curve = 'none'}
-    self.look = 'base'
+    self.agxLook = 'base'
     self.stops = 0
     Stage3D.changePost(self:eye(), {toneMapping = self.right.curve, toneSettings = ToneMapping.toneSettings})
     Stage3D.changePost(self.before, {toneMapping = self.left.curve, toneSettings = ToneMapping.toneSettings})
@@ -113,7 +113,7 @@ function ToneMapping:pickCurve(camera, side, curve)
 end
 
 function ToneMapping:pickLook(look)
-    self.look = look
+    self.agxLook = look
     Stage3D.changePost(self:eye(), {agxLook = look})
     Stage3D.changePost(self.before, {agxLook = look})
 end
@@ -149,7 +149,7 @@ end
 -- The card follows the curve, the look, the exposure and the grading of the right side, written again only when a value it shows changes.
 function ToneMapping:showCode()
     local eye = self:eye()
-    local post = string.format("toneMapping = '%s', agxLook = '%s'", self.right.curve, self.look)
+    local post = string.format("toneMapping = '%s', agxLook = '%s'", self.right.curve, self.agxLook)
     if self.right.grading ~= 'none' then
         post = post .. ', grading = ' .. ToneMapping.gradingCode[self.right.grading]
     end
@@ -170,7 +170,7 @@ function ToneMapping:update(dt)
     ToneMapping.super.update(self, dt)
     self:showCode()
     local eye = self:eye()
-    self:status(string.format('Left %s, right %s, AgX look %s, exposure %+.2f stops, %s', self.left.curve, self.right.curve, self.look, self.stops, eye.autoExposure and 'automatic' or 'manual'))
+    self:status(string.format('Left %s, right %s, AgX look %s, exposure %+.2f stops, %s', self.left.curve, self.right.curve, self.agxLook, self.stops, eye.autoExposure and 'automatic' or 'manual'))
 end
 
 return ToneMapping

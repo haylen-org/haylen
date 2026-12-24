@@ -53,7 +53,7 @@ function ViewInInterface:enter()
     self.size = 256
     self.turn = math.rad(-30)
     self.tilt = 0
-    self.transparent = false
+    self.clearsAlpha = false
     self.press = nil
     self:makeTarget()
     self:show(self.picked.id)
@@ -66,7 +66,7 @@ function ViewInInterface:enter()
             ui.formField{label = 'Model', ui.stepper{id = 'model', items = ViewInInterface.items(), selected = self.picked.id, wrap = true, onChange = function(event) self:show(event.value) end}},
             ui.formField{label = 'Render target', ui.stepper{id = 'size', items = ViewInInterface.sizes, selected = tostring(self.size), wrap = true, onChange = function(event) self:resizeTarget(tonumber(event.value)) end}},
             ui.formField{label = 'Tilt of the picture', ui.slider{id = 'tilt', min = -30, max = 30, step = 1, value = 0, showValue = true, decimals = 0, onChange = function(event) self.tilt = math.rad(event.value) end}},
-            ui.toggle{id = 'transparent', text = 'Transparent clear', checked = false, onChange = function(event) self.transparent = event.checked end},
+            ui.toggle{id = 'transparent', text = 'Transparent clear', checked = false, onChange = function(event) self.clearsAlpha = event.checked end},
         },
     })
     self:loadActions({actions = ViewInInterface.actions})
@@ -144,7 +144,7 @@ function ViewInInterface:showCode()
     local text = table.concat({
         string.format("local target = graphics.newRenderTarget(%d, %d, {filter = 'linear'})", self.size, self.size),
         "local camera = graphics3d.newCamera({clear = 'depth'})",
-        string.format("graphics.beginCapture(target, {clear = '%s'})", self.transparent and ViewInInterface.clear or ViewInInterface.backdrop),
+        string.format("graphics.beginCapture(target, {clear = '%s'})", self.clearsAlpha and ViewInInterface.clear or ViewInInterface.backdrop),
         'graphics3d.render(world, camera)',
         'graphics.endCapture()',
         string.format("graphics2d.draw(target.texture, x, y, {rotation = %.2f, blend = 'premultiplied'})", self.tilt),
@@ -172,7 +172,7 @@ end
 -- The camera draws into the render target first, and then the card draws the texture of the target as a picture.
 function ViewInInterface:render()
     self.model:sync()
-    graphics.beginCapture(self.target, {clear = self.transparent and ViewInInterface.clear or ViewInInterface.backdrop})
+    graphics.beginCapture(self.target, {clear = self.clearsAlpha and ViewInInterface.clear or ViewInInterface.backdrop})
     graphics3d.render(self.world, self.eye3d)
     graphics.endCapture()
     ViewInInterface.super.render(self)

@@ -22,7 +22,7 @@ ProgressiveBlur.kinds = {
     {id = 'radial', text = 'Radial, out from the center'},
     {id = 'map', text = 'Map, by the waves of an image'},
 }
-ProgressiveBlur.region = {width = 900, height = 520, radius = 40}
+ProgressiveBlur.glass = {width = 900, height = 520, radius = 40}
 ProgressiveBlur.card = {-880, -360, 360, 440}
 ProgressiveBlur.mapSize = 256
 ProgressiveBlur.waves = 4
@@ -114,7 +114,7 @@ function ProgressiveBlur:draw(area)
         graphics2d.drawCircle(-300 + index * 260, -120 + math.sin(self.scenery.time * 1.5 + index) * 120, 70, index % 2 == 0 and '#FFFFC93C' or '#FF2F86F6', {layer = 2})
     end
     self:drawCard()
-    local region = ProgressiveBlur.region
+    local region = ProgressiveBlur.glass
     graphics2d.drawGlass({self.x - region.width / 2, self.y - region.height / 2, region.width, region.height}, {blur = self:regionBlur(), radius = region.radius, borderWidth = 2, borderColor = '#80FFFFFF', layer = 10})
 end
 
