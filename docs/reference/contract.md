@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 437 of the contract.
+The engine follows version 438 of the contract.
 
 ## The context ai
 
@@ -7646,7 +7646,8 @@ A level of the volume of voxels, whose voxels are twice as large as those of the
 | Field | Type | Description |
 | --- | --- | --- |
 | `light` | `u64` | The image of the light that the surfaces send out, premultiplied by the share of each voxel that they cover. |
-| `smaller` | `u64` | The image of the smaller levels of that light. |
+| `surfaces` | `u64` | The image of the square root of the color of the surface closest to each voxel, with the distance to it in its alpha. |
+| `normals` | `u64` | The image of the normals of those surfaces. |
 | `place` | `vec4` | The row of the level in `haylen_voxel_places`. |
 | `lowest` | `vec4` | The row of the level in `haylen_voxel_lowest`, the lowest corner in the world of the voxels that hold light. |
 | `highest` | `vec4` | The row of the level in `haylen_voxel_highest`, the highest corner. |

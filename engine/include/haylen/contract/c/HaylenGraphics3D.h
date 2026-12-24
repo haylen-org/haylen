@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `232aae45d72c74b1081185afba177d51eb89ed98ec544792669cfa8a0ef16be4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `38d753dad9e938a9902056726b560d2b8c047da6b606a3e657464ef458cb6d46`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -240,7 +240,8 @@ static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_CONTACT_LIGHT_TYPE = 0x780
 typedef struct HaylenGraphics3DViewEffect3DVoxelLevel {
     HaylenStruct header;
     uint64_t light;
-    uint64_t smaller;
+    uint64_t surfaces;
+    uint64_t normals;
     HaylenVec4 place;
     HaylenVec4 lowest;
     HaylenVec4 highest;

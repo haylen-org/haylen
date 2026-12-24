@@ -5340,9 +5340,14 @@
               "documentation": "The image of the light that the surfaces send out, premultiplied by the share of each voxel that they cover."
             },
             {
-              "name": "smaller",
+              "name": "surfaces",
               "type": "u64",
-              "documentation": "The image of the smaller levels of that light."
+              "documentation": "The image of the square root of the color of the surface closest to each voxel, with the distance to it in its alpha."
+            },
+            {
+              "name": "normals",
+              "type": "u64",
+              "documentation": "The image of the normals of those surfaces."
             },
             {
               "name": "place",

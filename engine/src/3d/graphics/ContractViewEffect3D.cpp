@@ -86,7 +86,8 @@ bool ContractViewEffect3D::render(const Surfaces& surfaces) {
         for (std::size_t level = 0; level < levels.size(); ++level) {
             levels[level] = ViewEffect3DClient::VoxelLevel::toC({
                 .light = volume.light[level].id,
-                .smaller = volume.smaller[level].id,
+                .surfaces = volume.surfaces[level].id,
+                .normals = volume.normals[level].id,
                 .place = toRow(volume.block.places[level]),
                 .lowest = toRow(volume.block.lowest[level]),
                 .highest = toRow(volume.block.highest[level]),

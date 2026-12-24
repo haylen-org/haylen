@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `14dbef044b743c6bbf0aa1d1078f6eeb197c8c0d8eba4f29f664a659e744992b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9f6acb4979be6f7115b5384cb7378084315b43237f674860134f018031f268c4`.
 #pragma once
 
 #include <array>
@@ -182,7 +182,8 @@ class ViewEffect3DClient final {
     // A level of the volume of voxels, whose voxels are twice as large as those of the level before. Its four numbers are those of the block `haylen_voxels` of `haylen/3d/voxels3d.glsl`.
     struct VoxelLevel {
         std::uint64_t light{};
-        std::uint64_t smaller{};
+        std::uint64_t surfaces{};
+        std::uint64_t normals{};
         haylen::math::Vec4 place{};
         haylen::math::Vec4 lowest{};
         haylen::math::Vec4 highest{};
@@ -193,7 +194,8 @@ class ViewEffect3DClient final {
             result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXEL_LEVEL_TYPE;
             result.header.next = value.next;
             result.light = value.light;
-            result.smaller = value.smaller;
+            result.surfaces = value.surfaces;
+            result.normals = value.normals;
             result.place = haylen::core::ContractValues::toC(value.place);
             result.lowest = haylen::core::ContractValues::toC(value.lowest);
             result.highest = haylen::core::ContractValues::toC(value.highest);
@@ -202,7 +204,8 @@ class ViewEffect3DClient final {
         [[nodiscard]] static VoxelLevel fromC(const HaylenGraphics3DViewEffect3DVoxelLevel& value) noexcept {
             VoxelLevel result;
             result.light = value.light;
-            result.smaller = value.smaller;
+            result.surfaces = value.surfaces;
+            result.normals = value.normals;
             result.place = haylen::core::ContractValues::fromC(value.place);
             result.lowest = haylen::core::ContractValues::fromC(value.lowest);
             result.highest = haylen::core::ContractValues::fromC(value.highest);
