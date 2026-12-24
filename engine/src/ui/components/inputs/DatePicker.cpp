@@ -147,6 +147,22 @@ math::Rect2D DatePicker::getDayRect(const Places& places, int slot) const noexce
     return {places.days.x + column * places.cell, places.days.y + row * places.cell, places.cell, places.cell};
 }
 
+// The day that takes the focus as the calendar opens, held inside the range, since a day outside it takes no focus.
+int DatePicker::getFocusDay() const noexcept {
+    Date day = shownMonth;
+    if (date && date->year == shownMonth.year && date->month == shownMonth.month) {
+        day = *date;
+    } else if (today.year == shownMonth.year && today.month == shownMonth.month) {
+        day = today;
+    }
+
+    if (lowest && day < *lowest) {
+        return lowest->day;
+    }
+
+    return highest && day > *highest ? highest->day : day.day;
+}
+
 // The first week of the month starts on the first day of the language, so the days before the first of the month stay empty.
 int DatePicker::getLeadingDays() const {
     const auto starts = static_cast<int>(localization::Calendar::getWeekday(shownMonth.year, shownMonth.month, 1));
@@ -229,7 +245,7 @@ void DatePicker::render(Context& context, const math::Rect2D&) {
     followText(context);
 }
 
-// The buttons step through the months inside the range, and each day of the range is a button, while the days outside it are read as disabled and take no press. The focus starts on the date, or on today, or on the first day of the month.
+// The buttons step through the months inside the range, and each day of the range is a button, while the days outside it are read as disabled and take no press. The focus starts on the date, on today or on the first day of the month, or on the day of the range nearest to it.
 std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
     if (!popup.isShowing(context)) {
         previousItem = 0;
@@ -269,9 +285,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
     nameMonth(context);
     const int lead = getLeadingDays();
     const int count = localization::Calendar::getDaysInMonth(shownMonth.year, shownMonth.month);
-    const bool todayShown = today.year == shownMonth.year && today.month == shownMonth.month;
-    const bool dateShown = date && date->year == shownMonth.year && date->month == shownMonth.month;
-    const int focusDay = dateShown ? date->day : (todayShown ? today.day : 1);
+    const int focusDay = getFocusDay();
     dayItems.assign(static_cast<std::size_t>(count), 0);
     dayStates.assign(static_cast<std::size_t>(count), InteractionState{});
     std::optional<Date> picked;

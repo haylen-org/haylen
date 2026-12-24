@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -142,9 +143,14 @@ TEST_F(DatePickerTest, KeepsTheDaysOutsideTheRangeFromBeingPicked) {
 
     // A calendar without a date opens on the month of the range.
     getUi().unmount(*gui);
-    auto later = mountPicker(R"("minimum": "2030-03-01")");
+    auto later = mountPicker(R"("minimum": "2090-03-12")");
     openCalendar(*later);
-    EXPECT_TRUE(hasDrawnText("March 2030"));
+    EXPECT_TRUE(hasDrawnText("March 2090"));
+
+    // The focus waits on the first day of the range, so accept picks it.
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(findLastEvent("change").value.at("value"), "2090-03-12");
 }
 
 TEST_F(DatePickerTest, RefusesDatesThatAreNotWrittenAsADayOfTheCalendar) {

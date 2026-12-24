@@ -98,6 +98,7 @@ class DatePicker final : public Component {
     [[nodiscard]] Places place(Context& context, const math::Rect2D& box) const;
     [[nodiscard]] math::Vec2 measureCalendar(Context& context) const;
     [[nodiscard]] math::Rect2D getDayRect(const Places& places, int slot) const noexcept;
+    [[nodiscard]] int getFocusDay() const noexcept;
     [[nodiscard]] int getLeadingDays() const;
 
     // Follows the language and the date, and writes the text of the field and the names of the shown month again when either changed.
