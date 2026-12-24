@@ -119,7 +119,7 @@ function CodeEditor:enter()
     self:frame{
         hint = 'Type Lua and watch the colors, brackets and indentation follow, with suggestions as you type a name or a dot, and the signature of a call after its parenthesis. Rest the pointer on a name to read about it, press Control and space for suggestions, and break the code to see the error. Click an arrow of the gutter to fold a block, click beside a number to set a breakpoint, and press the minimap to jump through the file.',
         code = CodeEditor.code,
-        content = {ui.codeEditor{id = 'editor', grow = 1, document = 'harbor.lua', value = CodeEditor.source, minimap = true, markers = self:markers(), decorations = CodeEditor.decorations(), compare = self:comparison(), onGutter = function(event)
+        content = {ui.codeEditor{id = 'editor', accessibilityLabel = 'Lua file', grow = 1, document = 'harbor.lua', value = CodeEditor.source, minimap = true, markers = self:markers(), decorations = CodeEditor.decorations(), compare = self:comparison(), onGutter = function(event)
             self:toggleBreakpoint(event.line)
         end}},
         controls = self:controls(),

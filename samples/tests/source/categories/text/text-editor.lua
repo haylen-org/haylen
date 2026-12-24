@@ -41,7 +41,7 @@ function TextEditor:enter()
     self:frame{
         hint = 'Scroll through a hundred thousand lines, type with several carets, and search with plain text or a regular expression. Option or Alt with a click adds a caret, and Shift with Option or Alt drags a rectangle. Switch the document and come back to find it as you left it.',
         code = TextEditor.code,
-        content = {ui.textEditor{id = 'editor', grow = 1, document = self.document, value = TextEditor.makeSource(TextEditor.documents[1]), lineNumbers = true, wrap = false, font = 'monospace', search = self:search(), onSearch = function(event)
+        content = {ui.textEditor{id = 'editor', accessibilityLabel = 'Document', grow = 1, document = self.document, value = TextEditor.makeSource(TextEditor.documents[1]), lineNumbers = true, wrap = false, font = 'monospace', search = self:search(), onSearch = function(event)
             self:showMatches(event)
         end}},
         controls = self:controls(),

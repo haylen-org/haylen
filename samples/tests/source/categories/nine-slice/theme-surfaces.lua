@@ -84,7 +84,7 @@ function ThemeSurfaces:demo()
                     ui.button{id = 'accept', text = 'Primary', variant = 'primary', grow = 1},
                     ui.button{id = 'delete', text = 'Destructive', variant = 'destructive', grow = 1},
                 },
-                ui.slider{id = 'volume', value = 0.5, showValue = true},
+                ui.slider{id = 'volume', accessibilityLabel = 'Volume', value = 0.5, showValue = true},
             },
         },
         ui.column{grow = 1, minWidth = ThemeSurfaces.columnWidth, gap = 16,
