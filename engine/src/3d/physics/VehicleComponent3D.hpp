@@ -86,6 +86,9 @@ class VehicleComponent3D final : public nodes::ComponentType {
         std::optional<std::uint64_t> revision{};
         std::size_t childCount = 0;
         bool changed = true;
+
+        // Whether the last build failed, so the vehicle waits for a change instead of failing in every run.
+        bool refused = false;
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -132,11 +135,14 @@ class VehicleComponent3D final : public nodes::ComponentType {
 
         // Gathers the wheels of the vehicle when a wheel or the children of its node changed, and marks it changed when they differ from those it built.
         void gather(Vehicle& vehicle);
-        // Builds the vehicle in the world at the place of its chassis, or of its node for a first build, with the speed its chassis had.
+        // Builds the vehicle in the world at the place of its chassis, or of its node for a first build, with the speed its chassis had and the gear that a manual gearbox was in.
         void build(Vehicle& vehicle, const std::shared_ptr<World>& world) const;
+
+        // The gear of the built vehicle, for a vehicle that shifts by hand and keeps its kind of drive.
+        [[nodiscard]] static std::optional<int> findGear(const Vehicle& vehicle);
         [[nodiscard]] WheeledVehicle3D::Options wheeledOptions(const Vehicle& vehicle, const World& world) const;
         [[nodiscard]] TrackedVehicle3D::Options trackedOptions(const Vehicle& vehicle, const World& world) const;
-        // Places the node of the vehicle where its chassis is, blended between the last two steps in a world that interpolates, and the models of its wheels where the wheels ride.
+        // Places the node of the vehicle where its chassis is, blended between the last two steps in a world that interpolates, unless its parent is scaled to nothing, and the models of its wheels where the wheels ride.
         void place(Vehicle& vehicle) const;
 
         std::shared_ptr<const TreeWorlds3D> worlds;

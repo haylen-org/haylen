@@ -33,7 +33,7 @@ class Vehicle3D final {
         return component;
     }
 
-    // Throws `std::invalid_argument` for values out of the ranges of the input of its kind of vehicle.
+    // Throws `std::invalid_argument` for values out of the ranges of the inputs of both kinds of vehicle, so a vehicle keeps its input when its drive changes.
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 

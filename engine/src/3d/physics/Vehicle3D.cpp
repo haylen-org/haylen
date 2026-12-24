@@ -22,14 +22,11 @@ Vehicle3D::Input Vehicle3D::getInput() const {
     return VehicleComponent3D::find(component).vehicle.input;
 }
 
-// The input is checked for the kind of the vehicle before the component keeps it, so a vehicle that builds later takes an input that it accepts.
+// The input is checked for both kinds of vehicle before the component keeps it, so a vehicle that builds later, or again after its drive changed, takes it.
 void Vehicle3D::setInput(const Input& value) {
     VehicleComponent3D::Vehicle& vehicle = VehicleComponent3D::find(component).vehicle;
-    if (vehicle.settings.drive == VehicleComponent3D::Drive::Wheels) {
-        VehicleHelper3D::checkInput(WheeledVehicle3D::Input{.forward = value.forward, .right = value.right, .brake = value.brake, .handBrake = value.handBrake});
-    } else {
-        VehicleHelper3D::checkInput(TrackedVehicle3D::Input{.forward = value.forward, .leftRatio = value.leftRatio, .rightRatio = value.rightRatio, .brake = value.brake});
-    }
+    VehicleHelper3D::checkInput(WheeledVehicle3D::Input{.forward = value.forward, .right = value.right, .brake = value.brake, .handBrake = value.handBrake});
+    VehicleHelper3D::checkInput(TrackedVehicle3D::Input{.forward = value.forward, .leftRatio = value.leftRatio, .rightRatio = value.rightRatio, .brake = value.brake});
 
     vehicle.input = value;
     VehicleComponent3D::Pool::applyInput(vehicle);

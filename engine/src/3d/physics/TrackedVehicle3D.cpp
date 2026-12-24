@@ -32,7 +32,13 @@ TrackedVehicle3D::TrackedVehicle3D(World& owner, Options settings) : world(owner
     check(options);
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
-    motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);
+    try {
+        motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);
+    } catch (...) {
+        body.destroy();
+        throw;
+    }
+
     ending = world.addDestroyHook([this] { destroy(); });
     world.trackedVehicles.push_back(this);
 }

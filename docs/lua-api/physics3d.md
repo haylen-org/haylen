@@ -1724,7 +1724,7 @@ The properties of the `vehicle3d` component, which `node:addComponent('vehicle3d
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
-A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle3d" component takes the name of one of its values.`, and another key raises `The "vehicle3d" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
+A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle3d" component takes the name of one of its values.`, and another key raises `The "vehicle3d" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it, and waits for a change of its properties, its wheels or its world. The vehicle of a node that is off leaves the world, so its handles and its `body` end, and it builds again at rest where its node stands once the node turns on.
 
 ### The vehicleWheel3d component
 
@@ -1758,7 +1758,7 @@ Another key raises `The "vehicleWheel3d" component has no property "<key>".`, a 
 | `body` | Body3D | read | The chassis, or `nil` before it builds, which belongs to the vehicle as the chassis of a `WheeledVehicle3D` does. |
 | `valid` | boolean | read | Whether the component still lives. |
 
-The inputs belong to the component, so they stay over a rebuild, and an input out of its range raises the sentence of the vehicle of its kind. Reading `body` or a wheel of a vehicle whose world has no physics world raises `The vehicle has no physics world. Give the world of its tree one with "physics3d.world" first.`.
+The inputs belong to the component, so they stay over a rebuild, and a rebuild after a change of `drive` takes them too, so an input out of the range of either kind of vehicle raises the sentence of that kind. Reading `body` or a wheel of a vehicle whose world has no physics world raises `The vehicle has no physics world. Give the world of its tree one with "physics3d.world" first.`.
 
 ### Vehicle3D methods
 

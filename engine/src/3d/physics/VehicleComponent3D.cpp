@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/nodes/NodePlacer3D.hpp"
 #include "3d/physics/ComponentValues3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
@@ -83,26 +84,24 @@ void VehicleComponent3D::Pool::apply(std::size_t index) {
     vehicle.applied = settings;
 }
 
-// A vehicle builds once its tree has a world, builds again when it or its wheels changed, and then places its nodes. A vehicle whose tree lost its world lets go of what it built.
+// A vehicle builds once its tree has a world, builds again when it or its wheels changed, and then places its nodes. A vehicle whose tree lost its world or whose node is off lets go of what it built, and one that does not build waits for a change of itself, its wheels or its world.
 void VehicleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Vehicle& vehicle = *vehicles[index];
-        if (batch.active[index] == 0) {
-            continue;
-        }
-
-        if (!world) {
+        if (!world || batch.active[index] == 0) {
             release(vehicle);
             continue;
         }
 
         gather(vehicle);
-        if (vehicle.changed || vehicle.world != world || !isBuilt(vehicle)) {
+        if (vehicle.changed || vehicle.world != world || (!vehicle.refused && !isBuilt(vehicle))) {
             build(vehicle, world);
         }
 
-        place(vehicle);
+        if (isBuilt(vehicle)) {
+            place(vehicle);
+        }
     }
 }
 
@@ -176,8 +175,11 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
     const Body::Transform start = sameWorld ? chassis->getTransform() : Body::Transform{.position = vehicle.node.getWorldPosition(), .rotation = vehicle.node.getWorldRotation()};
     const math::Vec3 linear = sameWorld ? chassis->getLinearVelocity() : math::Vec3{};
     const math::Vec3 angular = sameWorld ? chassis->getAngularVelocity() : math::Vec3{};
+    const std::optional<int> gear = sameWorld ? findGear(vehicle) : std::nullopt;
     clear(vehicle);
     vehicle.world = world;
+    vehicle.changed = false;
+    vehicle.refused = true;
 
     try {
         if (vehicle.settings.drive == Drive::Wheels) {
@@ -192,15 +194,32 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
             vehicle.tracked = std::make_shared<TrackedVehicle3D>(*world, std::move(options));
         }
     } catch (const std::invalid_argument& error) {
-        vehicle.world.reset();
         throw std::invalid_argument("The vehicle of the node \"" + vehicle.node.getPath() + "\" does not build. " + error.what());
     }
 
     Body body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
     body.setLinearVelocity(linear);
     body.setAngularVelocity(angular);
+    if (gear && vehicle.wheeled) {
+        vehicle.wheeled->setGear(*gear);
+    } else if (gear) {
+        vehicle.tracked->setGear(*gear);
+    }
+
     applyInput(vehicle);
-    vehicle.changed = false;
+    vehicle.refused = false;
+}
+
+std::optional<int> VehicleComponent3D::Pool::findGear(const Vehicle& vehicle) {
+    if (vehicle.settings.gearbox != VehicleGearbox3D::Mode::Manual) {
+        return std::nullopt;
+    }
+
+    if (vehicle.settings.drive == Drive::Wheels) {
+        return vehicle.wheeled ? std::optional(vehicle.wheeled->getGear()) : std::nullopt;
+    }
+
+    return vehicle.tracked ? std::optional(vehicle.tracked->getGear()) : std::nullopt;
 }
 
 nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body& body) const noexcept {
@@ -308,8 +327,9 @@ void VehicleComponent3D::Pool::place(Vehicle& vehicle) const {
     const Body body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
     const Body::Transform chassis = body.getTransform();
     const Body::Transform shown = vehicle.world->isInterpolating() && clock != nullptr ? vehicle.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : chassis;
-    vehicle.node.setWorldPosition(shown.position);
-    vehicle.node.setWorldRotation(shown.rotation);
+    if (nodes3d::NodePlacer3D::placeInWorld(vehicle.node, shown.position)) {
+        vehicle.node.setWorldRotation(shown.rotation);
+    }
 
     // A model sits in the space of its wheel node, which stays where the suspension starts in the space of the chassis.
     for (std::size_t index = 0; index < vehicle.wheels.size(); ++index) {

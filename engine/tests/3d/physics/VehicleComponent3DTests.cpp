@@ -184,6 +184,15 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     EXPECT_EQ(car.getWheeled()->getWheelCount(), 3U);
     EXPECT_EQ(car.getComponent().save(), (core::Json{{"maxTorque", 900.0F}}));
 
+    // A car that shifts by hand stays in its gear.
+    component.set("gearbox", core::Variant::fromString("manual"));
+    app.frames(1, kStep);
+    car.getWheeled()->setGear(3);
+    component.set("maxTorque", core::Variant::fromNumber(800.0));
+    app.frames(1, kStep);
+    EXPECT_EQ(car.getWheeled()->getOptions().engine.maxTorque, 800.0F);
+    EXPECT_EQ(car.getWheeled()->getGear(), 3);
+
     // A physics world that is destroyed lets go of the vehicles of its tree, and the car builds again in the next physics world of its world.
     world->destroy();
     app.frames(1, kStep);
@@ -191,6 +200,54 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     makeWorld();
     app.frames(1, kStep);
     EXPECT_NE(car.getWheeled(), nullptr);
+}
+
+// The car of a node that is off leaves its world, and it builds again at rest where its node stands with the input of its driver.
+TEST_F(VehicleComponent3DTest, LeavesItsWorldWhileItsNodeIsOff) {
+    makeWorld();
+    Vehicle3D car = addCar({0.0F, 1.0F, 0.0F});
+    nodes3d::Node3D node = nodes3d::Node3D::from(car.getComponent().getNode());
+    car.setInput({.forward = 1.0F});
+    drive(120);
+    ASSERT_GT(car.getBody()->getLinearVelocity().getLength(), 5.0F);
+    const int bodies = world->getStats().bodies;
+
+    node.setEnabled(false);
+    drive(1);
+    EXPECT_FALSE(car.getBody());
+    EXPECT_EQ(world->getStats().bodies, bodies - 1);
+
+    node.setPosition({20.0F, 1.0F, 0.0F});
+    node.setRotation(math::Quat::identity());
+    node.setEnabled(true);
+    drive(1);
+    ASSERT_TRUE(car.getBody());
+    EXPECT_EQ(car.getBody()->getPosition(), (math::Vec3{20.0F, 1.0F, 0.0F}));
+    EXPECT_EQ(car.getBody()->getLinearVelocity(), math::Vec3{});
+    EXPECT_EQ(car.getInput().forward, 1.0F);
+}
+
+// A tank whose wheels name no track says so once and waits for a change, so the error does not come back in every frame.
+TEST_F(VehicleComponent3DTest, WaitsForAChangeOnceItDoesNotBuild) {
+    makeWorld();
+    const nodes3d::Node3D tank = tree->add({.name = "tank", .position = {0.0F, 1.2F, 0.0F}});
+    const Vehicle3D vehicle(tank.addComponent(physics().getVehicleType(), {{"drive", "tracks"}}));
+    std::vector<nodes3d::Node3D> wheels;
+    for (const float side : {-0.9F, 0.9F}) {
+        wheels.push_back(addWheel(tank, "wheel", {side, -0.3F, 0.0F}, {{"driven", true}}));
+    }
+
+    const auto update = [this] { tree->getComponents().run(nodes::Phase::LateUpdate, static_cast<float>(kStep)); };
+    EXPECT_THROW(update(), std::invalid_argument);
+    EXPECT_NO_THROW(update());
+    EXPECT_EQ(vehicle.getTracked(), nullptr);
+
+    for (std::size_t index = 0; index < wheels.size(); ++index) {
+        nodes::Component wheel = wheels[index].getComponents().front();
+        wheel.set("track", core::Variant::fromString(index == 0 ? "left" : "right"));
+    }
+    update();
+    EXPECT_NE(vehicle.getTracked(), nullptr);
 }
 
 TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {

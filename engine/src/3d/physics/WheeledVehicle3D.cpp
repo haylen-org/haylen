@@ -35,7 +35,13 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
     check(options);
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
-    motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
+    try {
+        motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
+    } catch (...) {
+        body.destroy();
+        throw;
+    }
+
     largestLock = std::ranges::max(options.wheels, {}, &Wheel::maxSteerAngle).maxSteerAngle;
     ending = world.addDestroyHook([this] { destroy(); });
     steering = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
