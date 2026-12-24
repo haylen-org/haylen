@@ -113,6 +113,13 @@ void Tabs::render(Context& context, const math::Rect2D& bounds) {
         const double position = mirrored ? maximum - scroll.getOffset() : scroll.getOffset();
         if (const std::optional<double> target = focus.revealIn(firstTarget, strip, true, position, maximum)) {
             scroll.moveTo(context, mirrored ? maximum - *target : *target);
+            revealingFocus = true;
+        }
+
+        // The tab that the strip glides to counts as shown before it arrives, so a direction pressed meanwhile moves on from it.
+        revealingFocus = revealingFocus && scroll.isGliding() && !scroll.isDragging();
+        if (revealingFocus) {
+            focus.markShownSince(firstTarget);
         }
     }
 

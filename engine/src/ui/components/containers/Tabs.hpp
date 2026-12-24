@@ -83,6 +83,9 @@ class Tabs final : public Component {
     int hoveredTab = -1;
     SidewaysScroll scroll;
 
+    // Whether the strip still glides to the tab that took the focus.
+    bool revealingFocus = false;
+
     // The scroll on the pixels of the screen, which the tabs draw at, and where the strip drew last, which tells the gestures of a press before the frame draws.
     float offset = 0.0F;
     math::Rect2D drawnStrip;
