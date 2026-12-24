@@ -382,13 +382,18 @@ void Device::setName(ID3D11DeviceChild& object, std::string_view label) noexcept
     }
 }
 
-// A uniform buffer holds whole windows of 16 constants, so the window that a block binds at any offset that the buffer takes stays inside it.
+// A uniform buffer holds whole windows of 16 constants, so the window that a block binds at any offset that the buffer takes stays inside it. Direct3D 11 makes no indirect buffer smaller than the arguments of a dispatch, such as one that holds only the count of draws.
 UINT Device::getByteWidth(const BufferRules::Description& description) noexcept {
-    if (!description.usage.uniform) {
-        return static_cast<UINT>(description.size);
+    std::size_t size = description.size;
+    if (description.usage.indirect) {
+        size = std::max(size, kMinIndirectBufferSize);
     }
 
-    return static_cast<UINT>((description.size + kUniformBufferAlignment - 1) / kUniformBufferAlignment * kUniformBufferAlignment);
+    if (description.usage.uniform) {
+        size = (size + kUniformBufferAlignment - 1) / kUniformBufferAlignment * kUniformBufferAlignment;
+    }
+
+    return static_cast<UINT>(size);
 }
 
 // The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies. A dynamic storage buffer also binds as the unordered access view that compute shaders write.

@@ -179,6 +179,7 @@ class Device final : public gpu::Device {
     static constexpr UINT kUniformRingSize = 4U << 20U;
     static constexpr UINT kUploadRingSize = 4U << 20U;
     static constexpr UINT kUniformAlignment = 256;
+    static constexpr std::size_t kMinIndirectBufferSize = 3 * sizeof(UINT);
     static constexpr UINT kMaxBlockSize = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16;
     static_assert(kUniformRingSize >= kMaxBlocks * kMaxBlockSize, "The ring of uniforms holds every block of a pipeline at once.");
 
