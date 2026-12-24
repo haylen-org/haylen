@@ -92,7 +92,7 @@ void Mixer::requireEmitter(const Emitter& emitter) {
     const bool angles = cone.innerAngle >= 0.0F && cone.outerAngle >= cone.innerAngle && math::AngleLimit::fullTurn().holds(cone.outerAngle);
     const bool gains = cone.outerGain >= 0.0F && cone.outerGain <= 1.0F && cone.outerHighGain >= 0.0F && cone.outerHighGain <= 1.0F;
     if (!angles || !gains) {
-        throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.");
+        throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.");
     }
 
     if (emitter.falloff) {

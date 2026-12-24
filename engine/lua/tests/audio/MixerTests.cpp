@@ -227,7 +227,7 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_NE(fixture->lua("audio.play(hit, {position = {0, 0, 0}, cone = {inner = 1}})").find("Unknown option \"inner\"."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {spot = 1}").find("Unknown option \"spot\"."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {direction = {0, 0, 0}}").find("The direction of an audio emitter must be finite and not zero."), std::string::npos);
-    EXPECT_NE(fixture->lua("voice.emitter = {cone = {innerAngle = 3, outerAngle = 2}}").find("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1."), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {cone = {innerAngle = 3, outerAngle = 2}}").find("The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {cone = {outerHighGain = 2}}").find("outer gains from 0 to 1."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'world', airAbsorption = -1})").find("The audio rolloff, Doppler factor and air absorption cannot be negative."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {space = 'volume'}").find("space"), std::string::npos);

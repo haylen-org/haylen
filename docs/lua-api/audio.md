@@ -1468,7 +1468,7 @@ These errors can happen:
 - An unknown key raises `Unknown option "<key>".`.
 - A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
-- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` or `outerHighGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.`.
+- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` or `outerHighGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.`.
 - A falloff whose distances cannot fade raises the errors of [`audio.setSpatialization`](#audiosetspatializationsettings), and a negative `rolloff` raises `The rolloff of an audio emitter cannot be negative.`.
 
 ```lua
@@ -1482,7 +1482,7 @@ print(radio.emitter.space, radio.emitter.position.x, radio.emitter.cone.outerGai
 
 ##### Cones
 
-A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain` with its highs at `outerHighGain`, so the voice sounds muffled from behind, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
+A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain` with its highs at `outerHighGain`, so the voice sounds muffled from behind, and a listener between them hears a blend. The default angles are a full turn, `2 * math.pi`, which sounds the same in every direction.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2122,7 +2122,7 @@ end)
 | `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
 | `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction`, `cone` or `falloff` without a place. |
 | `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
-| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
+| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
 | `Audio needs a finite cursor.` | The property `cursor` of a voice got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, the `fadeOut` of `voice:stop`, or the fade of `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |

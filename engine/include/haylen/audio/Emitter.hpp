@@ -13,7 +13,7 @@ namespace haylen::audio {
 struct Emitter {
     using Space = SpatializerClient::Space;
 
-    // The angles of the cone around the direction of the emitter, in radians from one side of the cone to the other. A listener inside the inner cone hears the full volume, one outside the outer cone hears the outer gain, with its highs above 5000 hertz at the outer high gain on top, and one between them hears a blend, so a source sounds muffled from behind as well as quieter. Two full turns, the default, sound the same in every direction.
+    // The angles of the cone around the direction of the emitter, in radians from one side of the cone to the other. A listener inside the inner cone hears the full volume, one outside the outer cone hears the outer gain, with its highs above 5000 hertz at the outer high gain on top, and one between them hears a blend, so a source sounds muffled from behind as well as quieter. A full turn, the default, sounds the same in every direction.
     struct Cone {
         float innerAngle = math::Math::kTau;
         float outerAngle = math::Math::kTau;
