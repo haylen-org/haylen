@@ -1,0 +1,1 @@
+{"dimension":3,"name":"boat","prefab":"models/props/boat.glb","components":{"body3d":{"type":"kinematic","shape":"box","size":[2.6,1.4,5.8]}}}

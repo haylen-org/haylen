@@ -1,0 +1,1 @@
+{"dimension":3,"name":"barrel","components":{"body3d":{"type":"dynamic","shape":"cylinder","size":[0.62,0.91,0.62],"mass":40.0,"friction":0.6}},"children":[{"name":"model","prefab":"models/props/barrel.glb","position":[0,-0.455,0]}]}

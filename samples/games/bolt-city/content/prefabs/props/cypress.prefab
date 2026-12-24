@@ -1,0 +1,1 @@
+{"dimension":3,"name":"cypress","prefab":"models/props/cypress.glb","children":[{"name":"wall-1","position":[0.0,2.0,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.7,4.0,0.7]}}}]}

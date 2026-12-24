@@ -1,0 +1,1 @@
+{"dimension":3,"name":"greenhouse","prefab":"models/buildings/greenhouse.glb","children":[{"name":"wall-1","position":[0,2.2,0],"components":{"body3d":{"type":"static","shape":"box","size":[14.0,4.4,8.0]}}}]}

@@ -1,0 +1,113 @@
+{
+    "title": "Haylen Bolts",
+    "loading": "Acordando a cidade...",
+    "menu": {
+        "story": "Uma tempestade enlouqueceu os robôs. Religue os quatro relés!",
+        "play": "Começar",
+        "continue": "Continuar",
+        "fresh": "Novo jogo",
+        "settings": "Configurações",
+        "quit": "Sair",
+        "relays": "{done} de {all} relés funcionam"
+    },
+    "fresh": {
+        "title": "Começar um novo jogo?",
+        "text": "O jogo salvo será apagado.",
+        "keep": "Manter",
+        "start": "Novo jogo"
+    },
+    "hud": {
+        "relays": "{done}/{all}"
+    },
+    "district": {
+        "old-town": "Cidade velha",
+        "harbor": "Porto",
+        "downtown": "Centro",
+        "park": "Parque",
+        "done": "A cidade"
+    },
+    "meet": {
+        "old-town": "Fale com o padeiro no quiosque",
+        "harbor": "Dirija até o porto e ache o marinheiro",
+        "downtown": "Dirija até o centro e ache a estudante",
+        "park": "Dirija até o parque e ache o jardineiro"
+    },
+    "repair": {
+        "old-town": "Conserte o relé da cidade velha",
+        "harbor": "Conserte o relé do porto",
+        "downtown": "Conserte o relé do centro",
+        "park": "Conserte o relé da colina"
+    },
+    "task": {
+        "delivery": "Entregue o pacote {stop} de {all}",
+        "clear": "Robôs vencidos: {beaten} de {all}",
+        "chase": "Acerte o caminhão roubado: {hits} de {all}",
+        "storm": "Defenda a colina: {beaten} de {all}"
+    },
+    "done": "Todos os relés funcionam. Aproveite o passeio!",
+    "act": {
+        "talk": "Falar",
+        "repair": "Segure para consertar",
+        "drive": "Dirigir",
+        "leave": "Sair do carro",
+        "upright": "Desvirar o carro"
+    },
+    "touch": {
+        "act": "Agir",
+        "brake": "Frear",
+        "gas": "Acelerar",
+        "jump": "Pular",
+        "fire": "Atirar"
+    },
+    "notice": {
+        "start": "Siga a marca amarela. O mapa mostra o caminho.",
+        "carried": "Um vizinho levou você até o quiosque.",
+        "failed": "A tarefa falhou. Peça de novo no quiosque.",
+        "ready": "Muito bem! Agora conserte o relé.",
+        "repaired": "O relé funciona! O céu abre um pouco.",
+        "won": "Os quatro relés funcionam! A tempestade acabou.",
+        "task": {
+            "delivery": "Leve o pão a quatro portas antes que esfrie!",
+            "clear": "Robôs selvagens tomaram a praça. Vença todos!",
+            "chase": "Um robô roubou meu caminhão! Bata nele ou atire.",
+            "storm": "A tempestade chama os robôs para a colina. Defenda!"
+        }
+    },
+    "pause": {
+        "title": "Pausado",
+        "resume": "Continuar",
+        "map": "Mapa",
+        "settings": "Configurações",
+        "quit": "Voltar ao título"
+    },
+    "settings": {
+        "title": "Configurações",
+        "music": "Música",
+        "effects": "Efeitos",
+        "look": "Velocidade da câmera",
+        "invert": "Inverter a câmera na vertical",
+        "detail": "Imagem",
+        "rich": "Bonita",
+        "plain": "Rápida",
+        "language": "Idioma",
+        "touch": "Controles de toque",
+        "fullscreen": "Tela cheia",
+        "back": "Voltar"
+    },
+    "map": {
+        "title": "Mapa",
+        "you": "Você",
+        "relay": "Relé",
+        "car": "Carro para usar",
+        "robot": "Robô selvagem"
+    },
+    "ending": {
+        "title": "A cidade brilha!",
+        "text": {
+            "one": "Você consertou quatro relés e venceu {count} robô.",
+            "other": "Você consertou quatro relés e venceu {count} robôs."
+        },
+        "stay": "Ficar na cidade",
+        "menu": "Voltar ao título"
+    }
+}

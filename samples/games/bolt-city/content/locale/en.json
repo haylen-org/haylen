@@ -1,0 +1,113 @@
+{
+    "title": "Haylen Bolts",
+    "loading": "Waking up the city...",
+    "menu": {
+        "story": "A storm drove the robots wild. Bring the four relays back!",
+        "play": "Start",
+        "continue": "Continue",
+        "fresh": "New game",
+        "settings": "Settings",
+        "quit": "Quit",
+        "relays": "{done} of {all} relays work"
+    },
+    "fresh": {
+        "title": "Start a new game?",
+        "text": "This deletes the saved game.",
+        "keep": "Keep it",
+        "start": "New game"
+    },
+    "hud": {
+        "relays": "{done}/{all}"
+    },
+    "district": {
+        "old-town": "Old town",
+        "harbor": "Harbor",
+        "downtown": "Downtown",
+        "park": "Park",
+        "done": "The city"
+    },
+    "meet": {
+        "old-town": "Talk to the baker at the kiosk",
+        "harbor": "Drive to the harbor and find the sailor",
+        "downtown": "Drive downtown and find the student",
+        "park": "Drive to the park and find the gardener"
+    },
+    "repair": {
+        "old-town": "Repair the relay of the old town",
+        "harbor": "Repair the relay of the harbor",
+        "downtown": "Repair the relay of downtown",
+        "park": "Repair the relay on the hill"
+    },
+    "task": {
+        "delivery": "Deliver parcel {stop} of {all}",
+        "clear": "Robots beaten: {beaten} of {all}",
+        "chase": "Hit the stolen truck: {hits} of {all}",
+        "storm": "Hold the hill: {beaten} of {all}"
+    },
+    "done": "All relays work. Enjoy the ride!",
+    "act": {
+        "talk": "Talk",
+        "repair": "Hold to repair",
+        "drive": "Drive",
+        "leave": "Get out",
+        "upright": "Put the car upright"
+    },
+    "touch": {
+        "act": "Act",
+        "brake": "Brake",
+        "gas": "Accelerate",
+        "jump": "Jump",
+        "fire": "Shoot"
+    },
+    "notice": {
+        "start": "Follow the yellow mark. The map shows the way.",
+        "carried": "A neighbor carried you to the kiosk.",
+        "failed": "The task failed. Ask again at the kiosk.",
+        "ready": "Well done! Now repair the relay.",
+        "repaired": "The relay works! The sky clears a little.",
+        "won": "All four relays work! The storm is over.",
+        "task": {
+            "delivery": "Bring the bread to four doors before it gets cold!",
+            "clear": "Wild robots hold the square. Beat them all!",
+            "chase": "A robot stole my truck! Ram it or shoot it.",
+            "storm": "The storm calls every robot to the hill. Hold it!"
+        }
+    },
+    "pause": {
+        "title": "Paused",
+        "resume": "Resume",
+        "map": "Map",
+        "settings": "Settings",
+        "quit": "Back to the title"
+    },
+    "settings": {
+        "title": "Settings",
+        "music": "Music",
+        "effects": "Effects",
+        "look": "Speed of the view",
+        "invert": "Turn the view upside down",
+        "detail": "Picture",
+        "rich": "Rich",
+        "plain": "Fast",
+        "language": "Language",
+        "touch": "Touch controls",
+        "fullscreen": "Fullscreen",
+        "back": "Back"
+    },
+    "map": {
+        "title": "Map",
+        "you": "You",
+        "relay": "Relay",
+        "car": "Car to borrow",
+        "robot": "Wild robot"
+    },
+    "ending": {
+        "title": "The city shines!",
+        "text": {
+            "one": "You repaired four relays and beat {count} robot.",
+            "other": "You repaired four relays and beat {count} robots."
+        },
+        "stay": "Stay in the city",
+        "menu": "Back to the title"
+    }
+}

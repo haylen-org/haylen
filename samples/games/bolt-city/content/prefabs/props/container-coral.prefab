@@ -1,0 +1,1 @@
+{"dimension":3,"name":"container-coral","prefab":"models/props/container.glb","nodes":{"Container":{"components":{"mesh3d":{"tint":"#F2736B"}}}},"children":[{"name":"wall-1","position":[0.0,1.3,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[2.5,2.6,6.0]}}}]}

@@ -1,0 +1,24 @@
+{
+    "actions": [
+        {
+            "name": "move",
+            "type": "vector",
+            "up": ["key:w", "key:up", "button:dpadUp"],
+            "down": ["key:s", "key:down", "button:dpadDown"],
+            "left": ["key:a", "key:left", "button:dpadLeft"],
+            "right": ["key:d", "key:right", "button:dpadRight"],
+            "bindings": ["stick:left", "virtualStick:move"]
+        },
+        {"name": "look", "type": "vector", "bindings": ["stick:right"]},
+        {"name": "throttle", "type": "axis", "positive": ["axis:rightTrigger+", "virtual:gas"], "negative": ["axis:leftTrigger+", "virtual:brake"]},
+        {"name": "sprint", "type": "button", "bindings": ["key:leftShift", "button:leftStick", "button:leftShoulder"]},
+        {"name": "jump", "type": "button", "bindings": ["key:space", "button:south", "virtual:jump"]},
+        {"name": "fire", "type": "button", "bindings": ["mouse:left", "key:f", "axis:rightTrigger+", "button:rightShoulder", "key:pause", "virtual:fire"]},
+        {"name": "aim", "type": "button", "bindings": ["mouse:right", "axis:leftTrigger+"]},
+        {"name": "act", "type": "button", "bindings": ["key:e", "button:north", "virtual:act"]},
+        {"name": "select", "type": "button", "bindings": ["key:enter"]},
+        {"name": "horn", "type": "button", "bindings": ["key:h", "button:rightStick"]},
+        {"name": "map", "type": "button", "bindings": ["key:m", "button:back"]},
+        {"name": "pause", "type": "button", "bindings": ["key:p", "button:start"]}
+    ]
+}

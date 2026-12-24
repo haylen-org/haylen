@@ -1,0 +1,1 @@
+{"dimension":3,"name":"mailbox","prefab":"models/props/mailbox.glb","children":[{"name":"wall-1","position":[0.0,0.6,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[0.56,1.2,0.5]}}}]}

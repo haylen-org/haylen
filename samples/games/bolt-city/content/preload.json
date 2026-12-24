@@ -1,0 +1,22 @@
+{
+    "groups": {
+        "city": [
+            "audio/effects/",
+            "audio/jingles/",
+            "audio/loops/",
+            "audio/ui/",
+            "data/",
+            "images/",
+            "models/",
+            "prefabs/",
+            "skyline/",
+            "ui/icons/",
+            {"path": "audio/music/calm.ogg", "options": {"stream": true}},
+            {"path": "audio/music/chase.ogg", "options": {"stream": true}}
+        ],
+        "old-town": ["districts/old-town/"],
+        "harbor": ["districts/harbor/"],
+        "downtown": ["districts/downtown/"],
+        "park": ["districts/park/"]
+    }
+}

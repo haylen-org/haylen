@@ -1,0 +1,1 @@
+{"dimension":3,"name":"bollard","prefab":"models/props/bollard.glb","children":[{"name":"wall-1","position":[0.0,0.4,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.34,0.8,0.34]}}}]}

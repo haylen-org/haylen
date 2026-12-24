@@ -1,0 +1,1 @@
+{"dimension":3,"name":"bin","components":{"body3d":{"type":"dynamic","shape":"cylinder","size":[0.64,1.02,0.64],"mass":18.0,"friction":0.6}},"children":[{"name":"model","prefab":"models/props/bin.glb","position":[0,-0.51,0]}]}

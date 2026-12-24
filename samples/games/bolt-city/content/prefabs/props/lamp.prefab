@@ -1,0 +1,1 @@
+{"dimension":3,"name":"lamp","prefab":"models/props/lamp.glb","children":[{"name":"wall-1","position":[0.0,2.5,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.32,5.0,0.32]}}},{"name":"light","tags":["lamp"],"position":[0.0,4.7,1.15],"components":{"light3d":{"type":"point","color":"#FFD18C","intensity":60,"range":14,"visible":false}}}]}

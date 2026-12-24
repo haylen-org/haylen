@@ -1,0 +1,1 @@
+{"dimension":3,"name":"office-peach","prefab":"models/buildings/office-peach.glb","children":[{"name":"wall-1","position":[0,10.25,0],"components":{"body3d":{"type":"static","shape":"box","size":[15.2,20.5,13.2]}}}]}

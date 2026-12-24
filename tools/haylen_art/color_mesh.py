@@ -14,8 +14,19 @@ class ColorMesh:
         "paint": {"roughness": 0.85},
         "glow": {"roughness": 0.85, "emissive": "#FFB648", "strength": 4.0},
         "gloss": {"roughness": 0.30},
+        "body": {"roughness": 0.30},
         "metal": {"roughness": 0.35, "metallic": 1.0},
         "glass": {"roughness": 0.08},
+        "window": {"roughness": 0.12, "emissive": "#FFC878", "strength": 1.4},
+        "neon": {"roughness": 0.40, "emissive": "#FF7AC0", "strength": 2.4},
+        "relay": {"roughness": 0.40, "emissive": "#5BE7D8", "strength": 3.0},
+        "streetlight": {"roughness": 0.50, "emissive": "#FFDCA0", "strength": 6.0},
+        "red": {"roughness": 0.30},
+        "amber": {"roughness": 0.30},
+        "green": {"roughness": 0.30},
+        "eye": {"roughness": 0.40, "emissive": "#FF3A2D", "strength": 1.6},
+        "lamp": {"roughness": 0.30, "emissive": "#FFF0C8", "strength": 1.5},
+        "tail": {"roughness": 0.30, "emissive": "#FF2A20", "strength": 0.8},
     }
 
     def __init__(self) -> None:

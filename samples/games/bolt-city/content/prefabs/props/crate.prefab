@@ -1,0 +1,1 @@
+{"dimension":3,"name":"crate","components":{"body3d":{"type":"dynamic","shape":"box","size":[1.0,1.0,1.0],"mass":30.0,"friction":0.6}},"children":[{"name":"model","prefab":"models/props/crate.glb","position":[0,-0.5,0]}]}

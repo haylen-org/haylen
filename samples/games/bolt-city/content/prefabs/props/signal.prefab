@@ -1,0 +1,1 @@
+{"dimension":3,"name":"signal","prefab":"models/props/signal.glb","children":[{"name":"wall-1","position":[0.0,1.95,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.32,3.9,0.32]}}}]}

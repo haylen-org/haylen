@@ -1,0 +1,45 @@
+{
+    "name": "Haylen Bolts",
+    "identifier": "com.haylen.app.bolts",
+    "version": "1.0.0",
+    "category": "game",
+    "orientation": "landscape",
+    "window": {
+        "title": "Haylen Bolts",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "maxPixelDensity": 2,
+        "systemGestures": "deferred"
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "lifecycle": {
+        "halt": "inactive"
+    },
+    "splash": {
+        "background": "#FF1E1B33"
+    },
+    "clearColor": "#FF1E1B33",
+    "localization": {
+        "folder": "locale",
+        "fallback": "en"
+    },
+    "physics3d": {
+        "interpolate": true,
+        "categories": ["world", "props", "player", "cars", "robots", "people", "bolts"]
+    },
+    "graphics3d": {
+        "features": ["alphaMask", "materialTextures", "screenEffects", "shadows", "skinning", "vertexColors"]
+    },
+    "content": {
+        "delivery": [
+            {"match": "districts/downtown/**", "mode": "onDemand"},
+            {"match": "districts/harbor/**", "mode": "onDemand"},
+            {"match": "districts/park/**", "mode": "onDemand"}
+        ]
+    }
+}

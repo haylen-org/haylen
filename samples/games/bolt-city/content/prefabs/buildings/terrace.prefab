@@ -1,0 +1,1 @@
+{"dimension":3,"name":"terrace","prefab":"models/buildings/terrace.glb","children":[{"name":"wall-1","position":[0,6.5,0],"components":{"body3d":{"type":"static","shape":"box","size":[19.6,13.0,11.2]}}}]}

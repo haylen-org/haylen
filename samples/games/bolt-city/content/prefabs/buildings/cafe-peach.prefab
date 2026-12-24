@@ -1,0 +1,1 @@
+{"dimension":3,"name":"cafe-peach","prefab":"models/buildings/cafe-peach.glb","children":[{"name":"wall-1","position":[0,3.4,0],"components":{"body3d":{"type":"static","shape":"box","size":[13.0,6.8,11.0]}}}]}
