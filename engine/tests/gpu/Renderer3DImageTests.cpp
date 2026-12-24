@@ -1922,6 +1922,19 @@ TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
     }
 }
 
+// A normal texture whose transform turns it by a right angle shows its image turned, so the normals that it tilts across the image tilt down the wall, toward the sun from below and away from the one from above.
+TEST_P(GpuRenderer3DTest, TurnsTheNormalsOfATextureWithItsTransform) {
+    const graphics::Texture tilted = makeFlat({.r = 0.75F, .g = 0.5F, .b = 0.933F, .a = 1.0F});
+    for (const bool tangents : {false, true}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(makeWall(true, tangents), {.normalTexture = tilted, .normalTransform = {.rotation = math::Math::kPi / 2.0F}});
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, std::sin(math::Math::kPi / 3.0F), -0.5F}});
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
+        world->setLight(sun, {.intensity = math::Math::kPi, .direction = {0.0F, -std::sin(math::Math::kPi / 3.0F), -0.5F}});
+        EXPECT_LT(readLight(readScene(), kSize / 2, kSize / 2), 0.01F) << (tangents ? "with tangents" : "without tangents");
+    }
+}
+
 // A normal of a texture in the space of the mesh keeps its side where the texture coordinates run mirrored, which turns the normal of the same texture in tangent space to the other side.
 TEST_P(GpuRenderer3DTest, KeepsTheNormalsOfAnObjectSpaceTextureWhereItsCoordinatesRunMirrored) {
     graphics3d::MeshData3D data;

@@ -275,11 +275,11 @@ mat3 path_frame(PathPoint point, vec3 normal) {
     return mat3(across, dot(up, point.along_v) > 0.0 ? -up : up, normal);
 }
 
-// The normal of a texel of a normal texture, turned back from the transform of its coordinates into those of the frame with its tilt scaled.
+// The normal of a texel of a normal texture, turned back from the transform of its coordinates into those of the frame with its tilt scaled, whose y runs against the second coordinate.
 vec3 path_untilt(vec4 first, vec4 second, vec3 texel, float scale) {
     vec3 tilted = texel * 2.0 - 1.0;
     vec2 tilt = tilted.xy * scale;
-    vec2 turned = mat2(first.xy, second.xy) * tilt;
+    vec2 turned = mat2(first.x, -first.y, -second.x, second.y) * tilt;
     float turned_length = length(turned);
     return vec3(turned_length > 0.0 ? turned * (length(tilt) / turned_length) : tilt, tilted.z);
 }

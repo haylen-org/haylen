@@ -373,10 +373,10 @@ layout(binding=4) uniform texture2D emissive_texture;
 layout(binding=4) uniform sampler emissive_sampler;
 #endif
 
-// The tilt of a normal of a normal map, from -1 to 1 in the space of its coordinates and scaled, turned back from the coordinates that its transform turned into the coordinates of the frame, keeping its tilt.
+// The tilt of a normal of a normal map, from -1 to 1 in the space of its coordinates and scaled, turned back from the coordinates that its transform turned into the coordinates of the frame, keeping its tilt. Its y runs against the second coordinate, which gives the numbers of the transform that mix both coordinates the other sign.
 vec3 untilt_normal(vec4 first, vec4 second, vec3 tangent_normal, float scale) {
     vec2 tilt = tangent_normal.xy * scale;
-    vec2 turned = mat2(first.xy, second.xy) * tilt;
+    vec2 turned = mat2(first.x, -first.y, -second.x, second.y) * tilt;
     float turned_length = length(turned);
     if (turned_length > 0.0) {
         tilt = turned * (length(tilt) / turned_length);
