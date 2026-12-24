@@ -168,6 +168,8 @@ class Graphics2DBinding final {
     static int popLayerOffset(lua_State* L);
 
     static int stats(lua_State* L);
+    static int debugView(lua_State* L);
+    static int setDebugView(lua_State* L);
     static int drawn(lua_State* L);
     static int canvasBounds(lua_State* L);
     static int canvasUnitSize(lua_State* L);

@@ -1003,6 +1003,50 @@ TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     EXPECT_LT(around.g, 0.1F);
 }
 
+// The view of overdraw starts white and leaves a share of each color under every draw, alike for a rectangle, a transparent sprite, a glass, the draws of a group and the draws of a lit canvas, and the picture comes back with the view off.
+TEST_P(GpuRenderer2DTest, ShowsHowManyDrawsCoverEachPixel) {
+    const graphics::Texture clear = fixture->engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::transparent()));
+    // clang-format off
+    const auto draw = [&clear](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        const math::Rect2D visible = engine.getService<graphics::Viewport>().getVisibleRect();
+        const math::Vec2 cell{visible.width * 0.25F, visible.height};
+        const auto column = [&visible, &cell](int index) { return math::Rect2D{visible.x + static_cast<float>(index) * cell.x, visible.y, cell.x, cell.y}; };
+        engine.getFrameComposer().beginCapture(into, math::Color::black());
+        renderer.beginWorld(topLeft(), {.ambientLight = math::Color(0.1F, 0.1F, 0.1F, 1.0F)});
+        renderer.drawRect({cell.x, 0.0F, cell.x * 3.0F, cell.y}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
+        renderer.beginScreen();
+        renderer.draw({.texture = clear, .position = column(2).getCenter(), .size = cell});
+        renderer.beginGroup({.opacity = 0.5F});
+        renderer.drawRect(column(3), math::Color::white());
+        renderer.drawGlass({.bounds = column(3)}, {.blur = 4.0F});
+        renderer.endGroup();
+        engine.getFrameComposer().endCapture();
+    };
+    // clang-format on
+
+    graphics2d::Renderer2D& renderer = fixture->engine().getService<graphics2d::Renderer2D>();
+    renderer.setDebugView(graphics2d::DebugView2D::Overdraw);
+    std::optional<graphics::Image> counts;
+    readScene("overdraw", draw, counts);
+    renderer.setDebugView(graphics2d::DebugView2D::None);
+    std::optional<graphics::Image> picture;
+    readScene("picture after overdraw", draw, picture);
+    ASSERT_TRUE(counts.has_value() && picture.has_value());
+
+    // The image of a group covers the whole canvas, so its composite adds one layer to every column.
+    const std::array<int, 4> layers{1, 2, 3, 4};
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+        const math::Color shown = counts->getPixel(16 + static_cast<int>(index) * 32, 64);
+        const auto count = static_cast<float>(layers[index]);
+        EXPECT_NEAR(shown.r, std::pow(0.95F, count), 0.02F) << "The column " << index << ".";
+        EXPECT_NEAR(shown.g, std::pow(0.8F, count), 0.02F) << "The column " << index << ".";
+        EXPECT_NEAR(shown.b, std::pow(0.55F, count), 0.02F) << "The column " << index << ".";
+    }
+
+    EXPECT_LT(picture->getPixel(16, 64).b, 0.1F);
+    EXPECT_GT(picture->getPixel(80, 64).b, picture->getPixel(80, 64).r);
+}
+
 // A mask and a group in a world canvas of a capture whose camera shows a viewport cut where the stage of the camera lies, as on the screen, and not in the coordinates of the whole visible area.
 TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
     std::optional<graphics::Image> image;

@@ -40,6 +40,13 @@ class Graphics2DTest : public ::testing::Test {
     test::LuaFixture fixture{imageFiles()};
 };
 
+// The debug view of the canvases starts at none, takes the names of the views from scripts and from the console and refuses any other name.
+TEST_F(Graphics2DTest, PicksADebugViewOfTheCanvases) {
+    EXPECT_EQ(lua("local before = graphics2d.debugView() graphics2d.setDebugView('overdraw') return before .. ' ' .. graphics2d.debugView()"), "none overdraw");
+    EXPECT_NE(lua("graphics2d.setDebugView('heat')").find("unknown value 'heat'"), std::string::npos);
+    EXPECT_EQ(lua("require('haylen.debug').runCommand('debugView2d none') return graphics2d.debugView()"), "none");
+}
+
 TEST_F(Graphics2DTest, MeasuresTextWithFonts) {
     EXPECT_EQ(lua("local font = graphics2d.defaultFont() local w, h = font:measure('Hello', {size = 32}) return w > 0 and h == font:lineHeight(32)"), "true");
     EXPECT_EQ(lua("local font = graphics2d.defaultFont() local l = font:layout('Hi\\nyou', {size = 20}) local w, h = font:measure('Hi\\nyou', {size = 20}) return #l.quads .. ' ' .. l.lineCount .. ' ' .. tostring(l.size.x == w and l.size.y == h) .. ' ' .. tostring(l.quads[1].size.x > 0 and l.quads[1].source.width > 0 and l.quads[4].position.y > l.quads[1].position.y)"), "5 2 true true");

@@ -160,6 +160,7 @@ struct RendererState {
     graphics::FrameSource& frameSource;
 
     graphics::Texture white;
+    DebugView2D debugView = DebugView2D::None;
     graphics::Texture light;
     graphics::Texture metaball;
     // A transparent texel, which the composite of a canvas whose draws take the lights alike reads as its emission.
@@ -428,6 +429,9 @@ struct RendererState {
 
     // Returns the pipeline blend of a blend mode, which mixes what the shader wrote with the target, so every mode but `premultiplied` blends the straight colors of a draw.
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;
+
+    // The blend of the pipelines of the view of overdraw, which stands beside the blend modes in the keys of the pipelines: it multiplies what lies under a draw by the blend color of the pass and leaves out what the shader writes.
+    static constexpr std::uint8_t kOverdrawBlend = 0xFF;
 
     // Returns the pipeline of a program, blend mode and pass target, creating it on first use. The light program takes the blend of the light instead.
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0);

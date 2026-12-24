@@ -1,4 +1,4 @@
--- Many sprites: a pond where a school of tens to hundreds of thousands of fish swims around a bait. Every fish is a sprite with its own position, heading and animation frame, all of them move every frame, and the whole school draws in one call. The panel adds and removes fish ten thousand at a time and switches how many fish move each frame and how their sprites reach the renderer, so the cost of each part shows in the readout.
+-- Many sprites: a pond where a school of tens to hundreds of thousands of fish swims around a bait. Every fish is a sprite with its own position, heading and animation frame, all of them move every frame, and the whole school draws in one call. The panel adds and removes fish ten thousand at a time and switches how many fish move each frame and how their sprites reach the renderer, so the cost of each part shows in the readout. A switch shows how many draws cover each pixel.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -110,6 +110,8 @@ function ManySprites:enter()
             ui.label{text = 'Hand-over to the renderer', font = 'caption', color = 'textMuted'},
             ui.segmentedControl{id = 'handOverMode', items = ManySprites.handOvers, selected = 'buffer', onChange = function(event) self:setHandOver(event.value) end},
             ui.label{id = 'handOverHelp', text = ManySprites.help.buffer, font = 'caption'},
+            ui.toggle{id = 'overdraw', text = 'Show the overdraw', onChange = function(event) graphics2d.setDebugView(event.checked and 'overdraw' or 'none') end},
+            ui.label{text = 'A pixel under one draw is pale yellow, under four orange, under eight red and under sixteen nearly black.', font = 'caption'},
         },
         focus = 'add',
     }
@@ -117,6 +119,11 @@ function ManySprites:enter()
     if Tour.wanted(self) then
         Tour(self, self:tourSteps())
     end
+end
+
+function ManySprites:exit()
+    graphics2d.setDebugView('none')
+    ManySprites.super.exit(self)
 end
 
 -- The steps of the tour of the automatic run: every mode, more fish, fewer fish and none at all.
@@ -133,6 +140,8 @@ function ManySprites:tourSteps()
         step(function() self:addFish() end),
         step(function() self:setHandOver('batch') end),
         step(function() self:setHandOver('tables') end),
+        step(function() graphics2d.setDebugView('overdraw') end),
+        step(function() graphics2d.setDebugView('none') end),
         step(function() self:nextHandOver() end),
         step(function() self:setSimulation('staggered') end),
         step(function() self:nextSimulation() end),

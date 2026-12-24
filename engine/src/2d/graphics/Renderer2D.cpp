@@ -1337,7 +1337,7 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
         const BlendDraw::Source source = shadow.blur > 0.0F ? BlendDraw::Source::Shadow : blurred;
         DrawOrder under = order;
         under.blend = Mode::Premultiplied;
-        addComposite(scope, image, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset});
+        addComposite(scope, image, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset, .dropShadow = true});
     }
 
     addComposite(scope, image, order, backdrop, {.colors = filter.colors, .source = blurred});
@@ -1363,7 +1363,7 @@ void Renderer2D::addComposite(const GroupScope& scope, const graphics::Texture& 
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
     item.features = look.colors.isIdentity() ? 0 : BlendDraw::kFilteredFeature;
-    FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .group = scope.target});
+    FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .dropShadow = look.dropShadow, .group = scope.target});
 }
 
 // The shadow keeps the coverage of the image in its own color.
@@ -1810,6 +1810,14 @@ const graphics::Texture& Renderer2D::getLightTexture() const noexcept {
 
 bool Renderer2D::isHdrLighting() const noexcept {
     return state->lightFormat == gpu::Device::PixelFormat::Rgba16Float;
+}
+
+void Renderer2D::setDebugView(DebugView2D value) noexcept {
+    state->debugView = value;
+}
+
+DebugView2D Renderer2D::getDebugView() const noexcept {
+    return state->debugView;
 }
 
 const Renderer2D::Stats& Renderer2D::getStats() const noexcept {

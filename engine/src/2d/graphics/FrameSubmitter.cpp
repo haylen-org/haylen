@@ -84,6 +84,7 @@ void FrameSubmitter::clearFrame() noexcept {
     passLayout = {};
     shadowWrite.reset();
     screenGlass = false;
+    countedCaptures.clear();
     filterDraws.clear();
     progressiveDraws.clear();
 }
@@ -103,7 +104,7 @@ void FrameSubmitter::prepareTargets() {
             }
         }
 
-        const bool drawsOnScreen = !canvas.isComposited() && canvas.kind != Canvas::Kind::Target && canvas.capture == 0;
+        const bool drawsOnScreen = !countsDraws(canvas) && !canvas.isComposited() && canvas.kind != Canvas::Kind::Target && canvas.capture == 0;
         screenGlass = screenGlass || (canvas.glass && drawsOnScreen);
     }
 
@@ -388,6 +389,10 @@ void FrameSubmitter::beginDraws(const PassLayout2D& layout) {
 // Canvases add their passes in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. The images of the groups of a canvas render right before it, in the debug group of the canvas.
 void FrameSubmitter::addOffscreenPasses(std::size_t entry) {
     const std::size_t index = state.entryCanvases[entry];
+    if (countsDraws(state.canvases[index])) {
+        return;
+    }
+
     getGraph().pushGroup("haylen-canvas2d");
     for (std::size_t place = index - state.canvases[index].groups; place <= index; ++place) {
         Canvas& canvas = state.canvases[place];
@@ -531,6 +536,49 @@ void FrameSubmitter::addCommands(const Canvas& canvas, const Draws& draws, Graph
     }
 }
 
+// A render target of the app keeps its picture, which the app draws as a texture.
+bool FrameSubmitter::countsDraws(const Canvas& canvas) const noexcept {
+    return state.debugView == DebugView2D::Overdraw && canvas.kind != Canvas::Kind::Target;
+}
+
+// Every draw of the canvas and of its groups goes straight into the destination, which needs none of the images that the canvas would draw on the way.
+void FrameSubmitter::addCounts(const Canvas& canvas, PassTarget2D kind, GraphImage2D& image) {
+    const Draws draws{.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = kind, .rect = state.getPassRect(canvas), .counts = true};
+    graphics::RenderGraph::Attachment attachment{.load = gpu::Device::Load::Keep};
+    if (std::ranges::find(countedCaptures, canvas.capture) == countedCaptures.end()) {
+        attachment = {.clear = math::Color::white()};
+        FrameStorage::append(countedCaptures, canvas.capture);
+    }
+
+    addPass("haylen-overdraw2d", image, attachment, makeDraws(canvas, draws, image.layout));
+}
+
+// The image of a group and the image of its mask come from canvases of their own, which share the view of the canvas around them, so their draws count in place.
+void FrameSubmitter::countGroup(const graphics::Texture& image, const Draws& draws) {
+    // clang-format off
+    const auto group = std::ranges::find_if(state.canvases, [&image](const Canvas& canvas) {
+        return canvas.group && canvas.target.getTexture().getResource() == image.getResource();
+    });
+    // clang-format on
+    if (group == state.canvases.end()) {
+        return;
+    }
+
+    Draws counted = draws;
+    counted.begin = group->sceneBegin;
+    counted.end = group->sceneEnd;
+    drawCommands(*group, counted);
+}
+
+std::uint8_t FrameSubmitter::getBlend(const Command& command, const Draws& draws) noexcept {
+    return draws.counts ? RendererState::kOverdrawBlend : static_cast<std::uint8_t>(command.blend);
+}
+
+// Counted draws read white wherever they would read an image that the frame never drew.
+FrameSubmitter::BoundImage FrameSubmitter::getWhite() const {
+    return getBoundImage(*state.white.getResource());
+}
+
 void FrameSubmitter::addDraws(const Canvas& canvas, const Draws& draws, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment) {
     const graphics::RenderGraph::Pass pass = addPass("haylen-draws2d", image, attachment, makeDraws(canvas, draws, image.layout));
     readImages(pass, canvas, draws);
@@ -563,6 +611,10 @@ graphics::RenderGraph::Execute FrameSubmitter::makeDraws(const Canvas& canvas, c
     return [this, &canvas, draws, layout](const graphics::RenderGraph&) {
         beginDraws(layout);
         state.getGpu().applyViewport(draws.rect);
+        if (draws.counts) {
+            state.getGpu().applyBlendColor(kCountColor);
+        }
+
         drawCommands(canvas, draws);
     };
     // clang-format on
@@ -749,7 +801,9 @@ void FrameSubmitter::addCompositePasses(std::size_t entry, graphics::FrameTarget
     }
 
     const graphics::RenderGraph::Attachment keep{.load = gpu::Device::Load::Keep};
-    if (canvas.isComposited()) {
+    if (countsDraws(canvas)) {
+        addCounts(canvas, kind, image);
+    } else if (canvas.isComposited()) {
         addFinal(canvas, kind, image, keep);
     } else {
         addCommands(canvas, {.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = kind, .rect = state.getPassRect(canvas)}, image, keep);
@@ -1268,7 +1322,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, const Draws& draws) {
         const Shade& shade = state.shades[command.shade];
         const Matrix placed = transformed(matrix, command.transform);
 
-        if (command.program == Program::Backdrop) {
+        if (command.program == Program::Backdrop && !draws.counts) {
             drawBackdrop(canvas, command, placed, passRect);
             currentPipeline = {};
             currentClip.reset();
@@ -1276,25 +1330,32 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, const Draws& draws) {
         }
 
         if (command.program == Program::Glass) {
-            drawGlass(canvas, command, placed, passRect);
+            drawGlass(canvas, command, placed, draws);
             currentPipeline = {};
             currentClip.reset();
             continue;
         }
 
         const bool field = command.program == Program::DistanceField || command.program == Program::ShadowedDistanceField;
-        if (command.program == Program::ImageBlend || command.program == Program::Metaball || field) {
+        const bool group = command.program == Program::ImageBlend || command.program == Program::Backdrop;
+        if (group || command.program == Program::Metaball || field) {
             // These apply their own pipeline, uniforms and clip, so the next command applies them again.
-            state.getGpu().applyPipeline(state.getPipeline(command.program, static_cast<std::uint8_t>(command.blend), pass, passLayout, command.features));
+            state.getGpu().applyPipeline(state.getPipeline(group ? Program::ImageBlend : command.program, getBlend(command, draws), pass, passLayout, command.features));
             applyClip(canvas, command.clip, passRect);
             applyShade(shade, pass, command.program, command.blend);
 
-            if (command.program == Program::ImageBlend) {
-                drawImageBlend(command, placed);
+            if (group) {
+                drawImageBlend(command, placed, draws.counts);
             } else if (field) {
                 drawDistanceField(command, placed);
             } else {
-                drawMetaball(command, placed);
+                drawMetaball(command, placed, draws.counts);
+            }
+
+            // The drop shadow of a group draws its image a second time, whose draws count once.
+            if (draws.counts && group && !state.blends[command.first].dropShadow) {
+                countGroup(state.blends[command.first].blend.from, draws);
+                countGroup(state.blends[command.first].blend.to, draws);
             }
 
             currentPipeline = {};
@@ -1302,7 +1363,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, const Draws& draws) {
             continue;
         }
 
-        const auto blend = static_cast<std::uint8_t>(command.blend);
+        const std::uint8_t blend = getBlend(command, draws);
         const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, command.features);
         const bool fresh = pipeline.id != currentPipeline.id;
         if (fresh) {
@@ -1439,15 +1500,15 @@ gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const
     return bindings;
 }
 
-void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix) {
+void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix, bool counts) {
     const BlendDraw& draw = state.blends[command.first];
     const ImageBlend& blend = draw.blend;
-    const BoundImage from = getGroupImage(draw);
+    const BoundImage from = counts ? getWhite() : getGroupImage(draw);
 
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();
     bindings.textures[RendererState::kBlendFrom] = from.image;
-    bindings.textures[RendererState::kBlendTo] = blend.to.getResource()->getImage();
+    bindings.textures[RendererState::kBlendTo] = counts ? getWhite().image : blend.to.getResource()->getImage();
     bindings.samplers[0] = from.sampler;
     state.getGpu().applyBindings(bindings);
 
@@ -1696,19 +1757,19 @@ std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& comm
 }
 
 // The shape, or the triangles of its polygon, draws over the image behind it, read at its own pixels, with the program of the glass or the shape program of its material.
-void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect) {
+void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const Draws& draws) {
     const GlassDraw& draw = state.glasses[command.first];
-    if (draw.read.isEmpty()) {
+    if (draw.read.isEmpty() && !draws.counts) {
         return;
     }
 
     const Shade& shade = state.shades[command.shade];
-    const auto blend = static_cast<std::uint8_t>(command.blend);
-    const PassTarget2D pass = PassTarget2D::Offscreen;
+    const std::uint8_t blend = getBlend(command, draws);
+    const PassTarget2D pass = draws.pass;
     state.getGpu().applyPipeline(shade.material != nullptr ? state.getMaterialPipeline(*shade.material, Program::Glass, blend, pass, passLayout) : state.getPipeline(Program::Glass, blend, pass, passLayout, draw.polygon ? GlassDraw::kPolygonFeature : 0));
-    applyClip(canvas, command.clip, passRect);
-    const BoundImage behind = getBoundImage(draw.behind);
-    applyUniforms(matrix, command.blend, passRect.getSize());
+    applyClip(canvas, command.clip, draws.rect);
+    const BoundImage behind = draws.counts ? getWhite() : getBoundImage(draw.behind);
+    applyUniforms(matrix, command.blend, draws.rect.getSize());
     applyDraw(command.fade, command.transform, behind.form, command.tint);
     applyShade(shade, pass, Program::Glass, command.blend);
 
@@ -1755,9 +1816,9 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     ++state.stats.drawCalls;
 }
 
-void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) {
+void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix, bool counts) {
     const MetaballDraw& draw = state.metaballs[command.first];
-    const BoundImage field = getBoundImage(draw.field);
+    const BoundImage field = counts ? getWhite() : getBoundImage(draw.field);
 
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();

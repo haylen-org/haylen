@@ -104,6 +104,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.packLight(light)`](#graphics2dpacklightlight) | The bytes of the record of a light | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
 | [`graphics2d.pixelSize()`](#graphics2dpixelsize) | The length of a pixel of the destination | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
 | [`graphics2d.newMaterial(shader, uniforms)`](#graphics2dnewmaterialshader-uniforms) | A material | [Material](#material) |
+| [`graphics2d.setDebugView(name)`](#graphics2dsetdebugviewname) | Nothing | [Statistics and inspection](#statistics-and-inspection) |
+| [`graphics2d.debugView()`](#graphics2ddebugview) | A string | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.stats()`](#graphics2dstats) | The counters of the renderer | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.drawn()`](#graphics2ddrawn) | The quads and text blocks of the open canvas | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.addCanvasOverlay(fn, options)`](#graphics2daddcanvasoverlayfn-options) | A connection | [Statistics and inspection](#statistics-and-inspection) |
@@ -1984,6 +1986,23 @@ print('A pixel spans ' .. graphics2d.pixelSize() .. ' units')
 ```
 
 ### Statistics and inspection
+
+#### graphics2d.setDebugView(name)
+
+Shows how the canvases of the screen cost the GPU in place of their picture, from the next frame until another call changes it. The name is `'overdraw'`, or `'none'` for the picture again.
+
+The view `'overdraw'` shows how many draws cover each pixel. A frame starts white, and every draw darkens the pixels that it covers by one step: one layer is pale yellow, four are orange, eight are red and sixteen are nearly black. A draw that covers a pixel costs the same whether you see it or not, so an invisible panel and the clear corners of a big picture count too. The draws inside a group count like the ones around it. The view leaves out the lights, the post-processing and the blurs, and what the app draws into a render target keeps its picture. The [performance guidance](../2d/graphics.md#performance-guidance) tells what to do about red places.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+graphics2d.setDebugView('overdraw')
+print(graphics2d.debugView()) -- overdraw
+```
+
+#### graphics2d.debugView()
+
+Returns the name of the view that `graphics2d.setDebugView` or the console picked, `'none'` by default.
 
 #### graphics2d.stats()
 

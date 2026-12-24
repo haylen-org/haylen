@@ -235,6 +235,9 @@ class FrameSubmitter final {
     // The image bends along the slope of the coverage of its distortion draws blurred by a Gaussian whose deviation is this share of the bend distance, which keeps the slope of the bend below 1, so the image never folds into copies of itself.
     static constexpr float kBendDeviation = 0.6F;
 
+    // What a draw leaves of the red, green and blue under it in the view of overdraw, so one layer looks pale yellow, four orange, eight red and sixteen nearly black.
+    static constexpr math::Color kCountColor{0.95F, 0.8F, 0.55F, 1.0F};
+
     // The narrowest falloff of a vignette, in shares of the way to a corner, since a falloff without a width has no value at its edge.
     static constexpr float kSharpestVignette = 0.0001F;
 
@@ -251,6 +254,9 @@ class FrameSubmitter final {
         std::size_t end = 0;
         PassTarget2D pass = PassTarget2D::Offscreen;
         math::Rect2D rect{};
+
+        // Whether each draw counts in the pixels it covers instead of drawing its picture, for the view of overdraw.
+        bool counts = false;
     };
 
     // What a draw binds of a texture or of an image of the graph.
@@ -413,13 +419,18 @@ class FrameSubmitter final {
     void applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect2D& passRect);
 
     void drawCommands(const Canvas& canvas, const Draws& draws);
+    [[nodiscard]] bool countsDraws(const Canvas& canvas) const noexcept;
+    void addCounts(const Canvas& canvas, PassTarget2D kind, GraphImage2D& image);
+    void countGroup(const graphics::Texture& image, const Draws& draws);
+    [[nodiscard]] static std::uint8_t getBlend(const Command& command, const Draws& draws) noexcept;
+    [[nodiscard]] BoundImage getWhite() const;
 
     // Returns how many records of the instance stream each instance of a command reads.
     [[nodiscard]] static std::size_t getStride(const Command& command) noexcept;
     [[nodiscard]] gpu::Device::Bindings makeBindings(const Command& command, const Shade& shade, PassTarget2D pass);
-    void drawImageBlend(const Command& command, const Matrix& matrix);
+    void drawImageBlend(const Command& command, const Matrix& matrix, bool counts);
     void drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect);
-    void drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect2D& passRect);
+    void drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const Draws& draws);
 
     // Finds the glasses whose images one end of the pass of their destination makes: the glass of the first command and every later one where nothing drawn since then reaches what it reads and whose pixels no glass before it reads. Each one takes the pixels it reads. Returns the last command of a glass that reads a pixel, or nothing when none does.
     [[nodiscard]] std::optional<std::size_t> joinGlasses(const Canvas& canvas, std::size_t first, const Draws& draws, const GraphImage2D& image);
@@ -436,7 +447,7 @@ class FrameSubmitter final {
     // Returns the pixels of the pass that the draws of a command may change, or nothing when it cannot tell, such as for effects that reach past the quads of their sprites.
     [[nodiscard]] std::optional<math::Rect2D> getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const;
     [[nodiscard]] std::optional<math::Rect2D> getCommandBounds(const Command& command) const;
-    void drawMetaball(const Command& command, const Matrix& matrix);
+    void drawMetaball(const Command& command, const Matrix& matrix, bool counts);
     void drawDistanceField(const Command& command, const Matrix& matrix);
     void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport);
     void applyTurn();
@@ -460,6 +471,9 @@ class FrameSubmitter final {
     RendererState& state;
     graphics::FrameComposer& composer;
     bool screenGlass = false;
+
+    // The captures, and 0 for the screen, that a canvas of the frame already began the view of overdraw in, which starts from white.
+    std::vector<std::size_t> countedCaptures;
     std::size_t instanceCursor = 0;
     std::size_t splatBase = 0;
     std::size_t glassBase = 0;

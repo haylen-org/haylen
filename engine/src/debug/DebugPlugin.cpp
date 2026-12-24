@@ -28,6 +28,7 @@
 #include "debug/WindowFrame.hpp"
 #include "debug/WindowsService.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
+#include "haylen/2d/graphics/DebugView2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -932,6 +933,22 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     builtInCommands.push_back(console.addCommand({.name = "runtime", .help = "Runs a line on the console of the embedded app with the number, such as \"runtime 1 guiTree\", and logs its answer.", .parameters = {{.kind = Kind::Integer}, {.kind = Kind::Text}}, .handler = [this, &engine](const core::Json& arguments) {
         debug::RuntimeCommands::run(engine, arguments[0].get<std::int64_t>(), arguments[1].get<std::string>(), getLifetime());
         return std::string("The embedded app runs the line in its next frame, and its answer goes to the log.");
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "debugView2d", .help = "Shows a view of the canvases of the screen in place of their picture, such as \"overdraw\", how many draws cover each pixel, or their picture again with \"none\". Without a name it lists the views.", .parameters = {{.kind = Kind::String, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
+        using Names = core::EnumNames<graphics2d::DebugView2D>;
+        graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
+        if (arguments.empty()) {
+            return std::format("The debug view of 2D is \"{}\". Name \"none\" or \"overdraw\" to show another one.", Names::name(renderer.getDebugView()));
+        }
+
+        const std::string& asked = arguments[0].get_ref<const std::string&>();
+        const std::optional<graphics2d::DebugView2D> view = Names::fromName(asked);
+        if (!view) {
+            throw std::invalid_argument(std::format("The debug view \"{}\" is unknown. Name \"none\" or \"overdraw\".", asked));
+        }
+
+        renderer.setDebugView(*view);
+        return std::string(*view == graphics2d::DebugView2D::None ? "The canvases show their picture." : "The canvases show how many draws cover each pixel, from yellow through red to black.");
     }}));
     builtInCommands.push_back(console.addCommand({.name = "gpuCapture", .help = "Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, and prints the path of the file once it ends.", .parameters = {{.kind = Kind::Integer, .optional = true}}, .handler = [this, &engine](const core::Json& arguments) {
         const int frames = arguments.empty() ? 1 : arguments[0].get<int>();

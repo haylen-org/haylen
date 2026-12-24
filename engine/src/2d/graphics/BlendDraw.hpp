@@ -28,6 +28,9 @@ struct BlendDraw {
     bool straighten = false;
     Filter2D::ColorMatrix colors{};
     Source source = Source::Image;
+
+    // Whether the draw is the drop shadow under the image of its group.
+    bool dropShadow = false;
     std::size_t group = 0;
 };
 

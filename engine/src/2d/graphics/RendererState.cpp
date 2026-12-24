@@ -1284,19 +1284,21 @@ std::span<const RendererState::Input> RendererState::getPairedInputs(Program pro
 
 RendererState::Targets RendererState::describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const {
     using Mode = graphics::BlendMode::Type;
+    using Factor = gpu::Device::BlendFactor;
     const auto mode = static_cast<Mode>(blend);
+    const gpu::Device::Blend blending = blend == kOverdrawBlend ? gpu::Device::Blend{.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::BlendColor, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One} : blendState(mode);
     const gpu::Device::PixelFormat offscreen = device.getOffscreenFormat();
     Targets targets;
     switch (target) {
     case PassTarget2D::Swapchain:
         // The swapchain of an opaque window keeps the alpha of its clear, so no blend can let the desktop through.
-        targets.colors[0] = {.writeMask = gpu::Device::ColorMask::Rgb, .blend = blendState(mode)};
+        targets.colors[0] = {.writeMask = gpu::Device::ColorMask::Rgb, .blend = blending};
         return targets;
     case PassTarget2D::TransparentSwapchain:
-        targets.colors[0] = {.blend = blendState(mode)};
+        targets.colors[0] = {.blend = blending};
         return targets;
     case PassTarget2D::Offscreen:
-        targets.colors[0] = {.format = layout.color, .blend = blendState(mode)};
+        targets.colors[0] = {.format = layout.color, .blend = blending};
         return targets;
     case PassTarget2D::LightMap:
         targets.colors[0] = {.format = lightFormat, .writeMask = gpu::Device::ColorMask::Rgb, .blend = lightBlend(blend)};

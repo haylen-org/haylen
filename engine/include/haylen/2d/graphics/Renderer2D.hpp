@@ -14,6 +14,7 @@
 #include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DebugView2D.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
@@ -424,6 +425,10 @@ class Renderer2D final : public graphics::FrameSource {
     // Tells whether light maps store light in floating point, where the GPU device can render, blend and filter it, so lights brighter than 1 brighten the scene beyond its unlit colors. Otherwise light saturates at 1.
     [[nodiscard]] bool isHdrLighting() const noexcept;
     [[nodiscard]] const Stats& getStats() const noexcept;
+
+    // What the world and screen canvases show in place of their picture, from the next frame until another call changes it. A frame of the view `Overdraw` starts white, and every draw darkens each pixel that it covers by one step, from yellow through red to black, whatever its texture, its blend mode or its material, and the draws of a group count like the ones around it. It leaves out the lights, the post-processing and the blurs, which are passes over the whole screen, and what the app draws into a render target keeps its picture.
+    void setDebugView(DebugView2D value) noexcept;
+    [[nodiscard]] DebugView2D getDebugView() const noexcept;
     [[nodiscard]] math::Rect2D getCanvasBounds() const noexcept;
 
     // Returns the length in canvas coordinates of one unit of the destination, a design unit on the screen or a pixel of a render target, so outlines keep their thickness at any zoom. It needs an active canvas.
