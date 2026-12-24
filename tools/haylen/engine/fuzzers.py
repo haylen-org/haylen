@@ -11,6 +11,7 @@ class Fuzzers:
 
     TARGETS = (
         "haylen-content-fuzzer",
+        "haylen-zip-package-fuzzer",
         "haylen-input-fuzzer",
         "haylen-messagepack-fuzzer",
         "haylen-message-framing-fuzzer",
@@ -56,6 +57,7 @@ class Fuzzers:
         "haylen-image-fuzzer": ("engine", "tests", "data", "images"),
         "haylen-particles3d-fuzzer": ("engine", "tests", "data", "particles3d"),
         "haylen-prefab-fuzzer": ("engine", "tests", "data", "prefabs"),
+        "haylen-zip-package-fuzzer": ("engine", "tests", "data", "zip-packages"),
     }
     MAXIMUM_LENGTH = 65536
 
