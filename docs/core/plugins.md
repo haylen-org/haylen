@@ -992,4 +992,4 @@ While the process launches, before its first engine, a plugin of the process may
 
 ## Development checks
 
-A debug build of the engine checks every call that crosses the contract into a provider of the engine: that a function of the frame thread runs on the frame thread, that every struct it passes has the type of its description, and that no struct chained to it is marked required, `HAYLEN_STRUCT_REQUIRED`, while the service does not read it. A failed check fails the call with its sentence, and a function that answers no errors does nothing and writes the sentence to the log instead.
+A debug build of the engine checks every call that crosses the contract into a provider of the engine: that a function of the frame thread runs on the frame thread and that every struct it passes has the type of its description. A failed check fails the call with its sentence, and a function that answers no errors does nothing and writes the sentence to the log instead.

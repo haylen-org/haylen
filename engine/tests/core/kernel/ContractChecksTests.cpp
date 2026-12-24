@@ -159,26 +159,4 @@ TEST_F(ContractChecksTest, RefusesAStructOfAnotherType) {
     EXPECT_FALSE(holds(written.lines, kMessage));
 }
 
-TEST_F(ContractChecksTest, RefusesARequiredStructThatTheServiceDoesNotRead) {
-    HaylenStruct required{.type = HAYLEN_CORE_PLUGINS_INFO_TYPE, .flags = HAYLEN_STRUCT_REQUIRED, .next = nullptr};
-    HaylenCoreLogRecord record = makeRecord(kMessage);
-    record.header.next = &required;
-
-    const Written written = writeRecord(record);
-
-    EXPECT_EQ(written.refusal, "The function \"write\" of the service \"haylen.core.Log\" received a struct of the type 0x7175892b14356917 chained to \"haylen.core.Log.Record\" and marked as required, which the service does not read.");
-    EXPECT_FALSE(holds(written.lines, kMessage));
-}
-
-TEST_F(ContractChecksTest, PassesAChainedStructThatTheServiceMayIgnore) {
-    HaylenStruct optional{.type = HAYLEN_CORE_PLUGINS_INFO_TYPE, .flags = 0, .next = nullptr};
-    HaylenCoreLogRecord record = makeRecord(kMessage);
-    record.header.next = &optional;
-
-    const Written written = writeRecord(record);
-
-    EXPECT_EQ(written.refusal, "");
-    EXPECT_TRUE(holds(written.lines, kMessage));
-}
-
 } // namespace haylen::core

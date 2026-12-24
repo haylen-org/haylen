@@ -14,7 +14,7 @@
 
 namespace haylen::core {
 
-// The development checks of the calls that cross the plugin contract into the providers of one binary, which the generated providers run through `ContractGuard` before each call of a function that runs on the frame thread or passes a struct: the thread of the call, the type of every struct it passes and the structs chained to them that the writer marks required, which no provider of the description reads yet. A development build of the engine turns them on. A failed check fails the call with its sentence, and a function that declares no errors does nothing and writes the sentence to the reporter instead.
+// The development checks of the calls that cross the plugin contract into the providers of one binary, which the generated providers run through `ContractGuard` before each call of a function that runs on the frame thread or passes a struct: the thread of the call and the type of every struct it passes. A development build of the engine turns them on. A failed check fails the call with its sentence, and a function that declares no errors does nothing and writes the sentence to the reporter instead.
 class ContractChecks final {
   public:
     enum class Thread : std::uint8_t {
@@ -122,13 +122,6 @@ class ContractChecks final {
             if (entry.value == nullptr || entry.value->type != entry.type) {
                 message = std::format("The function \"{}\" of the service \"{}\" takes the struct \"{}\", and a plugin passed another one.", call.function, call.service, entry.name);
                 return HAYLEN_RESULT_INVALID;
-            }
-
-            for (const HaylenStruct* chained = entry.value->next; chained != nullptr; chained = chained->next) {
-                if ((chained->flags & HAYLEN_STRUCT_REQUIRED) != 0) {
-                    message = std::format("The function \"{}\" of the service \"{}\" received a struct of the type {:#018x} chained to \"{}\" and marked as required, which the service does not read.", call.function, call.service, chained->type, entry.name);
-                    return HAYLEN_RESULT_UNSUPPORTED;
-                }
             }
         }
 

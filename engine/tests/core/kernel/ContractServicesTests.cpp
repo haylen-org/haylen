@@ -678,7 +678,8 @@ TEST_F(ContractServicesTest, ReadsSkipsAndRefusesTheStructsThatACallChains) {
     });
     // clang-format on
 
-    const HaylenCoreLogContext context = LogClient::Context::toC({.plugin = "maps", .next = nullptr});
+    HaylenCoreLogContext context = LogClient::Context::toC({.plugin = "maps", .next = nullptr});
+    context.header.flags = HAYLEN_STRUCT_REQUIRED;
     log.write({.level = LogClient::Level::Info, .message = "The map loaded.", .next = &context.header});
     const HaylenStruct unknown{.type = 12345, .flags = 0, .next = nullptr};
     log.write({.level = LogClient::Level::Info, .message = "The tiles loaded.", .next = &unknown});
