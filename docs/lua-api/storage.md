@@ -19,7 +19,7 @@ Every app gets its own folder, named after the `identifier` in `haylen.json`, so
 | tvOS | `Caches/<identifier>`. tvOS gives apps no permanent local folder, so the system may clear this one. |
 | Linux | `$XDG_DATA_HOME/<identifier>`, or `~/.local/share/<identifier>` when the variable is not set. |
 | Android | `<identifier>` inside the internal data folder of the app. |
-| Web | `/persistent/<identifier>`, in a file system that the page keeps in IndexedDB. |
+| Web | `/persistent/<identifier>/<identifier>` on a site that `haylen app build` makes, in the IndexedDB database `/persistent/<identifier>` of the app, so two apps of one domain keep theirs apart. A page of your own names the database with [`storageNamespace`](../tools/build.md#page-setup). |
 
 #### Paths
 
@@ -259,7 +259,7 @@ print(shared:exists('widget/today.json')) -- true
 
 ### A tab without its user data
 
-On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, the app still runs, but every function of this module, the save slots and `haylen.preferences` included, raises the sentence that says so, such as `Another tab of this site uses its user data, so this page keeps no user data. Close the other tab and load this page again.`. The functions on the I/O pool reject their promises with it, and `storage.root()` raises it too.
+On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, the app still runs, but every function of this module, the save slots and `haylen.preferences` included, raises the sentence that says so, such as `Another tab of this site uses the storage namespace "com.example.sky", so this page keeps no user data. Close the other tab and load this page again.`. The functions on the I/O pool reject their promises with it, and `storage.root()` raises it too.
 
 ```lua
 local storage = require('haylen.storage')

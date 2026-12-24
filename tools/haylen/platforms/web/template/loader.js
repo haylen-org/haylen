@@ -246,6 +246,9 @@ class HaylenLoader {
             Module.haylen.packageData = packageFiles[0];
         }
 
+        // A browser gives every page of an origin the same databases, so two apps in two folders of one domain keep their data apart, and neither waits for the tab of the other.
+        Module.haylen.storageNamespace = config.identifier;
+
         // The page loads the database of every app group of the app before it starts.
         if (config.appGroups) {
             Module.haylen.appGroups = config.appGroups;

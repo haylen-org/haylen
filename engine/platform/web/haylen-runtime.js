@@ -1271,12 +1271,12 @@ class HaylenDownloads {
 // The user data of a database belongs to the one tab of the site that holds the lock of the Web Locks API named after its folder, so two tabs never write over each other's data. A page whose database another tab holds keeps no user data: the storage of its apps refuses every call with `refusal`, which `hello` reports too. The lock lasts until the runtime ends or the page goes away.
 // Each app group that `Module.haylen.appGroups` lists, which the web backend takes from `storage.appGroups` of `haylen.json`, is a database of its own in the folder `/groups/<group>`, which every app of the site that lists the group shares, loaded before the app starts under a lock of its own, since IndexedDB answers only asynchronously.
 class HaylenUserData {
-    static kNamespace = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+    static kNamespace = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/;
     static kGroup = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
     constructor(runtime, storageNamespace, appGroups) {
         if (storageNamespace !== undefined && (typeof storageNamespace !== "string" || !HaylenUserData.kNamespace.test(storageNamespace))) {
-            throw new Error("The field \"Module.haylen.storageNamespace\" must be 1 to 64 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
+            throw new Error("The field \"Module.haylen.storageNamespace\" must be 1 to 255 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
         }
         if (appGroups !== undefined && (!Array.isArray(appGroups) || !appGroups.every((group) => typeof group === "string" && HaylenUserData.kGroup.test(group)))) {
             throw new Error("The field \"Module.haylen.appGroups\" must be a list of app groups, each 1 to 128 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
