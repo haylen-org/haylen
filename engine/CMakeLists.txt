@@ -158,7 +158,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/RendererState.cpp
   src/2d/graphics/SceneTransition.cpp
   src/2d/graphics/ScreenCanvas2D.cpp
-  src/2d/graphics/Shape.cpp
   src/2d/graphics/SkeletonComponent2D.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
   src/2d/graphics/SpriteAnimators2DService.cpp
@@ -169,7 +168,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/SpriteLayout.cpp
   src/2d/graphics/StaticBatchResource.cpp
   src/2d/graphics/StaticSpriteBatch.cpp
-  src/2d/graphics/Stroke.cpp
   src/2d/graphics/StrokeBuilder.cpp
   src/2d/graphics/TextComponent2D.cpp
   src/2d/graphics/TextPainter.cpp
@@ -362,7 +360,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/LentSoundStream.cpp
   src/audio/LentTap.cpp
   src/audio/Limiter.cpp
-  src/audio/OutputSettings.cpp
   src/audio/Mixer.cpp
   src/audio/MixerService.cpp
   src/audio/MixerState.cpp
@@ -1167,7 +1164,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Selection.cpp
   src/text/Shapers.cpp
   src/text/ShapersService.cpp
-  src/text/Style.cpp
   src/text/SystemFonts.cpp
   src/text/Fit.cpp
   src/text/TextPlugin.cpp
