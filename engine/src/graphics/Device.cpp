@@ -194,10 +194,7 @@ Device::~Device() {
     state->compressor.clear();
     state->compiling.clear();
     state->imageClears.clear();
-    if (state->gpu != nullptr) {
-        state->graveyard->collect(*state->gpu, state->objects);
-    }
-
+    state->graveyard->collect(*state->gpu, state->objects);
     state->graveyard.reset();
 }
 
