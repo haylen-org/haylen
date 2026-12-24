@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -46,7 +47,7 @@ void Shaders3D::preload() const {
             try {
                 shader = graphics::Shader::open(source.openReader(path), path);
             } catch (const std::exception& exception) {
-                failure = exception.what();
+                failure = core::ExceptionText::describe(exception);
             }
 
             {
