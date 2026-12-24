@@ -349,6 +349,10 @@ struct ViewState3D {
     float alphaNoise = -1.0F;
     float exposure = 1.0F;
     graphics::RenderTarget target;
+
+    // Whether the image of the view holds the colors that the view drew last, which a camera that clears nothing draws over, and whether its depth outlived that frame, which only such a camera asks for.
+    bool pictured = false;
+    bool storedDepth = false;
     gpu::Device::PixelFormat targetFormat = gpu::Device::PixelFormat::Rgba16Float;
 
     // The images of the automatic exposure of the view: the logarithm of its luminance at 64, 16 and 4 texels on a side and their average in one texel, and its exposure in stops of this frame and of the frame before, which swap every frame. A slot whose images are new takes its exposure at once.
@@ -780,6 +784,8 @@ struct ViewState3D {
     [[nodiscard]] static bool keepsPicture(const ViewState3D& view) noexcept;
 
     // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
+    [[nodiscard]] static bool keepsColors(const ViewState3D& view) noexcept;
+    [[nodiscard]] static bool keepsDepth(const ViewState3D& view) noexcept;
     [[nodiscard]] static bool showsClouds(const ViewState3D& view) noexcept;
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const ViewState3D& view) noexcept;
 
