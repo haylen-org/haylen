@@ -539,6 +539,40 @@ TEST(MapTest, FindsALayerByItsNameAndItsKind) {
     EXPECT_EQ(hit->column, 1);
 }
 
+// Painting changes the tiles whose colors it changes and no other, so tiles of other sets and chosen variants beside it stay.
+TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
+    WangSet paths{.name = "path", .kind = "edge", .colors = {{.name = "stone"}}};
+    for (std::uint32_t id = 0; id < 16; ++id) {
+        WangSet::Tile tile{.tileId = id};
+        for (std::uint32_t edge = 0; edge < 4; ++edge) {
+            tile.wangId[edge * 2] = static_cast<std::uint8_t>((id >> edge) & 1U);
+        }
+
+        paths.tiles.push_back(tile);
+    }
+
+    // The tile 21 is a variant of the tile 16, which has stone on every edge, and the tile 41 belongs to no set.
+    paths.tiles.push_back({.tileId = 20, .wangId = {1, 0, 1, 0, 1, 0, 1, 0}});
+    Map2D map;
+    map.width = 3;
+    map.height = 3;
+    map.tileSize = {16.0F, 16.0F};
+    map.addTileset(std::make_shared<Tileset>(Tileset{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .wangSets = {paths}}));
+    map.addLayer({.name = "ground"});
+    map.fill("ground", spatial2d::CellGrid(3, 3, 40), 1);
+
+    map.paintTerrain("ground", "path", 1, 1, 0);
+    EXPECT_EQ(map.getTile("ground", 1, 1), 0U);
+    EXPECT_EQ(map.getTile("ground", 1, 0), 41U);
+    map.paintTerrain("ground", "path", 1, 1, 1);
+    EXPECT_EQ(map.getTile("ground", 1, 1), 16U);
+    EXPECT_EQ(map.getTile("ground", 1, 0), 5U);
+    EXPECT_EQ(map.getTile("ground", 0, 0), 41U);
+    map.setTile("ground", 1, 1, 21);
+    map.paintTerrain("ground", "path", 1, 1, 1);
+    EXPECT_EQ(map.getTile("ground", 1, 1), 21U);
+}
+
 // The flags of a hexagonal map turn a tile by 60 and by 120 degrees, and its collision shapes turn with the image.
 TEST(MapTest, TurnsTheTilesOfHexagonalMaps) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());

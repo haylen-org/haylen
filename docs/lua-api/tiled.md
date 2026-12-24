@@ -729,7 +729,7 @@ print(#map:layer('ground').chunks) -- 0
 
 #### map:paintTerrain(layer, wangSet, column, row, color)
 
-Paints the color `color` of the Wang set named `wangSet` on a cell. The colors count from 1, and 0 erases. The cell takes the color on all its corners and edges. Its eight neighbors take it on the corners and edges they share with the cell. Each of the nine cells then takes the tile of the set that matches its new colors best. A `'corner'` set matches the corners, an `'edge'` set the edges, and a `'mixed'` set both. A cell left with no color becomes empty, and neighbors outside the layer are left out.
+Paints the color `color` of the Wang set named `wangSet` on a cell. The colors count from 1, and 0 erases. The cell takes the color on all its corners and edges. Its eight neighbors take it on the corners and edges they share with the cell. Each of the nine cells then takes the tile of the set that matches its new colors best. A `'corner'` set matches the corners, an `'edge'` set the edges, and a `'mixed'` set both. A cell left with no color becomes empty, and neighbors outside the layer are left out. A tile whose colors the paint does not change stays, such as a variant or a neighbor of another set. Only the painted cell always loses a tile of another set, also when it is erased.
 
 An unknown set raises `No tileset of the map has the Wang set "<name>".`. A color outside the set raises `The Wang set "<name>" has the colors 1 to <count>, and 0 erases.`.
 

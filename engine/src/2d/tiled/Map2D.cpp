@@ -575,15 +575,19 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
                 continue;
             }
 
+            const bool center = dx == 0 && dy == 0;
+            bool inSet = false;
             std::array<std::uint8_t, 8> wang{};
             const std::uint32_t gid = tileId(layer.getGid(x, y));
             if (gid >= owner->firstGid) {
                 const auto known = std::ranges::find(set->tiles, gid - owner->firstGid, &WangSet::Tile::tileId);
                 if (known != set->tiles.end()) {
                     wang = known->wangId;
+                    inSet = true;
                 }
             }
 
+            const std::array<std::uint8_t, 8> before = wang;
             const auto value = static_cast<std::uint8_t>(color);
             if (corners) {
                 const std::array<std::pair<int, std::array<int, 2>>, 4> vertices{{{1, {x + 1, y}}, {3, {x + 1, y + 1}}, {5, {x, y + 1}}, {7, {x, y}}}};
@@ -595,13 +599,17 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
             }
 
             if (edges) {
-                const bool center = dx == 0 && dy == 0;
                 const std::array<std::pair<int, bool>, 4> shared{{{0, center || (dx == 0 && dy == 1)}, {2, center || (dx == -1 && dy == 0)}, {4, center || (dx == 0 && dy == -1)}, {6, center || (dx == 1 && dy == 0)}}};
                 for (const auto& [index, touches] : shared) {
                     if (touches) {
                         wang[static_cast<std::size_t>(index)] = value;
                     }
                 }
+            }
+
+            // A neighbour that shares nothing with the paint keeps its tile, also one outside the set, and so does a variant that already has the colors.
+            if (wang == before && (inSet || !center)) {
+                continue;
             }
 
             std::uint32_t chosen = 0;
