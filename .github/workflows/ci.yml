@@ -277,8 +277,9 @@ jobs:
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
+      # The one step that starts the tooling through the launcher of Windows, which every developer types there, with its arguments and its exit status.
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
+        run: .\haylen.cmd --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Program of the GPU tests
         id: gpu-program
         if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
