@@ -1026,7 +1026,10 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
     if (const core::Json* object = findObject(extensions, "KHR_materials_ior", owner)) {
         const std::string layerOwner = Diagnostics::key("KHR_materials_ior", owner);
         const float ior = readOptionalFloat(*object, "ior", layerOwner).value_or(1.5F);
-        requireRange(ior, 1.0, std::numeric_limits<double>::max(), "ior", layerOwner);
+        if (ior != 0.0F) {
+            requireRange(ior, 1.0, std::numeric_limits<double>::max(), "ior", layerOwner);
+        }
+
         material.ior = ior;
     }
 

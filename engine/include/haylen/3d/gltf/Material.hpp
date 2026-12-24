@@ -181,7 +181,7 @@ struct Material {
     math::Vec3 emissiveFactor{0.0F, 0.0F, 0.0F};
     AlphaMode alphaMode = AlphaMode::Opaque;
 
-    // The alpha under which a masked material draws nothing, which only the mode `Mask` uses.
+    // The alpha under which a masked material draws nothing, which only the mode `Mask` uses. A cutoff above 1 hides the whole surface.
     float alphaCutoff = 0.5F;
     bool doubleSided = false;
 
@@ -196,7 +196,7 @@ struct Material {
     std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 
-    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, the baked light, the surface shader of its graphs, and whether the surface shows its base color without light by `KHR_materials_unlit`.
+    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, where 0 stands for a surface that reflects its whole specular color from every side, the transmission and the volume, the views of an impostor, the baked light, the surface shader of its graphs, and whether the surface shows its base color without light by `KHR_materials_unlit`.
     std::optional<float> emissiveStrength;
     std::optional<float> ior;
     std::optional<Transmission> transmission;

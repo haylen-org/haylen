@@ -50,6 +50,9 @@ class GltfMaterial3D final {
     // The color of a normal map whose normals stand straight on the surface.
     static constexpr math::Color kFlatNormal{0.5F, 0.5F, 1.0F, 1.0F};
 
+    // The index of refraction that stands for the 0 of a file, whose surface reflects as one of an endless index, so its specular color alone sets what it reflects.
+    static constexpr float kMirrorIor = 10000.0F;
+
     // The parts of the lightmaps of a file keep a border of two texels, of which the first smaller level still holds one.
     static constexpr float kLightMapMaxLod = 1.0F;
 

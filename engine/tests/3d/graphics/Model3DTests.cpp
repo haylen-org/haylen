@@ -221,6 +221,21 @@ TEST_F(Model3DTest, KeepsTheMaskOfATransmissiveMaterial) {
     EXPECT_TRUE(Material3D::isTransmissive(model.getMaterials()[0].getOptions()));
 }
 
+// A cutoff above 1 leaves nothing of a masked surface and means nothing to the others, and an index of refraction of 0 reflects the whole specular color, so files with them load.
+TEST_F(Model3DTest, ReadsTheCutoffsAndIndicesPastTheRangeOfAMaterial) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"KHR_materials_ior"};
+    file.document["materials"] = {{{"alphaMode", "MASK"}, {"alphaCutoff", 1.5}}, {{"alphaCutoff", 1.5}}, {{"extensions", {{"KHR_materials_ior", {{"ior", 0}}}}}}};
+    const ModelData3D data = make(file);
+    ASSERT_EQ(data.materials.size(), 3U);
+    EXPECT_FLOAT_EQ(data.materials[0].options.baseColor.a, 0.0F);
+    EXPECT_FLOAT_EQ(data.materials[1].options.baseColor.a, 1.0F);
+    EXPECT_GT(data.materials[2].options.ior, 1000.0F);
+    for (const ModelData3D::Material& material : data.materials) {
+        EXPECT_NO_THROW(static_cast<void>(Material3D::create(material.options)));
+    }
+}
+
 // The retroreflection of glTF becomes the retroreflection of the material, whose texture is a map of a layer of its map texture.
 TEST_F(Model3DTest, ReadsTheRetroreflectionOfMaterials) {
     const ModelData3D data = read("retroreflection.glb");

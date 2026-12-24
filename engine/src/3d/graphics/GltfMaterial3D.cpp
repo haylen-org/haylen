@@ -53,7 +53,7 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     Material3D::Options& options = made.options;
     options.model = source.unlit ? Material3D::Model::Unlit : Material3D::Model::Lit;
     options.baseColor = math::Color::fromLinear({source.baseColorFactor.x, source.baseColorFactor.y, source.baseColorFactor.z, source.baseColorFactor.w});
-    options.alphaCutoff = source.alphaCutoff;
+    options.alphaCutoff = std::min(source.alphaCutoff, 1.0F);
     options.doubleSided = source.doubleSided;
     switch (source.alphaMode) {
     case gltf::Material::AlphaMode::Opaque:
@@ -61,6 +61,10 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
         break;
     case gltf::Material::AlphaMode::Mask:
         options.alphaMode = Material3D::AlphaMode::Mask;
+        // No alpha reaches a cutoff above 1, so the whole surface is transparent.
+        if (source.alphaCutoff > 1.0F) {
+            options.baseColor.a = 0.0F;
+        }
         break;
     case gltf::Material::AlphaMode::Blend:
         options.alphaMode = Material3D::AlphaMode::Blend;
@@ -125,7 +129,7 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     options.occlusionStrength = source.occlusionStrength;
     options.emissiveColor = readColor(source.emissiveFactor);
     options.emissiveStrength = source.emissiveStrength.value_or(1.0F);
-    options.ior = source.ior.value_or(1.5F);
+    options.ior = source.ior == 0.0F ? kMirrorIor : source.ior.value_or(1.5F);
     options.dispersion = source.dispersion.value_or(0.0F);
     if (source.metallicRoughnessTexture) {
         const Slot slot = readSlot(*source.metallicRoughnessTexture, graphics::Texture::ColorSpace::Linear, owner);
