@@ -4822,6 +4822,9 @@ bool Renderer3D::State::waitsForShaders() {
         shaders.preload();
         shadersRead = shaders.isLoaded();
         waitedForShaders = waitedForShaders || !shadersRead;
+        if (shadersRead) {
+            loadShaders();
+        }
     }
 
     return !shadersRead;
@@ -4843,12 +4846,8 @@ bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint
     return true;
 }
 
-// The programs are made the first time a view needs them, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
+// The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void Renderer3D::State::loadShaders() {
-    if (meshShader) {
-        return;
-    }
-
     meshShader = shaders.get("mesh3d");
     librarySurfaces.push_back(*meshShader);
     librarySurfaces.push_back(graphics::Shader::parse(core::EmbeddedFiles::getLibrary3DShader()));
@@ -14699,7 +14698,6 @@ std::size_t Renderer3D::State::findFreeSlot() const noexcept {
 
 // A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
 std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
-    loadShaders();
     View& view = takeSlot(world, sight);
     const Camera3D& given = *sight.camera;
     const DebugView3D shown = findDebugView(sight);
