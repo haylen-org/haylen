@@ -392,6 +392,7 @@ class DebugPlugin final : public core::Plugin {
     void record(core::Log::Level level, std::string_view line);
     void requireTexturesWindow() const;
     void addBuiltInCommands(core::Engine& engine);
+    void addGuiCommands(ui::Ui& ui);
     void runRelayedLines(core::Engine& engine);
     // Throws `std::logic_error` before the plugin started.
     [[nodiscard]] const core::TypeRegistry& getTypes() const;
@@ -438,6 +439,9 @@ class DebugPlugin final : public core::Plugin {
     platform::ConsoleRelay& relay;
     HaylenObject inputObject{};
     HaylenObject rendererObject{};
+    HaylenObject viewportObject{};
+    HaylenObject fontsObject{};
+    HaylenObject mixerObject{};
     HaylenObject crashReportsObject{};
     platform::CrashReportsClient crashReports;
     debug::Counters lastRendering;

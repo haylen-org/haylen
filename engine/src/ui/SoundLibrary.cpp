@@ -25,7 +25,9 @@ SoundLibrary::~SoundLibrary() {
 }
 
 void SoundLibrary::load(std::string_view path) {
-    find(path);
+    if (mixer.isPresent()) {
+        find(path);
+    }
 }
 
 void SoundLibrary::load(const Theme& theme) {
@@ -37,6 +39,10 @@ void SoundLibrary::load(const Theme& theme) {
 }
 
 void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
+    if (!mixer.isPresent()) {
+        return;
+    }
+
     const File& file = find(cue.sound);
     if (!file.view.error.empty()) {
         throw std::runtime_error("The UI sound \"" + cue.sound + "\" could not be loaded. " + file.view.error);
@@ -100,6 +106,11 @@ SoundLibrary::File& SoundLibrary::find(std::string_view path) {
 // A load that fails keeps its error, which every play of the sound reports, until a reload brings the sound.
 void SoundLibrary::request(const std::string& path) {
     File& file = files.at(path);
+    if (!mixer.isPresent()) {
+        file.view.error = "The app leaves out the plugin \"haylen.audio\", which plays the sounds. Take it out of the \"engine.remove\" list of \"haylen.json\".";
+        return;
+    }
+
     file.loading = assets.loadAsync<std::shared_ptr<audio::SoundData>>("sound", path);
     // clang-format off
     file.loading->onDone([this, path](const assets::Handle<std::shared_ptr<audio::SoundData>>& loaded) {

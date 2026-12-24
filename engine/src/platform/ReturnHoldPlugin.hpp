@@ -43,6 +43,8 @@ class ReturnHoldPlugin final : public core::Plugin {
     platform::ReturnHold hold;
     core::ConnectionScope listeners;
     HaylenObject inputObject{};
+    HaylenObject viewportObject{};
+    HaylenObject fontsObject{};
 };
 
 } // namespace haylen::platform

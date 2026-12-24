@@ -35,6 +35,7 @@ void TiledPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Tiled maps");
     definition.provide(*this);
     definition.provide(Maps2DClient::kName, maps.getObject());
+    definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
 }
 
 struct TiledPlugin::DecodedMap {

@@ -31,7 +31,10 @@ class BuiltInPluginsTest:
             (found.group(1), found.group(2), found.group(3), tuple((found.group(4) or "").split()))
             for found in BuiltInPluginsTest.CMAKE_PLUGIN.finditer(BuiltInPluginsTest.read("engine/CMakeLists.txt"))
         ]
-        assert build == [(plugin.id, plugin.cpp_class, plugin.header, plugin.needs) for plugin in BuiltInPlugins.ALL]
+        # The library of an optional plugin links those of the optional plugins it builds on, while the engine itself holds every other plugin, such as the audio.
+        optional = {plugin.id for plugin in BuiltInPlugins.ALL}
+        linked = [tuple(need for need in plugin.needs if need in optional) for plugin in BuiltInPlugins.ALL]
+        assert build == [(plugin.id, plugin.cpp_class, plugin.header, needs) for plugin, needs in zip(BuiltInPlugins.ALL, linked, strict=True)]
 
     def test_the_lua_layer_holds_the_modules_of_the_optional_plugins(self):
         modules = [(module.name, plugin.id, module.cpp_class, module.header) for plugin in BuiltInPlugins.ALL for module in plugin.modules]

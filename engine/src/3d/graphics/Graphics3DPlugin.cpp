@@ -96,6 +96,7 @@
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -132,6 +133,9 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(BehaviorOperations3DClient::kName, behaviorOperationsService->getObject());
     definition.provide(CameraControls3DClient::kName, cameraControls->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(graphics::Viewport::kService, viewportObject);
+    definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
+    definition.require(input::Input::kService, inputObject);
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);

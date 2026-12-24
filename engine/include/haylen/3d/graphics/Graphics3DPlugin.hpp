@@ -530,6 +530,9 @@ class Graphics3DPlugin final : public core::Plugin {
     core::Connection modelViews;
     core::Connection modelPreviews;
     HaylenObject lifetimesObject{};
+    HaylenObject viewportObject{};
+    HaylenObject imageDecodersObject{};
+    HaylenObject inputObject{};
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     HaylenObject animationObject{};

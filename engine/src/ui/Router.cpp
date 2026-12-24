@@ -672,8 +672,10 @@ bool Router::isShowing() const noexcept {
 }
 
 void Router::persist() const {
-    const auto store = engine.getClient<storage::ResumeStoreClient>();
-    store.keep(Navigation::kResumeSection, save().dump());
+    const auto store = engine.findClient<storage::ResumeStoreClient>();
+    if (store.isPresent()) {
+        store.keep(Navigation::kResumeSection, save().dump());
+    }
 }
 
 void Router::close() {

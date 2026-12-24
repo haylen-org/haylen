@@ -31,6 +31,7 @@ class ScenesPlugin final : public core::Plugin {
     ScenesService scenesService{manager, typesService};
     EffectsService effectsService{manager};
     ViewsService viewsService{manager};
+    HaylenObject viewportObject{};
 };
 
 } // namespace haylen::scenes

@@ -33,7 +33,7 @@ class JobSystem;
 
 namespace haylen::ui {
 
-// Loads the sounds that themes and styles give the interactions of the UI once, in the background, and plays them through the mixer on the frame thread. Each interaction plays one voice at a time: a play fades out the voice of the last play of its interaction, and a play sooner than the interval of its cue after that last play plays nothing, so a held key that moves the focus fast plays a steady row of ticks that never piles up. It also loads the sound files that views play, measures their waveforms on the task pool and plays their voices until the node that plays one ends.
+// Loads the sounds that themes and styles give the interactions of the UI once, in the background, and plays them through the mixer on the frame thread. Each interaction plays one voice at a time: a play fades out the voice of the last play of its interaction, and a play sooner than the interval of its cue after that last play plays nothing, so a held key that moves the focus fast plays a steady row of ticks that never piles up. It also loads the sound files that views play, measures their waveforms on the task pool and plays their voices until the node that plays one ends. The interactions of an app without a mixer play nothing, and a view that plays a sound there fails with the plugin that the app leaves out.
 class SoundLibrary final {
   public:
     // How long the voice of the last play of an interaction fades out when the next play cuts it, so the cut never clicks.

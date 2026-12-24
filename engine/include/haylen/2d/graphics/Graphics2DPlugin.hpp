@@ -71,6 +71,7 @@ class Graphics2DPlugin final : public core::Plugin {
     std::shared_ptr<const nodes::ComponentType> frames;
     std::shared_ptr<const nodes::ComponentType> skeletons;
     HaylenObject nodesObject{};
+    HaylenObject fontsObject{};
 };
 
 } // namespace haylen::graphics2d

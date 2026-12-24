@@ -78,6 +78,7 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
     input::PointerEmulation pointerEmulation;
     input::AppTextField appTextField;
     input::GamepadMotion gamepadMotion;
+    HaylenObject viewportObject{};
     HaylenObject gamepadsObject{};
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;

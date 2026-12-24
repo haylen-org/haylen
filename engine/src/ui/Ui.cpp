@@ -151,7 +151,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     scaling = engine.getConfig().uiScaling;
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
-    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getClient<haylen::audio::MixerClient>(), engine.getJobs());
+    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.findClient<haylen::audio::MixerClient>(), engine.getJobs());
     pixelReads = std::make_unique<ui::PixelReads>();
     videos = std::make_unique<ui::VideoLibrary>(engine);
     text::FontLibrary& library = engine.getService<text::FontLibrary>();

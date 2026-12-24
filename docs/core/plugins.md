@@ -275,6 +275,8 @@ An app removes plugins of the engine, adds the ones that are off by default and 
 
 A removal takes along the optional built-in plugins that build on the plugin, such as `haylen.physics2d.box2d`, the backend of Box2D, with `haylen.physics2d`. A choice keeps every provider of the service in the set, since the plugin that the app does not choose may provide other services, so an app that replaces a plugin of the engine removes it, and its program then holds none of its code. A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. The Lua module of a removed plugin is left out with it, so `require('haylen.video')` in an app that removes `haylen.video` raises an error that names the plugin. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys.
 
+A built-in plugin that cannot work without another one requires a service of it, so an app that removes only the other one stops at the check of the set, before any plugin starts, with a sentence that names both. An app that removes `haylen.audio`, for example, removes `haylen.video` too, whose sound plays through the mixer. Every other built-in plugin works without what the app removes and leaves out only the part that needed it: the interface plays no sounds without `haylen.audio`, the statistics count no voices, and an app without `haylen.scenes` draws its GUIs alone.
+
 ### Optional built-in plugins
 
 Some built-in plugins carry code and libraries that many apps never use, so each one is a static library of its own that the app links only while it keeps the plugin. A game in 2D that removes `haylen.graphics3d` and `haylen.physics3d` ships without the 3D renderer, Jolt Physics and the rest of 3D, and an app that brings its own physics backend removes `haylen.physics2d.box2d` and ships without Box2D.
@@ -282,8 +284,8 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | Plugin | What it holds | Builds on |
 | --- | --- | --- |
 | `haylen.animation3d` | The skeletons, clips and animators of 3D. | `haylen.gltf` |
-| `haylen.audio.miniaudio` | The decoders of WAV, FLAC and MP3 files. | Nothing |
-| `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | Nothing |
+| `haylen.audio.miniaudio` | The decoders of WAV, FLAC and MP3 files. | `haylen.audio` |
+| `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | `haylen.audio` |
 | `haylen.gltf` | The reader of glTF files. | Nothing |
 | `haylen.gltf.draco` | The encoder of Draco for the [exported 3D models](../3d/models.md#writing-nodes-into-a-glb-file). It is off by default. | `haylen.gltf` |
 | `haylen.graphics3d` | The 3D renderer. | `haylen.gltf` and `haylen.animation3d` |

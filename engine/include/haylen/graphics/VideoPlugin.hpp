@@ -62,6 +62,9 @@ class VideoPlugin final : public core::Plugin {
 
     void reopen(core::Engine& engine, const std::string& path);
 
+    HaylenObject externalTexturesObject{};
+    HaylenObject mixerObject{};
+
     // The object of the decoders of the platform, which is empty on a platform without them.
     HaylenObject systemDecodersObject{};
 

@@ -37,6 +37,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(ModulesClient::kName, modules->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles2DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Particles2DPlugin::endFrame>(core::Stages::kEndFrame);

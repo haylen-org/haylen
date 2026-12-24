@@ -20,6 +20,7 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::graphics2d {
 
@@ -36,6 +37,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(DrawLists2DClient::kName, drawLists->getObject());
     definition.provide(PolygonShapes2DClient::kName, polygons->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
+    definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
 }
 
 void Graphics2DPlugin::start(core::Engine& engine) {
@@ -50,15 +52,21 @@ void Graphics2DPlugin::start(core::Engine& engine) {
 
     offerEffects(engine);
 
-    // An app that leaves out the nodes has no trees, so the types join no registry of component types.
+    // An app that leaves out the nodes has no trees, so the types join no registry of component types, and an app without the fonts has no component of text.
     sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets());
-    texts = std::make_shared<TextComponent2D>(engine.getTypes(), engine);
+    if (engine.findService<text::FontLibrary>() != nullptr) {
+        texts = std::make_shared<TextComponent2D>(engine.getTypes(), engine);
+    }
+
     frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets());
     skeletons = std::make_shared<SkeletonComponent2D>(engine.getTypes());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         nodes::ComponentTypes& types = plugin->getComponentTypes();
         types.add(sprites);
-        types.add(texts);
+        if (texts) {
+            types.add(texts);
+        }
+
         types.add(frames);
         types.add(skeletons);
     }
@@ -116,7 +124,10 @@ void Graphics2DPlugin::setTexture(const nodes::Component& component, const graph
 }
 
 void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const {
-    requireType(component, texts);
+    if (!texts || component.getType() != texts) {
+        throw std::invalid_argument("A font of a node needs a component of the type \"text2d\".");
+    }
+
     TextComponent2D::setFont(component, std::move(font));
 }
 

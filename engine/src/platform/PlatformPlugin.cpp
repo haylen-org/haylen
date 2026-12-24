@@ -26,6 +26,7 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Platform");
     definition.provide(*this);
     definition.provide(WindowRequestsClient::kName, windowRequests->getObject());
+    definition.require(graphics::ExternalTextures::kService, externalTexturesObject);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
 }
 

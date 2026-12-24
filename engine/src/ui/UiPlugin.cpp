@@ -18,11 +18,17 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/AppTextField.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/PointerEmulation.hpp"
+#include "haylen/input/VirtualInput.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
@@ -58,7 +64,13 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.require(input::Input::kService, inputObject);
     definition.require(graphics2d::Renderer2D::kService, rendererObject);
     definition.require(text::FontLibrary::kService, fontsObject);
-    definition.require(audio::MixerClient::kName, mixerObject);
+    definition.require(text::TextPlugin::kService, textObject);
+    definition.require(input::ActionMaps::kService, actionsObject);
+    definition.require(input::VirtualInput::kService, virtualInputObject);
+    definition.require(input::AppTextField::kService, textFieldObject);
+    definition.require(input::PointerEmulation::kService, pointerEmulationObject);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
+    definition.require(storage::ResumeStoreClient::kName, resumeStoreObject, core::PluginDefinition::Need::Optional);
     definition.require(localization::CatalogsClient::kName, catalogsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::NativeViewsClient::kName, nativeViewsObject, core::PluginDefinition::Need::Optional);
     definition.require(localization::FormatterClient::kName, formatterObject, core::PluginDefinition::Need::Optional);

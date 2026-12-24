@@ -53,6 +53,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input::ActionSourcesClient::kName, actionSources.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
     definition.provide(input::VirtualGamepadsClient::kName, virtualGamepads.getObject());
+    definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);

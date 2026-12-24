@@ -72,13 +72,13 @@ std::optional<graphics::Texture> NativeViewCompositor::findPicture(std::string_v
         return std::nullopt;
     }
 
-    platform::PlatformPlugin& platform = engine.getService<platform::PlatformPlugin>();
-    const std::shared_ptr<platform::VideoStream> found = platform.getStreams().findVideo(plugin, stream);
+    platform::PlatformPlugin* platform = engine.findService<platform::PlatformPlugin>();
+    const std::shared_ptr<platform::VideoStream> found = platform != nullptr ? platform->getStreams().findVideo(plugin, stream) : nullptr;
     if (found == nullptr) {
         return std::nullopt;
     }
 
-    platform.watch(engine, found);
+    platform->watch(engine, found);
     return found->getExternalTexture()->getTexture(engine.getGraphics());
 }
 

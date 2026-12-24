@@ -107,9 +107,11 @@ void StatsDisplay::formatItem(core::Engine& engine, const Counters& rendering, I
     case Item::Particles2D:
         std::format_to(out, "Particles 2D {}", countAlive("Particle"));
         break;
-    case Item::Audio:
-        std::format_to(out, "Voices {}", engine.getClient<audio::MixerClient>().getVoiceCount());
+    case Item::Audio: {
+        const auto mixer = engine.findClient<audio::MixerClient>();
+        std::format_to(out, "Voices {}", mixer.isPresent() ? mixer.getVoiceCount() : 0);
         break;
+    }
     }
 }
 

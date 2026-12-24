@@ -1,4 +1,5 @@
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
+#include "haylen/input/Input.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -16,6 +17,7 @@ void EmbeddedRuntimesPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform.embedded-runtimes");
     definition.setName("Embedded runtimes");
     definition.provide(*this);
+    definition.require(input::Input::kService, inputObject);
     definition.hook<&EmbeddedRuntimesPlugin::run>(core::Stages::kPreUpdate);
     definition.hook<&EmbeddedRuntimesPlugin::complete>(core::Stages::kEndFrame);
 }

@@ -88,9 +88,12 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     eventLoop = {.budget = std::chrono::duration<double, std::milli>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds};
     rendering = lastFrame;
     engine.getGraphics().readPools(pools);
-    const auto mixer = engine.getClient<audio::MixerClient>();
+    const auto mixer = engine.findClient<audio::MixerClient>();
     busCount = 0;
-    mixer.readBuses(HaylenSink{.write = &Stats::addBus, .user = this});
+    if (mixer.isPresent()) {
+        mixer.readBuses(HaylenSink{.write = &Stats::addBus, .user = this});
+    }
+
     buses.resize(busCount);
     ObjectCounter::readAll(objects);
 
@@ -121,20 +124,26 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.scenes = countScenes(engine);
     counts.tweens = countTweens(engine);
     counts.timers = countTimers(engine);
-    counts.voices = mixer.getVoiceCount();
+    counts.voices = mixer.isPresent() ? mixer.getVoiceCount() : 0;
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
-    counts.sockets = static_cast<std::size_t>(engine.getClient<net::SocketsClient>().getOpenSocketCount());
+    counts.sockets = countSockets(engine);
     counts.bodies2d = aliveOf("PhysicsBody2D");
     counts.bodies3d = aliveOf("PhysicsBody3D");
     counts.contacts2d = aliveOf("PhysicsContact2D");
     counts.particles2d = aliveOf("Particle");
-    layout = engine.getService<ui::Ui>().getLastStats().layout;
+    const ui::Ui* ui = engine.findService<ui::Ui>();
+    layout = ui != nullptr ? ui->getLastStats().layout : ui::LayoutStats{};
 }
 
 std::size_t Stats::countScenes(const core::Engine& engine) {
     const scenes::ScenesClient scenes = engine.findClient<scenes::ScenesClient>();
     return scenes.isPresent() ? scenes.getDepth() : 0;
+}
+
+std::size_t Stats::countSockets(const core::Engine& engine) {
+    const net::SocketsClient sockets = engine.findClient<net::SocketsClient>();
+    return sockets.isPresent() ? static_cast<std::size_t>(sockets.getOpenSocketCount()) : 0;
 }
 
 std::size_t Stats::countTweens(const core::Engine& engine) {

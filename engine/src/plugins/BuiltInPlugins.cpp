@@ -69,8 +69,8 @@ const std::array<BuiltInPlugins::Optional, 20> BuiltInPlugins::kOptional{{
     {.id = "haylen.navigation3d"},
     {.id = "haylen.navigation3d.recast", .needs = {"haylen.navigation3d"}},
     {.id = "haylen.terrain3d", .needs = {"haylen.graphics3d"}},
-    {.id = "haylen.audio.miniaudio"},
-    {.id = "haylen.audio.vorbis"},
+    {.id = "haylen.audio.miniaudio", .needs = {"haylen.audio"}},
+    {.id = "haylen.audio.vorbis", .needs = {"haylen.audio"}},
     {.id = "haylen.net.webrtc"},
 }};
 // clang-format on
@@ -89,9 +89,9 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
+    set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
-    set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(set, setup)));
     set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());

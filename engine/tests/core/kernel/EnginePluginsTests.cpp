@@ -18,21 +18,27 @@
 #include "CounterPlugin.h"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/MemoryClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/PluginsClient.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/StatsDisplay.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketsClient.hpp"
 #include "haylen/net/SocketsProvider.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "runtime/Player.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -295,6 +301,54 @@ TEST_F(EnginePluginsTest, AddsOnlyTheOptionalPluginsThatTheProgramLinks) {
 
     const std::array<AppPlugins::BuiltIn, 1> unknown{{{.id = "haylen.physics4d", .create = nullptr}}};
     EXPECT_THROW(static_cast<void>(Engine::createPlugins(platform::Player::getEngineSetup(), application, unknown)), std::logic_error);
+}
+
+// An app removes any built-in plugin: the app draws its frames without it, with its interface and the statistics, or the check of the set names the plugin that needs it before anything starts.
+TEST_F(EnginePluginsTest, DrawsWithoutABuiltInPluginOrNamesThePluginThatNeedsIt) {
+    std::vector<std::vector<std::string>> removals{{"haylen.audio", "haylen.video"}, {"haylen.audio", "haylen.video", "haylen.scenes"}};
+    {
+        test::EngineFixture fixture;
+        test::TestApplication application(nullptr, {});
+        const PluginsClient plugins = fixture.engine().getClient<PluginsClient>();
+        for (std::uint32_t index = 0; index < plugins.getCount(); ++index) {
+            const PluginsClient::Info plugin = plugins.describe(index);
+            const std::string id(plugin.id);
+            if (plugin.scope != PluginsClient::Scope::Engine) {
+                continue;
+            }
+
+            SCOPED_TRACE(id);
+            const PluginSet set = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns(), {.remove = {id}, .choose = {}});
+            try {
+                set.check(PluginDefinition::Scope::Engine);
+                removals.push_back({id});
+            } catch (const PluginSet::Error& error) {
+                const std::string message = error.what();
+                EXPECT_EQ(error.getProblem(), PluginSet::Error::Problem::Missing);
+                EXPECT_TRUE(message.starts_with("The plugin \"haylen."));
+                EXPECT_NE(message.find(std::format("and the app removes \"{}\"", id)), std::string::npos) << message;
+            }
+        }
+    }
+
+    for (const std::vector<std::string>& removed : removals) {
+        SCOPED_TRACE(removed.back());
+        const std::string config = std::format(R"({{"name": "Plugins", "identifier": "com.haylen.app.tests", "engine": {{"remove": {}}}, "debug": {{"stats": "full"}}}})", Json(removed).dump());
+        test::EngineFixture fixture({{"haylen.json", config}});
+        Engine& engine = fixture.engine();
+        if (ui::Ui* ui = engine.findService<ui::Ui>()) {
+            ui->mount(ui->createGui(Json::parse(R"({"kind": "button", "text": "Play"})")));
+        }
+
+        fixture.frames(2);
+        if (debug::DebugPlugin* tools = engine.findService<debug::DebugPlugin>()) {
+            tools->setStatsMode(debug::StatsDisplay::Mode::Compact);
+        }
+
+        fixture.frames(1);
+        const AppError* error = engine.getError();
+        EXPECT_EQ(error, nullptr) << (error != nullptr ? error->what() : "");
+    }
 }
 
 // Only a plugin that is off by default goes into "engine.add", once, and never beside its removal.

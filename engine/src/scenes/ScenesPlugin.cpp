@@ -7,6 +7,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/scenes/EffectsClient.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
@@ -22,6 +23,7 @@ void ScenesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(SceneTypesClient::kName, typesService.getObject());
     definition.provide(EffectsClient::kName, effectsService.getObject());
     definition.provide(ViewsClient::kName, viewsService.getObject());
+    definition.require(graphics::Viewport::kService, viewportObject);
     definition.hook<&ScenesPlugin::followChange>(core::Stages::kPlatform);
     definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::updateScenes>(core::Stages::kUpdate, {.before = {}, .after = {"haylen.lua"}});

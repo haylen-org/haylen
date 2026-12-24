@@ -84,6 +84,7 @@ class Particles2DPlugin final : public core::Plugin {
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
     HaylenObject nodesObject{};
     HaylenObject lifetimesObject{};
+    HaylenObject imageDecodersObject{};
 };
 
 } // namespace haylen::particles2d

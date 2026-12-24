@@ -112,8 +112,8 @@ class BuiltInPlugins:
             ("haylen.graphics3d",),
             (Module("haylen.terrain3d", "haylen::lua::modules::Terrain3DModule", "haylen/lua/modules/Terrain3DModule.hpp"),),
         ),
-        Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", (), ()),
-        Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", (), ()),
+        Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", ("haylen.audio",), ()),
+        Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", ("haylen.audio",), ()),
         Plugin("haylen.net.webrtc", "haylen::net::WebRtcPlugin", "haylen/net/WebRtcPlugin.hpp", (), ()),
     )
 

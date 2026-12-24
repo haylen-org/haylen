@@ -66,6 +66,7 @@ class PlatformPlugin final : public core::Plugin {
     PluginStreams& pluginStreams;
     std::vector<Watched> watched;
     std::unique_ptr<WindowRequestsService> windowRequests;
+    HaylenObject externalTexturesObject{};
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;
 };

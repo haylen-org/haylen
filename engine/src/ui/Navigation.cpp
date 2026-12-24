@@ -118,7 +118,11 @@ std::shared_ptr<Router> Navigation::createRouter(Router::Options options) {
 }
 
 void Navigation::restoreState(Router& router) {
-    const auto store = engine.getClient<storage::ResumeStoreClient>();
+    const auto store = engine.findClient<storage::ResumeStoreClient>();
+    if (!store.isPresent()) {
+        return;
+    }
+
     const storage::ResumeStoreClient::Restored restored = store.getRestored(kResumeSection);
     if (!restored.value.empty()) {
         router.restore(storage::StoredJson::parse(restored.value, "The state of the navigation that the resume store restored"));

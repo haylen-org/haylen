@@ -50,7 +50,13 @@ class UiPlugin final : public core::Plugin {
     HaylenObject inputObject{};
     HaylenObject rendererObject{};
     HaylenObject fontsObject{};
+    HaylenObject textObject{};
+    HaylenObject actionsObject{};
+    HaylenObject virtualInputObject{};
+    HaylenObject textFieldObject{};
+    HaylenObject pointerEmulationObject{};
     HaylenObject mixerObject{};
+    HaylenObject resumeStoreObject{};
     HaylenObject catalogsObject{};
     HaylenObject nativeViewsObject{};
     HaylenObject formatterObject{};

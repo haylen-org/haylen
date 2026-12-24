@@ -18,9 +18,11 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::content {
 
@@ -31,6 +33,8 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.require(TransportClient::kName, transportObject);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(input::Input::kService, inputObject);
+    definition.require(graphics::Viewport::kService, viewportObject);
+    definition.require(text::FontLibrary::kService, fontsObject);
     definition.provide(UpdateScreensClient::kName, screens.getObject());
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);

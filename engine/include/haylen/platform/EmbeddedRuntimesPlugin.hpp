@@ -37,6 +37,7 @@ class EmbeddedRuntimesPlugin final : public core::Plugin {
     void followWindowFocus(bool value);
 
     core::Engine* owner = nullptr;
+    HaylenObject inputObject{};
     std::vector<std::weak_ptr<EmbeddedRuntime>> runtimes;
     std::vector<std::shared_ptr<EmbeddedRuntime>> running;
     core::ScopedConnection background;

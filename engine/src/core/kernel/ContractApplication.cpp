@@ -22,7 +22,9 @@ void ContractApplication::start(Engine& engine) {
     if (session != nullptr) {
         session->setAdapter(&debugger);
         const io::PackageWatcher::Rule folder{.folder = std::string(io::Path::directory(entry)), .extension = {}};
-        reloads = engine.getService<platform::HotReloadPlugin>().addHandler(folder, std::make_shared<Sources>(runtime));
+        if (auto* hotReload = engine.findService<platform::HotReloadPlugin>()) {
+            reloads = hotReload->addHandler(folder, std::make_shared<Sources>(runtime));
+        }
     }
 
     // The tooling writes the code of the compiler in place of the sources, while a folder that the player plays directly holds the sources alone.

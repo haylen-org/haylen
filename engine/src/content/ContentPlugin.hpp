@@ -60,6 +60,8 @@ class ContentPlugin final : public core::Plugin {
     HaylenObject transportObject{};
     HaylenObject lifetimesObject{};
     HaylenObject inputObject{};
+    HaylenObject viewportObject{};
+    HaylenObject fontsObject{};
     std::optional<ContractTransport> transport;
     std::unique_ptr<UpdateScreen> screen;
     UpdateScreensService screens;

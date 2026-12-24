@@ -71,6 +71,9 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(WindowsClient::kName, windowsService->getObject());
     definition.require(input::Input::kService, inputObject);
     definition.require(graphics2d::Renderer2D::kService, rendererObject);
+    definition.require(graphics::Viewport::kService, viewportObject);
+    definition.require(text::FontLibrary::kService, fontsObject);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -478,9 +481,14 @@ void DebugPlugin::cycleStatsMode() noexcept {
     }
 }
 
-// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The GUI of the pick shows in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app.
+// The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The GUI of the pick shows in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app, and an app without the UI shows none of them.
 void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& context) {
     if (!context.view->current) {
+        return;
+    }
+
+    ui::Ui* ui = engine.findService<ui::Ui>();
+    if (ui == nullptr) {
         return;
     }
 
@@ -490,13 +498,12 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
         picker.clear();
     }
 
-    ui::Ui& uiPlugin = engine.getService<ui::Ui>();
     if (surface) {
-        selectionOverlay->show(picker, *inspectorWindow, uiPlugin, engine.getService<input::Input>(), static_cast<float>(engine.getClock().getUnscaledDelta()));
+        selectionOverlay->show(picker, *inspectorWindow, *ui, engine.getService<input::Input>(), static_cast<float>(engine.getClock().getUnscaledDelta()));
     }
 
     // The windows follow the real time of the frames, which the time scale and the pause leave alone.
-    showWindows(uiPlugin, static_cast<float>(engine.getClock().getUnscaledDelta()));
+    showWindows(*ui, static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
 void DebugPlugin::showWindows(ui::Ui& ui, double seconds) {
@@ -809,6 +816,38 @@ void DebugPlugin::recordGpuTimes(core::Engine& engine) {
     }
 }
 
+// The commands that read the GUIs, which an app without the UI does not have.
+void DebugPlugin::addGuiCommands(ui::Ui& ui) {
+    using Kind = debug::Console::Kind;
+    // clang-format off
+    builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states, how many times they painted and what their kind adds, such as the view of a native view.", .parameters = {}, .handler = [&ui](const core::Json&) {
+        return debug::GuiCommands::describeTree(ui);
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "guiStyle", .help = "Lists the style of the node with the id, every value with the layer that gave it, such as \"guiStyle play\".", .parameters = {{.kind = Kind::String}}, .handler = [&ui](const core::Json& arguments) {
+        return debug::GuiCommands::describeStyle(ui, arguments[0].get_ref<const std::string&>());
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "guiFocus", .help = "Shows the path of the focus and the targets that the search of the focus saw in the last frame.", .parameters = {}, .handler = [&ui](const core::Json&) {
+        return debug::GuiCommands::describeFocus(ui);
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "guiEvents", .help = "Lists the events that the nodes reported in the last frames, or turns the log of the events on or off.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&ui](const core::Json& arguments) {
+        if (arguments.empty()) {
+            return debug::GuiCommands::describeEvents(ui);
+        }
+
+        ui.getContext().getInspector().setInspecting(arguments[0].get<bool>());
+        return std::string(arguments[0].get<bool>() ? "The log of the events is on." : "The log of the events is off.");
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "guiCounters", .help = "Shows how many nodes measured, arranged, resolved their style and painted again in the last frame.", .parameters = {}, .handler = [&ui](const core::Json&) {
+        return debug::GuiCommands::describeCounters(ui);
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "layoutBounds", .help = "Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&ui](const core::Json& arguments) {
+        ui::GuiInspector& guis = ui.getContext().getInspector();
+        guis.setLayoutBoundsVisible(arguments.empty() ? !guis.isLayoutBoundsVisible() : arguments[0].get<bool>());
+        return std::string(guis.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
+    }}));
+    // clang-format on
+}
+
 void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     using Kind = debug::Console::Kind;
     // clang-format off
@@ -883,32 +922,10 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         setTexturesVisible(arguments.empty() ? !texturesVisible : arguments[0].get<bool>());
         return std::string(texturesVisible ? "The texture window shows." : "The texture window is hidden.");
     }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states, how many times they painted and what their kind adds, such as the view of a native view.", .parameters = {}, .handler = [&engine](const core::Json&) {
-        return debug::GuiCommands::describeTree(engine.getService<ui::Ui>());
-    }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiStyle", .help = "Lists the style of the node with the id, every value with the layer that gave it, such as \"guiStyle play\".", .parameters = {{.kind = Kind::String}}, .handler = [&engine](const core::Json& arguments) {
-        return debug::GuiCommands::describeStyle(engine.getService<ui::Ui>(), arguments[0].get_ref<const std::string&>());
-    }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiFocus", .help = "Shows the path of the focus and the targets that the search of the focus saw in the last frame.", .parameters = {}, .handler = [&engine](const core::Json&) {
-        return debug::GuiCommands::describeFocus(engine.getService<ui::Ui>());
-    }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiEvents", .help = "Lists the events that the nodes reported in the last frames, or turns the log of the events on or off.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
-        ui::Ui& ui = engine.getService<ui::Ui>();
-        if (arguments.empty()) {
-            return debug::GuiCommands::describeEvents(ui);
-        }
+    if (ui::Ui* ui = engine.findService<ui::Ui>()) {
+        addGuiCommands(*ui);
+    }
 
-        ui.getContext().getInspector().setInspecting(arguments[0].get<bool>());
-        return std::string(arguments[0].get<bool>() ? "The log of the events is on." : "The log of the events is off.");
-    }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiCounters", .help = "Shows how many nodes measured, arranged, resolved their style and painted again in the last frame.", .parameters = {}, .handler = [&engine](const core::Json&) {
-        return debug::GuiCommands::describeCounters(engine.getService<ui::Ui>());
-    }}));
-    builtInCommands.push_back(console.addCommand({.name = "layoutBounds", .help = "Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
-        ui::GuiInspector& guis = engine.getService<ui::Ui>().getContext().getInspector();
-        guis.setLayoutBoundsVisible(arguments.empty() ? !guis.isLayoutBoundsVisible() : arguments[0].get<bool>());
-        return std::string(guis.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
-    }}));
     builtInCommands.push_back(console.addCommand({.name = "runtimes", .help = "Lists the apps that the app runs inside it with their number, their status, their size, their title and what their last run left behind.", .parameters = {}, .handler = [&engine](const core::Json&) {
         return debug::RuntimeCommands::describe(engine);
     }}));

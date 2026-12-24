@@ -53,6 +53,7 @@ class TiledPlugin final : public core::Plugin {
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);
 
     Maps2DService maps;
+    HaylenObject imageDecodersObject{};
 };
 
 } // namespace haylen::tiled

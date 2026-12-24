@@ -25,6 +25,8 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     decoders = std::make_shared<VideoDecodersService>();
     definition.provide(*this);
     definition.provide(VideoDecodersClient::kName, decoders->getObject());
+    definition.require(ExternalTextures::kService, externalTexturesObject);
+    definition.require(audio::MixerClient::kName, mixerObject);
     definition.require(platform::SystemVideoDecodersClient::kName, systemDecodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}, .after = {}});
