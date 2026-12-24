@@ -1,5 +1,6 @@
 from pathlib import Path, PurePosixPath
 
+from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
@@ -27,12 +28,18 @@ class CollisionBake:
         return path.as_posix()
 
     @staticmethod
-    def check_output(source: str, output: str) -> str:
-        """Returns the path of the file of the content that takes the result of a bake, which has the form of the model, or fails with what to change."""
+    def check_output(app: Path, source: str, output: str) -> str:
+        """Returns the path of the file of the content that takes the result of a bake, which has the form of the model and lies beside it when the model names other files, or fails with what to change."""
         path = PurePosixPath(source)
         target = PurePosixPath(output)
         if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != path.suffix:
             raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "{path.with_stem(path.stem + "-baked")}".')
+        if target.parent != path.parent:
+            named = GltfReferences.files(GltfReferences.read(app / "content" / Path(*path.parts)), source)
+            if named:
+                raise InvalidOptionError(
+                    f'The output "{output}" lies in another folder than the model, which names files beside it, such as "{named[0]}". Name an output in the folder of the model, such as "{path.with_stem(path.stem + "-baked")}".'
+                )
         return target.as_posix()
 
     def bake(self, app: Path, model: str, output: str | None, max_hulls: int | None, resolution: int | None, max_vertices: int | None) -> str:
@@ -40,7 +47,7 @@ class CollisionBake:
         source = CollisionBake.check_model(app, model)
         arguments: list[object] = ["collision", "--app", app, "--model", source]
         if output is not None:
-            arguments += ["--output", CollisionBake.check_output(source, output)]
+            arguments += ["--output", CollisionBake.check_output(app, source, output)]
         for option, value in (("--max-hulls", max_hulls), ("--resolution", resolution), ("--max-vertices", max_vertices)):
             if value is None:
                 continue

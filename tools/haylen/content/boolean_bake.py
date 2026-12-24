@@ -21,5 +21,5 @@ class BooleanBake:
                 raise InvalidOptionError(f'The option "{option}" takes the name of a node of the model, such as "Wall".')
         arguments: list[object] = ["boolean", "--app", app, "--model", source, "--node", node, "--with", other, "--operation", operation]
         if output is not None:
-            arguments += ["--output", CollisionBake.check_output(source, output)]
+            arguments += ["--output", CollisionBake.check_output(app, source, output)]
         return self.tool.capture(arguments)

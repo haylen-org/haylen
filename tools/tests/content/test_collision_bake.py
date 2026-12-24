@@ -35,6 +35,16 @@ class CollisionBakeTest:
         assert report.startswith("Split the collider")
         assert tool.calls == [["collision", "--app", app, "--model", "models/robot.glb", "--output", "models/robot-baked.glb", "--max-hulls", 8, "--max-vertices", 32]]
 
+    def test_keeps_a_model_beside_the_files_that_it_names(self, tmp_path: Path):
+        app = CollisionBakeTest.app(tmp_path)
+        (app / "content" / "models" / "tank.gltf").write_text('{"buffers": [{"uri": "tank%20hull.bin"}], "extensions": {"KHR_texture_video": {"videos": [{"uri": "screen.mp4"}]}}}', encoding="utf-8")
+        tool = CollisionBakeTest.RecordingTool()
+        with pytest.raises(InvalidOptionError, match=r'names files beside it, such as "models/tank hull\.bin"'):
+            CollisionBake(tool).bake(app, "models/tank.gltf", "baked/tank.gltf", None, None, None)
+        assert tool.calls == []
+        CollisionBake(tool).bake(app, "models/robot.glb", "baked/robot.glb", None, None, None)
+        assert tool.calls == [["collision", "--app", app, "--model", "models/robot.glb", "--output", "baked/robot.glb"]]
+
     @pytest.mark.parametrize(
         ("model", "output", "hulls", "message"),
         [

@@ -18,7 +18,7 @@ class FractureBake:
             raise InvalidOptionError('The option "--node" takes the name of a node of the model, such as "Statue".')
         arguments: list[object] = ["fracture", "--app", app, "--model", source, "--node", node]
         if output is not None:
-            arguments += ["--output", CollisionBake.check_output(source, output)]
+            arguments += ["--output", CollisionBake.check_output(app, source, output)]
         if pieces is not None and not 2 <= pieces <= 256:
             raise InvalidOptionError(f'The option "--pieces" takes a whole number from 2 to 256, not {pieces}.')
         for option, value in (("--pieces", pieces), ("--seed", seed), ("--min-piece-millimeters", min_piece_millimeters)):

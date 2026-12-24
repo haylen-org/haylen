@@ -38,6 +38,20 @@ class GltfReferences:
         return GltfReferences.resolve([item.get("uri") for item in GltfReferences.objects(document, kind)], path)
 
     @staticmethod
+    def files(document: dict[str, object], path: str) -> tuple[str, ...]:
+        """The package paths of every file that a glTF file at a package path names: its buffers, its images and what its extensions name, such as videos and sounds."""
+        return GltfReferences.resolve(GltfReferences.uris(document), path)
+
+    @staticmethod
+    def uris(part: object) -> list[object]:
+        """The URIs in a part of a glTF document, without those of its `extras`, which belong to the app."""
+        if isinstance(part, list):
+            return [uri for item in part for uri in GltfReferences.uris(item)]
+        if not isinstance(part, dict):
+            return []
+        return [part.get("uri"), *(uri for key, item in part.items() if key != "extras" for uri in GltfReferences.uris(item))]
+
+    @staticmethod
     def lights(document: dict[str, object], path: str) -> tuple[str, ...]:
         """The package paths of the images beside a glTF file at a package path that hold light, the baked light of its materials and the faces of its image-based lights and of the reflection probes of its nodes."""
         baked = [GltfReferences.extension(material, GltfReferences.LIGHTMAP) for material in GltfReferences.objects(document, "materials")]
