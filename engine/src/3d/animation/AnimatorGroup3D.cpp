@@ -9,7 +9,7 @@
 
 namespace haylen::animation3d {
 
-// The settings of the group reach the animator before it joins, so an animator that refuses them stays out of the group.
+// The settings of the group reach the animator before it joins, so an animator that refuses them stays out of the group, and one that lacks the clip of the group keeps its own settings.
 void AnimatorGroup3D::add(Animator3D animator) {
     prune();
     if (!animator.isValid()) {
@@ -17,6 +17,10 @@ void AnimatorGroup3D::add(Animator3D animator) {
     }
     if (std::ranges::find(animators, animator) != animators.end()) {
         throw std::invalid_argument("The animator is in the group already.");
+    }
+
+    if (clip && !holdsClip(animator, *clip)) {
+        throw std::invalid_argument("The animator holds no clip named \"" + *clip + "\", which the group plays. Add the clip to the animator first.");
     }
 
     if (loop) {
@@ -54,9 +58,7 @@ std::span<const Animator3D> AnimatorGroup3D::getAnimators() {
 void AnimatorGroup3D::setClip(std::string_view name) {
     prune();
     for (const Animator3D& animator : animators) {
-        const std::vector<std::shared_ptr<const Clip3D>>& clips = animator.getClips();
-        const bool holds = std::ranges::any_of(clips, [name](const std::shared_ptr<const Clip3D>& held) { return held->getName() == name; });
-        if (!holds) {
+        if (!holdsClip(animator, name)) {
             throw std::invalid_argument("An animator of the group holds no clip named \"" + std::string(name) + "\". Add the clip to every animator of the group first.");
         }
     }
@@ -141,6 +143,10 @@ void AnimatorGroup3D::setTime(float value) {
     for (Animator3D& animator : animators) {
         animator.setTime(value);
     }
+}
+
+bool AnimatorGroup3D::holdsClip(const Animator3D& animator, std::string_view name) {
+    return std::ranges::any_of(animator.getClips(), [name](const std::shared_ptr<const Clip3D>& held) { return held->getName() == name; });
 }
 
 void AnimatorGroup3D::checkSpeed(float value) {

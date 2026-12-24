@@ -853,7 +853,7 @@ band:fadeSpeed(1.5, 2)
 
 ### group:add(animator)
 
-Adds an [`Animator3D`](#animator3d), which takes what the group set first. An animator of the group already raises `The animator is in the group already.`, a handle whose component is gone raises `An animator group takes the handle of an animator whose node still holds it.`, and what the animator raises for what the group set, such as a clip it lacks, keeps it out of the group.
+Adds an [`Animator3D`](#animator3d), which takes what the group set first. An animator of the group already raises `The animator is in the group already.`, a handle whose component is gone raises `An animator group takes the handle of an animator whose node still holds it.`, one without the clip of the group raises `The animator holds no clip named "<name>", which the group plays. Add the clip to the animator first.`, and what the animator raises for what the group set, such as a clip it lacks, keeps it out of the group.
 
 ### group:remove(animator)
 

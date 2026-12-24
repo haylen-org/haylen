@@ -58,6 +58,7 @@ class AnimatorGroup3D final {
 
   private:
     static void checkSpeed(float value);
+    [[nodiscard]] static bool holdsClip(const Animator3D& animator, std::string_view name);
 
     // Lets go of the animators whose node is gone.
     void prune();
