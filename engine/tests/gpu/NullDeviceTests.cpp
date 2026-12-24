@@ -1621,7 +1621,7 @@ TEST_F(NullDeviceTest, DestroysTheViewsOfAnImageWithIt) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView({.image = second})); }), gpu::ContractError::Rule::MissingObject);
 }
 
-// A dynamic image of any type takes writes into regions of its mip levels and layers, one for each mip level and layer in a call.
+// A dynamic image of any type takes writes into regions of its mip levels and layers, several for one layer of a mip level while no pixel takes two of them.
 TEST_F(NullDeviceTest, WritesEveryMipLevelAndLayerOfDynamicImages) {
     NullDevice device;
     const Device::Image layers = device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 3, .mipLevels = 3, .kind = Device::ImageKind::Dynamic, .label = "layers"});
@@ -1649,8 +1649,12 @@ TEST_F(NullDeviceTest, WritesEveryMipLevelAndLayerOfDynamicImages) {
         device.commit();
     }
 
-    const std::array<Device::ImageWrite, 2> twice{{{.image = layers, .mipLevel = 1, .layer = 1, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = layers, .mipLevel = 1, .layer = 1, .region = {1, 1, 1, 1}, .pixels = texel}}};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(twice)); }), gpu::ContractError::Rule::ImageWrite);
+    const std::array<Device::ImageWrite, 2> apart{{{.image = layers, .mipLevel = 1, .layer = 1, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = layers, .mipLevel = 1, .layer = 1, .region = {1, 1, 1, 1}, .pixels = texel}}};
+    EXPECT_NO_THROW(device.writeImages(apart));
+    device.commit();
+
+    const std::array<Device::ImageWrite, 2> shared{{{.image = layers, .mipLevel = 1, .layer = 1, .region = {0, 0, 2, 1}, .pixels = std::span(pixels).first(8)}, {.image = layers, .mipLevel = 1, .layer = 1, .region = {1, 0, 1, 1}, .pixels = texel}}};
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(shared)); }), gpu::ContractError::Rule::ImageWrite);
 }
 
 // Dynamic images and render targets of more than one level and one sample generate their mip levels outside a pass, in a format that the device generates them in, after the writes of the frame.
