@@ -454,8 +454,7 @@ class ModelFiles:
             node["configuration"] = {name: {"value": value if isinstance(value, list) else [value]} for name, value in configuration.items()}
         for name, value in values.items():
             source = {"node": value} if isinstance(value, int) else {"node": value[0], "socket": value[1]} if isinstance(value, tuple) else value
-            # The sockets that the extension names by numbers take an underscore in front, since a keyword starts with no digit.
-            node.setdefault("values", {})[name.lstrip("_")] = source
+            node.setdefault("values", {})[name] = source
         graph["nodes"].append(node)
         return len(graph["nodes"]) - 1
 
@@ -495,7 +494,7 @@ class ModelFiles:
         # The door turns to the other side of its hinge from wherever it stands, so a press while it still swings turns it back.
         press = node(graph, "event/onSelect", {"nodeIndex": door})
         opened = node(graph, "variable/get", {"variable": is_open})
-        store = node(graph, "variable/set", {"variables": [is_open]}, _0=node(graph, "math/not", a=opened))
+        store = node(graph, "variable/set", {"variables": [is_open]}, **{str(is_open): node(graph, "math/not", a=opened)})
         hinge = node(graph, "math/select", condition=opened, a=value("float4", *VectorMath.axis_angle((0, 1, 0), -1.9)), b=value("float4", 0, 0, 0, 1))
         eased = {"p1": value("float2", 0.35, 0), "p2": value("float2", 0.25, 1)}
         swing = node(graph, "pointer/interpolate", {"pointer": f"/nodes/{door}/rotation", "type": kind("float4")}, value=hinge, duration=value("float", 0.7), **eased)
@@ -507,8 +506,8 @@ class ModelFiles:
         touch = node(graph, "event/onSelect", {"nodeIndex": lamp})
         order = node(graph, "event/receive", {"event": lamp_set})
         lit = node(graph, "variable/get", {"variable": is_lit})
-        flip = node(graph, "variable/set", {"variables": [is_lit]}, _0=node(graph, "math/not", a=lit))
-        obey = node(graph, "variable/set", {"variables": [is_lit]}, _0=(order, "on"))
+        flip = node(graph, "variable/set", {"variables": [is_lit]}, **{str(is_lit): node(graph, "math/not", a=lit)})
+        obey = node(graph, "variable/set", {"variables": [is_lit]}, **{str(is_lit): (order, "on")})
         strength = node(graph, "math/select", condition=lit, a=value("float", 6), b=value("float", 0))
         shine = node(graph, "pointer/set", {"pointer": f"/materials/{glow}/extensions/KHR_materials_emissive_strength/emissiveStrength", "type": kind("float")}, value=strength)
         power = node(graph, "math/select", condition=lit, a=value("float", 9), b=value("float", 0))
@@ -534,7 +533,7 @@ class ModelFiles:
         passed = node(graph, "math/select", condition=first, a=value("float", 0), b=(tick, "timeSinceLastTick"))
         step = node(graph, "math/mul", a=node(graph, "variable/get", {"variable": wind}), b=passed)
         turned = node(graph, "variable/get", {"variable": angle})
-        keep = node(graph, "variable/set", {"variables": [angle]}, _0=node(graph, "math/add", a=turned, b=step))
+        keep = node(graph, "variable/set", {"variables": [angle]}, **{str(angle): node(graph, "math/add", a=turned, b=step)})
         around = node(graph, "math/quatFromAxisAngle", axis=value("float3", 0, 1, 0), angle=turned)
         spin = node(graph, "pointer/set", {"pointer": f"/nodes/{vane}/rotation", "type": kind("float4")}, value=around)
         ModelFiles.behavior_flow(graph, tick, keep, spin)
