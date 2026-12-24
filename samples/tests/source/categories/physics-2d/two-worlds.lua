@@ -66,6 +66,7 @@ function TwoWorlds:enter()
         controls = {
             ui.button{id = 'launch', text = 'Launch', variant = 'primary', onClick = function() self:launch() end},
             ui.formField{label = 'Pull of the ice moon', ui.slider{id = 'pull', min = 300, max = 1400, step = 20, value = TwoWorlds.planets.moon.pull, showValue = true, decimals = 0, onChange = function(event)
+                self.moonPull = event.value
                 self.moon.field.strength = event.value
                 self.moon.pull = event.value
             end}},
@@ -82,6 +83,7 @@ function TwoWorlds:enter()
     }
     self.camera.position = {0, 35}
     self.showPath = true
+    self.moonPull = TwoWorlds.planets.moon.pull
     self.pictures = {home = assets.texture(TwoWorlds.planets.home.picture, {filter = 'linear'}), moon = assets.texture(TwoWorlds.planets.moon.picture, {filter = 'linear'})}
     self.poofs = Burst('explosions/poof', {count = 4, scale = 0.6, layer = 30})
     self.dots = {}
@@ -92,12 +94,12 @@ function TwoWorlds:enter()
 end
 
 -- Makes a world for a planet with the planet itself and the bubble of its pull.
-function TwoWorlds:makePlanet(spec)
-    local planet = {spec = spec, pull = spec.pull}
+function TwoWorlds:makePlanet(spec, pull)
+    local planet = {spec = spec, pull = pull}
     planet.nodesWorld = nodes.newWorld({owner = self})
     planet.world = physics2d.world(planet.nodesWorld, {gravity = {0, 0}})
     planet.body = planet.world:addBody({type = 'static', shape = physics2d.newCircle(spec.radius), friction = spec.friction, position = {spec.x, spec.y}})
-    planet.field = planet.world:addForceField({kind = 'radial', position = {spec.x, spec.y}, radius = spec.reach, strength = spec.pull, linearDrag = spec.drag})
+    planet.field = planet.world:addForceField({kind = 'radial', position = {spec.x, spec.y}, radius = spec.reach, strength = pull, linearDrag = spec.drag})
     return planet
 end
 
@@ -106,8 +108,8 @@ function TwoWorlds:build()
         self.home.nodesWorld:destroy()
         self.moon.nodesWorld:destroy()
     end
-    self.home = self:makePlanet(TwoWorlds.planets.home)
-    self.moon = self:makePlanet(TwoWorlds.planets.moon)
+    self.home = self:makePlanet(TwoWorlds.planets.home, TwoWorlds.planets.home.pull)
+    self.moon = self:makePlanet(TwoWorlds.planets.moon, self.moonPull)
     self.bodies, self.shots = {}, {}
     self.critters, self.popped, self.launched, self.crossings = 0, 0, 0, 0
 
@@ -153,6 +155,7 @@ function TwoWorlds:loadShot()
     self.shot = self.home.world:addBody({type = 'kinematic', shape = TwoWorlds.shotShape, density = 3, restitution = 0.2, friction = 0.6, position = {x + self.pull.x, y + self.pull.y}})
     Look.dress(self.shot, 'red', {spin = true})
     self.shot.data.shot = true
+    self.reload = nil
 end
 
 function TwoWorlds:launch()
@@ -283,6 +286,7 @@ function TwoWorlds:update(dt)
     if self.dragging then
         self:setPull(dx, dy)
         if pointer.released then
+            self.dragging = false
             self:launch()
         end
     end
@@ -308,7 +312,6 @@ function TwoWorlds:fixedUpdate(step)
     if self.reload then
         self.reload = self.reload - step
         if self.reload <= 0 then
-            self.reload = nil
             self:loadShot()
         end
     end
