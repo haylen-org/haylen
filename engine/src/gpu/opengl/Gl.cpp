@@ -19,6 +19,12 @@ EM_JS(void, haylen_js_framebuffer_texture_multiview, (std::uint32_t target, std:
     GL.currentContext.GLctx.haylenMultiview.framebufferTextureMultiviewOVR(target, attachment, GL.textures[texture], level, baseView, views);
 });
 
+// The browser offers one extension for every profile of ASTC, which lists the profiles that the GPU takes.
+EM_JS(int, haylen_js_has_webgl_astc_hdr, (), {
+    const extension = GL.currentContext.GLctx.getExtension("WEBGL_compressed_texture_astc");
+    return extension && extension.getSupportedProfiles().includes("hdr") ? 1 : 0;
+});
+
 // The engine side of the page keeps the video frames of producers by id, in a browser that has `VideoFrame`, and `texImage2D` copies one on the GPU, in the colors of 8-bit RGBA whatever the format of its planes.
 EM_JS(int, haylen_js_has_video_frames, (), {
     return typeof VideoFrame === "undefined" ? 0 : 1;
@@ -141,7 +147,7 @@ void Gl::readFeatures() {
     features.anisotropicFiltering = hasExtension("GL_EXT_texture_filter_anisotropic");
     features.completionStatus = hasExtension("GL_KHR_parallel_shader_compile");
 
-    // The browser names its compressed formats with extensions of WebGL, ETC2 among them, and shows no extension for the HDR profile of ASTC.
+    // The browser names its compressed formats with extensions of WebGL, ETC2 among them.
     if (isWeb()) {
         features.timerQuery = hasExtension("GL_EXT_disjoint_timer_query_webgl2");
         features.s3tc = hasExtension("GL_WEBGL_compressed_texture_s3tc");
@@ -151,6 +157,7 @@ void Gl::readFeatures() {
         features.etc2 = hasExtension("GL_WEBGL_compressed_texture_etc");
         features.astc = hasExtension("GL_WEBGL_compressed_texture_astc");
 #if defined(__EMSCRIPTEN__)
+        features.astcHdr = haylen_js_has_webgl_astc_hdr() != 0;
         features.multiview = haylen_js_enables_webgl_multiview() != 0;
 #endif
         return;
