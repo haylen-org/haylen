@@ -73,6 +73,6 @@ class GeneratedProjectTest:
             product = fixture.resolve(app, target)
             projects.append(GeneratedProjectTest.backend(fixture, target).prepare(product, DesktopFixture.folders(product)).project)
 
-        parts = {"windows": ("links.iss",), "linux": ("resources/app.desktop",), "web": ("plugins/garden/garden.js", "plugins/garden/shared.js", "haylen-plugins.json")}[target]
+        parts = {"windows": ("installer.iss",), "linux": ("resources/app.desktop",), "web": ("plugins/garden/garden.js", "plugins/garden/shared.js", "haylen-plugins.json")}[target]
         for part in parts:
             assert (projects[0] / part).read_bytes() == (projects[1] / part).read_bytes(), part

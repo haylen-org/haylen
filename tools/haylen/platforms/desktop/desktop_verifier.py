@@ -79,6 +79,8 @@ class DesktopVerifier:
         executable = layout.executable
         if not executable.is_file():
             failed.append(f'The built app lacks its executable "{layout.executable_path}". The project of the app builds and installs it, so prepare the app again.')
+        if platform == "linux" and not (layout.folder / "bin" / app.executable).is_file():
+            failed.append(f'The built app lacks "bin/{app.executable}", by which desktops and terminals start it by name. The project of the app installs it, so prepare the app again.')
         if configuration is Configuration.DEBUG and not (layout.folder / layout.package / "haylen.json").is_file():
             failed.append(f'The built app lacks the package of the app in "{layout.package}", where the engine opens it.')
         for library in sorted(native.iterdir()) if native.is_dir() else []:

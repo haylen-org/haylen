@@ -46,7 +46,8 @@ set(CPACK_PACKAGE_FILE_NAME "${HAYLEN_APP_EXECUTABLE}-${HAYLEN_APP_VERSION}-setu
 # The shortcuts start the launcher that a plugin names, which starts the app, or the executable of the app itself.
 set(CPACK_PACKAGE_EXECUTABLES "${HAYLEN_APP_LAUNCHER}" "${HAYLEN_APP_FILE_NAME}")
 set(CPACK_CREATE_DESKTOP_LINKS "${HAYLEN_APP_LAUNCHER}")
-set(CPACK_INNOSETUP_RUN_EXECUTABLES "${HAYLEN_APP_LAUNCHER}")
+# The script of the tooling starts the app at the end of the installer and registers the links and the files that open it.
+set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/installer.iss")
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER .)
 set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)

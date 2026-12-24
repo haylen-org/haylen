@@ -29,7 +29,7 @@ class DesktopLauncher:
         if resolved.platform == "windows":
             links.register_windows(app, schemes, file_types, layout.executable)
         else:
-            links.register_linux(app, schemes, file_types, layout.folder)
+            links.register_linux(app, schemes, file_types, layout)
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, layout.folder / layout.package) as run:
             run.show(DesktopLauncher.DEVICES[resolved.platform])
             run.follow([layout.executable, *run.arguments, *run.launch_arguments], cwd=layout.executable.parent, environment=run.environment)

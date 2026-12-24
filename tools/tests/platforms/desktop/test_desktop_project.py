@@ -120,17 +120,22 @@ class DesktopProjectTest:
             entries.complete_entry("[Desktop Action New]\n", {}, "app.desktop")
 
     def test_the_metainfo_of_the_app_wins_and_gains_the_elements_of_haylen_json(self, fixture: DesktopFixture):
-        app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sky Garden", "identifier": "com.haylen.app.skygarden"}, "garden")))
+        app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sky Garden", "identifier": "com.haylen.app.skygarden", "website": "https://garden.example"}, "garden")))
         entries = LinuxEntries()
-        own = '<?xml version="1.0"?>\n<component type="desktop-application"><name>Garden</name><project_license>MIT</project_license></component>'
+        kept = '<name>Garden</name><name xml:lang="pt">Jardim</name><developer id="org.garden"><name>Gardeners</name></developer><url type="bugtracker">https://garden.example/bugs</url>'
+        own = f'<?xml version="1.0"?>\n<component type="desktop-application">{kept}<project_license>MIT</project_license></component>'
         completed = entries.complete_metainfo(own, LinuxEntries.elements(app), "app.metainfo.xml")
         component = ElementTree.fromstring(completed.split("\n", 1)[1])
-        assert [child.tag for child in component][:5] == ["id", "summary", "description", "developer", "launchable"]
+        assert [child.tag for child in component][:5] == ["id", "summary", "description", "launchable", "url"]
         assert component.findtext("name") == "Garden"
-        assert component.find("developer").get("id") == "com.haylen.app"
-        assert component.find("url") is None
+        assert {url.get("type"): url.text for url in component.findall("url")} == {"homepage": "https://garden.example", "bugtracker": "https://garden.example/bugs"}
         assert component.find("launchable").text == "com.haylen.app.skygarden.desktop"
-        assert entries.warnings == ['The element "name" of `app.metainfo.xml` keeps its value "Garden", while "haylen.json" gives "Sky Garden".']
+        assert entries.warnings == [
+            'The element "name" of `app.metainfo.xml` keeps its value "Garden", while "haylen.json" gives "Sky Garden".',
+            'The element "developer" of `app.metainfo.xml` keeps its value "Gardeners", while "haylen.json" gives "Sky Garden".',
+        ]
+        generated = {element.tag: element for element in LinuxEntries.elements(app)}
+        assert generated["developer"].get("id") == "com.haylen.app"
         with pytest.raises(InvalidManifestError, match="is not valid XML"):
             entries.complete_metainfo("<component>", [], "app.metainfo.xml")
 

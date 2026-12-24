@@ -25,7 +25,7 @@ from haylen.resolution.product_licenses import ProductLicenses
 
 @dataclass(frozen=True)
 class DesktopProject:
-    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and the engine parts of the plugins, whose list `HaylenAppPlugins.cpp` holds, and the empty list of linked native libraries `HaylenAppNativeLibraries.cpp`, since a desktop app loads its native libraries at run time. Windows adds the values of its version resource and the script that registers the URL schemes and the types of files in the installer, and Linux completes its desktop entry and AppStream metainfo and writes the package of the MIME database with the types of files that the app owns. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
+    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and the engine parts of the plugins, whose list `HaylenAppPlugins.cpp` holds, and the empty list of linked native libraries `HaylenAppNativeLibraries.cpp`, since a desktop app loads its native libraries at run time. Windows adds the values of its version resource and the script that offers to start the app at the end of the installer and registers the URL schemes and the types of files, and Linux completes its desktop entry and AppStream metainfo and writes the package of the MIME database with the types of files that the app owns. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
 
     TEMPLATE = Path(__file__).parent / "template"
     VALUES = "app.cmake"
@@ -64,13 +64,11 @@ class DesktopProject:
         files = self.files(platform)
         schemes = DesktopLinks.schemes(self.product.primary)
         file_types = FileType.of(self.product.primary)
-        opens = bool(schemes or file_types)
         warnings: list[str] = []
         if platform == "windows":
             files[WindowsResources.HEADER] = (WindowsResources.header(app, self.product.app.origin).encode(), None)
             files[DesktopProject.WINDOWS_MANIFEST] = (self.windows_manifest(app, self.text(files, DesktopProject.WINDOWS_MANIFEST)).encode(), None)
-            if opens:
-                files[DesktopLinks.SCRIPT] = (DesktopLinks.installer_script(app, schemes, file_types).encode(), None)
+            files[DesktopLinks.SCRIPT] = (DesktopLinks.installer_script(app, schemes, file_types).encode(), None)
         else:
             entries = LinuxEntries()
             entry = entries.complete_entry(self.text(files, LinuxEntries.ENTRY), LinuxEntries.keys(app, schemes, DesktopLinks.mime_types(file_types)), self.shown(LinuxEntries.ENTRY))
@@ -82,7 +80,7 @@ class DesktopProject:
             if package is not None:
                 files[DesktopLinks.MIME_PACKAGE] = (package.encode(), None)
 
-        files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and opens).encode(), None)
+        files[DesktopProject.VALUES] = (self.values(app, platform).encode(), None)
         files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
         if self.bootstrap is not None:
@@ -132,7 +130,7 @@ class DesktopProject:
             )
         return files[relative][0].decode("utf-8")
 
-    def values(self, app: DesktopApp, platform: str, installer_links: bool) -> str:
+    def values(self, app: DesktopApp, platform: str) -> str:
         """Writes `app.cmake`: the values of `haylen.json`, the content, the native libraries and the files of the plugins that the app ships, the executable that starts it, the installed SDK and the executable of the app with the engine parts of the plugins."""
         product = self.product
         values = {
@@ -163,8 +161,6 @@ class DesktopProject:
             f"set(haylen_DIR {CMakeApp.text(product.primary.sdk.file('cmake').as_posix())})",
             "find_package(haylen CONFIG REQUIRED)",
         ]
-        if installer_links:
-            lines.append(f'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${{CMAKE_CURRENT_LIST_DIR}}/{DesktopLinks.SCRIPT}")')
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         lists = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}" "${{CMAKE_CURRENT_LIST_DIR}}/{LinkedLibraryList.FILE}"'
         parts = {product.primary.target.architecture: product.primary.engine_parts}

@@ -105,7 +105,7 @@ class ConfigurationDeclarationsTest:
     @pytest.mark.parametrize(
         ("target", "files"),
         [
-            ("windows", ("resources/app.manifest", "resources/app.rc", "links.iss")),
+            ("windows", ("resources/app.manifest", "resources/app.rc", "installer.iss")),
             ("linux", ("resources/app.desktop", "resources/app.metainfo.xml")),
             ("web", ("index.html", "loader.css", "config.json", "haylen-plugins.json", "headers.json", "manifest.webmanifest")),
         ],

@@ -6,7 +6,7 @@ from haylen.platforms.desktop.desktop_app import DesktopApp
 
 @dataclass(frozen=True)
 class DesktopLayout:
-    """Where an installed Windows or Linux app keeps its executable, its package and its native libraries: next to each other on Windows, and in `lib/<executable>` on Linux, with the native libraries in `lib` beside the executable and `bin/<executable>` linking to it."""
+    """Where an installed Windows or Linux app keeps its executable, its package and its native libraries: next to each other on Windows, and in `lib/<executable>` on Linux, with the native libraries in `lib` beside the executable and `bin/<executable>` linking to it, or to the launcher that a plugin names."""
 
     folder: Path
     home: str
@@ -18,7 +18,7 @@ class DesktopLayout:
         if platform == "windows":
             return DesktopLayout(folder, "", f"{app.executable}.exe", "")
         home = f"lib/{app.executable}"
-        return DesktopLayout(folder, home, f"bin/{app.executable}", f"{home}/lib")
+        return DesktopLayout(folder, home, f"{home}/{app.executable}", f"{home}/lib")
 
     @property
     def executable(self) -> Path:

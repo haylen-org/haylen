@@ -8,6 +8,7 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.file_type import FileType
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
+from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_links import DesktopLinks
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
@@ -52,7 +53,15 @@ class DesktopLinksTest:
         product = fixture.resolve(self.app(fixture), "windows")
         project = DesktopBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
         assert (project / DesktopLinks.SCRIPT).read_text(encoding="utf-8").count("shell\\open\\command") == 2
-        assert 'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_CURRENT_LIST_DIR}/links.iss")' in (project / "app.cmake").read_text(encoding="utf-8")
+        assert 'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/installer.iss")' in (project / "CMakeLists.txt").read_text(encoding="utf-8")
+
+    def test_the_installer_offers_to_start_the_app_through_the_shell_which_asks_for_the_rights_of_the_app(self, fixture: DesktopFixture):
+        app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sun, Sea & 100% Fun"}, "beach")))
+        script = DesktopLinks.installer_script(app, (), ())
+        assert script.splitlines()[1:] == [
+            "[Run]",
+            'Filename: "{app}\\beach.exe"; Description: "{cm:LaunchProgram,Sun%2c Sea && 100%25 Fun}"; Flags: nowait postinstall skipifsilent shellexec',
+        ]
 
     def test_the_desktop_entry_of_linux_takes_the_links_of_its_schemes(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "linux")
@@ -69,11 +78,12 @@ class DesktopLinksTest:
         installed = fixture.folder / "my games" / "products"
         entry = installed / "share" / "applications" / "com.haylen.app.island.desktop"
         entry.parent.mkdir(parents=True)
-        entry.write_text("[Desktop Entry]\nExec=tiny-island --link %u\n", encoding="utf-8")
+        action = "[Desktop Action Editor]\nName=Editor\nExec=tiny-island --editor\n"
+        entry.write_text(f"[Desktop Entry]\nExec=tiny-island --link %u\n\n{action}", encoding="utf-8")
         app = DesktopApp.of(AppManifest.load(self.app(fixture)))
-        DesktopLinks(fixture.context).register_linux(app, ("island",), (), installed)
+        DesktopLinks(fixture.context).register_linux(app, ("island",), (), DesktopLayout.of("linux", app, installed))
         registered = (fixture.folder / "home" / ".local" / "share" / "applications" / entry.name).read_text(encoding="utf-8")
-        assert f'Exec="{installed}/bin/tiny-island" --link %u\n' in registered
+        assert registered == f'[Desktop Entry]\nExec="{installed}/lib/tiny-island/tiny-island" --link %u\n\n{action}'
 
     def files_app(self, fixture: DesktopFixture) -> Path:
         app = fixture.app({"name": "Tiny Island", "identifier": "com.haylen.app.island", "plugins": {"files": {}}}, "tiny-island")

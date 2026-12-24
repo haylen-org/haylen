@@ -10,6 +10,8 @@ class LinuxEntries:
 
     ENTRY = "resources/app.desktop"
     METAINFO = "resources/app.metainfo.xml"
+    # The attribute that marks the translation of an element of the metainfo.
+    LANGUAGE = "{http://www.w3.org/XML/1998/namespace}lang"
 
     def __init__(self) -> None:
         self.warnings: list[str] = []
@@ -35,14 +37,14 @@ class LinuxEntries:
     def complete_entry(self, text: str, generated: dict[str, str], where: str) -> str:
         """Completes the `[Desktop Entry]` group of a desktop entry with the generated keys it lacks."""
         lines = text.splitlines()
-        group = next((index for index, line in enumerate(lines) if line.strip() == "[Desktop Entry]"), None)
+        group = LinuxEntries.main_group(lines)
         if group is None:
             raise InvalidManifestError(f'The desktop entry `{where}` has no "[Desktop Entry]" group. Give it one.', origin=where)
-        end = next((index for index in range(group + 1, len(lines)) if lines[index].startswith("[")), len(lines))
-        while end > group + 1 and not lines[end - 1].strip():
+        end = group.stop
+        while end > group.start and not lines[end - 1].strip():
             end -= 1
 
-        own = LinuxEntries.entry_keys(lines[group + 1 : end])
+        own = LinuxEntries.entry_keys(lines[group.start : end])
         added = []
         for key, value in generated.items():
             escaped = LinuxEntries.entry_text(value)
@@ -51,6 +53,23 @@ class LinuxEntries:
             elif own[key] != escaped:
                 self.warnings.append(f'The key "{key}" of `{where}` keeps its value "{own[key]}", while "haylen.json" gives "{escaped}".')
         return "\n".join([*lines[:end], *added, *lines[end:]]) + "\n"
+
+    @staticmethod
+    def main_group(lines: list[str]) -> range | None:
+        """The lines of the `[Desktop Entry]` group of a desktop entry, before the groups of its actions, or nothing without the group."""
+        title = next((index for index, line in enumerate(lines) if line.strip() == "[Desktop Entry]"), None)
+        if title is None:
+            return None
+        return range(title + 1, next((index for index in range(title + 1, len(lines)) if lines[index].startswith("[")), len(lines)))
+
+    @staticmethod
+    def replace_key(text: str, key: str, value: str) -> str:
+        """Gives a key of the `[Desktop Entry]` group of a completed desktop entry another value, and leaves the ones of its actions."""
+        lines = text.splitlines()
+        for index in LinuxEntries.main_group(lines) or ():
+            if key in LinuxEntries.entry_keys([lines[index]]):
+                lines[index] = f"{key}={value}"
+        return "\n".join(lines) + "\n"
 
     @staticmethod
     def entry_keys(lines: list[str]) -> dict[str, str]:
@@ -65,9 +84,7 @@ class LinuxEntries:
     def has_categories(text: str) -> bool:
         """Whether the `[Desktop Entry]` group of a completed desktop entry lists categories, which an AppImage needs."""
         lines = text.splitlines()
-        group = next((index for index, line in enumerate(lines) if line.strip() == "[Desktop Entry]"), len(lines))
-        end = next((index for index in range(group + 1, len(lines)) if lines[index].startswith("[")), len(lines))
-        return bool(LinuxEntries.entry_keys(lines[group + 1 : end]).get("Categories"))
+        return bool(LinuxEntries.entry_keys([lines[index] for index in LinuxEntries.main_group(lines) or ()]).get("Categories"))
 
     @staticmethod
     def elements(app: DesktopApp) -> list[ElementTree.Element]:
@@ -100,6 +117,16 @@ class LinuxEntries:
         created.text = text
         return created
 
+    @staticmethod
+    def same_element(component: ElementTree.Element, element: ElementTree.Element) -> ElementTree.Element | None:
+        """The element of a metainfo that says the same as a generated one, with its tag and its `type`, since an address of another type, such as the one of the bug tracker, says something else, and not the translation of one."""
+        return next((own for own in component.findall(element.tag) if own.get("type") == element.get("type") and LinuxEntries.LANGUAGE not in own.attrib), None)
+
+    @staticmethod
+    def element_text(element: ElementTree.Element) -> str:
+        """The text of an element and of the ones inside it, with one space between words."""
+        return " ".join(" ".join(element.itertext()).split())
+
     def complete_metainfo(self, text: str, generated: list[ElementTree.Element], where: str) -> str:
         """Completes the `component` of an AppStream metainfo with the generated elements it lacks."""
         try:
@@ -112,11 +139,13 @@ class LinuxEntries:
 
         added = 0
         for element in generated:
-            own = component.find(element.tag)
+            own = LinuxEntries.same_element(component, element)
             if own is None:
                 component.insert(added, element)
                 added += 1
-            elif own.text is not None and element.text is not None and own.text.strip() != element.text.strip():
-                self.warnings.append(f'The element "{element.tag}" of `{where}` keeps its value "{own.text.strip()}", while "haylen.json" gives "{element.text.strip()}".')
+                continue
+            kept, given = LinuxEntries.element_text(own), LinuxEntries.element_text(element)
+            if kept != given:
+                self.warnings.append(f'The element "{element.tag}" of `{where}` keeps its value "{kept}", while "haylen.json" gives "{given}".')
         ElementTree.indent(component, "  ")
         return f'<?xml version="1.0" encoding="UTF-8"?>\n{ElementTree.tostring(component, encoding="unicode")}\n'
