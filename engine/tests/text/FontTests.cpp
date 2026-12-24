@@ -263,10 +263,6 @@ TEST(FontTest, LaysOutWrapsAndAlignsText) {
     EXPECT_GE(unicode->glyphs.size(), 3U);
     font.sync();
     EXPECT_TRUE(font.getPage(0).isValid());
-
-    EXPECT_THROW(text::TrueTypeFont(fixture.engine().getGraphics(), test::TestFiles::bytes("not a font")), std::runtime_error);
-    EXPECT_THROW(text::TrueTypeFont(fixture.engine().getGraphics(), std::vector<std::uint8_t>()), std::runtime_error);
-    EXPECT_THROW(text::TrueTypeFont(fixture.engine().getGraphics(), std::vector<std::uint8_t>{0, 1, 0}), std::runtime_error);
 }
 
 // Plain text draws a line under itself or through itself across every line it wraps into, and a layout without the lines stays apart in the cache.
@@ -395,6 +391,8 @@ TEST_F(FontFileTest, RejectsFilesWithoutAFont) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     EXPECT_THROW(TrueTypeFont(device, std::vector<std::uint8_t>()), std::runtime_error);
+    EXPECT_THROW(TrueTypeFont(device, test::TestFiles::bytes("not a font")), std::runtime_error);
+    EXPECT_THROW(TrueTypeFont(device, std::vector<std::uint8_t>{0, 1, 0}), std::runtime_error);
     EXPECT_THROW(TrueTypeFont(device, std::vector<std::uint8_t>{0, 1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}), std::runtime_error);
 
     std::vector<std::uint8_t> data = read("default");
