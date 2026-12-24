@@ -58,11 +58,12 @@ HaylenHandle SessionService::addRequest(const SessionClient::Request& request, H
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     const HaylenHandle handle = next++;
     Entry& entry = entries.emplace_back(Entry{.handle = handle, .request = request, .owner = {}});
     if (owner != 0) {
         // clang-format off
-        entry.owner = lifetimes->onEnd(owner, [this, handle] {
+        entry.owner = lifetime.onEnd([this, handle] {
             std::erase_if(entries, [handle](const Entry& found) { return found.handle == handle; });
             change();
         });

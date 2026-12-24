@@ -473,13 +473,14 @@ HaylenHandle MixerService::getVoiceBus(HaylenHandle voice) noexcept {
 // The zone leaves with its owner, and a zone that the caller removes first takes the action of its owner with it.
 HaylenHandle MixerService::addZone(const MixerClient::Zone& zone, HaylenOwner owner) {
     const Mixer::Zone converted = MixerValues::toZone(zone);
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     const Mixer::ZoneId id = refuseInvalid([&] { return getMixer().addZone(converted); });
     if (owner == 0) {
         return id;
     }
 
     // clang-format off
-    zoneOwners.emplace(id, lifetimes->onEnd(owner, [this, id] {
+    zoneOwners.emplace(id, lifetime.onEnd([this, id] {
         zoneOwners.erase(id);
         getMixer().removeZone(id);
     }));
@@ -521,6 +522,7 @@ void MixerService::removeZone(HaylenHandle zone) {
 
 // The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
 void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner owner) {
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     spatializerOwner.disconnect();
     std::shared_ptr<Spatializer> placed = std::make_shared<ContractSpatializer>(spatializer);
     getMixer().setSpatializer(placed);
@@ -530,7 +532,7 @@ void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner own
 
     const std::weak_ptr<Spatializer> watched = placed;
     // clang-format off
-    spatializerOwner = lifetimes->onEnd(owner, [this, watched] {
+    spatializerOwner = lifetime.onEnd([this, watched] {
         if (getMixer().getSpatializer() == watched.lock()) {
             getMixer().setSpatializer(std::make_shared<PanSpatializer>());
         }

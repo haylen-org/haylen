@@ -249,6 +249,9 @@ TEST_F(MixerServiceTest, GivesTheVoicesBackToTheSpatializerOfTheEngineAsTheOwner
 
     lifetimes.end(owner);
     EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr);
+
+    EXPECT_EQ(resultOf([&] { mixer.setSpatializer(left.getClient(), owner); }), HAYLEN_RESULT_STALE);
+    EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr) << "A refused spatializer must place no voice.";
 }
 
 // A live stream of the engine plays as it is, and a live stream of a plugin reaches its voice through the frames that the mixer moves for it in every frame.
