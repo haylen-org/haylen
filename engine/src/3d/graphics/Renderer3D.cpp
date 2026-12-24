@@ -1293,8 +1293,6 @@ struct Renderer3D::State {
     // The source of picks that places the instance, whose placement it writes, or null.
     [[nodiscard]] std::shared_ptr<PickSourceEntry> findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement);
 
-    // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
-    template <typename Value> static core::Connection connect(typename Registration3D<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
     void cull(ViewState3D& view) const;
     void showBlocks(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const;
     [[nodiscard]] LodLevels3D::Shown showBlockLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const;
@@ -3519,19 +3517,6 @@ template <typename Work> void Renderer3D::State::captureInto(const graphics::Ren
     }
 
     shared.composer.endCapture();
-}
-
-template <typename Value> core::Connection Renderer3D::State::connect(typename Registration3D<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
-    auto entry = std::make_shared<Registration3D<Value>>();
-    entry->registry = &registry;
-    entry->name = std::move(name);
-    entry->value = std::move(value);
-    entry->owner = std::move(owner);
-    if (!core::NameSuccession::join(registry, entry)) {
-        throw std::invalid_argument(std::format("Another {} of 3D views already has the name \"{}\". Give the {} another name.", kind, entry->name, kind));
-    }
-
-    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
 // How the effects and the antialiasings run on the device, for the views and the capabilities alike: what each one says for itself, or that it does not run where it reads images of the view that the device cannot give it.
@@ -12860,7 +12845,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { State::drawBounds(draw); }));
     static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
     for (const std::string_view name : State::kBuiltInToneMappings) {
-        static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
+        static_cast<void>(State::ToneEntry::connect(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }
 }
 
@@ -14792,7 +14777,7 @@ core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEff
         throw std::invalid_argument(std::format("The effect of 3D views \"{}\" needs an effect to run.", name));
     }
 
-    return State::connect<std::shared_ptr<ViewEffect3D>>(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
+    return State::EffectEntry::connect(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
 }
 
 core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner) {
@@ -14805,7 +14790,7 @@ core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<A
         throw std::invalid_argument(std::format("The antialiasing of 3D views \"{}\" needs a method to run.", name));
     }
 
-    return State::connect<std::shared_ptr<Antialiasing3D>>(state->antialiasings, std::move(name), std::move(antialiasing), std::move(owner), "antialiasing");
+    return State::AntialiasingEntry::connect(state->antialiasings, std::move(name), std::move(antialiasing), std::move(owner), "antialiasing");
 }
 
 core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<PostEffect3D> effect, core::Lifetime owner) {
@@ -14818,7 +14803,7 @@ core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<Pos
         throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" needs an effect to run.", name));
     }
 
-    return State::connect<std::shared_ptr<PostEffect3D>>(state->postEffects, std::move(name), std::move(effect), std::move(owner), "effect of the lens");
+    return State::PostEffectEntry::connect(state->postEffects, std::move(name), std::move(effect), std::move(owner), "effect of the lens");
 }
 
 std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) const {
@@ -14851,7 +14836,7 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
     }
 
     shader.prepare(state->shared.device);
-    return State::connect<graphics::Shader>(state->toneMappings, std::move(name), std::move(shader), std::move(owner), "tone mapping");
+    return State::ToneEntry::connect(state->toneMappings, std::move(name), std::move(shader), std::move(owner), "tone mapping");
 }
 
 const DepthConvention3D& Renderer3D::getDepthConvention() const noexcept {
@@ -14941,7 +14926,7 @@ core::Connection Renderer3D::addPass(std::string name, PassOptions options, core
         throw std::invalid_argument(std::format("A tag of the pass of 3D views \"{}\" must hold a name, such as \"water\".", name));
     }
 
-    return State::connect<PassOptions>(state->passes, std::move(name), std::move(options), std::move(owner), "pass");
+    return State::PassEntry::connect(state->passes, std::move(name), std::move(options), std::move(owner), "pass");
 }
 
 core::Connection Renderer3D::addPickSource(std::string name, std::shared_ptr<const PickSource> source, core::Lifetime owner) {
@@ -14954,7 +14939,7 @@ core::Connection Renderer3D::addPickSource(std::string name, std::shared_ptr<con
         throw std::invalid_argument(std::format("The source of picks of 3D views \"{}\" needs the object that places the instances.", name));
     }
 
-    return State::connect<std::shared_ptr<const PickSource>>(state->pickSources, std::move(name), std::move(source), std::move(owner), "source of picks");
+    return State::PickSourceEntry::connect(state->pickSources, std::move(name), std::move(source), std::move(owner), "source of picks");
 }
 
 // A view looks for the hit of a pick along the ray through its point, and the selected instance offers its placement in every view of its world.
