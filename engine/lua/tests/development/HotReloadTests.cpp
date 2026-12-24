@@ -45,7 +45,7 @@ namespace haylen::lua::development {
 
 class HotReloadPluginTest : public PackageEditTest {
   protected:
-    // Scans run on the I/O pool, so a watched engine runs frames until what a scan found reached it. The player plays the folder in development, as it does with "--dev", and the frames run on the engine itself, so a test reads a restart that a change asks for before the player acts on it.
+    // Scans run on the I/O pool, so a watched engine runs frames until what a scan found reached it. The player plays the folder in development, as it does with `--dev`, and the frames run on the engine itself, so a test reads a restart that a change asks for before the player acts on it.
     class WatchedEngine final {
       public:
         explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : fixture({}, std::move(application), {.development = true, .folder = folder}) {}

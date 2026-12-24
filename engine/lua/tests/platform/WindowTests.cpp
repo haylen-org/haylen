@@ -67,7 +67,7 @@ TEST(WindowTest, ShowsTheStatusBarWithItsContentAndColor) {
     EXPECT_NE(fixture.lua("window.setStatusBar('white')").find("error: "), std::string::npos);
 }
 
-// The screen stays on from the start when haylen.json asks for it, a script changes that later, and a restarted app starts again with the value of haylen.json.
+// The screen stays on from the start when `haylen.json` asks for it, a script changes that later, and a restarted app starts again with the value of `haylen.json`.
 TEST(WindowTest, KeepsTheScreenOnAsTheAppAsks) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"keepScreenOn": true}})"}});
     fixture.runLua("window = require('haylen.window')");
@@ -259,7 +259,7 @@ TEST(WindowTest, TheOwnerOrTheCancellationGivesUpACallOfTheWindow) {
     EXPECT_NE(fixture.lua("window.setKeepScreenOnAsync(true, {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }
 
-// The external displays connect as haylen.json asks at every start, so a restarted app keeps them, and an app that leaves the key out lets them mirror it.
+// The external displays connect as `haylen.json` asks at every start, so a restarted app keeps them, and an app that leaves the key out lets them mirror it.
 TEST(WindowTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
     {
         test::LuaFixture fixture({{"haylen.json", R"({"window": {"externalDisplays": true}})"}});
@@ -273,7 +273,7 @@ TEST(WindowTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
     EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"window": {"externalDisplays": "yes"}})"))), std::invalid_argument);
 }
 
-// The GPU device makes the swapchains of the range that haylen.json asks for, which a script reads, and a window of standard range gives no reason where the device could make extended range.
+// The GPU device makes the swapchains of the range that `haylen.json` asks for, which a script reads, and a window of standard range gives no reason where the device could make extended range.
 TEST(WindowTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
     {
         test::LuaFixture extended({{"haylen.json", R"({"window": {"dynamicRange": "extended"}})"}});
@@ -286,7 +286,7 @@ TEST(WindowTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
     EXPECT_EQ(standard.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "standard nil");
 }
 
-// The GPU device makes the swapchains of the colors that haylen.json asks for, which a script reads, and a window of sRGB gives no reason where the app asked for no other colors.
+// The GPU device makes the swapchains of the colors that `haylen.json` asks for, which a script reads, and a window of sRGB gives no reason where the app asked for no other colors.
 TEST(WindowTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
     {
         test::LuaFixture wide({{"haylen.json", R"({"window": {"colorSpace": "displayP3"}})"}});
@@ -299,7 +299,7 @@ TEST(WindowTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
     EXPECT_EQ(standard.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "srgb nil");
 }
 
-// The system gestures start as haylen.json asks, a script changes them later, and a restarted app starts again with the value of haylen.json.
+// The system gestures start as `haylen.json` asks, a script changes them later, and a restarted app starts again with the value of `haylen.json`.
 TEST(WindowTest, AppliesTheSystemGesturesTheAppAsksFor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "autoHideIndicator"}})"}});
     fixture.runLua("window = require('haylen.window')");
@@ -315,7 +315,7 @@ TEST(WindowTest, AppliesTheSystemGesturesTheAppAsksFor) {
     EXPECT_EQ(fixture.device().getSystemGestures(), haylen::platform::Window::SystemGestures::AutoHideIndicator);
 }
 
-// The app plays at the frame rate of haylen.json from the start, a script lowers it for a calm screen or brings back every refresh, and a restarted app starts again with the value of haylen.json.
+// The app plays at the frame rate of `haylen.json` from the start, a script lowers it for a calm screen or brings back every refresh, and a restarted app starts again with the value of `haylen.json`.
 TEST(WindowTest, AimsForTheFrameRateTheAppAsks) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"frameRate": 30}})"}});
     fixture.runLua("window = require('haylen.window')");
@@ -331,7 +331,7 @@ TEST(WindowTest, AimsForTheFrameRateTheAppAsks) {
     EXPECT_EQ(fixture.device().getFrameRate(), 30);
 }
 
-// The window and the GPU device follow the wait for the refresh of the display that the app picks while it runs, and a restarted app starts again with the value of haylen.json.
+// The window and the GPU device follow the wait for the refresh of the display that the app picks while it runs, and a restarted app starts again with the value of `haylen.json`.
 TEST(WindowTest, WaitsForTheRefreshOfTheDisplayAsTheAppAsks) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"vsync": false}})"}});
     fixture.runLua("window = require('haylen.window')");
@@ -346,7 +346,7 @@ TEST(WindowTest, WaitsForTheRefreshOfTheDisplayAsTheAppAsks) {
     EXPECT_FALSE(fixture.device().getGpu().isVsync());
 }
 
-// A dense screen draws a framebuffer of the cap of haylen.json, which a script lowers or lifts, while the window keeps its size, the points of the window stay the same and the GPU device takes the smaller drawable with the size of its window. A restarted app starts again with the cap of haylen.json.
+// A dense screen draws a framebuffer of the cap of `haylen.json`, which a script lowers or lifts, while the window keeps its size, the points of the window stay the same and the GPU device takes the smaller drawable with the size of its window. A restarted app starts again with the cap of `haylen.json`.
 TEST(WindowTest, CapsThePixelDensityOfTheFramebuffer) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"maxPixelDensity": 2}})"}});
     fixture.device().setDpiScale(3.0F);

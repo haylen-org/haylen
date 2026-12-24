@@ -47,7 +47,7 @@ class HeadlessPlayerTest : public ::testing::Test {
         return haylen::platform::headless::Player::run(*options);
     }
 
-    // Plays an app that quits at once with the plugins of the list, as "haylen app run" writes it into the build folder of the app, and returns the exit status of the player with the lines that it logged.
+    // Plays an app that quits at once with the plugins of the list, as `haylen app run` writes it into the build folder of the app, and returns the exit status of the player with the lines that it logged.
     std::pair<int, std::vector<std::string>> playWithPlugins(const std::string& list) {
         app.write("source/main.lua", "require('haylen').quit()");
         build.write("haylen-plugins.json", list);
@@ -71,7 +71,7 @@ class HeadlessPlayerTest : public ::testing::Test {
     test::TemporaryDirectory build;
 };
 
-// The player loads the library of each plugin that the list of "--plugins" names, from the folder of the list, and every engine adds the plugin of its entry after the built-ins.
+// The player loads the library of each plugin that the list of `--plugins` names, from the folder of the list, and every engine adds the plugin of its entry after the built-ins.
 TEST_F(HeadlessPlayerTest, LoadsTheLibrariesOfThePluginsOfTheApp) {
     // The library stays loaded for the rest of the process, so it lies outside the folder that leaves with the test.
     const std::string library = std::filesystem::proximate(test::TestPaths::getPluginTestLibrary(), build.getPath()).generic_string();
@@ -93,7 +93,7 @@ TEST_F(HeadlessPlayerTest, StopsOnALibraryOfAPluginThatDoesNotLoad) {
     EXPECT_TRUE(logged(entryLines, "The library \"" + library + "\" of the plugin \"c-counter\" lacks its entry \"haylen_plugin_absent\"."));
 }
 
-// The app loads a library by its name from a folder of "--native", which may repeat, as in the player, and an option that the player does not know stops the run before the app starts.
+// The app loads a library by its name from a folder of `--native`, which may repeat, as in the player, and an option that the player does not know stops the run before the app starts.
 TEST_F(HeadlessPlayerTest, LoadsANativeLibraryFromTheFoldersOfItsCommandLine) {
     // The library stays loaded for the rest of the process, so its copy lies in the build tree, and its name is in no folder that the platform searches.
     const std::filesystem::path folder = test::TestPaths::getNativeSearchFolder() / "headless-player";
@@ -153,7 +153,7 @@ TEST_F(HeadlessPlayerTest, StartsTheLauncherAgainWhenTheAppItLaunchedQuits) {
     // clang-format on
 }
 
-// A launched package whose "haylen.json" names no identifier keeps its files under the identifier of the address it came from, which the launcher names, so two downloads to one file never share their storage.
+// A launched package whose `haylen.json` names no identifier keeps its files under the identifier of the address it came from, which the launcher names, so two downloads to one file never share their storage.
 TEST_F(HeadlessPlayerTest, KeepsTheFilesOfALaunchedPackageUnderTheIdentifierOfItsAddress) {
     test::TemporaryDirectory guest;
     guest.write("haylen.json", R"({"name": "Guest"})");
@@ -296,7 +296,7 @@ TEST_F(HeadlessPlayerTest, LaunchesAnAppWithoutNativeAccess) {
 
 } // namespace haylen::lua::platform
 
-// The program of the Lua tests links in no plugin of an app, as the players of the SDK, which load them from the list of "--plugins".
+// The program of the Lua tests links in no plugin of an app, as the players of the SDK, which load them from the list of `--plugins`.
 std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
     return {};
 }

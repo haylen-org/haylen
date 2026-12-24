@@ -414,7 +414,7 @@ TEST(StatsTest, ReturnsStatisticsToLua) {
     // clang-format on
 }
 
-// A frame that owes more fixed steps than "maxFixedSteps" runs that many and drops the rest of its time, and the statistics tell the milliseconds of game time it dropped.
+// A frame that owes more fixed steps than `maxFixedSteps` runs that many and drops the rest of its time, and the statistics tell the milliseconds of game time it dropped.
 TEST(StatsTest, ReportsTheGameTimeThatAFrameDroppedBeyondItsFixedSteps) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Slow Motion", "identifier": "com.haylen.app.slow", "fixedRate": 20, "maxFixedSteps": 2})"}});
     fixture.runLua("debugging = require('haylen.debug') haylen = require('haylen') steps = 0 require('haylen.scene').push({fixedUpdate = function() steps = steps + 1 end})");

@@ -602,7 +602,7 @@ TEST_F(EngineTest, ReportsErrorsAndKeepsRendering) {
     EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
 }
 
-// A Lua file that does not compile stops the app with the code "syntax", whether the engine loads it, a "require" of the app does or the app raises the message of that failure again.
+// A Lua file that does not compile stops the app with the code `syntax`, whether the engine loads it, a `require` of the app does or the app raises the message of that failure again.
 TEST_F(EngineTest, NamesTheKindAndThePhaseOfErrors) {
     {
         test::LuaFixture fixture({{"source/main.lua", "local broken = "}});

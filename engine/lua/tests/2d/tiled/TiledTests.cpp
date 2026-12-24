@@ -15,7 +15,6 @@
 
 namespace haylen::lua::tiled {
 
-// Builds the test maps with their tilesets and templates, and the package that holds them.
 TEST(TiledTest, HandsDeeplyNestedGroupsToLua) {
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     haylen::core::Json group = haylen::core::Json::parse(R"({"id": 100, "name": "deepest", "type": "group", "layers": []})");

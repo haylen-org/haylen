@@ -266,7 +266,7 @@ TEST_F(AssetsManagerTest, CancelsALoadWhoseCancellationEndsWhileItDecodes) {
     EXPECT_EQ(assets.getCachedCount(), 0U);
 }
 
-// The owner of a load of Lua cancels it when it ends, and the promise rejects with the code "cancelled" without stopping the app.
+// The owner of a load of Lua cancels it when it ends, and the promise rejects with the code `cancelled` without stopping the app.
 TEST_F(AssetsManagerTest, CancelsALoadOfLuaWhenItsOwnerEnds) {
     test::LuaFixture fixture({{"content/levels/one.slow", "3"}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();

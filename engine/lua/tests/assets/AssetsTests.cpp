@@ -71,7 +71,6 @@ TEST_F(AssetsTest, LoadsAssetsByTheirIds) {
     EXPECT_NE(lua("return select(2, pcall(assets.text, 'id:ship'))").find("No asset of the app has the id \"ship\"."), std::string::npos);
 }
 
-// A source of Lua answers on every load whether a file is on the device and brings the others through its done function, while a failure fails the load, and every file is on the device once its connection ends.
 TEST_F(AssetsTest, MountsAFolderOfTheDiskUntilItsOwnerOrItsConnectionEnds) {
     // clang-format off
     fixture.runLua(R"(
@@ -93,6 +92,7 @@ TEST_F(AssetsTest, MountsAFolderOfTheDiskUntilItsOwnerOrItsConnectionEnds) {
     EXPECT_NE(lua("assets.addPackage(root .. '/mods/harbor')").find("No package is at"), std::string::npos);
 }
 
+// A source of Lua answers on every load whether a file is on the device and brings the others through its done function, while a failure fails the load, and every file is on the device once its connection ends.
 TEST_F(AssetsTest, BringsAssetsThroughASourceOfLua) {
     // clang-format off
     lua(R"(

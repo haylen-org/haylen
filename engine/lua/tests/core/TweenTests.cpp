@@ -262,7 +262,7 @@ TEST(TweenTest, BuildsTimelinesAndStaggers) {
     EXPECT_NE(fixture.lua("tween.stagger({{v = 1}}, 1, function() return 5 end)").find("haylen.Tween expected"), std::string::npos);
 }
 
-// A stagger that refuses one of the tweens that "make" returns places none of them, so they keep playing where they were.
+// A stagger that refuses one of the tweens that `make` returns places none of them, so they keep playing where they were.
 TEST(TweenTest, AStaggerThatFailsLeavesItsTweensPlaying) {
     test::LuaFixture fixture;
     // clang-format off
@@ -694,7 +694,7 @@ TEST(CoroutineCallbacksTest, CallbacksRegisteredInCoroutinesRunAfterTheCoroutine
     EXPECT_EQ(fixture.lua("collectgarbage() return table.concat(fired, ',')"), "timer,tween");
 }
 
-// A target that its owner releases, as a scene table that unloads, stops the tweens of that target, and the tweens it takes after the release are its tweens again for "cancelTarget".
+// A target that its owner releases, as a scene table that unloads, stops the tweens of that target, and the tweens it takes after the release are its tweens again for `cancelTarget`.
 TEST(TweenTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
     test::LuaFixture fixture;
     // clang-format off

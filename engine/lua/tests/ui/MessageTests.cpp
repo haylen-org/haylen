@@ -250,7 +250,7 @@ TEST_F(MessageTest, ShowsOneSnackbarAtATimeInTheOrderOfItsPriority) {
     EXPECT_EQ(getMessageFrames().size(), 2U);
 }
 
-// A snackbar of a higher priority lets the one that shows go with the reason "replaced" and comes on screen once it left, while a banner of the same priority waits its turn.
+// A snackbar of a higher priority lets the one that shows go with the reason `replaced` and comes on screen once it left, while a banner of the same priority waits its turn.
 TEST_F(MessageTest, ReplacesTheMessageThatShowsWithOneOfAHigherPriority) {
     const std::shared_ptr<haylen::ui::Message> saved = show(R"({"style": "snackbar", "text": "Draft saved", "duration": 0})");
     const std::shared_ptr<haylen::ui::Message> news = show(R"({"style": "banner", "text": "Ana wrote", "duration": 0})");

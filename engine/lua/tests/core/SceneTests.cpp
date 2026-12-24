@@ -112,7 +112,7 @@ TEST(SceneTest, DrawsCustomTransitionsAndHearsThePause) {
     EXPECT_NE(fixture.lua("scene.pop({duration = 1, effect = 'wipe', direction = 'sideways'})").find("unknown value 'sideways'"), std::string::npos);
 }
 
-// A custom effect that shows both scenes exits the leaving scenes at its "exitProgress" while it still draws.
+// A custom effect that shows both scenes exits the leaving scenes at its `exitProgress` while it still draws.
 TEST(SceneTest, CustomEffectsThatShowBothScenesExitTheLeavingScenesAtTheirExitProgress) {
     test::LuaFixture fixture;
     // clang-format off

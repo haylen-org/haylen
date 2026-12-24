@@ -63,7 +63,7 @@ TEST_F(MeshFringe2DTest, DrawsMeshesWithFadedOutlines) {
     EXPECT_EQ(render(true), 12U);
     EXPECT_EQ(render(false), 4U);
 
-    // Lua turns the fade off with the option "fadeEdges" of a draw of triangles and of a kept mesh.
+    // Lua turns the fade off with the option `fadeEdges` of a draw of triangles and of a kept mesh.
     // clang-format off
     fixture.runLua(R"(
         graphics2d = require('haylen.graphics2d')

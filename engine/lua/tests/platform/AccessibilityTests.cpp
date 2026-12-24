@@ -124,7 +124,7 @@ TEST(AccessibilityTest, ReadsTheTextOfAnElementAndSelectsOrReplacesIt) {
     EXPECT_NE(fixture.lua("accessibility.perform(4, 'setSelection', {caret = 1})").find("Unknown option \"caret\"."), std::string::npos);
 }
 
-// The mirror of the outputs starts as "haylen.json" says, the app turns it on and off, and its groups take the text of the app for their key in the current language.
+// The mirror of the outputs starts as `haylen.json` says, the app turns it on and off, and its groups take the text of the app for their key in the current language.
 TEST(AccessibilityTest, TurnsTheMirrorOfTheOutputsOnAndOffAndLabelsItInTheLanguageOfTheApp) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Mirror", "accessibility": {"outputMirror": false}})"}});
     fixture.runLua("accessibility = require('haylen.accessibility')");

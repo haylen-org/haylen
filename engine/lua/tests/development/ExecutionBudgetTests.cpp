@@ -33,7 +33,7 @@ class ExecutionBudgetTest : public ::testing::Test {
     // Every loop of the apps that only the budget ends runs until the global `budgetDeadline`, which an autoload sets two minutes ahead before the app starts. So a budget that fails to cancel ends the loop and fails the test instead of hanging it, and the loop calls no function of Lua, so the budget stops it in the file and line that the test checks.
     static constexpr const char* kBound = "budgetDeadline = os.clock() + 120 return {}";
 
-    // The app with its budgets, as the keys of the section "lua" of its "haylen.json", the autoload of the bound and its entry point.
+    // The app with its budgets, as the keys of the section `lua` of its `haylen.json`, the autoload of the bound and its entry point.
     [[nodiscard]] static std::map<std::string, std::string> makeApp(const std::string& budgets, const std::string& main) {
         const std::string json = R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {)" + budgets + R"(, "autoloads": ["bound"]}})";
         return {{"haylen.json", json}, {"source/bound.lua", kBound}, {"source/main.lua", main}};
@@ -252,7 +252,7 @@ TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("Unloaded with 2000 texts.") != std::string::npos; })) << ::testing::PrintToString(lines);
 }
 
-// Garbage that a full collection frees never runs the budget out, however much the app allocated in total. The app makes a million small tables while it starts, which a loaded machine under a sanitizer takes longer than the default time budget for, so the app takes the longest time budget that "haylen.json" allows and only the memory budget can stop it.
+// Garbage that a full collection frees never runs the budget out, however much the app allocated in total. The app makes a million small tables while it starts, which a loaded machine under a sanitizer takes longer than the default time budget for, so the app takes the longest time budget that `haylen.json` allows and only the memory budget can stop it.
 TEST_F(ExecutionBudgetTest, CountsOnlyTheMemoryThatStaysAfterACollection) {
     std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 600, "memoryBudget": 32}})"}, {"source/main.lua", "for round = 1, 20 do local scratch = {} for index = 1, 50000 do scratch[index] = {index} end end done = true"}};
     fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true});
@@ -260,7 +260,6 @@ TEST_F(ExecutionBudgetTest, CountsOnlyTheMemoryThatStaysAfterACollection) {
     EXPECT_EQ(fixture->lua("return done"), "true");
 }
 
-// The `xpcall` of development hands the handler of the app every other error and lets the function it calls yield.
 // A page cannot halt, so a breakpoint there never gives the code that calls it its whole budget again.
 TEST_F(ExecutionBudgetTest, CancelsCodeThatCallsBreakpointsWhereTheAppCannotHalt) {
     // clang-format off
@@ -330,6 +329,7 @@ TEST_F(ExecutionBudgetTest, LeavesTheStackOfTheLoopToTheDebuggerOfAPage) {
     EXPECT_EQ(response.at("body").at("result"), "7");
 }
 
+// The `xpcall` of development hands the handler of the app every other error and lets the function it calls yield.
 TEST_F(ExecutionBudgetTest, KeepsTheHandlersAndYieldsOfXpcall) {
     start("");
     EXPECT_EQ(fixture->lua("local run = coroutine.wrap(function() return xpcall(function() return coroutine.yield('paused') .. '!' end, debug.traceback) end) local first = run() local ok, value = run('resumed') return first .. ' ' .. tostring(ok) .. ' ' .. value"), "paused true resumed!");

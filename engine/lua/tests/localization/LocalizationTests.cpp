@@ -98,7 +98,7 @@ TEST(LocalizationTest, TheOwnerOrTheCancellationGivesUpTheLoadOfAFolder) {
     EXPECT_NE(fixture.lua("localization.loadFolderAsync('dialogue', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }
 
-// The section `localization` of haylen.json loads the languages before any script runs, the system picks among them, and every change of the current language reaches the app once, at the start of the next frame.
+// The section `localization` of `haylen.json` loads the languages before any script runs, the system picks among them, and every change of the current language reaches the app once, at the start of the next frame.
 TEST(LocalizationPluginTest, FollowsTheSystemAndAnnouncesEveryChangeOfLanguage) {
     // clang-format off
     test::LuaFixture fixture({
@@ -135,7 +135,7 @@ TEST(LocalizationPluginTest, FollowsTheSystemAndAnnouncesEveryChangeOfLanguage) 
     EXPECT_EQ(fixture.lua("return heard[#heard] .. ' ' .. localization.text('menu.play')"), "en>pt-BR Jogar");
 }
 
-// A language that haylen.json names is the choice of the app from the start.
+// A language that `haylen.json` names is the choice of the app from the start.
 TEST(LocalizationPluginTest, StartsInTheLanguageOfHaylenJson) {
     // clang-format off
     test::LuaFixture fixture({

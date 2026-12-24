@@ -892,7 +892,7 @@ TEST_F(InputTest, HandsTheInputThatTheAppEmitsToTheNextFrame) {
     EXPECT_EQ(lua("local x, y = input.mousePosition() return tostring(input.keyDown('a')) .. ' ' .. tostring(input.mouseDown('right')) .. ' ' .. x .. ',' .. y"), "true true 200.0,100.0");
 }
 
-// The turns of a crown or a bezel add up within a frame, reach the listeners of "rotary" and end with the frame.
+// The turns of a crown or a bezel add up within a frame, reach the listeners of `rotary` and end with the frame.
 TEST_F(InputTest, ReadsTheTurnsOfTheRotaryInput) {
     fixture.runLua("turns = {} input.on('rotary', function(e) turns[#turns + 1] = e.rotation end)");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Rotary, .rotation = 0.5F});

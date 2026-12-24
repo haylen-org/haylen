@@ -162,7 +162,7 @@ TEST_F(PickingTest, PicksWhatDrawsOnTopAndClearsOnEmptySpace) {
     EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == box)"), "true");
 }
 
-// A draw of the app that names a value with its option "pick" offers itself to the pick, which selects that value.
+// A draw of the app that names a value with its option `pick` offers itself to the pick, which selects that value.
 TEST_F(PickingTest, SelectsTheValuesThatDrawsNameWithPick) {
     // clang-format off
     getFixture().runLua(R"(

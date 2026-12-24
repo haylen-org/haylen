@@ -821,7 +821,7 @@ TEST(JobsTest, EndsWithItsOwner) {
     EXPECT_NE(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {owner = 4}))").find("An owner must be a table or a userdata"), std::string::npos);
 }
 
-// The task of a job ends it before its next turn, or at the checkpoint after a cancel from its own code, and its promise rejects with the code "cancelled" without stopping the app.
+// The task of a job ends it before its next turn, or at the checkpoint after a cancel from its own code, and its promise rejects with the code `cancelled` without stopping the app.
 TEST(JobsTest, CancelsThroughItsTask) {
     test::LuaFixture fixture;
     // clang-format off

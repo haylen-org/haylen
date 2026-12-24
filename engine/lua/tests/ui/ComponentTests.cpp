@@ -1707,7 +1707,7 @@ TEST_F(ComponentTest, StylesTheNodesOfAKindOfAScriptWithItsStyleAndItsVariants) 
     EXPECT_NE(script.lua("ui.addComponent('knobTile', {variants = 2, build = print})").find("must map the name of each variant to its style"), std::string::npos);
 }
 
-// A kind of a script declares style properties, which its style, its variants and the theme set for the node and its parts, and its function "paint" reads them in the style that it receives and runs again when they change.
+// A kind of a script declares style properties, which its style, its variants and the theme set for the node and its parts, and its function `paint` reads them in the style that it receives and runs again when they change.
 TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
     test::LuaFixture& script = getLuaFixture();
     // clang-format off
@@ -1742,7 +1742,7 @@ TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
     EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = 1}, style = {properties = {needle = 'accent'}}, build = print})").find("takes a number, as the style property \"needle\" of a \"dial\" does."), std::string::npos);
 }
 
-// The style properties of a kind of a script move through the transitions of its style, and its function "paint" receives the value of each frame of the motion.
+// The style properties of a kind of a script move through the transitions of its style, and its function `paint` receives the value of each frame of the motion.
 TEST_F(ComponentTest, MovesTheStylePropertiesOfAKindOfAScriptThroughItsTransitions) {
     test::LuaFixture& script = getLuaFixture();
     // clang-format off

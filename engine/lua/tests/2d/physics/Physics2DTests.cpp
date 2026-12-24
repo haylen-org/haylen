@@ -112,7 +112,6 @@ TEST(Physics2DTest, SimulatesWorldsFromLua) {
     EXPECT_EQ(fixture.lua("return tostring(failing.connected)"), "true");
 }
 
-// The events of a step that one call reads into a list match what the listeners hear, and a read whose events fit the tables that the list kept allocates nothing.
 // A world takes the selected backend or the one that it names, and a name that no backend has is refused with the names there are.
 TEST(Physics2DTest, MakesWorldsWithTheBackendTheyName) {
     test::LuaFixture fixture;
@@ -143,6 +142,7 @@ TEST(Physics2DTest, StartsWorldsFromTheSectionOfHaylenJson) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.category = 'water' end) return message:match('No 2D.*')"), "No 2D collision category is named \"water\". The categories of \"physics2d.categories\" in \"haylen.json\" are \"ground\", \"player\", \"ghost\".");
 }
 
+// The events of a step that one call reads into a list match what the listeners hear, and a read whose events fit the tables that the list kept allocates nothing.
 TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
     test::LuaFixture fixture;
     // clang-format off
@@ -342,7 +342,7 @@ TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
     // Digging a solid tile out of the ground takes its loop away once the world steps.
     EXPECT_EQ(fixture.lua("local ground = collision:bodies()[1] map:setTile('ground', 3, 0, 1) local before = #ground:outlines() world:step(1 / 60) return before .. ' ' .. #ground:outlines()"), "4 3");
 
-    // The collision ends with its owner or with "destroy", which destroys its bodies.
+    // The collision ends with its owner or with `destroy`, which destroys its bodies.
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
