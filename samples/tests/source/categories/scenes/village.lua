@@ -54,6 +54,7 @@ end
 function Village:init(test)
     self.test = test
     self.turned = 0
+    self.wasCovered = false
 end
 
 function Village:load(context)
@@ -76,7 +77,14 @@ function Village:enter()
     self.test:heard('enter')
 end
 
+-- The village hears this hook as it shows and again as the overlay left it, and then it leaves too.
 function Village:enterTransitionFinished()
+    if self.wasCovered then
+        timer.after(Village.after, function() scene.pop(self.test:transition()) end, {owner = self})
+        return
+    end
+
+    self.wasCovered = true
     timer.after(Village.before, function() scene.push(Cover(), {effect = 'crossFade', duration = 0.3}) end, {owner = self})
 end
 
@@ -86,7 +94,6 @@ end
 
 function Village:resume()
     self.test:heard('resume')
-    timer.after(Village.after, function() scene.pop(self.test:transition()) end, {owner = self})
 end
 
 function Village:exit()
