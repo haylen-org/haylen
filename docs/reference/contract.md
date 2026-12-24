@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 369 of the contract.
+The engine follows version 370 of the contract.
 
 ## The context ai
 
@@ -2342,8 +2342,8 @@ The Lua modules that bind the context through its clients, whose names follow th
 | `haylen.stage.update` | No | Runs once in each frame that updates the app, after the timers and the tweens and before the scenes update. |
 | `haylen.stage.lateUpdate` | No | Runs after the scenes updated, such as for the transforms of nodes that the scenes moved. |
 | `haylen.stage.prepareRender` | No | Runs once in each frame that draws, before any view draws, once the views of the frame are known. |
-| `haylen.stage.render` | Yes | Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view. |
-| `haylen.stage.ui` | Yes | Runs once for each view of the frame after the interface of its scenes, with the view. |
+| `haylen.stage.render` | Yes | Runs once for each view of the frame, after the scenes of the view drew, with the view. A frame has several views during a transition or under a loading view, so a drawing of the current scenes belongs in the view that is current. |
+| `haylen.stage.ui` | Yes | Runs once for each view of the frame, after the interface of its scenes, with the view. An interface of the current scenes belongs in the view that is current, as a drawing does. |
 | `haylen.stage.overlay` | No | Runs once in each frame that draws, above every view, the error screen and the status bar. |
 | `haylen.stage.endFrame` | No | Runs once in each frame that draws, after the frame was submitted to the GPU. |
 

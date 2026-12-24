@@ -165,6 +165,17 @@ void Snapshots::discard(std::uint64_t before) {
     }
 }
 
+void Snapshots::clear() {
+    const Pass pass(*this);
+    for (const std::shared_ptr<Entry>& entry : entries) {
+        entry->disconnect();
+    }
+
+    entries.clear();
+    visiting.clear();
+    records.clear();
+}
+
 void Snapshots::setResimulating(bool value) {
     if (value == resimulating) {
         return;

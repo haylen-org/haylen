@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9964b6fc7022ca1a9e212aa65491d25a3505c821fa1afd3c73b612e3d87c8e30`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `de659f545f9b26b7f14c341a6688d9d08995d939eeee2583822f87911ba0ce51`.
 #pragma once
 
 #include <string_view>
@@ -29,10 +29,10 @@ class Stages final {
     // Runs once in each frame that draws, before any view draws, once the views of the frame are known.
     static constexpr std::string_view kPrepareRender = "haylen.stage.prepareRender";
 
-    // Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.
+    // Runs once for each view of the frame, after the scenes of the view drew, with the view. A frame has several views during a transition or under a loading view, so a drawing of the current scenes belongs in the view that is current.
     static constexpr std::string_view kRender = "haylen.stage.render";
 
-    // Runs once for each view of the frame after the interface of its scenes, with the view.
+    // Runs once for each view of the frame, after the interface of its scenes, with the view. An interface of the current scenes belongs in the view that is current, as a drawing does.
     static constexpr std::string_view kUi = "haylen.stage.ui";
 
     // Runs once in each frame that draws, above every view, the error screen and the status bar.

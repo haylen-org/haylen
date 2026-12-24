@@ -610,7 +610,7 @@ return Model
 
 The commands of the local player go into the history and over the network with the step of [`clock.inputStep`](../lua-api/net.md#clockinputstep), and the commands of the other players go into the history as they arrive, in any order. The players send each other the hash of a confirmed step from time to time, and a hash that differs runs `compare` on the hashes of its parts.
 
-A C++ plugin adds its parts through `Engine::getSnapshots`, and a plugin of any language through the registry `haylen.core.Snapshots` of the plugin contract, whose `SnapshotPart` saves, restores and discards the states of one part. Each part ends with its owner.
+A C++ plugin adds its parts through `Engine::getSnapshots`, and a plugin of any language through the registry `haylen.core.Snapshots` of the plugin contract, whose `SnapshotPart` saves, restores and discards the states of one part. Each part ends with its owner. An app that runs one more simulation, such as each player of a match that a test plays inside it, keeps its states apart in a `core::Snapshots(engine.getEvents())` of its own, or in [`snapshots.newSnapshots`](../lua-api/snapshots.md#snapshotsnewsnapshotsoptions) in Lua.
 
 ```cpp
 #include <cstdint>

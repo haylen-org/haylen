@@ -129,8 +129,8 @@ Each frame runs its stages in this order, and every hook of a stage runs once pe
 | `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`. The scenes plugin updates the scenes after the hooks of the other plugins. |
 | `haylen.stage.lateUpdate` | Once per frame after every update, so a plugin works on what the app changed before anything draws. |
 | `haylen.stage.prepareRender` | Once per frame that draws, before any view draws. The scenes plugin works out the views of the frame here. |
-| `haylen.stage.render` | Once per view of the frame, with the view in `StageContext::view`, after the scenes of the view drew their world. The frame reads its views through the service `haylen.scenes.Views`, and without a provider it has one view of the current scenes. A hook whose drawing belongs to the current scenes draws only in the view whose `current` is true. |
-| `haylen.stage.ui` | After the scenes of each view of the frame draw their UI, once per view, with the view in `StageContext::view`. |
+| `haylen.stage.render` | Once per view of the frame, with the view in `StageContext::view`, after the scenes of the view drew their world. The frame reads its views through the service `haylen.scenes.Views`, and without a provider it has one view of the current scenes. A frame has several views during a transition, and while a loading view covers scenes that keep running, so a hook whose drawing belongs to the current scenes draws only in the view whose `current` is true, or it draws once in each view. |
+| `haylen.stage.ui` | After the scenes of each view of the frame draw their UI, once per view, with the view in `StageContext::view`. Under a loading view and in a transition too, a hook whose UI belongs to the current scenes draws only in the view whose `current` is true. |
 | `haylen.stage.overlay` | Once per frame that draws, above everything else, scene transitions and the error screen included. |
 | `haylen.stage.endFrame` | Once per frame that draws, after the frame is submitted, even while the error screen shows. |
 

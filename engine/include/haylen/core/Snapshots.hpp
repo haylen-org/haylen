@@ -18,7 +18,7 @@
 
 namespace haylen::core {
 
-// The parts of the state of a simulation, such as a physics world or the state of a game, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. Whoever runs the simulation names the steps, and each part keeps its own states by their numbers. While the steps after a restore play again, the snapshots are resimulating, so the effects that cannot be taken back, such as sounds, do not repeat. Each engine has one, which `haylen.core.Snapshots` serves to plugins.
+// The parts of the state of a simulation, such as a physics world or the state of a game, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. Whoever runs the simulation names the steps, and each part keeps its own states by their numbers. While the steps after a restore play again, the snapshots are resimulating, so the effects that cannot be taken back, such as sounds, do not repeat. Each engine has one, which `haylen.core.Snapshots` serves to plugins, and an app that runs one more simulation, such as each player of a match that plays inside it, makes another one for it.
 class Snapshots final {
   public:
     // The steps that the snapshots keep at once, so a model that never discards the steps that every player confirmed fails with a sentence instead of growing without a bound.
@@ -70,6 +70,9 @@ class Snapshots final {
 
     // Forgets the states of the steps before one, in the snapshots and in every part.
     void discard(std::uint64_t before);
+
+    // Removes every part and forgets every step, such as at the end of a simulation. Throws `std::logic_error` when a part calls it while the snapshots run over their parts.
+    void clear();
 
     [[nodiscard]] bool hasStep(std::uint64_t step) const noexcept;
 

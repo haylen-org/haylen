@@ -79,12 +79,12 @@
     },
     {
       "name": "render",
-      "documentation": "Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.",
+      "documentation": "Runs once for each view of the frame, after the scenes of the view drew, with the view. A frame has several views during a transition or under a loading view, so a drawing of the current scenes belongs in the view that is current.",
       "perView": true
     },
     {
       "name": "ui",
-      "documentation": "Runs once for each view of the frame after the interface of its scenes, with the view.",
+      "documentation": "Runs once for each view of the frame, after the interface of its scenes, with the view. An interface of the current scenes belongs in the view that is current, as a drawing does.",
       "perView": true
     },
     {

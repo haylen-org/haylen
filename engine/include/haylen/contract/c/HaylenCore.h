@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `121efe5bccc062a242473ef2b00218838a4500553da77f1144ec0fc836af33c0`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `693a49e75e69c3873c8e139e2c04ac427f54939251721b66b4a3fe1ac6c89303`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -31,10 +31,10 @@ static const char HAYLEN_STAGE_LATE_UPDATE[] = "haylen.stage.lateUpdate";
 // Runs once in each frame that draws, before any view draws, once the views of the frame are known.
 static const char HAYLEN_STAGE_PREPARE_RENDER[] = "haylen.stage.prepareRender";
 
-// Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.
+// Runs once for each view of the frame, after the scenes of the view drew, with the view. A frame has several views during a transition or under a loading view, so a drawing of the current scenes belongs in the view that is current.
 static const char HAYLEN_STAGE_RENDER[] = "haylen.stage.render";
 
-// Runs once for each view of the frame after the interface of its scenes, with the view.
+// Runs once for each view of the frame, after the interface of its scenes, with the view. An interface of the current scenes belongs in the view that is current, as a drawing does.
 static const char HAYLEN_STAGE_UI[] = "haylen.stage.ui";
 
 // Runs once in each frame that draws, above every view, the error screen and the status bar.

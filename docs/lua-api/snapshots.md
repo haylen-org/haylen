@@ -6,6 +6,8 @@ The module `haylen.snapshots` saves the state of a simulation by the number of i
 local snapshots = require('haylen.snapshots')
 ```
 
+An ordinary game uses the functions of the module, which work on the snapshots of the app, since a machine runs one simulation. An app that runs several simulations at once, such as a test that plays both players of a match or a bot that tries its moves ahead, makes a [`Snapshots`](#snapshots) object for each one with [`snapshots.newSnapshots`](#snapshotsnewsnapshotsoptions).
+
 ## Functions
 
 ### snapshots.addTable(name, state, options)
@@ -131,6 +133,20 @@ if report then
 end
 ```
 
+### snapshots.newSnapshots(options)
+
+Makes a [`Snapshots`](#snapshots) object, which keeps the parts and the steps of one more simulation apart from those of the app. The table `options` is optional and takes `owner`, whose end removes every part and forgets every step.
+
+```lua
+local snapshots = require('haylen.snapshots')
+
+local left, right = {x = 0}, {x = 0}
+local leftStates, rightStates = snapshots.newSnapshots(), snapshots.newSnapshots()
+leftStates:addTable('game', left)
+rightStates:addTable('game', right)
+print(leftStates:save(0) == rightStates:save(0)) -- true
+```
+
 ### snapshots.setResimulating(value)
 
 Tells the engine whether the steps that run now play again after a restore. While the value is `true`, [`audio.play`](audio.md#audioplaysound-options) starts no sound and returns a voice that already finished, since the sound played the first time the step ran, and plugins with other effects that cannot be taken back, such as particles, hold them the same way through the event `resimulationChanged`. Set it back to `false` before the step that runs for the first time.
@@ -170,6 +186,29 @@ Returns whether the code that runs now is a step of the simulation.
 
 ```lua
 print(snapshots.simulating())
+```
+
+## Snapshots
+
+A `Snapshots`, named `haylen.Snapshots` in messages, holds the parts and the steps of one simulation that [`snapshots.newSnapshots`](#snapshotsnewsnapshotsoptions) made. Its methods do what the functions of the module with the same names do, on its own parts and steps. A part that names no `owner` belongs to the object, so it ends once nothing holds the object. The marks [`snapshots.setSimulating`](#snapshotssetsimulatingvalue) and [`snapshots.setResimulating`](#snapshotssetresimulatingvalue) stay functions of the module, since they tell the engine about the code that runs now, whichever simulation it belongs to.
+
+| Method | Does the same as |
+| --- | --- |
+| `states:add(name, part, options)` | [`snapshots.add`](#snapshotsaddname-part-options) |
+| `states:addTable(name, state, options)` | [`snapshots.addTable`](#snapshotsaddtablename-state-options) |
+| `states:save(step)` | [`snapshots.save`](#snapshotssavestep) |
+| `states:restore(step)` | [`snapshots.restore`](#snapshotsrestorestep) |
+| `states:discard(before)` | [`snapshots.discard`](#snapshotsdiscardbefore) |
+| `states:hasStep(step)` | [`snapshots.hasStep`](#snapshotshasstepstep) |
+| `states:hash(step)` | [`snapshots.hash`](#snapshotshashstep) |
+| `states:hashes(step)` | [`snapshots.hashes`](#snapshotshashesstep) |
+| `states:compare(step, hashes)` | [`snapshots.compare`](#snapshotscomparestep-hashes) |
+
+```lua
+local states = snapshots.newSnapshots({owner = self})
+states:addTable('field', self.field)
+states:save(step)
+states:restore(step)
 ```
 
 ## Events

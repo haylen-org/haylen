@@ -66,6 +66,34 @@ TEST_F(SnapshotsTest, ComparesThePartsOfScriptsWithAnotherMachine) {
     EXPECT_EQ(fixture.lua("local w, s = report.parts[1], report.parts[2] return report.step .. ' ' .. w.name .. ' ' .. w.hash .. ' ' .. w.remoteHash .. ' ' .. s.name .. ' ' .. tostring(s.hash)"), "5 world 20 999 score nil");
 }
 
+// Two players of a match that play in one app each take back a step of their own and end with the same state, and the states of the first go with its owner.
+TEST_F(SnapshotsTest, KeepsTheStatesOfTwoSimulationsApart) {
+    // clang-format off
+    fixture.runLua(R"(
+        left, right, owner = {x = 0}, {x = 0}, {}
+        leftStates, rightStates = snapshots.newSnapshots({owner = owner}), snapshots.newSnapshots()
+        leftStates:addTable('game', left)
+        rightStates:addTable('game', right)
+        leftStates:save(0)
+        left.x = 5
+        rightStates:save(0)
+        right.x = 7
+        rightStates:save(1)
+        leftStates:restore(0)
+        early = left.x .. ' ' .. right.x
+        left.x = 7
+        leftStates:save(1)
+        same = tostring(leftStates:hash(1) == rightStates:hash(1)) .. ' ' .. tostring(rightStates:compare(1, leftStates:hashes(1)))
+        owner = nil
+        collectgarbage()
+        collectgarbage()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return early .. ' ' .. same .. ' ' .. tostring(snapshots.hasStep(0))"), "0 7 true nil false");
+    EXPECT_EQ(fixture.lua("return tostring(leftStates:hasStep(1)) .. ' ' .. tostring(rightStates:hasStep(1))"), "false true");
+}
+
 TEST_F(SnapshotsTest, RefusesStatesThatARestoreCannotMakeAgain) {
     fixture.runLua("odd = snapshots.addTable('odd', {inner = {callback = print}})");
     EXPECT_NE(fixture.lua("snapshots.save(0)").find(R"(The state "odd" of the snapshots holds a value of the type function at "inner.callback".)"), std::string::npos);
