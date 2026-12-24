@@ -789,7 +789,7 @@ Each part of the file becomes a part of the world:
 | --- | --- |
 | A node with a `motion` | A dynamic body, or a kinematic one with `isKinematic`, at the node, made of the colliders of the node and of the children that move with it, which a compound joins. Its `mass`, `centerOfMass`, `inertiaDiagonal`, velocities and `gravityFactor` become those of the body. |
 | A `collider` outside every node with a motion | A static body at the node. |
-| A `trigger` | A sensor body. A trigger inside a moving body is a kinematic sensor that takes its place in that body again after every step, and a trigger of `nodes` joins the triggers of those nodes. |
+| A `trigger` | A sensor body. A trigger inside a moving body is a kinematic sensor that takes its place in that body again after every step and never reports that body, and a trigger of `nodes` joins the triggers of those nodes. |
 | A `joint` | A joint of six degrees of freedom between the bodies of the two nodes, or between one body and the world. Its limits fix, limit or keep in a cone the axes of the frame of the node, and its drives become the motors of those axes, a spring of accelerations becoming a spring of frequency. |
 | A physics material | The `dynamicFriction`, since a body has one friction, the `restitution` and the combine rules. When two touching bodies combine by different rules, the rule that comes later in `average`, `minimum`, `multiply` and `maximum` wins. |
 | A collision filter | The categories of the body, its collision systems, which are names of `physics3d.categories` in `haylen.json`, or every category without one, and its mask, the systems it collides with, or all but those it does not. |

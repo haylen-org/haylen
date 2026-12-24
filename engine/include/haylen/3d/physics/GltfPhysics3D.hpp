@@ -17,7 +17,7 @@ namespace haylen::physics3d {
 class CollisionCategories;
 class World;
 
-// The rigid bodies, colliders, triggers and joints that a glTF file describes with the extension `KHR_physics_rigid_bodies` and the shapes of `KHR_implicit_shapes`, added to a 3D world where the nodes of a scene of the file stand. A node with a motion is a dynamic or kinematic body made of the colliders of the node and of its children that move with it, a collider outside every moving node is a static body, a trigger is a sensor body, which follows the body it belongs to after every step, and a joint holds the bodies of its two nodes. The physics owns what it made and takes it out of the world when it is destroyed, so it must go before its world.
+// The rigid bodies, colliders, triggers and joints that a glTF file describes with the extension `KHR_physics_rigid_bodies` and the shapes of `KHR_implicit_shapes`, added to a 3D world where the nodes of a scene of the file stand. A node with a motion is a dynamic or kinematic body made of the colliders of the node and of its children that move with it, a collider outside every moving node is a static body, a trigger is a sensor body, which follows the body it belongs to after every step and never reports it, and a joint holds the bodies of its two nodes. The physics owns what it made and takes it out of the world when it is destroyed, so it must go before its world.
 class GltfPhysics3D final {
   public:
     // The scene of the file, its default scene or the first one by default, stands at the transform in the world. The collision systems of the filters of the file are the names of `categories`, the categories of `physics3d.categories` in `haylen.json`.
@@ -59,7 +59,7 @@ class GltfPhysics3D final {
         return joints;
     }
 
-    // The body or joint made for the node, or nothing.
+    // The body or joint made for the node, or nothing. A node with both a motion and a trigger answers its body that moves.
     [[nodiscard]] std::optional<Body> findBody(std::size_t node) const;
     [[nodiscard]] std::optional<Joint> findJoint(std::size_t node) const;
 

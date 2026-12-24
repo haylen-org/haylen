@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
+#include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/GltfFiles.hpp"
@@ -129,6 +130,28 @@ TEST_F(PhysicsGltf3DTest, MovesATriggerWithTheBodyItRides) {
     const math::Vec3 expected = carried.position + carried.rotation.rotate({0.0F, 1.0F, 0.0F});
     EXPECT_GT(carried.position.x, 3.5F);
     EXPECT_NEAR((rider.getPosition() - expected).getLength(), 0.0F, 1.0e-3F);
+}
+
+// The trigger around the cart shares its node, as the reach of an enemy does.
+TEST_F(PhysicsGltf3DTest, ReportsWhatEntersTheTriggerOfABodyAndNeverThatBody) {
+    World world({}, backend);
+    const gltf::Document document = read([](core::Json& changed) { physicsOf(changed, 2)["trigger"] = physicsOf(changed, 4)["trigger"]; });
+    GltfPhysics3D physics(world, document, {.categories = &categories});
+    ASSERT_TRUE(physics.findBody(2));
+    const Body cart = *physics.findBody(2);
+    EXPECT_FALSE(cart.isSensor());
+
+    const Body visitor = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}}), .position = cart.getPosition()});
+    bool visited = false;
+    for (int step = 0; step < 3; ++step) {
+        world.step(kStep);
+        for (const SensorEvent3D& event : world.getSensorBegins()) {
+            EXPECT_NE(event.visitor, cart);
+            visited = visited || event.visitor == visitor;
+        }
+    }
+
+    EXPECT_TRUE(visited);
 }
 
 // The hinge holds the edge of the door where the hinge is, lets the door turn around the vertical axis alone, which its drive turns at two radians a second, and stops it at one radian.

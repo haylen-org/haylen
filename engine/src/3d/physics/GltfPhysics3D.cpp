@@ -23,9 +23,14 @@ GltfPhysics3D::GltfPhysics3D(World& owner, const gltf::Document& document, const
         throw;
     }
 
-    std::ranges::sort(bodies, {}, &NodeBody::node);
+    // The body of a node that moves goes before the trigger of the same node, as the builder made them.
+    std::ranges::stable_sort(bodies, {}, &NodeBody::node);
 
     if (!followers.empty()) {
+        for (const Follower& each : followers) {
+            world.changeSimulation().addIgnoredPair(each.sensor.getId(), each.body.getId());
+        }
+
         hook = world.addStepHook(World::StepPhase::After, [this](float) { follow(); });
     }
 }
@@ -42,6 +47,12 @@ void GltfPhysics3D::destroy() noexcept {
     valid = false;
     world.removeStepHook(hook);
     hook = 0;
+    if (!world.isDestroyed()) {
+        for (const Follower& each : followers) {
+            world.changeSimulation().removeIgnoredPair(each.sensor.getId(), each.body.getId());
+        }
+    }
+
     followers.clear();
     for (NodeJoint& each : joints) {
         each.joint.destroy();

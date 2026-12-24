@@ -317,6 +317,7 @@ class World final {
     friend class Body;
     friend class PortableState3D;
     friend class Character3D;
+    friend class GltfPhysics3D;
     friend class RigidCharacter3D;
     friend class Senses3D;
     friend class TrackedVehicle3D;
