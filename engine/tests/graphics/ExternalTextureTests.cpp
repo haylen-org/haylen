@@ -16,6 +16,7 @@
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Color.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics {
@@ -163,6 +164,15 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
     }
 
     EXPECT_EQ(releases.load(), 7) << "A texture that ends lets go of the buffer that no update received.";
+}
+
+// A device that keeps no buffer, such as one that copies each frame or one that was lost, gives the buffer back during the import, and the producer lets go of the texture as it hears that.
+TEST_F(ExternalTextureTest, AProducerLetsGoOfTheTextureAsItsBufferComesBack) {
+    Device& device = fixture.engine().getGraphics();
+    auto shown = std::make_unique<Texture>(device.createDynamicTexture(2, 2, math::Color::white()));
+    fixture.device().getGpu().lose();
+    device.replaceTexture(*shown, {.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .release = [&shown]() { shown.reset(); }});
+    EXPECT_EQ(shown, nullptr);
 }
 
 // A buffer of a kind that the graphics API does not import fails its update with a sentence that names the kind and the API, and once an engine drew the texture its push fails at once, with the release of the frame run each time, while a producer asks which kinds show before it pushes.

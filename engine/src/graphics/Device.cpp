@@ -1137,7 +1137,8 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
         throw std::logic_error(core::FrameThread::describeRefusal(kOwnedObjects));
     }
 
-    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    // A device that copies the frame lets go of it before the import returns, and its producer may let go of the texture as it hears that.
+    const std::shared_ptr<TextureResource> resource = texture.getResource();
     gpu::Device& gpu = *state->gpu;
     if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr || !resource->dynamic) {
         releaseFrame(frame);
