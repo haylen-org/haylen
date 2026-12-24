@@ -1,6 +1,6 @@
 name: Apple Devices
 
-# The tests of the Apple devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the slices of iOS, tvOS, visionOS, macOS and Mac Catalyst of the Apple SDK, the UI tests of the test project on the iOS, tvOS and visionOS simulators, the UI test of the engine part of the demo plugin on its binaries, the clipboard check of the web in Safari of the iOS simulator, the GPU tests on the iOS simulator and the starter apps against the joined SDK. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the Apple devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the slices of iOS, tvOS, visionOS, macOS and Mac Catalyst of the Apple SDK, the UI tests of the test project on the iOS, tvOS and visionOS simulators, the UI test of the engine part of the demo plugin on its binaries, the UI tests of the sample apps on the iOS and tvOS simulators, the clipboard check of the web in Safari of the iOS simulator, the GPU tests on the iOS simulator and the starter apps against the joined SDK. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -89,12 +89,12 @@ jobs:
         with:
           platform: web
 
-  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source, and the clipboard check of the web in Safari of the iOS simulator, which writes the clipboard from a page on the page and in the Worker mode. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project builds outside the lock. The tests name their simulators, which the image of GitHub and the Macs of the project both hold, so a run tests the same devices on every machine.
+  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source, the UI tests of Haylen Island, Haylen Dashboard, Haylen Home and Haylen Music, and the clipboard check of the web in Safari of the iOS simulator, which writes the clipboard from a page on the page and in the Worker mode. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project and the samples build outside the lock. The tests name their simulators, which the image of GitHub and the Macs of the project both hold, so a run tests the same devices on every machine.
   apple-ui:
     name: Apple UI Tests
     needs: [apple-simulator-sdk, macos-sdk, web-sdk]
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 180
+    timeout-minutes: 260
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -131,6 +131,13 @@ jobs:
           targets: ios-simulator
       - name: Build the copy for the iOS simulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/tests-prebuilt --target ios-simulator
+      - name: Build the samples for the simulators
+        id: samples
+        run: |
+          for sample in apps/car-dashboard apps/smart-home apps/music-streaming games/tiny-island; do
+            uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build "samples/$sample" --target ios-simulator
+          done
+          uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/games/tiny-island --target tvos-simulator
       - name: Make the folder of the lock of the simulators
         run: mkdir -p "$HOME/haylen-batch"
       - name: UI tests on the iOS simulator
@@ -139,6 +146,23 @@ jobs:
         run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target tvos-simulator --device "Apple TV 4K (4th generation)"
       - name: UI test of the engine part on its binaries on the iOS simulator
         run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target ios-simulator --device "iPhone 18 Pro" --ui-test EnginePartTests
+      # The suites of the samples run also after a suite before them failed, so one run shows every failure.
+      - name: Start Haylen Island on the iOS simulator
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target ios-simulator --device "iPhone 18 Pro"
+      - name: Start Haylen Island on the tvOS simulator
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target tvos-simulator --device "Apple TV 4K (4th generation)"
+      - name: UI tests of Haylen Dashboard
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/car-dashboard --target ios-simulator --device "iPhone 18 Pro"
+      - name: UI tests of Haylen Home
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/smart-home --target ios-simulator --device "iPhone 18 Pro"
+      # The card of the mix of the day breaks its lines only on the narrow screen of the iPad mini, so its test skips every other device.
+      - name: UI test of the featured card of Haylen Music
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/music-streaming --target ios-simulator --device "iPad mini (A17 Pro)" --ui-test FeaturedCardTests
       - name: Run the clipboard check of the web in Safari of the iOS simulator
         run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser safari --device "iPhone 18 Pro"
       - name: Keep the results of the UI tests

@@ -1,6 +1,6 @@
 name: Desktop Devices
 
-# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac and of Linux. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac, of Linux and of Windows. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -42,7 +42,7 @@ jobs:
         with:
           platform: linux
 
-  # The desktop SDK of Windows, which the job "windows-apps" takes.
+  # The desktop SDK of Windows, which the jobs "windows-apps" and "windows-ui" take.
   windows-sdk:
     name: Windows SDK
     runs-on: windows-latest
@@ -240,6 +240,49 @@ jobs:
         uses: ./.github/actions/prebuilt-plugin
         with:
           targets: windows player
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The UI tests of the test project as a Windows app, which click and type on the desktop that the runner signs its user in to, where WARP draws the app.
+  windows-ui:
+    name: Windows UI Tests
+    needs: windows-sdk
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the Windows SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: windows-sdk
+      # The desktop of the runner starts at 1024 by 768, where the window of the test project does not fit whole.
+      - name: Give the desktop room for the window of the app
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # The test of the input method types with the Microsoft Japanese IME, which Windows brings with the language and gives only a user whose list of languages holds it.
+      - name: Add the Japanese input method
+        shell: powershell
+        run: |
+          Install-Language ja-JP
+          $languages = Get-WinUserLanguageList
+          $languages.Add("ja-JP")
+          Set-WinUserLanguageList $languages -Force
+      - name: UI tests of the Windows app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target windows
+      - name: Keep the screenshots of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-ui-results
+          path: build/apps/*/ui-tests/windows
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

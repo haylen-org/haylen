@@ -1,6 +1,6 @@
 name: Android Devices
 
-# The tests of the Android devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator, the UI test of the engine part of the demo plugin on its binaries and the starter apps against the Android SDK of the run. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the Android devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project and of Haylen Home on the emulator, the UI test of the engine part of the demo plugin on its binaries and the starter apps against the Android SDK of the run. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -91,12 +91,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, and the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source.
+  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source, and the UI test of Haylen Home, whose home stays as the person left it once Android ends the app.
   android-ui:
     name: Android UI Tests
     needs: [linux-sdk, android-sdk]
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 120
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -123,6 +123,7 @@ jobs:
           device: medium_phone
       # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The tooling starts the emulator with half the cores of the runner, so the renderer of the emulator, which draws on the processor of the runner, keeps the other half.
       - name: Give the virtual device a front camera
+        id: emulator
         run: |
           sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
           echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
@@ -138,6 +139,10 @@ jobs:
           targets: android
       - name: UI test of the engine part on its binaries on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target android --ui-test EnginePartTests
+      # The suite of the sample runs also after a suite before it failed, so one run shows every failure.
+      - name: UI test of Haylen Home on the emulator
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/smart-home --target android
       # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
       - name: Keep the logs and the results
         if: failure()
