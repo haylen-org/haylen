@@ -116,6 +116,15 @@ TEST_F(Track3DTest, CubicSplinesFollowTheTangentsOfGltf) {
     EXPECT_EQ(previous, 3.0F);
 }
 
+// A broken file whose tangents overflow a float says so, instead of a pose without a rotation.
+TEST_F(Track3DTest, RefusesASplineOfRotationsWhoseTangentsLeadNowhere) {
+    const std::vector<float> key{1.0e25F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0e25F, 0.0F, 0.0F, 0.0F};
+    std::vector<float> values = key;
+    values.insert(values.end(), key.begin(), key.end());
+    const Track3D track({.target = "Hips", .property = "rotation", .type = Track3D::Type::Quat, .interpolation = animation::Interpolation::CubicSpline, .times = {0.0F, 1.0F}, .values = values});
+    EXPECT_THROW(static_cast<void>(sampleAll(track, 0.25F)), std::domain_error);
+}
+
 // A linear rotation turns at a constant speed along the shorter arc, even when the next key holds the opposite form of a quaternion.
 TEST_F(Track3DTest, RotationsTakeTheShorterArc) {
     const math::Quat quarter = math::Quat::fromAxisAngle(math::Vec3::up(), 1.5707964F);

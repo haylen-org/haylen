@@ -98,7 +98,7 @@ RootMotion3D::Step RootMotion3D::mix(const Step& from, const Step& to, float sha
     return {.position = math::Vec3::lerp(from.position, to.position, share), .turn = from.turn + (to.turn - from.turn) * share};
 }
 
-RootMotion3D::Sample RootMotion3D::read(const Binding& binding, std::span<const float> values) const noexcept {
+RootMotion3D::Sample RootMotion3D::read(const Binding& binding, std::span<const float> values) const {
     Sample sample{.position = rest.position, .rotation = rest.rotation};
     if (binding.position) {
         const float* value = values.data() + *binding.position;

@@ -15,7 +15,7 @@ class PoseBlend3D final {
         return math::Vec3::lerp(base, value, share);
     }
 
-    [[nodiscard]] static math::Quat overrideRotation(const math::Quat& base, const math::Quat& value, float share) noexcept {
+    [[nodiscard]] static math::Quat overrideRotation(const math::Quat& base, const math::Quat& value, float share) {
         return math::Quat::slerp(base, value.getNormalized(), share).getNormalized();
     }
 
@@ -23,7 +23,7 @@ class PoseBlend3D final {
         return base + difference * share;
     }
 
-    [[nodiscard]] static math::Quat addRotation(const math::Quat& base, const math::Quat& turn, float share) noexcept {
+    [[nodiscard]] static math::Quat addRotation(const math::Quat& base, const math::Quat& turn, float share) {
         const math::Quat part = math::Quat::slerp(math::Quat::identity(), turn.getNormalized(), share);
         return (base * part).getNormalized();
     }

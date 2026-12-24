@@ -67,7 +67,7 @@ class RootMotion3D final {
     [[nodiscard]] static Step mix(const Step& from, const Step& to, float share) noexcept;
 
   private:
-    [[nodiscard]] Sample read(const Binding& binding, std::span<const float> values) const noexcept;
+    [[nodiscard]] Sample read(const Binding& binding, std::span<const float> values) const;
     [[nodiscard]] Step segment(const Sample& from, const Sample& to) const noexcept;
 
     // The heading of the bone around up, zero at its rest.

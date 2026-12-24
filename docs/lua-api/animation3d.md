@@ -121,7 +121,7 @@ print(glow:sample(0.25), mood:sample(3)) -- 2.5 angry
 
 ### track:sample(time)
 
-Returns the value at a time: a number, a boolean, a string, a `Vec2`, a `Vec3`, a `Vec4`, a `Quat`, a `Color` or a list of weights. A time before the first key gives the first value and a time after the last key the last value. A cubic spline of rotations that passes through a quaternion of length zero raises `The "<property>" track of "<target>" passes through a quaternion of length zero at <time> seconds, so it holds no rotation there. Make the tangents of its keys smaller.`.
+Returns the value at a time: a number, a boolean, a string, a `Vec2`, a `Vec3`, a `Vec4`, a `Quat`, a `Color` or a list of weights. A time before the first key gives the first value and a time after the last key the last value. A cubic spline of rotations whose tangents lead it through values that make no rotation, a quaternion of length zero or one too long for a float, raises `The "<property>" track of "<target>" passes through values that make no rotation at <time> seconds. Make the tangents of its keys smaller.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

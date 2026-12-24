@@ -366,8 +366,8 @@ void Track3D::sampleCubic(std::size_t key, float time, std::span<float> result) 
     }
 
     const float length = std::sqrt(result[0] * result[0] + result[1] * result[1] + result[2] * result[2] + result[3] * result[3]);
-    if (length == 0.0F) {
-        std::string message = std::format("{} passes through a quaternion of length zero at {} seconds, so it holds no rotation there. Make the tangents of its keys smaller.", describe(), time);
+    if (length == 0.0F || !std::isfinite(length)) {
+        std::string message = std::format("{} passes through values that make no rotation at {} seconds. Make the tangents of its keys smaller.", describe(), time);
         message.front() = 'T';
         throw std::domain_error(message);
     }
