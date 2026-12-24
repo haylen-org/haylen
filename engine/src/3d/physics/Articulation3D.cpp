@@ -460,34 +460,33 @@ void Articulation3D::setAwake(bool value) {
         return;
     }
 
+    stop();
+    restLinks();
+}
+
+void Articulation3D::wake() noexcept {
+    awake = true;
+    sleepTime = 0.0F;
+}
+
+void Articulation3D::stop() {
     awake = false;
-    settling = true;
     sleepTime = 0.0F;
     givenLinear = {};
     givenAngular = {};
     dynamics->clearVelocities();
 }
 
-void Articulation3D::wake() noexcept {
-    awake = true;
-    settling = false;
-    sleepTime = 0.0F;
+void Articulation3D::restLinks() {
+    for (Body& link : links) {
+        link.setAwake(false);
+    }
 }
 
 void Articulation3D::settle() {
     if (awake && options.parent && !hasParent()) {
         setAwake(false);
     }
-
-    if (awake || !settling) {
-        return;
-    }
-
-    for (Body& link : links) {
-        link.setAwake(false);
-    }
-
-    settling = false;
 }
 
 bool Articulation3D::prepare() {
@@ -736,7 +735,7 @@ bool Articulation3D::countSleep(float deltaSeconds) {
 }
 
 void Articulation3D::fallAsleep() {
-    setAwake(false);
+    stop();
     if (options.parent && isParentDynamic()) {
         options.parent->setAwake(false);
     }
@@ -768,7 +767,6 @@ void Articulation3D::writeState(std::vector<float>& values) const {
 
     values.push_back(sleepTime);
     values.push_back(awake ? 1.0F : 0.0F);
-    values.push_back(settling ? 1.0F : 0.0F);
 }
 
 // The bodies of the links come back with the state of the simulation, so only the tree reads where they stand again.
@@ -785,7 +783,6 @@ void Articulation3D::readState(std::span<const float> values) {
     const std::span<const float> sleep = values.last(kSleepStateSize);
     sleepTime = sleep[0];
     awake = sleep[1] != 0.0F;
-    settling = sleep[2] != 0.0F;
     dynamics->update();
 }
 
@@ -804,7 +801,6 @@ void Articulation3D::mixState(core::Fnv1a<std::uint64_t>& hash) const noexcept {
 
     hash.mix(std::bit_cast<std::uint32_t>(sleepTime));
     hash.mix(static_cast<std::uint64_t>(awake));
-    hash.mix(static_cast<std::uint64_t>(settling));
 }
 
 } // namespace haylen::physics3d

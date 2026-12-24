@@ -276,6 +276,10 @@ void World::step(float deltaSeconds) {
 
     moveAttachedVertices(deltaSeconds);
     const Simulation::StepReport report = changeSimulation().step(deltaSeconds);
+    if (articulationIslands != nullptr) {
+        articulationIslands->rest();
+    }
+
     lastStep = deltaSeconds;
     reportLimits(report);
     collectEvents();

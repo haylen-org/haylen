@@ -19,6 +19,9 @@ class ArticulationIslands3D final {
     // Steps the articulations by the seconds, each island to the end of the step before the next one starts.
     void step(World& world, std::span<Articulation3D* const> articulations, float deltaSeconds);
 
+    // Puts the links of the trees that fell asleep in the step to sleep, once the step of the world moved them.
+    void rest();
+
   private:
     // An awake tree with its bounds and the first tree of its island.
     struct Member {
@@ -38,6 +41,7 @@ class ArticulationIslands3D final {
     std::vector<Member> members;
     std::vector<std::size_t> order;
     std::vector<Articulation3D*> trees;
+    std::vector<Articulation3D*> fallen;
     std::vector<double> velocities;
 };
 

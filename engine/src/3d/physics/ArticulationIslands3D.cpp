@@ -14,6 +14,7 @@ void ArticulationIslands3D::step(World& world, std::span<Articulation3D* const> 
     }
 
     members.clear();
+    fallen.clear();
     for (Articulation3D* articulation : articulations) {
         if (articulation->prepare()) {
             members.push_back({.tree = articulation, .bounds = articulation->getReach(), .island = members.size()});
@@ -34,6 +35,12 @@ void ArticulationIslands3D::step(World& world, std::span<Articulation3D* const> 
         }
 
         solve(world, deltaSeconds);
+    }
+}
+
+void ArticulationIslands3D::rest() {
+    for (Articulation3D* tree : fallen) {
+        tree->restLinks();
     }
 }
 
@@ -127,6 +134,7 @@ void ArticulationIslands3D::solve(World& world, float deltaSeconds) {
     for (Articulation3D* tree : trees) {
         if (still) {
             tree->fallAsleep();
+            fallen.push_back(tree);
         }
 
         tree->moveLinks(deltaSeconds);

@@ -129,7 +129,7 @@ class Articulation3D final {
     friend class World;
 
     // The time the tree has been still, whether it is awake and whether it still has to stop its links.
-    static constexpr std::size_t kSleepStateSize = 3;
+    static constexpr std::size_t kSleepStateSize = 2;
 
     // The velocities of the base that a parent carries, its angular velocity and the velocity of its origin, and the velocities of a dynamic parent that the tree gives it, which it keeps after the step of the world adds its gravity unless something else acts on it.
     static constexpr std::size_t kBaseDegrees = 6;
@@ -170,10 +170,16 @@ class Articulation3D final {
     // Whether an awake body that the filter meets reaches the bounds of the links, the world woke a link, or the parent woke.
     [[nodiscard]] bool isDisturbed();
 
-    // Puts a tree whose parent is gone to sleep, and the links of a tree that fell asleep in the last step.
+    // Stops the tree without its links, which the step of the world still moves to where the tree left them.
+    void stop();
+
+    // Puts the bodies of the links to sleep, so one that is awake under a sleeping tree is one that the world woke since.
+    void restLinks();
+
+    // Puts a tree whose parent is gone to sleep.
     void settle();
 
-    // Wakes a tree that something disturbs and tells whether the tree moves in this step: a tree without its parent and a tree that nothing wakes stand still. Every tree of the world settles first, so the trees that fell asleep together never wake each other.
+    // Wakes a tree that something disturbs and tells whether the tree moves in this step: a tree without its parent and a tree that nothing wakes stand still. Every tree of the world settles first, so a tree that lost its parent wakes no other one.
     [[nodiscard]] bool prepare();
     [[nodiscard]] math::Box3D getBounds() const;
 
@@ -198,7 +204,7 @@ class Articulation3D final {
     // Counts the time that every point of the tree moves slower than the sleep velocity of the world, and tells whether it lasted long enough to sleep.
     [[nodiscard]] bool countSleep(float deltaSeconds);
 
-    // Puts the tree and its dynamic parent to sleep, once every tree of its island is still.
+    // Puts the tree and its dynamic parent to sleep, once every tree of its island is still. Its links rest after the step of the world.
     void fallAsleep();
 
     // Places the links at once where the state puts them, after the app changed it.
@@ -224,7 +230,6 @@ class Articulation3D final {
     math::Vec3 givenAngular{};
     float sleepTime = 0.0F;
     bool awake = true;
-    bool settling = false;
     std::uint64_t ending = 0;
     std::uint64_t origin = 0;
     bool destroyed = false;
