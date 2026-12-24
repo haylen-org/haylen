@@ -1193,6 +1193,8 @@ TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     system.setEmitting(false);
     EXPECT_FALSE(system.isEmitting());
     system.restart();
+    EXPECT_TRUE(system.isEmitting());
+    EXPECT_EQ(system.getCount(), 0U);
 
     // A burst right after the system moved leaves from its new place, before any update.
     system.setX(0.0F);
@@ -1200,8 +1202,6 @@ TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     ASSERT_EQ(ring->getCount(), 1U);
     EXPECT_NEAR(ring->getPositions().front().x, 0.0F, 1e-3F);
     EXPECT_NEAR(ring->getPositions().front().y, 60.0F, 1e-3F);
-    EXPECT_TRUE(system.isEmitting());
-    EXPECT_EQ(system.getCount(), 0U);
     system.update(0.05F);
     system.clear();
     EXPECT_EQ(system.getCount(), 0U);
