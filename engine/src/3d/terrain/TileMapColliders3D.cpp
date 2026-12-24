@@ -143,6 +143,10 @@ void TileMapColliders3D::follow(const Placement& value) {
     placement = value;
     for (auto& [place, block] : blocks) {
         for (auto& [material, body] : block.bodies) {
+            if (!body.isValid()) {
+                continue;
+            }
+
             const math::Box3D before = body.getBounds();
             body.setTransform(getTransform(place));
             wake(before);
