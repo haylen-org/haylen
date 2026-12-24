@@ -5,12 +5,11 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class NetworkLoopTest:
-    """The network of the engine runs on the event loop of its job system, so its code starts no thread of its own, and the engine and its tests reach sockets, TLS and HTTP only through Varn and the platform, so no file of the engine names Poco. The one file that does declares the licenses of what Varn links, whose texts every app carries, and it reaches no socket."""
+    """The network of the engine runs on the event loop of its job system, so its code starts no thread of its own, and the engine and its tests reach sockets, TLS and HTTP only through Varn and the platform, so no file of the engine names Poco."""
 
     NETWORK = ("engine/include/haylen/net", "engine/src/net")
     THREADS = re.compile(r"\bstd::(?:j?thread|async)\b|#include <(?:thread|future)>")
     POCO = re.compile(r"\bPoco\b")
-    LICENSES = "engine/cmake/haylen-varn-licenses.cmake"
 
     @staticmethod
     def matches(pattern: re.Pattern[str], *folders: str) -> list[str]:
@@ -28,4 +27,4 @@ class NetworkLoopTest:
         assert NetworkLoopTest.matches(NetworkLoopTest.THREADS, *NetworkLoopTest.NETWORK) == []
 
     def test_no_file_of_the_engine_names_poco(self):
-        assert [line for line in NetworkLoopTest.matches(NetworkLoopTest.POCO, "engine") if not line.startswith(f"{NetworkLoopTest.LICENSES}:")] == []
+        assert NetworkLoopTest.matches(NetworkLoopTest.POCO, "engine") == []

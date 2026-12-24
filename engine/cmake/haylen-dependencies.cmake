@@ -89,14 +89,21 @@ endif()
 # The engine links the static core of Varn, which the `cli` target builds, and Varn picks the HTTP driver of every platform itself: the URL Loading System on iOS, tvOS and Mac Catalyst, the Android stack on Android and the fetch of the browser on the web.
 CPMAddPackage(
   NAME varn
-  URL "https://github.com/varn-org/varn/archive/f334d677ff1668b3b18372366caa01ec454cab6e.tar.gz"
-  URL_HASH SHA256=97dfce2bb74c53706ceebb357783872437292b40a34abd2b49b7e187402c0925
+  URL "https://github.com/varn-org/varn/archive/8ba1a929dd5719faabcd4afd8d313f95e9704876.tar.gz"
+  URL_HASH SHA256=7961fb8f1cfda78561404a7621377e5f3d610bcbdd11636eabcf08a039124247
   OPTIONS "VARN_TARGET ${HAYLEN_VARN_TARGET}" "VARN_BUILD_TESTS OFF" "VARN_SANITIZE ${HAYLEN_VARN_SANITIZE}"
   EXCLUDE_FROM_ALL YES
   SYSTEM YES
 )
 
-include(haylen-varn-licenses)
+# Varn names the licenses of what it links, such as the Lua and the OpenSSL that every app carries through it, and they join those of the engine.
+get_property(varn_licenses GLOBAL PROPERTY VARN_LICENSES)
+foreach(id IN LISTS varn_licenses)
+  foreach(part IN ITEMS NAME SPDX FILE TARGETS PACKAGES)
+    get_property(varn_license_${part} GLOBAL PROPERTY "VARN_LICENSE_${part}_${id}")
+  endforeach()
+  haylen_license(${id} NAME "${varn_license_NAME}" SPDX "${varn_license_SPDX}" FILES "${varn_license_FILE}" TARGETS ${varn_license_TARGETS} PACKAGES ${varn_license_PACKAGES})
+endforeach()
 
 # The page shares data views with the engine through the class `VarnDataView` of Varn, which every web build links before the runtime of the page.
 set(HAYLEN_VARN_DATAVIEW_SCRIPT "${varn_SOURCE_DIR}/src/wasm/varn-dataview.js" CACHE INTERNAL "The JavaScript class of Varn data views.")
