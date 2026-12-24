@@ -107,6 +107,15 @@ class BuddyModel:
         facing = sum(sum(self.normals[corner][axis] for corner in triangle) * cross[axis] for axis in range(3))
         self.indices.extend(triangle if facing > 0 else (triangle[0], triangle[2], triangle[1]))
 
+    def drop_unused(self) -> None:
+        """Drops the vertices that no triangle uses, such as the last center of a disc, and keeps the others in their order, so the vertices of the file are the ones that a loaded model keeps."""
+        used = sorted(set(self.indices))
+        place = {vertex: index for index, vertex in enumerate(used)}
+        self.indices = [place[vertex] for vertex in self.indices]
+        for name in ("positions", "normals", "colors", "joints", "weights"):
+            values = getattr(self, name)
+            setattr(self, name, [values[vertex] for vertex in used])
+
     @staticmethod
     def ellipsoid_point(center: tuple, radii: tuple, u: float, v: float) -> tuple:
         """Returns the place and the normal of a point of an ellipsoid, from its top at `u` of zero around by `v`."""
@@ -294,6 +303,7 @@ class BuddyModel:
         self.build_arm(-1.0, "R")
         self.build_leg(1.0, "L")
         self.build_leg(-1.0, "R")
+        self.drop_unused()
 
         builder = GltfBuilder()
         primitive = {
