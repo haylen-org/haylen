@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <compare>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -74,7 +75,7 @@ class AutoMapper final {
         int x = 0;
         int y = 0;
 
-        friend bool operator==(const Cell&, const Cell&) = default;
+        friend auto operator<=>(const Cell&, const Cell&) = default;
     };
 
     struct Entry {
@@ -236,7 +237,7 @@ class AutoMapper final {
     [[nodiscard]] static std::vector<Cell> findMatches(const CompiledMap& compiled, const Rule& rule, const Target& target, const Area& box, math::Random& random);
     [[nodiscard]] static CompiledMap translateInputs(const CompiledMap& compiled, const Target& target);
     void applyMap(const CompiledMap& source, Target& target, math::Random& random) const;
-    static void write(const CompiledMap& compiled, const Rule& rule, Target& target, Cell offset, math::Random& random, std::vector<std::pair<std::string, Cell>>& written);
+    static void write(const CompiledMap& compiled, const Rule& rule, Target& target, Cell offset, math::Random& random, std::set<std::pair<std::string, Cell>>& written);
 
     static constexpr int kMaxRulesDepth = 16;
 

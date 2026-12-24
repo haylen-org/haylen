@@ -812,7 +812,7 @@ void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Rando
 
     if (rules.matchInOrder) {
         for (std::size_t index = 0; index < rules.rules.size(); ++index) {
-            std::vector<std::pair<std::string, Cell>> written;
+            std::set<std::pair<std::string, Cell>> written;
             for (const Cell offset : findMatches(rules, rules.rules[index], target, *box, random)) {
                 if (satisfies(rules, rules.rules[index], target, offset)) {
                     write(source, source.rules[index], target, offset, random, written);
@@ -830,7 +830,7 @@ void AutoMapper::applyMap(const CompiledMap& source, Target& target, math::Rando
     }
 
     for (std::size_t index = 0; index < rules.rules.size(); ++index) {
-        std::vector<std::pair<std::string, Cell>> written;
+        std::set<std::pair<std::string, Cell>> written;
         for (const Cell offset : matches[index]) {
             write(source, source.rules[index], target, offset, random, written);
         }
@@ -864,7 +864,7 @@ AutoMapper::CompiledMap AutoMapper::translateInputs(const CompiledMap& compiled,
 }
 
 // One indexed output is picked by the weight of its probability, and the outputs without an index always write. A rule that keeps its outputs apart skips a match that would write over a cell it already wrote.
-void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& target, Cell offset, math::Random& random, std::vector<std::pair<std::string, Cell>>& written) {
+void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& target, Cell offset, math::Random& random, std::set<std::pair<std::string, Cell>>& written) {
     std::vector<const OutputIndex*> chosen;
     float total = 0.0F;
     for (const OutputIndex& output : rule.outputs) {
@@ -888,22 +888,25 @@ void AutoMapper::write(const CompiledMap& rules, const Rule& rule, Target& targe
         }
     }
 
-    std::vector<std::pair<std::string, Cell>> cells;
-    for (const OutputIndex* output : chosen) {
-        for (const OutputLayer& layer : output->layers) {
-            for (const auto& [cell, entry] : layer.cells) {
-                if (entry.match == Match::Tile || entry.match == Match::Empty) {
-                    cells.push_back({layer.layer, {offset.x + cell.x, offset.y + cell.y}});
+    if (rule.options.noOverlappingOutput) {
+        std::set<std::pair<std::string, Cell>> cells;
+        for (const OutputIndex* output : chosen) {
+            for (const OutputLayer& layer : output->layers) {
+                for (const auto& [cell, entry] : layer.cells) {
+                    if (entry.match == Match::Tile || entry.match == Match::Empty) {
+                        cells.insert({layer.layer, {offset.x + cell.x, offset.y + cell.y}});
+                    }
                 }
             }
         }
+
+        if (std::ranges::any_of(cells, [&written](const auto& cell) { return written.contains(cell); })) {
+            return;
+        }
+
+        written.merge(cells);
     }
 
-    if (rule.options.noOverlappingOutput && std::ranges::any_of(cells, [&written](const auto& cell) { return std::ranges::find(written, cell) != written.end(); })) {
-        return;
-    }
-
-    written.insert(written.end(), cells.begin(), cells.end());
     ++target.result.matches;
 
     const Map2D& source = *rules.source;
