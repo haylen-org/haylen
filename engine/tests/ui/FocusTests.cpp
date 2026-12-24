@@ -598,6 +598,42 @@ TEST_F(FocusTest, ReadsTheTextAroundTheControlsOfAnAreaOnTheWay) {
     EXPECT_TRUE(getBounds(*gui, "area").intersects(getBounds(*gui, "second")));
 }
 
+// The toggle at the end of a row lies to the side of a button at the start of the page, while the slider under it spans the row.
+TEST_F(FocusTest, StopsAtEveryRowOfSettingsOnTheWayDown) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "width": 800, "children": [
+        {"kind": "button", "id": "top", "text": "Top", "align": "start", "autofocus": true},
+        {"kind": "settingsRow", "label": "Subtitles", "children": [{"kind": "toggle", "id": "subtitles"}]},
+        {"kind": "settingsRow", "label": "Volume", "children": [{"kind": "slider", "id": "volume"}]}
+    ]})");
+    // clang-format on
+    button(input::GamepadButton::DpadDown);
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*gui, "subtitles"));
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*gui, "volume"));
+}
+
+// The row that an area hides lies under the control after the area, which is nearer on the screen and still waits until the last row had the focus.
+TEST_F(FocusTest, ReachesTheHiddenRowsOfAnAreaBeforeTheControlAfterIt) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "scroll", "id": "area", "height": 150, "children": [{"kind": "column", "gap": 30, "children": [
+            {"kind": "button", "id": "one", "text": "One", "height": 60, "autofocus": true},
+            {"kind": "button", "id": "two", "text": "Two", "height": 60},
+            {"kind": "button", "id": "three", "text": "Three", "height": 60}
+        ]}]},
+        {"kind": "button", "id": "after", "text": "After"}
+    ]})");
+    // clang-format on
+    button(input::GamepadButton::DpadDown);
+    for (const std::string expected : {"two", "three", "after"}) {
+        button(input::GamepadButton::DpadDown);
+        frames(60);
+        EXPECT_TRUE(isFocused(*gui, expected)) << expected;
+    }
+}
+
 // A gamepad has no keys to leave a field with, so up and down take the focus on and keep the text, while the arrow keys stay with the field.
 TEST_F(FocusTest, LeavesAFieldOfOneLineWithTheDirectionsOfAGamepad) {
     // clang-format off

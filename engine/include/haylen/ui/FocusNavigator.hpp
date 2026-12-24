@@ -245,6 +245,9 @@ class FocusNavigator final {
     // Adds an area that the directions scroll while the next control lies farther than what it shows, or while no control is left that way and its content goes on, so the player reads what lies between the controls. The areas inside it add themselves before it.
     void addScrollArea(const ScrollArea& area);
 
+    // Lets the one control that joined the frame after its first `first` targets count as `bounds` for the moves between controls, such as the control at the end of a labelled row, which a move down from a control at the start of the page otherwise passes by.
+    void spanSince(std::size_t first, const math::Rect2D& bounds) noexcept;
+
     // Takes the step that a direction asked of an area in this frame, -1 toward the start of its content and 1 toward its end, on the screen.
     [[nodiscard]] std::optional<int> takeStep(TargetId area) noexcept;
 
@@ -337,6 +340,9 @@ class FocusNavigator final {
         TargetId id = 0;
         std::optional<Panes::Id> pane;
         math::Rect2D bounds;
+
+        // Where the moves between controls find it, which is its bounds or the row that it stands for.
+        math::Rect2D place;
         std::size_t node = 0;
         bool inputable = false;
         bool play = false;

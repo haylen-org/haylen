@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <string_view>
 
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -71,12 +73,14 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
     }
 }
 
-// Screen readers read the control of the row by its label, as they read the control of a form field.
-void SettingsRow::render(Context& context, const math::Rect2D&) {
+// Screen readers read the control of the row by its label, as they read the control of a form field, and the moves of the focus take the control as wide as its row, so no row is passed by for a wider control below it.
+void SettingsRow::render(Context& context, const math::Rect2D& bounds) {
+    const std::size_t firstTarget = context.getFocus().getTargetCount();
     AccessibilityTree& accessibility = context.getAccessibility();
     const std::string_view outer = accessibility.beginFieldLabel(context.getText(label));
     drawChildren(context);
     accessibility.endFieldLabel(outer);
+    context.getFocus().spanSince(firstTarget, bounds);
 }
 
 void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {

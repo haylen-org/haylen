@@ -283,7 +283,7 @@ void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool pla
         level.node = addNode(level);
     }
 
-    building.targets.push_back({.id = item, .pane = panes.getCurrent(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+    building.targets.push_back({.id = item, .pane = panes.getCurrent(), .bounds = bounds, .place = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -380,6 +380,12 @@ void FocusNavigator::addScrollArea(const ScrollArea& area) {
     }
 
     building.areas.push_back({.place = area, .lastTarget = building.targets.size(), .gui = currentGui, .scope = levels.back().scope, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+}
+
+void FocusNavigator::spanSince(std::size_t first, const math::Rect2D& bounds) noexcept {
+    if (building.targets.size() == first + 1) {
+        building.targets.back().place = bounds;
+    }
 }
 
 std::optional<int> FocusNavigator::takeStep(TargetId area) noexcept {
@@ -757,7 +763,7 @@ std::optional<FocusNavigator::Found> FocusNavigator::search(const Target& source
         const Target& target = drawn.targets[index];
         const bool reached = target.id != source.id && target.navigable && isPeer(source, target) && isInside(target, scope);
         if (reached && std::ranges::none_of(hiding, [index](const Area* inner) { return inner->holds(index); })) {
-            candidates.push_back({.target = &target, .bounds = target.bounds});
+            candidates.push_back({.target = &target, .bounds = target.place});
         }
     }
 
@@ -773,10 +779,10 @@ std::optional<FocusNavigator::Found> FocusNavigator::searchAround(const Target& 
     const std::optional<std::size_t> trap = findTrap(node.scope);
     const std::optional<std::size_t> wrap = findWrap(node.scope, trap, direction);
     if (!wrap) {
-        return search(source, source.bounds, trap, direction);
+        return search(source, source.place, trap, direction);
     }
 
-    if (const std::optional<Found> ahead = search(source, source.bounds, wrap, direction)) {
+    if (const std::optional<Found> ahead = search(source, source.place, wrap, direction)) {
         return ahead;
     }
 
@@ -787,7 +793,7 @@ std::optional<FocusNavigator::Found> FocusNavigator::searchAround(const Target& 
         return std::nullopt;
     }
 
-    return search(source, FocusSearch::wrap(source.bounds, scope.bounds, direction), wrap, direction);
+    return search(source, FocusSearch::wrap(source.place, scope.bounds, direction), wrap, direction);
 }
 
 std::optional<std::size_t> FocusNavigator::findCollection(std::optional<std::size_t> scope) const noexcept {
@@ -935,7 +941,7 @@ bool FocusNavigator::moveInAreas(const Target& source, FocusDirection direction)
 
         const float length = getLength(area.place);
         const bool returning = !source.shown && getGap(source.bounds, area.place, direction) >= 0.0F;
-        const std::optional<Found> next = returning ? Found{.target = &source, .bounds = source.bounds} : search(source, source.bounds, trap, direction, &area);
+        const std::optional<Found> next = returning ? Found{.target = &source, .bounds = source.bounds} : search(source, source.place, trap, direction, &area);
         if (next) {
             const float shownLength = std::min(isSideways(direction) ? next->bounds.width : next->bounds.height, length);
             const float reach = next->hidden ? -shownLength * kReachShare : length * kReachShare;
