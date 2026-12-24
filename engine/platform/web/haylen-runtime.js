@@ -554,31 +554,47 @@ class HaylenSockets {
     }
 }
 
-// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses, parameters}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, each with the values of the `parameters` of the plugin, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so. The request `plugins` of the editor contract loads the engine parts of a project the same way while the page runs, for the next app that runs.
+// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses, parameters}`, which `haylen plugin package` writes for the web. The runtime downloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, each with the values of the `parameters` of the plugin, so the player loads them as the desktop player loads the libraries of plugins. The list leaves out a module that does not download or compile, and the app does not load, with the reason on its screen, while the runtime goes on. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so. The request `plugins` of the editor contract loads the engine parts of a project the same way while the page runs, for the next app that runs.
 class HaylenPluginLibraries {
     static kFolder = "/haylen-plugins";
     static kList = "/haylen-plugins/plugins.json";
     static kEditorList = "/haylen-plugins/editor-plugins.json";
 
-    constructor() {
+    constructor(runtime) {
+        this.runtime = runtime;
         // The path of the module that each plugin of the editor loaded last, by the id of the plugin.
         this.paths = new Map();
         this.nextVersion = 1;
     }
 
-    static prepare(libraries) {
+    // The start of the app waits until every module downloaded and compiled, or failed.
+    prepare(libraries) {
         Module.preRun.push(() => {
             FS.mkdirTree(HaylenPluginLibraries.kFolder);
-            const plugins = libraries.flatMap((library) => HaylenPluginLibraries.preload(library));
-            FS.writeFile(HaylenPluginLibraries.kList, JSON.stringify({ plugins }));
+            this.runtime.holdStart("haylen-plugin-libraries", "the engine parts of the plugins");
+            Promise.all(libraries.map((library) => this.preload(library)))
+                .then((lists) => FS.writeFile(HaylenPluginLibraries.kList, JSON.stringify({ plugins: lists.flat() })))
+                .finally(() => this.runtime.releaseStart("haylen-plugin-libraries", "the engine parts of the plugins"));
         });
     }
 
-    // The preload holds the start of the app until the module downloaded and compiled.
-    static preload(library) {
-        const name = "libhaylen-plugin-" + library.id + ".so";
-        const path = HaylenPluginLibraries.kFolder + "/" + name;
-        FS.createPreloadedFile(HaylenPluginLibraries.kFolder, name, library.url, true, false);
+    async preload(library) {
+        let bytes;
+        try {
+            bytes = new Uint8Array(await (await HaylenDownloads.request(library.url)).arrayBuffer());
+        } catch (error) {
+            this.runtime.refuseApp("The file \"" + library.url + "\" of the plugin \"" + library.id + "\" did not download: " + error.message + ".");
+            return [];
+        }
+
+        let path;
+        try {
+            path = await HaylenPluginLibraries.compile(HaylenPluginLibraries.kFolder, library.id, bytes);
+        } catch (error) {
+            this.runtime.refuseApp(error.message);
+            return [];
+        }
+
         const parameters = library.parameters ?? {};
         const plugins = [];
         if (library.entry !== undefined) {
@@ -623,8 +639,15 @@ class HaylenPluginLibraries {
         }
 
         const folder = HaylenPluginLibraries.kFolder + "/" + this.nextVersion++;
-        const name = "libhaylen-plugin-" + id + ".so";
         FS.mkdirTree(folder);
+        const path = await HaylenPluginLibraries.compile(folder, id, module);
+        this.paths.set(id, path);
+        return path;
+    }
+
+    // Writes the bytes of a side module into the folder, where the preload plugin of Emscripten compiles them, and answers its path.
+    static async compile(folder, id, module) {
+        const name = "libhaylen-plugin-" + id + ".so";
         try {
             await FS.preloadFile(folder, name, module, true, false);
         } catch (error) {
@@ -632,9 +655,7 @@ class HaylenPluginLibraries {
             throw HaylenEngineCalls.failure("failed", "The engine part of the plugin \"" + id + "\" could not be loaded, since its side module is damaged or was not built for this version of Haylen. Build it again with \"haylen plugin package --target web\".");
         }
 
-        const path = folder + "/" + name;
-        this.paths.set(id, path);
-        return path;
+        return folder + "/" + name;
     }
 
     static areEqual(first, second) {
@@ -1205,15 +1226,21 @@ class HaylenDownloads {
         return new Response(body, { headers: response.headers });
     }
 
-    // Downloads a file of the start, following its progress, and fails with the status of a response that is not right.
+    // Asks for a file and fails with the status of a response that is not right.
+    static async request(url) {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(("The server answered " + response.status + " " + response.statusText).trim());
+        }
+
+        return response;
+    }
+
+    // Downloads a file of the start, following its progress.
     async fetch(url) {
         const download = { loaded: 0, total: 0 };
         this.downloads.set(url, download);
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(response.status + " " + response.statusText);
-        }
-
+        const response = await HaylenDownloads.request(url);
         return HaylenDownloads.track(download, response, this).arrayBuffer();
     }
 
@@ -1246,24 +1273,21 @@ class HaylenDownloads {
         };
     }
 
-    // Downloads the zipped package of `packageUrl` next to the module, as the runtime loads, and writes it before the app starts.
+    // Downloads the zipped package of `packageUrl` next to the module, as the runtime loads, and writes it before the app starts. Without it the app does not load, with the reason on its screen, while the runtime goes on.
     downloadPackage(url) {
         const download = this.fetch(url).then((buffer) => ({ buffer }), (error) => ({ error }));
         Module.preRun.push(() => {
             this.runtime.holdStart("haylen-package", "the package");
-            download.then((result) => this.writePackage(url, result)).finally(() => this.runtime.releaseStart("haylen-package", "the package"));
+            download
+                .then(({ buffer, error }) => {
+                    if (error === undefined) {
+                        FS.writeFile(HaylenRuntime.kPackage, new Uint8Array(buffer), { canOwn: true });
+                    } else {
+                        this.runtime.refuseApp("The package at \"" + url + "\" did not download: " + error.message + ".");
+                    }
+                })
+                .finally(() => this.runtime.releaseStart("haylen-package", "the package"));
         });
-    }
-
-    writePackage(url, { buffer, error }) {
-        if (buffer !== undefined) {
-            FS.writeFile("/package.zip", new Uint8Array(buffer), { canOwn: true });
-            return;
-        }
-
-        const message = "The package \"" + url + "\" could not be downloaded, and the browser reported \"" + error.message + "\".";
-        console.error(message);
-        this.runtime.page.reportFailure("package", "startup", message);
     }
 }
 
@@ -2544,6 +2568,8 @@ class HaylenFormatter {
 // The engine side of the runtime, the one object that the engine calls, as `Module.haylenRuntime`. It reads the options that the page sets in `Module.haylen` before the runtime loads, prepares the launch of the app, and on the page answers the page side, which calls `attachPage` as it loads.
 class HaylenRuntime {
     static kProjectBudget = { files: 4096, bytes: 256 * 1024 * 1024 };
+    // The file of the zipped package that the page hands over, which `Services::openBundledPackage` of the engine opens.
+    static kPackage = "/package.zip";
 
     static install(module) {
         module.haylenRuntime = new HaylenRuntime(module.haylen ?? {});
@@ -2559,7 +2585,9 @@ class HaylenRuntime {
         this.projectBudget = HaylenRuntime.readProjectBudget(options.projectBudget);
         this.userData = new HaylenUserData(this, options.storageNamespace, options.appGroups);
         this.editor = new HaylenEditorHost(this);
-        this.pluginLibraries = new HaylenPluginLibraries();
+        this.pluginLibraries = new HaylenPluginLibraries(this);
+        // Why the first app cannot load, such as a package that did not download, which the engine shows on the screen of that app, or an empty text.
+        this.appRefusal = "";
         this.sockets = new HaylenSockets();
         this.webTransports = new HaylenWebTransports();
         this.contentStore = new HaylenContentStoreLink(this);
@@ -2658,6 +2686,11 @@ class HaylenRuntime {
         this.page.reportStarted(app);
     }
 
+    // The app that starts with the page does not load for this reason, while the runtime starts, so an editor still runs another project. The first reason stays.
+    refuseApp(message) {
+        this.appRefusal ||= message;
+    }
+
     started() {
         console.debug("The runtime started the engine, which opens the graphics device of the app.");
         this.ready = true;
@@ -2695,10 +2728,6 @@ class HaylenRuntime {
     prepareLaunch() {
         const options = this.options;
         const launch = [];
-        if (options.packageData || options.packageUrl) {
-            launch.push("/package.zip");
-        }
-
         if (options.graphicsApi) {
             launch.push("--graphics-api", options.graphicsApi);
         }
@@ -2718,7 +2747,7 @@ class HaylenRuntime {
 
         if (options.pluginLibraries && options.pluginLibraries.length > 0) {
             launch.push("--plugins", HaylenPluginLibraries.kList);
-            HaylenPluginLibraries.prepare(options.pluginLibraries);
+            this.pluginLibraries.prepare(options.pluginLibraries);
         }
 
         if (options.arguments && options.arguments.length > 0) {
@@ -2730,7 +2759,7 @@ class HaylenRuntime {
         }
 
         if (options.packageData) {
-            Module.preRun.push(() => FS.writeFile("/package.zip", HaylenRuntime.view(options.packageData), { canOwn: true }));
+            Module.preRun.push(() => FS.writeFile(HaylenRuntime.kPackage, HaylenRuntime.view(options.packageData), { canOwn: true }));
         } else if (options.packageUrl) {
             this.downloads.downloadPackage(options.packageUrl);
         }
