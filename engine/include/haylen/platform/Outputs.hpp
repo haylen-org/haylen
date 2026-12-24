@@ -86,7 +86,7 @@ class Outputs final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     Outputs(OutputsClient client, Displays& displays, ProvidedDisplays& provided, graphics::Device& graphics, core::EventBus& events);
     ~Outputs();

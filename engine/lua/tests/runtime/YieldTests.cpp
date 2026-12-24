@@ -79,7 +79,7 @@ TEST_F(YieldTest, PassesThroughDofile) {
 
 TEST_F(YieldTest, PassesThroughTheAwaitOfBridgeCalls) {
     // clang-format off
-    const haylen::core::Connection two = fixture.engine().getPlatform().registerHandler("test.two", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection two = fixture.engine().getPlatform().addHandler("test.two", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
         reply({.ok = true, .value = {.json = 2}});
     });
     // clang-format on

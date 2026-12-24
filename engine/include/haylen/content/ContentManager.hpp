@@ -131,7 +131,7 @@ class ContentManager final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config);
     ~ContentManager();

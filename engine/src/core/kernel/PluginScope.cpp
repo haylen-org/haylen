@@ -35,7 +35,7 @@ PluginScope::PluginScope(PluginSet& plugins, ServiceRegistry& services, PluginSc
     }
 
     runner = std::make_unique<StageRunner>(participants);
-    registerServices();
+    addServices();
 }
 
 // Every plugin lets go of the objects of the others first, and then the plugins of C++ go in the reverse order of their start, so a plugin goes before the plugins it builds on.
@@ -54,7 +54,7 @@ PluginScope::~PluginScope() {
 }
 
 // The provider that the set resolves for each service goes in first, and its wrappers stack over it from the innermost, each one receiving the object it stands in front of, also a service of the kernel.
-void PluginScope::registerServices() {
+void PluginScope::addServices() {
     for (const std::unique_ptr<PluginSet::Entry>& entry : set.entries) {
         for (const HaylenServiceProvision& provision : std::span(entry->definition.provisions, entry->definition.provisionCount)) {
             const std::string_view service = PluginSet::getText(provision.service);

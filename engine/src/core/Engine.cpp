@@ -136,7 +136,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     }
 
     FrameThread::set(std::this_thread::get_id());
-    registerEvents(current.types);
+    addEvents(current.types);
     current.frameRunner = std::make_unique<FrameRunner>(*this, current);
 
     // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler, on the threads of the executor that a plugin of the process provides, if any. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
@@ -1101,7 +1101,7 @@ const Engine::EventLoopPoll& Engine::getEventLoopPoll() const noexcept {
 }
 
 // The events of the engine and of the services it owns register before any service or plugin publishes one.
-void Engine::registerEvents(TypeRegistry& types) {
+void Engine::addEvents(TypeRegistry& types) {
     types.add<AppStarted>();
     types.add<AppActive>();
     types.add<AppInactive>();
@@ -1144,12 +1144,12 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<BackRequested>();
     types.add<PackageChanged>();
     types.add<graphics::Device::GraphicsRestored>();
-    platform::Displays::registerEvents(types);
-    platform::Outputs::registerEvents(types);
-    platform::System::registerEvents(types);
-    platform::Accessibility::registerEvents(types);
-    assets::Manager::registerEvents(types);
-    content::ContentManager::registerEvents(types);
+    platform::Displays::addEvents(types);
+    platform::Outputs::addEvents(types);
+    platform::System::addEvents(types);
+    platform::Accessibility::addEvents(types);
+    assets::Manager::addEvents(types);
+    content::ContentManager::addEvents(types);
     types.add<Snapshots::ResimulationChanged>();
 }
 

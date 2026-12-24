@@ -113,7 +113,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     engine.getTypes().add<ui::TextStyle>();
     engine.getTypes().add<ui::Effects>();
     components = std::make_unique<ui::ComponentRegistry>(engine.getTypes(), engine.getAssets());
-    ui::BuiltInComponents::registerAll(*components);
+    ui::BuiltInComponents::addAll(*components);
     owner = &engine;
 
     // The backend hears input only through the layer of the GUIs, at the order of the GUIs of the app, and the debug tools draw on top of every layer.

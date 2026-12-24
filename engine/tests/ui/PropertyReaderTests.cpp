@@ -17,7 +17,7 @@ namespace haylen::ui {
 class PropertyReaderTest : public ::testing::Test {
   protected:
     PropertyReaderTest() {
-        BuiltInComponents::registerAll(registry);
+        BuiltInComponents::addAll(registry);
     }
 
     test::EngineFixture fixture;

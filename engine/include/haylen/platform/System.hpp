@@ -93,7 +93,7 @@ class System final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     // The info comes from the services of the platform in the kernel, with the name of the GPU the graphics device runs on. The licenses read on the I/O pool of the job system.
     System(core::Kernel& kernel, core::JobSystem& jobs, core::EventBus& events, std::string gpuName);

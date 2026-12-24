@@ -22,7 +22,7 @@ namespace haylen::lua::platform {
 TEST(BridgeTest, CallsNativeMethodsAndAwaitsTheirPromises) {
     test::LuaFixture fixture;
     // clang-format off
-    const haylen::core::Connection doubling = fixture.engine().getPlatform().registerHandler("math.double", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection doubling = fixture.engine().getPlatform().addHandler("math.double", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         reply({.ok = true, .value = {.json = {{"value", params.json.at("value").get<int>() * 2}}}});
     });
     fixture.runLua(R"(
@@ -113,10 +113,10 @@ TEST(BridgeTest, ListensToNativeEvents) {
 TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
     test::LuaFixture fixture;
     // clang-format off
-    const haylen::core::Connection name = fixture.engine().getPlatform().registerHandler("app.name", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection name = fixture.engine().getPlatform().addHandler("app.name", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
         reply({.ok = true, .value = {.json = "Island"}});
     });
-    const haylen::core::Connection build = fixture.engine().getPlatform().registerHandler("app.build", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection build = fixture.engine().getPlatform().addHandler("app.build", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
         reply({.ok = true, .value = {.json = 7}});
     });
     fixture.runLua(R"(
@@ -178,7 +178,7 @@ TEST(BridgeTest, SendsCallsWithoutPromises) {
     test::LuaFixture fixture;
     std::vector<std::string> tracked;
     // clang-format off
-    const haylen::core::Connection tracking = fixture.engine().getPlatform().registerHandler("analytics.track", [&tracked](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection tracking = fixture.engine().getPlatform().addHandler("analytics.track", [&tracked](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         tracked.push_back(params.json.at("name").get<std::string>());
         reply({.error = {.message = "Nothing reads the answer of a send."}});
     });
@@ -209,7 +209,7 @@ TEST(BridgeTest, SendsAndReceivesBytesNextToJson) {
     test::LuaFixture fixture;
     std::optional<haylen::platform::Bridge::Payload> echoed;
     // clang-format off
-    const haylen::core::Connection echo = fixture.engine().getPlatform().registerHandler("image.echo", [&echoed](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection echo = fixture.engine().getPlatform().addHandler("image.echo", [&echoed](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         echoed = params;
         reply({.ok = true, .value = params});
     });
@@ -263,7 +263,7 @@ TEST(BridgeTest, SendsAndReceivesBytesNextToJson) {
 TEST(BridgeTest, SharesDataViewsWithNativeCodeWithoutCopies) {
     test::LuaFixture fixture;
     // clang-format off
-    const haylen::core::Connection echo = fixture.engine().getPlatform().registerHandler("view.echo", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
+    const haylen::core::Connection echo = fixture.engine().getPlatform().addHandler("view.echo", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         reply({.ok = true, .value = params});
     });
     fixture.runLua(R"(

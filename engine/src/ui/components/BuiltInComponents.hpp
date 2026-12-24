@@ -7,7 +7,7 @@ class ComponentRegistry;
 // Registers every component kind the engine ships.
 class BuiltInComponents final {
   public:
-    static void registerAll(ComponentRegistry& registry);
+    static void addAll(ComponentRegistry& registry);
 };
 
 } // namespace haylen::ui

@@ -14,7 +14,7 @@ namespace haylen::ui {
 class NodeTableTest : public ::testing::Test {
   protected:
     NodeTableTest() {
-        BuiltInComponents::registerAll(registry);
+        BuiltInComponents::addAll(registry);
         for (int index = 0; index < 3; ++index) {
             labels.push_back(registry.create("label"));
         }

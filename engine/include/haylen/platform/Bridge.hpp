@@ -93,8 +93,8 @@ class Bridge final {
     Bridge(const Bridge&) = delete;
     Bridge& operator=(const Bridge&) = delete;
 
-    // Handlers registered in C++ take precedence over the native dispatcher for their method, until the connection that the registration returns ends, its owner ends or a later registration of the method replaces them. A blocked handler leaves its method to native code, and so does one whose owner ended, which leaves the bridge the next time its method is called. Their reply may come later from any thread, even after the bridge is gone.
-    core::Connection registerHandler(std::string method, Handler handler, core::Lifetime owner = {});
+    // Handlers added in C++ take precedence over the native dispatcher for their method, until the connection that it returns ends, its owner ends or a later registration of the method replaces them. A blocked handler leaves its method to native code, and so does one whose owner ended, which leaves the bridge the next time its method is called. Their reply may come later from any thread, even after the bridge is gone.
+    core::Connection addHandler(std::string method, Handler handler, core::Lifetime owner = {});
     [[nodiscard]] bool hasHandler(std::string_view method) const;
 
     // A call with a timeout fails with the code `timeout` when no answer arrived in time, and native code hears that it was given up. The end of the owner drops the answer. The caller keeps the views of the parameters alive until the call returns. Throws `std::invalid_argument` for an empty method name, parameters that refer to a buffer they lack, or a token that names no live view.
@@ -142,7 +142,7 @@ class Bridge final {
         std::vector<Arrival> arrivals;
     };
 
-    // A registered handler and the link of its connection, which ends once the handler is removed or replaced.
+    // An added handler and the link of its connection, which ends once the handler is removed or replaced.
     struct HandlerEntry final : core::Connection::Link {
         Bridge* bridge = nullptr;
         std::string method{};

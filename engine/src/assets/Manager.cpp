@@ -73,7 +73,7 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::
     ids.read(package);
 }
 
-void Manager::registerEvents(core::TypeRegistry& types) {
+void Manager::addEvents(core::TypeRegistry& types) {
     types.add<AssetLoaded>();
     types.add<AssetUnloaded>();
     types.add<AssetReloaded>();

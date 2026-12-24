@@ -314,7 +314,7 @@ A C++ app extends the engine with plugins of its own, through the plugin contrac
 A plugin is the place for native code that a C++ app compiles itself:
 
 - A C++ SDK, started once in `startProcess` by a plugin of the process and pumped from a hook of `haylen.stage.update`.
-- Handlers of the platform bridge, registered in `start` with `engine.getPlatform().registerHandler`.
+- Handlers of the platform bridge, added in `start` with `engine.getPlatform().addHandler`.
 - A Lua module, a `lua::Module` that installs it with the binding toolkit. Its `Binding::preload` adds the module to the Varn runtime of the engine, and refuses a name that a module of Varn or another module of the engine already has.
 
 The [Lua guide](../core/lua.md#extending-the-engine-from-c) has a complete plugin with a Lua module and the application that adds it. The [native code guide](../platform/native.md) compares plugins with the platform bridge and with native libraries called through FFI, which a Lua app reaches too.

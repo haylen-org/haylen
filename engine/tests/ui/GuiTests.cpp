@@ -35,7 +35,7 @@ namespace haylen::ui {
 class GuiTest : public ::testing::Test {
   protected:
     GuiTest() {
-        BuiltInComponents::registerAll(registry);
+        BuiltInComponents::addAll(registry);
     }
 
     [[nodiscard]] Gui gui(const std::string& json) const {
@@ -311,7 +311,7 @@ TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
     test::EngineFixture fixture;
     core::TypeRegistry types;
     ComponentRegistry registry(types, fixture.engine().getAssets());
-    BuiltInComponents::registerAll(registry);
+    BuiltInComponents::addAll(registry);
     const std::vector<std::string> expected{
         "accordion", "alert", "avatar", "badge", "busyIndicator", "button", "card", "carousel", "chart", "checkbox", "chip", "circularProgress", "codeEditor", "collection", "colorField", "column", "combo", "commandPalette", "contextMenu", "dataGrid", "datePicker", "dialog", "divider", "emptyState", "filePreview", "filterField", "form", "formField", "grid", "icon", "image", "imageButton", "imageView", "inspector", "keyCapture", "label", "list", "menuButton", "nativeView", "numberField", "pageHeader", "panel", "playArea", "progress", "radioGroup", "rangeSlider", "richText", "richTextEditor", "row", "runtimeView", "safeArea", "scroll", "secretField", "sectionTitle", "segmentedControl", "settingsActions", "settingsForm", "settingsRow", "slider", "slotGrid", "soundView", "spacer", "splitter", "stack", "statusIndicator", "stepper", "table", "tabs", "textArea", "textEditor", "textField", "timePicker", "timeline", "toggle", "touchButton", "touchStick", "tree", "treeTable", "videoView", "window",
     };
@@ -327,7 +327,7 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
     test::EngineFixture fixture;
     core::TypeRegistry types;
     ComponentRegistry registry(types, fixture.engine().getAssets());
-    BuiltInComponents::registerAll(registry);
+    BuiltInComponents::addAll(registry);
     for (const std::string& kind : registry.getKinds()) {
         const KindDescriptor* descriptor = registry.findKind(kind);
         ASSERT_NE(descriptor, nullptr);

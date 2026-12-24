@@ -65,7 +65,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
 }
 
 ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), searchers(std::make_unique<SearchersService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), addedAutoloads(std::make_unique<AutoloadsService>(*autoloads)), jobs(std::make_unique<Jobs>()) {
-    lua::modules::BuiltInModules::registerAll(modules, AppModules::getEntries());
+    lua::modules::BuiltInModules::addAll(modules, AppModules::getEntries());
 }
 
 ScriptPlugin::~ScriptPlugin() = default;
@@ -110,9 +110,9 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 
     // The events of the Lua layer register before any script listens to an event by its name.
     haylen::core::TypeRegistry& types = engine.getTypes();
-    Autoloads::registerEvents(types);
-    lua::storage::StorageBinding::registerEvents(types);
-    development::ModuleHotReload::registerEvents(types);
+    Autoloads::addEvents(types);
+    lua::storage::StorageBinding::addEvents(types);
+    development::ModuleHotReload::addEvents(types);
 
     lua_State* L = runtime->luaState();
     Environment::install(engine, L);

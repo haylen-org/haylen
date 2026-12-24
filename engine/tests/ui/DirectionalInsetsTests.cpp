@@ -20,7 +20,7 @@ namespace haylen::ui {
 class DirectionalInsetsTest : public ::testing::Test {
   protected:
     DirectionalInsetsTest() {
-        BuiltInComponents::registerAll(registry);
+        BuiltInComponents::addAll(registry);
     }
 
     // The value of a property of the node "box" of a GUI built from the tree, as the GUI writes it back.

@@ -31,7 +31,7 @@ std::string_view ContentManager::getStatusName(Status value) noexcept {
 
 ContentManager::ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config) : engine(owner), mounted(package), release(std::dynamic_pointer_cast<ReleasePackage>(package.getAppPackage())), settings(config.content) {}
 
-void ContentManager::registerEvents(core::TypeRegistry& types) {
+void ContentManager::addEvents(core::TypeRegistry& types) {
     types.add<ContentUpdateAvailable>();
     types.add<ContentUpdateReady>();
     types.add<ContentUpdateFailed>();

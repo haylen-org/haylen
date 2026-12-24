@@ -125,7 +125,7 @@ void Autoloads::add(lua_State* L, const std::string& name, const std::string& mo
     Runtime::getEngine(main).getEvents().emit(AutoloadStarted{.name = name});
 }
 
-void Autoloads::registerEvents(haylen::core::TypeRegistry& types) {
+void Autoloads::addEvents(haylen::core::TypeRegistry& types) {
     types.add<AutoloadStarted>();
     types.add<AutoloadStopped>();
 }

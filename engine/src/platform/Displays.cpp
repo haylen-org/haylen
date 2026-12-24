@@ -79,7 +79,7 @@ void Displays::refreshWindowDisplay() {
     }
 }
 
-void Displays::registerEvents(core::TypeRegistry& types) {
+void Displays::addEvents(core::TypeRegistry& types) {
     types.add<DisplayConnected>();
     types.add<DisplayDisconnected>();
     types.add<DisplayChanged>();

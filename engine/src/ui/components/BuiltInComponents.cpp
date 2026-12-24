@@ -84,7 +84,7 @@
 
 namespace haylen::ui {
 
-void BuiltInComponents::registerAll(ComponentRegistry& registry) {
+void BuiltInComponents::addAll(ComponentRegistry& registry) {
     registry.add<Column>("column");
     registry.add<Row>("row");
     registry.add<Grid>("grid");

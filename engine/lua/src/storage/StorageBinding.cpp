@@ -200,7 +200,7 @@ void StorageBinding::migrate(lua_State* L, const std::string& slot, int fromVers
     lua_settop(L, migrations - 1);
 }
 
-void StorageBinding::registerEvents(haylen::core::TypeRegistry& types) {
+void StorageBinding::addEvents(haylen::core::TypeRegistry& types) {
     types.add<SaveSlotWritten>();
 }
 

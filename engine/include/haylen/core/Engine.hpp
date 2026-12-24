@@ -801,7 +801,7 @@ class Engine final {
 
   private:
     // Registers the events that the engine and the services it owns publish.
-    static void registerEvents(TypeRegistry& types);
+    static void addEvents(TypeRegistry& types);
     void finishRestoring();
     void reportFailures(const std::vector<std::exception_ptr>& failures);
 

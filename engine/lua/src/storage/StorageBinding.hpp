@@ -48,7 +48,7 @@ class StorageBinding final {
         std::string group;
     };
 
-    static void registerEvents(haylen::core::TypeRegistry& types);
+    static void addEvents(haylen::core::TypeRegistry& types);
 
     static void install(lua_State* L);
 

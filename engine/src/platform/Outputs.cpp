@@ -300,7 +300,7 @@ void Outputs::receiveInput(const Event& event) {
     events.emit(OutputInput{.output = event.output, .input = &event});
 }
 
-void Outputs::registerEvents(core::TypeRegistry& types) {
+void Outputs::addEvents(core::TypeRegistry& types) {
     types.add<OutputShown>();
     types.add<OutputResized>();
     types.add<OutputHidden>();

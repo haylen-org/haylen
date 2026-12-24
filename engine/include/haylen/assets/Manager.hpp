@@ -165,7 +165,7 @@ class Manager final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus);
     ~Manager();

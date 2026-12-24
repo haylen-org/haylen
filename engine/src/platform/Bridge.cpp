@@ -54,7 +54,7 @@ void Bridge::HandlerEntry::disconnect() {
     bridge = nullptr;
 }
 
-core::Connection Bridge::registerHandler(std::string method, Handler handler, core::Lifetime owner) {
+core::Connection Bridge::addHandler(std::string method, Handler handler, core::Lifetime owner) {
     if (method.empty() || !handler) {
         throw std::invalid_argument("A platform handler needs a method name and a function.");
     }

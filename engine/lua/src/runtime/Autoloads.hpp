@@ -37,7 +37,7 @@ class Autoloads final {
         }
     };
 
-    static void registerEvents(haylen::core::TypeRegistry& types);
+    static void addEvents(haylen::core::TypeRegistry& types);
 
     // Loads the module, keeps its table under the name and calls its `start`. A name can only be taken once, and taking it again for the same module keeps the autoload. A module whose `start` fails is no autoload, so another call may add it again.
     void add(lua_State* L, const std::string& name, const std::string& module);

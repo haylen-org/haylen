@@ -62,7 +62,7 @@
 
 namespace haylen::lua::modules {
 
-void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::Entry> linked) {
+void BuiltInModules::addAll(Modules& modules, std::span<const AppModules::Entry> linked) {
     for (const AppModules::Entry& entry : linked) {
         if (AppModules::findPlugin(entry.name).empty()) {
             throw std::logic_error(std::format("The program of the app links the Lua module \"{}\", which is no module of an optional plugin of this engine. Build the app again with \"haylen app build\".", entry.name));

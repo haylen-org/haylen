@@ -223,7 +223,7 @@ bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Ele
     return place && content && runs && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live && last.nativeView == element.nativeView;
 }
 
-void Accessibility::registerEvents(core::TypeRegistry& types) {
+void Accessibility::addEvents(core::TypeRegistry& types) {
     types.add<AccessibilitySettingsChanged>();
 }
 

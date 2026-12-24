@@ -55,7 +55,7 @@ class Accessibility final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     // The label of the group of the mirror of each output until the UI gives the one of the language of the app.
     static constexpr std::string_view kOutputMirrorLabel = "On the external display";

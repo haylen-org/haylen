@@ -89,7 +89,7 @@ class PluginScope final {
   private:
     void runSteps(std::size_t stage, HaylenStageContext context);
     void runAdded(HaylenHandle handle, const HaylenStageContext& context) const;
-    void registerServices();
+    void addServices();
     void resolve(const Member& member) const;
     static void check(const Member& member, HaylenResult result, ContractGuard::Collector& collector, std::string_view step);
 

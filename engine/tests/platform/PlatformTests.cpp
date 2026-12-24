@@ -276,7 +276,7 @@ TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
     std::vector<std::pair<std::uint64_t, std::string>> cancelled;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
     Bridge::Reply late;
-    bridge.registerHandler("engine.slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
+    bridge.addHandler("engine.slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
 
     std::vector<std::string> codes;
     const auto record = [&codes](Bridge::Result result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
@@ -309,7 +309,7 @@ TEST(BridgeTest, CancelsThePendingNativeCallsWhenItGoesAway) {
     std::uint64_t watch = 0;
     {
         Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [&cancelled](std::uint64_t id, std::string_view method) { cancelled.emplace_back(id, method); });
-        bridge.registerHandler("engine.slow", [](const Bridge::Payload&, Bridge::Reply) {});
+        bridge.addHandler("engine.slow", [](const Bridge::Payload&, Bridge::Reply) {});
         watch = bridge.call("native.watch", {}, [](const Bridge::Result&) {});
         bridge.call("engine.slow", {}, [](const Bridge::Result&) {});
         const std::uint64_t answered = bridge.call("native.answered", {}, [](const Bridge::Result&) {});
@@ -373,7 +373,7 @@ TEST(BridgeTest, DeliversEverythingThatArrivedWhenAListenerFails) {
 TEST(BridgeTest, LeavesNoCallBehindWhenItsHandlerThrows) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
-    bridge.registerHandler("broken", [](const Bridge::Payload&, const Bridge::Reply&) { throw std::runtime_error("The handler failed."); });
+    bridge.addHandler("broken", [](const Bridge::Payload&, const Bridge::Reply&) { throw std::runtime_error("The handler failed."); });
     EXPECT_THROW(static_cast<void>(bridge.call("broken", {.json = core::Json::object()}, {})), std::runtime_error);
     EXPECT_EQ(bridge.getPendingCallCount(), 0U);
 }
@@ -385,7 +385,7 @@ TEST(BridgeTest, KeepsLateRepliesAwayFromOtherBridges) {
     std::uint64_t oldCall = 0;
     {
         Bridge old(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
-        old.registerHandler("slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
+        old.addHandler("slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
         oldCall = old.call("slow", {.json = core::Json::object()}, [&answers](Bridge::Result) { answers.emplace_back("old"); });
         EXPECT_EQ(old.getPendingCallCount(), 1U);
     }
@@ -411,7 +411,7 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     Bridge& bridge = fixture.engine().getPlatform();
 
     std::vector<Bridge::Result> results;
-    bridge.registerHandler("echo", [](const Bridge::Payload& params, Bridge::Reply reply) { reply({.ok = true, .value = params}); });
+    bridge.addHandler("echo", [](const Bridge::Payload& params, Bridge::Reply reply) { reply({.ok = true, .value = params}); });
     bridge.call("echo", {.json = {{"value", 7}}}, [&](Bridge::Result result) { results.push_back(result); });
     EXPECT_TRUE(bridge.hasHandler("echo"));
     EXPECT_FALSE(bridge.hasHandler("shop.catalog"));
@@ -442,7 +442,7 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     EXPECT_EQ(bridge.getPendingCallCount(), 1U) << "A call without a callback waits for its answer too.";
 
     EXPECT_THROW(bridge.call("", {}, {}), std::invalid_argument);
-    EXPECT_THROW(bridge.registerHandler("", {}), std::invalid_argument);
+    EXPECT_THROW(bridge.addHandler("", {}), std::invalid_argument);
 }
 
 TEST(BridgeTest, RetainsEventsUntilTheFirstListenerConnects) {
@@ -493,7 +493,7 @@ TEST(BridgeTest, SendsCallsWhoseAnswerNobodyNeeds) {
     Bridge bridge(relay, [&dispatched](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(id, std::string(method) + " " + std::string(params)); }, [](std::uint64_t, std::string_view) {});
     int counted = 0;
     // clang-format off
-    bridge.registerHandler("engine.count", [&counted](const Bridge::Payload& params, Bridge::Reply reply) {
+    bridge.addHandler("engine.count", [&counted](const Bridge::Payload& params, Bridge::Reply reply) {
         counted += params.json.at("by").get<int>();
         reply({.ok = true});
     });
@@ -681,7 +681,7 @@ TEST(BridgeTest, AHandlerWhoseOwnerEndedLeavesItsMethodToNativeCode) {
     Bridge bridge(relay, [&dispatched](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
     core::LifetimeSource owner;
     int handled = 0;
-    const core::Connection connection = bridge.registerHandler("app.greet", [&handled](const Bridge::Payload&, const Bridge::Reply&) { ++handled; }, owner.getLifetime());
+    const core::Connection connection = bridge.addHandler("app.greet", [&handled](const Bridge::Payload&, const Bridge::Reply&) { ++handled; }, owner.getLifetime());
     bridge.send("app.greet", {});
     EXPECT_TRUE(bridge.hasHandler("app.greet"));
 

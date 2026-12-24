@@ -198,7 +198,7 @@ std::vector<std::string> System::readLanguages(const SystemStateClient& reports)
     return tags;
 }
 
-void System::registerEvents(core::TypeRegistry& types) {
+void System::addEvents(core::TypeRegistry& types) {
     types.add<SystemThemeChanged>();
     types.add<BatteryChanged>();
     types.add<PowerSavingChanged>();

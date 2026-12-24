@@ -191,7 +191,7 @@ class SceneManager final {
     };
 
     // Registers the events that scenes and transitions publish.
-    static void registerEvents(TypeRegistry& types);
+    static void addEvents(TypeRegistry& types);
 
     static constexpr std::string_view kService = "haylen.core.SceneManager";
 

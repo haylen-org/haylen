@@ -67,7 +67,7 @@ class Displays final {
         }
     };
 
-    static void registerEvents(core::TypeRegistry& types);
+    static void addEvents(core::TypeRegistry& types);
 
     // Lists the displays of the system that `haylen.platform.SystemDisplays` reads with the displays that plugins provide, which the process keeps, and hears what changes in them while the engine runs.
     Displays(SystemDisplaysClient system, ProvidedDisplays& provided, core::EventBus& events);

@@ -35,7 +35,7 @@ void ScenesPlugin::define(core::PluginDefinition& definition) {
 
 // The events of the scenes join the types of the engine before anything publishes them. The scenes hear a change of the game pause before the app does, and leave once the listeners of the app heard that the app stops, before the stop of the app.
 void ScenesPlugin::start(core::Engine& engine) {
-    core::SceneManager::registerEvents(engine.getTypes());
+    core::SceneManager::addEvents(engine.getTypes());
     core::LifetimesService& owners = engine.getKernel().getLifetimes();
     manager.start(engine);
     typesService.start(owners);

@@ -29,7 +29,7 @@ class ModuleHotReload final : public haylen::platform::HotReloadPlugin::Scripts 
         }
     };
 
-    static void registerEvents(haylen::core::TypeRegistry& types);
+    static void addEvents(haylen::core::TypeRegistry& types);
 
     explicit ModuleHotReload(lua_State* L);
 
