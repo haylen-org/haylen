@@ -98,7 +98,7 @@ end
 
 function RecycledLists:columns()
     return layout.columns{
-        layout.section('Mixed list with sticky sections', {grow = 5, align = 'stretch',
+        layout.section('Mixed list with sticky sections', {grow = 4, align = 'stretch',
             ui.row{wrap = true, gap = 12,
                 ui.button{id = 'insert', text = 'Insert above', onClick = function() self:insertAbove() end},
                 ui.button{id = 'remove', text = 'Remove', onClick = function() self:removeFocused() end},
@@ -127,34 +127,38 @@ function RecycledLists:columns()
                 onChange = function(event) self.last = string.format(' The switch of "%s" is %s in its item.', event.cell.item, self.rows[event.cell.index].on and 'on' or 'off') end,
             },
         }),
-        layout.section('Grid and staggered grid with full width headers', {grow = 5, align = 'stretch',
-            ui.segmentedControl{id = 'tileLayout', accessibilityLabel = 'Layout of the tiles', items = {{id = 'staggered', text = 'Staggered'}, {id = 'grid', text = 'Grid'}}, selected = 'staggered', onChange = function(event)
-                self.gui:set('tiles', {layout = event.value})
-                self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
-            end},
-            ui.collection{id = 'tiles', grow = 1, height = layout.room(420), layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
-                header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},
-                tile = {template = ui.card{gap = 4, padding = {12, 16},
-                    ui.label{part = 'title', bind = {text = 'title'}},
-                    ui.label{part = 'notes', bind = {text = 'notes'}, font = 'caption'},
-                    ui.row{gap = 8, ui.label{part = 'weight', bind = {text = 'weight'}, font = 'caption', color = 'textMuted', grow = 1}, ui.badge{part = 'chosen', text = 'Chosen', tone = 'accent', bind = {visible = '$selected'}}},
-                }},
-            }, onSelect = function(event)
-                self.last = string.format(' The tile "%s" is %s.', event.item, event.selected and 'chosen' or 'not chosen')
-            end},
-        }),
-        layout.section('Horizontal shelf', {grow = 3,
-            ui.collection{id = 'shelf', axis = 'horizontal', height = layout.grown(150), gap = 12, snap = 'item', rememberFocus = true, types = {
-                shell = {template = ui.card{width = layout.grown(180), gap = 4,
-                    ui.label{part = 'title', bind = {text = 'title'}},
-                    ui.contextMenu{part = 'menu', items = {{id = 'polish', text = 'Polish'}, {id = 'sell', text = 'Sell'}}, ui.button{part = 'more', text = 'More', variant = 'link'}},
-                }},
-            }, onClick = function(event)
-                self.gui:collection('shelf'):cellOf(event.cell.item):command('menu', 'open')
-            end, onSelect = function(event)
-                self.last = string.format(' The menu of "%s" picked "%s".', event.cell.item, event.item)
-            end},
-        }),
+        ui.column{grow = 6, gap = 24, align = 'stretch',
+            layout.section('Grid and staggered grid with full width headers', {grow = 1,
+                ui.segmentedControl{id = 'tileLayout', accessibilityLabel = 'Layout of the tiles', items = {{id = 'staggered', text = 'Staggered'}, {id = 'grid', text = 'Grid'}}, selected = 'staggered', onChange = function(event)
+                    self.gui:set('tiles', {layout = event.value})
+                    self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
+                end},
+                ui.collection{id = 'tiles', grow = 1, height = layout.room(420), layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
+                    header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},
+                    tile = {template = ui.card{gap = 4, padding = {12, 16},
+                        ui.label{part = 'title', bind = {text = 'title'}},
+                        ui.label{part = 'notes', bind = {text = 'notes'}, font = 'caption'},
+                        ui.row{gap = 8, ui.label{part = 'weight', bind = {text = 'weight'}, font = 'caption', color = 'textMuted', grow = 1}, ui.badge{part = 'chosen', text = 'Chosen', tone = 'accent', bind = {visible = '$selected'}}},
+                    }},
+                }, onSelect = function(event)
+                    self.last = string.format(' The tile "%s" is %s.', event.item, event.selected and 'chosen' or 'not chosen')
+                end},
+            }),
+            layout.section('Horizontal shelf', {
+                ui.collection{id = 'shelf', axis = 'horizontal', height = layout.grown(88), gap = 12, snap = 'item', rememberFocus = true, types = {
+                    shell = {template = ui.card{width = layout.stacks() and 250 or layout.grown(200), padding = {12, 16},
+                        ui.row{gap = 12, alignItems = 'center', wrap = layout.stacks(),
+                            ui.label{part = 'title', bind = {text = 'title'}, grow = 1},
+                            ui.contextMenu{part = 'menu', items = {{id = 'polish', text = 'Polish'}, {id = 'sell', text = 'Sell'}}, ui.button{part = 'more', text = 'More', variant = 'link'}},
+                        },
+                    }},
+                }, onClick = function(event)
+                    self.gui:collection('shelf'):cellOf(event.cell.item):command('menu', 'open')
+                end, onSelect = function(event)
+                    self.last = string.format(' The menu of "%s" picked "%s".', event.cell.item, event.item)
+                end},
+            }),
+        },
     }
 end
 
