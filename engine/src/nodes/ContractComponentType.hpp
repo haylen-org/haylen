@@ -23,7 +23,7 @@ namespace haylen::nodes {
 class NodeTree;
 
 // A component type that a plugin adds through `haylen.nodes.ComponentTypes`, whose components hold the values that the plugin makes and whose pools hand each phase to the plugin once for each tree, with the nodes of the components as objects of the registered type of the nodes of the tree.
-class ContractComponentType final : public ComponentType {
+class ContractComponentType final : public ComponentType, public std::enable_shared_from_this<ContractComponentType> {
   public:
     // What the plugin declared of the type.
     struct Definition {
@@ -58,7 +58,7 @@ class ContractComponentType final : public ComponentType {
     // The values of the components of the type in one tree, which the plugin made, and what a phase hands the plugin, kept between phases so a phase that runs again allocates nothing.
     class Pool final : public ComponentPool {
       public:
-        Pool(const ContractComponentType& componentType, NodeObjects& lender) noexcept : ComponentPool(componentType), owner(componentType), nodeObjects(lender) {}
+        Pool(const ContractComponentType& componentType, NodeTree& nodeTree, NodeObjects& lender) noexcept : ComponentPool(componentType), owner(componentType), tree(nodeTree), nodeObjects(lender) {}
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -82,6 +82,7 @@ class ContractComponentType final : public ComponentType {
 
       private:
         const ContractComponentType& owner;
+        NodeTree& tree;
         NodeObjects& nodeObjects;
         std::vector<HaylenInstance> values;
 

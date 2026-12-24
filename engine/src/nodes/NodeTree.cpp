@@ -354,6 +354,7 @@ void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
     }
 }
 
+// What ends the components of the node may change the tree, so it runs once the node is gone.
 void NodeTree::recycle(std::int32_t index) {
     const auto slot = static_cast<std::size_t>(index);
     const Node node = handle(index);
@@ -369,6 +370,7 @@ void NodeTree::recycle(std::int32_t index) {
     freeSlots.push_back(index);
     --count;
     orderChanged = true;
+    components.runEndings();
 }
 
 bool NodeTree::holds(std::size_t slot, std::uint32_t generation) const noexcept {
@@ -816,6 +818,7 @@ void NodeTree::restore(const State& state) {
 
     components.restoreState(state.components);
     restoreTree(state);
+    components.runEndings();
 }
 
 // A state that `save` wrote names every node once, below the slots it counts, with the generation that it keeps for the slot, after its parent.

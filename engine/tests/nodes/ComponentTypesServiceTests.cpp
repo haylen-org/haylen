@@ -10,6 +10,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "LeverPlugin.h"
@@ -83,6 +84,9 @@ class ComponentTypesServiceTest : public ::testing::Test {
         }
         void destroy(HaylenInstance) noexcept override {
             ++destroyed;
+            if (const std::function<void()> once = std::exchange(destroying, {})) {
+                once();
+            }
         }
         void run(Phase, const ComponentTypeClient::Batch& batch) override {
             ++runs;
@@ -102,6 +106,7 @@ class ComponentTypesServiceTest : public ::testing::Test {
         std::uint32_t type = 0;
         std::deque<Spin> spins;
         std::function<void()> making;
+        std::function<void()> destroying;
         int destroyed = 0;
         int runs = 0;
     };
@@ -232,6 +237,43 @@ TEST_F(ComponentTypesServiceTest, AComponentAddsOneOfAnotherTypeAsItIsMade) {
     const Component component = tree->add({}).addComponent(plugin.getComponentTypes().find("spinner2d"), {{"speed", 2.0}});
     EXPECT_DOUBLE_EQ(component.get("speed").getNumber(), 2.0);
     EXPECT_TRUE(tree->getComponents().has(helper, *sparks));
+}
+
+// A component of a plugin that goes cleans up around its node as its values are destroyed: it takes the parent of the node along, moves its own type to another node and leaves a tree that still holds every other component in its place.
+TEST_F(ComponentTypesServiceTest, AComponentChangesTheTreeAsItIsDestroyed) {
+    Spinner spinner(types, addSpinType());
+    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find("spinner2d");
+    nodes2d::Node2D cart = tree->add({});
+    nodes2d::Node2D wheel = tree->add(cart, {});
+    nodes2d::Node2D gear = tree->add({});
+    nodes2d::Node2D mill = tree->add({});
+    nodes2d::Node2D crank = tree->add({});
+    static_cast<void>(wheel.addComponent(type, {{"speed", 2.0}}));
+    Component geared = gear.addComponent(type, {{"speed", 3.0}});
+    const Component turning = mill.addComponent(type, {{"speed", 4.0}});
+
+    // clang-format off
+    spinner.destroying = [&] {
+        cart.destroy();
+        geared.remove();
+        static_cast<void>(crank.addComponent(type, {{"speed", 5.0}}));
+    };
+    // clang-format on
+    wheel.destroy();
+    EXPECT_EQ(spinner.destroyed, 2);
+    EXPECT_FALSE(cart.isValid());
+    EXPECT_FALSE(tree->getComponents().has(gear, *type));
+    EXPECT_DOUBLE_EQ(turning.get("speed").getNumber(), 4.0);
+    EXPECT_DOUBLE_EQ(tree->getComponents().get(crank, *type, "speed").getNumber(), 5.0);
+    EXPECT_EQ(tree->size(), 3U);
+
+    tree->getComponents().run(Phase::Update, 1.0F);
+    EXPECT_FLOAT_EQ(mill.getRotation(), 4.0F);
 }
 
 // A 3D component type of a plugin moves the nodes of a 3D tree through their registered type, as the built-in components of 3D do, and leaves with its owner.

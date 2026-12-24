@@ -13,6 +13,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/InplaceFunction.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -137,6 +138,9 @@ class ComponentStore final {
     }
     [[nodiscard]] Column getColumn(std::size_t place) noexcept;
 
+    // Keeps what ends a component that a pool took out by running the code of a plugin, such as the destruction of the values that the plugin made, until the store and the tree finished the removal, so that code may change the tree. The work never throws.
+    void endLater(core::InplaceFunction<void()> ending);
+
     // Removes every component, which a tree does as it goes, before the arrays of its dimension.
     void clear() noexcept;
 
@@ -169,6 +173,9 @@ class ComponentStore final {
     static void run(Pool& pool, Phase phase, float deltaSeconds);
     void track(Pool& pool, const Node& node);
     void removeAt(Pool& pool, std::size_t index);
+
+    // Runs what `endLater` kept, the newest first, which may remove more components and nodes.
+    void runEndings() noexcept;
 
     // Writes the options into the values of the component at the index of the pool.
     static void writeOptions(Pool& pool, std::size_t index, const core::Json& options);
@@ -210,6 +217,7 @@ class ComponentStore final {
 
     // A pool stays in its place as others join, since the code of a plugin that makes or changes a component may add one of a type that the tree did not hold yet.
     std::deque<Pool> pools;
+    std::vector<core::InplaceFunction<void()>> endings;
     const assets::AssetIds* assetIds = nullptr;
 };
 

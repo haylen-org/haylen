@@ -815,7 +815,7 @@
         },
         {
           "name": "destroy",
-          "documentation": "Destroys the values of a component that left its node.",
+          "documentation": "Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them.",
           "thread": "frame",
           "errors": [],
           "parameters": [

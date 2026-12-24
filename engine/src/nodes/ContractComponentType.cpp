@@ -11,7 +11,7 @@ ContractComponentType::ContractComponentType(const core::TypeDescriptor& valueTy
 
 std::unique_ptr<ComponentPool> ContractComponentType::createPool(NodeTree& tree) const {
     NodeObjects& lender = tree.getDimension() == Dimension::TwoD ? objects2D : objects3D;
-    return std::make_unique<Pool>(*this, lender);
+    return std::make_unique<Pool>(*this, tree, lender);
 }
 
 ContractComponentType::Pool::~Pool() {
@@ -35,8 +35,9 @@ void ContractComponentType::Pool::add(const Node&) {
     values.push_back(made);
 }
 
+// The plugin destroys the values once the tree finished the removal, which may be the last thing that the type does.
 void ContractComponentType::Pool::remove(std::size_t index) {
-    owner.component.destroy(values[index]);
+    tree.getComponents().endLater([type = owner.shared_from_this(), made = values[index]] { type->component.destroy(made); });
     values[index] = values.back();
     values.pop_back();
 }

@@ -38,7 +38,7 @@ class ComponentPool {
     // Tells the component at the index that it leaves its node, whose other components and children are still there, before the store removes it. The call may run code of the app, which may add, remove and change components, so an override reads nothing of the pool after it, and a component hears it again when that code removes it too. A tree that goes back to a saved step takes components off the nodes that stay without it, and a tree that nothing holds anymore goes without it. The default does nothing.
     virtual void leave(std::size_t index);
 
-    // Removes the component at the index, whose place the last component takes.
+    // Removes the component at the index, whose place the last component takes. The call runs no code of the app or of a plugin, since the store and the tree still hold the component, so a pool hands that code to `ComponentStore::endLater`.
     virtual void remove(std::size_t index) = 0;
 
     // The values of the component at the index, an object of the type that `ComponentType::getValues` describes.

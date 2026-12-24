@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `b81b44ac20ee07ca90fb7fc2df720476f10799d4f1a325307f934caf7fcb2da3`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `fc0b59d1f67338fc1a4257587c1fd464bd0ec4ffba36b21536e6f1c59b50e3fd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -215,7 +215,7 @@ static const uint64_t HAYLEN_NODES_PREFABS_BUILT_TYPE = 0x11CF4EEF0F029B84ULL;
 typedef struct HaylenNodesComponentTypeTable {
     // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into.
     HaylenResult (*create)(void* self, const HaylenNodesComponentTypeComponent* options, HaylenInstance* result, HaylenError* error);
-    // Destroys the values of a component that left its node.
+    // Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them.
     void (*destroy)(void* self, HaylenInstance component);
     // Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.
     HaylenResult (*run)(void* self, uint32_t phase, const HaylenNodesComponentTypeBatch* batch, HaylenError* error);

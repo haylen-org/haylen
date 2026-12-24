@@ -51,6 +51,7 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
         pool->components->apply(index);
     } catch (...) {
         pool->components->remove(index);
+        runEndings();
         throw;
     }
 
@@ -66,6 +67,7 @@ void ComponentStore::remove(const Node& node, const ComponentType& type) {
     const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
     if (index != kAbsent) {
         removeAt(*pool, index);
+        runEndings();
     }
 }
 
@@ -104,6 +106,7 @@ void ComponentStore::removeType(const ComponentType& type) {
     }
 
     std::erase_if(pools, [&type](const Pool& held) { return held.type.get() == &type; });
+    runEndings();
 }
 
 bool ComponentStore::has(const Node& node, const ComponentType& type) const {
@@ -317,6 +320,18 @@ std::size_t ComponentStore::size() const noexcept {
 std::size_t ComponentStore::count(const ComponentType& type) const noexcept {
     const Pool* pool = findPool(type);
     return pool != nullptr ? pool->nodes.size() : 0;
+}
+
+void ComponentStore::endLater(core::InplaceFunction<void()> ending) {
+    endings.push_back(std::move(ending));
+}
+
+void ComponentStore::runEndings() noexcept {
+    while (!endings.empty()) {
+        core::InplaceFunction<void()> ending = std::move(endings.back());
+        endings.pop_back();
+        ending();
+    }
 }
 
 void ComponentStore::clear() noexcept {
