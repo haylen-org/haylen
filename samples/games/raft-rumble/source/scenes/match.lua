@@ -19,7 +19,7 @@ local widgets = require('ui.widgets')
 local Match = {}
 Match.__index = Match
 
--- Takes the mode, the way in, `practice`, `host`, `join` or `enter`, and the invite code of a join.
+-- Takes the mode, the way in, `practice`, `host`, `join` or `enter`, the invite code of a join and the check that plays the match by itself, when there is one.
 function Match.new(request)
     return setmetatable({request = request, time = 0}, Match)
 end
@@ -67,6 +67,9 @@ function Match:update(dt)
     if self.entry then
         self.entry:update()
         self.match = self.entry.match
+        if self.request.check then
+            self.request.check:update(dt, self.entry)
+        end
     end
     if self.match and not (self.entry and self.entry.failure) then
         self.match:update(dt, self:command())
@@ -76,6 +79,10 @@ end
 
 -- Reads the devices into the bits of one step. The dash stays wanted for a moment, so a press counts even when the rider cannot dash yet.
 function Match:command()
+    if self.request.check then
+        return self.request.check:command(self.match)
+    end
+
     if self.hud and self.hud.asking or not self.hud then
         return Command.none
     end

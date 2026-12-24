@@ -185,6 +185,9 @@ function Authority:run()
             self:send(player)
         end
     end
+    if self.watcher then
+        self.watcher:shared(self)
+    end
 end
 
 -- Gives every player the command of this step. A player whose command did not arrive in time goes on with its last one.

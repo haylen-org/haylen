@@ -27,6 +27,9 @@ function Prediction:play(dt, command)
         self.commands[self.step] = command
         if self.own and self.step > self.confirmed then
             self:move(command)
+            if self.watcher then
+                self.watcher:predicted(self)
+            end
         end
     end
 

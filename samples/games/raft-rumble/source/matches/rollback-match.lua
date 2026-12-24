@@ -57,7 +57,7 @@ function RollbackMatch:begin(player, profile)
     self.other, self.slot, self.otherSlot = player, own < player and 1 or 2, own < player and 2 or 1
     self.slots = {[own] = self.slot, [player] = self.otherSlot}
     self.time = MatchTime.new(self.peer, math.min(own, player))
-    self.check = DesyncCheck.new(self.peer)
+    self.check = DesyncCheck.new(self.peer, self.watcher)
     self.commands = net.newCommandHistory({players = 2, steps = 120, commandSize = 1})
     for slot, known in pairs({[self.slot] = self.profile, [self.otherSlot] = profile}) do
         local rider = World.addRider(self.world, slot)
@@ -94,6 +94,9 @@ function RollbackMatch:correct()
         return
     end
 
+    if self.watcher then
+        self.watcher:corrected()
+    end
     local present, shown = self.step, {}
     for slot, rider in ipairs(self.world.riders) do
         shown[slot] = {x = rider.x, y = rider.y}

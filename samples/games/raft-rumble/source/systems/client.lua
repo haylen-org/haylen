@@ -5,6 +5,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
+local LaunchValues = require('systems.launch-values')
 local Modes = require('rules.modes')
 local preferences = require('systems.preferences')
 
@@ -23,21 +24,15 @@ function Client.start()
     end
 end
 
--- Reads `--mode <mode> --play <way> --code <code> --server <address>`, with which a script starts a match without the menus.
+-- Reads `--mode <mode> --play <way> --code <code> --server <address>`, with which a script starts a match without the menus, and `--check <seconds>`, with which the match plays by itself.
 function Client.request(arguments)
-    local values = {}
-    for index = 1, #arguments - 1 do
-        local key = arguments[index]:match('^%-%-(%a+)$')
-        if key then
-            values[key] = arguments[index + 1]
-        end
-    end
-
+    local values = LaunchValues.read(arguments)
     if values.server then
         preferences.useServer(values.server)
     end
     if Modes[values.mode] then
-        return {mode = values.mode, way = values.play or 'practice', code = values.code}
+        local way = values.play or 'practice'
+        return {mode = values.mode, way = way, code = values.code, check = LaunchValues.check(values, way)}
     end
 end
 

@@ -13,8 +13,9 @@ local Modes = require('rules.modes')
 local Server = {}
 Server.__index = Server
 
-function Server.new()
-    return setmetatable({}, Server)
+-- Takes the check that writes what the arena does to the log, when there is one.
+function Server.new(check)
+    return setmetatable({check = check}, Server)
 end
 
 function Server:enter()
@@ -23,6 +24,7 @@ function Server:enter()
         self.lobbies:addPeer(peer)
     end
     self.arena = Authority.new(Links.new(Server.listen(Address.arenaSocket, Address.arenaSession, 64)), 'arena')
+    self.arena.watcher = self.check
 
     log.info('The lobbies listen on the ports ' .. Address.lobbySocket .. ' and ' .. Address.lobbySession .. ', and the arena on ' .. Address.arenaSocket .. ' and ' .. Address.arenaSession .. '.')
     timer.every(60, function()

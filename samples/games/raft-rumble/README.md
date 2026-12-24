@@ -44,9 +44,11 @@ haylen app run samples/games/raft-rumble -- --mode duel --play join --code K7QX2
 haylen app run samples/games/raft-rumble -- --mode arena --play enter --server 192.168.1.20
 ```
 
+With `--check <seconds>` the match plays by itself: a bot moves the rider, the app writes what it saw to the log and it quits after those seconds. With `--network` and `wifi`, `mobile` or `poor` the player who joins simulates such a network. The script `tools/check-matches.py` starts a server and any number of devices this way, on one machine or on several, and compares what they saw, as the [testing guide](../../../docs/tools/testing.md#the-check-of-matches-between-machines) describes.
+
 ### Permission for the local network
 
-Apple systems ask the person before an app reaches the local network, and `haylen.json` holds the sentence that they show. From Android 17 on, an app that targets API level 37 needs a permission that a plugin asks for, as the [networking guide](../../../docs/network/networking.md) explains. This sample has no plugin, so on such a phone it plays with a server on the internet, or with one on the machine that the phone is connected to through `adb reverse`. A server on the internet needs no permission on any system.
+Apple systems ask the person before an app reaches the local network, and `haylen.json` holds the sentence that they show. From Android 17 on, an app that targets API level 37 needs a permission that a plugin asks for, as the [networking guide](../../../docs/network/networking.md) explains. This sample has no plugin, so on such a phone it plays with a server on the internet, which needs no permission on any system.
 
 ## Running your own server
 
@@ -117,7 +119,7 @@ raft-rumble/
     scenes/              Menu, start of a mode, settings, match and server.
     view/                The raft, the riders, the water and the effects, which draw any match.
     ui/                  The HUD, the choice of the rider and shared widgets.
-    systems/             The start of the game, the preferences and the sounds.
+    systems/             The start of the game, its launch arguments, the preferences, the sounds and the check of a match.
   content/
     riders/              The parts of the riders.
     world/               The raft and the star.
@@ -129,6 +131,10 @@ raft-rumble/
     preload.json         The files that load before the menu.
   tools/
     make-sounds.py       The generator of the splash, the star and the sea.
+    check-matches.py     The check of matches between machines.
+    match_device.py      A device of that check, with what it wrote to its log.
+    match_report.py      The comparison of two devices of a match.
+    server_ports.py      The question to each port of the server.
 ```
 
 A model hands the rest of the game one object with the same fields: `world` with the state to draw, `slot` with the rider of the player, `alpha` with the place between two steps, `smoothing` for corrections, and `ended` with the reason once the match is over. So `scenes/match.lua` and `view/stage.lua` never ask which model plays, and a new model needs one file in `source/matches/` and one line in `source/online/entry.lua`.

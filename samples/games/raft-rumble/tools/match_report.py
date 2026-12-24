@@ -1,0 +1,120 @@
+import math
+
+from match_device import MatchDevice
+
+
+class MatchReport:
+    """Compares what the devices of a match wrote about it, and holds what is wrong and one sentence of what agreed."""
+
+    STEP_RATE = 60
+    # The precision of the place and of the speed of a rider in the state that the server sends, from `source/matches/replica.lua`, and what a sliding rider keeps of its speed in each step, from `source/rules/rider.lua`.
+    PLACE = 0.05
+    SPEED = 0.005
+    SLIDE = 0.945
+    # The places of the log have three decimals.
+    PRINTED = 0.001
+    # The steps that a player of the arena sends a command early, from `source/matches/prediction.lua`, the part of a step that its clock rounds up, and the frame that a message waits for on each side.
+    MARGIN = 2
+    ROUNDING = 1
+    FRAMES = 2
+    # The least share of the steps whose outcome the player could know, and of the steps that the server ran with the command of the player.
+    TOLD = 0.1
+    COMMANDED = 0.9
+
+    def __init__(self, seconds: int) -> None:
+        self.seconds = seconds
+        self.problems: list[str] = []
+        self.summary = ""
+
+    def expect(self, right: bool, problem: str) -> None:
+        if not right:
+            self.problems.append(problem)
+
+    def expect_healthy(self, device: MatchDevice, ends: bool) -> None:
+        """Every device plays without an error, and the one whose match ends by itself says that it played its time."""
+        self.expect(not device.errors, f"{device.name} logged an error: {device.errors[0] if device.errors else ''}")
+        self.expect(device.damaged == 0, f"{device.name} cut {device.damaged} lines of its log.")
+        done = device.of("done")
+        self.expect(bool(done) or not ends, f"{device.name} did not say how its match ended.")
+        self.expect(all(fact["passed"] for fact in done), f"{device.name} left its match early, for the reason {done[-1].get('reason') if done else None}.")
+
+    def compare_duel(self, host: MatchDevice, player: MatchDevice) -> None:
+        """Both sides of a rollback hold the same state in every step that no command changes any more, and one of them guessed wrong and played steps again, or the match proves nothing about it."""
+        own, other = ({fact["step"]: fact["hash"] for fact in device.of("hash")} for device in (host, player))
+        shared = sorted(own.keys() & other.keys())
+        different = [step for step in shared if own[step] != other[step]]
+        self.expect(len(shared) * 2 >= self.seconds, f"Both sides wrote only {len(shared)} states of the same step in {self.seconds} seconds.")
+        self.expect(not different, f"Both sides differ in {len(different)} of {len(shared)} states, first in the step {different[0] if different else None}.")
+
+        corrections = sum(fact["corrections"] for fact in player.of("done"))
+        self.expect(corrections > 0, "The player never had to play steps again, so the match does not show a rollback.")
+        self.summary = f"{len(shared)} equal states, {corrections} corrections"
+
+    def compare_states(self, host: MatchDevice, player: MatchDevice) -> None:
+        """A state that reached the player holds what the host had in the same step, each place within its precision."""
+        own, other = ({(fact["step"], rider): fields for fact in device.of("state") for rider, fields in fact["riders"].items()} for device in (host, player))
+        shared = sorted(own.keys() & other.keys())
+        steps = {step for step, _ in shared}
+        different = [(step, rider, field) for step, rider in shared for field in self.different_fields(own[step, rider], other[step, rider])]
+        self.expect(len(steps) * 2 >= self.seconds, f"The player heard only {len(steps)} of the states that the host wrote in {self.seconds} seconds.")
+        if different:
+            step, rider, field = different[0]
+            self.problems.append(
+                f'The player differs from the host in {len(different)} fields, first in "{field}" of the rider {rider} in the step {step}: {other[step, rider].get(field)} instead of {own[step, rider].get(field)}.'
+            )
+        self.summary = f"{len(shared)} equal riders in {len(steps)} states"
+
+    @staticmethod
+    def different_fields(own: dict, other: dict) -> list[str]:
+        different = []
+        for field in sorted(own.keys() | other.keys()):
+            here, there = own.get(field), other.get(field)
+            near = field in ("x", "y") and None not in (here, there) and abs(here - there) <= MatchReport.PLACE
+            if not near and here != there:
+                different.append(field)
+        return different
+
+    def compare_prediction(self, server: MatchDevice, player: MatchDevice) -> None:
+        """A player who predicts knows the newest state of the server and its own commands. So where nothing else happened to its rider since that state, the rider stands where the server puts it, up to what the precision of the state leaves open."""
+        truth, guess = MatchReport.steps(server, "pushed"), MatchReport.steps(player, "known")
+        shared = [key for key in sorted(guess) if key in truth]
+        if not shared:
+            self.problems.append("The server and the player wrote no step of the same rider.")
+            return
+
+        commanded = {key for key in shared if truth[key][2] == guess[key][2]}
+        calm = {key for key in commanded if not truth[key][3]}
+        told = [key for key in shared if all((key[0], step) in calm for step in range(guess[key][3] + 1, key[1] + 1))]
+        errors = [max(abs(truth[key][0] - guess[key][0]), abs(truth[key][1] - guess[key][1])) for key in told]
+        limit = MatchReport.place_limit()
+        wrong = [key for key, error in zip(told, errors, strict=True) if error > limit]
+        self.expect(
+            len(commanded) >= len(shared) * MatchReport.COMMANDED, f"The server ran {len(shared) - len(commanded)} of {len(shared)} steps without the command of the player, which came too late."
+        )
+        self.expect(len(told) >= len(shared) * MatchReport.TOLD, f"The player could know only {len(told)} of {len(shared)} steps, so the match does not show a prediction.")
+        if wrong:
+            self.problems.append(
+                f"The player predicted {len(wrong)} of {len(told)} steps wrong that it could know, first the step {wrong[0][1]}, by up to {max(errors):.3f} units and with a limit of {limit:.3f}."
+            )
+
+        leads = sorted(key[1] - guess[key][3] for key in shared)
+        lead, most = leads[len(leads) // 2], self.lead_limit(player)
+        self.expect(lead <= most, f"The player runs {lead} steps ahead of the newest state of the server, and its network explains {most}.")
+        self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}"
+
+    @staticmethod
+    def steps(device: MatchDevice, last: str) -> dict[tuple[int, int], tuple]:
+        """The place, the command and one more value of each step of each rider that a device followed."""
+        return {(fact["object"], fact["first"] + index): values for fact in device.of("track") for index, values in enumerate(zip(fact["x"], fact["y"], fact["commands"], fact[last], strict=True))}
+
+    @staticmethod
+    def place_limit() -> float:
+        """The state rounds the place and the speed to half their precision, and a rider that slides on carries the error of its speed through every step after it."""
+        return MatchReport.PLACE / 2 + MatchReport.SPEED / 2 / (1 - MatchReport.SLIDE) + MatchReport.PRINTED
+
+    def lead_limit(self, player: MatchDevice) -> int:
+        """The newest state is as old as its way to the player, and a command leaves as early as its way back takes with twice the jitter, so both make a round trip."""
+        trips = sorted(fact["roundTrip"] for fact in player.of("track") if "roundTrip" in fact)
+        jitter = player.of("done")[0]["network"]["jitter"] if player.of("done") else 0
+        trip = trips[len(trips) // 2] if trips else 0
+        return math.ceil((trip + 2 * jitter) * MatchReport.STEP_RATE) + MatchReport.MARGIN + MatchReport.ROUNDING + MatchReport.FRAMES

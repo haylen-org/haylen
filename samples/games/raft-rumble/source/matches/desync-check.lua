@@ -4,8 +4,9 @@ local snapshots = require('haylen.snapshots')
 local DesyncCheck = {interval = 60}
 DesyncCheck.__index = DesyncCheck
 
-function DesyncCheck.new(peer)
-    return setmetatable({peer = peer, next = 0, own = {}, waiting = {}, heard = {}}, DesyncCheck)
+-- Takes the peer of the match and, for a check of the match, a watcher that hears every final state.
+function DesyncCheck.new(peer, watcher)
+    return setmetatable({peer = peer, watcher = watcher, next = 0, own = {}, waiting = {}, heard = {}}, DesyncCheck)
 end
 
 -- Notes the state of a step right after its save. A step that plays again notes its new state.
@@ -21,6 +22,9 @@ function DesyncCheck:send(players, confirmed)
         local step = self.next
         self.next = step + self.interval
         self.waiting[step] = {}
+        if self.watcher then
+            self.watcher:confirmed(step, self.own[step])
+        end
         for player in pairs(players) do
             if player ~= self.peer.localPlayer then
                 self.waiting[step][player] = true

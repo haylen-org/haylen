@@ -740,6 +740,46 @@ An app that runs well can still keep its process after the person closes it, or 
 
 The check reaches the window through the accessibility of macOS. So the app that runs it, such as the terminal, needs the permission "Accessibility" in "Privacy & Security" of System Settings, and the check names that setting when macOS refuses it. The app comes to the front while it runs, so the check runs on a Mac that nobody uses at the time, such as a machine of continuous integration.
 
+## The check of matches between machines
+
+The tests of the network play every player inside one machine, over a network that the engine simulates. A match between real machines also crosses their sockets, their clocks and the numbers of their processors. The script `check-matches.py` of [Haylen Raft](../../samples/games/raft-rumble/README.md) plays the three [models of multiplayer](../network/multiplayer.md) there and compares what each device saw:
+
+```sh
+uv run samples/games/raft-rumble/tools/check-matches.py --address "$ADDRESS" \
+    --server "ssh -tt studio haylen-server raft-rumble --tick-rate 60 -- {arguments}" \
+    --host "ssh -tt studio haylen-headless raft-rumble -- {arguments}" \
+    --player "studio/headless=ssh -tt studio haylen-headless raft-rumble -- {arguments}" \
+    --player "here/android=./haylen app run samples/games/raft-rumble --target android --device emulator-5554 -- {arguments}" \
+    --player "here/page=./haylen app check samples/games/raft-rumble --target web --graphics-api webGl2 --until-quit --json -- {arguments}" \
+    --cleanup "adb -s emulator-5554 uninstall com.haylen.app.raft"
+```
+
+| Option | What it takes |
+| --- | --- |
+| `--address` | The address of the server, as the players reach it. The logs and the terminal show `<server>` in its place. |
+| `--server` | The command that runs the server of the game. |
+| `--host` | The command that runs the player who hosts the duels and the parties. |
+| `--player` | A device that plays, as `<machine>/<name>=<command>`. The devices of one machine play in turns, and those of different machines play together. The option repeats. |
+| `--cleanup` | A command that runs at the end, also after a failure, such as the one that uninstalls the app. The option repeats. |
+| `--mode` | A mode to play, `duel`, `party` or `arena`, instead of all three. The option repeats. |
+| `--network` | A simulated network, `wifi`, `mobile` or `poor`, instead of `mobile` and `poor`. The option repeats. |
+| `--seconds` | The seconds of each match, 45 by default. |
+| `--output` | The folder of the logs, `build/matches` by default. |
+
+The commands start any device that writes the log of the app to its output, on this machine or on another one through `ssh`. Each one holds `{arguments}` where the launch arguments of the game go. The option `-tt` of `ssh` ends the command of the other machine with the connection.
+
+1. The script starts the server and asks each of its four ports for an answer. A port that does not answer ends the check with a sentence that names it, before any match.
+2. It plays each mode under each network. Every player rides as a bot, and the player who joins simulates the network on top of the real one.
+3. In a duel, both sides hold the same hash in every step that no command changes any more, and the player had to play steps again at least once.
+4. In a party and in the arena, a state that reached the player holds every field that the host had in the same step. A place may differ by its precision, 0.05 units.
+5. In the arena, the player predicts each step from the newest state of the server that it holds. Where nobody pushed the rider since that state and every command arrived in time, the rider must stand where the server puts it.
+6. A device that logs an error, ends early or shares too few steps fails the check too.
+7. It ends every command that it started and runs the cleanup commands, also when a match fails, and exits with a failure when anything was wrong.
+
+The limits of the prediction come from the match, not from a measurement. The state rounds a place to 0.025 units and a speed to 0.0025 units a step, and a sliding rider keeps 0.945 of its speed in each step, so a right prediction is off by at most `0.025 + 0.0025 / (1 - 0.945)` units, which with the rounding of the log is 0.071. The player runs ahead of the newest state by the round trip, twice the jitter of the simulated network and five steps for the margin, the frames and the rounding, and the middle one of its leads must not pass that sum.
+
+The address decides which permission a phone needs. A server with a public address needs none on any system. A private address, such as `192.168.1.20`, needs [the permission of the local network](../network/networking.md#permission-to-reach-the-local-network), for which this game has no plugin, so an Android app that targets API level 37 plays the check with a public address.
+
 ## The tests of a plugin
 
 The engine part of a plugin is tested on its own, without an engine, a window or a device, through the test kit `haylen::test` that every SDK installs. The [fakes](contract.md#the-fakes-of-the-test-kit) of the kit stand in for the services that the part requires, and `test::PluginHarness` runs the part the way an engine runs it: it calls the entry of the part, hands every requirement and every wrapped service the object that the test provides, starts the part, runs the hooks of a stage as frames, finds the services that the part provides and stops it when the test ends. A failure of the part, a required service that the test provides no object of and a stage that the part adds no hook to throw with a sentence that names them. The desktop SDK also carries GoogleTest with its main function in its library `haylen-test`, which `haylen::test` links, so a plugin downloads nothing to test its part.

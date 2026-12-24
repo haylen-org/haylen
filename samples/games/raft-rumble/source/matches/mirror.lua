@@ -59,9 +59,17 @@ function Mirror:read(player, data)
     elseif kind == 'W' then
         return self:welcome(data)
     elseif kind == 'S' then
-        return not self.state or (pcall(self.state.read, self.state, player, data:sub(2)))
+        return not self.state or self:readState(player, data:sub(2))
     end
     return self.state ~= nil and self.time:hear(player, data)
+end
+
+function Mirror:readState(player, packet)
+    local read = pcall(self.state.read, self.state, player, packet)
+    if read and self.watcher then
+        self.watcher:heard(self)
+    end
+    return read
 end
 
 function Mirror:welcome(data)
