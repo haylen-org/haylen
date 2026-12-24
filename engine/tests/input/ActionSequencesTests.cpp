@@ -156,6 +156,7 @@ TEST_F(ActionSequencesTest, ReplaysTheMasksOfARecording) {
     for (int index = 0; index < 4; ++index) {
         step({"attack"});
         EXPECT_FALSE(map.isStepPressed("attack"));
+        EXPECT_FLOAT_EQ(map.getValue("attack"), 0.0F);
         playback->advance();
     }
 
