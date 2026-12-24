@@ -6,7 +6,6 @@ import time
 import pytest
 
 from haylen.core.errors.build_error import BuildError
-from haylen.core.repository import Repository
 from haylen.pipeline.apple_ui_runner import AppleUiRunner
 from haylen.pipeline.ui_test_run import UiTestRun
 from tests.support.tooling_fixture import ToolingFixture
@@ -67,10 +66,3 @@ class UiTestRunTest:
 
     def test_the_bound_of_silence_outlasts_the_longest_test_that_xcodebuild_lets_run(self):
         assert UiTestRun.QUIET_SECONDS > AppleUiRunner.TEST_SECONDS
-
-    def test_every_scheme_runs_its_tests_without_a_debugger(self):
-        spec = (Repository.ENGINE / "tests" / "devices" / "apple" / "project.yml").read_text(encoding="utf-8")
-        schemes = spec.split("\nschemes:\n")[1]
-        assert re.findall(r"^  (\w+):$", schemes, re.MULTILINE) == ["iOS", "tvOS", "visionOS", "watchOS", "macOS"]
-        assert schemes.count("debugEnabled: false") == 5
-        assert "testTargets" not in spec

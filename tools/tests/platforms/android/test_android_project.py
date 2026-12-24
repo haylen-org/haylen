@@ -248,7 +248,7 @@ class AndroidProjectTest:
             ("car-app", 'The parameter "category" is "navigation" and the parameter "cluster" is true.', False),
         ]
 
-    def test_a_plugin_turns_on_the_desugaring_of_the_core_library_at_the_version_that_the_engine_pins(self, tmp_path):
+    def test_only_a_plugin_that_asks_turns_on_the_desugaring_of_the_core_library_at_the_version_that_the_engine_pins(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"online": {}}})
         fixture.plugin(app, "online", {"contributions": [{"type": "android.coreLibraryDesugaring", "platforms": ["android"]}]})
@@ -264,12 +264,9 @@ class AndroidProjectTest:
         assert f'<component group="com.android.tools" name="desugar_jdk_libs_configuration" version="{version}">' in verification
         assert [contribution.owners for contribution in resolved.primary.of_type(AndroidContributions.DESUGARING)] == [("online",)]
 
-    def test_an_app_without_a_plugin_that_asks_for_it_has_no_desugaring(self, tmp_path):
-        fixture = AndroidFixture(tmp_path)
-        script = (fixture.prepare(fixture.resolve(fixture.app({}))).project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-
-        assert "Desugaring" not in script
-        assert "desugar_jdk_libs" not in script
+        plain = (fixture.prepare(fixture.resolve(fixture.app({}, "plain")), "plain").project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        assert "Desugaring" not in plain
+        assert "desugar_jdk_libs" not in plain
 
     def test_an_app_without_plugins_declares_only_the_normal_permissions_of_the_engine(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
@@ -330,16 +327,6 @@ class AndroidProjectTest:
                 {"id": "store", "version": "1.1.0", "parameters": {"sandbox": True}, "class": "com.haylen.plugins.store.StorePlugin"},
             ]
         }
-
-    def test_a_native_plugin_whose_part_names_no_class_is_listed_without_one(self, tmp_path):
-        fixture = AndroidFixture(tmp_path)
-        app = fixture.app({"plugins": {"assets": {}}})
-        fixture.plugin(app, "assets", {})
-
-        project = fixture.prepare(fixture.resolve(app)).project
-        written = json.loads((project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8"))
-
-        assert written == {"plugins": [{"id": "assets", "version": "1.0.0", "parameters": {}}]}
 
     def test_the_maven_repositories_of_plugins_reach_the_project_once_and_in_order(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

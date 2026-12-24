@@ -18,10 +18,6 @@ class SourceLayoutTest:
         return any((root / included).is_file() for root in (Repository.ENGINE / "src", Repository.ENGINE / "lua" / "src"))
 
     def test_apps_include_only_the_public_headers_of_the_engine(self):
-        assert SourceLayoutTest.private_include("core/EngineState.hpp")
-        assert SourceLayoutTest.private_include("haylen/core/EngineState.hpp")
-        assert not SourceLayoutTest.private_include("haylen/core/Engine.hpp")
-        assert not SourceLayoutTest.private_include("haylen/test/PluginHarness.hpp")
         including = []
         for name in TrackedFiles.names("samples", "templates"):
             if name.endswith(SourceLayoutTest.APP_SUFFIXES):

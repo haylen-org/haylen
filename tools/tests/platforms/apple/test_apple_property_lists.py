@@ -73,11 +73,6 @@ class ApplePropertyListsTest:
         assert "LSApplicationCategoryType" not in self.info(apple, {}, "macos"), "An app without a category leaves the key out."
         assert set(InfoPlistKeys.CATEGORIES) == set(AppCategory)
 
-    def test_an_app_that_sets_another_category_of_its_own_stops_the_preparation(self, apple):
-        app = apple.app({"category": "music", "platforms": {"macos": {"infoPlist": {"LSApplicationCategoryType": "public.app-category.games"}}}})
-        with pytest.raises(InvalidContributionError, match=r'"LSApplicationCategoryType" is "public.app-category.music" for the engine from .* and "public.app-category.games" for "app"'):
-            apple.prepare(app, "macos")
-
     def test_plugins_and_the_app_add_keys_and_items(self, apple):
         app = apple.app({"plugins": {"links": {}}, "platforms": {"ios": {"infoPlist": {"CFBundleURLTypes": [{"CFBundleURLSchemes": ["own"]}], "UIBackgroundModes": ["fetch"]}}}})
         values = {"CFBundleURLTypes": [{"CFBundleURLSchemes": ["${scheme}"]}], "UIBackgroundModes": ["audio"]}

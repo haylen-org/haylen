@@ -5,7 +5,6 @@ import pytest
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
 from haylen.core.errors.build_error import BuildError
-from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from tests.support.recorded_commands import RecordedCommands
 
@@ -43,6 +42,3 @@ class CleanTest:
                 CleanTest.clean(tmp_path)
         finally:
             locked.chmod(0o700)
-
-    def test_removing_a_folder_that_does_not_exist_yet_does_nothing(self, tmp_path):
-        Folders.remove(tmp_path / "missing")

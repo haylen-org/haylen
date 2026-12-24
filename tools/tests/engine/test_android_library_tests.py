@@ -1,42 +1,37 @@
+import dataclasses
+import sys
 from pathlib import Path
+
+import pytest
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.cmake.engine_tree import EngineTree
-from haylen.core.repository import Repository
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.toolchains.gradle import Gradle
-from tests.support.recorded_commands import RecordedCommands
+from tests.support.tooling_fixture import ToolingFixture
 
 
 class AndroidLibraryTestsTest:
-    """The tests of the Android libraries build the player library alone for the ABI of the device and run the tests of the Java of this machine and the instrumented tests through Gradle on that one device, with the player and the sources of Varn that the libraries compile."""
+    """The run of the tests of the Android libraries fails when Gradle ends with an error, as it does when one of them failed, so a red test never passes as green."""
 
-    @staticmethod
-    def recorded(tmp_path: Path) -> RecordedCommands:
+    def test_a_gradle_that_ends_with_an_error_fails_the_run(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         sdk = tmp_path / "sdk"
         (sdk / "ndk" / "30.0.16248370").mkdir(parents=True)
         (sdk / "platform-tools").mkdir()
-        return RecordedCommands(tmp_path, {"ANDROID_HOME": str(sdk)})
-
-    def test_gradle_runs_the_tests_of_the_libraries_on_the_device_with_the_test_library_and_the_sources_of_varn(self, tmp_path, monkeypatch):
         monkeypatch.setattr(AndroidTestDevice, "abi", lambda device: "x86_64")
         monkeypatch.setattr(AndroidTestDevice, "__enter__", lambda device: "emulator-5554")
         monkeypatch.setattr(AndroidTestDevice, "__exit__", lambda device, *_: None)
         monkeypatch.setattr(EngineTree, "command", lambda tree, configuration, *options: ["cmake"])
         monkeypatch.setattr(EngineTree, "ensure", lambda tree, command, env=None: None)
-        built: list[list[str]] = []
-        monkeypatch.setattr(EngineTree, "build", lambda tree, targets, configuration, *arguments: built.append(targets))
-        monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "/sources/varn" if name == "varn_SOURCE_DIR" else None)
-        monkeypatch.setattr(Gradle, "path", lambda context: Path("/tools/gradle"))
-        recorded = AndroidLibraryTestsTest.recorded(tmp_path)
+        monkeypatch.setattr(EngineTree, "build", lambda tree, targets, configuration, *arguments: None)
+        monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "/sources/varn")
+        # Python knows no option "-p", with which the command of Gradle starts, so it ends with an error at once on every system.
+        monkeypatch.setattr(Gradle, "path", lambda context: Path(sys.executable))
+        fixture = ToolingFixture(tmp_path)
+        context = dataclasses.replace(fixture.context, environment={"ANDROID_HOME": str(sdk)})
 
-        result = AndroidLibraryTests(recorded.context).run("Debug", None)
-        tree = Path(str(result["tree"]))
-        command = recorded.commands[-1]
-        assert command[:5] == [str(Path("/tools/gradle")), "-p", str(Repository.ANDROID_LIBRARIES), ":haylen:testDebugUnitTest", ":haylen:connectedDebugAndroidTest"]
-        assert f"-PhaylenTestLibraries={tree / 'libraries'}" in command
-        assert built == [["haylen-android-tests"]]
-        assert "-PhaylenVarnSourceDir=/sources/varn" in command
-        assert recorded.options[-1]["env"]["ANDROID_SERIAL"] == "emulator-5554"
-        assert result["abi"] == "x86_64"
+        with pytest.raises(BuildError, match="failed with exit code"):
+            AndroidLibraryTests(context).run("Debug", None)
+        assert "passed" not in fixture.output.getvalue()

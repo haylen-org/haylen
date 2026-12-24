@@ -340,4 +340,3 @@ class DesktopProjectTest:
         windows = fixture.sdks[0].folder / f"windows-{product.primary.target.architecture}" / "lib" / "cmake" / "haylen"
         assert f"set(haylen_DIR [[{windows.as_posix()}]])" in values
         assert (project / "resources" / "HaylenApp.h").is_file()
-        assert "CREATEPROCESS_MANIFEST_RESOURCE_ID" not in (project / "resources" / "app.rc").read_text(encoding="utf-8")

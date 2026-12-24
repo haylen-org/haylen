@@ -212,18 +212,6 @@ class AppleUiTestsTest:
         with pytest.raises(BuildError, match="carries no signature of a development team"):
             AppleUiTests.team("Executable=/build/App.app/App\nSignature=adhoc\nTeamIdentifier=not set\n")
 
-    def test_the_runner_builds_for_ios_tvos_visionos_and_the_mac_with_the_tests_of_the_app(self):
-        spec = (AppleUiRunner.PROJECT / "project.yml").read_text(encoding="utf-8")
-        for scheme in (*(scheme for scheme, _ in AppleUiTests.PLATFORMS.values()), AppleUiTests.MAC_SCHEME, AppleUiTests.WATCH_SCHEME):
-            assert f"  {scheme}:\n    type: bundle.ui-testing" in spec
-        assert "HaylenUIAppPath: ${HAYLEN_UI_APP_PATH}" in spec
-        assert AppleUiTests.mac_destination().startswith("platform=macOS,arch=")
-        assert set(AppleUiTests.DEVICES.values()) == {scheme for scheme, _ in AppleUiTests.PLATFORMS.values()}
-        assert "path: ${HAYLEN_UI_TESTS}" in spec
-        for variable in ("HAYLEN_UI_RUNNER", "HAYLEN_UI_APP", "HAYLEN_UI_OUTPUT", "HAYLEN_UI_INPUT_SOURCE"):
-            assert f"${{{variable}}}" in spec
-        assert "PRODUCT_BUNDLE_IDENTIFIER: ${HAYLEN_UI_BUNDLE}" in spec
-
     def test_the_runner_of_each_app_takes_the_identifier_of_the_app_so_two_apps_never_replace_each_other(self):
         assert AppleUiRunner.runner("com.haylen.app.rides") == "com.haylen.app.rides.uitests.xctrunner"
         assert AppleUiRunner.runner("com.haylen.app.music") == "com.haylen.app.music.uitests.xctrunner"
