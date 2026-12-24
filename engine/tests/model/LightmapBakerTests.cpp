@@ -191,7 +191,7 @@ TEST_F(LightmapBakerTest, KeepsTheLightOfAClosedRoom) {
     write(walls, {0.2F, 0.1F, -0.1F});
     const std::string source = readFile("models/room.glb");
     for (const auto& [bounces, factor] : {std::pair{"0", 1.0F}, std::pair{"16", 2.0F}}) {
-        ASSERT_EQ(run("models/lit.glb", {"--bounces", bounces}), 0) << errors.str();
+        ASSERT_EQ(run("models/lit.glb", {"--density", "8", "--samples", "64", "--bounces", bounces}), 0) << errors.str();
         const Lit lit = read("models/lit.glb");
         ASSERT_FALSE(lit.model.nodes[1].light) << "The lamp lights the room again beside its lightmap.";
         float sum = 0.0F;
@@ -358,8 +358,8 @@ TEST_F(LightmapBakerTest, ShowsEachSideOfARoomInItsFaceOfTheReflection) {
 
 TEST_F(LightmapBakerTest, WritesTheSameBytesOnAnyCountOfThreads) {
     write({{.corner = {-1.0F, 0.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 0.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}}}, {0.0F, 1.0F, 0.0F});
-    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
-    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
+    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--density", "8", "--samples", "64", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
+    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--density", "8", "--samples", "64", "--sky-color", "#87B5E0", "--directional", "--light-probes", "--reflection-probes", "--probe-resolution", "16"}), 0) << errors.str();
     EXPECT_TRUE(readFile("models/one.glb") == readFile("models/many.glb"));
 
     // A lit scene lost the lights that it was baked from, so it bakes no more.
