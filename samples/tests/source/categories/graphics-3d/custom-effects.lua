@@ -15,6 +15,9 @@ CustomEffects.bounds = m.box3d({-1.3, 0, -1.7}, {1.3, 1.2, 0.7})
 CustomEffects.yaw = math.rad(-24)
 CustomEffects.pitch = math.rad(22)
 
+-- The middle of the crate, which stands far behind the ball under the line, so the line cuts through both and the fog shows on the one and hardly on the other.
+CustomEffects.crate = m.vec3(0.45, 0.275, -1.3)
+
 -- The effects that the stepper picks, each with the names of the post effects that the right camera runs.
 CustomEffects.choices = {
     {id = 'both', text = 'Glow and fog', effects = {'glow', 'fog'}},
@@ -23,8 +26,8 @@ CustomEffects.choices = {
     {id = 'none', text = 'None', effects = {}},
 }
 
--- The haze of the fog, a pale blue of the sky of the stage, and the seconds of one half of a pulse of the glow.
-CustomEffects.fogColor = '#C9D6E3'
+-- The haze of the fog, a blue darker than the plinth, so what it hazes keeps its shape, and the seconds of one half of a pulse of the glow.
+CustomEffects.fogColor = '#9DB3CC'
 CustomEffects.pulseSeconds = 0.9
 
 function CustomEffects:enter()
@@ -33,24 +36,24 @@ function CustomEffects:enter()
     local world = self:renderWorld()
     local lamp = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09, widthSegments = 32, heightSegments = 16}))
     local post = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.03, bottomRadius = 0.04, height = 1, radialSegments = 24}))
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.35, widthSegments = 64, heightSegments = 32})), materials = {self:material('body')}, transform = m.compose({-0.7, 0.35, 0.3})})
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.35, 0.4, -0.35}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90)))})
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(0.55, 0.55, 0.55), radius = 0.04})), materials = {self:material('wood')}, transform = m.compose({-0.45, 0.275, -1.3}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(20)))})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.35, widthSegments = 64, heightSegments = 32})), materials = {self:material('body')}, transform = m.compose({-0.2, 0.35, 0.3})})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({-0.95, 0.4, -0.05}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90)))})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(0.55, 0.55, 0.55), radius = 0.04})), materials = {self:material('wood')}, transform = m.compose(CustomEffects.crate, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(20)))})
     for _, place in ipairs({m.vec3(0.95, 0, 0.4), m.vec3(0.95, 0, -0.6), m.vec3(0.95, 0, -1.5)}) do
         world:add({mesh = post, materials = {self:material('metal')}, transform = m.compose({place.x, 0.5, place.z})})
         world:add({mesh = lamp, materials = {self:material('good', {emissive = 8})}, transform = m.compose({place.x, 1.08, place.z}), castsShadows = false})
     end
 
     self.glow = graphics3d.newPostMaterial(assets.shader('shaders/post-glow.shader'), {stage = 'lens', passes = {{features = {'bright'}, scale = 4}, {features = {'blur'}, scale = 4}, {}}, threshold = 1, strength = 0.6})
-    self.fog = graphics3d.newPostMaterial(assets.shader('shaders/post-fog.shader'), {stage = 'display', color = CustomEffects.fogColor, density = 0.5, start = 2.5, frost = 0.6})
+    self.fog = graphics3d.newPostMaterial(assets.shader('shaders/post-fog.shader'), {stage = 'display', color = CustomEffects.fogColor, density = 0.5, start = 3.5, frost = 0.25})
     graphics3d.addPostEffect('glow', self.glow, {owner = self})
     graphics3d.addPostEffect('fog', self.fog, {owner = self})
     self.choice = CustomEffects.choices[1]
     self.strength = 0.6
     self:applyPost()
 
-    self:label({text = 'Lamps', at = m.vec3(0.95, 1.2, 0.4), around = CustomEffects.bounds})
-    self:label({text = 'Far crate', at = m.vec3(-0.45, 0.6, -1.3), around = CustomEffects.bounds})
+    self:label({text = 'Lamps', at = m.vec3(0.95, 1.08, 0.4), around = m.box3d({0.86, 0.95, -1.6}, {1.04, 1.2, 0.5})})
+    self:label({text = 'Far crate', at = CustomEffects.crate + m.vec3(0, 0.275, 0), around = m.box3d(CustomEffects.crate - m.vec3(0.36, 0.275, 0.36), CustomEffects.crate + m.vec3(0.36, 0.275, 0.36)), side = 'above'})
     local stepperItems = {}
     for _, choice in ipairs(CustomEffects.choices) do
         stepperItems[#stepperItems + 1] = {id = choice.id, text = choice.text}
@@ -64,8 +67,8 @@ function CustomEffects:enter()
             ui.formField{label = 'Glow strength', ui.slider{id = 'strength', min = 0, max = 2, step = 0.05, value = self.strength, showValue = true, onChange = function(event) self:setStrength(event.value) end}},
             ui.toggle{id = 'pulse', text = 'Pulse the glow', onChange = function(event) self:setPulse(event.checked) end},
             ui.formField{label = 'Fog density', ui.slider{id = 'density', min = 0, max = 2, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self.fog.density = event.value end}},
-            ui.formField{label = 'Fog start, meters', ui.slider{id = 'start', min = 0, max = 5, step = 0.1, value = 2.5, showValue = true, onChange = function(event) self.fog.start = event.value end}},
-            ui.formField{label = 'Frost', ui.slider{id = 'frost', min = 0, max = 1, step = 0.05, value = 0.6, showValue = true, onChange = function(event) self.fog.frost = event.value end}},
+            ui.formField{label = 'Fog start, meters', ui.slider{id = 'start', min = 0, max = 5, step = 0.1, value = 3.5, showValue = true, onChange = function(event) self.fog.start = event.value end}},
+            ui.formField{label = 'Frost', ui.slider{id = 'frost', min = 0, max = 1, step = 0.05, value = 0.25, showValue = true, onChange = function(event) self.fog.frost = event.value end}},
         },
     })
 end
