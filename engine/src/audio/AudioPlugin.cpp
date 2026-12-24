@@ -150,8 +150,17 @@ void AudioPlugin::start(core::Engine& engine) {
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
-        settings.emplace("audio", [&output](core::Json stored) { return captureBuses(output, std::move(stored)); }, [&output](const core::Json& stored) { applyBuses(output, stored); });
+        // clang-format off
+        settings.emplace("audio", [this, &output](core::Json stored) {
+            storedBuses = captureBuses(output, std::move(stored));
+            return storedBuses;
+        }, [this, &output](const core::Json& stored) {
+            applyBuses(output, stored);
+            storedBuses = stored;
+        });
+        // clang-format on
         settings->add(sections);
+        busConnection = core::ScopedConnection(output.busAdded.connect([this, &output](Mixer::BusId bus) { applyBus(output, bus, storedBuses); }));
     }
 }
 
@@ -165,42 +174,49 @@ Sound AudioPlugin::readSound(assets::Manager::Request& request) const {
     return Sound::decode(decoders, std::make_shared<io::MemoryReader>(std::move(bytes)), request.path);
 }
 
+core::Json AudioPlugin::readGroup(const core::Json& stored, std::string_view group, core::Json::value_t type) {
+    core::Json values = storage::JsonSettingsSection::readField(stored, "audio", group, core::Json::value_t::object);
+    if (values.is_null()) {
+        return core::Json::object();
+    }
+
+    const std::string section = std::format("audio.{}", group);
+    for (const auto& [bus, value] : values.items()) {
+        static_cast<void>(storage::JsonSettingsSection::readField(values, section, bus, type));
+    }
+
+    return values;
+}
+
 core::Json AudioPlugin::captureBuses(const Mixer& source, core::Json stored) {
-    core::Json volumes = storage::JsonSettingsSection::readField(stored, "audio", "volume", core::Json::value_t::object);
-    core::Json muted = storage::JsonSettingsSection::readField(stored, "audio", "muted", core::Json::value_t::object);
-    if (volumes.is_null()) {
-        volumes = core::Json::object();
-    }
-
-    if (muted.is_null()) {
-        muted = core::Json::object();
-    }
-
+    core::Json volumes = readGroup(stored, kVolumes, core::Json::value_t::number_float);
+    core::Json muted = readGroup(stored, kMuted, core::Json::value_t::boolean);
     for (const Mixer::BusId bus : source.getBuses()) {
         const std::string& name = source.getBusName(bus);
         volumes[name] = core::JsonNumber::fromFloat(source.getBusVolume(bus));
         muted[name] = source.isBusMuted(bus);
     }
 
-    stored["volume"] = std::move(volumes);
-    stored["muted"] = std::move(muted);
+    stored[kVolumes] = std::move(volumes);
+    stored[kMuted] = std::move(muted);
     return stored;
 }
 
 void AudioPlugin::applyBuses(Mixer& target, const core::Json& stored) {
-    const core::Json volumes = storage::JsonSettingsSection::readField(stored, "audio", "volume", core::Json::value_t::object);
-    const core::Json muted = storage::JsonSettingsSection::readField(stored, "audio", "muted", core::Json::value_t::object);
+    const core::Json buses{{kVolumes, readGroup(stored, kVolumes, core::Json::value_t::number_float)}, {kMuted, readGroup(stored, kMuted, core::Json::value_t::boolean)}};
     for (const Mixer::BusId bus : target.getBuses()) {
-        const std::string& name = target.getBusName(bus);
-        const core::Json volume = volumes.is_null() ? core::Json() : storage::JsonSettingsSection::readField(volumes, "audio.volume", name, core::Json::value_t::number_float);
-        if (!volume.is_null()) {
-            target.setBusVolume(bus, core::JsonNumber::toFloat(volume));
-        }
+        applyBus(target, bus, buses);
+    }
+}
 
-        const core::Json mute = muted.is_null() ? core::Json() : storage::JsonSettingsSection::readField(muted, "audio.muted", name, core::Json::value_t::boolean);
-        if (!mute.is_null()) {
-            target.setBusMuted(bus, mute.get<bool>());
-        }
+void AudioPlugin::applyBus(Mixer& target, Mixer::BusId bus, const core::Json& stored) {
+    const std::string& name = target.getBusName(bus);
+    if (const auto volumes = stored.find(kVolumes); volumes != stored.end() && volumes->contains(name)) {
+        target.setBusVolume(bus, core::JsonNumber::toFloat(volumes->at(name)));
+    }
+
+    if (const auto muted = stored.find(kMuted); muted != stored.end() && muted->contains(name)) {
+        target.setBusMuted(bus, muted->at(name).get<bool>());
     }
 }
 
@@ -220,6 +236,8 @@ void AudioPlugin::stop(core::Engine&) {
     listeners.clear();
     deviceConnection.disconnect();
     bufferingConnection.disconnect();
+    busConnection.disconnect();
+    storedBuses = core::Json::object();
     if (settings) {
         settings->remove();
         settings.reset();

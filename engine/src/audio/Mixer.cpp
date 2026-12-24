@@ -704,6 +704,10 @@ Mixer::BusId Mixer::addBus(const std::string& name, BusId parent, const core::Li
     const BusId id = bus.id;
     bus.owner = owner;
     bus.ending = owner.onEnd([kept = state.get(), id] { kept->removeBus(kept->getBus(id)); });
+    if (previous == nullptr) {
+        busAdded.emit(id);
+    }
+
     return id;
 }
 

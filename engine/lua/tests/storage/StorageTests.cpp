@@ -252,6 +252,26 @@ TEST(StorageTest, KeepsBusesWhoseNamesHoldDotsApart) {
     EXPECT_NE(fixture.lua("preferences.set('audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"audio.muted.voice\" has a value of the wrong type."), std::string::npos);
 }
 
+// A scene adds the bus of its voices long after the settings applied at the start, and leaving the scene takes the bus away again.
+TEST(StorageTest, ABusThatTheAppAddsLaterTakesItsStoredValues) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        preferences = require('haylen.preferences')
+        audio = require('haylen.audio')
+        preferences.set('audio', {volume = {voice = 0.25}, muted = {voice = true}})
+        preferences.apply()
+        audio.addBus('voice')
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return audio.busVolume('voice') .. ' ' .. tostring(audio.busMuted('voice'))"), "0.25 true");
+    EXPECT_EQ(fixture.lua("preferences.capture() return preferences.get('audio.volume.voice')"), "0.25");
+
+    // What the person chose last comes back with the bus, and a bus that stays away keeps its stored values.
+    EXPECT_EQ(fixture.lua("audio.setBusVolume('voice', 0.5) preferences.capture() audio.removeBus('voice') preferences.capture() return preferences.get('audio.volume.voice')"), "0.5");
+    EXPECT_EQ(fixture.lua("audio.addBus('voice') return audio.busVolume('voice')"), "0.5");
+}
+
 TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
     test::LuaFixture fixture;
     // clang-format off

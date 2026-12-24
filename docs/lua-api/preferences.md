@@ -170,10 +170,10 @@ preferences.save()
 
 #### preferences.apply()
 
-Applies the engine preferences that are stored under the keys of the table above, and hands the sections that plugins add what the preferences hold under their keys. Call it at startup, after you create your own buses and load the default action map, so the stored choices override the defaults.
+Applies the engine preferences that are stored under the keys of the table above, and hands the sections that plugins add what the preferences hold under their keys. Call it at startup, after you load the default action map, so the stored choices override the defaults.
 
 - A missing key leaves the current state alone.
-- Buses that the app has not created yet are skipped.
+- A bus that the app adds later, such as one that a scene adds, takes the volume and the mute stored for it as it is added.
 - A stored action map replaces the current one. An invalid one raises the errors of [`input.loadActions`](input.md#inputloadactionsdocument).
 - A stored value of the wrong type raises `The preference "<key>" has a value of the wrong type.`.
 - A bus value of the wrong type in `audio.volume` or `audio.muted` raises `The preference "<key>.<bus>" has a value of the wrong type.`, such as `audio.muted.voice`.
@@ -183,9 +183,9 @@ local audio = require('haylen.audio')
 local input = require('haylen.input')
 local preferences = require('haylen.preferences')
 
-audio.addBus('voices')
 input.loadActions('input.json')
 preferences.apply()
+audio.addBus('voices') -- Takes the volume that the player chose for it.
 ```
 
 ### Options menu example

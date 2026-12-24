@@ -455,6 +455,8 @@ class Mixer final {
     // Opens a tap on the master bus that holds `capacityFrames` frames between two reads and hears every frame the mix makes from then on, which is what the output plays, its mute included, and nothing while the output is stopped. Several taps hear the same frames. Throws `std::invalid_argument` for a capacity of 0 and `std::length_error` while `kMaxTaps` taps are open.
     [[nodiscard]] std::shared_ptr<Tap> tapMaster(std::size_t capacityFrames);
 
+    // Reports a bus that `addBus` added, besides one that takes the place of the bus of reloaded code and keeps its volume.
+    core::Signal<BusId> busAdded;
     core::Signal<DeviceEvent> deviceEventReceived;
     core::Signal<AudioBuffering> bufferingChanged;
 

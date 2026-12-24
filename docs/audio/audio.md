@@ -325,7 +325,7 @@ audio.setBusMuted('ui', true)
 audio.setBusVolume('master', 0, 1.5)
 ```
 
-The module [`haylen.preferences`](../lua-api/preferences.md) saves the volume and the mute of every bus. The function `preferences.capture()` stores them in the groups `audio.volume` and `audio.muted`, under the name of each bus, such as `audio.volume.music`. A bus whose name holds a dot keeps its own entry in the group too. The function `preferences.apply()` restores them, and it skips the buses that do not exist yet. So create your own buses before you call `preferences.apply()`.
+The module [`haylen.preferences`](../lua-api/preferences.md) saves the volume and the mute of every bus. The function `preferences.capture()` stores them in the groups `audio.volume` and `audio.muted`, under the name of each bus, such as `audio.volume.music`. A bus whose name holds a dot keeps its own entry in the group too. The function `preferences.apply()` restores them. A bus that the app adds later, such as one of a scene, takes its stored volume and mute as it is added.
 
 ```lua
 local audio = require('haylen.audio')
