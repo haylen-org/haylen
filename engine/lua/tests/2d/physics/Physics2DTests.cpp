@@ -97,7 +97,7 @@ TEST(Physics2DTest, SimulatesWorldsFromLua) {
     EXPECT_NE(fixture.lua("world:addJoint('fixed', hinge, bob, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(fixture.lua("world:raycast(m.ray2d({0, 0}, {1, 1}), {layer = 1})").find("Unknown option \"layer\""), std::string::npos);
     EXPECT_NE(fixture.lua("physics2d.world(require('haylen.nodes').newWorld(), {pixelsPerMeter = 0})").find("positive pixels per meter"), std::string::npos);
-    EXPECT_NE(fixture.lua("world:on('impact', function() end)").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("world:on('impact', function() end)").find("The 2D physics world has no event \"impact\". Its events are \"contactBegin\""), std::string::npos);
     EXPECT_NE(fixture.lua("physics2d.newBox({0, 10})").find("A physics box needs a positive, finite size."), std::string::npos);
     EXPECT_NE(fixture.lua("bob:addChild(physics2d.newBox({10, 10}), {density = -1})").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
     EXPECT_NE(fixture.lua("bob:addChild(physics2d.newSegment({0, 0}, {0.1, 0}))").find("A physics segment needs ends more than 0.005 meters apart."), std::string::npos);

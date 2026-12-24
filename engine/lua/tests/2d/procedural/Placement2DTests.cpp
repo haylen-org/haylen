@@ -37,7 +37,7 @@ TEST(Placement2DTest, PlacesKindsFromLua) {
     EXPECT_EQ(fixture.lua("return #done.entities == #result.entities and done.entities[5].x == result.entities[5].x"), "true");
 
     EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {}, size = 3})").find("Unknown option \"size\""), std::string::npos);
-    EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {{count = 1, shape = {kind = 'star'}}}})").find("kind"), std::string::npos);
+    EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {{count = 1, shape = {kind = 'star'}}}})").find("The option \"kind\" of \"place\" is invalid: unknown value 'star'."), std::string::npos);
     EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {{count = 1, shape = {radius = -1}}}})").find("A placement shape needs finite values and a size"), std::string::npos);
 }
 

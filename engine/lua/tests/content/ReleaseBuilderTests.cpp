@@ -23,6 +23,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Application.hpp"
+#include "support/Failure.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -215,9 +216,9 @@ TEST_F(ReleaseBuilderTest, FollowsAReleaseThatAStoreLaidOutInFoldersOfItsOwn) {
 
     // A folder that holds two releases, or none, names no release to follow.
     std::filesystem::copy_file(depot / "app" / haylen::content::ReleasePackage::kAppManifestFile, depot / "packs" / haylen::content::ReleasePackage::kAppManifestFile);
-    EXPECT_THROW(static_cast<void>(build(source, "third", "depot")), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(build(source, "third", "depot")); }), "The folder \"" + depot.generic_string() + "\" holds \"" + std::string(haylen::content::ReleasePackage::kAppManifestFile) + "\" more than once, so it holds more than one release. Name the folder of one release.");
     std::filesystem::create_directories(directory.getPath() / "empty");
-    EXPECT_THROW(static_cast<void>(build(source, "fourth", "empty")), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(build(source, "fourth", "empty")); }), "The folder \"" + (directory.getPath() / "empty").generic_string() + "\" holds no \"" + std::string(haylen::content::ReleasePackage::kAppManifestFile) + "\", so it holds no release to follow.");
 }
 
 TEST_F(ReleaseBuilderTest, BuildsTheSameBytesWithAndWithoutItsCache) {
@@ -278,11 +279,11 @@ TEST_F(ReleaseBuilderTest, RepacksShardsThatLostMostOfTheirBytes) {
 TEST_F(ReleaseBuilderTest, RefusesFoldersAndAppsItCannotBuild) {
     const haylen::io::MemoryPackage source("source", makeFiles());
     static_cast<void>(build(source, "release"));
-    EXPECT_THROW(static_cast<void>(build(source, "release")), std::invalid_argument) << "A release never builds over another one.";
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(build(source, "release")); }), "The release folder \"" + (directory.getPath() / "release").generic_string() + "\" exists already. Build into a new folder.");
 
     Files broken = makeFiles();
     broken["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "build": "one"})");
-    EXPECT_THROW(static_cast<void>(build(haylen::io::MemoryPackage("source", broken), "broken")), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(build(haylen::io::MemoryPackage("source", broken), "broken")); }), R"(The key "build" of "haylen.json" needs a whole number from 1 to 2100000000 that grows with every upload of the app, not "one".)");
 }
 
 TEST_F(ReleaseBuilderTest, StopsOnADamagedEarlierRelease) {

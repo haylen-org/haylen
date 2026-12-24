@@ -77,7 +77,7 @@ TEST_F(Navigation2DTest, FindsPathsAndSteersAgents) {
     EXPECT_NE(fixture.lua("grid:setWalkable({9, 9}, true)").find("outside the navigation grid"), std::string::npos);
     EXPECT_NE(fixture.lua("grid:setCost({0, 0}, 0)").find("at least 1"), std::string::npos);
     EXPECT_NE(fixture.lua("navigation2d.newAgent({speed = 3})").find("Unknown option \"speed\""), std::string::npos);
-    EXPECT_NE(fixture.lua("grid:smoothPath({{x = 'a'}})").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("grid:smoothPath({{x = 'a'}})").find("The field \"[1]\" of \"smoothPath\" is invalid: number expected, got string."), std::string::npos);
 }
 
 TEST_F(Navigation2DTest, SearchesGridsOfEveryLayout) {

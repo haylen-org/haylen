@@ -9,7 +9,6 @@
 #include <optional>
 #include <set>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -22,6 +21,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "support/Failure.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -157,7 +157,7 @@ TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
     std::filesystem::create_directories(taken.parent_path());
     test::TestFiles::write(taken, "other bytes");
 
-    EXPECT_THROW(static_cast<void>(publish("4")), std::runtime_error);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(publish("4")); }), "The tree already holds \"" + taken.generic_string() + "\" with other bytes, and a published file never changes. Restore the file, or publish into a new tree.");
     const haylen::content::ChannelDescriptor after = readChannel();
     EXPECT_EQ(after.generation, before.generation);
     EXPECT_EQ(after.manifest, before.manifest);
@@ -207,9 +207,9 @@ TEST_F(ChannelPublisherTest, CompactsWhatNoChannelReaches) {
     static_cast<void>(publish("3"));
     static_cast<void>(publish("4"));
     const tools::content::ChannelPublisher::Publication last = publish("5");
-    EXPECT_THROW(static_cast<void>(publisher.compact(tree.getPath(), 0)), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(publisher.compact(tree.getPath(), 0)); }), "A compaction keeps at least the current generation of every channel.");
     const test::TemporaryDirectory empty;
-    EXPECT_THROW(static_cast<void>(publisher.compact(empty.getPath(), 1)), std::invalid_argument) << "A folder without channels is no publication tree.";
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(publisher.compact(empty.getPath(), 1)); }), "The folder \"" + empty.getPath().generic_string() + "\" is not a publication tree, because it has no \"" + std::string(haylen::content::PublicationLayout::kChannelsFolder) + "\" folder.");
     std::filesystem::create_directories(empty.getPath() / haylen::content::PublicationLayout::kChannelsFolder);
     const tools::content::ChannelPublisher::Compaction nothing = publisher.compact(empty.getPath(), 1);
     EXPECT_EQ(nothing.manifests + nothing.packs + nothing.bytes, 0U) << "A tree that has published nothing yet has nothing to remove.";
@@ -266,7 +266,7 @@ TEST_F(ChannelPublisherTest, RefusesChannelNamesThatLeaveTheChannelsFolder) {
     // A damaged file next to the channels folder shows that a refused name reads nothing, and the tree stays as it was.
     std::filesystem::create_directories(tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder);
     test::TestFiles::write(tree.getPath() / "x.hchannel", "not a channel");
-    EXPECT_THROW(static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", makeFiles("3")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "../x"})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", makeFiles("3")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "../x"})); }), "A publication needs the name of a channel, with at most 64 lowercase letters, digits, dashes and dots, not \"../x\".");
     EXPECT_EQ(test::ReleaseFiles::read(tree.getPath()).size(), 1U);
 }
 
@@ -274,7 +274,7 @@ TEST_F(ChannelPublisherTest, RefusesTheChannelOfAnotherApp) {
     static_cast<void>(publish("3"));
     Files other = makeFiles("3");
     other["haylen.json"] = test::TestFiles::bytes(R"({"name": "Other", "identifier": "com.haylen.app.other"})");
-    EXPECT_THROW(static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", other), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", other), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"})); }), "The channel \"stable\" of the tree belongs to another app.");
 }
 
 } // namespace haylen::lua::content

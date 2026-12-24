@@ -92,7 +92,7 @@ TEST(TiledTest, UsesMapsFromLua) {
     EXPECT_NE(fixture.lua("map:layer('missing')").find("The map has no layer named \"missing\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:objects('ground')").find("The map has no object layer named \"ground\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:setTile('things', 0, 0, 1)").find("The map has no tile layer named \"things\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("tiled.newMap('map')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("tiled.newMap('map')").find("table expected, got string"), std::string::npos);
 
     // A loaded map is an asset, which only the maps made from it edit.
     EXPECT_NE(fixture.lua("local layers = map.layers layers(data)").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
