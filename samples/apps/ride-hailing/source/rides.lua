@@ -44,6 +44,9 @@ Rides.wallet = {balance = 32.5, cards = {
     {id = 'business', text = 'Business card ending in 1190', caption = 'Expires 11 of 2027', icon = 'card'},
 }, payment = 'wallet', transactions = {}}
 
+-- The safety options of the account: whether trusted contacts follow every trip and whether drivers keep quiet.
+Rides.safety = {share = false, quiet = true}
+
 Rides.months = {'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'}
 
 function Rides.money(amount)
