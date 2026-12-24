@@ -359,10 +359,14 @@ Plugins written in C, or in any language that reaches C, and plugins that ship p
 
 class CountingBackend final : public haylen::navigation2d::Backend2DProvider {
   public:
-    explicit CountingBackend(haylen::navigation2d::Backend2DClient inner) noexcept : delaunay(inner) {}
+    explicit CountingBackend(haylen::navigation2d::Backend2DClient inner) noexcept : Backend2DProvider(this), delaunay(inner) {}
 
     std::string_view getName() noexcept override {
         return "counting";
+    }
+
+    haylen::navigation2d::NavigationCapabilities2D getCapabilities() noexcept override {
+        return delaunay.getCapabilities();
     }
 
     haylen::navigation2d::NavMesh2DClient bake(const haylen::navigation2d::NavGeometry2D& geometry, const haylen::navigation2d::BakeSettings2D& settings) override {
@@ -386,6 +390,28 @@ void CountingPlugin::start(haylen::core::Engine&) {
     backends.add(backend->getClient(), owner);
 }
 ```
+
+#### Capabilities of a backend
+
+Every backend builds meshes that answer the nearest point and the paths. Everything else is a capability, which a backend names in `getCapabilities` and brings with its functions. The built-in `delaunay` names every one. A small path finder, such as the [backend of open fields](../core/extending.md#a-backend-of-2d-navigation) of the guide of plugins, names none and leaves their functions out.
+
+| Capability | What it opens to the app | Functions |
+| --- | --- | --- |
+| `files` | `.navmesh2d` files, and the bytes of [`mesh:encode`](../lua-api/navigation2d.md#meshencode) | `encode` of the mesh, `decode` of the backend |
+| `walls` | `mesh:raycast`, `mesh:moveAlongSurface` and `mesh:findDistanceToWall` | `raycast`, `moveAlongSurface`, `findDistanceToWall` |
+| `randomPoints` | `mesh:findRandomPoint` and `mesh:findRandomPointAround` | `findRandomPoint`, `findRandomPointAround` |
+| `obstacles` | Obstacles | `addObstacle`, `setObstacle`, `removeObstacle`, `getObstacle` |
+| `links` | Links, in the geometry and on the mesh, with the agents that cross them | `addLink`, `removeLink`, `getLink`, and `completeLink` and `readLinkEntries` of the crowd |
+| `rebuilds` | `mesh:rebuildAsync` | `rebuild` |
+| `triangles` | `mesh:triangles` | `readTriangles` |
+| `crowds` | Crowds | `createCrowd`, with the crowd that it returns |
+| `debugDrawing` | The debug drawing `navigation2d` | `drawDebug` of the mesh and of the crowd |
+
+The functions `update` and `whenUpToDate` of a mesh belong to `obstacles`, `links` and `rebuilds` together, so a backend that names one of the three writes both, and a mesh of a backend that names none is always up to date.
+
+An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The backend of the navigation mesh finds no walls.`. The links of a geometry ask for theirs before the build starts. The app asks first with [`navigation2d.capabilities`](../lua-api/navigation2d.md#navigation2dcapabilitiesbackend) or `mesh.capabilities`, and C++ with `Backend2D::getCapabilities` or `NavMesh2D::getCapabilities`.
+
+The engine compares the functions with the capabilities: those of the backend as it is added, those of a mesh once it is built or read, and those of a crowd as it is made. A function that is missing for a named capability, or that is there for one without a name, fails with a sentence that names both.
 
 ### Meshes of the app from plugins
 
@@ -426,7 +452,7 @@ HaylenInstance RoomsPlugin::makeRoom(const haylen::navigation2d::NavGeometry2D& 
 }
 ```
 
-The object is valid while the plugin holds the mesh, and the script that receives it keeps the mesh itself. A mesh that a backend of the plugin makes itself, without `delaunay` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose.
+The object is valid while the plugin holds the mesh, and the script that receives it keeps the mesh itself. A mesh that a backend of the plugin makes itself, without `delaunay` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose and takes the [capabilities](#capabilities-of-a-backend) of the mesh.
 
 ## Steering
 

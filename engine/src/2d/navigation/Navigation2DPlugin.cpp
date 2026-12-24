@@ -10,12 +10,14 @@
 #include "2d/navigation/Backends2DService.hpp"
 #include "2d/navigation/NavMeshes2DService.hpp"
 #include "haylen/2d/navigation/Backends2DClient.hpp"
+#include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -128,8 +130,27 @@ void Navigation2DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    meshes.forEach([&target](const NavMesh2D& mesh) { mesh.debugDraw(target); });
-    crowds.forEach([&target](const Crowd2D& crowd) { crowd.debugDraw(target); });
+    // clang-format off
+    meshes.forEach([this, &target](const NavMesh2D& mesh) {
+        if (mesh.getCapabilities().debugDrawing) {
+            mesh.debugDraw(target);
+        } else {
+            noteUndrawn();
+        }
+    });
+    crowds.forEach([&target](const Crowd2D& crowd) {
+        if (crowd.isDrawn()) {
+            crowd.debugDraw(target);
+        }
+    });
+    // clang-format on
+}
+
+// The log says once that the drawing leaves meshes out, since it covers every mesh of the app.
+void Navigation2DPlugin::noteUndrawn() {
+    if (!std::exchange(undrawnNoted, true)) {
+        core::Log::warning("The debug drawing \"navigation2d\" leaves out the navigation meshes and the crowds of a backend that {}.", NavMesh2DClient::kWithoutDebugDrawing);
+    }
 }
 
 } // namespace haylen::navigation2d

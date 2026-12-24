@@ -23,6 +23,7 @@ int Navigation2DBinding::open(lua_State* L) {
         {"buildNavMesh", &lua::Binding::native<&NavMesh2DBinding::build>},
         {"buildNavMeshAsync", &lua::Binding::native<&NavMesh2DBinding::buildAsync>},
         {"decodeNavMesh", &lua::Binding::native<&NavMesh2DBinding::decode>},
+        {"capabilities", &lua::Binding::native<&NavMesh2DBinding::backendCapabilities>},
         {"newCrowd", &lua::Binding::native<&Crowd2DBinding::create>},
         {"newAgent", &lua::Binding::native<&SteeringAgent2DBinding::create>},
         {"newAvoidance", &lua::Binding::native<&Avoidance2DBinding::create>},

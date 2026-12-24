@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -327,6 +328,27 @@ int NavMesh2DBinding::settings(lua_State* L) {
     return 1;
 }
 
+int NavMesh2DBinding::capabilities(lua_State* L) {
+    pushCapabilities(L, check(L).getCapabilities());
+    return 1;
+}
+
+// Returns what a backend offers besides the nearest point and the paths with `capabilities([backend])`, of the selected backend without a name.
+int NavMesh2DBinding::backendCapabilities(lua_State* L) {
+    const std::shared_ptr<haylen::navigation2d::Backend2D> backend = lua_isnoneornil(L, 1) ? getBackend(L) : lua::Runtime::getEngine(L).getService<haylen::navigation2d::Navigation2DPlugin>().getBackends().get(luaL_checkstring(L, 1));
+    pushCapabilities(L, backend->getCapabilities());
+    return 1;
+}
+
+void NavMesh2DBinding::pushCapabilities(lua_State* L, const haylen::navigation2d::NavigationCapabilities2D& capabilities) {
+    const std::array<std::pair<const char*, bool>, 9> fields{{{"files", capabilities.files}, {"walls", capabilities.walls}, {"randomPoints", capabilities.randomPoints}, {"obstacles", capabilities.obstacles}, {"links", capabilities.links}, {"rebuilds", capabilities.rebuilds}, {"triangles", capabilities.triangles}, {"crowds", capabilities.crowds}, {"debugDrawing", capabilities.debugDrawing}}};
+    lua_createtable(L, 0, static_cast<int>(fields.size()));
+    for (const auto& [name, named] : fields) {
+        lua_pushboolean(L, named ? 1 : 0);
+        lua_setfield(L, -2, name);
+    }
+}
+
 int NavMesh2DBinding::upToDate(lua_State* L) {
     lua::Stack::push(L, check(L).isUpToDate());
     return 1;
@@ -338,7 +360,7 @@ int NavMesh2DBinding::pendingTiles(lua_State* L) {
 }
 
 void NavMesh2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::navigation2d::NavMesh2D>(L).function("findNearest", &lua::Binding::native<&findNearest>).function("findPath", &lua::Binding::native<&findPath>).function("raycast", &lua::Binding::native<&raycast>).function("moveAlongSurface", &lua::Binding::native<&moveAlongSurface>).function("findDistanceToWall", &lua::Binding::native<&findDistanceToWall>).function("findRandomPoint", &lua::Binding::native<&findRandomPoint>).function("findRandomPointAround", &lua::Binding::native<&findRandomPointAround>).function("newFilter", &lua::Binding::native<&newFilter>).function("area", &lua::Binding::native<&area>).function("addObstacle", &lua::Binding::native<&addObstacle>).function("setObstacle", &lua::Binding::native<&setObstacle>).function("removeObstacle", &lua::Binding::native<&removeObstacle>).function("obstacle", &lua::Binding::native<&obstacle>).function("addLink", &lua::Binding::native<&addLink>).function("removeLink", &lua::Binding::native<&removeLink>).function("link", &lua::Binding::native<&link>).function("rebuildAsync", &lua::Binding::native<&rebuildAsync>).function("updatedAsync", &lua::Binding::native<&updatedAsync>).function("encode", &lua::Binding::native<&encode>).function("triangles", &lua::Binding::native<&triangles>).property("tileCount", &lua::Binding::native<&tileCount>).property("polygonCount", &lua::Binding::native<&polygonCount>).property("obstacleCount", &lua::Binding::native<&obstacleCount>).property("linkCount", &lua::Binding::native<&linkCount>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("settings", &lua::Binding::native<&settings>).property("upToDate", &lua::Binding::native<&upToDate>).property("pendingTiles", &lua::Binding::native<&pendingTiles>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::navigation2d::NavMesh2D>>).install();
+    lua::ClassBuilder<haylen::navigation2d::NavMesh2D>(L).function("findNearest", &lua::Binding::native<&findNearest>).function("findPath", &lua::Binding::native<&findPath>).function("raycast", &lua::Binding::native<&raycast>).function("moveAlongSurface", &lua::Binding::native<&moveAlongSurface>).function("findDistanceToWall", &lua::Binding::native<&findDistanceToWall>).function("findRandomPoint", &lua::Binding::native<&findRandomPoint>).function("findRandomPointAround", &lua::Binding::native<&findRandomPointAround>).function("newFilter", &lua::Binding::native<&newFilter>).function("area", &lua::Binding::native<&area>).function("addObstacle", &lua::Binding::native<&addObstacle>).function("setObstacle", &lua::Binding::native<&setObstacle>).function("removeObstacle", &lua::Binding::native<&removeObstacle>).function("obstacle", &lua::Binding::native<&obstacle>).function("addLink", &lua::Binding::native<&addLink>).function("removeLink", &lua::Binding::native<&removeLink>).function("link", &lua::Binding::native<&link>).function("rebuildAsync", &lua::Binding::native<&rebuildAsync>).function("updatedAsync", &lua::Binding::native<&updatedAsync>).function("encode", &lua::Binding::native<&encode>).function("triangles", &lua::Binding::native<&triangles>).property("tileCount", &lua::Binding::native<&tileCount>).property("polygonCount", &lua::Binding::native<&polygonCount>).property("obstacleCount", &lua::Binding::native<&obstacleCount>).property("linkCount", &lua::Binding::native<&linkCount>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("settings", &lua::Binding::native<&settings>).property("capabilities", &lua::Binding::native<&capabilities>).property("upToDate", &lua::Binding::native<&upToDate>).property("pendingTiles", &lua::Binding::native<&pendingTiles>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::navigation2d::NavMesh2D>>).install();
     lua::RegisteredObjects::add<haylen::navigation2d::NavMesh2D>(L);
 }
 

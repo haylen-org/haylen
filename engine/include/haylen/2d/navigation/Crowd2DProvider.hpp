@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ca41748bdad479ad00820a1e1ed9c73baef5a50f578d20d2b1ac76ba9f7b066a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `dadbea2d883a6d888f596da391e2c3c485c1200888a6d02f7eaffe2923f49fe2`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 #include "haylen/2d/navigation/AreaCosts2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
@@ -10,6 +11,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -26,7 +28,7 @@ class Crowd2DProvider {
     Crowd2DProvider& operator=(const Crowd2DProvider&) = delete;
 
     [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&getTable(), this};
+        return {table, this};
     }
 
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
@@ -36,7 +38,7 @@ class Crowd2DProvider {
 
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static Crowd2DProvider* findProvider(HaylenObject object) noexcept {
-        return object.table == &getTable() ? static_cast<Crowd2DProvider*>(object.self) : nullptr;
+        return isOwn(object) ? static_cast<Crowd2DProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -55,15 +57,20 @@ class Crowd2DProvider {
     virtual void setVelocity(std::uint32_t agent, haylen::math::Vec2 velocity) = 0;
     virtual void clearTarget(std::uint32_t agent) = 0;
     [[nodiscard]] virtual bool setPosition(std::uint32_t agent, haylen::math::Vec2 position) = 0;
-    [[nodiscard]] virtual bool completeLink(std::uint32_t agent) = 0;
+    [[nodiscard]] virtual bool completeLink(std::uint32_t /*agent*/) {
+        return false;
+    }
     virtual void step(float deltaSeconds) = 0;
     [[nodiscard]] virtual Crowd2DClient::AgentFacts getAgent(std::uint32_t agent) = 0;
-    virtual void readLinkEntries(HaylenSink entries) noexcept = 0;
-    virtual void drawDebug(haylen::debug::DebugDrawClient target) noexcept = 0;
+    virtual void readLinkEntries(HaylenSink /*entries*/) noexcept {}
+    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+    }
     virtual void release() noexcept = 0;
 
   protected:
-    Crowd2DProvider() = default;
+    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.
+    template <typename Implementation> explicit Crowd2DProvider(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {}
 
   private:
     static HaylenResult addFilterEntry(void* self, const HaylenNavigation2DAreaCosts2D* filter, uint32_t* result, HaylenError* error) noexcept {
@@ -146,12 +153,10 @@ class Crowd2DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "readLinkEntries", {}}, [&]() noexcept { static_cast<Crowd2DProvider*>(self)->readLinkEntries(entries); });
     }
 
-    static void drawDebugEntry(void* self, HaylenObject target) noexcept {
+    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
-            if (!haylen::core::ContractArguments::admit(target, Crowd2DClient::kName, "drawDebug", "target")) {
-                return;
-            }
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "drawDebug", {}}, [&] {
+            haylen::core::ContractArguments::require(target, Crowd2DClient::kName, "drawDebug", "target");
             static_cast<Crowd2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
@@ -161,10 +166,31 @@ class Crowd2DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "release", {}}, [&]() noexcept { static_cast<Crowd2DProvider*>(self)->release(); });
     }
 
-    [[nodiscard]] static const HaylenNavigation2DCrowd2DTable& getTable() noexcept {
-        static constexpr HaylenNavigation2DCrowd2DTable table{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .setAgent = &Crowd2DProvider::setAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .drawDebug = &Crowd2DProvider::drawDebugEntry, .release = &Crowd2DProvider::releaseEntry};
-        return table;
+    // The table of every class holds the same required functions, by which the provider knows its own objects.
+    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {
+        return object.table != nullptr && static_cast<const HaylenNavigation2DCrowd2DTable*>(object.table)->addFilter == &Crowd2DProvider::addFilterEntry;
     }
+
+    template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation2DCrowd2DTable makeTable() noexcept {
+        HaylenNavigation2DCrowd2DTable made{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .setAgent = &Crowd2DProvider::setAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .drawDebug = &Crowd2DProvider::drawDebugEntry, .release = &Crowd2DProvider::releaseEntry};
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::completeLink), decltype(&Crowd2DProvider::completeLink)>; }) {
+            made.completeLink = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readLinkEntries), decltype(&Crowd2DProvider::readLinkEntries)>; }) {
+            made.readLinkEntries = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&Crowd2DProvider::drawDebug)>; }) {
+            made.drawDebug = nullptr;
+        }
+        return made;
+    }
+
+    template <typename Implementation> [[nodiscard]] static const HaylenNavigation2DCrowd2DTable& getTable() noexcept {
+        static constexpr HaylenNavigation2DCrowd2DTable made = makeTable<Implementation>();
+        return made;
+    }
+
+    const HaylenNavigation2DCrowd2DTable* table;
 };
 
 } // namespace haylen::navigation2d

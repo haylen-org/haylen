@@ -24,6 +24,7 @@ int Navigation3DBinding::open(lua_State* L) {
         {"buildNavMesh", &lua::Binding::native<&NavMesh3DBinding::build>},
         {"buildNavMeshAsync", &lua::Binding::native<&NavMesh3DBinding::buildAsync>},
         {"decodeNavMesh", &lua::Binding::native<&NavMesh3DBinding::decode>},
+        {"capabilities", &lua::Binding::native<&NavMesh3DBinding::backendCapabilities>},
         {"newCrowd", &lua::Binding::native<&Crowd3DBinding::create>},
         {"newAgent", &lua::Binding::native<&SteeringAgent3DBinding::create>},
         {"newGraph", &lua::Binding::native<&navigation::NavGraphBinding<ScriptedGraph3D>::create>},

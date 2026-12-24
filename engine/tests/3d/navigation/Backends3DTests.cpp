@@ -25,6 +25,7 @@
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -46,10 +47,14 @@ class Backends3DTest : public ::testing::Test {
     // A backend of a plugin that hands every bake and every file to the built-in backend through the tables of the contract and counts them, so every call of a mesh and a crowd crosses the contract to the plugin and back to the engine.
     class RelayBackend final : public Backend3DProvider {
       public:
-        explicit RelayBackend(Backend3DClient inner) noexcept : recast(inner) {}
+        explicit RelayBackend(Backend3DClient inner) noexcept : Backend3DProvider(this), recast(inner) {}
 
         [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
+        }
+
+        [[nodiscard]] NavigationCapabilities3D getCapabilities() noexcept override {
+            return recast.getCapabilities();
         }
 
         [[nodiscard]] NavMesh3DClient bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) override {

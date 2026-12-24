@@ -14,6 +14,7 @@
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 #include "haylen/2d/navigation/NavObstacle2D.hpp"
 #include "haylen/2d/navigation/NavRayHit2D.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
@@ -33,6 +34,9 @@ class CrowdBackend2D;
 class NavMeshBackend2D {
   public:
     virtual ~NavMeshBackend2D() = default;
+
+    // What the mesh offers besides the nearest point and the paths, which is everything unless its backend is one of the plugin contract, which names what it offers. `NavMesh2D` calls no function of a capability that is not named.
+    [[nodiscard]] virtual NavigationCapabilities2D getCapabilities() const noexcept;
 
     [[nodiscard]] virtual std::vector<std::uint8_t> encode() const = 0;
 

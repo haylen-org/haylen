@@ -61,6 +61,7 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
 
     // Meshes and crowds draw in the canvases of the world and of render targets, in the units of the world.
     void draw(debug::DebugDrawClient target) override;
+    void noteUndrawn();
 
     // Reads the `navigation2d` section of `haylen.json`, whose key `backend` names the backend that new meshes take.
     void readSection(const core::AppConfig& config);
@@ -73,6 +74,7 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
     core::LiveObjects<Crowd2D> crowds;
     HaylenObject lifetimesObject{};
     HaylenObject drawingsObject{};
+    bool undrawnNoted = false;
 };
 
 } // namespace haylen::navigation2d

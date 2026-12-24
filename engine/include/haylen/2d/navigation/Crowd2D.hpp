@@ -167,6 +167,11 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
 
     [[nodiscard]] const std::vector<LinkEntry>& getLinkEntries() const noexcept;
 
+    // Whether `debugDraw` draws, which it does unless the backend of the mesh is one of the plugin contract that names no `debugDrawing`.
+    [[nodiscard]] bool isDrawn() const noexcept {
+        return drawn;
+    }
+
     // Draws every agent as a circle of its radius in the color of its state, its velocity, and the path ahead of it up to the cross of its target, which a partial path draws in red, through a debug drawing of a canvas of 2D.
     void debugDraw(const debug::DebugDrawClient& target) const;
 
@@ -184,6 +189,8 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
 
     Options options;
     std::vector<std::string> areas;
+    // Whether the backend of its mesh draws a debug view.
+    bool drawn = false;
     std::vector<NavQueryFilter2D> filters{NavQueryFilter2D{}};
     std::bitset<kMaxFilters> shared;
     std::unordered_map<AgentId, AgentOptions> agents;

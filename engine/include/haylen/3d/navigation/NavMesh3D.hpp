@@ -16,6 +16,7 @@
 #include "haylen/3d/navigation/NavObstacle3D.hpp"
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/navigation/NavRayHit3D.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -113,6 +114,14 @@ class NavMesh3D final : public assets::SharedAsset<NavMesh3D> {
     // Reads the bytes of a `.navmesh` file that the backend wrote. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
     [[nodiscard]] static NavMesh3D decode(const Backend3D& backend, std::span<const std::uint8_t> bytes, std::string_view file);
 
+    // What the backend of the mesh offers besides the nearest point and the paths.
+    [[nodiscard]] const NavigationCapabilities3D& getCapabilities() const noexcept {
+        return capabilities;
+    }
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` when the backend of the mesh does not name a capability that a call needs, with what the backend lacks as the end of the sentence, such as `finds no walls`.
+    void requireCapability(bool named, std::string_view lacks) const;
+
     [[nodiscard]] const NavMeshSettings3D& getSettings() const noexcept;
     [[nodiscard]] const math::Box3D& getBounds() const noexcept;
     [[nodiscard]] std::size_t getTileCount() const noexcept;
@@ -176,11 +185,12 @@ class NavMesh3D final : public assets::SharedAsset<NavMesh3D> {
     }
 
   private:
-    // Throws `std::invalid_argument` for settings out of their range and geometry without triangles.
-    static void requireBake(const SourceGeometry3D& source, const NavMeshSettings3D& settings);
+    // Throws `std::invalid_argument` for settings out of their range and geometry without triangles, and `core::ContractError` for what the backend does not offer.
+    static void requireBake(const Backend3D& backend, const SourceGeometry3D& source, const NavMeshSettings3D& settings);
     void requireObstacle(const NavObstacle3D& obstacle) const;
 
     std::unique_ptr<NavMeshBackend3D> backend;
+    NavigationCapabilities3D capabilities;
 };
 
 } // namespace haylen::navigation3d

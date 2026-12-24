@@ -6,10 +6,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshBackend3D.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/core/Result.hpp"
 #include "navigation/UpdateWaits.hpp"
 
@@ -18,12 +20,13 @@ namespace haylen::navigation3d {
 // The part of a navigation mesh that a backend of a plugin made, which reaches it through `haylen.navigation3d.NavMesh3D` and lets it go as it ends. What the mesh keeps from its bake on is read once as the mesh arrives.
 class ContractNavMesh3D final : public NavMeshBackend3D {
   public:
-    explicit ContractNavMesh3D(NavMesh3DClient mesh);
+    ContractNavMesh3D(NavMesh3DClient mesh, const NavigationCapabilities3D& offered, std::string_view name);
     ~ContractNavMesh3D() override;
 
     ContractNavMesh3D(const ContractNavMesh3D&) = delete;
     ContractNavMesh3D& operator=(const ContractNavMesh3D&) = delete;
 
+    [[nodiscard]] NavigationCapabilities3D getCapabilities() const noexcept override;
     [[nodiscard]] std::vector<std::uint8_t> encode() const override;
 
     [[nodiscard]] const NavMeshSettings3D& getSettings() const noexcept override;
@@ -63,7 +66,12 @@ class ContractNavMesh3D final : public NavMeshBackend3D {
     [[nodiscard]] std::unique_ptr<CrowdBackend3D> createCrowd(const Crowd3D::Options& options) const override;
 
   private:
+    // Whether anything of the mesh ever changes, without which its backend writes no `update` and nobody waits.
+    [[nodiscard]] bool isChanging() const noexcept;
+
     NavMesh3DClient client;
+    NavigationCapabilities3D capabilities;
+    std::string described;
     NavMeshSettings3D settings;
     math::Box3D bounds;
     std::size_t tileCount = 0;

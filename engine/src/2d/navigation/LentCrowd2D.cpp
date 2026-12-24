@@ -105,8 +105,8 @@ void LentCrowd2D::readLinkEntries(HaylenSink entries) noexcept {
     // clang-format on
 }
 
-void LentCrowd2D::drawDebug(debug::DebugDrawClient target) noexcept {
-    platform::BoundaryGuard::run(__func__, [this, target] { crowd->debugDraw(target); });
+void LentCrowd2D::drawDebug(debug::DebugDrawClient target) {
+    crowd->debugDraw(target);
 }
 
 void LentCrowd2D::release() noexcept {

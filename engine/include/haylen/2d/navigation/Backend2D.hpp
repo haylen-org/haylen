@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
@@ -23,6 +24,12 @@ class Backend2D : public std::enable_shared_from_this<Backend2D> {
     virtual ~Backend2D() = default;
 
     [[nodiscard]] virtual std::string_view getName() const noexcept = 0;
+
+    // What the meshes of the backend offer besides the nearest point and the paths, which is everything for a backend of C++, since a class that derives `NavMeshBackend2D` implements every function. A backend of the plugin contract names what it offers.
+    [[nodiscard]] virtual NavigationCapabilities2D getCapabilities() const noexcept;
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` when the backend does not name a capability that a bake or a file needs, with what the backend lacks as the end of the sentence, such as `crosses no links`.
+    void requireCapability(bool named, std::string_view lacks) const;
 
     // Bakes checked settings from geometry that holds polygons, on the calling thread, which may be any thread. Throws `std::invalid_argument` with a sentence for geometry that the backend cannot bake.
     [[nodiscard]] virtual std::unique_ptr<NavMeshBackend2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) const = 0;

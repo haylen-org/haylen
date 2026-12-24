@@ -92,12 +92,28 @@
         {"name": "hasBounds", "type": "bool", "documentation": "Whether `bounds` limits the mesh, while the bounds of the geometry do otherwise."},
         {"name": "bounds", "type": "box3d", "documentation": "The box that the mesh covers, in meters."}
       ]
+    },
+    {
+      "name": "NavigationCapabilities3D",
+      "documentation": "What a backend of 3D navigation offers besides the bake of its meshes, the nearest point and the paths, which every backend has. An app that asks for a capability that its backend does not name gets the error `unsupported`.",
+      "fields": [
+        {"name": "files", "type": "bool", "lacks": "reads and writes no files of meshes", "documentation": "The bytes of a mesh, which a file of the app keeps."},
+        {"name": "walls", "type": "bool", "lacks": "finds no walls", "documentation": "The rays along the surface, the slides along its walls and the distance to them."},
+        {"name": "randomPoints", "type": "bool", "lacks": "picks no random points", "documentation": "The random points of the surface."},
+        {"name": "obstacles", "type": "bool", "lacks": "carves no obstacles into its meshes", "documentation": "The obstacles that carve the mesh while they stand."},
+        {"name": "links", "type": "bool", "lacks": "crosses no links", "documentation": "The links that cross the gaps of the mesh, whose agents a crowd reports."},
+        {"name": "rebuilds", "type": "bool", "lacks": "builds no part of a mesh again", "documentation": "The rebuild of a part of the mesh from new geometry."},
+        {"name": "triangles", "type": "bool", "lacks": "gives no triangles of its meshes", "documentation": "The triangles of the surface, such as to draw it."},
+        {"name": "crowds", "type": "bool", "lacks": "moves no crowds", "documentation": "The crowds, whose agents walk the mesh and keep clear of each other."},
+        {"name": "debugDrawing", "type": "bool", "lacks": "draws no debug view", "documentation": "The drawing of the meshes and the crowds."}
+      ]
     }
   ],
   "interfaces": [
     {
       "name": "Crowd3D",
-      "documentation": "The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.",
+      "documentation": "The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
+      "capabilities": "NavigationCapabilities3D",
       "lua": {"reason": "Scripts reach the part of a crowd through the methods of the `Crowd3D` that `haylen.navigation3d` makes, which checks every value before it reaches the backend."},
       "enums": [
         {
@@ -308,6 +324,7 @@
         {
           "name": "completeLink",
           "documentation": "Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.",
+          "capability": "links",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -337,6 +354,7 @@
         {
           "name": "readLinkEntries",
           "documentation": "Writes the agents that reached a link in the last step into the sink.",
+          "capability": "links",
           "thread": "frame",
           "errors": [],
           "parameters": [
@@ -346,8 +364,9 @@
         {
           "name": "drawDebug",
           "documentation": "Draws the agents, their paths and their targets through a debug drawing.",
+          "capability": "debugDrawing",
           "thread": "frame",
-          "errors": [],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "target", "type": "object<debug.DebugDraw>", "documentation": "The drawing, which the crowd draws into during the call alone."}
           ]
@@ -357,7 +376,8 @@
     },
     {
       "name": "NavMesh3D",
-      "documentation": "The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range.",
+      "documentation": "The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
+      "capabilities": "NavigationCapabilities3D",
       "lua": {"reason": "Scripts reach the part of a mesh through the methods of the `NavMesh3D` that `haylen.navigation3d` makes, which checks every value before it reaches the backend."},
       "enums": [
         {
@@ -524,8 +544,9 @@
         {
           "name": "encode",
           "documentation": "Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads.",
+          "capability": "files",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "pieces", "type": "sink<Piece>", "documentation": "The sink of the pieces."}
           ]
@@ -568,6 +589,7 @@
         {
           "name": "raycast",
           "documentation": "Casts a ray along the surface from the start toward the end seen from above, which hits at the start when the start is not within the search extents.",
+          "capability": "walls",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -580,6 +602,7 @@
         {
           "name": "moveAlongSurface",
           "documentation": "Moves from the start toward the end along the surface, sliding along the walls that it meets, and returns where it stopped, or no point when the start is off the mesh.",
+          "capability": "walls",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -592,6 +615,7 @@
         {
           "name": "findDistanceToWall",
           "documentation": "Returns the closest wall within a radius of a point.",
+          "capability": "walls",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -604,6 +628,7 @@
         {
           "name": "findRandomPoint",
           "documentation": "Returns a point of the mesh where every square meter is as likely as any other, or no point for a mesh without polygons that the filter passes.",
+          "capability": "randomPoints",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -615,6 +640,7 @@
         {
           "name": "findRandomPointAround",
           "documentation": "Returns a point within a radius of a center that the center reaches, where every square meter is as likely as any other.",
+          "capability": "randomPoints",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -628,6 +654,7 @@
         {
           "name": "addObstacle",
           "documentation": "Adds an obstacle to a mesh baked with `obstacles` that has room for it and returns its id, while its tiles rebuild in the next `update`.",
+          "capability": "obstacles",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -638,6 +665,7 @@
         {
           "name": "setObstacle",
           "documentation": "Moves or changes an obstacle that the mesh holds.",
+          "capability": "obstacles",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -648,6 +676,7 @@
         {
           "name": "removeObstacle",
           "documentation": "Removes an obstacle and returns whether the mesh held it.",
+          "capability": "obstacles",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -658,6 +687,7 @@
         {
           "name": "getObstacle",
           "documentation": "Returns an obstacle.",
+          "capability": "obstacles",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -668,6 +698,7 @@
         {
           "name": "addLink",
           "documentation": "Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order.",
+          "capability": "links",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -678,6 +709,7 @@
         {
           "name": "removeLink",
           "documentation": "Removes a link and returns whether the mesh held it.",
+          "capability": "links",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -688,6 +720,7 @@
         {
           "name": "getLink",
           "documentation": "Returns a link.",
+          "capability": "links",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -698,6 +731,7 @@
         {
           "name": "rebuild",
           "documentation": "Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.",
+          "capability": "rebuilds",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -705,10 +739,12 @@
             {"name": "area", "type": "box3d", "documentation": "The area that changed, in meters."}
           ]
         },
-        {"name": "update", "documentation": "Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.", "thread": "frame", "errors": ["failed"], "parameters": []},
+        {"name": "update", "documentation": "Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.", "capability": ["obstacles", "links", "rebuilds"], "optional": {"answers": null, "documentation": "Nothing of the mesh ever changes."}, "thread": "frame", "errors": ["failed"], "parameters": []},
         {
           "name": "whenUpToDate",
           "documentation": "Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.",
+          "capability": ["obstacles", "links", "rebuilds"],
+          "optional": {"answers": null, "documentation": "Nothing of the mesh ever changes, so nobody waits for it."},
           "thread": "frame",
           "errors": [],
           "parameters": [
@@ -718,8 +754,9 @@
         {
           "name": "readTriangles",
           "documentation": "Writes the triangles of the surface of the mesh into the sink, such as to draw the mesh.",
+          "capability": "triangles",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "triangles", "type": "sink<Triangle>", "documentation": "The sink of the triangles."}
           ]
@@ -727,8 +764,9 @@
         {
           "name": "drawDebug",
           "documentation": "Draws the polygons, links and obstacles through a debug drawing.",
+          "capability": "debugDrawing",
           "thread": "frame",
-          "errors": [],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "target", "type": "object<debug.DebugDraw>", "documentation": "The drawing, which the mesh draws into during the call alone."}
           ]
@@ -736,6 +774,7 @@
         {
           "name": "createCrowd",
           "documentation": "Makes the part of a crowd that walks the mesh.",
+          "capability": "crowds",
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
@@ -748,10 +787,12 @@
     },
     {
       "name": "Backend3D",
-      "documentation": "A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend.",
+      "documentation": "A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
+      "capabilities": "NavigationCapabilities3D",
       "lua": {"reason": "Backends bake on the workers of the task pool, where Lua never runs, and scripts bake meshes with `navigation3d.buildNavMesh` and `navigation3d.buildNavMeshAsync`, which take the backend that the key `navigation3d.backend` of `haylen.json` chooses."},
       "functions": [
         {"name": "getName", "documentation": "Returns the name that apps choose the backend by, such as `recast`.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The name."}},
+        {"name": "getCapabilities", "documentation": "Returns what the meshes of the backend offer besides the nearest point and the paths, which stays the same while the backend lives.", "optional": {"answers": null, "documentation": "The backend bakes meshes that answer the nearest point and the paths alone."}, "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<NavigationCapabilities3D>", "documentation": "The capabilities."}},
         {
           "name": "bake",
           "documentation": "Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.",
@@ -766,8 +807,9 @@
         {
           "name": "decode",
           "documentation": "Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.",
+          "capability": "files",
           "thread": "any",
-          "errors": ["invalid"],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, valid during the call."},
             {"name": "file", "type": "string", "documentation": "The path of the file in the package, which the sentence of a failure names."}
@@ -898,11 +940,12 @@
         },
         {
           "name": "fromBackend",
-          "documentation": "Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh.",
+          "documentation": "Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh and for one whose functions do not match the capabilities.",
           "thread": "frame",
-          "errors": ["invalid"],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "mesh", "type": "object<NavMesh3D>", "documentation": "The mesh, which the engine releases once nothing holds the mesh that it returns."}
+            {"name": "mesh", "type": "object<NavMesh3D>", "documentation": "The mesh, which the engine releases once nothing holds the mesh that it returns."},
+            {"name": "capabilities", "type": "struct<NavigationCapabilities3D>", "documentation": "What the mesh offers besides the nearest point and the paths, whose functions its table holds."}
           ],
           "returns": {"type": "object<NavMesh3D>", "documentation": "The mesh of the engine, which its holder releases once."}
         },

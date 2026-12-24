@@ -182,20 +182,16 @@ std::function<void(core::Result<void>)> LentNavMesh3D::settleWith(HaylenCallback
     // clang-format on
 }
 
-void LentNavMesh3D::readTriangles(HaylenSink triangles) noexcept {
-    // clang-format off
-    platform::BoundaryGuard::run(__func__, [this, triangles] {
-        const NavMesh3D::Triangles surface = mesh->getTriangles();
-        for (std::size_t triangle = 0; triangle < surface.areas.size(); ++triangle) {
-            const std::size_t corner = triangle * 3;
-            ContractTypes3D::write(triangles, NavMesh3DClient::Triangle{.a = surface.corners[corner], .b = surface.corners[corner + 1], .c = surface.corners[corner + 2], .area = surface.areas[triangle]});
-        }
-    });
-    // clang-format on
+void LentNavMesh3D::readTriangles(HaylenSink triangles) {
+    const NavMesh3D::Triangles surface = mesh->getTriangles();
+    for (std::size_t triangle = 0; triangle < surface.areas.size(); ++triangle) {
+        const std::size_t corner = triangle * 3;
+        ContractTypes3D::write(triangles, NavMesh3DClient::Triangle{.a = surface.corners[corner], .b = surface.corners[corner + 1], .c = surface.corners[corner + 2], .area = surface.areas[triangle]});
+    }
 }
 
-void LentNavMesh3D::drawDebug(debug::DebugDrawClient target) noexcept {
-    platform::BoundaryGuard::run(__func__, [this, target] { mesh->debugDraw(target); });
+void LentNavMesh3D::drawDebug(debug::DebugDrawClient target) {
+    mesh->debugDraw(target);
 }
 
 Crowd3DClient LentNavMesh3D::createCrowd(const Crowd3DClient::Options& options) {

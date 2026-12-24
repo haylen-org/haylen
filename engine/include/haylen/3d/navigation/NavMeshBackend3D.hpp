@@ -14,6 +14,7 @@
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/3d/navigation/NavObstacle3D.hpp"
 #include "haylen/3d/navigation/NavRayHit3D.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
@@ -33,6 +34,9 @@ class CrowdBackend3D;
 class NavMeshBackend3D {
   public:
     virtual ~NavMeshBackend3D() = default;
+
+    // What the mesh offers besides the nearest point and the paths, which is everything unless its backend is one of the plugin contract, which names what it offers. `NavMesh3D` calls no function of a capability that is not named.
+    [[nodiscard]] virtual NavigationCapabilities3D getCapabilities() const noexcept;
 
     [[nodiscard]] virtual std::vector<std::uint8_t> encode() const = 0;
 

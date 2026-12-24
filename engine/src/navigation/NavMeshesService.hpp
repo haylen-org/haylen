@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -55,13 +56,18 @@ template <typename Types> class NavMeshesService : public Types::Provider {
         return {.type = crowdType, .pointer = shared.get()};
     }
 
-    [[nodiscard]] NavMeshClient fromBackend(NavMeshClient mesh) override {
+    // The plugin says what a mesh of its own offers, as its backend does for the meshes that the engine asks it for.
+    [[nodiscard]] NavMeshClient fromBackend(NavMeshClient mesh, const typename Types::Capabilities& capabilities) override {
         if (const std::shared_ptr<NavMesh> known = Types::LentNavMesh::find(mesh)) {
             plugin.track(known);
             return mesh;
         }
 
-        const auto made = std::make_shared<NavMesh>(std::make_unique<typename Types::ContractNavMesh>(mesh));
+        if (const auto mismatch = mesh.findMismatch(capabilities)) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, core::ContractCapabilities::describe(kOwnMesh, "table", *mismatch));
+        }
+
+        const auto made = std::make_shared<NavMesh>(std::make_unique<typename Types::ContractNavMesh>(mesh, capabilities, kOwnMesh));
         plugin.track(made);
         return lend(*made);
     }
@@ -95,6 +101,9 @@ template <typename Types> class NavMeshesService : public Types::Provider {
     }
 
   private:
+    // How the sentences about a mesh that a plugin brings without a backend name it.
+    static constexpr std::string_view kOwnMesh = "navigation mesh of the plugin";
+
     template <typename Shared> [[nodiscard]] Shared& require(HaylenInstance instance, std::uint32_t type, std::string_view what) const {
         if (instance.pointer == nullptr || instance.type != type) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The object is no {}. Pass an object of the registered type \"{}\".", what, engine->getTypes().at(type).getName()));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `6ede7997e6c9e700da3c7a3c99f2c6bb5b650525d2e3123e20ac721da044b355`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `08456f7388ed4bf282b650f50ff70c944b6dd598d823195638e1de22af4667d4`.
 #pragma once
 
 #include <cstdint>
@@ -7,8 +7,10 @@
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
@@ -45,7 +47,7 @@ class NavMeshes2DProvider {
     [[nodiscard]] virtual Crowd2DClient crowdFromInstance(HaylenInstance instance) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(NavMesh2DClient mesh) = 0;
     [[nodiscard]] virtual HaylenInstance getCrowdInstance(Crowd2DClient crowd) = 0;
-    [[nodiscard]] virtual NavMesh2DClient fromBackend(NavMesh2DClient mesh) = 0;
+    [[nodiscard]] virtual NavMesh2DClient fromBackend(NavMesh2DClient mesh, const NavigationCapabilities2D& capabilities) = 0;
 
   protected:
     NavMeshes2DProvider() = default;
@@ -77,11 +79,12 @@ class NavMeshes2DProvider {
         // clang-format on
     }
 
-    static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error) noexcept {
+    static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, const HaylenNavigation2DNavigationCapabilities2D* capabilities, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "fromBackend", {}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "fromBackend", {{capabilities == nullptr ? nullptr : &capabilities->header, HAYLEN_NAVIGATION2D_NAVIGATION_CAPABILITIES2D_TYPE, "haylen.navigation2d.NavigationCapabilities2D"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(capabilities->header.next, static_cast<NavMeshes2DProvider*>(self)->getKnownChains(), NavMeshes2DClient::kName, "fromBackend");
             haylen::core::ContractArguments::require(mesh, NavMeshes2DClient::kName, "fromBackend", "mesh");
-            *result = static_cast<NavMeshes2DProvider*>(self)->fromBackend(NavMesh2DClient(mesh)).getObject();
+            *result = static_cast<NavMeshes2DProvider*>(self)->fromBackend(NavMesh2DClient(mesh), NavigationCapabilities2D::fromC(*capabilities)).getObject();
         });
         // clang-format on
     }

@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
@@ -39,7 +40,12 @@ class NavMesh2DBinding final {
     static int buildAsync(lua_State* L);
     static int decode(lua_State* L);
 
+    // Returns what a backend offers, for the function `capabilities` of the module.
+    static int backendCapabilities(lua_State* L);
+
   private:
+    // Pushes the capabilities of a backend as a table of booleans by their names.
+    static void pushCapabilities(lua_State* L, const haylen::navigation2d::NavigationCapabilities2D& capabilities);
     [[nodiscard]] static haylen::navigation2d::NavMesh2D& check(lua_State* L);
 
     // The backend that new meshes take, which the plugin of 2D navigation selects.
@@ -74,6 +80,7 @@ class NavMesh2DBinding final {
     static int areas(lua_State* L);
     static int bounds(lua_State* L);
     static int settings(lua_State* L);
+    static int capabilities(lua_State* L);
     static int upToDate(lua_State* L);
     static int pendingTiles(lua_State* L);
 };

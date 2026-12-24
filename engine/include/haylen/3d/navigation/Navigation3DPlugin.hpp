@@ -96,6 +96,7 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
 
     // Meshes, volumes and crowds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;
+    void noteUndrawn();
 
     // Reads the `navigation3d` section of `haylen.json`, whose key `backend` names the backend that new meshes take.
     void readSection(const core::AppConfig& config);
@@ -113,6 +114,7 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     std::shared_ptr<const ObstacleComponent3D> obstacle;
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
+    bool undrawnNoted = false;
 };
 
 } // namespace haylen::navigation3d

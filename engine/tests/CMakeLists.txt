@@ -60,6 +60,7 @@ set(HAYLEN_TEST_SOURCES
   2d/navigation/NavMeshTests.cpp
   2d/navigation/NavMeshes2DServiceTests.cpp
   2d/navigation/PathfindingTests.cpp
+  2d/navigation/SmallNavigationBackend2DTests.cpp
   2d/nodes/NodeTree2DTests.cpp
   2d/particles/Emitters2DServiceTests.cpp
   2d/particles/GpuSimulation2DTests.cpp
@@ -252,6 +253,7 @@ set(HAYLEN_TEST_SOURCES
   3d/navigation/NavVolume3DTests.cpp
   3d/navigation/NavigationDrawing3DTests.cpp
   3d/navigation/ObstacleComponent3DTests.cpp
+  3d/navigation/SmallNavigationBackend3DTests.cpp
   3d/navigation/Steering3DTests.cpp
   3d/navigation/TeleportArc3DTests.cpp
   3d/nodes/AudioComponents3DTests.cpp

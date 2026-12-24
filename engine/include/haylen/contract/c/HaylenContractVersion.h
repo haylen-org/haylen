@@ -1,5 +1,5 @@
-// The command "haylen engine contract" generates this file from `engine/contract/contract.json`, and the digest of the rest of the file is `7dd580ca312e80e941a68bf7307f6d4da050906988ca33f73e5ce55dae2e7081`.
+// The command "haylen engine contract" generates this file from `engine/contract/contract.json`, and the digest of the rest of the file is `af480477765818da27f25aa9267d7f856fefeee9cad67f808753a005f0dd311e`.
 #pragma once
 
 // The version of the plugin contract that these headers describe, which every plugin records in its definition and the engine compares before the plugin runs.
-enum { HAYLEN_CONTRACT_VERSION = 476 };
+enum { HAYLEN_CONTRACT_VERSION = 477 };

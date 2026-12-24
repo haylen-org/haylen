@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `dafc8ee54fd5018f50d5bb6d04d74d08fb4e45f553c48fe39614f4d9226163ce`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e10e647769506e2888737cff1e55272e41d8d87e49d51a011cf1de2adf35f3ff`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
@@ -52,7 +53,7 @@ class NavMeshes3DProvider {
     [[nodiscard]] virtual Crowd3DClient crowdFromInstance(HaylenInstance instance) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(NavMesh3DClient mesh) = 0;
     [[nodiscard]] virtual HaylenInstance getCrowdInstance(Crowd3DClient crowd) = 0;
-    [[nodiscard]] virtual NavMesh3DClient fromBackend(NavMesh3DClient mesh) = 0;
+    [[nodiscard]] virtual NavMesh3DClient fromBackend(NavMesh3DClient mesh, const NavigationCapabilities3D& capabilities) = 0;
     virtual void setMesh(std::uint64_t tree, std::string_view name, NavMesh3DClient mesh, const Crowd3DClient::Options& options, haylen::math::DVec3 origin) = 0;
 
   protected:
@@ -97,11 +98,12 @@ class NavMeshes3DProvider {
         // clang-format on
     }
 
-    static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error) noexcept {
+    static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, const HaylenNavigation3DNavigationCapabilities3D* capabilities, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "fromBackend", {}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "fromBackend", {{capabilities == nullptr ? nullptr : &capabilities->header, HAYLEN_NAVIGATION3D_NAVIGATION_CAPABILITIES3D_TYPE, "haylen.navigation3d.NavigationCapabilities3D"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(capabilities->header.next, static_cast<NavMeshes3DProvider*>(self)->getKnownChains(), NavMeshes3DClient::kName, "fromBackend");
             haylen::core::ContractArguments::require(mesh, NavMeshes3DClient::kName, "fromBackend", "mesh");
-            *result = static_cast<NavMeshes3DProvider*>(self)->fromBackend(NavMesh3DClient(mesh)).getObject();
+            *result = static_cast<NavMeshes3DProvider*>(self)->fromBackend(NavMesh3DClient(mesh), NavigationCapabilities3D::fromC(*capabilities)).getObject();
         });
         // clang-format on
     }

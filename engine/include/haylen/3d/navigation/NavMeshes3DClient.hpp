@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5590748b4af6a6136ae06f02187b0f02ca047277724b9ac699e8dd29a438ee25`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e70ae18d4d768def11216ccc7082135676036e64da67a1d02b2d596561c06134`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -89,10 +90,11 @@ class NavMeshes3DClient final {
         return result;
     }
 
-    [[nodiscard]] NavMesh3DClient fromBackend(NavMesh3DClient mesh) const {
+    [[nodiscard]] NavMesh3DClient fromBackend(NavMesh3DClient mesh, const NavigationCapabilities3D& capabilities) const {
+        const HaylenNavigation3DNavigationCapabilities3D capabilitiesValue = NavigationCapabilities3D::toC(capabilities);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &result, failure.getError());
+        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &capabilitiesValue, &result, failure.getError());
         failure.check(code, kName, "fromBackend");
         failure.requireWhole<NavMesh3DClient>(result, kName, "fromBackend");
         return NavMesh3DClient(result);

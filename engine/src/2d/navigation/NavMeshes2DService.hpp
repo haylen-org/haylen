@@ -9,6 +9,7 @@
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshes2DProvider.hpp"
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "navigation/NavMeshesService.hpp"
 
 namespace haylen::navigation2d {
@@ -21,6 +22,7 @@ struct NavMeshTypes2D {
     using NavMeshClient = NavMesh2DClient;
     using LentNavMesh = LentNavMesh2D;
     using ContractNavMesh = ContractNavMesh2D;
+    using Capabilities = NavigationCapabilities2D;
     using Crowd = Crowd2D;
     using CrowdClient = Crowd2DClient;
     using LentCrowd = LentCrowd2D;

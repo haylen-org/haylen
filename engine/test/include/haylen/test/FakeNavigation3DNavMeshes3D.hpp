@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `143d18b8b9f29e8477b9af5120d3048d65a147b40ac0a29ef5f297f68cc04f43`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `77970a7291a0e8fef839de218f78d034b9f910a2384608e4842c3e46fc91ac4c`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeNavigation3DNavMeshes3D final : public haylen::navigation3d::NavMeshes
         std::function<haylen::navigation3d::Crowd3DClient(HaylenInstance instance)> crowdFromInstance;
         std::function<HaylenInstance(haylen::navigation3d::NavMesh3DClient mesh)> getInstance;
         std::function<HaylenInstance(haylen::navigation3d::Crowd3DClient crowd)> getCrowdInstance;
-        std::function<haylen::navigation3d::NavMesh3DClient(haylen::navigation3d::NavMesh3DClient mesh)> fromBackend;
+        std::function<haylen::navigation3d::NavMesh3DClient(haylen::navigation3d::NavMesh3DClient mesh, const haylen::navigation3d::NavigationCapabilities3D& capabilities)> fromBackend;
         std::function<void(std::uint64_t tree, std::string_view name, haylen::navigation3d::NavMesh3DClient mesh, const haylen::navigation3d::Crowd3DClient::Options& options, haylen::math::DVec3 origin)> setMesh;
     };
 
@@ -83,10 +83,10 @@ class FakeNavigation3DNavMeshes3D final : public haylen::navigation3d::NavMeshes
         return {};
     }
 
-    [[nodiscard]] haylen::navigation3d::NavMesh3DClient fromBackend(haylen::navigation3d::NavMesh3DClient mesh) override {
+    [[nodiscard]] haylen::navigation3d::NavMesh3DClient fromBackend(haylen::navigation3d::NavMesh3DClient mesh, const haylen::navigation3d::NavigationCapabilities3D& capabilities) override {
         calls.emplace_back("fromBackend");
         if (answers.fromBackend) {
-            return answers.fromBackend(mesh);
+            return answers.fromBackend(mesh, capabilities);
         }
         return {};
     }

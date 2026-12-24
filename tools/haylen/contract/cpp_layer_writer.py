@@ -654,9 +654,10 @@ class CppLayerWriter:
         ]
         for group, names in groups.items():
             condition = " || ".join(f"capabilities.{name}" for name in group)
+            named = "".join(f'capabilities.{name} ? "{name}" : ' for name in group[1:]) + f'"{group[0]}"'
             entries = ", ".join(f'{{"{name}", table->{name} != nullptr}}' for name in names)
             lines += [
-                f'        if (const auto found = {core}ContractCapabilities::find("{group[0]}", {condition}, {{{entries}}})) {{',
+                f"        if (const auto found = {core}ContractCapabilities::find({named}, {condition}, {{{entries}}})) {{",
                 "            return found;",
                 "        }",
             ]

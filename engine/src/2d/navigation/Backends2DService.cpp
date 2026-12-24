@@ -35,7 +35,7 @@ void Backends2DService::stop() noexcept {
 HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) {
     std::shared_ptr<ContractBackend2D> contracted;
     try {
-        contracted = std::make_shared<ContractBackend2D>(backend);
+        contracted = std::make_shared<ContractBackend2D>(backend, *jobs);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

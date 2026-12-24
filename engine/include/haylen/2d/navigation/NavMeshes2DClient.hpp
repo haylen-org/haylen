@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `6a66eec1e92d6a39e791f092cafe9baf62f808a7421bc317e7bb13854d1d3058`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `001d422fb0b68c76f3497595b85ba176455ed3ae7b1663fc66240386f68fa595`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -61,10 +62,11 @@ class NavMeshes2DClient final {
         return result;
     }
 
-    [[nodiscard]] NavMesh2DClient fromBackend(NavMesh2DClient mesh) const {
+    [[nodiscard]] NavMesh2DClient fromBackend(NavMesh2DClient mesh, const NavigationCapabilities2D& capabilities) const {
+        const HaylenNavigation2DNavigationCapabilities2D capabilitiesValue = NavigationCapabilities2D::toC(capabilities);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &result, failure.getError());
+        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &capabilitiesValue, &result, failure.getError());
         failure.check(code, kName, "fromBackend");
         failure.requireWhole<NavMesh2DClient>(result, kName, "fromBackend");
         return NavMesh2DClient(result);

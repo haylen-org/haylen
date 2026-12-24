@@ -15,6 +15,7 @@
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DProvider.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "navigation/NavMeshesService.hpp"
 
@@ -30,6 +31,7 @@ struct NavMeshTypes3D {
     using NavMeshClient = NavMesh3DClient;
     using LentNavMesh = LentNavMesh3D;
     using ContractNavMesh = ContractNavMesh3D;
+    using Capabilities = NavigationCapabilities3D;
     using Crowd = Crowd3D;
     using CrowdClient = Crowd3DClient;
     using LentCrowd = LentCrowd3D;

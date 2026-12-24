@@ -16,6 +16,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildNavMesh(geometry, settings)`](#navigation3dbuildnavmeshgeometry-settings) | A baked navigation mesh | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.buildNavMeshAsync(geometry, settings)`](#navigation3dbuildnavmeshasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.decodeNavMesh(bytes, name)`](#navigation3ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
+| [`navigation3d.capabilities(backend)`](#navigation3dcapabilitiesbackend) | What a backend offers besides paths | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.newCrowd(mesh, options)`](#navigation3dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd3D](#crowd3d) |
 | [`navigation3d.setMesh(world, mesh, options)`](#navigation3dsetmeshworld-mesh-options) | The crowd of the mesh in the world | [Agent3D](#agent3d) |
 | [`navigation3d.mesh(world, name)`](#navigation3dmeshworld-name-and-navigation3dcrowdworld-name) | The mesh of the world with that name, or `nil` | [Agent3D](#agent3d) |
@@ -259,6 +260,28 @@ local mesh = assets.load('levels/harbor.navmesh')
 print(mesh.polygonCount)
 ```
 
+### navigation3d.capabilities(backend)
+
+Returns a table that says what the meshes of a backend offer besides the nearest point and the paths. The argument is the name of a backend, or nothing for the selected one. The property `mesh.capabilities` returns the same table for the backend of the mesh. The backend `recast` offers everything. A call that needs what the backend does not offer raises an error, such as `The backend of the navigation mesh finds no walls.`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `files` | boolean | Files of meshes: `mesh:encode`, [`navigation3d.decodeNavMesh`](#navigation3ddecodenavmeshbytes-name) and the asset type `navMesh3d`. |
+| `walls` | boolean | `mesh:raycast`, `mesh:moveAlongSurface` and `mesh:findDistanceToWall`. |
+| `randomPoints` | boolean | `mesh:findRandomPoint` and `mesh:findRandomPointAround`. |
+| `obstacles` | boolean | Obstacles, with the setting `obstacles` and the nodes with `obstacle3d`. |
+| `links` | boolean | Links, in the geometry and on the mesh. |
+| `rebuilds` | boolean | `mesh:rebuildAsync`. |
+| `triangles` | boolean | `mesh:triangles`. |
+| `crowds` | boolean | Crowds, with `navigation3d.setMesh` and the nodes with `agent3d`. |
+| `debugDrawing` | boolean | The debug drawing `navigation3d`. |
+
+```lua
+if mesh.capabilities.randomPoints then
+    spawn = mesh:findRandomPoint()
+end
+```
+
 ### mesh:findPath(start, goal, options)
 
 Returns the straight path from the start to the goal along the corridor of polygons, as `{points, links, status, length}`. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. The item of `links` at a point is the id of the link that starts there, or `0`. The `status` is `'complete'`, `'partial'` when the path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed door, or the search ran out, or `'outside'` with no points when the start or the goal is off the mesh. The search also casts rays across the polygons it reaches and takes the straight way where one is clear and costs less, so paths across wide polygons stay straight.
@@ -446,6 +469,10 @@ The counts of the tiles in place, of the polygons of the ground, of the obstacle
 ### mesh.areas, mesh.bounds and mesh.settings
 
 The names of the areas from area 1 on, the `Box3D` the mesh was baked over, and the table of its [settings](#settings).
+
+### mesh.capabilities
+
+What the backend of the mesh offers, as the table of [`navigation3d.capabilities`](#navigation3dcapabilitiesbackend).
 
 ### mesh.upToDate and mesh.pendingTiles
 
@@ -1348,6 +1375,8 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 
 | Message | Cause |
 | --- | --- |
+| `The backend of the navigation mesh finds no walls.` | A call needs a [capability](#navigation3dcapabilitiesbackend) that the backend of the mesh does not offer. The end of the sentence says what the backend lacks. |
+| `The 3D navigation backend "<name>" crosses no links.` | The geometry, a setting or a file asks for a capability that the backend does not offer. |
 | `Unknown option "<key>".` | An option table holds a key that its function does not take. |
 | `The "<option>" of the arc of a teleport is <range>.` | An option of `navigation3d.newTeleportArc` or a property of an arc is out of its range. |
 | `The setting "<setting>" of a navigation mesh must be <range>.` | A setting of a bake is out of its range. |

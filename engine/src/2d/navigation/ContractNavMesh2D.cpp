@@ -6,12 +6,13 @@
 
 #include "2d/navigation/ContractCrowd2D.hpp"
 #include "2d/navigation/ContractTypes2D.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::navigation2d {
 
-ContractNavMesh2D::ContractNavMesh2D(NavMesh2DClient mesh) : client(mesh) {
+ContractNavMesh2D::ContractNavMesh2D(NavMesh2DClient mesh, const NavigationCapabilities2D& offered, std::string_view name) : client(mesh), capabilities(offered), described(name) {
     const NavMesh2DClient::Facts facts = client.getFacts();
     settings = ContractTypes2D::fromContract(facts.settings);
     bounds = facts.bounds;
@@ -21,6 +22,14 @@ ContractNavMesh2D::ContractNavMesh2D(NavMesh2DClient mesh) : client(mesh) {
 
 ContractNavMesh2D::~ContractNavMesh2D() {
     client.release();
+}
+
+NavigationCapabilities2D ContractNavMesh2D::getCapabilities() const noexcept {
+    return capabilities;
+}
+
+bool ContractNavMesh2D::isChanging() const noexcept {
+    return capabilities.obstacles || capabilities.links || capabilities.rebuilds;
 }
 
 std::vector<std::uint8_t> ContractNavMesh2D::encode() const {
@@ -155,6 +164,11 @@ void ContractNavMesh2D::update(core::JobSystem*) {
 }
 
 void ContractNavMesh2D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
+    if (!isChanging()) {
+        callback(core::Result<void>());
+        return;
+    }
+
     client.whenUpToDate(waits.wait<NavMesh2DClient::Settled>(std::move(callback), std::move(owner)));
 }
 
@@ -164,7 +178,7 @@ std::size_t ContractNavMesh2D::getPendingTileCount() const noexcept {
 
 // A mesh that still owes an answer is not up to date, so whoever keeps it until then updates it once more.
 bool ContractNavMesh2D::isUpToDate() const noexcept {
-    return !waits.isPending() && client.getCounts().upToDate;
+    return !isChanging() || (!waits.isPending() && client.getCounts().upToDate);
 }
 
 NavMesh2D::Triangles ContractNavMesh2D::getTriangles() const {
@@ -180,6 +194,11 @@ void ContractNavMesh2D::debugDraw(const debug::DebugDrawClient& target) const {
 std::unique_ptr<CrowdBackend2D> ContractNavMesh2D::createCrowd(const Crowd2D::Options& options) const {
     const Crowd2DClient::Options crossing = ContractTypes2D::toContract(options);
     const Crowd2DClient crowd = core::ContractError::asInvalidArgument([this, &crossing] { return client.createCrowd(crossing); });
+    if (const auto mismatch = crowd.findMismatch(capabilities)) {
+        crowd.release();
+        throw core::ContractError(HAYLEN_RESULT_FAILED, core::ContractCapabilities::describe(described, "crowd", *mismatch));
+    }
+
     return std::make_unique<ContractCrowd2D>(crowd);
 }
 

@@ -30,7 +30,7 @@ HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) 
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     std::shared_ptr<ContractBackend3D> contracted;
     try {
-        contracted = std::make_shared<ContractBackend3D>(backend);
+        contracted = std::make_shared<ContractBackend3D>(backend, *jobs);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

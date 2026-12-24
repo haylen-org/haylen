@@ -1,14 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ef3e3ce0c7a57f6c529c296f9cafaa3b3eeeee5c8f923ee23f4f855ca496f306`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `e1773707800aec0b8e9c1009afd048eb69a89b83a188f7203b210c113445d6c9`.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "haylen/2d/navigation/AreaCosts2D.hpp"
 #include "haylen/2d/navigation/LinkKind2D.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
+#include "haylen/core/ContractCapabilities.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -17,7 +21,7 @@
 
 namespace haylen::navigation2d {
 
-// The client of the interface `haylen.navigation2d.Crowd2D`, which calls the table of its provider. The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
+// The client of the interface `haylen.navigation2d.Crowd2D`, which calls the table of its provider. The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 class Crowd2DClient final {
   public:
     // What an agent of a crowd does.
@@ -269,25 +273,31 @@ class Crowd2DClient final {
         if (table->setPosition == nullptr) {
             return "the function \"setPosition\"";
         }
-        if (table->completeLink == nullptr) {
-            return "the function \"completeLink\"";
-        }
         if (table->step == nullptr) {
             return "the function \"step\"";
         }
         if (table->getAgent == nullptr) {
             return "the function \"getAgent\"";
         }
-        if (table->readLinkEntries == nullptr) {
-            return "the function \"readLinkEntries\"";
-        }
-        if (table->drawDebug == nullptr) {
-            return "the function \"drawDebug\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
         return {};
+    }
+
+    // What a backend without a capability lacks, as the end of a sentence about the backend.
+    static constexpr std::string_view kWithoutLinks = "crosses no links";
+    static constexpr std::string_view kWithoutDebugDrawing = "draws no debug view";
+
+    // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.
+    [[nodiscard]] std::optional<haylen::core::ContractCapabilities::Mismatch> findMismatch(const NavigationCapabilities2D& capabilities) const noexcept {
+        if (const auto found = haylen::core::ContractCapabilities::find("links", capabilities.links, {{"completeLink", table->completeLink != nullptr}, {"readLinkEntries", table->readLinkEntries != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+            return found;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts2D& filter) const {
@@ -367,6 +377,9 @@ class Crowd2DClient final {
     }
 
     [[nodiscard]] bool completeLink(std::uint32_t agent) const {
+        if (table->completeLink == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->completeLink(self, agent, &result, failure.getError());
@@ -389,11 +402,19 @@ class Crowd2DClient final {
     }
 
     void readLinkEntries(HaylenSink entries) const noexcept {
+        if (table->readLinkEntries == nullptr) {
+            return;
+        }
         table->readLinkEntries(self, entries);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const noexcept {
-        table->drawDebug(self, target.getObject());
+    void drawDebug(haylen::debug::DebugDrawClient target) const {
+        if (table->drawDebug == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "drawDebug");
     }
 
     void release() const noexcept {

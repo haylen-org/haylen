@@ -47,13 +47,13 @@ class LentNavMesh3D final : public NavMesh3DProvider {
     void rebuild(const NavGeometry3D& geometry, math::Box3D area) override;
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
-    void readTriangles(HaylenSink triangles) noexcept override;
-    void drawDebug(debug::DebugDrawClient target) noexcept override;
+    void readTriangles(HaylenSink triangles) override;
+    void drawDebug(debug::DebugDrawClient target) override;
     [[nodiscard]] Crowd3DClient createCrowd(const Crowd3DClient::Options& options) override;
     void release() noexcept override;
 
   private:
-    LentNavMesh3D(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
+    LentNavMesh3D(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem) noexcept : NavMesh3DProvider(this), mesh(std::move(lent)), jobs(jobSystem) {}
 
     [[nodiscard]] static std::function<void(core::Result<void>)> settleWith(HaylenCallback done);
 

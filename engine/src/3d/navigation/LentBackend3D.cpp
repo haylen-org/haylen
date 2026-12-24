@@ -14,6 +14,10 @@ std::string_view LentBackend3D::getName() noexcept {
     return backend->getName();
 }
 
+NavigationCapabilities3D LentBackend3D::getCapabilities() noexcept {
+    return backend->getCapabilities();
+}
+
 NavMesh3DClient LentBackend3D::bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) {
     // clang-format off
     NavMesh3D mesh = core::ContractError::asInvalidResult([this, &geometry, &settings] {

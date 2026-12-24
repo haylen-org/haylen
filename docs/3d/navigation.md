@@ -436,10 +436,14 @@ A plugin of any language that calls C brings a backend through the registry `hay
 
 class CountingBackend final : public haylen::navigation3d::Backend3DProvider {
   public:
-    explicit CountingBackend(haylen::navigation3d::Backend3DClient inner) noexcept : recast(inner) {}
+    explicit CountingBackend(haylen::navigation3d::Backend3DClient inner) noexcept : Backend3DProvider(this), recast(inner) {}
 
     std::string_view getName() noexcept override {
         return "counting";
+    }
+
+    haylen::navigation3d::NavigationCapabilities3D getCapabilities() noexcept override {
+        return recast.getCapabilities();
     }
 
     haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
@@ -463,6 +467,28 @@ void CountingPlugin::start(haylen::core::Engine&) {
     backends.add(backend->getClient(), owner);
 }
 ```
+
+### Capabilities of a backend
+
+Every backend bakes meshes that answer the nearest point and the paths. Everything else is a capability, which a backend names in `getCapabilities` and brings with its functions. The built-in `recast` names every one. A small path finder, such as the [backend of open fields](../core/extending.md#a-backend-of-3d-navigation) of the guide of plugins, names none and leaves their functions out.
+
+| Capability | What it opens to the app | Functions |
+| --- | --- | --- |
+| `files` | `.navmesh` files, and the bytes of [`mesh:encode`](../lua-api/navigation3d.md#meshencode) | `encode` of the mesh, `decode` of the backend |
+| `walls` | `mesh:raycast`, `mesh:moveAlongSurface` and `mesh:findDistanceToWall` | `raycast`, `moveAlongSurface`, `findDistanceToWall` |
+| `randomPoints` | `mesh:findRandomPoint` and `mesh:findRandomPointAround` | `findRandomPoint`, `findRandomPointAround` |
+| `obstacles` | Obstacles, with the setting `obstacles` and the nodes with `obstacle3d` | `addObstacle`, `setObstacle`, `removeObstacle`, `getObstacle` |
+| `links` | Links, in the geometry and on the mesh, with the agents that cross them | `addLink`, `removeLink`, `getLink`, and `completeLink` and `readLinkEntries` of the crowd |
+| `rebuilds` | `mesh:rebuildAsync` | `rebuild` |
+| `triangles` | `mesh:triangles` | `readTriangles` |
+| `crowds` | Crowds, with `navigation3d.setMesh` and the nodes with `agent3d` | `createCrowd`, with the crowd that it returns |
+| `debugDrawing` | The debug drawing `navigation3d` | `drawDebug` of the mesh and of the crowd |
+
+The functions `update` and `whenUpToDate` of a mesh belong to `obstacles`, `links` and `rebuilds` together, so a backend that names one of the three writes both, and a mesh of a backend that names none is always up to date.
+
+An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The backend of the navigation mesh finds no walls.`. The links of a geometry and the setting `obstacles` ask for theirs before the bake starts. The app asks first with [`navigation3d.capabilities`](../lua-api/navigation3d.md#navigation3dcapabilitiesbackend) or `mesh.capabilities`, and C++ with `Backend3D::getCapabilities` or `NavMesh3D::getCapabilities`.
+
+The engine compares the functions with the capabilities: those of the backend as it is added, those of a mesh once it is baked or read, and those of a crowd as it is made. A function that is missing for a named capability, or that is there for one without a name, fails with a sentence that names both.
 
 ## Meshes and agents of the app from plugins
 
@@ -507,7 +533,7 @@ void DungeonPlugin::openLevel(std::uint64_t tree, const haylen::navigation3d::Na
 }
 ```
 
-The functions `getInstance` and `getCrowdInstance` return a mesh and a crowd as objects of the registered types `NavMesh3D` and `Crowd3D`, which a method, an event or an asset type of the plugin hands to scripts, where they are the mesh and the crowd of [`haylen.navigation3d`](../lua-api/navigation3d.md). A mesh that a backend of the plugin makes itself, without `recast` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose.
+The functions `getInstance` and `getCrowdInstance` return a mesh and a crowd as objects of the registered types `NavMesh3D` and `Crowd3D`, which a method, an event or an asset type of the plugin hands to scripts, where they are the mesh and the crowd of [`haylen.navigation3d`](../lua-api/navigation3d.md). A mesh that a backend of the plugin makes itself, without `recast` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose and takes the [capabilities](#capabilities-of-a-backend) of the mesh.
 
 Every function is listed in [the contract reference](../reference/contract.md).
 

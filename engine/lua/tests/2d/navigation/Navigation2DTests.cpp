@@ -252,6 +252,7 @@ TEST_F(Navigation2DTest, BuildsMeshesWhosePathsKeepTheRadiusFromTheWalls) {
     // clang-format on
 
     EXPECT_EQ(lua("return mesh.tileCount .. ' ' .. table.concat(mesh.areas, ' ') .. ' ' .. mesh.settings.tileSize .. ' ' .. tostring(mesh.upToDate) .. ' ' .. room.polygonCount"), "12 ground road 128.0 true 3");
+    EXPECT_EQ(lua("return tostring(mesh.capabilities.walls and navigation2d.capabilities().crowds and navigation2d.capabilities('delaunay').files)"), "true");
     EXPECT_EQ(lua("local path = mesh:findPath({20, 150}, {380, 150}) local links = 0 for _, link in ipairs(path.links) do if link ~= 0 then links = links + 1 end end return path.status .. ' ' .. tostring(#path.points >= 3) .. ' ' .. tostring(#path.links == #path.points) .. ' ' .. links .. ' ' .. tostring(path.length > 360)"), "complete true true 0 true");
     EXPECT_EQ(lua("local thin = mesh:findPath({20, 150}, {380, 150}) local wide = mesh:findPath({20, 150}, {380, 150}, {radius = 10}) return tostring(wide.length > thin.length)"), "true");
     EXPECT_EQ(lua("return mesh:findPath({20, 150}, {380, 150}, {radius = 40}).status .. ' ' .. mesh:findPath({-100, 150}, {380, 150}).status .. ' ' .. #mesh:findPath({-100, 150}, {380, 150}).points"), "partial outside 0");

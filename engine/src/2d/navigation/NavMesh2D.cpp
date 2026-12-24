@@ -6,7 +6,9 @@
 #include <utility>
 
 #include "haylen/2d/navigation/Backend2D.hpp"
+#include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
@@ -30,6 +32,8 @@ NavMesh2D::NavMesh2D(std::unique_ptr<NavMeshBackend2D> value) : backend(std::mov
     if (backend == nullptr) {
         throw std::invalid_argument("A navigation mesh needs the part that its backend made for it.");
     }
+
+    capabilities = backend->getCapabilities();
 }
 
 NavMesh2D::NavMesh2D(NavMesh2D&& other) noexcept = default;
@@ -37,12 +41,12 @@ NavMesh2D& NavMesh2D::operator=(NavMesh2D&& other) noexcept = default;
 NavMesh2D::~NavMesh2D() = default;
 
 NavMesh2D NavMesh2D::build(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
-    requireBake(source, settings);
+    requireBake(backend, source, settings);
     return NavMesh2D(backend.bake(source, settings));
 }
 
 void NavMesh2D::buildAsync(core::JobSystem& jobs, const Backend2D& backend, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback, core::Lifetime owner) {
-    requireBake(*source, settings);
+    requireBake(backend, *source, settings);
 
     // clang-format off
     backend.bakeAsync(jobs, std::move(source), settings, [callback = std::move(callback)](core::Result<std::unique_ptr<NavMeshBackend2D>> baked) {
@@ -51,18 +55,27 @@ void NavMesh2D::buildAsync(core::JobSystem& jobs, const Backend2D& backend, std:
     // clang-format on
 }
 
-void NavMesh2D::requireBake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
+void NavMesh2D::requireBake(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings) {
     settings.validate();
     if (source.isEmpty()) {
         throw std::invalid_argument("The geometry of a navigation mesh holds no polygons, so there is nothing to build.");
     }
+
+    const NavigationCapabilities2D offered = backend.getCapabilities();
+    backend.requireCapability(offered.links || source.getLinks().empty(), NavMesh2DClient::kWithoutLinks);
+}
+
+void NavMesh2D::requireCapability(bool named, std::string_view lacks) const {
+    core::ContractCapabilities::require(named, "backend of the navigation mesh", lacks);
 }
 
 std::vector<std::uint8_t> NavMesh2D::encode() const {
+    requireCapability(capabilities.files, NavMesh2DClient::kWithoutFiles);
     return backend->encode();
 }
 
 NavMesh2D NavMesh2D::decode(const Backend2D& backend, std::span<const std::uint8_t> bytes, std::string_view file) {
+    backend.requireCapability(backend.getCapabilities().files, NavMesh2DClient::kWithoutFiles);
     return NavMesh2D(backend.decode(bytes, file));
 }
 
@@ -126,18 +139,21 @@ NavMesh2D::Path NavMesh2D::findPath(math::Vec2 start, math::Vec2 goal, const Que
 }
 
 std::optional<NavRayHit2D> NavMesh2D::raycast(math::Vec2 start, math::Vec2 end, const QueryOptions& options) const {
+    requireCapability(capabilities.walls, NavMesh2DClient::kWithoutWalls);
     requirePoint(start);
     requirePoint(end);
     return backend->raycast(start, end, options);
 }
 
 std::optional<NavMesh2D::Location> NavMesh2D::moveAlongSurface(math::Vec2 start, math::Vec2 end, const QueryOptions& options) const {
+    requireCapability(capabilities.walls, NavMesh2DClient::kWithoutWalls);
     requirePoint(start);
     requirePoint(end);
     return backend->moveAlongSurface(start, end, options);
 }
 
 std::optional<NavMesh2D::WallHit> NavMesh2D::findDistanceToWall(math::Vec2 point, float radius, const QueryOptions& options) const {
+    requireCapability(capabilities.walls, NavMesh2DClient::kWithoutWalls);
     requirePoint(point);
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a search for walls must be a finite number above zero.");
@@ -147,10 +163,12 @@ std::optional<NavMesh2D::WallHit> NavMesh2D::findDistanceToWall(math::Vec2 point
 }
 
 std::optional<NavMesh2D::Location> NavMesh2D::findRandomPoint(math::Random& random, const QueryOptions& options) const {
+    requireCapability(capabilities.randomPoints, NavMesh2DClient::kWithoutRandomPoints);
     return backend->findRandomPoint(random, options);
 }
 
 std::optional<NavMesh2D::Location> NavMesh2D::findRandomPointAround(math::Vec2 center, float radius, math::Random& random, const QueryOptions& options) const {
+    requireCapability(capabilities.randomPoints, NavMesh2DClient::kWithoutRandomPoints);
     requirePoint(center);
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a random point around a center must be a finite number above zero.");
@@ -189,6 +207,7 @@ void NavMesh2D::requireObstacle(const NavObstacle2D& obstacle) {
 }
 
 std::uint32_t NavMesh2D::addObstacle(const NavObstacle2D& obstacle) {
+    requireCapability(capabilities.obstacles, NavMesh2DClient::kWithoutObstacles);
     requireObstacle(obstacle);
     const std::size_t limit = backend->getSettings().maxObstacles;
     if (backend->getObstacleCount() >= limit) {
@@ -199,6 +218,7 @@ std::uint32_t NavMesh2D::addObstacle(const NavObstacle2D& obstacle) {
 }
 
 void NavMesh2D::setObstacle(std::uint32_t id, const NavObstacle2D& obstacle) {
+    requireCapability(capabilities.obstacles, NavMesh2DClient::kWithoutObstacles);
     requireObstacle(obstacle);
     if (!backend->getObstacle(id)) {
         throw std::invalid_argument("The navigation mesh has no obstacle " + std::to_string(id) + ".");
@@ -220,6 +240,7 @@ std::size_t NavMesh2D::getObstacleCount() const noexcept {
 }
 
 std::uint32_t NavMesh2D::addLink(const NavLink2D& link) {
+    requireCapability(capabilities.links, NavMesh2DClient::kWithoutLinks);
     SourceGeometry2D::requireLink(link);
     static_cast<void>(getArea(link.area));
 
@@ -239,6 +260,7 @@ std::size_t NavMesh2D::getLinkCount() const noexcept {
 }
 
 void NavMesh2D::rebuild(std::shared_ptr<const SourceGeometry2D> source, const math::Rect2D& area) {
+    requireCapability(capabilities.rebuilds, NavMesh2DClient::kWithoutRebuilds);
     if (!(area.width >= 0.0F) || !(area.height >= 0.0F) || !backend->getBounds().intersects(area)) {
         throw std::invalid_argument("The area of a rebuild must touch the bounds that the navigation mesh was built for.");
     }
@@ -265,10 +287,12 @@ std::size_t NavMesh2D::getPendingTileCount() const noexcept {
 }
 
 NavMesh2D::Triangles NavMesh2D::getTriangles() const {
+    requireCapability(capabilities.triangles, NavMesh2DClient::kWithoutTriangles);
     return backend->getTriangles();
 }
 
 void NavMesh2D::debugDraw(const debug::DebugDrawClient& target) const {
+    requireCapability(capabilities.debugDrawing, NavMesh2DClient::kWithoutDebugDrawing);
     backend->debugDraw(target);
 }
 

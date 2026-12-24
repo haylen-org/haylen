@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `a3520a98a5a05dfe3b75da1fe7bf579c562e1061fd3ed18d39698df5afb077cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `1c7a90b56bee844215b5bfc7172418bcbbc14f60e94e07c76a4a6cadfafe43fd`.
 #pragma once
 
 #include <functional>
@@ -41,6 +41,8 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         std::function<void()> release;
     };
 
+    FakeNavigation3DNavMesh3D() : NavMesh3DProvider(this) {}
+
     Answers answers;
     std::vector<std::string_view> calls;
 
@@ -48,7 +50,9 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         calls.emplace_back("encode");
         if (answers.encode) {
             answers.encode(pieces);
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::encode(pieces);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::Facts getFacts() noexcept override {
@@ -95,7 +99,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.raycast) {
             return answers.raycast(start, end, query);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::raycast(start, end, query);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::Location moveAlongSurface(haylen::math::Vec3 start, haylen::math::Vec3 end, const haylen::navigation3d::NavMesh3DClient::Query& query) override {
@@ -103,7 +107,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.moveAlongSurface) {
             return answers.moveAlongSurface(start, end, query);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::moveAlongSurface(start, end, query);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::WallHit findDistanceToWall(haylen::math::Vec3 point, float radius, const haylen::navigation3d::NavMesh3DClient::Query& query) override {
@@ -111,7 +115,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.findDistanceToWall) {
             return answers.findDistanceToWall(point, radius, query);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::findDistanceToWall(point, radius, query);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::Location findRandomPoint(std::uint64_t seed, const haylen::navigation3d::NavMesh3DClient::Query& query) override {
@@ -119,7 +123,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.findRandomPoint) {
             return answers.findRandomPoint(seed, query);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::findRandomPoint(seed, query);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::Location findRandomPointAround(haylen::math::Vec3 center, float radius, std::uint64_t seed, const haylen::navigation3d::NavMesh3DClient::Query& query) override {
@@ -127,7 +131,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.findRandomPointAround) {
             return answers.findRandomPointAround(center, radius, seed, query);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::findRandomPointAround(center, radius, seed, query);
     }
 
     [[nodiscard]] std::uint32_t addObstacle(const haylen::navigation3d::NavMesh3DClient::Obstacle& obstacle) override {
@@ -135,14 +139,16 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.addObstacle) {
             return answers.addObstacle(obstacle);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::addObstacle(obstacle);
     }
 
     void setObstacle(std::uint32_t id, const haylen::navigation3d::NavMesh3DClient::Obstacle& obstacle) override {
         calls.emplace_back("setObstacle");
         if (answers.setObstacle) {
             answers.setObstacle(id, obstacle);
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::setObstacle(id, obstacle);
     }
 
     [[nodiscard]] bool removeObstacle(std::uint32_t id) override {
@@ -150,7 +156,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.removeObstacle) {
             return answers.removeObstacle(id);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::removeObstacle(id);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::FoundObstacle getObstacle(std::uint32_t id) override {
@@ -158,7 +164,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.getObstacle) {
             return answers.getObstacle(id);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::getObstacle(id);
     }
 
     [[nodiscard]] std::uint32_t addLink(const haylen::navigation3d::Link3D& link) override {
@@ -166,7 +172,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.addLink) {
             return answers.addLink(link);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::addLink(link);
     }
 
     [[nodiscard]] bool removeLink(std::uint32_t id) override {
@@ -174,7 +180,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.removeLink) {
             return answers.removeLink(id);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::removeLink(id);
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient::FoundLink getLink(std::uint32_t id) override {
@@ -182,21 +188,25 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.getLink) {
             return answers.getLink(id);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::getLink(id);
     }
 
     void rebuild(const haylen::navigation3d::NavGeometry3D& geometry, haylen::math::Box3D area) override {
         calls.emplace_back("rebuild");
         if (answers.rebuild) {
             answers.rebuild(geometry, area);
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::rebuild(geometry, area);
     }
 
     void update() override {
         calls.emplace_back("update");
         if (answers.update) {
             answers.update();
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::update();
     }
 
     void whenUpToDate(HaylenCallback done) noexcept override {
@@ -205,21 +215,25 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
             answers.whenUpToDate(done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::navigation3d::NavMesh3DProvider::whenUpToDate(done);
     }
 
-    void readTriangles(HaylenSink triangles) noexcept override {
+    void readTriangles(HaylenSink triangles) override {
         calls.emplace_back("readTriangles");
         if (answers.readTriangles) {
             answers.readTriangles(triangles);
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::readTriangles(triangles);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) noexcept override {
+    void drawDebug(haylen::debug::DebugDrawClient target) override {
         calls.emplace_back("drawDebug");
         if (answers.drawDebug) {
             answers.drawDebug(target);
+            return;
         }
+        haylen::navigation3d::NavMesh3DProvider::drawDebug(target);
     }
 
     [[nodiscard]] haylen::navigation3d::Crowd3DClient createCrowd(const haylen::navigation3d::Crowd3DClient::Options& options) override {
@@ -227,7 +241,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         if (answers.createCrowd) {
             return answers.createCrowd(options);
         }
-        return {};
+        return haylen::navigation3d::NavMesh3DProvider::createCrowd(options);
     }
 
     void release() noexcept override {

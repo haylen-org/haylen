@@ -26,6 +26,7 @@
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavObstacle2D.hpp"
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -46,10 +47,14 @@ class Backends2DTest : public ::testing::Test {
     // A backend of a plugin that hands every build and every file to the built-in backend through the tables of the contract and counts them, so every call of a mesh and a crowd crosses the contract to the plugin and back to the engine.
     class RelayBackend final : public Backend2DProvider {
       public:
-        explicit RelayBackend(Backend2DClient inner) noexcept : delaunay(inner) {}
+        explicit RelayBackend(Backend2DClient inner) noexcept : Backend2DProvider(this), delaunay(inner) {}
 
         [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
+        }
+
+        [[nodiscard]] NavigationCapabilities2D getCapabilities() noexcept override {
+            return delaunay.getCapabilities();
         }
 
         [[nodiscard]] NavMesh2DClient bake(const NavGeometry2D& geometry, const BakeSettings2D& settings) override {

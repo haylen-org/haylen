@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `6f5fc4e43abf1649db254a9380ab751a2c1184d6fabad385e94171fe49e63097`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `8ae2013771cbf66b9b6d40d41272b06c8b0659a8dc5443a3cf1affb03baa8eb0`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
 #include "haylen/3d/navigation/Link3D.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -29,7 +31,7 @@ class NavMesh3DProvider {
     NavMesh3DProvider& operator=(const NavMesh3DProvider&) = delete;
 
     [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&getTable(), this};
+        return {table, this};
     }
 
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
@@ -39,7 +41,7 @@ class NavMesh3DProvider {
 
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static NavMesh3DProvider* findProvider(HaylenObject object) noexcept {
-        return object.table == &getTable() ? static_cast<NavMesh3DProvider*>(object.self) : nullptr;
+        return isOwn(object) ? static_cast<NavMesh3DProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -47,34 +49,71 @@ class NavMesh3DProvider {
         return {};
     }
 
-    virtual void encode(HaylenSink pieces) = 0;
+    virtual void encode(HaylenSink /*pieces*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend reads and writes no files of meshes.");
+    }
     [[nodiscard]] virtual NavMesh3DClient::Facts getFacts() noexcept = 0;
     virtual void readAreas(HaylenSink areas) noexcept = 0;
     [[nodiscard]] virtual NavMesh3DClient::Counts getCounts() noexcept = 0;
     [[nodiscard]] virtual NavMesh3DClient::Location findNearest(haylen::math::Vec3 point, const NavMesh3DClient::Query& query) = 0;
     [[nodiscard]] virtual NavMesh3DClient::PathFacts findPath(haylen::math::Vec3 start, haylen::math::Vec3 goal, const NavMesh3DClient::Query& query, HaylenSink points) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::Hit raycast(haylen::math::Vec3 start, haylen::math::Vec3 end, const NavMesh3DClient::Query& query) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::Location moveAlongSurface(haylen::math::Vec3 start, haylen::math::Vec3 end, const NavMesh3DClient::Query& query) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::WallHit findDistanceToWall(haylen::math::Vec3 point, float radius, const NavMesh3DClient::Query& query) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::Location findRandomPoint(std::uint64_t seed, const NavMesh3DClient::Query& query) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::Location findRandomPointAround(haylen::math::Vec3 center, float radius, std::uint64_t seed, const NavMesh3DClient::Query& query) = 0;
-    [[nodiscard]] virtual std::uint32_t addObstacle(const NavMesh3DClient::Obstacle& obstacle) = 0;
-    virtual void setObstacle(std::uint32_t id, const NavMesh3DClient::Obstacle& obstacle) = 0;
-    [[nodiscard]] virtual bool removeObstacle(std::uint32_t id) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::FoundObstacle getObstacle(std::uint32_t id) = 0;
-    [[nodiscard]] virtual std::uint32_t addLink(const Link3D& link) = 0;
-    [[nodiscard]] virtual bool removeLink(std::uint32_t id) = 0;
-    [[nodiscard]] virtual NavMesh3DClient::FoundLink getLink(std::uint32_t id) = 0;
-    virtual void rebuild(const NavGeometry3D& geometry, haylen::math::Box3D area) = 0;
-    virtual void update() = 0;
-    virtual void whenUpToDate(HaylenCallback done) noexcept = 0;
-    virtual void readTriangles(HaylenSink triangles) noexcept = 0;
-    virtual void drawDebug(haylen::debug::DebugDrawClient target) noexcept = 0;
-    [[nodiscard]] virtual Crowd3DClient createCrowd(const Crowd3DClient::Options& options) = 0;
+    [[nodiscard]] virtual NavMesh3DClient::Hit raycast(haylen::math::Vec3 /*start*/, haylen::math::Vec3 /*end*/, const NavMesh3DClient::Query& /*query*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+    }
+    [[nodiscard]] virtual NavMesh3DClient::Location moveAlongSurface(haylen::math::Vec3 /*start*/, haylen::math::Vec3 /*end*/, const NavMesh3DClient::Query& /*query*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+    }
+    [[nodiscard]] virtual NavMesh3DClient::WallHit findDistanceToWall(haylen::math::Vec3 /*point*/, float /*radius*/, const NavMesh3DClient::Query& /*query*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+    }
+    [[nodiscard]] virtual NavMesh3DClient::Location findRandomPoint(std::uint64_t /*seed*/, const NavMesh3DClient::Query& /*query*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend picks no random points.");
+    }
+    [[nodiscard]] virtual NavMesh3DClient::Location findRandomPointAround(haylen::math::Vec3 /*center*/, float /*radius*/, std::uint64_t /*seed*/, const NavMesh3DClient::Query& /*query*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend picks no random points.");
+    }
+    [[nodiscard]] virtual std::uint32_t addObstacle(const NavMesh3DClient::Obstacle& /*obstacle*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carves no obstacles into its meshes.");
+    }
+    virtual void setObstacle(std::uint32_t /*id*/, const NavMesh3DClient::Obstacle& /*obstacle*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carves no obstacles into its meshes.");
+    }
+    [[nodiscard]] virtual bool removeObstacle(std::uint32_t /*id*/) {
+        return false;
+    }
+    [[nodiscard]] virtual NavMesh3DClient::FoundObstacle getObstacle(std::uint32_t /*id*/) {
+        return {};
+    }
+    [[nodiscard]] virtual std::uint32_t addLink(const Link3D& /*link*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend crosses no links.");
+    }
+    [[nodiscard]] virtual bool removeLink(std::uint32_t /*id*/) {
+        return false;
+    }
+    [[nodiscard]] virtual NavMesh3DClient::FoundLink getLink(std::uint32_t /*id*/) {
+        return {};
+    }
+    virtual void rebuild(const NavGeometry3D& /*geometry*/, haylen::math::Box3D /*area*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend builds no part of a mesh again.");
+    }
+    virtual void update() {}
+    virtual void whenUpToDate(HaylenCallback done) noexcept {
+        haylen::core::ContractArguments::release(done);
+    }
+    virtual void readTriangles(HaylenSink /*triangles*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend gives no triangles of its meshes.");
+    }
+    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+    }
+    [[nodiscard]] virtual Crowd3DClient createCrowd(const Crowd3DClient::Options& /*options*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no crowds.");
+    }
     virtual void release() noexcept = 0;
 
   protected:
-    NavMesh3DProvider() = default;
+    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.
+    template <typename Implementation> explicit NavMesh3DProvider(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {}
 
   private:
     static HaylenResult encodeEntry(void* self, HaylenSink pieces, HaylenError* error) noexcept {
@@ -223,16 +262,14 @@ class NavMesh3DProvider {
         // clang-format on
     }
 
-    static void readTrianglesEntry(void* self, HaylenSink triangles) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "readTriangles", {}}, [&]() noexcept { static_cast<NavMesh3DProvider*>(self)->readTriangles(triangles); });
+    static HaylenResult readTrianglesEntry(void* self, HaylenSink triangles, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "readTriangles", {}}, [&] { static_cast<NavMesh3DProvider*>(self)->readTriangles(triangles); });
     }
 
-    static void drawDebugEntry(void* self, HaylenObject target) noexcept {
+    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
-            if (!haylen::core::ContractArguments::admit(target, NavMesh3DClient::kName, "drawDebug", "target")) {
-                return;
-            }
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "drawDebug", {}}, [&] {
+            haylen::core::ContractArguments::require(target, NavMesh3DClient::kName, "drawDebug", "target");
             static_cast<NavMesh3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
@@ -251,10 +288,79 @@ class NavMesh3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "release", {}}, [&]() noexcept { static_cast<NavMesh3DProvider*>(self)->release(); });
     }
 
-    [[nodiscard]] static const HaylenNavigation3DNavMesh3DTable& getTable() noexcept {
-        static constexpr HaylenNavigation3DNavMesh3DTable table{.encode = &NavMesh3DProvider::encodeEntry, .getFacts = &NavMesh3DProvider::getFactsEntry, .readAreas = &NavMesh3DProvider::readAreasEntry, .getCounts = &NavMesh3DProvider::getCountsEntry, .findNearest = &NavMesh3DProvider::findNearestEntry, .findPath = &NavMesh3DProvider::findPathEntry, .raycast = &NavMesh3DProvider::raycastEntry, .moveAlongSurface = &NavMesh3DProvider::moveAlongSurfaceEntry, .findDistanceToWall = &NavMesh3DProvider::findDistanceToWallEntry, .findRandomPoint = &NavMesh3DProvider::findRandomPointEntry, .findRandomPointAround = &NavMesh3DProvider::findRandomPointAroundEntry, .addObstacle = &NavMesh3DProvider::addObstacleEntry, .setObstacle = &NavMesh3DProvider::setObstacleEntry, .removeObstacle = &NavMesh3DProvider::removeObstacleEntry, .getObstacle = &NavMesh3DProvider::getObstacleEntry, .addLink = &NavMesh3DProvider::addLinkEntry, .removeLink = &NavMesh3DProvider::removeLinkEntry, .getLink = &NavMesh3DProvider::getLinkEntry, .rebuild = &NavMesh3DProvider::rebuildEntry, .update = &NavMesh3DProvider::updateEntry, .whenUpToDate = &NavMesh3DProvider::whenUpToDateEntry, .readTriangles = &NavMesh3DProvider::readTrianglesEntry, .drawDebug = &NavMesh3DProvider::drawDebugEntry, .createCrowd = &NavMesh3DProvider::createCrowdEntry, .release = &NavMesh3DProvider::releaseEntry};
-        return table;
+    // The table of every class holds the same required functions, by which the provider knows its own objects.
+    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {
+        return object.table != nullptr && static_cast<const HaylenNavigation3DNavMesh3DTable*>(object.table)->getFacts == &NavMesh3DProvider::getFactsEntry;
     }
+
+    template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation3DNavMesh3DTable makeTable() noexcept {
+        HaylenNavigation3DNavMesh3DTable made{.encode = &NavMesh3DProvider::encodeEntry, .getFacts = &NavMesh3DProvider::getFactsEntry, .readAreas = &NavMesh3DProvider::readAreasEntry, .getCounts = &NavMesh3DProvider::getCountsEntry, .findNearest = &NavMesh3DProvider::findNearestEntry, .findPath = &NavMesh3DProvider::findPathEntry, .raycast = &NavMesh3DProvider::raycastEntry, .moveAlongSurface = &NavMesh3DProvider::moveAlongSurfaceEntry, .findDistanceToWall = &NavMesh3DProvider::findDistanceToWallEntry, .findRandomPoint = &NavMesh3DProvider::findRandomPointEntry, .findRandomPointAround = &NavMesh3DProvider::findRandomPointAroundEntry, .addObstacle = &NavMesh3DProvider::addObstacleEntry, .setObstacle = &NavMesh3DProvider::setObstacleEntry, .removeObstacle = &NavMesh3DProvider::removeObstacleEntry, .getObstacle = &NavMesh3DProvider::getObstacleEntry, .addLink = &NavMesh3DProvider::addLinkEntry, .removeLink = &NavMesh3DProvider::removeLinkEntry, .getLink = &NavMesh3DProvider::getLinkEntry, .rebuild = &NavMesh3DProvider::rebuildEntry, .update = &NavMesh3DProvider::updateEntry, .whenUpToDate = &NavMesh3DProvider::whenUpToDateEntry, .readTriangles = &NavMesh3DProvider::readTrianglesEntry, .drawDebug = &NavMesh3DProvider::drawDebugEntry, .createCrowd = &NavMesh3DProvider::createCrowdEntry, .release = &NavMesh3DProvider::releaseEntry};
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::encode), decltype(&NavMesh3DProvider::encode)>; }) {
+            made.encode = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::raycast), decltype(&NavMesh3DProvider::raycast)>; }) {
+            made.raycast = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::moveAlongSurface), decltype(&NavMesh3DProvider::moveAlongSurface)>; }) {
+            made.moveAlongSurface = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::findDistanceToWall), decltype(&NavMesh3DProvider::findDistanceToWall)>; }) {
+            made.findDistanceToWall = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::findRandomPoint), decltype(&NavMesh3DProvider::findRandomPoint)>; }) {
+            made.findRandomPoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::findRandomPointAround), decltype(&NavMesh3DProvider::findRandomPointAround)>; }) {
+            made.findRandomPointAround = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::addObstacle), decltype(&NavMesh3DProvider::addObstacle)>; }) {
+            made.addObstacle = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setObstacle), decltype(&NavMesh3DProvider::setObstacle)>; }) {
+            made.setObstacle = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::removeObstacle), decltype(&NavMesh3DProvider::removeObstacle)>; }) {
+            made.removeObstacle = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getObstacle), decltype(&NavMesh3DProvider::getObstacle)>; }) {
+            made.getObstacle = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::addLink), decltype(&NavMesh3DProvider::addLink)>; }) {
+            made.addLink = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::removeLink), decltype(&NavMesh3DProvider::removeLink)>; }) {
+            made.removeLink = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getLink), decltype(&NavMesh3DProvider::getLink)>; }) {
+            made.getLink = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::rebuild), decltype(&NavMesh3DProvider::rebuild)>; }) {
+            made.rebuild = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::update), decltype(&NavMesh3DProvider::update)>; }) {
+            made.update = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::whenUpToDate), decltype(&NavMesh3DProvider::whenUpToDate)>; }) {
+            made.whenUpToDate = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readTriangles), decltype(&NavMesh3DProvider::readTriangles)>; }) {
+            made.readTriangles = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&NavMesh3DProvider::drawDebug)>; }) {
+            made.drawDebug = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::createCrowd), decltype(&NavMesh3DProvider::createCrowd)>; }) {
+            made.createCrowd = nullptr;
+        }
+        return made;
+    }
+
+    template <typename Implementation> [[nodiscard]] static const HaylenNavigation3DNavMesh3DTable& getTable() noexcept {
+        static constexpr HaylenNavigation3DNavMesh3DTable made = makeTable<Implementation>();
+        return made;
+    }
+
+    const HaylenNavigation3DNavMesh3DTable* table;
 };
 
 } // namespace haylen::navigation3d

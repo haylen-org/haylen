@@ -38,11 +38,11 @@ class LentCrowd3D final : public Crowd3DProvider {
     void step(float deltaSeconds) override;
     [[nodiscard]] Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) override;
     void readLinkEntries(HaylenSink entries) noexcept override;
-    void drawDebug(debug::DebugDrawClient target) noexcept override;
+    void drawDebug(debug::DebugDrawClient target) override;
     void release() noexcept override;
 
   private:
-    LentCrowd3D(std::shared_ptr<Crowd3D> lent, core::JobSystem* jobSystem) noexcept : crowd(std::move(lent)), jobs(jobSystem) {}
+    LentCrowd3D(std::shared_ptr<Crowd3D> lent, core::JobSystem* jobSystem) noexcept : Crowd3DProvider(this), crowd(std::move(lent)), jobs(jobSystem) {}
 
     std::shared_ptr<Crowd3D> crowd;
     core::JobSystem* jobs;

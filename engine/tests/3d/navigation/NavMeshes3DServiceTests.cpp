@@ -15,6 +15,7 @@
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -64,6 +65,11 @@ class NavMeshes3DServiceTest : public ::testing::Test {
 
     static void keep(void* user, HaylenString told, HaylenString) {
         static_cast<std::string*>(user)->assign(told.data, told.size);
+    }
+
+    // A mesh of a fake gives every function, as a mesh of the built-in backend does.
+    [[nodiscard]] NavigationCapabilities3D offered() {
+        return navigation().getBackends().getSelected()->getCapabilities();
     }
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-patrols", .entry = &haylen_plugin_c_patrols}}}};
@@ -129,7 +135,8 @@ TEST_F(NavMeshes3DServiceTest, AMeshOfABackendOfAPluginBecomesOneOfTheEngine) {
 
     const auto meshes = app.engine().getClient<NavMeshes3DClient>();
     EXPECT_THROW(static_cast<void>(meshes.getInstance(own.getClient())), core::ContractError);
-    const NavMesh3DClient mesh = meshes.fromBackend(own.getClient());
+    EXPECT_THROW(static_cast<void>(meshes.fromBackend(own.getClient(), {})), core::ContractError);
+    const NavMesh3DClient mesh = meshes.fromBackend(own.getClient(), offered());
     const HaylenInstance instance = meshes.getInstance(mesh);
     ASSERT_NE(instance.pointer, nullptr);
     EXPECT_FLOAT_EQ(static_cast<const NavMesh3D*>(instance.pointer)->findPath(kStart, kGoal).length, 7.0F);
@@ -143,7 +150,7 @@ TEST_F(NavMeshes3DServiceTest, FailsTheWaitForAMeshWhosePluginLetsItGoWithoutAnA
     test::FakeNavigation3DNavMesh3D own;
     own.answers.getCounts = [] { return NavMesh3DClient::Counts{.upToDate = true}; };
     own.answers.whenUpToDate = [](HaylenCallback done) { core::ContractCallback(done).release(); };
-    const NavMesh3DClient mesh = app.engine().getClient<NavMeshes3DClient>().fromBackend(own.getClient());
+    const NavMesh3DClient mesh = app.engine().getClient<NavMeshes3DClient>().fromBackend(own.getClient(), offered());
     const std::shared_ptr<NavMesh3D> held = LentNavMesh3D::find(mesh);
     ASSERT_NE(held, nullptr);
 

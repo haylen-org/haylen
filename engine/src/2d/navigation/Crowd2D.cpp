@@ -6,8 +6,11 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/2d/navigation/CrowdBackend2D.hpp"
+#include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation2d {
@@ -18,7 +21,7 @@ void Crowd2D::describe(core::TypeBuilder<Crowd2D>& type) {
     type.name("Crowd2D").property<&Crowd2D::getAgentCount>("count", {.flags = {.inspect = true}});
 }
 
-Crowd2D::Crowd2D(const NavMesh2D& mesh, const Options& value) : options(value), areas(mesh.getAreas()) {
+Crowd2D::Crowd2D(const NavMesh2D& mesh, const Options& value) : options(value), areas(mesh.getAreas()), drawn(mesh.getCapabilities().debugDrawing) {
     if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
         throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
     }
@@ -29,6 +32,7 @@ Crowd2D::Crowd2D(const NavMesh2D& mesh, const Options& value) : options(value), 
         throw std::invalid_argument("The path budget of a crowd must be at least 1.");
     }
 
+    mesh.requireCapability(mesh.getCapabilities().crowds, NavMesh2DClient::kWithoutCrowds);
     backend = mesh.getBackend().createCrowd(options);
 }
 
@@ -265,6 +269,7 @@ const std::vector<Crowd2D::LinkEntry>& Crowd2D::getLinkEntries() const noexcept 
 }
 
 void Crowd2D::debugDraw(const debug::DebugDrawClient& target) const {
+    core::ContractCapabilities::require(drawn, "backend of the crowd", Crowd2DClient::kWithoutDebugDrawing);
     backend->debugDraw(target);
 }
 

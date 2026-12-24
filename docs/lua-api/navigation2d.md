@@ -18,6 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation2d.buildNavMesh(geometry, settings)`](#navigation2dbuildnavmeshgeometry-settings) | A built navigation mesh | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.buildNavMeshAsync(geometry, settings)`](#navigation2dbuildnavmeshasyncgeometry-settings) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.decodeNavMesh(bytes, name)`](#navigation2ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh2d` file | [NavMesh2D](#navmesh2d) |
+| [`navigation2d.capabilities(backend)`](#navigation2dcapabilitiesbackend) | What a backend offers besides paths | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.newCrowd(mesh, options)`](#navigation2dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd2D](#crowd2d) |
 | [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent2D](#steeringagent2d) |
 | [`navigation2d.newAvoidance(flocking)`](#navigation2dnewavoidanceflocking) | A group of agents that avoid each other | [Avoidance2D](#avoidance2d) |
@@ -988,6 +989,28 @@ local mesh = assets.load('levels/castle.navmesh2d')
 print(mesh.polygonCount)
 ```
 
+### navigation2d.capabilities(backend)
+
+Returns a table that says what the meshes of a backend offer besides the nearest point and the paths. The argument is the name of a backend, or nothing for the selected one. The property `mesh.capabilities` returns the same table for the backend of the mesh. The backend `delaunay` offers everything. A call that needs what the backend does not offer raises an error, such as `The backend of the navigation mesh finds no walls.`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `files` | boolean | Files of meshes: `mesh:encode`, [`navigation2d.decodeNavMesh`](#navigation2ddecodenavmeshbytes-name) and the asset type `navMesh2d`. |
+| `walls` | boolean | `mesh:raycast`, `mesh:moveAlongSurface` and `mesh:findDistanceToWall`. |
+| `randomPoints` | boolean | `mesh:findRandomPoint` and `mesh:findRandomPointAround`. |
+| `obstacles` | boolean | Obstacles. |
+| `links` | boolean | Links, in the geometry and on the mesh. |
+| `rebuilds` | boolean | `mesh:rebuildAsync`. |
+| `triangles` | boolean | `mesh:triangles`. |
+| `crowds` | boolean | Crowds. |
+| `debugDrawing` | boolean | The debug drawing `navigation2d`. |
+
+```lua
+if mesh.capabilities.randomPoints then
+    spawn = mesh:findRandomPoint()
+end
+```
+
 ### mesh:findPath(start, goal, options)
 
 Returns the path from the start to the goal as `{points, links, status, length}`. The list `points` holds `Vec2` values from the start, where the path turns around corners the `radius` of the options away from them, to the end. The item of `links` at a point is the id of the link that starts there, or `0`. The `status` is `'complete'`, `'partial'` when the path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed gate, or the search ran out, or `'outside'` with no points when the start or the goal is off the mesh or has no room for the radius. A start or a goal closer than the radius to a wall steps into the room first.
@@ -1177,6 +1200,10 @@ The counts of the tiles in place, of the triangles of the mesh, of the obstacles
 ### mesh.areas, mesh.bounds and mesh.settings
 
 The names of the areas from area 1 on, the `Rect2D` the mesh was built over, and the table of its [settings](#settings).
+
+### mesh.capabilities
+
+What the backend of the mesh offers, as the table of [`navigation2d.capabilities`](#navigation2dcapabilitiesbackend).
 
 ### mesh.upToDate and mesh.pendingTiles
 
@@ -1822,6 +1849,8 @@ These messages come from the functions and methods of the module. Messages that 
 
 | Message | Cause |
 | --- | --- |
+| `The backend of the navigation mesh finds no walls.` | A call needs a [capability](#navigation2dcapabilitiesbackend) that the backend of the mesh does not offer. The end of the sentence says what the backend lacks. |
+| `The 2D navigation backend "<name>" crosses no links.` | The geometry or a file asks for a capability that the backend does not offer. |
 | `Unknown option "<key>".` | An options table has a key that it does not take. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | An option has the wrong type or an unknown name, such as `The option "heuristic" of "findPath" is invalid: unknown value 'taxi'.`. |
 | `bad argument #4 to 'estimate' (unknown value '<name>')` | The heuristic of `grid:estimate` is not one of the four names. |

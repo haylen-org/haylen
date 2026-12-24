@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f414cff3e52c946b6fed56bcec789880a07947dd7b6d15093c437a049364540a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `9c1ac428aac589eb7b8b31719d30fb61b105c5577260c48b385f835d90169866`.
 #pragma once
 
 #include <functional>
@@ -17,7 +17,7 @@ class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes
         std::function<haylen::navigation2d::Crowd2DClient(HaylenInstance instance)> crowdFromInstance;
         std::function<HaylenInstance(haylen::navigation2d::NavMesh2DClient mesh)> getInstance;
         std::function<HaylenInstance(haylen::navigation2d::Crowd2DClient crowd)> getCrowdInstance;
-        std::function<haylen::navigation2d::NavMesh2DClient(haylen::navigation2d::NavMesh2DClient mesh)> fromBackend;
+        std::function<haylen::navigation2d::NavMesh2DClient(haylen::navigation2d::NavMesh2DClient mesh, const haylen::navigation2d::NavigationCapabilities2D& capabilities)> fromBackend;
     };
 
     Answers answers;
@@ -55,10 +55,10 @@ class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes
         return {};
     }
 
-    [[nodiscard]] haylen::navigation2d::NavMesh2DClient fromBackend(haylen::navigation2d::NavMesh2DClient mesh) override {
+    [[nodiscard]] haylen::navigation2d::NavMesh2DClient fromBackend(haylen::navigation2d::NavMesh2DClient mesh, const haylen::navigation2d::NavigationCapabilities2D& capabilities) override {
         calls.emplace_back("fromBackend");
         if (answers.fromBackend) {
-            return answers.fromBackend(mesh);
+            return answers.fromBackend(mesh, capabilities);
         }
         return {};
     }

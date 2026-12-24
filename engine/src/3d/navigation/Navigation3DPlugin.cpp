@@ -17,6 +17,7 @@
 #include "3d/navigation/WorldMeshes3D.hpp"
 #include "haylen/3d/navigation/Agents3DClient.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -25,6 +26,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -214,15 +216,29 @@ void Navigation3DPlugin::draw(debug::DebugDrawClient target) {
 
     // clang-format off
     meshes.forEach([this, &target](const NavMesh3D& mesh) {
+        if (!mesh.getCapabilities().debugDrawing) {
+            noteUndrawn();
+            return;
+        }
+
         PlacedDrawing3D placed(target, treeMeshes->getOffset(mesh));
         mesh.debugDraw(placed.getClient());
     });
     crowds.forEach([this, &target](const Crowd3D& crowd) {
-        PlacedDrawing3D placed(target, treeMeshes->getOffset(crowd));
-        crowd.debugDraw(placed.getClient());
+        if (crowd.isDrawn()) {
+            PlacedDrawing3D placed(target, treeMeshes->getOffset(crowd));
+            crowd.debugDraw(placed.getClient());
+        }
     });
     // clang-format on
     volumes.forEach([&target](const NavVolume3D& volume) { volume.debugDraw(target); });
+}
+
+// The log says once that the drawing leaves meshes out, since it covers every mesh of the app.
+void Navigation3DPlugin::noteUndrawn() {
+    if (!std::exchange(undrawnNoted, true)) {
+        core::Log::warning("The debug drawing \"navigation3d\" leaves out the navigation meshes and the crowds of a backend that {}.", NavMesh3DClient::kWithoutDebugDrawing);
+    }
 }
 
 } // namespace haylen::navigation3d

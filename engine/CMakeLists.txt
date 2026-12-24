@@ -1733,6 +1733,7 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/LentCrowd2D.cpp
     src/2d/navigation/LentNavMesh2D.cpp
     src/2d/navigation/NavMesh2D.cpp
+    src/2d/navigation/NavMeshBackend2D.cpp
     src/2d/navigation/NavMeshSettings2D.cpp
     src/2d/navigation/NavQueryFilter2D.cpp
     src/2d/navigation/Navigation2DPlugin.cpp
@@ -2471,6 +2472,7 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/LentCrowd3D.cpp
     src/3d/navigation/LentNavMesh3D.cpp
     src/3d/navigation/NavMesh3D.cpp
+    src/3d/navigation/NavMeshBackend3D.cpp
     src/3d/navigation/NavMeshes3DService.cpp
     src/3d/navigation/NavMeshSettings3D.cpp
     src/3d/navigation/NavQueryFilter3D.cpp

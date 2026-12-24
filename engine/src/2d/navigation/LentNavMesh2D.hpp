@@ -48,13 +48,13 @@ class LentNavMesh2D final : public NavMesh2DProvider {
     void rebuild(const NavGeometry2D& geometry, math::Rect2D area) override;
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
-    void readTriangles(HaylenSink triangles) noexcept override;
-    void drawDebug(debug::DebugDrawClient target) noexcept override;
+    void readTriangles(HaylenSink triangles) override;
+    void drawDebug(debug::DebugDrawClient target) override;
     [[nodiscard]] Crowd2DClient createCrowd(const Crowd2DClient::Options& options) override;
     void release() noexcept override;
 
   private:
-    LentNavMesh2D(std::shared_ptr<NavMesh2D> lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
+    LentNavMesh2D(std::shared_ptr<NavMesh2D> lent, core::JobSystem* jobSystem) noexcept : NavMesh2DProvider(this), mesh(std::move(lent)), jobs(jobSystem) {}
 
     [[nodiscard]] static std::function<void(core::Result<void>)> settleWith(HaylenCallback done);
 

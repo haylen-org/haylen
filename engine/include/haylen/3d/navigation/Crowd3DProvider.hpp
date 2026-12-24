@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `2da9ff0b1b378bef1b58a6ffcc852e5b2b3f2958284fb8fa373a69ea70e0abbd`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5196c01ae624a465a8f39c31d8fa373cf17b3f975d397e83bc89afa78c5bccb7`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 #include "haylen/3d/navigation/AreaCosts3D.hpp"
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
@@ -10,6 +11,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -26,7 +28,7 @@ class Crowd3DProvider {
     Crowd3DProvider& operator=(const Crowd3DProvider&) = delete;
 
     [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&getTable(), this};
+        return {table, this};
     }
 
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
@@ -36,7 +38,7 @@ class Crowd3DProvider {
 
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static Crowd3DProvider* findProvider(HaylenObject object) noexcept {
-        return object.table == &getTable() ? static_cast<Crowd3DProvider*>(object.self) : nullptr;
+        return isOwn(object) ? static_cast<Crowd3DProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -55,15 +57,20 @@ class Crowd3DProvider {
     virtual void setVelocity(std::uint32_t agent, haylen::math::Vec3 velocity) = 0;
     virtual void clearTarget(std::uint32_t agent) = 0;
     [[nodiscard]] virtual bool setPosition(std::uint32_t agent, haylen::math::Vec3 position) = 0;
-    [[nodiscard]] virtual bool completeLink(std::uint32_t agent) = 0;
+    [[nodiscard]] virtual bool completeLink(std::uint32_t /*agent*/) {
+        return false;
+    }
     virtual void step(float deltaSeconds) = 0;
     [[nodiscard]] virtual Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) = 0;
-    virtual void readLinkEntries(HaylenSink entries) noexcept = 0;
-    virtual void drawDebug(haylen::debug::DebugDrawClient target) noexcept = 0;
+    virtual void readLinkEntries(HaylenSink /*entries*/) noexcept {}
+    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+    }
     virtual void release() noexcept = 0;
 
   protected:
-    Crowd3DProvider() = default;
+    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.
+    template <typename Implementation> explicit Crowd3DProvider(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {}
 
   private:
     static HaylenResult addFilterEntry(void* self, const HaylenNavigation3DAreaCosts3D* filter, uint32_t* result, HaylenError* error) noexcept {
@@ -146,12 +153,10 @@ class Crowd3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "readLinkEntries", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->readLinkEntries(entries); });
     }
 
-    static void drawDebugEntry(void* self, HaylenObject target) noexcept {
+    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
-            if (!haylen::core::ContractArguments::admit(target, Crowd3DClient::kName, "drawDebug", "target")) {
-                return;
-            }
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "drawDebug", {}}, [&] {
+            haylen::core::ContractArguments::require(target, Crowd3DClient::kName, "drawDebug", "target");
             static_cast<Crowd3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
@@ -161,10 +166,31 @@ class Crowd3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "release", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->release(); });
     }
 
-    [[nodiscard]] static const HaylenNavigation3DCrowd3DTable& getTable() noexcept {
-        static constexpr HaylenNavigation3DCrowd3DTable table{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .setAgent = &Crowd3DProvider::setAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
-        return table;
+    // The table of every class holds the same required functions, by which the provider knows its own objects.
+    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {
+        return object.table != nullptr && static_cast<const HaylenNavigation3DCrowd3DTable*>(object.table)->addFilter == &Crowd3DProvider::addFilterEntry;
     }
+
+    template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation3DCrowd3DTable makeTable() noexcept {
+        HaylenNavigation3DCrowd3DTable made{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .setAgent = &Crowd3DProvider::setAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::completeLink), decltype(&Crowd3DProvider::completeLink)>; }) {
+            made.completeLink = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readLinkEntries), decltype(&Crowd3DProvider::readLinkEntries)>; }) {
+            made.readLinkEntries = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&Crowd3DProvider::drawDebug)>; }) {
+            made.drawDebug = nullptr;
+        }
+        return made;
+    }
+
+    template <typename Implementation> [[nodiscard]] static const HaylenNavigation3DCrowd3DTable& getTable() noexcept {
+        static constexpr HaylenNavigation3DCrowd3DTable made = makeTable<Implementation>();
+        return made;
+    }
+
+    const HaylenNavigation3DCrowd3DTable* table;
 };
 
 } // namespace haylen::navigation3d

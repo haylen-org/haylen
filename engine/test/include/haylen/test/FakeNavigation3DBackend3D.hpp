@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `bc88b93af5a2ad99c2b2224adff229eba45b15b86edaeea84721d8bc5e70fd47`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `44f2d5e2ad67311ff4b88b8e22000db9c805b3f7bb7dffceac471a8af7f0a2ea`.
 #pragma once
 
 #include <functional>
@@ -14,9 +14,12 @@ class FakeNavigation3DBackend3D final : public haylen::navigation3d::Backend3DPr
   public:
     struct Answers {
         std::function<std::string_view()> getName;
+        std::function<haylen::navigation3d::NavigationCapabilities3D()> getCapabilities;
         std::function<haylen::navigation3d::NavMesh3DClient(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings)> bake;
         std::function<haylen::navigation3d::NavMesh3DClient(std::span<const std::byte> bytes, std::string_view file)> decode;
     };
+
+    FakeNavigation3DBackend3D() : Backend3DProvider(this) {}
 
     Answers answers;
     std::vector<std::string_view> calls;
@@ -27,6 +30,14 @@ class FakeNavigation3DBackend3D final : public haylen::navigation3d::Backend3DPr
             return answers.getName();
         }
         return {};
+    }
+
+    [[nodiscard]] haylen::navigation3d::NavigationCapabilities3D getCapabilities() noexcept override {
+        calls.emplace_back("getCapabilities");
+        if (answers.getCapabilities) {
+            return answers.getCapabilities();
+        }
+        return haylen::navigation3d::Backend3DProvider::getCapabilities();
     }
 
     [[nodiscard]] haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
@@ -42,7 +53,7 @@ class FakeNavigation3DBackend3D final : public haylen::navigation3d::Backend3DPr
         if (answers.decode) {
             return answers.decode(bytes, file);
         }
-        return {};
+        return haylen::navigation3d::Backend3DProvider::decode(bytes, file);
     }
 };
 

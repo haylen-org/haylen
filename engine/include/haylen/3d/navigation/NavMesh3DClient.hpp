@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5234d4dd5bb4b27f65e6d1483ab9794ddfc335694824fe7a9588bea18569e4a7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `2d6af3972d2c5108366bb684bbaacbb54dff9dbc2a532d98c0acdcfb89e9c095`.
 #pragma once
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -12,8 +13,12 @@
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
 #include "haylen/3d/navigation/Link3D.hpp"
 #include "haylen/3d/navigation/NavGeometry3D.hpp"
+#include "haylen/3d/navigation/NavigationCapabilities3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
+#include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -23,7 +28,7 @@
 
 namespace haylen::navigation3d {
 
-// The client of the interface `haylen.navigation3d.NavMesh3D`, which calls the table of its provider. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range.
+// The client of the interface `haylen.navigation3d.NavMesh3D`, which calls the table of its provider. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 class NavMesh3DClient final {
   public:
     // How a path reaches its goal.
@@ -455,9 +460,6 @@ class NavMesh3DClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->encode == nullptr) {
-            return "the function \"encode\"";
-        }
         if (table->getFacts == nullptr) {
             return "the function \"getFacts\"";
         }
@@ -473,67 +475,62 @@ class NavMesh3DClient final {
         if (table->findPath == nullptr) {
             return "the function \"findPath\"";
         }
-        if (table->raycast == nullptr) {
-            return "the function \"raycast\"";
-        }
-        if (table->moveAlongSurface == nullptr) {
-            return "the function \"moveAlongSurface\"";
-        }
-        if (table->findDistanceToWall == nullptr) {
-            return "the function \"findDistanceToWall\"";
-        }
-        if (table->findRandomPoint == nullptr) {
-            return "the function \"findRandomPoint\"";
-        }
-        if (table->findRandomPointAround == nullptr) {
-            return "the function \"findRandomPointAround\"";
-        }
-        if (table->addObstacle == nullptr) {
-            return "the function \"addObstacle\"";
-        }
-        if (table->setObstacle == nullptr) {
-            return "the function \"setObstacle\"";
-        }
-        if (table->removeObstacle == nullptr) {
-            return "the function \"removeObstacle\"";
-        }
-        if (table->getObstacle == nullptr) {
-            return "the function \"getObstacle\"";
-        }
-        if (table->addLink == nullptr) {
-            return "the function \"addLink\"";
-        }
-        if (table->removeLink == nullptr) {
-            return "the function \"removeLink\"";
-        }
-        if (table->getLink == nullptr) {
-            return "the function \"getLink\"";
-        }
-        if (table->rebuild == nullptr) {
-            return "the function \"rebuild\"";
-        }
-        if (table->update == nullptr) {
-            return "the function \"update\"";
-        }
-        if (table->whenUpToDate == nullptr) {
-            return "the function \"whenUpToDate\"";
-        }
-        if (table->readTriangles == nullptr) {
-            return "the function \"readTriangles\"";
-        }
-        if (table->drawDebug == nullptr) {
-            return "the function \"drawDebug\"";
-        }
-        if (table->createCrowd == nullptr) {
-            return "the function \"createCrowd\"";
-        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
         return {};
     }
 
+    // What a backend without a capability lacks, as the end of a sentence about the backend.
+    static constexpr std::string_view kWithoutFiles = "reads and writes no files of meshes";
+    static constexpr std::string_view kWithoutWalls = "finds no walls";
+    static constexpr std::string_view kWithoutRandomPoints = "picks no random points";
+    static constexpr std::string_view kWithoutObstacles = "carves no obstacles into its meshes";
+    static constexpr std::string_view kWithoutLinks = "crosses no links";
+    static constexpr std::string_view kWithoutRebuilds = "builds no part of a mesh again";
+    static constexpr std::string_view kWithoutTriangles = "gives no triangles of its meshes";
+    static constexpr std::string_view kWithoutCrowds = "moves no crowds";
+    static constexpr std::string_view kWithoutDebugDrawing = "draws no debug view";
+
+    // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.
+    [[nodiscard]] std::optional<haylen::core::ContractCapabilities::Mismatch> findMismatch(const NavigationCapabilities3D& capabilities) const noexcept {
+        if (const auto found = haylen::core::ContractCapabilities::find("files", capabilities.files, {{"encode", table->encode != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("walls", capabilities.walls, {{"raycast", table->raycast != nullptr}, {"moveAlongSurface", table->moveAlongSurface != nullptr}, {"findDistanceToWall", table->findDistanceToWall != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("randomPoints", capabilities.randomPoints, {{"findRandomPoint", table->findRandomPoint != nullptr}, {"findRandomPointAround", table->findRandomPointAround != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("obstacles", capabilities.obstacles, {{"addObstacle", table->addObstacle != nullptr}, {"setObstacle", table->setObstacle != nullptr}, {"removeObstacle", table->removeObstacle != nullptr}, {"getObstacle", table->getObstacle != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("links", capabilities.links, {{"addLink", table->addLink != nullptr}, {"removeLink", table->removeLink != nullptr}, {"getLink", table->getLink != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("rebuilds", capabilities.rebuilds, {{"rebuild", table->rebuild != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find(capabilities.links ? "links" : capabilities.rebuilds ? "rebuilds" : "obstacles", capabilities.obstacles || capabilities.links || capabilities.rebuilds, {{"update", table->update != nullptr}, {"whenUpToDate", table->whenUpToDate != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("triangles", capabilities.triangles, {{"readTriangles", table->readTriangles != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("crowds", capabilities.crowds, {{"createCrowd", table->createCrowd != nullptr}})) {
+            return found;
+        }
+        return std::nullopt;
+    }
+
     void encode(HaylenSink pieces) const {
+        if (table->encode == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend reads and writes no files of meshes.");
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->encode(self, pieces, failure.getError());
         failure.check(code, kName, "encode");
@@ -574,6 +571,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::Hit raycast(haylen::math::Vec3 start, haylen::math::Vec3 end, const NavMesh3DClient::Query& query) const {
+        if (table->raycast == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+        }
         const HaylenNavigation3DNavMesh3DQuery queryValue = NavMesh3DClient::Query::toC(query);
         HaylenNavigation3DNavMesh3DHit result{};
         haylen::core::ContractGuard::Collector failure;
@@ -583,6 +583,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::Location moveAlongSurface(haylen::math::Vec3 start, haylen::math::Vec3 end, const NavMesh3DClient::Query& query) const {
+        if (table->moveAlongSurface == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+        }
         const HaylenNavigation3DNavMesh3DQuery queryValue = NavMesh3DClient::Query::toC(query);
         HaylenNavigation3DNavMesh3DLocation result{};
         haylen::core::ContractGuard::Collector failure;
@@ -592,6 +595,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::WallHit findDistanceToWall(haylen::math::Vec3 point, float radius, const NavMesh3DClient::Query& query) const {
+        if (table->findDistanceToWall == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend finds no walls.");
+        }
         const HaylenNavigation3DNavMesh3DQuery queryValue = NavMesh3DClient::Query::toC(query);
         HaylenNavigation3DNavMesh3DWallHit result{};
         haylen::core::ContractGuard::Collector failure;
@@ -601,6 +607,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::Location findRandomPoint(std::uint64_t seed, const NavMesh3DClient::Query& query) const {
+        if (table->findRandomPoint == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend picks no random points.");
+        }
         const HaylenNavigation3DNavMesh3DQuery queryValue = NavMesh3DClient::Query::toC(query);
         HaylenNavigation3DNavMesh3DLocation result{};
         haylen::core::ContractGuard::Collector failure;
@@ -610,6 +619,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::Location findRandomPointAround(haylen::math::Vec3 center, float radius, std::uint64_t seed, const NavMesh3DClient::Query& query) const {
+        if (table->findRandomPointAround == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend picks no random points.");
+        }
         const HaylenNavigation3DNavMesh3DQuery queryValue = NavMesh3DClient::Query::toC(query);
         HaylenNavigation3DNavMesh3DLocation result{};
         haylen::core::ContractGuard::Collector failure;
@@ -619,6 +631,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] std::uint32_t addObstacle(const NavMesh3DClient::Obstacle& obstacle) const {
+        if (table->addObstacle == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carves no obstacles into its meshes.");
+        }
         const HaylenNavigation3DNavMesh3DObstacle obstacleValue = NavMesh3DClient::Obstacle::toC(obstacle);
         uint32_t result{};
         haylen::core::ContractGuard::Collector failure;
@@ -628,6 +643,9 @@ class NavMesh3DClient final {
     }
 
     void setObstacle(std::uint32_t id, const NavMesh3DClient::Obstacle& obstacle) const {
+        if (table->setObstacle == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carves no obstacles into its meshes.");
+        }
         const HaylenNavigation3DNavMesh3DObstacle obstacleValue = NavMesh3DClient::Obstacle::toC(obstacle);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setObstacle(self, id, &obstacleValue, failure.getError());
@@ -635,6 +653,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] bool removeObstacle(std::uint32_t id) const {
+        if (table->removeObstacle == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeObstacle(self, id, &result, failure.getError());
@@ -643,6 +664,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::FoundObstacle getObstacle(std::uint32_t id) const {
+        if (table->getObstacle == nullptr) {
+            return {};
+        }
         HaylenNavigation3DNavMesh3DFoundObstacle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getObstacle(self, id, &result, failure.getError());
@@ -651,6 +675,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] std::uint32_t addLink(const Link3D& link) const {
+        if (table->addLink == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend crosses no links.");
+        }
         const HaylenNavigation3DLink3D linkValue = Link3D::toC(link);
         uint32_t result{};
         haylen::core::ContractGuard::Collector failure;
@@ -660,6 +687,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] bool removeLink(std::uint32_t id) const {
+        if (table->removeLink == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeLink(self, id, &result, failure.getError());
@@ -668,6 +698,9 @@ class NavMesh3DClient final {
     }
 
     [[nodiscard]] NavMesh3DClient::FoundLink getLink(std::uint32_t id) const {
+        if (table->getLink == nullptr) {
+            return {};
+        }
         HaylenNavigation3DNavMesh3DFoundLink result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getLink(self, id, &result, failure.getError());
@@ -676,6 +709,9 @@ class NavMesh3DClient final {
     }
 
     void rebuild(const NavGeometry3D& geometry, haylen::math::Box3D area) const {
+        if (table->rebuild == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend builds no part of a mesh again.");
+        }
         const HaylenNavigation3DNavGeometry3D geometryValue = NavGeometry3D::toC(geometry);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->rebuild(self, &geometryValue, haylen::core::ContractValues::toC(area), failure.getError());
@@ -683,24 +719,49 @@ class NavMesh3DClient final {
     }
 
     void update() const {
+        if (table->update == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void whenUpToDate(HaylenCallback done) const noexcept {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->whenUpToDate == nullptr) {
+            return;
+        }
+        handed.pass();
         table->whenUpToDate(self, done);
     }
 
-    void readTriangles(HaylenSink triangles) const noexcept {
-        table->readTriangles(self, triangles);
+    void readTriangles(HaylenSink triangles) const {
+        if (table->readTriangles == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend gives no triangles of its meshes.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->readTriangles(self, triangles, failure.getError());
+        failure.check(code, kName, "readTriangles");
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const noexcept {
-        table->drawDebug(self, target.getObject());
+    void drawDebug(haylen::debug::DebugDrawClient target) const {
+        if (table->drawDebug == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "drawDebug");
     }
 
     [[nodiscard]] Crowd3DClient createCrowd(const Crowd3DClient::Options& options) const {
+        if (table->createCrowd == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no crowds.");
+        }
         const HaylenNavigation3DCrowd3DOptions optionsValue = Crowd3DClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;

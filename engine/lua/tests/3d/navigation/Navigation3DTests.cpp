@@ -163,6 +163,7 @@ TEST_F(Navigation3DTest, WritesBytesThatDecodeIntoTheSameMesh) {
     fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) bytes = mesh:encode() copy = navigation3d.decodeNavMesh(bytes, 'room.navmesh')");
 
     EXPECT_EQ(lua("return tostring(copy:encode() == bytes) .. ' ' .. tostring(copy.polygonCount == mesh.polygonCount)"), "true true");
+    EXPECT_EQ(lua("return tostring(mesh.capabilities.walls and navigation3d.capabilities().crowds and navigation3d.capabilities('recast').files)"), "true");
 }
 
 TEST_F(Navigation3DTest, BakesInTheBackground) {

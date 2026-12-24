@@ -16,6 +16,7 @@
 #include "haylen/2d/navigation/NavObstacle2D.hpp"
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/NavRayHit2D.hpp"
+#include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -111,6 +112,14 @@ class NavMesh2D final : public assets::SharedAsset<NavMesh2D> {
     // Reads the bytes of a `.navmesh2d` file that the backend wrote, whose tiles keep the triangles that the file holds, so reading `delaunay` triangulates nothing. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
     [[nodiscard]] static NavMesh2D decode(const Backend2D& backend, std::span<const std::uint8_t> bytes, std::string_view file);
 
+    // What the backend of the mesh offers besides the nearest point and the paths.
+    [[nodiscard]] const NavigationCapabilities2D& getCapabilities() const noexcept {
+        return capabilities;
+    }
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` when the backend of the mesh does not name a capability that a call needs, with what the backend lacks as the end of the sentence, such as `finds no walls`.
+    void requireCapability(bool named, std::string_view lacks) const;
+
     [[nodiscard]] const NavMeshSettings2D& getSettings() const noexcept;
     [[nodiscard]] const math::Rect2D& getBounds() const noexcept;
     [[nodiscard]] std::size_t getTileCount() const noexcept;
@@ -175,12 +184,13 @@ class NavMesh2D final : public assets::SharedAsset<NavMesh2D> {
     }
 
   private:
-    // Throws `std::invalid_argument` for settings out of their range and geometry without polygons.
-    static void requireBake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    // Throws `std::invalid_argument` for settings out of their range and geometry without polygons, and `core::ContractError` for what the backend does not offer.
+    static void requireBake(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings);
     static void requirePoint(math::Vec2 point);
     static void requireObstacle(const NavObstacle2D& obstacle);
 
     std::unique_ptr<NavMeshBackend2D> backend;
+    NavigationCapabilities2D capabilities;
 };
 
 } // namespace haylen::navigation2d

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `f4ab01d9215f1a80d3bcd16c1ea26ce7906161a82fbfc83621a324981fb09054`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `3ee770f13015ab7a145ff1027677c7809c3bd05d64d2c5790250dc6884258d66`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -104,6 +104,23 @@ typedef struct HaylenNavigation3DBakeSettings3D {
 
 // The id of the type of `HaylenNavigation3DBakeSettings3D`, the hash of `haylen.navigation3d.BakeSettings3D`.
 static const uint64_t HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE = 0x641BD3D88B6AABDCULL;
+
+// What a backend of 3D navigation offers besides the bake of its meshes, the nearest point and the paths, which every backend has. An app that asks for a capability that its backend does not name gets the error `unsupported`.
+typedef struct HaylenNavigation3DNavigationCapabilities3D {
+    HaylenStruct header;
+    bool files;
+    bool walls;
+    bool randomPoints;
+    bool obstacles;
+    bool links;
+    bool rebuilds;
+    bool triangles;
+    bool crowds;
+    bool debugDrawing;
+} HaylenNavigation3DNavigationCapabilities3D;
+
+// The id of the type of `HaylenNavigation3DNavigationCapabilities3D`, the hash of `haylen.navigation3d.NavigationCapabilities3D`.
+static const uint64_t HAYLEN_NAVIGATION3D_NAVIGATION_CAPABILITIES3D_TYPE = 0x2E3171FD0F15ED30ULL;
 
 // What an agent of a crowd does.
 enum HaylenNavigation3DCrowd3DAgentState { HAYLEN_NAVIGATION3D_CROWD3D_AGENT_STATE_WALKING = 0, HAYLEN_NAVIGATION3D_CROWD3D_AGENT_STATE_ON_LINK = 1, HAYLEN_NAVIGATION3D_CROWD3D_AGENT_STATE_INVALID = 2 };
@@ -378,7 +395,7 @@ typedef struct HaylenNavigation3DAgents3DFacts {
 // The id of the type of `HaylenNavigation3DAgents3DFacts`, the hash of `haylen.navigation3d.Agents3D.Facts`.
 static const uint64_t HAYLEN_NAVIGATION3D_AGENTS3D_FACTS_TYPE = 0x7E3AA31181506707ULL;
 
-// The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
+// The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenNavigation3DCrowd3DTable {
     // Adds a filter after the default filter 0 and returns its index.
     HaylenResult (*addFilter)(void* self, const HaylenNavigation3DAreaCosts3D* filter, uint32_t* result, HaylenError* error);
@@ -403,22 +420,26 @@ typedef struct HaylenNavigation3DCrowd3DTable {
     // Moves an agent to the point of the mesh closest to a position at once and returns whether a polygon is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there.
     HaylenResult (*setPosition)(void* self, uint32_t agent, HaylenVec3 position, bool* result, HaylenError* error);
     // Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.
+    // The pointer is null unless the backend names the capability `links`.
     HaylenResult (*completeLink)(void* self, uint32_t agent, bool* result, HaylenError* error);
     // Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work.
     HaylenResult (*step)(void* self, float deltaSeconds, HaylenError* error);
     // Returns where an agent is and what it does.
     HaylenResult (*getAgent)(void* self, uint32_t agent, HaylenNavigation3DCrowd3DAgentFacts* result, HaylenError* error);
     // Writes the agents that reached a link in the last step into the sink.
+    // The pointer is null unless the backend names the capability `links`.
     void (*readLinkEntries)(void* self, HaylenSink entries);
     // Draws the agents, their paths and their targets through a debug drawing.
-    void (*drawDebug)(void* self, HaylenObject target);
+    // The pointer is null unless the backend names the capability `debugDrawing`.
+    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
     // Lets go of the crowd, which its holder calls once.
     void (*release)(void* self);
 } HaylenNavigation3DCrowd3DTable;
 
-// The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range.
+// The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenNavigation3DNavMesh3DTable {
     // Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads.
+    // The pointer is null unless the backend names the capability `files`.
     HaylenResult (*encode)(void* self, HaylenSink pieces, HaylenError* error);
     // Returns what the mesh keeps from its bake on.
     void (*getFacts)(void* self, HaylenNavigation3DNavMesh3DFacts* result);
@@ -431,52 +452,74 @@ typedef struct HaylenNavigation3DNavMesh3DTable {
     // Writes the straight path from the start to the goal into the sink, turning only at corners, and returns how it reaches the goal.
     HaylenResult (*findPath)(void* self, HaylenVec3 start, HaylenVec3 goal, const HaylenNavigation3DNavMesh3DQuery* query, HaylenSink points, HaylenNavigation3DNavMesh3DPathFacts* result, HaylenError* error);
     // Casts a ray along the surface from the start toward the end seen from above, which hits at the start when the start is not within the search extents.
+    // The pointer is null unless the backend names the capability `walls`.
     HaylenResult (*raycast)(void* self, HaylenVec3 start, HaylenVec3 end, const HaylenNavigation3DNavMesh3DQuery* query, HaylenNavigation3DNavMesh3DHit* result, HaylenError* error);
     // Moves from the start toward the end along the surface, sliding along the walls that it meets, and returns where it stopped, or no point when the start is off the mesh.
+    // The pointer is null unless the backend names the capability `walls`.
     HaylenResult (*moveAlongSurface)(void* self, HaylenVec3 start, HaylenVec3 end, const HaylenNavigation3DNavMesh3DQuery* query, HaylenNavigation3DNavMesh3DLocation* result, HaylenError* error);
     // Returns the closest wall within a radius of a point.
+    // The pointer is null unless the backend names the capability `walls`.
     HaylenResult (*findDistanceToWall)(void* self, HaylenVec3 point, float radius, const HaylenNavigation3DNavMesh3DQuery* query, HaylenNavigation3DNavMesh3DWallHit* result, HaylenError* error);
     // Returns a point of the mesh where every square meter is as likely as any other, or no point for a mesh without polygons that the filter passes.
+    // The pointer is null unless the backend names the capability `randomPoints`.
     HaylenResult (*findRandomPoint)(void* self, uint64_t seed, const HaylenNavigation3DNavMesh3DQuery* query, HaylenNavigation3DNavMesh3DLocation* result, HaylenError* error);
     // Returns a point within a radius of a center that the center reaches, where every square meter is as likely as any other.
+    // The pointer is null unless the backend names the capability `randomPoints`.
     HaylenResult (*findRandomPointAround)(void* self, HaylenVec3 center, float radius, uint64_t seed, const HaylenNavigation3DNavMesh3DQuery* query, HaylenNavigation3DNavMesh3DLocation* result, HaylenError* error);
     // Adds an obstacle to a mesh baked with `obstacles` that has room for it and returns its id, while its tiles rebuild in the next `update`.
+    // The pointer is null unless the backend names the capability `obstacles`.
     HaylenResult (*addObstacle)(void* self, const HaylenNavigation3DNavMesh3DObstacle* obstacle, uint32_t* result, HaylenError* error);
     // Moves or changes an obstacle that the mesh holds.
+    // The pointer is null unless the backend names the capability `obstacles`.
     HaylenResult (*setObstacle)(void* self, uint32_t id, const HaylenNavigation3DNavMesh3DObstacle* obstacle, HaylenError* error);
     // Removes an obstacle and returns whether the mesh held it.
+    // The pointer is null unless the backend names the capability `obstacles`.
     HaylenResult (*removeObstacle)(void* self, uint32_t id, bool* result, HaylenError* error);
     // Returns an obstacle.
+    // The pointer is null unless the backend names the capability `obstacles`.
     HaylenResult (*getObstacle)(void* self, uint32_t id, HaylenNavigation3DNavMesh3DFoundObstacle* result, HaylenError* error);
     // Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order.
+    // The pointer is null unless the backend names the capability `links`.
     HaylenResult (*addLink)(void* self, const HaylenNavigation3DLink3D* link, uint32_t* result, HaylenError* error);
     // Removes a link and returns whether the mesh held it.
+    // The pointer is null unless the backend names the capability `links`.
     HaylenResult (*removeLink)(void* self, uint32_t id, bool* result, HaylenError* error);
     // Returns a link.
+    // The pointer is null unless the backend names the capability `links`.
     HaylenResult (*getLink)(void* self, uint32_t id, HaylenNavigation3DNavMesh3DFoundLink* result, HaylenError* error);
     // Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.
+    // The pointer is null unless the backend names the capability `rebuilds`.
     HaylenResult (*rebuild)(void* self, const HaylenNavigation3DNavGeometry3D* geometry, HaylenBox3D area, HaylenError* error);
     // Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.
+    // The pointer is null unless the backend names the capability `obstacles` or `links` or `rebuilds`.
     HaylenResult (*update)(void* self, HaylenError* error);
     // Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.
+    // The pointer is null unless the backend names the capability `obstacles` or `links` or `rebuilds`.
     void (*whenUpToDate)(void* self, HaylenCallback done);
     // Writes the triangles of the surface of the mesh into the sink, such as to draw the mesh.
-    void (*readTriangles)(void* self, HaylenSink triangles);
+    // The pointer is null unless the backend names the capability `triangles`.
+    HaylenResult (*readTriangles)(void* self, HaylenSink triangles, HaylenError* error);
     // Draws the polygons, links and obstacles through a debug drawing.
-    void (*drawDebug)(void* self, HaylenObject target);
+    // The pointer is null unless the backend names the capability `debugDrawing`.
+    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
     // Makes the part of a crowd that walks the mesh.
+    // The pointer is null unless the backend names the capability `crowds`.
     HaylenResult (*createCrowd)(void* self, const HaylenNavigation3DCrowd3DOptions* options, HaylenObject* result, HaylenError* error);
     // Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay.
     void (*release)(void* self);
 } HaylenNavigation3DNavMesh3DTable;
 
-// A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend.
+// A backend of 3D navigation by name, such as the built-in `recast`, which bakes the navigation meshes of an app from geometry, reads the files that its meshes wrote, and makes the part of each mesh that answers its queries and moves its crowds. The engine checks every value before it reaches the backend. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenNavigation3DBackend3DTable {
     // Returns the name that apps choose the backend by, such as `recast`.
     HaylenString (*getName)(void* self);
+    // Returns what the meshes of the backend offer besides the nearest point and the paths, which stays the same while the backend lives.
+    // The pointer may be null. The backend bakes meshes that answer the nearest point and the paths alone.
+    void (*getCapabilities)(void* self, HaylenNavigation3DNavigationCapabilities3D* result);
     // Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.
     HaylenResult (*bake)(void* self, const HaylenNavigation3DNavGeometry3D* geometry, const HaylenNavigation3DBakeSettings3D* settings, HaylenObject* result, HaylenError* error);
     // Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.
+    // The pointer is null unless the backend names the capability `files`.
     HaylenResult (*decode)(void* self, HaylenBytes bytes, HaylenString file, HaylenObject* result, HaylenError* error);
 } HaylenNavigation3DBackend3DTable;
 
@@ -512,8 +555,8 @@ typedef struct HaylenNavigation3DNavMeshes3DTable {
     HaylenResult (*getInstance)(void* self, HaylenObject mesh, HaylenInstance* result, HaylenError* error);
     // Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine.
     HaylenResult (*getCrowdInstance)(void* self, HaylenObject crowd, HaylenInstance* result, HaylenError* error);
-    // Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh.
-    HaylenResult (*fromBackend)(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error);
+    // Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh and for one whose functions do not match the capabilities.
+    HaylenResult (*fromBackend)(void* self, HaylenObject mesh, const HaylenNavigation3DNavigationCapabilities3D* capabilities, HaylenObject* result, HaylenError* error);
     // Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first.
     HaylenResult (*setMesh)(void* self, uint64_t tree, HaylenString name, HaylenObject mesh, const HaylenNavigation3DCrowd3DOptions* options, HaylenDVec3 origin, HaylenError* error);
 } HaylenNavigation3DNavMeshes3DTable;

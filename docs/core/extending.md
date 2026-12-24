@@ -576,7 +576,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
 | `haylen.animation2d.SkeletonModifiers2D` | Kinds of skeleton modifiers, such as a cape that swings. | `animation2d.addModifierKind` | [Animators from plugins](../2d/animation.md#animators-from-plugins) |
-| `haylen.navigation2d.Backends2D` | Path finders. | - | [2D navigation](../2d/navigation.md#backends) |
+| `haylen.navigation2d.Backends2D` | Path finders. | - | [Below](#a-backend-of-2d-navigation) |
 | `haylen.particles2d.Modules2D` | Changes to the particles of an emitter. | - | [Modules of plugins](../2d/particles.md#modules-of-plugins) |
 | `haylen.physics2d.Backends2D` | Physics engines. | - | [Below](#a-backend-of-2d-physics) |
 
@@ -596,7 +596,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.graphics3d.PostEffects3D` | Effects of the finished image. | `graphics3d.addPostEffect` | [Plugins of any language](../3d/rendering.md#plugins-of-any-language) |
 | `haylen.graphics3d.ToneMappings3D` | Tone mappings. | `graphics3d.addToneMapping` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options) |
 | `haylen.graphics3d.ViewEffects3D` | Effects of the screen, such as an ambient occlusion or reflections. | - | [Effects of plugins of any language](../3d/post-processing.md#effects-of-plugins-of-any-language) |
-| `haylen.navigation3d.Backends3D` | Path finders. | - | [3D navigation](../3d/navigation.md#backends) |
+| `haylen.navigation3d.Backends3D` | Path finders. | - | [Below](#a-backend-of-3d-navigation) |
 | `haylen.particles3d.Modules3D` | Changes to the particles of an emitter. | - | [Modules of plugins](../3d/particles.md#modules-of-plugins) |
 | `haylen.physics3d.Backends3D` | Physics engines. | - | [Below](#a-backend-of-3d-physics) |
 | `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
@@ -1545,6 +1545,203 @@ class DustBackend final : public haylen::physics3d::Backend3DProvider {
 
 ```cpp
 const HaylenHandle added = backends.add(dust.getClient(), owner);
+```
+
+### A backend of 2D navigation
+
+A path finder for open fields without walls, whose paths are straight lines. A mesh answers its facts, the nearest point and the paths, and the backend names no capability, so an app that asks for an obstacle or a crowd on it gets the error `unsupported`. The [guide of 2D navigation](../2d/navigation.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
+
+```cpp
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/2d/navigation/Backend2DProvider.hpp"
+#include "haylen/2d/navigation/NavMesh2DProvider.hpp"
+
+class FieldMesh final : public haylen::navigation2d::NavMesh2DProvider {
+  public:
+    using Client = haylen::navigation2d::NavMesh2DClient;
+
+    FieldMesh(const haylen::navigation2d::NavGeometry2D& geometry, const haylen::navigation2d::BakeSettings2D& baked) : NavMesh2DProvider(this), settings(baked) {
+        haylen::math::Vec2 low(geometry.points[0], geometry.points[1]);
+        haylen::math::Vec2 high = low;
+        for (std::size_t index = 0; index + 1 < geometry.points.size(); index += 2) {
+            low = {std::min(low.x, geometry.points[index]), std::min(low.y, geometry.points[index + 1])};
+            high = {std::max(high.x, geometry.points[index]), std::max(high.y, geometry.points[index + 1])};
+        }
+
+        bounds = {low.x, low.y, high.x - low.x, high.y - low.y};
+        for (const HaylenString& area : geometry.areas) {
+            areas.emplace_back(area.data, area.size);
+        }
+    }
+
+    Client::Facts getFacts() noexcept override {
+        return {.settings = settings, .bounds = bounds, .tiles = 1};
+    }
+
+    void readAreas(HaylenSink sink) noexcept override {
+        for (const std::string& name : areas) {
+            const auto area = Client::Area::toC({.name = name});
+            sink.write(sink.user, &area);
+        }
+    }
+
+    Client::Counts getCounts() noexcept override {
+        return {.polygons = 1};
+    }
+
+    Client::Location findNearest(haylen::math::Vec2 point, const Client::Query& query) override {
+        const haylen::math::Vec2 nearest(std::clamp(point.x, bounds.x, bounds.x + bounds.width), std::clamp(point.y, bounds.y, bounds.y + bounds.height));
+        if (std::abs(point.x - nearest.x) <= query.searchExtents.x && std::abs(point.y - nearest.y) <= query.searchExtents.y) {
+            return {.found = true, .position = nearest, .polygon = 1, .area = 1};
+        }
+
+        return {};
+    }
+
+    Client::PathFacts findPath(haylen::math::Vec2 start, haylen::math::Vec2 goal, const Client::Query& query, HaylenSink points) override {
+        const Client::Location from = findNearest(start, query);
+        const Client::Location to = findNearest(goal, query);
+        if (!from.found || !to.found) {
+            return {.status = Client::PathStatus::Outside};
+        }
+
+        for (const haylen::math::Vec2 position : {from.position, to.position}) {
+            const auto point = Client::PathPoint::toC({.position = position});
+            points.write(points.user, &point);
+        }
+
+        return {.status = Client::PathStatus::Complete, .length = (to.position - from.position).getLength()};
+    }
+
+    void release() noexcept override {
+        delete this;
+    }
+
+  private:
+    haylen::navigation2d::BakeSettings2D settings;
+    haylen::math::Rect2D bounds;
+    std::vector<std::string> areas;
+};
+
+class FieldBackend final : public haylen::navigation2d::Backend2DProvider {
+  public:
+    FieldBackend() : Backend2DProvider(this) {}
+
+    std::string_view getName() noexcept override {
+        return "field";
+    }
+
+    haylen::navigation2d::NavMesh2DClient bake(const haylen::navigation2d::NavGeometry2D& geometry, const haylen::navigation2d::BakeSettings2D& settings) override {
+        return (new FieldMesh(geometry, settings))->getClient();
+    }
+};
+```
+
+```cpp
+const HaylenHandle added = backends.add(field.getClient(), owner);
+```
+
+### A backend of 3D navigation
+
+The same open fields in 3D, for flat ground. The [guide of 3D navigation](../3d/navigation.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
+
+```cpp
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/navigation/Backend3DProvider.hpp"
+#include "haylen/3d/navigation/NavMesh3DProvider.hpp"
+
+class FieldMesh final : public haylen::navigation3d::NavMesh3DProvider {
+  public:
+    using Client = haylen::navigation3d::NavMesh3DClient;
+
+    FieldMesh(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& baked) : NavMesh3DProvider(this), settings(baked) {
+        bounds.min = {geometry.vertices[0], geometry.vertices[1], geometry.vertices[2]};
+        bounds.max = bounds.min;
+        for (std::size_t index = 0; index + 2 < geometry.vertices.size(); index += 3) {
+            const haylen::math::Vec3 corner(geometry.vertices[index], geometry.vertices[index + 1], geometry.vertices[index + 2]);
+            bounds.min = {std::min(bounds.min.x, corner.x), std::min(bounds.min.y, corner.y), std::min(bounds.min.z, corner.z)};
+            bounds.max = {std::max(bounds.max.x, corner.x), std::max(bounds.max.y, corner.y), std::max(bounds.max.z, corner.z)};
+        }
+        for (const HaylenString& area : geometry.areas) {
+            areas.emplace_back(area.data, area.size);
+        }
+    }
+
+    Client::Facts getFacts() noexcept override {
+        return {.settings = settings, .bounds = bounds, .tiles = 1};
+    }
+
+    void readAreas(HaylenSink sink) noexcept override {
+        for (const std::string& name : areas) {
+            const auto area = Client::Area::toC({.name = name});
+            sink.write(sink.user, &area);
+        }
+    }
+
+    Client::Counts getCounts() noexcept override {
+        return {.polygons = 1};
+    }
+
+    Client::Location findNearest(haylen::math::Vec3 point, const Client::Query& query) override {
+        const haylen::math::Vec3 nearest(std::clamp(point.x, bounds.min.x, bounds.max.x), bounds.max.y, std::clamp(point.z, bounds.min.z, bounds.max.z));
+        if (std::abs(point.x - nearest.x) <= query.searchExtents.x && std::abs(point.y - nearest.y) <= query.searchExtents.y && std::abs(point.z - nearest.z) <= query.searchExtents.z) {
+            return {.found = true, .position = nearest, .polygon = 1, .area = 1};
+        }
+
+        return {};
+    }
+
+    Client::PathFacts findPath(haylen::math::Vec3 start, haylen::math::Vec3 goal, const Client::Query& query, HaylenSink points) override {
+        const Client::Location from = findNearest(start, query);
+        const Client::Location to = findNearest(goal, query);
+        if (!from.found || !to.found) {
+            return {.status = Client::PathStatus::Outside};
+        }
+
+        for (const haylen::math::Vec3 position : {from.position, to.position}) {
+            const auto point = Client::PathPoint::toC({.position = position});
+            points.write(points.user, &point);
+        }
+
+        return {.status = Client::PathStatus::Complete, .length = (to.position - from.position).getLength()};
+    }
+
+    void release() noexcept override {
+        delete this;
+    }
+
+  private:
+    haylen::navigation3d::BakeSettings3D settings;
+    haylen::math::Box3D bounds;
+    std::vector<std::string> areas;
+};
+
+class FieldBackend final : public haylen::navigation3d::Backend3DProvider {
+  public:
+    FieldBackend() : Backend3DProvider(this) {}
+
+    std::string_view getName() noexcept override {
+        return "field";
+    }
+
+    haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
+        return (new FieldMesh(geometry, settings))->getClient();
+    }
+};
+```
+
+```cpp
+const HaylenHandle added = backends.add(field.getClient(), owner);
 ```
 
 ### A font format
