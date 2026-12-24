@@ -158,9 +158,11 @@ end
 function Components:checkTypes()
     local found = {}
     for _, type in ipairs(nodes.componentTypes()) do
-        found[type.name] = #type.properties
+        for _, property in ipairs(type.properties) do
+            found[type.name .. '.' .. property.name] = true
+        end
     end
-    local ok = found.animator == 5 and found.boneAttachment == 3
+    local ok = found['animator3d.clip'] and found['boneAttachment3d.bone']
     self.results:set('types', ok and 'pass' or 'fail', 'The component types list their properties', string.format('The tree knows %d component types: %s.', #self.types, table.concat(self.types, '. ')))
 end
 
@@ -209,11 +211,14 @@ function Components:saveAndLoad()
     self:setCode(self:source())
 end
 
--- The copy holds the components of the save with the same properties.
+-- The copy holds the components of the left windmill with the same properties. A save leaves out what still has its default, so the two components compare with each other.
 function Components:checkSave()
-    local original = self.saved.animator
+    local original = self.component
     local copied = self.copy:component('animator3d')
-    local same = original == nil and copied == nil or (original and copied and copied:get('speed') == original.speed and copied:get('loop') == original.loop)
+    local same = original == nil and copied == nil
+    if original and copied then
+        same = copied:get('clip') == original:get('clip') and copied:get('speed') == original:get('speed') and copied:get('loop') == original:get('loop')
+    end
     self.results:set('save', same and 'pass' or 'fail', 'A save of the components builds the same components on another node', string.format('The save holds %s, and the copy holds %d %s.', Components.describeSave(self.saved), #self.copy:components(), #self.copy:components() == 1 and 'component' or 'components'))
 end
 
@@ -263,7 +268,7 @@ function Components:labelText(node, tree)
     local lines = {string.format('[b]%s[/b]  tree mode %s', node.name, tree.processMode)}
     local component = node:component('animator3d')
     if component then
-        lines[#lines + 1] = string.format("[color=%s]animator[/color]  '%s', speed %.2f, %s", Components.componentColor, component:get('clip'), component:get('speed'), component:get('loop'))
+        lines[#lines + 1] = string.format("[color=%s]animator3d[/color]  '%s', speed %.2f, %s", Components.componentColor, component:get('clip'), component:get('speed'), component:get('loop'))
         lines[#lines + 1] = string.format('%s  time %.2f s', self:turning(node) and string.format('[color=%s][b]Turning[/b][/color]', Components.turningColor) or string.format('[color=%s][b]Resting[/b][/color]', Components.restingColor), component:get('time'))
     else
         lines[#lines + 1] = 'no components'
