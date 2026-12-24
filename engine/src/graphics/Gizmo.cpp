@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "graphics/TransformHandle.hpp"
 #include "haylen/input/Input.hpp"
@@ -31,10 +32,12 @@ void Gizmo::Options::check() const {
 Gizmo::Gizmo(const Options& value) : options(value) {
     options.check();
     constexpr auto kParts = core::EnumNames<TransformHandle::Part>::values();
-    handles.reserve(kParts.size());
+    Handles parts;
+    parts.reserve(kParts.size());
     for (const TransformHandle::Part part : kParts) {
-        handles.push_back(std::make_shared<TransformHandle>(*this, part));
+        parts.push_back(std::make_shared<TransformHandle>(*this, part));
     }
+    handles = std::make_shared<const Handles>(std::move(parts));
 }
 
 Gizmo::~Gizmo() = default;
@@ -82,8 +85,8 @@ Gizmo::Input Gizmo::readInput(const input::Input& devices, const ReadOptions& re
 
 void Gizmo::setOptions(const Options& value) {
     value.check();
-    cancel();
     options = value;
+    cancel();
 }
 
 void Gizmo::setMode(GizmoMode value) {
@@ -122,8 +125,8 @@ void Gizmo::nextMode() {
 }
 
 void Gizmo::setSpace(Space value) {
-    cancel();
     options.space = value;
+    cancel();
 }
 
 void Gizmo::setTransform(const math::Transform3D& value) {
@@ -143,24 +146,28 @@ void Gizmo::addHandle(std::shared_ptr<GizmoHandle> handle) {
         throw std::invalid_argument("A gizmo needs a handle to add.");
     }
 
-    for (const std::shared_ptr<GizmoHandle>& other : handles) {
+    for (const std::shared_ptr<GizmoHandle>& other : *handles) {
         if (other->getName() == handle->getName()) {
             throw std::invalid_argument("Another handle of the gizmo takes the name \"" + std::string(handle->getName()) + "\". Give each handle a name of its own.");
         }
     }
 
-    handles.push_back(std::move(handle));
+    Handles next = *handles;
+    next.push_back(std::move(handle));
+    handles = std::make_shared<const Handles>(std::move(next));
 }
 
 bool Gizmo::removeHandle(const GizmoHandle& handle) {
-    for (std::size_t index = core::EnumNames<TransformHandle::Part>::kNames.size(); index < handles.size(); ++index) {
-        if (handles[index].get() != &handle) {
+    for (std::size_t index = core::EnumNames<TransformHandle::Part>::kNames.size(); index < handles->size(); ++index) {
+        if ((*handles)[index].get() != &handle) {
             continue;
         }
 
-        cancel();
-        handles.erase(handles.begin() + static_cast<std::ptrdiff_t>(index));
+        Handles next = *handles;
+        next.erase(next.begin() + static_cast<std::ptrdiff_t>(index));
+        handles = std::make_shared<const Handles>(std::move(next));
         focus = 0;
+        cancel();
         return true;
     }
 
@@ -185,28 +192,33 @@ GizmoHandle::Context Gizmo::getContext(const GizmoView& view) const {
 }
 
 // A handle that hides takes no press, and among the handles within reach the nearest wins.
-GizmoHandle* Gizmo::hit(const GizmoView& view, const math::Ray3D& ray, bool touch) const {
+std::shared_ptr<GizmoHandle> Gizmo::find(const GizmoView& view, const math::Ray3D& ray, bool touch) const {
     const GizmoHandle::Context context = getContext(view);
     if (context.unit <= 0.0F) {
         return nullptr;
     }
 
     const float reach = touch ? options.touchHitRadius : options.hitRadius;
-    GizmoHandle* nearest = nullptr;
+    const std::shared_ptr<const Handles> list = handles;
+    std::shared_ptr<GizmoHandle> nearest;
     float nearestDistance = reach;
-    for (const std::shared_ptr<GizmoHandle>& handle : handles) {
+    for (const std::shared_ptr<GizmoHandle>& handle : *list) {
         if (handle->getOpacity(context) <= 0.0F) {
             continue;
         }
 
         const std::optional<float> distance = handle->getDistance(context, ray);
         if (distance && *distance <= nearestDistance) {
-            nearest = handle.get();
+            nearest = handle;
             nearestDistance = *distance;
         }
     }
 
-    return nearest;
+    return std::ranges::find(*handles, nearest) != handles->end() ? nearest : nullptr;
+}
+
+GizmoHandle* Gizmo::hit(const GizmoView& view, const math::Ray3D& ray, bool touch) const {
+    return find(view, ray, touch).get();
 }
 
 GizmoHandle* Gizmo::hit(const GizmoView& view, math::Vec2 point, bool touch) const {
@@ -221,17 +233,14 @@ void Gizmo::hover(const GizmoView& view, const std::optional<math::Ray3D>& ray, 
 }
 
 bool Gizmo::press(const GizmoView& view, const math::Ray3D& ray, bool touch) {
-    if (steering) {
-        release();
-    }
-
-    GizmoHandle* handle = hit(view, ray, touch);
+    release();
+    const std::shared_ptr<GizmoHandle> handle = find(view, ray, touch);
     if (handle == nullptr) {
         return false;
     }
 
     held = handle;
-    hovered = handle;
+    hovered = handle.get();
     focusShown = false;
     handle->begin(getContext(view), ray, false);
     return true;
@@ -242,11 +251,12 @@ bool Gizmo::press(const GizmoView& view, math::Vec2 point, bool touch) {
 }
 
 bool Gizmo::drag(const GizmoView& view, const math::Ray3D& ray) {
-    if (held == nullptr || steering) {
+    const std::shared_ptr<GizmoHandle> handle = held;
+    if (handle == nullptr || steering) {
         return false;
     }
 
-    return held->drag(getContext(view), ray);
+    return handle->drag(getContext(view), ray);
 }
 
 bool Gizmo::drag(const GizmoView& view, math::Vec2 point) {
@@ -254,37 +264,31 @@ bool Gizmo::drag(const GizmoView& view, math::Vec2 point) {
 }
 
 void Gizmo::release() {
-    if (held != nullptr) {
-        held->end();
-    }
-
-    held = nullptr;
     steering = false;
+    if (const std::shared_ptr<GizmoHandle> handle = std::exchange(held, nullptr)) {
+        handle->end();
+    }
 }
 
-void Gizmo::cancel() noexcept {
-    if (held != nullptr) {
-        held->end();
-    }
-
-    held = nullptr;
+void Gizmo::cancel() {
     hovered = nullptr;
-    steering = false;
+    release();
 }
 
 // The focus skips the handles that hide, so the keys and sticks never pick a handle that the person cannot see.
 void Gizmo::focusNext(const GizmoView& view, int step) {
-    if (held != nullptr || handles.empty()) {
+    if (held != nullptr) {
         return;
     }
 
     const GizmoHandle::Context context = getContext(view);
-    const auto count = static_cast<std::ptrdiff_t>(handles.size());
+    const std::shared_ptr<const Handles> list = handles;
+    const auto count = static_cast<std::ptrdiff_t>(list->size());
     const std::ptrdiff_t direction = step < 0 ? -1 : 1;
     auto index = static_cast<std::ptrdiff_t>(focus);
     for (std::ptrdiff_t tried = 0; tried < count; ++tried) {
         index = ((index + direction) % count + count) % count;
-        if (handles[static_cast<std::size_t>(index)]->getOpacity(context) > 0.0F) {
+        if ((*list)[static_cast<std::size_t>(index)]->getOpacity(context) > 0.0F) {
             focus = static_cast<std::size_t>(index);
             focusShown = true;
             return;
@@ -293,7 +297,7 @@ void Gizmo::focusNext(const GizmoView& view, int step) {
 }
 
 GizmoHandle* Gizmo::getFocus() const noexcept {
-    return focus < handles.size() ? handles[focus].get() : nullptr;
+    return focus < handles->size() ? (*handles)[focus].get() : nullptr;
 }
 
 bool Gizmo::steer(const GizmoView& view, math::Vec2 travel) {
@@ -304,12 +308,13 @@ bool Gizmo::steer(const GizmoView& view, math::Vec2 travel) {
         }
 
         // A focus on a handle that hides in this mode moves to the first handle that shows.
-        if (focus >= handles.size() || handles[focus]->getOpacity(context) <= 0.0F) {
-            focus = handles.size() - 1;
+        const std::shared_ptr<const Handles> list = handles;
+        if (focus >= list->size() || (*list)[focus]->getOpacity(context) <= 0.0F) {
+            focus = list->size() - 1;
             focusNext(view, 1);
         }
 
-        GizmoHandle* handle = getFocus();
+        const std::shared_ptr<GizmoHandle> handle = focus < handles->size() ? (*handles)[focus] : nullptr;
         const std::optional<math::Vec2> grab = handle != nullptr && handle->getOpacity(context) > 0.0F ? handle->getGrabPoint(context) : std::nullopt;
         if (!grab) {
             return false;
@@ -322,8 +327,10 @@ bool Gizmo::steer(const GizmoView& view, math::Vec2 travel) {
         handle->begin(context, view.getRay(steerPoint), true);
     }
 
+    // A handle may end the drag as it begins, such as by changing the mode.
+    const std::shared_ptr<GizmoHandle> handle = held;
     steerPoint = steerPoint + travel;
-    return held->drag(context, view.getRay(steerPoint));
+    return handle != nullptr && handle->drag(context, view.getRay(steerPoint));
 }
 
 bool Gizmo::update(const GizmoView& view, const Input& input, float deltaTime) {
@@ -390,7 +397,8 @@ void Gizmo::layout(const GizmoView& view) {
     }
 
     const GizmoHandle* focused = focusShown ? getFocus() : nullptr;
-    for (const std::shared_ptr<GizmoHandle>& handle : handles) {
+    const std::shared_ptr<const Handles> list = handles;
+    for (const std::shared_ptr<GizmoHandle>& handle : *list) {
         const float opacity = handle->getOpacity(context);
         if (opacity <= 0.0F) {
             continue;
@@ -398,7 +406,7 @@ void Gizmo::layout(const GizmoView& view) {
 
         GizmoHandle::State state = GizmoHandle::State::Idle;
         if (held != nullptr) {
-            state = held == handle.get() ? GizmoHandle::State::Held : GizmoHandle::State::Dimmed;
+            state = held == handle ? GizmoHandle::State::Held : GizmoHandle::State::Dimmed;
         } else if (hovered == handle.get() || focused == handle.get()) {
             state = GizmoHandle::State::Hovered;
         }

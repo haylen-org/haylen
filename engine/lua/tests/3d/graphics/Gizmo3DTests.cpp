@@ -128,6 +128,29 @@ TEST_F(Gizmo3DTest, AddsScriptedHandlesThatMeasureDragAndDraw) {
     EXPECT_EQ(lua("do local held = gizmo held:addHandle({name = 'again', distance = function() return held and 0 end, drag = function() end, draw = function() end}) end watch = setmetatable({gizmo = gizmo}, {__mode = 'v'}) gizmo = nil collectgarbage() collectgarbage() return tostring(watch.gizmo)"), "nil");
 }
 
+// A handler keeps its context after it asked the gizmo for something, and an error as a new mode ends its drag reaches the script that set the mode, which finds the gizmo in it.
+TEST_F(Gizmo3DTest, GoesOnWhileAHandlerAsksTheGizmoAndAfterItsEndFailed) {
+    // clang-format off
+    getFixture().runLua(R"(
+        gizmo = graphics3d.newGizmo({world = world})
+        gizmo:addHandle({
+            name = 'marker',
+            distance = function() return 0 end,
+            drag = function(context) gizmo:hit(camera, 960, 540) mode = context.mode return true end,
+            draw = function() end,
+            finish = function() error('The end failed.') end,
+        })
+        gizmo:press(camera, 100, 100)
+        gizmo:drag(camera, 120, 100)
+    )");
+    EXPECT_EQ(lua("return mode"), "move");
+    EXPECT_EQ(lua(R"(
+        local ok, failure = pcall(function() gizmo.mode = 'rotate' end)
+        return string.format('%s %s %s %s', tostring(ok), tostring(failure:find('The end failed.', 1, true) ~= nil), gizmo.mode, tostring(gizmo.dragging))
+    )"), "false true rotate false");
+    // clang-format on
+}
+
 // A handler without the functions that reach and show it, a handle whose name another takes, and pieces or answers of the wrong kind raise sentences that name them.
 TEST_F(Gizmo3DTest, RefusesScriptedHandlesThatCannotWork) {
     getFixture().runLua("gizmo = graphics3d.newGizmo({world = world}) far = function() return 0 end");

@@ -18,19 +18,23 @@ using haylen::graphics::GizmoPiece;
 
 ScriptedGizmoHandle::ScriptedGizmoHandle(lua_State* L, int handlerIndex, int contextIndex, std::string handleName, const haylen::graphics::Gizmo::Modes& handleModes, std::shared_ptr<CallContext> shared) : state(lua::Runtime::getMainThread(L)), handler(L, handlerIndex), contextObject(L, contextIndex), name(std::move(handleName)), modes(handleModes), call(std::move(shared)) {}
 
-ScriptedGizmoHandle::Entry::Entry(CallContext& target, const Context& context) : call(target) {
+ScriptedGizmoHandle::Entry::Entry(CallContext& target, const Context& context) : call(target), before(target) {
     call.values = context;
     call.view = context.view != nullptr ? std::optional(*context.view) : std::nullopt;
     call.active = true;
 }
 
-ScriptedGizmoHandle::Entry::Entry(CallContext& target) : call(target) {
+ScriptedGizmoHandle::Entry::Entry(CallContext& target) : call(target), before(target) {
     call.view.reset();
     call.active = true;
 }
 
 ScriptedGizmoHandle::Entry::~Entry() {
-    call.active = false;
+    if (before.active) {
+        call = before;
+    } else {
+        call.active = false;
+    }
 }
 
 bool ScriptedGizmoHandle::isHandler(lua_State* L, int index) const {

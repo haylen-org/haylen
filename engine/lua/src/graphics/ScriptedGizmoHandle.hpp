@@ -50,7 +50,7 @@ class ScriptedGizmoHandle final : public haylen::graphics::GizmoHandle {
   private:
     static constexpr std::array<std::string_view, 4> kPieceFields{"shape", "transform", "color", "tube"};
 
-    // Opens the context of a call for the handler and closes it when the call ends, also on a failure.
+    // Opens the context of a call for the handler and closes it when the call ends, also on a failure. A call inside another one, which a handler makes as it asks the gizmo for something, gives the outer one its context back.
     class Entry final {
       public:
         Entry(CallContext& target, const Context& context);
@@ -63,6 +63,7 @@ class ScriptedGizmoHandle final : public haylen::graphics::GizmoHandle {
 
       private:
         CallContext& call;
+        CallContext before;
     };
 
     [[nodiscard]] bool isShown(haylen::graphics::GizmoMode mode) const noexcept;

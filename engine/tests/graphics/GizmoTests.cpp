@@ -345,6 +345,61 @@ TEST_F(GizmoTest, ReachesAndDrawsTheHandleOfAPlugin) {
     EXPECT_FALSE(gizmo.removeHandle(*range));
 }
 
+// A handle that changes the mode and removes itself as its drag ends hears one end, whatever ended the drag.
+TEST_F(GizmoTest, LetsAHandleChangeTheGizmoAsItsDragEnds) {
+    class Marker final : public GizmoHandle {
+      public:
+        explicit Marker(Gizmo& owner) : gizmo(owner) {}
+
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "marker";
+        }
+        [[nodiscard]] float getOpacity(const Context&) const override {
+            return 1.0F;
+        }
+        [[nodiscard]] std::optional<float> getDistance(const Context&, const math::Ray3D&) const override {
+            return 0.0F;
+        }
+        [[nodiscard]] std::optional<math::Vec2> getGrabPoint(const Context&) const override {
+            return std::nullopt;
+        }
+        void begin(const Context&, const math::Ray3D&, bool) override {}
+        bool drag(const Context&, const math::Ray3D&) override {
+            return false;
+        }
+        void end() override {
+            ++ends;
+            gizmo.nextMode();
+            gizmo.removeHandle(*this);
+        }
+        void draw(const Context&, State, float, std::vector<GizmoPiece>&) const override {}
+
+        int ends = 0;
+
+      private:
+        Gizmo& gizmo;
+    };
+
+    const GizmoView seen = view({0.0F, 0.0F, 6.0F});
+    for (const bool released : {true, false}) {
+        Gizmo gizmo({});
+        const auto marker = std::make_shared<Marker>(gizmo);
+        gizmo.addHandle(marker);
+        ASSERT_TRUE(gizmo.press(seen, math::Vec2{}, false));
+        ASSERT_EQ(held(gizmo), "marker");
+        if (released) {
+            gizmo.release();
+        } else {
+            gizmo.setSpace(Gizmo::Space::Local);
+        }
+
+        EXPECT_EQ(marker->ends, 1);
+        EXPECT_FALSE(gizmo.isDragging());
+        EXPECT_EQ(gizmo.getMode(), GizmoMode::Rotate);
+        EXPECT_FALSE(gizmo.removeHandle(*marker));
+    }
+}
+
 // A controller drags with rays of its own, which need not come from the eye: a ray from the side that ends on the axis moves the target to that point of the axis.
 TEST_F(GizmoTest, DragsWithRaysOfAController) {
     Gizmo gizmo({});

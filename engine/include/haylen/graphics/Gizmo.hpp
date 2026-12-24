@@ -115,7 +115,7 @@ class Gizmo final {
         return options;
     }
 
-    // Takes the options, which end a drag that runs. Throws as `Options::check` does.
+    // Takes the options and then ends a drag that runs, whose handle may change them again as it ends. Throws as `Options::check` does.
     void setOptions(const Options& value);
 
     [[nodiscard]] GizmoMode getMode() const noexcept {
@@ -167,7 +167,7 @@ class Gizmo final {
     bool drag(const GizmoView& view, const math::Ray3D& ray);
     bool drag(const GizmoView& view, math::Vec2 point);
 
-    // Ends the drag of a press or of the keys and sticks.
+    // Ends the drag of a press or of the keys and sticks. The gizmo holds nothing once the handle hears its end, so a handle may change the gizmo or remove itself there.
     void release();
 
     // Picks the next handle that shows for the keys and sticks, or the one before it for a negative step.
@@ -186,7 +186,7 @@ class Gizmo final {
     }
 
     [[nodiscard]] GizmoHandle* getHeld() const noexcept {
-        return held;
+        return held.get();
     }
     [[nodiscard]] GizmoHandle* getHovered() const noexcept {
         return hovered;
@@ -201,23 +201,29 @@ class Gizmo final {
 
     // The handles in the order they lay out, the handles of the gizmo first.
     [[nodiscard]] std::span<const std::shared_ptr<GizmoHandle>> getHandles() const noexcept {
-        return handles;
+        return *handles;
     }
 
   private:
+    using Handles = std::vector<std::shared_ptr<GizmoHandle>>;
+
+    // The handle within reach of a ray that still belongs to the gizmo after every handle told its distance.
+    [[nodiscard]] std::shared_ptr<GizmoHandle> find(const GizmoView& view, const math::Ray3D& ray, bool touch) const;
+
     // The ray of the input of a frame: its own ray, or the ray from the eye through its point.
     [[nodiscard]] static std::optional<math::Ray3D> getRay(const GizmoView& view, const Input& input);
 
     [[nodiscard]] bool isOffered(GizmoMode value) const noexcept;
 
     // Ends a drag that runs and leaves the hover and the focus on the handles that remain.
-    void cancel() noexcept;
+    void cancel();
 
     Options options;
     math::Transform3D transform{};
-    std::vector<std::shared_ptr<GizmoHandle>> handles;
+    // A handle may add and remove handles while the gizmo goes through them, so a change makes a new list and whatever goes through the old one keeps it.
+    std::shared_ptr<const Handles> handles;
     std::vector<GizmoPiece> pieces;
-    GizmoHandle* held = nullptr;
+    std::shared_ptr<GizmoHandle> held;
     GizmoHandle* hovered = nullptr;
     std::size_t focus = 0;
     math::Vec2 steerPoint{};
