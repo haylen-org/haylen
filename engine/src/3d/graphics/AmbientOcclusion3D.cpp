@@ -250,7 +250,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {options.radius, options.intensity, options.bias, surfaces.farDepth},
         .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), horizonReach, static_cast<float>(tile.reach)},
-        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], 0.0F},
+        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], horizons ? 0.0F : 1.0F},
     };
     const State::StereoBlock stereo = views > 1 ? State::makeStereoBlock(block, surfaces.eyes) : State::StereoBlock{};
     const std::span<const std::byte> settings = views > 1 ? std::as_bytes(std::span(&stereo, 1)) : std::as_bytes(std::span(&block, 1));
