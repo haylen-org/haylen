@@ -641,7 +641,7 @@ The site holds no `app.zip`, no `source/`, no `content/` and no Lua text. The pa
 An app updates its content in two ways.
 
 - A new build of the app through its store ships a new release. That release reuses the shards of the release before it, so the patch of a store that compares files holds only the shards that changed.
-- An app that names a server in `content.updates` also takes new content from its channel without a new build. When updates are on, it checks the channel when it starts, downloads newer content in the background and plays it from the next start, or at once with `content.apply()`. A channel publishes only the content domain, so new Lua code always comes with a new build.
+- An app that names a server in `content.updates` also takes new content from its channel without a new build. When updates are on, it checks the channel when it starts, downloads newer content in the background and plays it from the next start, or at once with `content.apply()`. A web page whose browser keeps no files for it only checks, since the next visit would find nothing of the update, and [the content store of the browser](content.md#the-content-store-of-the-browser) tells how the app plays it in the same visit. A channel publishes only the content domain, so new Lua code always comes with a new build.
 
 ```sh
 # Keep the release that shipped, to compare later releases with it.

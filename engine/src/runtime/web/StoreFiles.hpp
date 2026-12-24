@@ -47,6 +47,7 @@ class StoreFiles final : public content::StoreFiles {
     [[nodiscard]] std::vector<std::string> list(const std::string& folder) const override;
     void readRange(const std::string& name, std::uint64_t offset, std::span<std::uint8_t> target) const override;
     [[nodiscard]] std::uint64_t getAvailableSpace() const override;
+    [[nodiscard]] bool isPersistent() const override;
     [[nodiscard]] bool isResident(const std::string& name, std::uint64_t offset, std::uint64_t size) const override;
     void load(std::vector<Range> ranges, std::function<void(bool)> done) override;
     void pin(const std::vector<Range>& ranges) override;

@@ -627,6 +627,40 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 2})");
 }
 
+TEST_F(ContentManagerTest, LeavesAnUpdateToTheAppWhereTheStoreKeepsNothingForTheNextStart) {
+    game = makeGame(true);
+    releaseGame();
+    Files update = game;
+    update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");
+    publish(update);
+    storePersistent = false;
+
+    int reasons = 0;
+    // clang-format off
+    test::LogListener log([&reasons](haylen::core::Log::Level, std::string_view line) {
+        reasons += line.find("does not download by itself") != std::string_view::npos ? 1 : 0;
+    });
+    // clang-format on
+    run(ship());
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getUpdate().has_value(); }));
+
+    for (int frame = 0; frame < 30; ++frame) {
+        engine->frame(1.0 / 60.0);
+    }
+
+    log.stop();
+    const std::uint64_t offered = engine->getContent().getUpdate()->generation;
+    EXPECT_EQ(reasons, 1);
+    EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Idle);
+
+    std::optional<std::optional<haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
+    ASSERT_FALSE(*downloaded) << (*downloaded)->what();
+    engine->getContent().apply();
+    EXPECT_EQ(engine->getContent().getGeneration(), offered) << "An update that the app asks for plays in the same run.";
+}
+
 TEST_F(ContentManagerTest, AppliesTheInstalledUpdateAlsoOnceACheckFoundNewerContent) {
     Files update = game;
     update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");

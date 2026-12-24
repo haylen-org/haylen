@@ -491,4 +491,8 @@ std::uint64_t LocalStore::getAvailableSpace() const {
     return files->getAvailableSpace();
 }
 
+bool LocalStore::isPersistent() const {
+    return files->isPersistent();
+}
+
 } // namespace haylen::content

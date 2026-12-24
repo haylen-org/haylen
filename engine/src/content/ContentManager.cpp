@@ -579,6 +579,12 @@ void ContentManager::startCheck() {
             return;
         }
 
+        // An update plays from the next start, which finds nothing of it where the store ends with this run.
+        if (!release->getStore()->isPersistent()) {
+            core::Log::info("Newer content is available and does not download by itself, since this device keeps no downloaded content for the next start of the app. The app can download it and apply it while it runs.");
+            return;
+        }
+
         download({}, [this, owner = lifetime.getLifetime()](std::optional<Error> installFailure) {
             if (!owner.isEnded() && installFailure) {
                 checkAgain = true;

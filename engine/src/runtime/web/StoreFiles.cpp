@@ -187,6 +187,10 @@ std::uint64_t StoreFiles::getAvailableSpace() const {
     return static_cast<std::uint64_t>(haylen_js_store_available());
 }
 
+bool StoreFiles::isPersistent() const {
+    return persistent;
+}
+
 bool StoreFiles::isResident(const std::string& name, std::uint64_t offset, std::uint64_t size) const {
     if (!isSegment(name)) {
         return true;

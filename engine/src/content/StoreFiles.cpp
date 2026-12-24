@@ -2,6 +2,10 @@
 
 namespace haylen::content {
 
+bool StoreFiles::isPersistent() const {
+    return true;
+}
+
 bool StoreFiles::isResident(const std::string&, std::uint64_t, std::uint64_t) const {
     return true;
 }

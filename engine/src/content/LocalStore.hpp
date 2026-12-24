@@ -114,6 +114,9 @@ class LocalStore final {
     [[nodiscard]] Statistics getStatistics() const;
     [[nodiscard]] std::uint64_t getAvailableSpace() const;
 
+    // Whether what the store holds is there at the next start of the app.
+    [[nodiscard]] bool isPersistent() const;
+
   private:
     static constexpr std::string_view kSegmentFolder = "segments";
     static constexpr std::string_view kManifestFolder = "manifests";

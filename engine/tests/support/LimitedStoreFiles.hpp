@@ -9,10 +9,10 @@
 
 namespace haylen::test {
 
-// The files of a content store in a folder, on a device that reports only as much free room as a test gives it.
+// The files of a content store in a folder, on a device that reports only as much free room as a test gives it and that keeps the files for the next start only when the test says so.
 class LimitedStoreFiles final : public content::StoreFiles {
   public:
-    LimitedStoreFiles(const std::filesystem::path& folder, std::uint64_t availableBytes) : files(folder), available(availableBytes) {}
+    LimitedStoreFiles(const std::filesystem::path& folder, std::uint64_t availableBytes, bool keepsFiles = true) : files(folder), available(availableBytes), persistent(keepsFiles) {}
 
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> read(const std::string& name) const override {
         return files.read(name);
@@ -44,10 +44,14 @@ class LimitedStoreFiles final : public content::StoreFiles {
     [[nodiscard]] std::uint64_t getAvailableSpace() const override {
         return available;
     }
+    [[nodiscard]] bool isPersistent() const override {
+        return persistent;
+    }
 
   private:
     content::FolderStoreFiles files;
     std::uint64_t available;
+    bool persistent;
 };
 
 } // namespace haylen::test

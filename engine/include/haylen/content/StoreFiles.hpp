@@ -44,6 +44,9 @@ class StoreFiles {
     // The bytes that the store may still add before the device or the browser refuses them.
     [[nodiscard]] virtual std::uint64_t getAvailableSpace() const = 0;
 
+    // Whether the files stay on the device for the next start of the app. Files on the device do, while a page whose browser keeps no files for it holds them only for the visit.
+    [[nodiscard]] virtual bool isPersistent() const;
+
     // Whether the bytes of a range can be read now. Files on the device always can, while the web keeps them in the browser and reads in only the ranges that `load` asks for.
     [[nodiscard]] virtual bool isResident(const std::string& name, std::uint64_t offset, std::uint64_t size) const;
 

@@ -36,7 +36,8 @@ class ContentAppFixture : public ::testing::Test {
   protected:
     ContentAppFixture();
 
-    [[nodiscard]] Files makeGame() const;
+    // The files of the app, whose settings turn the updates that it checks and installs by itself on or off.
+    [[nodiscard]] Files makeGame(bool updatesItself = false) const;
     void publish(const Files& files) const;
 
     // Builds the release of the files of the app and puts its packs on the server, as a developer does for each release that ships.
@@ -70,6 +71,7 @@ class ContentAppFixture : public ::testing::Test {
     TemporaryDirectory storeFolder;
     int ships = 0;
     std::optional<std::uint64_t> storeRoom;
+    bool storePersistent = true;
     bool storeRefused = false;
     std::shared_ptr<content::ReleasePackage> package;
 

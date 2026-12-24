@@ -28,8 +28,8 @@ void ContentAppFixture::releaseGame() {
     publish(game);
 }
 
-ContentAppFixture::Files ContentAppFixture::makeGame() const {
-    const std::string manifest = R"({"name": "Content", "identifier": "com.haylen.app.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
+ContentAppFixture::Files ContentAppFixture::makeGame(bool updatesItself) const {
+    const std::string manifest = R"({"name": "Content", "identifier": "com.haylen.app.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": )" + (updatesItself ? "true" : "false") + R"(}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
     Files files;
     files.emplace("haylen.json", TestFiles::bytes(manifest));
     files.emplace("source/main.lua", TestFiles::bytes("started = true\nrequire('haylen.events').on('contentRecovered', function(event) recovered = event.reason end)"));
@@ -96,8 +96,8 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
     stop();
     const content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
     std::unique_ptr<content::StoreFiles> storeFiles;
-    if (storeRoom) {
-        storeFiles = std::make_unique<LimitedStoreFiles>(storeFolder.getPath(), *storeRoom);
+    if (storeRoom || !storePersistent) {
+        storeFiles = std::make_unique<LimitedStoreFiles>(storeFolder.getPath(), storeRoom.value_or(std::uint64_t{1} << 30), storePersistent);
     } else {
         storeFiles = std::make_unique<content::FolderStoreFiles>(storeFolder.getPath());
     }

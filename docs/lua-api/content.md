@@ -269,7 +269,7 @@ return plugin
 
 ### Updates
 
-An app with a content server and `enabled` updates checks its channel when it starts, downloads newer content in the background and plays it from its next start, so most apps never call these functions. An app whose `content.updates` sets `enabled` to `false` decides itself when to check and download, as [updates](../content/loading.md#updates) describes.
+An app with a content server and `enabled` updates checks its channel when it starts, downloads newer content in the background and plays it from its next start, so most apps never call these functions. A device that keeps no downloaded content for the next start, such as a page whose browser stores no files for it, checks the channel and leaves the download to the app, which hears `contentUpdateAvailable`, calls `content.downloadAsync` and plays the update in the same run with `content.apply`. An app whose `content.updates` sets `enabled` to `false` decides itself when to check and download, as [updates](../content/loading.md#updates) describes.
 
 #### content.checkAsync(options)
 
