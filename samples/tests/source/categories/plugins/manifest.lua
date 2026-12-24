@@ -45,11 +45,7 @@ return {
                 headless = headless,
             }},
         {code = 'PLG-013', dimension = '2d', title = 'Opened URLs', description = 'Links with the scheme of the plugin that open the app, before or after it started.', module = 'urls',
-            platforms = {'macos', 'ios', 'tvos', 'android', 'web'}, unsupported = {
-                windows = 'The engine part of the plugin receives no opened links on Windows.',
-                linux = 'The engine part of the plugin receives no opened links on Linux.',
-                headless = headless,
-            }},
+            platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},
         {code = 'PLG-014', dimension = '2d', title = 'App errors', description = 'An error of the app that the native part keeps and sends back to the next app.', module = 'errors',
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},
         {code = 'PLG-015', dimension = '2d', title = 'Plugin info', description = 'The plugins of the app and whether their native part runs on this platform.', module = 'info'},
