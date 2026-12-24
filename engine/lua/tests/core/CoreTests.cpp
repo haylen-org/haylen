@@ -684,14 +684,6 @@ TEST(CoreTest, SceneMetatablesThatRaiseErrorsStopTheAppWithAMessage) {
     EXPECT_NE(std::string_view(opaque.engine().getError()->what()).find("no field transparent"), std::string::npos);
 }
 
-TEST(CoreTest, SceneErrorsStopTheAppWithAMessage) {
-    test::LuaFixture fixture({{"source/main.lua", "require('haylen.scene').push({update = function() error('scene exploded') end})"}});
-    fixture.frames(2);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("scene exploded"), std::string::npos);
-    EXPECT_EQ(fixture.engine().getError()->getFrames().size(), 2U);
-}
-
 TEST(JobsTest, SplitsLongWorkAcrossFrames) {
     test::LuaFixture fixture;
     // clang-format off

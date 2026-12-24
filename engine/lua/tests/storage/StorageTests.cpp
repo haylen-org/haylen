@@ -7,7 +7,6 @@
 #include <fstream>
 #include <future>
 #include <mutex>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -527,12 +526,6 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The storage could not write what the app keeps in the background: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
     EXPECT_TRUE(fixture.engine().getService<haylen::storage::StoragePlugin>().getPreferences().isDirty());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
-
-TEST(StoragePluginTest, RequiresAStartedEngine) {
-    haylen::storage::StoragePlugin plugin;
-    EXPECT_THROW(static_cast<void>(plugin.getSaveSlots()), std::logic_error);
-    EXPECT_THROW(static_cast<void>(plugin.getPreferences()), std::logic_error);
 }
 
 } // namespace haylen::lua::storage

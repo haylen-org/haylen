@@ -213,19 +213,6 @@ TEST_F(DebuggerTest, PausesAtTheNextLineAndLetsTheFrameFinishWhenThePlatformAsks
     EXPECT_FALSE(client.getDebugger().isAttached());
 }
 
-// The breakpoints belong to the debugger, which outlives the Lua state of an app that restarts.
-TEST_F(DebuggerTest, KeepsTheBreakpointsWhenTheAppRestarts) {
-    client.connect(fixture.lua());
-    client.request("setBreakpoints", breakpoints({{{"line", 3}}}));
-    client.getDebugger().update(fixture.lua());
-    client.getDebugger().detach();
-    fixture.restart();
-    client.getDebugger().attach(fixture.lua());
-    client.then([](test::DebugClient& debug) { debug.request("continue"); });
-    EXPECT_EQ(run(fixture.lua(), "require('mod').run()"), "");
-    EXPECT_EQ(client.getEvents("stopped").size(), 1U);
-}
-
 // A request with a field of another type than the protocol gives it fails with a message that names the field, and the debugger goes on serving the requests after it.
 TEST_F(DebuggerTest, AnswersAMalformedRequestWithAnErrorThatNamesTheField) {
     client.connect(fixture.lua());

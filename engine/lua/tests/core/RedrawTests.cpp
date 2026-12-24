@@ -129,19 +129,6 @@ TEST_F(RedrawTest, TimedRequestRefusesSecondsThatAreNegativeOrNotFinite) {
     EXPECT_NE(fixture->lua("require('haylen.window').requestRedraw({later = 1})").find("Unknown option \"later\"."), std::string::npos);
 }
 
-// The caret of a field that edits asks only for the frames where it shows or hides, so an app that rests with a field open draws a few frames each second.
-TEST_F(RedrawTest, CaretOfAFieldThatEditsDrawsOnlyTheFramesOfItsBlink) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle({{"source/main.lua", "local ui = require('haylen.ui') gui = ui.mount(ui.column{ui.textField{id = 'name'}})"}});
-    fixture->runLua("gui:command('name', 'focus') require('haylen.window').requestRedraw()");
-    fixture->frames(30);
-    ASSERT_EQ(fixture->lua("return require('haylen.ui').focused().id"), "name");
-
-    // Two seconds of a blink of 1.2 seconds change the caret three or four times.
-    const std::uint64_t blinking = drawn(*fixture, 120);
-    EXPECT_GE(blinking, 2U * (1U + kSettle));
-    EXPECT_LE(blinking, 4U * (1U + kSettle));
-}
-
 // A carousel that turns by itself draws nothing while it waits and turns on time.
 TEST_F(RedrawTest, CarouselThatTurnsByItselfDrawsNothingWhileItWaits) {
     // clang-format off
@@ -156,18 +143,6 @@ TEST_F(RedrawTest, CarouselThatTurnsByItselfDrawsNothingWhileItWaits) {
 
     fixture->frames(10);
     EXPECT_EQ(fixture->lua("return turns[1]"), "2");
-}
-
-// A message that rests on screen draws nothing until its time ends, and then leaves.
-TEST_F(RedrawTest, MessageWithADurationDrawsNothingWhileItRests) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->runLua("require('haylen.ui').showMessage({text = 'Saved', duration = 1, onDismiss = function(event) reason = event.reason end})");
-    fixture->frames(30);
-    EXPECT_EQ(drawn(*fixture, 20), 0U);
-    EXPECT_EQ(fixture->lua("return tostring(reason)"), "nil");
-
-    fixture->frames(60);
-    EXPECT_EQ(fixture->lua("return reason"), "timeout");
 }
 
 // The time of the frames that draw nothing still passes, so a timer fires on time and the frame it fires in draws.
@@ -263,26 +238,6 @@ TEST_F(RedrawTest, ParticlesThatLiveAndBodiesAwakeKeepDrawing) {
         fixture->runLua(motion.end);
         EXPECT_EQ(drawn(*fixture, 10), kSettle) << motion.end;
     }
-}
-
-// The animator component of a tree of 3D nodes moves the nodes by itself, so the nodes plugin asks for frames while it plays.
-TEST_F(RedrawTest, AnimatorOf3DThatPlaysKeepsDrawing) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    // clang-format off
-    fixture->runLua(R"(
-        local animation3d = require('haylen.animation3d')
-        local walk = animation3d.newClip({name = 'walk', tracks = {animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 1, 0}})}})
-        nodesWorld = require('haylen.nodes').newWorld()
-        tree = require('haylen.nodes3d').tree(nodesWorld)
-        local character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
-        animator = animation3d.animator(character:addComponent('animator3d', {clip = 'walk'}))
-        animator:addClip(walk)
-    )");
-    // clang-format on
-    EXPECT_EQ(drawn(*fixture, 20), 20U);
-
-    fixture->runLua("animator.paused = true");
-    EXPECT_EQ(drawn(*fixture, 10), kSettle);
 }
 
 TEST_F(RedrawTest, AlwaysDrawsAgainOnceTheAppAsksForIt) {

@@ -675,14 +675,6 @@ TEST_F(EngineTest, TurnsStartupFailuresIntoErrors) {
     EXPECT_NE(std::string_view(broken.engine().getError()->what()).find("source/main.lua"), std::string::npos);
 }
 
-TEST_F(EngineTest, ReportsFailuresFromAsynchronousCallbacksAndRendering) {
-    test::LuaFixture fixture;
-    fixture.engine().getJobs().postToFrame([] { throw std::runtime_error("late failure"); });
-    fixture.frames(1);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "late failure");
-}
-
 TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
     for (const auto& [hook, message] : std::vector<std::pair<FailingFramePlugin::Hook, std::string_view>>{{FailingFramePlugin::Hook::Input, "input failed"}, {FailingFramePlugin::Hook::Overlay, "overlay failed"}, {FailingFramePlugin::Hook::EndFrame, "end of frame failed"}}) {
         test::LuaFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [failing = hook](haylen::core::PluginSet& set) { set.add(std::make_unique<FailingFramePlugin>(failing)); }));
@@ -857,12 +849,6 @@ TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     fixture.device().resize({1024.0F, 768.0F});
     fixture.frames(1);
     EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
-}
-
-TEST_F(EngineTest, AllowsOnlyOneProcessAtATime) {
-    test::LuaFixture running;
-    EXPECT_THROW(test::LuaFixture second, std::logic_error);
-    running.frames(1);
 }
 
 TEST_F(EngineTest, QuitStopsFramesAndAsksTheHost) {

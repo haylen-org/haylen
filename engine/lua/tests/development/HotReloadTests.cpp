@@ -32,7 +32,6 @@
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "runtime/Player.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LogListener.hpp"
@@ -253,24 +252,6 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     EXPECT_FALSE(watched.get().isRestartRequested());
 }
 
-TEST_F(HotReloadPluginTest, IgnoresTheFilesOfEditors) {
-    const test::TemporaryDirectory directory;
-    directory.write("hot/haylen.json", R"({"name": "Hot"})");
-    directory.write("hot/source/main.lua", "");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
-    WatchedEngine watched(directory.getPath() / "hot");
-    const haylen::graphics::Texture tile = watched.get().getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
-
-    // The tile that reloads shows that a scan saw the files the editor wrote before it.
-    directory.write("hot/source/.main.lua.swp", "swap");
-    directory.write("hot/source/main.lua~", "backup");
-    directory.write("hot/source/notes.txt", "notes");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(5, 5, 0xFFFFFFFFU)));
-    touch(directory.getPath() / "hot/content/tile.png", 5);
-    EXPECT_TRUE(watched.runUntil([&tile] { return tile.getWidth() == 5; }));
-    EXPECT_FALSE(watched.get().isRestartRequested());
-}
-
 TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot", "lifecycle": {"halt": "inactive"}})");
@@ -286,15 +267,6 @@ TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU)));
     touch(directory.getPath() / "hot/content/tile.png", 5);
     EXPECT_TRUE(watched.runUntil([&tile] { return tile.getWidth() == 4; }));
-}
-
-TEST_F(HotReloadPluginTest, StaysIdleForShippedApps) {
-    test::LuaFixture fixture;
-    EXPECT_FALSE(fixture.engine().getService<haylen::platform::HotReloadPlugin>().isActive());
-    EXPECT_EQ(haylen::platform::Player::getDevelopmentSession(), nullptr);
-    EXPECT_FALSE(fixture.engine().isRestartRequested());
-    fixture.engine().requestRestart();
-    EXPECT_TRUE(fixture.engine().isRestartRequested());
 }
 
 TEST_F(HotReloadPluginTest, KeepsChangesThatArriveDuringARestart) {

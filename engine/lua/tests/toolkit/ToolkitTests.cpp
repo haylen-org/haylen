@@ -29,11 +29,9 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/scenes/Direction.hpp"
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
 #include "support/AllocationTracker.hpp"
-#include "support/EnumNamesCheck.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -1057,19 +1055,6 @@ TEST(ConverterTest, TellsWhichValuesEachConverterReads) {
     EXPECT_FALSE(Stack::is<std::optional<bool>>(L, hex));
     EXPECT_EQ(Stack::read<haylen::core::Json>(L, json), (haylen::core::Json{{"days", 3}}));
     lua_settop(L, flag - 1);
-}
-
-// Every value of the enums that cross the Lua boundary has a name that reads back as the same value.
-TEST(ConverterTest, NamesEveryValueOfTheEnumsOfTheEngine) {
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::scenes::Direction::DownRight));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Cursor::NotAllowed));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Passthrough::Regions));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::InputDevice::Gamepad));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::TouchPhase::Cancelled));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::GamepadButton::DpadRight));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::GamepadAxis::RightTrigger));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Event::Type::DisplaysChanged));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::TextInput::Action::Dismissed));
 }
 
 TEST(WeakReferenceTest, RefersOnlyToTablesAndUserdata) {

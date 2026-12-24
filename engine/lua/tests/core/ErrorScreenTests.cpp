@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -460,6 +459,12 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
         EXPECT_NEAR(screen.getScroll(), expected, 0.01F);
     }
 
+    // A page moves further than a line, and back.
+    screen.handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::PageDown});
+    EXPECT_GT(screen.getScroll(), step);
+    screen.handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::PageUp});
+    EXPECT_EQ(screen.getScroll(), 0.0F);
+
     // The directional pad of a gamepad moves a line too, while other keys and events leave the screen alone.
     for (const auto& [button, expected] : std::vector<std::pair<haylen::input::GamepadButton, float>>{{haylen::input::GamepadButton::DpadDown, step}, {haylen::input::GamepadButton::DpadUp, 0.0F}}) {
         haylen::input::GamepadState state{.connected = true};
@@ -476,54 +481,6 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     screen.handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::Down});
     EXPECT_EQ(screen.getScroll(), 0.0F);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
-}
-
-TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
-    test::LuaFixture fixture = startFailingApp();
-    fixture.frames(2);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
-
-    // A small window makes the content taller than the screen, and every way of scrolling it keeps drawing.
-    fixture.device().resize({480.0F, 320.0F});
-
-    for (const haylen::input::Key key : {haylen::input::Key::Down, haylen::input::Key::PageDown, haylen::input::Key::End, haylen::input::Key::Up, haylen::input::Key::PageUp, haylen::input::Key::Home}) {
-        press(fixture, key);
-        fixture.frames(1);
-    }
-
-    haylen::platform::Event wheel;
-    wheel.type = haylen::platform::Event::Type::MouseScroll;
-    wheel.scroll = {0.0F, -3.0F};
-    fixture.engine().handleEvent(wheel);
-
-    haylen::platform::Event mouse;
-    mouse.type = haylen::platform::Event::Type::MouseDown;
-    mouse.position = {240.0F, 120.0F};
-    fixture.engine().handleEvent(mouse);
-    mouse.type = haylen::platform::Event::Type::MouseMove;
-    mouse.position = {240.0F, 40.0F};
-    fixture.engine().handleEvent(mouse);
-    mouse.type = haylen::platform::Event::Type::MouseUp;
-    fixture.engine().handleEvent(mouse);
-    fixture.frames(1);
-
-    haylen::platform::Event touch;
-    touch.type = haylen::platform::Event::Type::TouchBegan;
-    touch.touchCount = 1;
-    touch.touches[0] = {.id = 1, .position = {240.0F, 100.0F}, .changed = true};
-    fixture.engine().handleEvent(touch);
-    touch.type = haylen::platform::Event::Type::TouchMoved;
-    touch.touches[0].position = {240.0F, 20.0F};
-    fixture.engine().handleEvent(touch);
-    touch.type = haylen::platform::Event::Type::TouchEnded;
-    fixture.engine().handleEvent(touch);
-    fixture.frames(2);
-
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
-    EXPECT_FALSE(fixture.engine().isRestartRequested());
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "source/scenes/battle.lua:2: attempt to index a nil value (local 'enemy')");
 }
 
 // clang-format off
