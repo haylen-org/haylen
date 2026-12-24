@@ -51,22 +51,37 @@ void NavigationSplit::followPrimary() {
 void NavigationSplit::showDetail(std::shared_ptr<Screen> screen, const std::optional<NavigationTransition>& transition) {
     checkOpen();
     if (collapsed) {
+        primary->settle();
+        checkOpen();
         const std::size_t start = detailStart.value_or(primary->size());
         const std::vector<std::shared_ptr<Screen>>& list = primary->getScreens();
         std::vector<std::shared_ptr<Screen>> next(list.begin(), std::next(list.begin(), static_cast<std::ptrdiff_t>(start)));
         next.push_back(std::move(screen));
-        primary->replaceAll(std::move(next), transition.value_or(NavigationTransition{}));
-        detailStart = start;
+
+        // The start stands before the change, so a hook of the detail that takes it away finds it, and a detail that the stack refuses leaves the one before it.
+        const std::optional<std::size_t> before = std::exchange(detailStart, start);
+        try {
+            primary->replaceAll(std::move(next), transition.value_or(NavigationTransition{}));
+        } catch (...) {
+            detailStart = before;
+            throw;
+        }
+
         return;
     }
 
-    placeholderScreen.reset();
+    // A detail that the stack refuses leaves the placeholder, and a hook that clears the detail again shows a placeholder of its own.
+    const std::shared_ptr<Screen> covered = placeholderScreen;
     detail->replaceAll({std::move(screen)}, transition.value_or(NavigationTransition::instant()));
+    if (placeholderScreen == covered) {
+        placeholderScreen.reset();
+    }
 }
 
 void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& transition) {
     checkOpen();
     if (collapsed) {
+        primary->settle();
         if (!detailStart) {
             return;
         }
@@ -107,9 +122,9 @@ void NavigationSplit::setCollapsed(bool value) {
             return;
         }
 
-        const std::size_t start = primary->size();
+        primary->settle();
+        detailStart = primary->size();
         primary->attach(std::move(moved));
-        detailStart = start;
         return;
     }
 

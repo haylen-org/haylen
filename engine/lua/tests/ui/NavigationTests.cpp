@@ -1102,6 +1102,28 @@ TEST_F(NavigationTest, ChangesTheScreensThatTheHooksOfTheChangeBeforeLeave) {
     EXPECT_EQ(getFixture().lua("return names(pushed) .. ', ' .. tostring(closing.transitioning) .. ', ' .. removed"), "root home link, false, 2");
 }
 
+// A detail that takes itself away as it appears leaves the list, whether the split is collapsed or not, and a detail that the split refuses leaves the placeholder.
+TEST_F(NavigationTest, ClearsADetailFromTheHookThatShowsIt) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        local function build() return ui.column{ui.label{text = 'Screen'}} end
+        frame = ui.mount(ui.row{ui.column{id = 'list', grow = 1}, ui.column{id = 'detail', grow = 1}}, {placement = 'screen'})
+        outcome = {}
+        for _, collapsed in ipairs{true, false} do
+            local list = {build = build}
+            local split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = list, collapsed = collapsed, placeholder = function() return {build = build} end}
+            split:showDetail({build = build, appear = function() split:clearDetail() end})
+            outcome[#outcome + 1] = tostring(split.hasDetail) .. ' ' .. split.primary.size
+            pcall(split.showDetail, split, list)
+            outcome[#outcome + 1] = tostring(split.hasDetail)
+            split:close()
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(getFixture().lua("return table.concat(outcome, ', ')"), "false 1, false, false 1, false");
+}
+
 // A stack whose root fails to join closes, so it lets go of its handler.
 TEST_F(NavigationTest, ClosesAStackFromLuaWhoseRootFails) {
     // clang-format off
