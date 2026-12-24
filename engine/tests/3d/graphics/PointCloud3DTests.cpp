@@ -22,6 +22,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -84,7 +85,10 @@ class PointCloud3DTest : public ::testing::Test {
 
         test::GltfFiles::File file = test::GltfFiles::pointOctree();
         core::Json& primitive = file.document["meshes"][0]["primitives"][0];
-        primitive["attributes"] = {{"POSITION", test::GltfFiles::addAccessor(file, positions, "VEC3", made.order.size())}};
+        const std::size_t accessor = test::GltfFiles::addAccessor(file, positions, "VEC3", made.order.size());
+        const math::Box3D bounds = math::Box3D::bounds(points);
+        file.document["accessors"][accessor].update({{"min", {bounds.min.x, bounds.min.y, bounds.min.z}}, {"max", {bounds.max.x, bounds.max.y, bounds.max.z}}});
+        primitive["attributes"] = {{"POSITION", accessor}};
 
         const std::vector<std::uint8_t> table = made.octree.write();
         file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", file.binary.size()}, {"byteLength", table.size()}});
@@ -172,8 +176,10 @@ TEST_F(PointCloud3DTest, BringsThePointsOfAStreamedFileOnceAViewNeedsThem) {
     EXPECT_EQ(model.getPointCloud(0)->getPointCount(), 3U);
     add({.data = model.getPointCloud(0), .draw = {.screenSize = false, .pickable = true}});
     EXPECT_FALSE(shoot({1.0F, 0.0F, 0.0F}).has_value());
-    ASSERT_TRUE(app.frameUntil([this] { return app.engine().isFrameComplete(); }));
-    app.frames(1);
+
+    // The last frame before the cloud came was complete, so the wait counts from the first view that saw the cloud.
+    const int before = frame;
+    ASSERT_TRUE(app.frameUntil([this, before] { return frame > before && app.engine().isFrameComplete(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
     EXPECT_TRUE(shoot({1.0F, 0.0F, 0.0F}).has_value());
     EXPECT_TRUE(shoot({0.0F, 1.0F, 0.0F}).has_value());
