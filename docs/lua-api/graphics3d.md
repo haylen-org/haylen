@@ -5256,6 +5256,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `receivesShadows` | boolean | `true` | Whether the shadows of the lights fall on it. An instance without them reads no shadow map, as the [lighting guide](../3d/lighting.md#shadow-casting) explains. |
 | `shadowOnly` | boolean | `false` | Whether it draws in no view and still casts its shadows, as a stand-in that casts the shadow of a detailed shape does, which rays reach only as they reach a hidden instance, as the [lighting guide](../3d/lighting.md#shadow-casting) explains. |
 | `visible` | boolean | `true` | Whether it draws. |
+| `awaitingPipelines` | boolean | | Whether the instance waits out of every pass until its programs compiled, while the view on the screen draws the rest of the world, as [what comes to a view on the screen](../3d/performance.md#what-comes-to-a-view-on-the-screen) explains. Read only. |
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/performance.md#draw-distances-and-levels-of-detail) explains. |

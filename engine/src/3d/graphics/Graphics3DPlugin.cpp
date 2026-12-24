@@ -884,7 +884,7 @@ bool Graphics3DPlugin::isMoving() const {
         return atlas && atlas->isDrawing();
     });
     // clang-format on
-    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingProbes() || renderer.isBakingImpostors() || renderer.isBakingLightmaps() || waters->isWaiting()));
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isAwaitingDraws() || renderer.isBakingEnvironments() || renderer.isCapturingProbes() || renderer.isBakingImpostors() || renderer.isBakingLightmaps() || waters->isWaiting()));
 }
 
 Camera3D Graphics3DPlugin::makeCamera() const {

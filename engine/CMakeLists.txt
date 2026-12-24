@@ -1877,6 +1877,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Bloom3D.cpp
     src/3d/graphics/Blur3D.cpp
     src/3d/graphics/Camera3D.cpp
+    src/3d/graphics/CameraPrograms3D.cpp
     src/3d/graphics/CameraControl3D.cpp
     src/3d/graphics/CameraEffect3D.cpp
     src/3d/graphics/CameraShake3D.cpp

@@ -8,6 +8,7 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
@@ -45,8 +46,10 @@ void TraceTextures3D::render() {
             continue;
         }
 
+        // A copy whose pipeline still compiles left the layer as it was, so a later frame copies it.
+        const std::size_t leftOut = composer.getPipelineWaits().getLeftOut();
         copy(layer.source, place);
-        layer.waits = false;
+        layer.waits = composer.getPipelineWaits().getLeftOut() > leftOut;
         layer.revision = resource.getRevision();
         layer.lastWrite = lastWrite;
         changed = true;

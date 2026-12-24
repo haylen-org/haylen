@@ -950,6 +950,16 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
         return reshown.list;
     }
     void clearChanged() noexcept;
+
+    // The places of the visible instances that joined the world, or that became visible, since the renderer last cleared them, each once.
+    [[nodiscard]] std::span<const std::uint32_t> getJoined() const noexcept {
+        return joined.list;
+    }
+    void clearJoined() noexcept;
+
+    // Whether an instance waits for its pipelines, which keeps it out of every pass and every shadow while a view on the screen shows the rest of the world. Only the renderer sets it, and `isVisible`, the picks and the rays keep telling what the app asked for.
+    void setAwaitsPipelines(MeshInstance3D instance, bool value);
+    [[nodiscard]] bool isAwaitingPipelines(MeshInstance3D instance) const;
     [[nodiscard]] bool hasChanged() const noexcept {
         return !changed.list.empty() || !reshown.list.empty() || hasChangedClips();
     }
@@ -1194,6 +1204,10 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     std::vector<std::uint8_t> shadowOnly;
     std::vector<std::uint8_t> culled;
     std::vector<std::uint8_t> visible;
+
+    // The instances that wait for their pipelines, and those that the renderer draws, the visible ones that wait for none.
+    std::vector<std::uint8_t> awaitsPipelines;
+    std::vector<std::uint8_t> drawn;
     std::vector<std::uint8_t> teleported;
     std::vector<math::Vec2> drawDistances;
     std::vector<std::uint64_t> arrivals;
@@ -1254,9 +1268,10 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     // The version of the clip groups at the last clearing of the changes.
     std::uint64_t clearedClips = 0;
 
-    // The places that changed, and those that only show otherwise.
+    // The places that changed, those that only show otherwise and those that joined or became visible.
     Places changed;
     Places reshown;
+    Places joined;
 
     std::vector<std::shared_ptr<Part>> parts;
     std::vector<PointerRecord> pointers;

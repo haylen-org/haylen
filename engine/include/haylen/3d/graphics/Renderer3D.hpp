@@ -315,6 +315,9 @@ class Renderer3D final : public graphics::FrameSource {
     // Whether the frame skipped draws whose pipelines the device still compiles in the background, which the pipelines of the surfaces of the views do on every device that compiles in the background, so the views of the frame start every pipeline they need at once. A view of such a frame shows nothing and starts its history over, a tile of the shadows whose casters waited draws again, and a capture draws its step again. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until every pipeline is ready.
     [[nodiscard]] bool isCompilingPipelines() const noexcept;
 
+    // Whether the last frame left draws out of its views, also of those that show without them until their programs are ready, so an app that redraws on change keeps drawing.
+    [[nodiscard]] bool isAwaitingDraws() const noexcept;
+
     // Whether a view of the frame drew an environment whose first bake waits for the GPU to hand back the harmonics of its ambient light, which takes a few frames. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until the light of the environment is whole.
     [[nodiscard]] bool isBakingEnvironments() const noexcept;
 

@@ -277,8 +277,7 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
-    state->waits.restore(0);
-    state->waits.setPatient(true);
+    state->waits.beginFrame();
     state->committed = false;
     state->graph.clear();
     state->sourcePasses.clear();

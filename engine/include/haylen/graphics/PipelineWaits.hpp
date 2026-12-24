@@ -29,12 +29,21 @@ class PipelineWaits final {
     // Whether a pipeline that a renderer kept serves the picture. One that still compiles for another picture does not serve one that may not wait, which makes it again.
     [[nodiscard]] bool serves(gpu::Device::Pipeline kept) const;
 
-    // Whether the pipeline still compiles, so the draw that asks is left out and counts.
+    // Whether the pipeline still compiles, so the draw that asks is left out. It counts for a picture that may wait, while one that already shows goes on without the draw.
     [[nodiscard]] bool waitsFor(gpu::Device::Pipeline pipeline);
 
-    // Counts a draw that waits for something else, such as the edges of a mesh that a job still finds.
+    // Leaves out a draw that waits for something else, such as the edges of a mesh that a job still finds.
     void add() noexcept;
     [[nodiscard]] std::size_t getCount() const noexcept;
+
+    // Every draw that the frame left out, those of the pictures that already show too.
+    [[nodiscard]] std::size_t getLeftOut() const noexcept;
+
+    // Whether the device ever compiled a pipeline in the background. One that has each pipeline ready as it is made gives a picture nothing to wait for.
+    [[nodiscard]] bool hasWaited() const noexcept;
+
+    // Starts a frame, which left nothing out yet.
+    void beginFrame() noexcept;
 
     // Takes the draws that were left out since the count was `value` out of the count, such as those of an image that the frame shows nowhere.
     void restore(std::size_t value) noexcept;
@@ -42,6 +51,8 @@ class PipelineWaits final {
   private:
     Device& device;
     std::size_t count = 0;
+    std::size_t leftOut = 0;
+    bool waited = false;
     bool patient = true;
 };
 

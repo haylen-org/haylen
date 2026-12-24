@@ -507,6 +507,8 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     shadowOnly.push_back(options.shadowOnly ? 1 : 0);
     culled.push_back(options.culled ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
+    awaitsPipelines.push_back(0);
+    drawn.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
     drawDistances.push_back({options.minDistance, options.maxDistance});
     arrivals.push_back(nextArrival++);
@@ -524,6 +526,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     clipGroups.push_back(options.clipGroup);
     changed.entryOfPlace.push_back(Places::kAbsent);
     reshown.entryOfPlace.push_back(Places::kAbsent);
+    joined.entryOfPlace.push_back(Places::kAbsent);
     deformed.entryOfPlace.push_back(Places::kAbsent);
     rebounded.entryOfPlace.push_back(Places::kAbsent);
     attributed.entryOfPlace.push_back(Places::kAbsent);
@@ -541,6 +544,10 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     lodGroups.join(slot, {.group = options.lodGroup, .level = options.lodGroupLevel});
     ++materialsVersion;
     changed.add(place);
+    if (options.visible) {
+        joined.add(place);
+    }
+
     return {.slot = slot, .generation = generation};
 }
 
@@ -560,6 +567,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     ++materialsVersion;
     changed.remove(place);
     reshown.remove(place);
+    joined.remove(place);
     deformed.remove(place);
     rebounded.remove(place);
     attributed.remove(place);
@@ -567,8 +575,10 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     if (place != last) {
         const bool lastAttributed = attributed.contains(last);
         const bool holdsBlocks = blocked.contains(last);
+        const bool lastJoined = joined.contains(last);
         changed.remove(last);
         reshown.remove(last);
+        joined.remove(last);
         deformed.remove(last);
         rebounded.remove(last);
         attributed.remove(last);
@@ -577,6 +587,10 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
         changed.add(place);
         if (holdsBlocks) {
             blocked.add(place);
+        }
+
+        if (lastJoined) {
+            joined.add(place);
         }
 
         if (isDeformed(meshes[place])) {
@@ -608,6 +622,8 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     shadowOnly.pop_back();
     culled.pop_back();
     visible.pop_back();
+    awaitsPipelines.pop_back();
+    drawn.pop_back();
     teleported.pop_back();
     drawDistances.pop_back();
     arrivals.pop_back();
@@ -624,6 +640,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     clipGroups.pop_back();
     changed.entryOfPlace.pop_back();
     reshown.entryOfPlace.pop_back();
+    joined.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
     rebounded.entryOfPlace.pop_back();
     attributed.entryOfPlace.pop_back();
@@ -891,7 +908,32 @@ void RenderWorld3D::setCulled(MeshInstance3D instance, bool value) {
 
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     checkThread();
-    show(visible, placeOf(instance), static_cast<std::uint8_t>(value ? 1 : 0));
+    const std::uint32_t place = placeOf(instance);
+    if (value && visible[place] == 0 && !joined.contains(place)) {
+        joined.add(place);
+    }
+
+    visible[place] = value ? 1 : 0;
+    show(drawn, place, static_cast<std::uint8_t>(value && awaitsPipelines[place] == 0 ? 1 : 0));
+}
+
+void RenderWorld3D::setAwaitsPipelines(MeshInstance3D instance, bool value) {
+    checkThread();
+    const std::uint32_t place = placeOf(instance);
+    awaitsPipelines[place] = value ? 1 : 0;
+    show(drawn, place, static_cast<std::uint8_t>(!value && visible[place] != 0 ? 1 : 0));
+}
+
+bool RenderWorld3D::isAwaitingPipelines(MeshInstance3D instance) const {
+    return awaitsPipelines[placeOf(instance)] != 0;
+}
+
+void RenderWorld3D::clearJoined() noexcept {
+    for (const std::uint32_t place : joined.list) {
+        joined.entryOfPlace[place] = Places::kAbsent;
+    }
+
+    joined.list.clear();
 }
 
 void RenderWorld3D::setDrawDistance(MeshInstance3D instance, float minDistance, float maxDistance) {
@@ -1513,7 +1555,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .lightMapPlaces = lightMapPlaces, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers(), .clipGroups = clipGroups, .clips = &clips};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .lightMapPlaces = lightMapPlaces, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = drawn, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers(), .clipGroups = clipGroups, .clips = &clips};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -2280,6 +2322,8 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     shadowOnly[to] = shadowOnly[from];
     culled[to] = culled[from];
     visible[to] = visible[from];
+    awaitsPipelines[to] = awaitsPipelines[from];
+    drawn[to] = drawn[from];
     teleported[to] = teleported[from];
     drawDistances[to] = drawDistances[from];
     arrivals[to] = arrivals[from];

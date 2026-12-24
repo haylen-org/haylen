@@ -138,6 +138,7 @@ TEST_F(RenderWorld3DTest, LightsReadAndWriteTheirWorld) {
     fixture.runLua("backdrop = world:add({mesh = mesh, materials = {material}, receivesShadows = false})");
     EXPECT_EQ(lua("local before = backdrop.receivesShadows backdrop.receivesShadows = true return tostring(before) .. ' ' .. tostring(backdrop.receivesShadows) .. ' ' .. tostring(crate.receivesShadows)"), "false true true");
     fixture.runLua("stand = world:add({mesh = mesh, materials = {material}, shadowOnly = true}) lamp.shadowIntensity = 0.4 shade.shadowIntensity = 0");
+    EXPECT_EQ(lua("return tostring(stand.awaitingPipelines)"), "false");
     EXPECT_EQ(lua("local before = stand.shadowOnly stand.shadowOnly = false return tostring(before) .. ' ' .. tostring(stand.shadowOnly) .. ' ' .. f(lamp.shadowIntensity, shade.shadowIntensity, sun.shadowIntensity)"), "true false 0.40 0.00 1.00");
 
     fixture.runLua("floor = world:addLight({type = 'spot', castsShadows = true, shadowMethod = 'planar', shadowPlane = {normal = {0, 1, 0}, distance = -1}}) lamp.shadowMethod = 'volume'");

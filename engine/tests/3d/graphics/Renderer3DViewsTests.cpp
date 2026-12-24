@@ -137,6 +137,27 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
+    // Counts the draws of the last frame in the passes of a debug group, such as the shadows or the surfaces of the views.
+    [[nodiscard]] int countDraws(std::string_view debugGroup) {
+        int count = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            count += pass.groups.find(debugGroup) != std::string::npos ? pass.draws : 0;
+        }
+
+        return count;
+    }
+
+    // Draws the world until a view shows it whole on a device that compiles its pipelines in the background, and every program of the world is ready.
+    [[nodiscard]] bool showsWorld() {
+        getGpu().holdPipelines(true);
+        drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+        const bool waited = fixture.frameUntil([this] { return getRenderer().isCompilingPipelines(); });
+        getGpu().holdPipelines(false);
+        const bool shown = fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; });
+        fixture.frames(2);
+        return waited && shown && fixture.frameUntil([this] { return !getRenderer().isCapturing(); });
+    }
+
     // Returns the sentence of the refusal of the call, or an empty one when it draws.
     [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
         try {
@@ -853,22 +874,89 @@ TEST_F(Renderer3DViewsTest, ShowsANewViewOnlyOnceThePassesOfItsScreenCompiled) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// An effect that comes to a view on the screen, such as a glow that starts in the middle of a game, never takes the picture away while its passes compile.
-TEST_F(Renderer3DViewsTest, KeepsAViewOnTheScreenWhileAnEffectOfItsLensComes) {
+// A camera that names another effect, another antialiasing or temporal upscaling keeps the ones that its view shows until the programs of the new ones compiled, so the picture never leaves the screen, while the rest of the camera moves on. Programs that were ready once come back at once.
+TEST_F(Renderer3DViewsTest, KeepsTheCameraOfAViewUntilTheProgramsOfTheNewOneCompiled) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
+    ASSERT_TRUE(showsWorld());
 
+    const Camera3D plain = group;
     getGpu().holdPipelines(true);
     group.post.effects = {{"bloom"}};
-    for (int frame = 0; frame < 3; ++frame) {
+    group.antialiasing = "temporal";
+    group.upscaling = Camera3D::Upscaling::Temporal;
+    group.resolutionScale = 0.5F;
+    for (int frame = 0; frame < 6; ++frame) {
         fixture.frames(1);
         EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as its effect came.";
+        EXPECT_EQ(countDraws("bloom"), 0);
+        EXPECT_TRUE(fixture.engine().isFrameComplete());
     }
 
     getGpu().holdPipelines(false);
-    fixture.frames(5);
-    EXPECT_GT(countPasses("bloom", 1), 0);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_GT(countDraws("bloom"), 0);
+
+    const Camera3D glowing = std::exchange(group, plain);
+    fixture.frames(1);
+    EXPECT_EQ(countDraws("bloom"), 0);
+    group = glowing;
+    fixture.frames(1);
+    EXPECT_GT(countDraws("bloom"), 0);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// An object that joins a world on the screen with a material that nothing drew before stays out of every pass, its shadow too, until its programs compiled, while the objects around it draw on. It then comes in whole, and another one with a copy of its material comes at once.
+TEST_F(Renderer3DViewsTest, BringsAnObjectInWholeOnceItsProgramsCompiled) {
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    ASSERT_TRUE(showsWorld());
+    fixture.frames(1);
+    const int surfaces = countDraws("haylen-surfaces3d");
+    const int shadows = countDraws("haylen-shadows3d");
+
+    getGpu().holdPipelines(true);
+    const Material3D::Options masked{.alphaMode = Material3D::AlphaMode::Mask, .doubleSided = true};
+    const MeshInstance3D enemy = addAt({1.0F, 0.0F, 0.0F}, Material3D::create(masked));
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as the object came.";
+        EXPECT_TRUE(fixture.engine().isFrameComplete());
+        EXPECT_TRUE(world->isAwaitingPipelines(enemy));
+        EXPECT_TRUE(world->isVisible(enemy));
+        EXPECT_GE(countDraws("haylen-surfaces3d"), surfaces);
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this, enemy] { return !world->isAwaitingPipelines(enemy) && !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces + 1);
+    EXPECT_GT(countDraws("haylen-shadows3d"), shadows);
+
+    const MeshInstance3D second = addAt({-1.0F, 0.0F, 0.0F}, Material3D::create(masked));
+    fixture.frames(1);
+    EXPECT_FALSE(world->isAwaitingPipelines(second));
+    EXPECT_FALSE(getRenderer().isCapturing());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The first shadows of a view change the programs of every surface, so the surfaces draw on without them until those programs compiled.
+TEST_F(Renderer3DViewsTest, BringsTheFirstShadowsOnceTheProgramsOfEverySurfaceCompiled) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    ASSERT_TRUE(showsWorld());
+
+    getGpu().holdPipelines(true);
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as its first shadows came.";
+        EXPECT_GE(countDraws("haylen-surfaces3d"), 1);
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_GT(countDraws("haylen-shadows3d"), 0);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

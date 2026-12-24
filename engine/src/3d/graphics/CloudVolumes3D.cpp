@@ -38,9 +38,10 @@ void CloudVolumes3D::draw() {
     }
 
     if (noiseWaits) {
+        const std::size_t leftOut = composer.getPipelineWaits().getLeftOut();
         drawNoise(billows.get(), kBillowsSide, Program::Billows);
         drawNoise(wisps.get(), kWispsSide, Program::Wisps);
-        noiseWaits = false;
+        noiseWaits = composer.getPipelineWaits().getLeftOut() > leftOut;
     }
 }
 
