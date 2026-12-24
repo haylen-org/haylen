@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation`, `spatial` e `physics`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo, a ferramenta de modelos, `engine/bench` e os módulos do CMake. Do `graphics` do 3D, quatro das seis partes estão lidas e corrigidas na `main`, e a primeira e a quinta estão em leitura, assim como os shaders. Faltam `lighting` do 3D e os arquivos de `graphics` que esperam a entrada dos últimos ramos.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation`, `spatial`, `physics` e `lighting`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo, a ferramenta de modelos, `engine/bench` e os módulos do CMake. Os shaders também estão lidos, com as correções em um ramo local que entra na próxima compilação completa. Do `graphics` do 3D, cinco das seis partes estão lidas e corrigidas na `main` e a quinta parte está em leitura, assim como os arquivos que os últimos ramos mudam.
 
 #### Description
 
@@ -24048,7 +24048,7 @@ O trabalho fica num branch local do site até existir o runtime da web da mesma 
 - **Priority:** high
 - **Complexity:** 5
 - **Dependencies:** [KB-234](#kb-234), [KB-768](#kb-768)
-- **Progress:** O código está escrito nos dois lados, em branches locais do compilador e do motor, e lido pelo coordenador. Entra no pino do compilador que vem depois do KB-768, junto com o KB-778, com uma só prova. Falta medir a primeira compilação de um grafo iluminado.
+- **Progress:** O código está escrito nos dois lados, em branches locais do compilador e do motor, e lido pelo coordenador. As tabelas do índice do pacote, que cortam a leitura, também estão escritas nos dois lados. Faltam as suítes do compilador nos quatro sistemas, os testes do motor e a medição da leitura e da primeira compilação de um grafo iluminado. Entra no próximo pino do compilador, junto com o KB-778, com uma só prova.
 
 #### Description
 
