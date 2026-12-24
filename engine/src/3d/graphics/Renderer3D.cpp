@@ -2856,6 +2856,7 @@ struct Renderer3D::State {
     void drawCascades(const View& leader);
     void drawLocalShadows();
     [[nodiscard]] bool keepsTile(std::size_t index, const TileWaits& before);
+    void drawLocalPyramids();
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
     void drawCaster(CasterPass& pass, const Draw& caster);
     [[nodiscard]] std::uint32_t getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material, bool clips) const noexcept;
@@ -2873,6 +2874,9 @@ struct Renderer3D::State {
     void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
     [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
     void drawShadowPyramids(std::span<const ShadowPlanner3D::Tile* const> tiles);
+
+    // The pyramids of soft shadows draw through all of their pipelines or not at all, so every one starts to compile at once.
+    [[nodiscard]] bool isPreparingShadowPyramids();
     void beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer = 0);
     void drawShadowPyramid(ShadowPyramidPass pass, const math::Rect2D& pixels, const ShadowPyramidBlock& block, std::span<const gpu::Device::Image> images);
     [[nodiscard]] gpu::Device::Pipeline getShadowPyramidPipeline(ShadowPyramidPass pass);
@@ -9819,7 +9823,8 @@ void Renderer3D::State::drawCascades(const View& leader) {
     }
 
     composer.endPass();
-    if (plan.cascades[0].filter == lighting3d::Light3D::ShadowFilter::Pcss) {
+    const bool soft = plan.cascades[0].filter == lighting3d::Light3D::ShadowFilter::Pcss;
+    if (soft && !isPreparingShadowPyramids()) {
         shadowPyramidTiles.clear();
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             shadowPyramidTiles.push_back(&plan.cascades[cascade]);
@@ -9978,14 +9983,7 @@ void Renderer3D::State::drawLocalShadows() {
         }
 
         composer.endPass();
-        shadowPyramidTiles.clear();
-        for (const ShadowCache3D::Entry& entry : entries) {
-            if (entry.isDirty() && entry.tile.filter == lighting3d::Light3D::ShadowFilter::Pcss) {
-                shadowPyramidTiles.push_back(&entry.tile);
-            }
-        }
-
-        drawShadowPyramids(shadowPyramidTiles);
+        drawLocalPyramids();
     }
 
     for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -10024,6 +10022,28 @@ void Renderer3D::State::drawLocalShadows() {
     }
 
     localShadowsWait = pipelineWaits.getCount() > waited;
+}
+
+// A tile whose pyramid waits for its pipelines is not complete, so it draws again in the next frame.
+void Renderer3D::State::drawLocalPyramids() {
+    const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
+    shadowPyramidTiles.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const ShadowCache3D::Entry& entry = entries[index];
+        if (!entry.isDirty() || entry.tile.filter != lighting3d::Light3D::ShadowFilter::Pcss) {
+            continue;
+        }
+
+        const TileWaits before{.count = pipelineWaits.getCount(), .leftOut = pipelineWaits.getLeftOut()};
+        if (!isPreparingShadowPyramids()) {
+            shadowPyramidTiles.push_back(&entry.tile);
+            continue;
+        }
+
+        localComplete[index] = keepsTile(index, before) && localComplete[index] != 0 ? 1U : 0U;
+    }
+
+    drawShadowPyramids(shadowPyramidTiles);
 }
 
 // A tile of the atlas clears to the farthest depth through one triangle over it that writes that depth everywhere, since its pass keeps the other tiles.
@@ -10460,6 +10480,16 @@ void Renderer3D::State::drawShadowPyramids(std::span<const ShadowPlanner3D::Tile
     composer.endPass();
 }
 
+bool Renderer3D::State::isPreparingShadowPyramids() {
+    bool preparing = false;
+    for (const ShadowPyramidPass pass : {ShadowPyramidPass::Depths, ShadowPyramidPass::Blocks, ShadowPyramidPass::Whole}) {
+        const bool waits = waitsForPipeline(getShadowPyramidPipeline(pass));
+        preparing = preparing || waits;
+    }
+
+    return preparing;
+}
+
 void Renderer3D::State::beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer) {
     const gpu::Device::ColorAttachment color{.image = image, .layer = layer, .load = load, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-shadows3d-pyramid-pass"});
@@ -10488,14 +10518,14 @@ void Renderer3D::State::drawShadowPyramid(ShadowPyramidPass pass, const math::Re
 
 gpu::Device::Pipeline Renderer3D::State::getShadowPyramidPipeline(ShadowPyramidPass pass) {
     const auto key = static_cast<std::uint64_t>(pass);
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
     const std::string_view name = pass == ShadowPyramidPass::Depths ? "shadowtiles3d_depths" : (pass == ShadowPyramidPass::Blocks ? "shadowtiles3d_blocks" : "shadowtiles3d_pyramid");
     const gpu::Device::ColorTarget color{.format = kMomentsFormat};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, name);
-    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-shadows3d-pyramid"}));
+    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = pipelineWaits.getQueue(), .label = "haylen-shadows3d-pyramid"}));
 }
 
 // The clear of a tile writes the farthest depth through a depth test that always passes, and the blur writes the half floats of the moments.
