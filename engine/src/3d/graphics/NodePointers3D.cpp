@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "3d/graphics/PointerComponent3D.hpp"
+#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/GizmoDrag.hpp"
@@ -425,7 +426,7 @@ void NodePointers3D::drag(Contact& contact, const RenderWorld3D::Hit* hit, Event
     const math::Vec3 delta = *travel - drag.travel;
     drag.travel = *travel;
     if (press.target->moves) {
-        press.target->node.setWorldPosition(drag.origin + drag.travel);
+        nodes3d::NodePlacer3D::placeInWorld(press.target->node, drag.origin + drag.travel);
     }
 
     Pointer3D::Event event = describe(contact, Kind::Drag, press.node, hit);
@@ -444,7 +445,7 @@ void NodePointers3D::endDrag(Contact& contact, bool cancelled, Events& events) {
     event.cancelled = cancelled;
     events.push_back({.target = press.target, .event = std::move(event)});
     if (cancelled && press.target->moves && press.target->node.isValid()) {
-        press.target->node.setWorldPosition(press.drag->origin);
+        nodes3d::NodePlacer3D::placeInWorld(press.target->node, press.drag->origin);
     }
 
     press.drag.reset();

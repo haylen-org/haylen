@@ -180,6 +180,22 @@ TEST_F(Pointer3DTest, DragsItsNodeAlongAnAxis) {
     EXPECT_EQ(crate.getWorldPosition(), (math::Vec3{1.0F, 0.0F, 0.0F}));
 }
 
+// A node whose parent is squashed to nothing has no place to go to, so its drag goes on without moving it, and the node goes where the drag took it once the parent has room again.
+TEST_F(Pointer3DTest, GoesOnWithADragWhileTheParentIsSquashed) {
+    nodes3d::Node3D holder = nodesWorld->getTree<nodes3d::NodeTree3D>()->add({});
+    crate.setParent(holder);
+    const Pointer3D pointer = listen({{"drag", "axis"}, {"direction", {1.0, 0.0, 0.0}}, {"snap", 0.5}});
+    mouse(Type::MouseMove, kFront);
+    mouse(Type::MouseDown, kFront);
+    mouse(Type::MouseMove, {0.6F, 0.0F, 0.5F});
+    holder.setScale({0.0F, 0.0F, 0.0F});
+    mouse(Type::MouseMove, {1.1F, 0.0F, 0.5F});
+    EXPECT_TRUE(pointer.isDragging());
+    holder.setScale({1.0F, 1.0F, 1.0F});
+    mouse(Type::MouseMove, {1.6F, 0.0F, 0.5F});
+    EXPECT_EQ(crate.getWorldPosition(), (math::Vec3{1.5F, 0.0F, 0.0F}));
+}
+
 // The app aims with a locked mouse, whose movements turn the view and never end what the aim holds.
 TEST_F(Pointer3DTest, GoesOnWithADragAsTheOriginOfTheTreeMoves) {
     static_cast<void>(listen({{"drag", "axis"}, {"direction", {1.0, 0.0, 0.0}}}));
