@@ -1,0 +1,6 @@
+{
+    "baseColor": "#9A4F2C",
+    "roughness": 0.55,
+    "normalTexture": {"path": "materials-3d/leather-normal.png", "wrap": "repeat", "mipmaps": true},
+    "normalTransform": {"scale": [2, 2]}
+}
