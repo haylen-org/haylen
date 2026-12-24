@@ -124,7 +124,7 @@ class CHeaderWriter:
         if parsed is None:
             return []
         if parsed.kind == "list" and parsed.item is not None:
-            return [f"{ContractType.constant(self.c_type(context, owner, parsed.item))}* {name}", f"size_t {name}Count"]
+            return [f"{parsed.items(self.c_type(context, owner, parsed.item))}* {name}", f"size_t {name}Count"]
         if parsed.kind == "struct" and not field:
             return [f"const {self.c_type(context, owner, parsed)}* {name}"]
         return [f"{self.c_type(context, owner, parsed)} {name}"]

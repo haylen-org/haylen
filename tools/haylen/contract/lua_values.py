@@ -53,7 +53,7 @@ class LuaValues:
             scalar = ContractType.CPP_SCALARS[parsed.kind]
             return f"haylen::{scalar}" if scalar.startswith(("core::", "math::")) else scalar
         if parsed.kind == "list" and parsed.item is not None:
-            return f"std::span<{ContractType.constant(self.c_type(context, owner, parsed.item))}>"
+            return f"std::span<{parsed.items(self.c_type(context, owner, parsed.item))}>"
         simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}
         if parsed.kind in simple:
             return simple[parsed.kind]
@@ -248,10 +248,14 @@ class LuaValues:
         """Writes the helpers that push a list as a table and read a table as a list, whose items the storage keeps in their C form, with the C++ values whose C forms borrow from them."""
         item = parsed.item
         assert item is not None
+        if parsed.mutable:
+            raise InvalidManifestError(
+                f'The list "{parsed.text()}" of the context "{context}" has no form in Lua, since the changes of a table would never reach its items. Give the entry the reason why it stays out of Lua.'
+            )
         self.uses |= {"<span>", "<cstddef>"}
         name = self.helper(context, owner, parsed)
         c_item = self.c_type(context, owner, item)
-        constant = ContractType.constant(c_item)
+        constant = parsed.items(c_item)
         if push and f"push{name}" not in self.helpers:
             self.helpers[f"push{name}"] = []
             value = self.from_c(context, owner, item, "items[position]")

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 320 of the contract.
+The engine follows version 321 of the contract.
 
 ## The context ai
 
@@ -12543,7 +12543,53 @@ In Lua: the module `haylen.storage` reaches it.
 
 ## The context text
 
-The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.
+The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the effects and icons that rich text markup names.
+
+### `haylen.text.Effect`
+
+An interface. An animation that rich text runs over the glyphs inside its tag, such as `[wave]`, which `Effects` holds. The C++ layer calls it through `text::EffectClient` and implements it through `text::EffectProvider`.
+
+In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `apply(run: struct<Run>, parameters: object<EffectParameters>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Moves, colors and hides the glyphs of a tag for the time of the run. The effect runs once for each of its tags in every frame, so it allocates nothing, and it reads the time instead of counting frames, since the same time always gives the same picture. |
+
+#### The struct `Effect.Glyph` of text
+
+One glyph of the tag, whose `offset`, `color` and `visible` the effect changes in place, while the engine reads nothing back from the other fields.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `index` | `u32` | The place of the glyph from 0, counted over every character inside the tag, spaces and images included. |
+| `character` | `u32` | The place of its character from 0 in the whole text. |
+| `codePoint` | `char` | The code point of the character. |
+| `position` | `vec2` | The pen position of the glyph on the baseline. |
+| `offset` | `vec2` | How far the glyph moves from its place, with y pointing down, which starts with what the effects of the tags around this one gave it. |
+| `color` | `color` | The color of the glyph. |
+| `visible` | `bool` | Whether the glyph shows. |
+
+#### The struct `Effect.Run` of text
+
+The glyphs of one tag in one frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The seconds that the text has run. |
+| `glyphs` | `mutableList<struct<Glyph>>` | The glyphs of the tag in the order of the text, in storage that the engine reuses in every frame. |
+
+### `haylen.text.EffectParameters`
+
+An interface. The attributes of the tag that an effect of rich text runs for, such as the `amp` of `[wave amp=20]`, where a value given as `[name=value]` is the attribute `value`. The engine hands them to the effect for the duration of a call. The C++ layer calls it through `text::EffectParametersClient` and implements it through `text::EffectParametersProvider`.
+
+In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `has(key: string)` | `bool` | `frame` | None | Tells whether the tag gives an attribute. |
+| `getText(key: string)` | `string` | `frame` | None | Returns an attribute as the markup writes it, or an empty text when the tag leaves it out. |
+| `getNumber(key: string, byDefault: f32)` | `f32` | `frame` | `invalid` | Returns an attribute as a number, failing with `invalid` when it holds something else. |
+| `getColor(key: string, byDefault: color)` | `color` | `frame` | `invalid` | Returns an attribute as a color, such as `red` or `#RRGGBB`, failing with `invalid` when it holds something else. |
 
 ### `haylen.text.FontFace`
 
@@ -12742,6 +12788,17 @@ A glyph of a shaped run, with its lengths in font units and y pointing up.
 | `cluster` | `u32` | The index of the first code point that the glyph draws, inside the run, which every glyph of the same letters shares. |
 | `advance` | `f32` | How far the pen moves after the glyph. |
 | `offset` | `vec2` | Where the glyph sits from the pen. |
+
+### `haylen.text.Effects`
+
+A registry service. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes. The C++ layer calls it through `text::EffectsClient` and implements it through `text::EffectsProvider`.
+
+In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, effect: object<Effect>, owner: owner)` | `handle<Effect>` | `frame` | `invalid`, `stale` | Adds an effect under the name of its tag until its owner ends or it is removed. The effect added last under a name answers, and the one before it answers again once that one ends. Text that already shows the tag follows from its next frame, and shows plain glyphs in it while no effect answers. |
+| `remove(effect: handle<Effect>)` | Nothing | `frame` | `stale` | Removes an effect. |
 
 ### `haylen.text.FontFamilies`
 

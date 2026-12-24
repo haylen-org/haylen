@@ -28,6 +28,7 @@
 
 namespace haylen::text {
 
+class EffectsService;
 class FontFamiliesService;
 class FontFormatsService;
 class GlyphFields;
@@ -116,6 +117,7 @@ class TextPlugin final : public core::Plugin {
     HaylenObject systemFontsObject{};
     platform::SystemFontsClient systemFontsService;
     FontLibrary library;
+    std::unique_ptr<EffectsService> effectsService;
     std::unique_ptr<FontFamiliesService> familiesService;
     std::unique_ptr<FontFormatsService> formatsService;
     std::unique_ptr<IconsService> iconsService;

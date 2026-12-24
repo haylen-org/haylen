@@ -11,13 +11,14 @@
 #include "varn/varn.h"
 
 // The services that the plugin requires.
-enum { STUDIO_REQUIREMENTS = 7 };
+enum { STUDIO_REQUIREMENTS = 8 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires and the owner of everything that it adds.
 typedef struct StudioState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[STUDIO_REQUIREMENTS];
     HaylenObject lifetimes;
+    HaylenObject effects;
     HaylenObject icons;
     HaylenObject themes;
     HaylenObject editors;
@@ -52,6 +53,37 @@ static HaylenResult studioAddIcon(const StudioState* state, HaylenError* error) 
     badge.source.width = 16.0F;
     badge.source.height = 8.0F;
     return icons->add(state->icons.self, studioText("studio-badge"), &badge, state->owner, &added, error);
+}
+
+// Lifts every glyph by the `height` of the tag, colors them red and hides all but the first.
+static HaylenResult liftApply(void* self, const HaylenTextEffectRun* run, HaylenObject parameters, HaylenError* error) {
+    const HaylenTextEffectParametersTable* attributes = (const HaylenTextEffectParametersTable*)parameters.table;
+    float height = 0.0F;
+    HaylenResult result = attributes->getNumber(parameters.self, studioText("height"), 4.0F, &height, error);
+    (void)self;
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    for (size_t index = 0; index < run->glyphsCount; ++index) {
+        HaylenTextEffectGlyph* glyph = &run->glyphs[index];
+        glyph->offset.y -= height;
+        glyph->visible = glyph->index == 0;
+        glyph->color.g = 0.0F;
+        glyph->color.b = 0.0F;
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult studioAddEffect(StudioState* state, HaylenError* error) {
+    static const HaylenTextEffectTable liftTable = {liftApply};
+    const HaylenTextEffectsTable* effects = (const HaylenTextEffectsTable*)state->effects.table;
+    HaylenObject lift;
+    HaylenHandle added = 0;
+    lift.table = &liftTable;
+    lift.self = state;
+    return effects->add(state->effects.self, studioText("lift"), lift, state->owner, &added, error);
 }
 
 static HaylenResult studioAddTheme(const StudioState* state, HaylenError* error) {
@@ -266,6 +298,10 @@ static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenEr
         result = studioAddFormat(state, error);
     }
 
+    if (result == HAYLEN_RESULT_OK) {
+        result = studioAddEffect(state, error);
+    }
+
     return result;
 }
 
@@ -310,6 +346,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* ker
     state->requirements[5].resolved = &state->formats;
     state->requirements[6].service = studioText(HAYLEN_ASSETS_TYPES_SERVICE);
     state->requirements[6].resolved = &state->assetTypes;
+    state->requirements[7].service = studioText(HAYLEN_TEXT_EFFECTS_SERVICE);
+    state->requirements[7].resolved = &state->effects;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

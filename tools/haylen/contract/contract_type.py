@@ -5,11 +5,12 @@ from typing import ClassVar
 
 @dataclass(frozen=True)
 class ContractType:
-    """A value kind of the contract as the description writes it, such as `string`, `list<u32>` or `struct<Record>`, with the type it names for the kinds that take one."""
+    """A value kind of the contract as the description writes it, such as `string`, `list<u32>` or `struct<Record>`, with the type it names for the kinds that take one. A `mutableList<T>` is a list whose items the call may change in place."""
 
     kind: str
     argument: str | None = None
     item: ContractType | None = None
+    mutable: bool = False
 
     # The kinds that take no argument, with the C type of each.
     SCALARS: ClassVar[dict[str, str]] = {
@@ -90,16 +91,17 @@ class ContractType:
         kind, argument = match.group(1), match.group(2)
         if argument is None:
             return ContractType(kind) if kind in ContractType.SCALARS else None
-        if kind == "list":
+        if kind in ("list", "mutableList"):
             item = ContractType.parse(argument)
-            return ContractType(kind, item=item) if item is not None and item.kind != "list" else None
+            return ContractType("list", item=item, mutable=kind == "mutableList") if item is not None and item.kind != "list" else None
         if kind in ContractType.NAMED and re.fullmatch(r"[A-Za-z][\w.]*", argument):
             return ContractType(kind, argument=argument)
         return None
 
-    @staticmethod
-    def constant(c_type: str) -> str:
-        """The C type of the items of a list that a call only reads, which keeps a pointer item, such as a data view, a pointer the receiver may take a reference through."""
+    def items(self, c_type: str) -> str:
+        """The C type of the items of a list whose item has the C type `c_type`, which a call changes in place in a mutable list and only reads in any other, whose pointer items, such as data views, stay pointers the receiver may take a reference through."""
+        if self.mutable:
+            return c_type
         return f"{c_type} const" if c_type.endswith("*") else f"const {c_type}"
 
     def conversion(self, direction: str) -> str:
@@ -108,5 +110,5 @@ class ContractType:
 
     def text(self) -> str:
         if self.item is not None:
-            return f"list<{self.item.text()}>"
+            return f"{'mutableList' if self.mutable else 'list'}<{self.item.text()}>"
         return self.kind if self.argument is None else f"{self.kind}<{self.argument}>"

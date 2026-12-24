@@ -1023,6 +1023,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/ChangeSet.cpp
   src/text/ColorGlyphImage.cpp
   src/text/ColorRun.cpp
+  src/text/ContractEffect.cpp
+  src/text/ContractEffectParameters.cpp
   src/text/ContractFontFace.cpp
   src/text/ContractFontFormat.cpp
   src/text/ContractLanguageSegmenter.cpp
@@ -1031,6 +1033,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/DistanceField.cpp
   src/text/Document.cpp
   src/text/Effect.cpp
+  src/text/EffectsService.cpp
   src/text/FaceGlyphImage.cpp
   src/text/Font.cpp
   src/text/FontFamiliesService.cpp

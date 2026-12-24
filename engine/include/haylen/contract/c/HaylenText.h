@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `de0bbdfc5106e1f43c986f207492d0e0374edbb80ef3b59c518c67f21d12f0c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `80e1831dc3e83021bbbded6afa71b92146cff20c7ca19bbf30b78a1157186e01`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,33 @@
 extern "C" {
 #endif
 
-// The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.
+// The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the effects and icons that rich text markup names.
+
+// One glyph of the tag, whose `offset`, `color` and `visible` the effect changes in place, while the engine reads nothing back from the other fields.
+typedef struct HaylenTextEffectGlyph {
+    HaylenStruct header;
+    uint32_t index;
+    uint32_t character;
+    uint32_t codePoint;
+    HaylenVec2 position;
+    HaylenVec2 offset;
+    HaylenColor color;
+    bool visible;
+} HaylenTextEffectGlyph;
+
+// The id of the type of `HaylenTextEffectGlyph`, the hash of `haylen.text.Effect.Glyph`.
+static const uint64_t HAYLEN_TEXT_EFFECT_GLYPH_TYPE = 0x028A2E9AEE3BDB3CULL;
+
+// The glyphs of one tag in one frame.
+typedef struct HaylenTextEffectRun {
+    HaylenStruct header;
+    float time;
+    HaylenTextEffectGlyph* glyphs;
+    size_t glyphsCount;
+} HaylenTextEffectRun;
+
+// The id of the type of `HaylenTextEffectRun`, the hash of `haylen.text.Effect.Run`.
+static const uint64_t HAYLEN_TEXT_EFFECT_RUN_TYPE = 0xB07373CC7A5FB537ULL;
 
 // What a segment of an outline draws from the end of the segment before it.
 enum HaylenTextFontFaceCurve { HAYLEN_TEXT_FONT_FACE_CURVE_MOVE = 0, HAYLEN_TEXT_FONT_FACE_CURVE_LINE = 1, HAYLEN_TEXT_FONT_FACE_CURVE_QUADRATIC = 2, HAYLEN_TEXT_FONT_FACE_CURVE_CUBIC = 3 };
@@ -174,6 +200,24 @@ typedef struct HaylenTextIconsIcon {
 // The id of the type of `HaylenTextIconsIcon`, the hash of `haylen.text.Icons.Icon`.
 static const uint64_t HAYLEN_TEXT_ICONS_ICON_TYPE = 0xA88DC52178794270ULL;
 
+// An animation that rich text runs over the glyphs inside its tag, such as `[wave]`, which `Effects` holds.
+typedef struct HaylenTextEffectTable {
+    // Moves, colors and hides the glyphs of a tag for the time of the run. The effect runs once for each of its tags in every frame, so it allocates nothing, and it reads the time instead of counting frames, since the same time always gives the same picture.
+    HaylenResult (*apply)(void* self, const HaylenTextEffectRun* run, HaylenObject parameters, HaylenError* error);
+} HaylenTextEffectTable;
+
+// The attributes of the tag that an effect of rich text runs for, such as the `amp` of `[wave amp=20]`, where a value given as `[name=value]` is the attribute `value`. The engine hands them to the effect for the duration of a call.
+typedef struct HaylenTextEffectParametersTable {
+    // Tells whether the tag gives an attribute.
+    bool (*has)(void* self, HaylenString key);
+    // Returns an attribute as the markup writes it, or an empty text when the tag leaves it out.
+    HaylenString (*getText)(void* self, HaylenString key);
+    // Returns an attribute as a number, failing with `invalid` when it holds something else.
+    HaylenResult (*getNumber)(void* self, HaylenString key, float byDefault, float* result, HaylenError* error);
+    // Returns an attribute as a color, such as `red` or `#RRGGBB`, failing with `invalid` when it holds something else.
+    HaylenResult (*getColor)(void* self, HaylenString key, HaylenColor byDefault, HaylenColor* result, HaylenError* error);
+} HaylenTextEffectParametersTable;
+
 // One face of a font file whose format holds its glyphs in a way of its own, which a `FontFormat` opens. Every length is in font units, with y pointing up from the baseline, and the glyph 0 is the glyph of missing characters. Any thread calls a face, so what it holds never changes, and the engine lets it go once with `release`.
 typedef struct HaylenTextFontFaceTable {
     // Returns the size of the face and the heights of its lines.
@@ -221,6 +265,17 @@ typedef struct HaylenTextShaperTable {
     // Tells that a font ended or read another file, so the shaper lets go of what it kept under its id, if it kept anything.
     void (*releaseFont)(void* self, uint64_t font);
 } HaylenTextShaperTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTextEffectsTable`.
+static const char HAYLEN_TEXT_EFFECTS_SERVICE[] = "haylen.text.Effects";
+
+// The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes.
+typedef struct HaylenTextEffectsTable {
+    // Adds an effect under the name of its tag until its owner ends or it is removed. The effect added last under a name answers, and the one before it answers again once that one ends. Text that already shows the tag follows from its next frame, and shows plain glyphs in it while no effect answers.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject effect, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an effect.
+    HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
+} HaylenTextEffectsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenTextFontFamiliesTable`.
 static const char HAYLEN_TEXT_FONT_FAMILIES_SERVICE[] = "haylen.text.FontFamilies";

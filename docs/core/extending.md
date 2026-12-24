@@ -572,6 +572,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.graphics.OutputTaps` | Readers of the images that the app shows. | - | [Taps of outputs](../graphics/rendering.md#taps-of-outputs) |
 | `haylen.graphics.VectorFormats` | Formats of vector images. | - | [Vector formats of plugins](../2d/graphics.md#vector-formats-of-plugins) |
 | `haylen.graphics.VideoDecoders` | Video formats. | - | [Video formats of plugins](../graphics/video.md#video-formats-of-plugins) |
+| `haylen.text.Effects` | Effects that tags of rich text run. | `graphics2d.addTextEffect` | [Effects of plugins](../graphics/text.md#effects-of-plugins) |
 | `haylen.text.FontFamilies` | Families of fonts by name. | `graphics.addFontFamily` | [`haylen.graphics`](../lua-api/graphics.md#graphicsaddfontfamilyname-family-options) |
 | `haylen.text.FontFormats` | Font formats. | - | [Below](#a-font-format) |
 | `haylen.text.Icons` | Icons of rich text by name. | `graphics2d.addTextIcon` | [Icons of plugins](../graphics/text.md#icons-of-plugins) |

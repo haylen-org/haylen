@@ -36,6 +36,7 @@
 #include "haylen/text/FontAssetOptions.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "text/EffectsService.hpp"
 #include "text/FontFamiliesService.hpp"
 #include "text/FontFamilyFile.hpp"
 #include "text/FontFile.hpp"
@@ -47,7 +48,7 @@
 
 namespace haylen::text {
 
-TextPlugin::TextPlugin() : familiesService(std::make_unique<FontFamiliesService>(library)), formatsService(std::make_unique<FontFormatsService>(library)), iconsService(std::make_unique<IconsService>()), segmentersService(std::make_unique<LanguageSegmentersService>(library)), shapersService(std::make_unique<ShapersService>(library)) {}
+TextPlugin::TextPlugin() : effectsService(std::make_unique<EffectsService>()), familiesService(std::make_unique<FontFamiliesService>(library)), formatsService(std::make_unique<FontFormatsService>(library)), iconsService(std::make_unique<IconsService>()), segmentersService(std::make_unique<LanguageSegmentersService>(library)), shapersService(std::make_unique<ShapersService>(library)) {}
 
 TextPlugin::~TextPlugin() = default;
 
@@ -56,6 +57,7 @@ void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Text");
     definition.provide(*this);
     definition.provide(library);
+    definition.provide(EffectsClient::kName, effectsService->getObject());
     definition.provide(FontFamiliesClient::kName, familiesService->getObject());
     definition.provide(FontFormatsClient::kName, formatsService->getObject());
     definition.provide(IconsClient::kName, iconsService->getObject());
@@ -147,6 +149,7 @@ void TextPlugin::start(core::Engine& engine) {
     systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
     registry = std::make_shared<RichTextRegistry>();
+    effectsService->start(lifetimes, *registry);
     iconsService->start(lifetimes, manager, *registry);
 
     // clang-format off

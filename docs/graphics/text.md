@@ -766,7 +766,7 @@ An attribute of the wrong kind raises an error when the effect runs, such as `Th
 
 Apps add their own effects from Lua with `graphics2d.addTextEffect(name, effect, options)`, which ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
 
-From C++ apps use `text::RichTextRegistry::addEffect`, whose function receives a `text::Effect::Run` with the glyphs of the tag and the time, and the `text::Effect::Parameters` of the tag. The class `text::KeyframeEffect` plays keys the same way as the table effects of Lua. The connection of a registration removes the effect, and its optional `owner`, a `core::Lifetime`, ends it. The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An effect sees the index of each glyph inside its tag, which counts every character from the first one of the tag, spaces and images included. It also sees its character in the whole text, its pen position on the baseline and the time. Effects run while the text builds the picture of the moment, so an effect cannot change or lay out the text it runs on. Setting its markup, options, width or scale, updating it or measuring it from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`.
+From C++ apps use `text::RichTextRegistry::addEffect`, whose function receives a `text::Effect::Run` with the glyphs of the tag and the time, and the `text::Effect::Parameters` of the tag. The class `text::KeyframeEffect` plays keys the same way as the table effects of Lua. The connection of a registration removes the effect, and its optional `owner`, a `core::Lifetime`, ends it. A plugin of any language adds an effect with the service `haylen.text.Effects` of the plugin contract, as [effects of plugins](#effects-of-plugins) shows. The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An effect sees the index of each glyph inside its tag, which counts every character from the first one of the tag, spaces and images included. It also sees its character in the whole text, its pen position on the baseline and the time. Effects run while the text builds the picture of the moment, so an effect cannot change or lay out the text it runs on. Setting its markup, options, width or scale, updating it or measuring it from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -787,6 +787,29 @@ graphics2d.addTextEffect('hop', {
 
 local whisper = graphics2d.newRichText('Did you hear [ghost speed=3]that[/ghost]? [hop]Run![/hop]', {size = 32})
 ```
+
+### Effects of plugins
+
+A plugin of any language adds an effect with the service `haylen.text.Effects` of the [plugin contract](../reference/contract.md). The service takes the name of the tag, an object of the interface `haylen.text.Effect` and an owner. The engine calls `apply` once for each tag and frame with every glyph of the tag. The effect changes the `offset`, `color` and `visible` of each glyph in place, in storage that the engine reuses, so a frame allocates nothing. It reads the attributes of the tag through `haylen.text.EffectParameters`.
+
+```cpp
+#include <cmath>
+
+#include "haylen/text/EffectProvider.hpp"
+
+// Bobs each glyph of `[float height=6]` by the height of the tag, each one a little after the glyph before it.
+class Float final : public haylen::text::EffectProvider {
+  public:
+    void apply(const haylen::text::EffectClient::Run& run, haylen::text::EffectParametersClient parameters) override {
+        const float height = parameters.getNumber("height", 4.0F);
+        for (HaylenTextEffectGlyph& glyph : run.glyphs) {
+            glyph.offset.y -= std::sin(run.time * 3.0F + static_cast<float>(glyph.index) * 0.4F) * height;
+        }
+    }
+};
+```
+
+The plugin keeps the object while it is added, such as in a member `Float floating`, and adds it as it starts with `effects.add("float", floating.getClient(), owner)`, where `effects` is the `haylen::text::EffectsClient` of the service. An attribute of the wrong kind fails the call with the same sentence as an effect of the engine. An effect that fails shows its sentence on the error screen, like an error of a Lua effect.
 
 ## Typewriter reveal
 
@@ -1023,7 +1046,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `text::FontLibrary::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. Their names, which Lua, markup and GUIs share, come from `core::EnumNames<text::Alignment>` and `core::EnumNames<text::Direction>` in the headers that declare them.
-- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add icons to through the service `haylen.text.Icons`, lays it out into a `text::Layout` and animates it.
+- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add to through the services `haylen.text.Effects` and `haylen.text.Icons`, lays it out into a `text::Layout` and animates it.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
 - The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.

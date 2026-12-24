@@ -1,7 +1,49 @@
 {
   "context": "text",
-  "documentation": "The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.",
+  "documentation": "The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the effects and icons that rich text markup names.",
   "interfaces": [
+    {
+      "name": "Effect",
+      "documentation": "An animation that rich text runs over the glyphs inside its tag, such as `[wave]`, which `Effects` holds.",
+      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "structs": [
+        {
+          "name": "Glyph",
+          "documentation": "One glyph of the tag, whose `offset`, `color` and `visible` the effect changes in place, while the engine reads nothing back from the other fields.",
+          "fields": [
+            {"name": "index", "type": "u32", "documentation": "The place of the glyph from 0, counted over every character inside the tag, spaces and images included."},
+            {"name": "character", "type": "u32", "documentation": "The place of its character from 0 in the whole text."},
+            {"name": "codePoint", "type": "char", "documentation": "The code point of the character."},
+            {"name": "position", "type": "vec2", "documentation": "The pen position of the glyph on the baseline."},
+            {"name": "offset", "type": "vec2", "documentation": "How far the glyph moves from its place, with y pointing down, which starts with what the effects of the tags around this one gave it."},
+            {"name": "color", "type": "color", "documentation": "The color of the glyph."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the glyph shows."}
+          ]
+        },
+        {
+          "name": "Run",
+          "documentation": "The glyphs of one tag in one frame.",
+          "fields": [
+            {"name": "time", "type": "f32", "documentation": "The seconds that the text has run."},
+            {"name": "glyphs", "type": "mutableList<struct<Glyph>>", "documentation": "The glyphs of the tag in the order of the text, in storage that the engine reuses in every frame."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "apply", "documentation": "Moves, colors and hides the glyphs of a tag for the time of the run. The effect runs once for each of its tags in every frame, so it allocates nothing, and it reads the time instead of counting frames, since the same time always gives the same picture.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "run", "type": "struct<Run>", "documentation": "The glyphs of the tag and the time."}, {"name": "parameters", "type": "object<EffectParameters>", "documentation": "The attributes of the tag, which last for the call."}]}
+      ]
+    },
+    {
+      "name": "EffectParameters",
+      "documentation": "The attributes of the tag that an effect of rich text runs for, such as the `amp` of `[wave amp=20]`, where a value given as `[name=value]` is the attribute `value`. The engine hands them to the effect for the duration of a call.",
+      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "functions": [
+        {"name": "has", "documentation": "Tells whether the tag gives an attribute.", "thread": "frame", "errors": [], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}], "returns": {"type": "bool", "documentation": "Whether the tag gives it."}},
+        {"name": "getText", "documentation": "Returns an attribute as the markup writes it, or an empty text when the tag leaves it out.", "thread": "frame", "errors": [], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}], "returns": {"type": "string", "documentation": "The text, which stays valid during the call of the effect."}},
+        {"name": "getNumber", "documentation": "Returns an attribute as a number, failing with `invalid` when it holds something else.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}, {"name": "byDefault", "type": "f32", "documentation": "The number to return when the tag leaves the attribute out."}], "returns": {"type": "f32", "documentation": "The number."}},
+        {"name": "getColor", "documentation": "Returns an attribute as a color, such as `red` or `#RRGGBB`, failing with `invalid` when it holds something else.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}, {"name": "byDefault", "type": "color", "documentation": "The color to return when the tag leaves the attribute out."}], "returns": {"type": "color", "documentation": "The color."}}
+      ]
+    },
     {
       "name": "FontFace",
       "documentation": "One face of a font file whose format holds its glyphs in a way of its own, which a `FontFormat` opens. Every length is in font units, with y pointing up from the baseline, and the glyph 0 is the glyph of missing characters. Any thread calls a face, so what it holds never changes, and the engine lets it go once with `release`.",
@@ -194,6 +236,16 @@
     }
   ],
   "services": [
+    {
+      "name": "Effects",
+      "kind": "registry",
+      "documentation": "The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes.",
+      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "functions": [
+        {"name": "add", "documentation": "Adds an effect under the name of its tag until its owner ends or it is removed. The effect added last under a name answers, and the one before it answers again once that one ends. Text that already shows the tag follows from its next frame, and shows plain glyphs in it while no effect answers.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "name", "type": "string", "documentation": "The name of the tag, one word that is no tag of rich text and no effect of the engine."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."}], "returns": {"type": "handle<Effect>", "documentation": "The handle of the effect, which `remove` takes."}},
+        {"name": "remove", "documentation": "Removes an effect.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."}]}
+      ]
+    },
     {
       "name": "FontFamilies",
       "kind": "singleton",

@@ -111,6 +111,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `callback<S>` | `HaylenCallback`, which receives a struct | `HaylenCallback` |
 | `sink<S>` | `HaylenSink`, which a function writes items into | `HaylenSink` |
 | `list<T>` | A pointer and a count | `std::span<const T>` |
+| `mutableList<T>` | A pointer and a count, whose items the call changes in place, such as the glyphs that an effect of rich text moves in every frame, which an entry that stays out of Lua alone takes | `std::span<T>` |
 
 An object that may be missing carries the key `optional` with `true` on its field, its parameter or its return, and the reference writes `or none` after its type. A missing object is a `HaylenObject` without a table in C, a client whose `isPresent` answers `false` in C++ and `nil` in Lua. Every other object is always there, so a script that gives `nil` for one gets an error that names the function with the argument or the field.
 
