@@ -371,10 +371,10 @@ Result: `address`, the address of the zip.
 ### app capture
 
 ```sh
-haylen app capture [app] [--frames <count>]
+haylen app capture [app] [--frames <count>] [--port <port>]
 ```
 
-Asks every app that `app run` or `app serve` plays in development in another terminal to capture its next frames on the GPU, one frame unless `--frames` names more, and prints the path of each capture file in the storage of the app.
+Asks every app that `app run` or `app serve` plays in development in another terminal to capture its next frames on the GPU, one frame unless `--frames` names more, and prints the path of each capture file in the storage of the app. While two runs of the app play at the same time, name the one that captures with `--port`, the port of its development server.
 
 Result: `results`, what each app answered.
 

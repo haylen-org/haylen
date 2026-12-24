@@ -1,8 +1,10 @@
 import argparse
+import http.client
 import json
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
+from pathlib import Path
 
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
@@ -23,6 +25,7 @@ class AppCaptureCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
         parser.add_argument("--frames", type=AppCaptureCommand.frames, default=1, help="Frames that the capture records, 1 by default.")
+        parser.add_argument("--port", type=int, help="Port of the run that captures, which a command needs while two runs of the app play at the same time.")
 
     @staticmethod
     def frames(text: str) -> int:
@@ -34,10 +37,7 @@ class AppCaptureCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
         shown = Repository.shown(folder)
-        record = DevelopmentRecord.read(folder)
-        if record is None:
-            raise DevelopmentError(f'No run of the app `{shown}` serves its development server. Run it with "haylen app run {shown}" and capture while it runs.')
-
+        record = AppCaptureCommand.find_run(folder, arguments.port, shown)
         frames = arguments.frames
         session.terminal.step(f"Capturing the next {frames} {'frame' if frames == 1 else 'frames'} of the GPU in the running app")
         results = AppCaptureCommand.request(record, frames, shown)
@@ -54,6 +54,21 @@ class AppCaptureCommand(Command):
         return {"results": results}
 
     @staticmethod
+    def find_run(folder: Path, port: int | None, shown: str) -> DevelopmentRecord:
+        """The run of the app on the named port, or the only one without a port."""
+        runs = DevelopmentRecord.running(folder)
+        if not runs:
+            raise DevelopmentError(f'No run of the app `{shown}` serves its development server. Run it with "haylen app run {shown}" and capture while it runs.')
+
+        ports = ", ".join(str(run.port) for run in runs)
+        named = [run for run in runs if port in (None, run.port)]
+        if not named:
+            raise DevelopmentError(f"No run of the app `{shown}` serves its development server on port {port}. It plays on {ports}.")
+        if len(named) > 1:
+            raise DevelopmentError(f'More than one run of the app `{shown}` plays now, on the ports {ports}. Name the one that captures with "--port".')
+        return named[0]
+
+    @staticmethod
     def request(record: DevelopmentRecord, frames: int, shown: str) -> list[dict]:
         """Asks the development server of the run for the captures of its apps and returns what each app answered."""
         address = f"{record.address}{DevelopmentServer.GPU_CAPTURE_PATH}?token={record.token}"
@@ -65,9 +80,14 @@ class AppCaptureCommand(Command):
             with opener.open(request, timeout=AppCaptureCommand.ANSWER_SECONDS) as response:
                 return json.loads(response.read())["results"]
         except urllib.error.HTTPError as error:
+            if error.code == http.client.FORBIDDEN:
+                raise DevelopmentError(AppCaptureCommand.ended(record, shown)) from error
             answer = json.loads(error.read() or b"{}")
             raise DevelopmentError(answer.get("error", f"The development server refused the capture with the status {error.code}.")) from error
         except OSError as error:
-            raise DevelopmentError(
-                f'The development server of the app at `{record.address}` does not answer, so its run has ended. Run the app with "haylen app run {shown}" and capture while it runs.'
-            ) from error
+            raise DevelopmentError(AppCaptureCommand.ended(record, shown)) from error
+
+    @staticmethod
+    def ended(record: DevelopmentRecord, shown: str) -> str:
+        """The message for a run whose server does not answer, or whose port something else took since."""
+        return f'The development server of the app at `{record.address}` does not answer, so its run has ended. Run the app with "haylen app run {shown}" and capture while it runs.'

@@ -208,7 +208,7 @@ class DevelopmentServer:
             self.debugger = DebugRelay(self.layout, debugger_port, self.terminal)
             self.debugger.start()
         if recorded:
-            self.record = DevelopmentRecord.write(self.folder, host, port, self.token)
+            self.record = DevelopmentRecord.write(self.folder, self.session, host, port, self.token)
         watcher = threading.Thread(target=self.watch, daemon=True)
         watcher.start()
         return watcher

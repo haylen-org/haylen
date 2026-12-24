@@ -1251,7 +1251,7 @@ The development server of a run listens on the port of `--port`, 8000 by default
 - A file that the machine does not let the server read for a moment, such as one that an editor on Windows still holds, shows an error once and reaches the app as soon as the server can read it. Every other file goes on in the meantime.
 - A file larger than 16 MiB stays out, with an error that names it. A shader that fails to compile prints its error in the terminal and in the apps, which keep the last good shader. A model that does not convert prints its error in the terminal, and the apps keep the last one that converted.
 - It listens on the port of `--debugger-port`, 4711 by default, for one editor that attaches its debugger, and carries the messages of the Debug Adapter Protocol between the editor and the app that connected last, as [Debugger](debugger.md) explains.
-- It writes its address and the token of the run into `development.json` of the build folder of the app, readable by its owner alone, through which `app capture` of another terminal reaches it, and removes it when the run ends.
+- It writes its address and the token of the run into a file of its own in the folder `runs` of the build folder of the app, readable by its owner alone, through which `app capture` of another terminal reaches it, and removes it when the run ends. So two runs of one app, such as one on this machine and one on a phone, never mix.
 
 | Target | How the app reaches the server |
 | --- | --- |

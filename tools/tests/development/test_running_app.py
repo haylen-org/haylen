@@ -78,7 +78,7 @@ class RunningAppTest:
         with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, shipped) as run:
             assert (run.developing, run.arguments, run.address, run.port) == (False, [], None, None)
             assert [name for name, _ in run.rows("This Mac")] == ["App", "Device", "Configuration"]
-        assert DevelopmentRecord.read(fixture.folder) is None
+        assert DevelopmentRecord.running(fixture.folder) == []
 
         port = DevelopmentFixture.free_port()
         with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=True, port=port), DevelopmentReach.LOOPBACK, shipped) as run:
@@ -86,7 +86,7 @@ class RunningAppTest:
             assert run.port == port
             assert run.arguments == ["--dev-server", run.address]
             assert [name for name, _ in run.rows("This Mac")] == ["App", "Device", "Configuration", "Hot reload", "Debugger"]
-            assert DevelopmentRecord.read(fixture.folder).address == f"http://127.0.0.1:{port}"
+            assert [run.address for run in DevelopmentRecord.running(fixture.folder)] == [f"http://127.0.0.1:{port}"]
             token = urllib.parse.parse_qs(urllib.parse.urlsplit(run.address).query)["token"][0]
 
             with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
@@ -99,7 +99,7 @@ class RunningAppTest:
             assert [file["path"] for file in json.loads(message)["files"]] == ["source/level.lua"]
             stream.close()
             connection.close()
-        assert DevelopmentRecord.read(fixture.folder) is None
+        assert DevelopmentRecord.running(fixture.folder) == []
 
     def test_only_development_hands_the_app_the_environment_of_its_plugins(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

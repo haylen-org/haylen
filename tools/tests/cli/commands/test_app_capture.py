@@ -38,19 +38,31 @@ class AppCaptureTest:
         listener = LocalServer(("127.0.0.1", 0), functools.partial(DevelopmentHandler, development=server))
         threading.Thread(target=listener.serve_forever, daemon=True).start()
         command = AppCaptureCommand()
-        arguments = argparse.Namespace(app=str(fixture.folder), frames=1)
+        arguments = argparse.Namespace(app=str(fixture.folder), frames=1, port=None)
         session = CommandSession(fixture.context, structured=False)
 
         try:
             with pytest.raises(DevelopmentError, match="No run of the app"):
                 command.run(arguments, session)
 
-            server.start("0.0.0.0", listener.server_address[1], None)
-            record = DevelopmentRecord.path(fixture.folder)
+            port = listener.server_address[1]
+            server.start("0.0.0.0", port, None)
+            [record] = DevelopmentRecord.read_all(fixture.folder)
             assert record.stat().st_mode & 0o777 == 0o600
-            assert DevelopmentRecord.read(fixture.folder).address == f"http://127.0.0.1:{listener.server_address[1]}"
+            assert [run.address for run in DevelopmentRecord.running(fixture.folder)] == [f"http://127.0.0.1:{port}"]
             assert command.run(arguments, session) == {"results": [written]}
             assert 'The app wrote the GPU capture of 1 frame with "metalFrameCapture" to /captures/one.gputrace.' in fixture.output.getvalue()
+
+            # A second run of the app, such as one on a device, has a record of its own.
+            second = fixture.server()
+            other = LocalServer(("127.0.0.1", 0), functools.partial(DevelopmentHandler, development=second))
+            second.start("127.0.0.1", other.server_address[1], None)
+            with pytest.raises(DevelopmentError, match=r"More than one run of the app .* Name the one that captures with"):
+                command.run(arguments, session)
+            assert command.run(argparse.Namespace(app=str(fixture.folder), frames=1, port=port), session) == {"results": [written]}
+            second.close()
+            other.server_close()
+            assert command.run(arguments, session) == {"results": [written]}
 
             server.close()
             assert not record.exists()
