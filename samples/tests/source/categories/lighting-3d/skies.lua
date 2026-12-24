@@ -57,6 +57,15 @@ sky.ambient = 'sky'
 world.environment = sky
 camera.clear = 'environment']]
 
+-- The items of a stepper, which take the id and the text of each entry alone.
+function Skies.items(entries)
+    local items = {}
+    for index, entry in ipairs(entries) do
+        items[index] = {id = entry.id, text = entry.text}
+    end
+    return items
+end
+
 function Skies:enter()
     self:look({bounds = Skies.bounds, yaw = Skies.yaw, pitch = Skies.pitch})
     self:ground({size = m.vec2(5.4, 2.6)})
@@ -91,12 +100,12 @@ function Skies:enter()
     self:frame({
         hint = 'Every ball takes the light of the same sky: the mirror shows it sharp, the rough metal blurs it and the plaster adds it all up. Take the ambient light from one color and the plaster turns to that color, while the mirror keeps showing the sky. Under one color no side of the sky is brighter, so nothing casts a shadow and only the foot of each ball darkens.',
         controls = {
-            ui.formField{label = 'Sky', ui.stepper{id = 'sky', items = Skies.skies, selected = 'atmosphere', wrap = true, onChange = function(event) self:pickSky(event.value) end}},
+            ui.formField{label = 'Sky', ui.stepper{id = 'sky', items = Skies.items(Skies.skies), selected = 'atmosphere', wrap = true, onChange = function(event) self:pickSky(event.value) end}},
             ui.formField{label = 'Turn of the sky in degrees', ui.slider{id = 'turn', min = 0, max = 360, step = 5, value = 0, showValue = true, decimals = 0, onChange = function(event)
                 self.turn = event.value
                 self:turnSky()
             end}},
-            ui.formField{label = 'Ambient light from', ui.stepper{id = 'ambient', items = Skies.ambients, selected = 'sky', wrap = true, onChange = function(event) self:pickAmbient(event.value) end}},
+            ui.formField{label = 'Ambient light from', ui.stepper{id = 'ambient', items = Skies.items(Skies.ambients), selected = 'sky', wrap = true, onChange = function(event) self:pickAmbient(event.value) end}},
             ui.formField{label = 'Ambient light', ui.slider{id = 'ambientIntensity', min = 0, max = 4, step = 0.1, value = 1, showValue = true, decimals = 1, onChange = function(event) self.environment.ambientIntensity = event.value end}},
             ui.formField{label = 'Reflections', ui.slider{id = 'reflectionIntensity', min = 0, max = 2, step = 0.1, value = 1, showValue = true, decimals = 1, onChange = function(event) self.environment.reflectionIntensity = event.value end}},
             ui.formField{label = 'Blur of the background', ui.slider{id = 'blur', min = 0, max = 1, step = 0.05, value = 0, showValue = true, onChange = function(event)

@@ -1,6 +1,7 @@
 -- Two ways to pick: a stalk that a skin bends, three balls that one batch draws, a grille whose holes show a ball behind it and a coin that faces the camera. A pointer sweeps over them, or stands where the person tapped, and each frame a ray and a pick through the GPU say what lies under it. The ray meets the triangles, so the holes of the grille stop it, while the GPU answers a few frames later with what the pixel shows, the ball behind the hole and the plinth, whose mesh keeps no triangles for rays. An outline marks what each one found.
 local animation3d = require('haylen.animation3d')
 local assets = require('haylen.assets')
+local collections = require('haylen.collections')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -146,9 +147,11 @@ end
 
 function PickingWhatShows:buildBalls()
     local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = PickingWhatShows.ballRadius, widthSegments = 48, heightSegments = 24}), {pickable = true})
-    local places = {}
+    local places = collections.newFloatBuffer(16 * #PickingWhatShows.balls)
     for index, place in ipairs(PickingWhatShows.balls) do
-        places[index] = m.compose(place)
+        local base = (index - 1) * 16
+        places[base + 1], places[base + 6], places[base + 11], places[base + 16] = 1, 1, 1, 1
+        places[base + 13], places[base + 14], places[base + 15] = place.x, place.y, place.z
     end
     local balls = self.world:add({mesh = ball, materials = {self:material('body')}})
     self.world:setBatch(balls, places)
@@ -208,7 +211,7 @@ end
 
 -- The middle of the last bone in the world, which the pose carries away from where the mesh was made.
 function PickingWhatShows:stalkTip()
-    local last = self.pose:modelTransform(PickingWhatShows.bones)
+    local last = self.pose:modelMatrix(PickingWhatShows.bones)
     return PickingWhatShows.stalkPoint + last:apply(m.vec3(0, PickingWhatShows.boneLength / 2, 0))
 end
 

@@ -75,7 +75,7 @@ function OldConsole:addBoth(data, texture, transform)
     local retro = graphics3d.newMaterial({shader = graphics3d.surfaceShader('retro')})
     retro:set('retro_color', {1, 1, 1, 1})
     retro:set('retro_settings', {0.8, 0, 1, 0})
-    retro:setTexture('retro_texture', texture)
+    retro:set('retro_texture', texture)
     self.retro[#self.retro + 1] = retro
     return world:add({mesh = mesh, materials = {plain}, transform = transform, layers = OldConsole.plainLayer}), world:add({mesh = mesh, materials = {retro}, transform = transform, layers = OldConsole.retroLayer})
 end
@@ -104,7 +104,7 @@ function OldConsole:apply()
     self:setCode(string.format([[
 local crate = graphics3d.newMaterial({shader = graphics3d.surfaceShader('retro')})
 crate:set('retro_grid', {%d, %d, %d, 0})  -- The cells across and down, and the swim.
-crate:setTexture('retro_texture', planks)
+crate:set('retro_texture', planks)
 camera.samples = 1
 camera.post = {effects = {%s}}]], self.grid, down, swim, self.coarse and "'pixelation', 'posterize'" or ''))
 end

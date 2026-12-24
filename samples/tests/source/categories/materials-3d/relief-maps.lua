@@ -103,10 +103,10 @@ end
 -- The three materials read their maps from one map texture, whose last two layers the test bakes.
 function ReliefMaps:addMaterials()
     local maps = graphics3d.newMapTexture({
-        assets.load('image', 'materials-3d/cobbles-height.png'),
-        assets.load('image', 'materials-3d/rosette-height.png'),
-        assets.load('image', 'materials-3d/leather-color.png'),
-        assets.load('image', 'materials-3d/leather-normal.png'),
+        assets.load('materials-3d/cobbles-height.png', 'image'),
+        assets.load('materials-3d/rosette-height.png', 'image'),
+        assets.load('materials-3d/leather-color.png', 'image'),
+        assets.load('materials-3d/leather-normal.png', 'image'),
         ReliefMaps.bake(ReliefMaps.floorPanel, m.up(), ReliefMaps.floorSky),
         ReliefMaps.bake(ReliefMaps.wallPanel, m.vec3(0, 0, 1), ReliefMaps.wallSky),
     })
