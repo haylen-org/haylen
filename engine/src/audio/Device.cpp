@@ -124,7 +124,7 @@ void Device::update(float deltaSeconds) {
     take();
 }
 
-// An output that failed after it opened leaves the app without sound, as one that the system refuses while it opens does, until the output opens again.
+// An output that failed after it opened leaves the app without sound, as one that the system refuses while it opens does, until the output opens again, once its route moves or the app comes back.
 void Device::checkFailure() {
     if (connection == nullptr || !connection->hosted) {
         return;
@@ -175,8 +175,10 @@ bool Device::hasOtherRoute() const noexcept {
     return std::min(channels, channelLimit) != std::min(connection->routeChannels, channelLimit);
 }
 
+// Speakers that the person plugs in again are the one sign that an output that failed or was refused may play, since the app stays active meanwhile.
 void Device::followRoute() {
     if (connection == nullptr) {
+        restart();
         return;
     }
 

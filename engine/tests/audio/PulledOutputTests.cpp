@@ -23,7 +23,7 @@ class PulledOutputTest : public MixerFixture {
   protected:
     class PulledPlayback final : public audio::PlaybackProvider {
       public:
-        PulledPlayback(const audio::OutputClient::Request& request, audio::MixClient source) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source) {}
+        PulledPlayback(const audio::OutputClient::Request& request, audio::MixClient source, const std::atomic<bool>& lost) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), unplugged(lost) {}
 
         PulledPlayback(const PulledPlayback&) = delete;
         PulledPlayback& operator=(const PulledPlayback&) = delete;
@@ -49,7 +49,7 @@ class PulledOutputTest : public MixerFixture {
         }
 
         [[nodiscard]] std::string_view getFailure() noexcept override {
-            return {};
+            return unplugged ? "The speakers are unplugged." : std::string_view();
         }
 
         void release() noexcept override {
@@ -67,6 +67,7 @@ class PulledOutputTest : public MixerFixture {
 
         audio::PlaybackClient::Format format;
         audio::MixClient mix;
+        const std::atomic<bool>& unplugged;
         std::atomic<bool> running = false;
         std::thread reader;
     };
@@ -74,7 +75,7 @@ class PulledOutputTest : public MixerFixture {
     class PulledOutput final : public audio::OutputProvider {
       public:
         [[nodiscard]] audio::PlaybackClient open(const audio::OutputClient::Request& request, audio::MixClient mix) override {
-            auto* playback = new PulledPlayback(request, mix);
+            auto* playback = new PulledPlayback(request, mix, unplugged);
             return playback->getClient();
         }
 
@@ -84,9 +85,21 @@ class PulledOutputTest : public MixerFixture {
         }
 
         [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
-            return 0;
+            return changes;
         }
+
+        std::atomic<bool> unplugged = false;
+        std::atomic<std::uint32_t> changes = 0;
     };
+
+    // Waits until the output of the mixer opened or was refused.
+    static void waitForOutput(Mixer& mixer) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (mixer.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
+            mixer.update(0.0F);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
 
     static constexpr std::uint32_t kPeriod = 256;
 
@@ -95,12 +108,7 @@ class PulledOutputTest : public MixerFixture {
 
 TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) {
     Mixer pulled({.device = true, .sampleRate = kRate, .output = output.getClient()}, jobs);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
-        pulled.update(0.0F);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
+    waitForOutput(pulled);
     ASSERT_TRUE(pulled.isOutputAvailable());
 
     for (const std::string name : {"tone.ogg", "tone.mp3"}) {
@@ -117,6 +125,23 @@ TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) 
         EXPECT_LE(pulled.getCursor(voice), sound.getDuration() + 0.01F) << name;
         pulled.stop(voice);
     }
+}
+
+// The app stays active while the person moves the plug, so only the route tells that there are speakers again.
+TEST_F(PulledOutputTest, OpensAnOutputThatStoppedWorkingAgainOnceItsRouteMoves) {
+    Mixer pulled({.device = true, .sampleRate = kRate, .output = output.getClient()}, jobs);
+    waitForOutput(pulled);
+    ASSERT_TRUE(pulled.isOutputAvailable());
+
+    output.unplugged = true;
+    pulled.update(0.0F);
+    EXPECT_FALSE(pulled.isOutputAvailable());
+
+    output.unplugged = false;
+    ++output.changes;
+    pulled.update(0.0F);
+    waitForOutput(pulled);
+    EXPECT_TRUE(pulled.isOutputAvailable());
 }
 
 } // namespace haylen::audio
