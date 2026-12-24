@@ -6,7 +6,9 @@ set(HAYLEN_TEST_SOURCES
   2d/animation/Animators2DServiceTests.cpp
   2d/animation/AtlasBuilder2DTests.cpp
   2d/animation/BatchAnimator2DTests.cpp
+  2d/animation/Chain2DTests.cpp
   2d/animation/ClipPlayer2DTests.cpp
+  2d/animation/FrameDataTests.cpp
   2d/animation/Pose2DTests.cpp
   2d/animation/Skeleton2DTests.cpp
   2d/animation/Skeletons2DServiceTests.cpp
@@ -35,6 +37,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/MeshFringe2DTests.cpp
   2d/graphics/NineSlice2DTests.cpp
   2d/graphics/NodeDrawer2DTests.cpp
+  2d/graphics/PartMaskTests.cpp
   2d/graphics/Path2DTests.cpp
   2d/graphics/Paths2DServiceTests.cpp
   2d/graphics/PolygonPainter2DTests.cpp
@@ -44,10 +47,14 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/SkeletonRenderer2DTests.cpp
   2d/graphics/StrokeBuilder2DTests.cpp
   2d/graphics/SceneTransition2DTests.cpp
+  2d/graphics/ScreenEffectsTests.cpp
+  2d/graphics/SpriteData2DTests.cpp
+  2d/graphics/SpriteLayout2DTests.cpp
   2d/graphics/RendererState2DTests.cpp
   2d/graphics/Renderer2DTests.cpp
   2d/graphics/TextPainter2DTests.cpp
   2d/graphics/TextPath2DTests.cpp
+  2d/graphics/TileLayer2DTests.cpp
   2d/graphics/TileMapRenderer2DTests.cpp
   2d/graphics/TileMaps2DServiceTests.cpp
   2d/graphics/VectorAtlas2DTests.cpp
@@ -495,6 +502,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ImageDecodersTests.cpp
   graphics/PictureTurnTests.cpp
   graphics/VectorFormatsServiceTests.cpp
+  graphics/VectorImageTests.cpp
   graphics/VideoDecodersTests.cpp
   graphics/VideosServiceTests.cpp
   graphics/NativeInteropTests.cpp
@@ -780,6 +788,7 @@ set(HAYLEN_TEST_SOURCES
   text/SelectionTests.cpp
   text/ShapersTests.cpp
   text/ShapingTests.cpp
+  text/SystemFontTests.cpp
   timers/TimersTests.cpp
   tweens/TweensTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp

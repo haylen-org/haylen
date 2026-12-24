@@ -164,4 +164,21 @@ TEST_F(FontLibraryTest, GivesTheFontTagsOfRichTextTheFamiliesOfTheLibrary) {
     EXPECT_EQ(again.looks[again.glyphs[0].look].font, second->getFaces().regular.get());
 }
 
+// Rich text drawn twice in one frame with options that lay it out apart keeps a layout for each.
+TEST_F(FontLibraryTest, KeepsADrawnLayoutForEachWayOfLayingItOut) {
+    TextPlugin& plugin = fixture.engine().getService<TextPlugin>();
+    const RichTextOptions prose{.family = library().getDefaultFamily(), .maxWidth = 200.0F};
+    RichTextOptions balanced = prose;
+    balanced.balance = Balance::AllLines;
+    RichTextOptions joined = prose;
+    joined.ligatures = false;
+    RichTextOptions code = prose;
+    code.code = true;
+
+    const RichText* first = &plugin.getDrawnText("office of the ffi", prose, {}, 0.0);
+    EXPECT_NE(&plugin.getDrawnText("office of the ffi", balanced, {}, 0.0), first);
+    EXPECT_NE(&plugin.getDrawnText("office of the ffi", joined, {}, 0.0), first);
+    EXPECT_NE(&plugin.getDrawnText("office of the ffi", code, {}, 0.0), first);
+}
+
 } // namespace haylen::text

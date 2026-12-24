@@ -103,23 +103,6 @@ TEST_F(TextTest, BalancesWrappedLines) {
     EXPECT_EQ(lua("local rich = graphics2d.newRichText('one two', {balance = 'allLines'}) local before = rich.balance rich.balance = 'none' return before .. ' ' .. rich.balance"), "allLines none");
 }
 
-// Rich text drawn twice in one frame with options that lay it out apart keeps a layout for each.
-TEST_F(TextTest, KeepsADrawnLayoutForEachWayOfLayingItOut) {
-    haylen::text::TextPlugin& plugin = fixture.engine().getService<haylen::text::TextPlugin>();
-    const haylen::text::RichTextOptions prose{.family = fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFamily(), .maxWidth = 200.0F};
-    haylen::text::RichTextOptions balanced = prose;
-    balanced.balance = haylen::text::Balance::AllLines;
-    haylen::text::RichTextOptions joined = prose;
-    joined.ligatures = false;
-    haylen::text::RichTextOptions code = prose;
-    code.code = true;
-
-    const haylen::text::RichText* first = &plugin.getDrawnText("office of the ffi", prose, {}, 0.0);
-    EXPECT_NE(&plugin.getDrawnText("office of the ffi", balanced, {}, 0.0), first);
-    EXPECT_NE(&plugin.getDrawnText("office of the ffi", joined, {}, 0.0), first);
-    EXPECT_NE(&plugin.getDrawnText("office of the ffi", code, {}, 0.0), first);
-}
-
 TEST_F(TextTest, InspectsFontsAndBuildsFamilies) {
     EXPECT_EQ(lua("return tostring(font.distanceField) .. ' ' .. font.nativeSize .. ' ' .. font.pageCount .. ' ' .. tostring(font:hasGlyph('A')) .. ' ' .. tostring(font:hasGlyph(0xE000))"), "true 48.0 1 true false");
     EXPECT_EQ(lua("local glyph = font:glyph('A') return tostring(glyph.visible) .. ' ' .. tostring(glyph.advance > 0) .. ' ' .. glyph.page .. ' ' .. tostring(font:page(1).width >= 512)"), "true true 1 true");

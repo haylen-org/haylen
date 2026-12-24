@@ -1,10 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <array>
 #include <cstdint>
 #include <vector>
 
-#include "2d/graphics/MeshFringe2D.hpp"
 #include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -13,41 +11,8 @@
 
 namespace haylen::lua::graphics2d {
 
-// Builds the fringes of meshes one pixel to the unit.
-class MeshFringe2DTest : public ::testing::Test {
-  protected:
-    [[nodiscard]] static haylen::graphics2d::GpuVertex2D vertex(float x, float y) {
-        return {{x, y}, {0.0F, 0.0F}, 0xFFFFFFFFU};
-    }
-
-    haylen::graphics2d::MeshFringe2D fringe;
-};
-
-// The outline of a mesh moves half a pixel in and a fringe fades from it to nothing half a pixel out, while an edge that two triangles share, even through vertices of their own at the same place, keeps no fringe.
-TEST_F(MeshFringe2DTest, FadesTheOutlineOverOnePixel) {
-    const std::array<haylen::graphics2d::GpuVertex2D, 4> square{vertex(0.0F, 0.0F), vertex(10.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 10.0F)};
-    const std::array<std::uint32_t, 6> triangles{0, 1, 2, 0, 2, 3};
-    fringe.build(square, triangles, 1.0F, {});
-    ASSERT_EQ(fringe.getVertices().size(), 4U + 4U * 2U);
-    EXPECT_EQ(fringe.getIndices().size(), 6U + 4U * 6U);
-    EXPECT_FLOAT_EQ(fringe.getVertices()[0].position[0], 0.5F);
-    EXPECT_FLOAT_EQ(fringe.getVertices()[2].position[1], 9.5F);
-
-    for (std::size_t index = 4; index < fringe.getVertices().size(); ++index) {
-        const haylen::graphics2d::GpuVertex2D& outer = fringe.getVertices()[index];
-        EXPECT_EQ(outer.color >> 24U, 0U);
-        EXPECT_TRUE(outer.position[0] == -0.5F || outer.position[0] == 10.5F) << index;
-        EXPECT_TRUE(outer.position[1] == -0.5F || outer.position[1] == 10.5F) << index;
-    }
-
-    const std::array<haylen::graphics2d::GpuVertex2D, 6> apart{vertex(0.0F, 0.0F), vertex(10.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 10.0F)};
-    const std::array<std::uint32_t, 6> separate{0, 1, 2, 3, 4, 5};
-    fringe.build(apart, separate, 1.0F, {});
-    EXPECT_EQ(fringe.getVertices().size(), 6U + 4U * 2U);
-}
-
 // A mesh drawn by the renderer fades its outline unless the draw keeps its edges hard, and drawing it again allocates nothing.
-TEST_F(MeshFringe2DTest, DrawsMeshesWithFadedOutlines) {
+TEST(MeshFringe2DTest, DrawsMeshesWithFadedOutlines) {
     test::LuaFixture fixture;
     const std::vector<haylen::graphics2d::MeshVertex2D> quad{{.position = {0.0F, 0.0F}}, {.position = {10.0F, 0.0F}}, {.position = {10.0F, 10.0F}}, {.position = {0.0F, 10.0F}}};
     const std::vector<std::uint32_t> triangles{0, 1, 2, 0, 2, 3};
