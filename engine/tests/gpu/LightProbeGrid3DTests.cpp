@@ -82,8 +82,8 @@ class GpuLightProbeGrid3DTest : public test::Renderer3DFixture {
         return Material3D::create({.baseColor = math::Color::fromLinear(albedo), .roughness = 1.0F, .emissiveColor = math::Color::fromLinear(glow), .specular = 0.0F});
     }
 
-    void addBox(RenderWorld3D& target, math::Vec3 size, math::Vec3 position, const Material3D& material, bool inward = false) {
-        static_cast<void>(target.add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = size, .inward = inward})), .materials = {material}, .transform = placedAt(position)}));
+    void addBox(RenderWorld3D& into, math::Vec3 size, math::Vec3 position, const Material3D& material, bool inward = false) {
+        static_cast<void>(into.add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = size, .inward = inward})), .materials = {material}, .transform = placedAt(position)}));
     }
 
     // Plays frames until the grids of every view rest and every surface draws.
