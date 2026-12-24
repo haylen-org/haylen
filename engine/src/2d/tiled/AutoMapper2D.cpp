@@ -692,7 +692,7 @@ std::vector<AutoMapper2D::Band> AutoMapper2D::findBands(const std::vector<Area>&
     std::ranges::sort(places, {}, &Area::left);
     std::vector<Band> bands;
     for (auto edge = edges.begin(); edge != edges.end() && std::next(edge) != edges.end(); ++edge) {
-        Band band{.top = *edge, .bottom = *std::next(edge) - 1};
+        Band band{.top = *edge, .bottom = *std::next(edge) - 1, .columns = {}};
         for (const Area& place : places) {
             if (place.top > band.top || place.bottom < band.top) {
                 continue;
