@@ -188,6 +188,7 @@ TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
 
     std::filesystem::copy_file(channels / "stable.hchannel", channels / "beta.hchannel");
     expectError(haylen::content::Error::Code::CorruptManifest, "The pointer of the channel \"beta\" names the channel \"stable\".", [&] { static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", makeFiles("5")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "beta"})); });
+    ASSERT_TRUE(std::filesystem::remove(channels / "beta.hchannel"));
 
     const std::filesystem::path saved = tree.getPath() / "saved.hmanifest";
     std::filesystem::rename(current, saved);
