@@ -92,13 +92,13 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     struct Part {
         MeshInstance3D instance{};
         math::Mat4 local = math::Mat4::identity();
-        std::vector<Material3D> fileMaterials;
+        std::vector<Material3D> fileMaterials{};
     };
 
     // What one handle places in a world: the one part of a mesh, or the parts of a model, with the scale that a position and a rotation keep.
     struct Placed {
         std::weak_ptr<RenderWorld3D> world;
-        std::vector<Part> parts;
+        std::vector<Part> parts{};
         RenderWorld3D::Scale scale{};
         bool model = false;
     };

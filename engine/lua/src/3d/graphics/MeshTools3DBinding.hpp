@@ -69,7 +69,7 @@ class MeshTools3DBinding final {
     struct MergePart {
         const haylen::graphics3d::MeshData3D* mesh = nullptr;
         haylen::math::Mat4 transform = haylen::math::Mat4::identity();
-        std::vector<std::uint32_t> slots;
+        std::vector<std::uint32_t> slots{};
     };
 
     // The parts of a merge that a worker runs, with one copy of each mesh that they place.
