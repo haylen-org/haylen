@@ -341,7 +341,7 @@ class Primitives3D final {
     [[nodiscard]] static Solid icosahedronSolid();
     [[nodiscard]] static Solid dodecahedronSolid();
     [[nodiscard]] static MeshData3D solid(const Solid& base, float radius, int subdivisions, bool sphere, bool tangents);
-    static void orientOutward(Solid& base);
+    static void normalizeSolid(Solid& base);
     [[nodiscard]] static math::Vec2 sphericalUv(math::Vec3 direction) noexcept;
     [[nodiscard]] static float arcAngle(float start, float arc, int step, int steps) noexcept;
     [[nodiscard]] static math::Vec3 solidPoint(const Solid& base, std::span<const std::uint32_t, 3> corners, std::span<const std::size_t, 3> weights, std::size_t split);

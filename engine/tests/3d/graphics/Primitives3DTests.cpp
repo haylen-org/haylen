@@ -107,6 +107,23 @@ TEST_F(Primitives3DTest, PlatonicSolidsAndTheIcosphereAreClosed) {
     EXPECT_GT(test::MeshChecks3D::getVolume(icosphere), 0.0F);
 }
 
+TEST_F(Primitives3DTest, FlatSolidsReachTheSphereOfTheirRadius) {
+    for (const auto& make : {&Primitives3D::tetrahedron, &Primitives3D::octahedron, &Primitives3D::dodecahedron, &Primitives3D::icosahedron}) {
+        const MeshData3D solid = make({.radius = 2.0F});
+        for (const math::Vec3 position : solid.positions) {
+            EXPECT_NEAR(position.getLength(), 2.0F, 1e-5F);
+        }
+    }
+}
+
+// A teapot of two centimeters keeps the triangles that one of a meter has, so no size opens holes in it.
+TEST_F(Primitives3DTest, TeapotKeepsItsTrianglesAtEverySize) {
+    const MeshData3D large = Primitives3D::teapot({.segments = 16, .tangents = false});
+    const MeshData3D small = Primitives3D::teapot({.size = 0.02F, .segments = 16, .tangents = false});
+
+    EXPECT_EQ(test::MeshChecks3D::getTriangleCount(small), test::MeshChecks3D::getTriangleCount(large));
+}
+
 // The last points of a full turn take the very positions of the first, so the seam of each closed primitive shares its positions and the mesh tools see one closed surface.
 TEST_F(Primitives3DTest, ClosedPrimitivesMeetAtTheVeryPositionsOfTheirSeams) {
     const std::vector<math::Vec2> outline{{0.0F, -0.5F}, {0.4F, -0.3F}, {0.5F, 0.2F}, {0.0F, 0.5F}};

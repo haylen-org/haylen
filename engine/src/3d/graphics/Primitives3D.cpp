@@ -632,7 +632,12 @@ MeshData3D Primitives3D::torusKnot(const TorusKnotOptions& options) {
     return mesh;
 }
 
-void Primitives3D::orientOutward(Solid& base) {
+// Moves the corners of a solid around the origin onto the unit sphere and turns its triangles to face out.
+void Primitives3D::normalizeSolid(Solid& base) {
+    for (math::Vec3& vertex : base.vertices) {
+        vertex = vertex.getNormalized();
+    }
+
     for (std::size_t corner = 0; corner + 2 < base.triangles.size(); corner += 3) {
         const math::Vec3 a = base.vertices[base.triangles[corner]];
         const math::Vec3 b = base.vertices[base.triangles[corner + 1]];
@@ -645,13 +650,13 @@ void Primitives3D::orientOutward(Solid& base) {
 
 Primitives3D::Solid Primitives3D::tetrahedronSolid() {
     Solid base{.vertices = {{1, 1, 1}, {-1, -1, 1}, {-1, 1, -1}, {1, -1, -1}}, .triangles = {2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1}};
-    orientOutward(base);
+    normalizeSolid(base);
     return base;
 }
 
 Primitives3D::Solid Primitives3D::octahedronSolid() {
     Solid base{.vertices = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}, .triangles = {0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2}};
-    orientOutward(base);
+    normalizeSolid(base);
     return base;
 }
 
@@ -661,7 +666,7 @@ Primitives3D::Solid Primitives3D::icosahedronSolid() {
         .vertices = {{-1, t, 0}, {1, t, 0}, {-1, -t, 0}, {1, -t, 0}, {0, -1, t}, {0, 1, t}, {0, -1, -t}, {0, 1, -t}, {t, 0, -1}, {t, 0, 1}, {-t, 0, -1}, {-t, 0, 1}},
         .triangles = {0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1},
     };
-    orientOutward(base);
+    normalizeSolid(base);
     return base;
 }
 
@@ -693,7 +698,7 @@ Primitives3D::Solid Primitives3D::dodecahedronSolid() {
         }
     }
 
-    orientOutward(base);
+    normalizeSolid(base);
     return base;
 }
 
@@ -852,8 +857,8 @@ MeshData3D Primitives3D::teapot(const TeapotOptions& options) {
     checkVertices(kTeapotPatches.size() * static_cast<std::uint64_t>(options.segments + 1) * static_cast<std::uint64_t>(options.segments + 1), "teapot");
     constexpr float kHeight = 3.15F;
     constexpr float kLidScale = 1.077F;
-    const float scale = options.size / kHeight;
 
+    // The teapot takes its shape one unit tall and scales at the end, so the checks of cusps and of triangles without area mean the same at every size.
     MeshData3D mesh;
     for (std::size_t patch = 0; patch < kTeapotPatches.size(); ++patch) {
         // The lid grows a little on the plane, so it meets the rim of the body without a gap.
@@ -862,7 +867,7 @@ MeshData3D Primitives3D::teapot(const TeapotOptions& options) {
         for (std::size_t control = 0; control < 16; ++control) {
             const math::Vec3 source = kTeapotVertices[kTeapotPatches[patch][control]];
             const float spread = lid ? kLidScale : 1.0F;
-            controls[control] = {source.x * spread * scale, source.z * scale - options.size * 0.5F, -source.y * spread * scale};
+            controls[control] = {source.x * spread / kHeight, source.z / kHeight - 0.5F, -source.y * spread / kHeight};
         }
 
         // clang-format off
@@ -928,6 +933,10 @@ MeshData3D Primitives3D::teapot(const TeapotOptions& options) {
                 }
             }
         }
+    }
+
+    for (math::Vec3& position : mesh.positions) {
+        position = position * options.size;
     }
 
     finish(mesh, options.tangents);
