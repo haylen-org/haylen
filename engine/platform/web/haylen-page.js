@@ -1027,7 +1027,7 @@ class HaylenPluginContext {
         this.id = id;
         this.parameters = parameters;
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
-        // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
+        // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with `VarnDataView.allocate` once the runtime started.
         this.VarnDataView = this.page.payloads.viewClass;
         // What the plugin added through the context and has not ended yet, which `close` ends.
         this.held = new HaylenHoldings();
@@ -1102,12 +1102,12 @@ class HaylenEditorContext {
         this.held = new HaylenHoldings();
     }
 
-    // Adds what the editor shows in place of its own list of the properties of an object whose type is `type`, such as "Camera2D", as the entries of the request `inspect` name it.
+    // Adds what the editor shows in place of its own list of the properties of an object whose type is `type`, such as `Camera2D`, as the entries of the request `inspect` name it.
     addInspector(type, create) {
         return this.add({ kind: "inspector", type: HaylenEditorContext.readText(type, "type", "Camera2D"), create: HaylenEditorContext.readFunction(create, "create") });
     }
 
-    // Adds what the editor shows to edit the property `property` of the objects whose type is `type`, such as the property "zoom" of "Camera2D".
+    // Adds what the editor shows to edit the property `property` of the objects whose type is `type`, such as the property `zoom` of `Camera2D`.
     addPropertyEditor(type, property, create) {
         const named = HaylenEditorContext.readText(type, "type", "Camera2D");
         return this.add({ kind: "propertyEditor", type: named, property: HaylenEditorContext.readText(property, "property", "zoom"), create: HaylenEditorContext.readFunction(create, "create") });
@@ -1130,7 +1130,7 @@ class HaylenEditorContext {
         return this.add({ kind: "command", name: named, title: options.title ?? named, run: HaylenEditorContext.readFunction(run, "run") });
     }
 
-    // Sends a request of the editor contract, such as "inspect" or "console". The requests "plugins" and "dispose" belong to the editor alone, since they end the module that sends them.
+    // Sends a request of the editor contract, such as `inspect` or `console`. The requests `plugins` and `dispose` belong to the editor alone, since they end the module that sends them.
     request(method, params = {}) {
         if (method === "plugins" || method === "dispose") {
             return Promise.reject(HaylenEditor.failure("invalidRequest", "The editor module of the plugin \"" + this.id + "\" cannot send the request \"" + method + "\", which only the editor sends."));
@@ -2672,7 +2672,7 @@ class HaylenTextFields {
         return field.multiline || field.autocomplete === "off" ? "textarea" : "line";
     }
 
-    // The limit of a field counts code points, as on every platform, so the page cuts the text itself instead of with "maxlength", which counts UTF-16 units. What the person typed or pasted ends at the caret, so the cut takes its end and leaves the text around it. A composition is cut once it ends.
+    // The limit of a field counts code points, as on every platform, so the page cuts the text itself instead of with `maxlength`, which counts UTF-16 units. What the person typed or pasted ends at the caret, so the cut takes its end and leaves the text around it. A composition is cut once it ends.
     limit(target, field) {
         const value = target.value;
         const excess = HaylenTextFields.toCodePoints(value, value.length) - field.maxLength;
@@ -3516,7 +3516,7 @@ class HaylenPageAudio {
         }
     }
 
-    // Speakers that the person plugs in or takes away change the channels of the default output of every context. Pages served over plain "http" have no list of devices, and no audio either.
+    // Speakers that the person plugs in or takes away change the channels of the default output of every context. Pages served over plain `http` have no list of devices, and no audio either.
     follow() {
         for (const type of ["pointerdown", "touchend", "keydown"]) {
             window.addEventListener(type, () => this.unlock(), { capture: true, passive: true });
@@ -3881,7 +3881,7 @@ class HaylenFullscreen {
     }
 }
 
-// The page locks the pointer to the canvas itself, in both modes, since only its request names the option `unadjustedMovement` of the Pointer Lock API, which gives the raw movement of the mouse. The browser locks it during an input of the person and settles the request through its promise, or through its events where the request returns no promise, and a lock that no event settles within the bound is one that the browser keeps waiting for an input of the person. A press of the mouse on the canvas locks the pointer again while the app keeps the mode "locked" after the browser let it go, such as at Escape, and every change of the lock tells the engine whether the mouse reports its raw movement.
+// The page locks the pointer to the canvas itself, in both modes, since only its request names the option `unadjustedMovement` of the Pointer Lock API, which gives the raw movement of the mouse. The browser locks it during an input of the person and settles the request through its promise, or through its events where the request returns no promise, and a lock that no event settles within the bound is one that the browser keeps waiting for an input of the person. A press of the mouse on the canvas locks the pointer again while the app keeps the mode `locked` after the browser let it go, such as at Escape, and every change of the lock tells the engine whether the mouse reports its raw movement.
 class HaylenPointerLock {
     static kWaitMilliseconds = 5000;
     static kRefusal = "The browser locks the pointer only during a click or a key of the person, so the app locks it from one.";
@@ -3977,7 +3977,7 @@ class HaylenPointerLock {
         });
     }
 
-    // The answer of a press reaches the engine through the change of the lock alone, since the mode of the app stays "locked" either way.
+    // The answer of a press reaches the engine through the change of the lock alone, since the mode of the app stays `locked` either way.
     relock(event) {
         if (event.pointerType !== "mouse" || !this.wanted || this.isLocked()) {
             return;
@@ -5223,7 +5223,7 @@ class HaylenPageXr {
         this.frameListeners = new Set();
     }
 
-    // The web module of a plugin asks for features of WebXR, which the sessions that open from then on ask the browser for, as required features with "required" and as optional ones otherwise.
+    // The web module of a plugin asks for features of WebXR, which the sessions that open from then on ask the browser for, as required features with `required` and as optional ones otherwise.
     addFeatures(plugin, names, options = {}) {
         const features = names.map((name) => ({ plugin, name, required: options.required === true }));
         features.forEach((feature) => this.pluginFeatures.add(feature));
@@ -5316,7 +5316,7 @@ class HaylenPageXr {
         );
     }
 
-    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking", a space takes its name in WebXR, such as "stage" for "bounded-floor", and those that no browser tracks for an app stay out.
+    // The features of WebXR take the words of the names of the engine with dashes, such as `handTracking` for `hand-tracking`, a space takes its name in WebXR, such as `stage` for `bounded-floor`, and those that no browser tracks for an app stay out.
     static features(line) {
         if (line === "") {
             return [];
@@ -5353,7 +5353,7 @@ class HaylenPageXr {
         session.requestAnimationFrame((time, frame) => this.play(entry, time, frame));
     }
 
-    // The engine draws its own depth and smooths its own edges, so the images of WebGL take neither, while the projection layer of WebGPU keeps a depth for the reprojection of the browser. WebGL draws into a projection layer of its binding where the browser granted the feature "layers", which composition layers need, and into the framebuffer of the WebGL layer elsewhere.
+    // The engine draws its own depth and smooths its own edges, so the images of WebGL take neither, while the projection layer of WebGPU keeps a depth for the reprojection of the browser. WebGL draws into a projection layer of its binding where the browser granted the feature `layers`, which composition layers need, and into the framebuffer of the WebGL layer elsewhere.
     async bind(entry, session) {
         if (entry.api !== "webGpu") {
             await entry.context.makeXRCompatible();
@@ -5862,7 +5862,7 @@ class HaylenPageXr {
         return this.sessions.get(id)?.labels[index] ?? "";
     }
 
-    // The labels of WebXR take dashes, such as "global-mesh", which the engine writes in camelCase.
+    // The labels of WebXR take dashes, such as `global-mesh`, which the engine writes in camelCase.
     static labelOf(entry, name) {
         if (!name) {
             return -1;
@@ -5883,7 +5883,7 @@ class HaylenPageXr {
         values.push(pose.emulatedPosition ? 0 : 1, position.x, position.y, position.z, orientation.x, orientation.y, orientation.z, orientation.w);
     }
 
-    // The palm, which WebXR lacks, lies halfway along the metacarpal of the middle finger with its turn, and a hand pinches fully once the tips of the thumb and the index finger touch, and not at all once they stand apart by "kPinchGap".
+    // The palm, which WebXR lacks, lies halfway along the metacarpal of the middle finger with its turn, and a hand pinches fully once the tips of the thumb and the index finger touch, and not at all once they stand apart by `kPinchGap`.
     static trackHands(entry, frame, base) {
         const seen = new Set();
         for (const source of entry.session.inputSources) {
@@ -6027,7 +6027,7 @@ class HaylenPageXr {
         }
     }
 
-    // Answers the number of the hit test, 0 for a session without the feature "hit-test" or a ray that meets none of the entities that a browser finds and -1 outside an animation frame.
+    // Answers the number of the hit test, 0 for a session without the feature `hit-test` or a ray that meets none of the entities that a browser finds and -1 outside an animation frame.
     addHitTest(id, space, values, kinds) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null) {
@@ -6068,7 +6068,7 @@ class HaylenPageXr {
         return 1;
     }
 
-    // Answers the number of the anchor, 0 for a session without the feature "anchors" and -1 outside an animation frame.
+    // Answers the number of the anchor, 0 for a session without the feature `anchors` and -1 outside an animation frame.
     addAnchor(id, values) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null) {
@@ -6110,7 +6110,7 @@ class HaylenPageXr {
         return 1;
     }
 
-    // The engine names the features of WebXR in camelCase, such as "handTracking" for "hand-tracking", and the spaces by its own names, such as "stage" for "bounded-floor".
+    // The engine names the features of WebXR in camelCase, such as `handTracking` for `hand-tracking`, and the spaces by its own names, such as `stage` for `bounded-floor`.
     enabledFeatures(id) {
         const features = this.sessions.get(id)?.session?.enabledFeatures ?? [];
         const spaces = new Map(Object.entries(HaylenPageXr.kSpaces).map(([space, type]) => [type, space]));

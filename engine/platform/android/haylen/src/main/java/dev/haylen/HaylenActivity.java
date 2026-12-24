@@ -50,7 +50,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static final String DEVELOPMENT_SERVER_EXTRA = "dev.haylen.developmentServer";
     // The extra of the launch intent that holds the launch arguments of the app as a list of strings.
     private static final String ARGUMENTS_EXTRA = "dev.haylen.arguments";
-    // The extra of the variables of the development environment of the plugins, as "NAME=value" texts, which `haylen app run` hands a Debug run.
+    // The extra of the variables of the development environment of the plugins, as `NAME=value` texts, which `haylen app run` hands a Debug run.
     private static final String ENVIRONMENT_EXTRA = "dev.haylen.environment";
     private static final String TAG = "haylen";
 

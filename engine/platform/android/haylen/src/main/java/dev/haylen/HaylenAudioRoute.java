@@ -8,7 +8,7 @@ import android.os.Build;
 final class HaylenAudioRoute {
     private HaylenAudioRoute() {}
 
-    // Called from the frame thread when the audio starts, when the app becomes active and whenever the route changes, and answers "connected", "disconnected" or "unknown".
+    // Called from the frame thread when the audio starts, when the app becomes active and whenever the route changes, and answers `connected`, `disconnected` or `unknown`.
     static String headphones() {
         AudioManager manager = HaylenEngine.context().getSystemService(AudioManager.class);
         boolean headphones = false;

@@ -105,7 +105,6 @@ final class HaylenEditText extends EditText {
         return editing && value.optLong("id") == field && getInputType() == inputType(value) && getImeOptions() == imeOptions(value);
     }
 
-    // Whether this editor edits the field with the id.
     boolean editsField(long id) {
         return editing && field == id;
     }
