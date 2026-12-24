@@ -183,25 +183,44 @@ class Manager final {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), true);
     }
 
-    // Lets the types of plugins hand out the value of a type of the engine, such as a `graphics::Texture` of the type `texture`, for as long as that type stays, so every part of the engine and every script takes the assets of a plugin as it takes those of the type. The registry holds `T`, whose name a type of a plugin gives as its `value` through `haylen.assets.Types`, and `resource` returns the resource behind a value that a plugin made for a request, or nothing for a value that holds none. A load that names the type of the engine for a file whose extension belongs to a type of a plugin with the same value loads through that type. Throws `std::invalid_argument` for a name that no type has and for a type that hands out another kind of value than `T`.
-    template <typename T, typename Resource> void addKind(std::string_view type, const core::TypeRegistry& registry, std::function<std::shared_ptr<Resource>(const T&, const Request&)> resource) {
-        const core::TypeDescriptor& described = registry.get<T>();
+    // The registered type of what the loads of a type hand out: the value itself, or the object that a shared pointer holds, such as a terrain.
+    template <typename T> struct Registered {
+        using Type = T;
+    };
+    template <typename T> struct Registered<std::shared_ptr<T>> {
+        using Type = T;
+    };
+    template <typename T> using KindValue = typename Registered<T>::Type;
+
+    // Lets the types of plugins hand out the value of a type of the engine, such as a `graphics::Texture` of the type `texture`, for as long as that type stays, so every part of the engine and every script takes the assets of a plugin as it takes those of the type. The registry holds `KindValue<T>`, whose name a type of a plugin gives as its `value` through `haylen.assets.Types`, and `resource` returns the resource behind a value that a plugin made for a request, or nothing for a value that holds none. A load that names the type of the engine for a file whose extension belongs to a type of a plugin with the same value loads through that type. A changed file of a type of a plugin makes its resource again, and `renew` gives the live one its contents, or the `restore` of the type of the engine when it is empty. Throws `std::invalid_argument` for a name that no type has and for a type that hands out another kind of value than `T`.
+    template <typename T, typename Resource> void addKind(std::string_view type, const core::TypeRegistry& registry, std::function<std::shared_ptr<Resource>(KindValue<T>&, const Request&)> resource, std::function<void(const std::shared_ptr<Resource>&, const std::shared_ptr<Resource>&, const Request&)> renew = {}) {
+        const core::TypeDescriptor& described = registry.get<KindValue<T>>();
         Kind kind{.type = std::string(type), .value = std::string(described.getName()), .valueId = described.getId()};
         // clang-format off
-        kind.adopt = [resource = std::move(resource)](std::shared_ptr<void> keeper, const void* value, const Request& request) -> std::shared_ptr<void> {
+        kind.adopt = [resource = std::move(resource)](std::shared_ptr<void> keeper, void* value, const Request& request) -> std::shared_ptr<void> {
             // The resource goes before the asset of the plugin that made it.
             struct Kept {
                 std::shared_ptr<void> keeper;
                 std::shared_ptr<Resource> resource;
             };
 
-            auto kept = std::make_shared<Kept>(Kept{.keeper = std::move(keeper), .resource = resource(*static_cast<const T*>(value), request)});
+            auto kept = std::make_shared<Kept>(Kept{.keeper = std::move(keeper), .resource = resource(*static_cast<KindValue<T>*>(value), request)});
             Resource* made = kept->resource.get();
             return made == nullptr ? nullptr : std::shared_ptr<void>(std::move(kept), made);
         };
         kind.view = [](const std::shared_ptr<const void>& view, const std::shared_ptr<void>& asset) -> std::shared_ptr<const void> {
-            return std::make_shared<const T>((*std::static_pointer_cast<const View<T>>(view))(asset));
+            T handed = (*std::static_pointer_cast<const View<T>>(view))(asset);
+            if constexpr (std::is_same_v<KindValue<T>, T>) {
+                return std::make_shared<const T>(std::move(handed));
+            } else {
+                return handed;
+            }
         };
+        if (renew) {
+            kind.renew = [renew = std::move(renew)](const std::shared_ptr<void>& live, const std::shared_ptr<void>& made, const Request& request) {
+                renew(std::static_pointer_cast<Resource>(live), std::static_pointer_cast<Resource>(made), request);
+            };
+        }
         // clang-format on
         enterKind(std::move(kind), typeid(T));
     }
@@ -485,10 +504,13 @@ class Manager final {
         std::uint32_t valueId = 0;
 
         // Makes the resource of a load from the value that a plugin made, which keeps the asset of the plugin, or nothing for a value that holds none.
-        std::function<std::shared_ptr<void>(std::shared_ptr<void>, const void*, const Request&)> adopt{};
+        std::function<std::shared_ptr<void>(std::shared_ptr<void>, void*, const Request&)> adopt{};
 
         // Makes the value of an asset with the view of its type.
         std::function<std::shared_ptr<const void>(const std::shared_ptr<const void>&, const std::shared_ptr<void>&)> view{};
+
+        // Gives a live resource the contents of one that a changed file made, or empty for a kind whose `restore` does.
+        std::function<void(const std::shared_ptr<void>&, const std::shared_ptr<void>&, const Request&)> renew{};
         Loader loader{};
         std::type_index held = typeid(void);
     };

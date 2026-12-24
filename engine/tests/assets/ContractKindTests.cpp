@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 #include <vector>
 
 #include "TilesPlugin.h"
 #include "gpu/NullDevice.hpp"
+#include "haylen/assets/AssetProvider.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -14,8 +16,12 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -49,6 +55,81 @@ class ContractKindTest : public ::testing::Test {
         bool reloads;
     };
 
+    // An object that its loads share by a pointer, as the engine shares a font, with the points that its file gives.
+    struct Score final : std::enable_shared_from_this<Score> {
+        std::uint64_t points = 0;
+
+        static void describe(core::TypeBuilder<Score>& type) {
+            type.name("Score");
+        }
+    };
+
+    // The asset of a plugin that holds a score of the engine until the last holder of the score lets go.
+    class ScoreAsset final : public AssetProvider {
+      public:
+        ScoreAsset(std::uint32_t type, std::uint64_t points) : valueType(type) {
+            score->points = points;
+        }
+
+        void listDependencies(HaylenSink) noexcept override {}
+        void finalize() noexcept override {}
+        void reload(io::PackageReaderClient file, const AssetClient::Request&) noexcept override {
+            file.release();
+        }
+        [[nodiscard]] HaylenInstance getValue() noexcept override {
+            return {.type = valueType, .pointer = score.get()};
+        }
+        void release() noexcept override {
+            delete this;
+        }
+
+      private:
+        std::uint32_t valueType;
+        std::shared_ptr<Score> score = std::make_shared<Score>();
+    };
+
+    // An asset type of a plugin that makes a score of every file ".goals", a point for each of its bytes.
+    class ScoreType final : public TypeProvider {
+      public:
+        explicit ScoreType(std::uint32_t type) noexcept : valueType(type) {}
+
+        [[nodiscard]] TypeClient::Description describe() noexcept override {
+            return {.name = "c-tiles.goals", .value = "Score"};
+        }
+        void listExtensions(HaylenSink extensions) noexcept override {
+            const HaylenAssetsTypeExtension extension = TypeClient::Extension::toC({.text = ".goals"});
+            extensions.write(extensions.user, &extension);
+        }
+        void listOptions(HaylenSink) noexcept override {}
+        [[nodiscard]] AssetClient decode(io::PackageReaderClient file, const AssetClient::Request&) override {
+            const std::uint64_t points = file.getSize();
+            file.release();
+            return (new ScoreAsset(valueType, points))->getClient();
+        }
+
+      private:
+        std::uint32_t valueType;
+    };
+
+    // Adds the type "score" of the engine, which shares its values with the types of plugins.
+    void addScores() {
+        const core::Lifetime owner = lifetime.getLifetime();
+        fixture.engine().getTypes().add<Score>();
+        // clang-format off
+        getAssets().addType<std::shared_ptr<Score>, std::shared_ptr<Score>, Score>({
+            .name = "score",
+            .normalize = [](const core::Json&) { return core::Json::object(); },
+            .decode = [](Manager::Request&) { return std::make_shared<Score>(); },
+            .finalize = [](std::shared_ptr<Score> score, const Manager::Request&) { return score; },
+        }, owner);
+        getAssets().addKind<std::shared_ptr<Score>, Score>("score", fixture.engine().getTypes(), [](Score& score, const Manager::Request&) {
+            return score.shared_from_this();
+        }, [](const std::shared_ptr<Score>& live, const std::shared_ptr<Score>& made, const Manager::Request&) {
+            live->points = made->points;
+        });
+        // clang-format on
+    }
+
     void SetUp() override {
         fixture.frames(1);
         tilesObject = fixture.engine().findObject(core::Names::intern(TEST_TILES_SERVICE));
@@ -72,7 +153,8 @@ class ContractKindTest : public ::testing::Test {
 
     static void ignore(void*, HaylenString, HaylenString) {}
 
-    test::EngineFixture fixture{{{"content/art/floor.tile", "3 2"}, {"content/art/wall.png", "5 4"}}, nullptr, {.appPlugins = {{.id = "c-tiles", .entry = &haylen_plugin_c_tiles}}}};
+    test::EngineFixture fixture{{{"content/art/floor.tile", "3 2"}, {"content/art/wall.png", "5 4"}, {"content/cup/final.goals", "|||"}}, nullptr, {.appPlugins = {{.id = "c-tiles", .entry = &haylen_plugin_c_tiles}}}};
+    core::LifetimeSource lifetime;
     HaylenObject tilesObject{};
     HaylenError ignored{.user = nullptr, .write = &ignore};
 };
@@ -93,6 +175,21 @@ TEST_F(ContractKindTest, ATypeOfAPluginLoadsAsATextureOfTheEngine) {
     }
 
     EXPECT_EQ(getReleases(), 2U);
+}
+
+// A type whose loads hand out a shared pointer takes the object that a plugin made, and a changed file gives the live object its contents through the function that the type named.
+TEST_F(ContractKindTest, AnObjectBehindASharedPointerComesFromAPluginAndReloads) {
+    addScores();
+    ScoreType goals(fixture.engine().getTypes().get<Score>().getId());
+    const auto types = fixture.engine().getClient<TypesClient>();
+    const HaylenHandle added = types.add(goals.getClient(), 0);
+    const auto score = getAssets().load<std::shared_ptr<Score>>("score", "cup/final.goals");
+    EXPECT_EQ(score->points, 3U);
+
+    fixture.package().setFile("content/cup/final.goals", bytes("|||||"));
+    EXPECT_EQ(getAssets().reload("cup/final.goals"), (Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(score->points, 5U);
+    types.remove(added);
 }
 
 // The file of the plugin decodes again on the GPU device that replaces a lost one.

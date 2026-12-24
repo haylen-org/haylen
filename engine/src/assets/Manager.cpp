@@ -183,7 +183,7 @@ core::Connection Manager::addContractType(ContractLoader type, std::string_view 
 
     Loader loader = erase(std::move(type));
     shareKind(loader, kind);
-    const bool renews = loader.restore != nullptr;
+    const bool renews = kind->renew || loader.restore;
     const std::shared_ptr<TypeEntry> entry = enterLoader(std::move(loader), kind->held, std::move(owner), replacing);
     entry->kind = kind;
     entry->renews = renews;
@@ -566,7 +566,12 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
         fresh.converter = findConverter(fresh.type, fresh.path);
         readFile(fresh, isStreamed(fresh, source.type));
         if (source.renews) {
-            source.type.restore(asset, makeResource(fresh, source.type, uses));
+            const std::shared_ptr<void> made = makeResource(fresh, source.type, uses);
+            if (source.kind->renew) {
+                source.kind->renew(asset, made, fresh);
+            } else {
+                source.type.restore(asset, made);
+            }
         } else {
             readConverted(fresh, source.type, [&] { source.type.reload(asset, fresh); });
         }
