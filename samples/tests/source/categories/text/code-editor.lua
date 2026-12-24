@@ -10,10 +10,10 @@ CodeEditor.code = [[
 ui.addLanguageProvider{language = 'lua', suggestionTriggers = '.:',
     suggest = function(self, request) return {suggestions = {{label = 'print', kind = 'function'}}} end,
     diagnose = function(self, request) return {diagnostics = checkSyntax(request.text)} end}
-ui.codeEditor{id = 'code', document = 'harbor.lua', value = source,
+ui.codeEditor{id = 'editor', document = 'harbor.lua', value = source,
     minimap = true, compare = {text = saved, view = 'sideBySide'},
     onGutter = function(event) toggleBreakpoint(event.line) end}
-gui:command('code', 'format')]]
+gui:command('editor', 'format')]]
 
 CodeEditor.keywords = {'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while'}
 
@@ -119,7 +119,7 @@ function CodeEditor:enter()
     self:frame{
         hint = 'Type Lua and watch the colors, brackets and indentation follow, with suggestions as you type a name or a dot, and the signature of a call after its parenthesis. Rest the pointer on a name to read about it, press Control and space for suggestions, and break the code to see the error. Click an arrow of the gutter to fold a block, click beside a number to set a breakpoint, and press the minimap to jump through the file.',
         code = CodeEditor.code,
-        content = {ui.codeEditor{id = 'code', grow = 1, document = 'harbor.lua', value = CodeEditor.source, minimap = true, markers = self:markers(), decorations = CodeEditor.decorations(), compare = self:comparison(), onGutter = function(event)
+        content = {ui.codeEditor{id = 'editor', grow = 1, document = 'harbor.lua', value = CodeEditor.source, minimap = true, markers = self:markers(), decorations = CodeEditor.decorations(), compare = self:comparison(), onGutter = function(event)
             self:toggleBreakpoint(event.line)
         end}},
         controls = self:controls(),
@@ -258,23 +258,23 @@ end
 
 function CodeEditor:toggleBreakpoint(line)
     self.breakpoints[line] = not self.breakpoints[line] or nil
-    self.gui:set('code', {markers = self:markers()})
+    self.gui:set('editor', {markers = self:markers()})
 end
 
 function CodeEditor:controls()
     return {
         ui.formField{label = 'Compare with the saved version', ui.segmentedControl{id = 'view', items = CodeEditor.views, selected = self.view, onChange = function(event)
             self.view = event.value
-            self.gui:set('code', {compare = self:comparison()})
+            self.gui:set('editor', {compare = self:comparison()})
         end}},
         ui.checkbox{id = 'minimap', text = 'Minimap', checked = true, onChange = function(event)
-            self.gui:set('code', {minimap = event.checked})
+            self.gui:set('editor', {minimap = event.checked})
         end},
         ui.row{gap = 8,
-            ui.button{id = 'foldAll', text = 'Fold all', onClick = function() self.gui:command('code', 'foldAll') end},
-            ui.button{id = 'unfoldAll', text = 'Unfold all', onClick = function() self.gui:command('code', 'unfoldAll') end},
+            ui.button{id = 'foldAll', text = 'Fold all', onClick = function() self.gui:command('editor', 'foldAll') end},
+            ui.button{id = 'unfoldAll', text = 'Unfold all', onClick = function() self.gui:command('editor', 'unfoldAll') end},
         },
-        ui.button{id = 'format', text = 'Format', onClick = function() self.gui:command('code', 'format') end},
+        ui.button{id = 'format', text = 'Format', onClick = function() self.gui:command('editor', 'format') end},
     }
 end
 

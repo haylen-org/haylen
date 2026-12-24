@@ -7,11 +7,11 @@ local Test = require('harness.test')
 local TextEditor = haylen.class('TextEditor', Test)
 
 TextEditor.code = [[
-ui.textEditor{id = 'code', document = 'harbor.lua', value = source,
+ui.textEditor{id = 'editor', document = 'harbor.lua', value = source,
     lineNumbers = true, wrap = false,
     search = {query = 'tide(\\d+)', regex = true}}
-gui:command('code', 'replaceAll', {text = 'wave$1'})
-gui:command('code', 'addCaretBelow')]]
+gui:command('editor', 'replaceAll', {text = 'wave$1'})
+gui:command('editor', 'addCaretBelow')]]
 
 TextEditor.lineCount = 100000
 
@@ -41,7 +41,7 @@ function TextEditor:enter()
     self:frame{
         hint = 'Scroll through a hundred thousand lines, type with several carets, and search with plain text or a regular expression. Option or Alt with a click adds a caret, and Shift with Option or Alt drags a rectangle. Switch the document and come back to find it as you left it.',
         code = TextEditor.code,
-        content = {ui.textEditor{id = 'code', grow = 1, document = self.document, value = TextEditor.makeSource(TextEditor.documents[1]), lineNumbers = true, wrap = false, font = 'monospace', search = self:search(), onSearch = function(event)
+        content = {ui.textEditor{id = 'editor', grow = 1, document = self.document, value = TextEditor.makeSource(TextEditor.documents[1]), lineNumbers = true, wrap = false, font = 'monospace', search = self:search(), onSearch = function(event)
             self:showMatches(event)
         end}},
         controls = self:controls(),
@@ -66,11 +66,11 @@ function TextEditor:controls()
         end}},
         ui.formField{label = 'Find', ui.textField{id = 'query', value = self.query, onChange = function(event)
             self.query = event.value
-            self.gui:set('code', {search = self:search()})
+            self.gui:set('editor', {search = self:search()})
         end}},
         ui.checkbox{id = 'regex', text = 'Regular expression', checked = self.regex, onChange = function(event)
             self.regex = event.checked
-            self.gui:set('code', {search = self:search()})
+            self.gui:set('editor', {search = self:search()})
         end},
         ui.label{id = 'matches', text = 'Searching'},
         ui.row{gap = 8,
@@ -89,7 +89,7 @@ function TextEditor:controls()
             ui.button{id = 'caretBelow', text = 'Caret below', onClick = function() self:command('addCaretBelow') end},
         },
         ui.checkbox{id = 'wrap', text = 'Wrap lines', checked = false, onChange = function(event)
-            self.gui:set('code', {wrap = event.checked})
+            self.gui:set('editor', {wrap = event.checked})
         end},
     }
 end
@@ -104,21 +104,21 @@ function TextEditor:command(name, arguments)
     if self.query == '' and name ~= 'addCaretAbove' and name ~= 'addCaretBelow' then
         return
     end
-    self.gui:command('code', 'focus')
-    self.gui:command('code', name, arguments)
+    self.gui:command('editor', 'focus')
+    self.gui:command('editor', name, arguments)
 end
 
 -- A document that shows for the first time takes its text, and one that showed before comes back as it was left.
 function TextEditor:open(id)
     self.document = id
     if self.opened[id] then
-        self.gui:set('code', {document = id})
+        self.gui:set('editor', {document = id})
         return
     end
     self.opened[id] = true
     for _, document in ipairs(TextEditor.documents) do
         if document.id == id then
-            self.gui:set('code', {document = id, value = TextEditor.makeSource(document)})
+            self.gui:set('editor', {document = id, value = TextEditor.makeSource(document)})
         end
     end
 end
