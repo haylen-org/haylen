@@ -115,9 +115,9 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::zIndex>("zIndex", {.invalidation = Invalidation::kPaint, .minimum = kMinZIndex, .maximum = kMaxZIndex, .flags = inspected});
     builder.choice<&Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<&Component::common, &Common::pointer>("pointer", {.invalidation = Invalidation::kNone, .flags = inspected});
-    builder.choice<&Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kLayout, .minimum = 1.0, .flags = inspected});
+    builder.choice<&Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kStyle, .flags = inspected});
+    builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kStyle, .flags = inspected});
+    builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kStyle, .minimum = 1.0, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
@@ -565,7 +565,7 @@ void Component::invalidate(Invalidation what) {
         markLayout(true);
     }
 
-    // The nodes inside read the theme and the style of the node, so a change of its style forgets their measures too.
+    // The nodes inside read the theme, the style, the direction, the language and the text scale of the node, so a change of one of them forgets their measures too.
     if (what.has(Invalidation::kStyle)) {
         forgetInnerLayouts();
     }
@@ -576,6 +576,13 @@ void Component::forgetInnerLayouts() {
         child->layoutCache.invalidate();
         child->forgetInnerLayouts();
     }
+
+    // clang-format off
+    visitHeld([](Component& held) {
+        held.layoutCache.invalidate();
+        held.forgetInnerLayouts();
+    });
+    // clang-format on
 }
 
 void Component::invalidateLayout() {
@@ -872,7 +879,7 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
         return;
     }
 
-    if (!layout.isForced() && !layoutCache.needsArrange() && layoutCache.getArranged() == rect) {
+    if (!layout.isForced() && layoutCache.isArranged(layout, rect)) {
         return;
     }
 
@@ -888,7 +895,7 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     const math::Rect2D previous = handedBounds.value_or(layoutBounds);
     handedBounds.reset();
     layoutBounds = layout.roundEdges(bounds);
-    layoutCache.setArranged(rect);
+    layoutCache.setArranged(layout, rect);
     arrangedFrom = previous.getMin();
 
     const Context::ReadingScope reading(context, getKindDescriptor().getThemeUse().reads);
@@ -1879,6 +1886,8 @@ void Component::markTextChanged(bool layout) noexcept {
     for (const std::unique_ptr<Component>& child : children) {
         child->markTextChanged(layout);
     }
+
+    visitHeld([layout](Component& held) { held.markTextChanged(layout); });
 }
 
 // A node whose style moves, or may move, keeps its look on the screen before the styles it resolved go away, so its next style moves from there.
@@ -1901,6 +1910,8 @@ void Component::clearStyles(bool subtree) {
     for (const std::unique_ptr<Component>& child : children) {
         child->clearStyles(true);
     }
+
+    visitHeld([](Component& held) { held.clearStyles(true); });
 }
 
 const ResolvedStyle& Component::getEmptyStyle() noexcept {

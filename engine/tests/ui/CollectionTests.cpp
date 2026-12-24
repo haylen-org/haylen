@@ -1097,6 +1097,28 @@ TEST_F(CollectionTest, LeavesGesturesAcrossItsAxisToTheScrollAroundIt) {
     EXPECT_EQ(countEvents("select"), 0U);
 }
 
+// A language that changes while a list shows, for the whole app or for one of its pages, moves what lies inside the cells, which keep their rectangles.
+TEST_F(CollectionTest, MirrorsTheInsideOfItsCellsOnceTheDirectionChanges) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "id": "page", "children": [
+        {"kind": "collection", "id": "list", "height": 300, "types": {"tile": {"template": {"kind": "row", "children": [{"kind": "spacer", "grow": 1}, {"kind": "label", "part": "title", "bind": {"text": "title"}, "width": 100, "height": 60}]}}}}
+    ]})");
+    // clang-format on
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(3));
+    const auto title = [&]() -> const math::Rect2D& { return list.findCell(0)->findPart("title")->getBounds(); };
+    const math::Rect2D cell = getItemBounds(list, 0);
+    ASSERT_EQ(title().getRight(), cell.getRight());
+
+    getUi().setDirection(text::Direction::RightToLeft);
+    frames(2);
+    EXPECT_EQ(title().x, cell.x);
+
+    gui->set("page", {{"direction", "leftToRight"}});
+    frames(2);
+    EXPECT_EQ(title().getRight(), cell.getRight());
+}
+
 TEST_F(CollectionTest, MirrorsHorizontalCollectionsInRightToLeftLayouts) {
     getUi().setDirection(text::Direction::RightToLeft);
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "axis": "horizontal", "width": 1000, "height": 100, "gap": 0, "types": {"tile": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "width": 100}}}})");

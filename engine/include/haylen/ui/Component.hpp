@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -868,6 +869,9 @@ class Component {
 
     // Throws when a fresh node of the same kind with the properties a change would give this one does not fit what this node keeps besides its properties, such as the items of a collection, so such a change leaves the node as it was.
     virtual void checkReplacement(const Component&) const {}
+
+    // Visits the nodes that the kind keeps besides its children, such as the cells of a collection, which read the theme, the style and the direction of the nodes around them too.
+    virtual void visitHeld(const std::function<void(Component&)>&) const {}
 
     // Whether the node prepares itself before the GUIs draw, where Lua may run, such as a collection that binds its cells.
     [[nodiscard]] virtual bool hasPreparation() const noexcept {

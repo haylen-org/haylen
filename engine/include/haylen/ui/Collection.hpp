@@ -367,6 +367,7 @@ class Collection : public Component {
     }
     void compile(const ComponentRegistry& components) override;
     void checkReplacement(const Component& replacement) const override;
+    void visitHeld(const std::function<void(Component&)>& visit) const override;
     void prepare(Context& context) override;
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layoutPass, const Constraints& constraints) override;

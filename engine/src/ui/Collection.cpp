@@ -1111,6 +1111,18 @@ void Collection::measureCells(LayoutContext& cellLayout) {
     }
 }
 
+void Collection::visitHeld(const std::function<void(Component&)>& visit) const {
+    for (const auto* held : {&cells, &released, &leavingCells}) {
+        for (const std::shared_ptr<CollectionCell>& cell : *held) {
+            visit(*cell->root);
+        }
+    }
+
+    if (types) {
+        types->forEachPooled([&visit](const CollectionCell& cell) { visit(*cell.root); });
+    }
+}
+
 void Collection::prepare(Context& context) {
     if (!source || renderedFrame == 0 || renderedFrame + 1 != context.getFrame()) {
         return;

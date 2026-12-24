@@ -48,6 +48,16 @@ void LayoutCache::store(const LayoutContext& layout, const Constraints& constrai
     }
 }
 
+bool LayoutCache::isArranged(const LayoutContext& layout, const math::Rect2D& rect) const noexcept {
+    return !arrangePending && arrangedRevision == layout.getRevision() && arranged == rect;
+}
+
+void LayoutCache::setArranged(const LayoutContext& layout, const math::Rect2D& rect) noexcept {
+    arranged = rect;
+    arrangedRevision = layout.getRevision();
+    arrangePending = false;
+}
+
 void LayoutCache::invalidate() noexcept {
     count = 0;
     next = 0;

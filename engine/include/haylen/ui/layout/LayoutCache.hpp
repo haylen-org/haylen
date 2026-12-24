@@ -44,14 +44,14 @@ class LayoutCache final {
         return arrangePending;
     }
 
+    // Whether the last arrange placed the node in the rectangle under the revision of the layout, and nothing asked for the next one since.
+    [[nodiscard]] bool isArranged(const LayoutContext& layout, const math::Rect2D& rect) const noexcept;
+
     // The rectangle of the last arrange, margin included, and whether one happened.
     [[nodiscard]] const std::optional<math::Rect2D>& getArranged() const noexcept {
         return arranged;
     }
-    void setArranged(const math::Rect2D& rect) noexcept {
-        arranged = rect;
-        arrangePending = false;
-    }
+    void setArranged(const LayoutContext& layout, const math::Rect2D& rect) noexcept;
 
   private:
     [[nodiscard]] static bool matches(const LayoutContext& layout, const Constraints& request, const Measure& measure) noexcept;
@@ -60,6 +60,7 @@ class LayoutCache final {
     std::uint8_t count = 0;
     std::uint8_t next = 0;
     std::optional<math::Rect2D> arranged;
+    std::uint64_t arrangedRevision = 0;
     bool arrangePending = true;
 };
 
