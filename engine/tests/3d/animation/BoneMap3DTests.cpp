@@ -195,6 +195,17 @@ TEST_F(BoneMap3DTest, MovesAClipToASkeletonOfOtherRestPosesAxesAndProportions) {
     }
 }
 
+// The last of the frames of a clip of more than a minute lies on its end once both round to a float.
+TEST_F(BoneMap3DTest, MovesALongClipThatEndsOnAFrame) {
+    const float end = 1928.0F / 30.0F;
+    std::vector<Track3D> fade;
+    fade.push_back(Track3D({.target = "Lamp", .property = "light.range", .times = {0.0F, end}, .values = {1.0F, 2.0F}}));
+    const Clip3D moved = raise(std::move(fade)).retargeted(BoneMap3D::byStandardNames(tallSkeleton()), shortMap(), {.framesPerSecond = 30.0F});
+    EXPECT_EQ(moved.getDuration(), end);
+    ASSERT_TRUE(moved.findTrack("ArmL", "rotation").has_value());
+    EXPECT_EQ(moved.getTracks()[*moved.findTrack("ArmL", "rotation")].getKeyCount(), 1929U);
+}
+
 TEST_F(BoneMap3DTest, RefusesAClipThatMovesWhatTheMapsDoNotCover) {
     const BoneMap3D tallMap = BoneMap3D::byStandardNames(tallSkeleton());
     const BoneMap3D smallMap = shortMap();

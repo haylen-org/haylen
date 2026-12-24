@@ -1133,7 +1133,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The skeleton of a bone map has its legs in a line with its spine, so its body has no sides to retarget by.` | `clip:retargeted` takes a skeleton whose legs do not stand apart. |
 | `The skeleton of a bone map has its feet at or above its hips, so the motion of the hips has no height to scale by.` | `clip:retargeted` takes a skeleton whose feet are not below its hips. |
 | `Retargeting the clip "<name>" needs a number of frames per second above 0, not <rate>.` | The `framesPerSecond` of `clip:retargeted` is not above 0. |
-| `Retargeting the clip "<name>" at <rate> frames per second makes <count> keys, more than a track holds. Pick a lower rate.` | A long clip at a high rate. |
+| `Retargeting the clip "<name>" at <rate> frames per second makes more than the <limit> keys that a track holds. Pick a lower rate.` | A long clip at a high rate. |
 | `The bone "<bone>" of "ignoredBones" is not a bone of the skeleton of the clip "<name>".` | An ignored bone is no bone of the skeleton of `from`. |
 | `The clip "<name>" moves the bone "<bone>", which the bone map of its skeleton leaves out. Map it to a bone of the profile, or leave it out with "ignoredBones".` | The clip moves a bone that the map of `from` leaves out. |
 | `The clip "<name>" moves "<humanoid>" with the bone "<bone>", which the bone map of the other skeleton lacks. Map it there, or leave the bone out with "ignoredBones".` | The clip moves a bone of the profile that the map of `to` lacks with no bone below it. |

@@ -290,18 +290,22 @@ bool ClipRetargeter3D::isAboveHips(std::size_t bone) const noexcept {
 // The keys fall at the rate of the options from the start, and the last one at the end of the clip.
 std::vector<float> ClipRetargeter3D::getTimes() const {
     const double duration = clip.getDuration();
-    const double steps = std::ceil((duration * framesPerSecond) - 1e-4);
-    const std::size_t count = static_cast<std::size_t>(std::max(steps, 0.0)) + 1;
-    if (count > Track3D::kMaxKeys) {
-        throw std::invalid_argument(std::format("Retargeting the clip \"{}\" at {} frames per second makes {} keys, more than a track holds. Pick a lower rate.", clip.getName(), framesPerSecond, count));
+    const double frames = std::floor(duration * framesPerSecond);
+    if (frames + 2.0 > static_cast<double>(Track3D::kMaxKeys)) {
+        throw std::invalid_argument(std::format("Retargeting the clip \"{}\" at {} frames per second makes more than the {} keys that a track holds. Pick a lower rate.", clip.getName(), framesPerSecond, Track3D::kMaxKeys));
     }
 
-    std::vector<float> times(count);
-    for (std::size_t key = 0; key + 1 < count; ++key) {
-        times[key] = static_cast<float>(static_cast<double>(key) / framesPerSecond);
+    // A frame that the rounding of floats puts on the end of the clip is its end.
+    std::vector<float> times;
+    times.reserve(static_cast<std::size_t>(frames) + 2);
+    for (std::size_t frame = 0; frame <= static_cast<std::size_t>(frames); ++frame) {
+        const float time = static_cast<float>(static_cast<double>(frame) / framesPerSecond);
+        if (time < clip.getDuration()) {
+            times.push_back(time);
+        }
     }
 
-    times.back() = static_cast<float>(duration);
+    times.push_back(clip.getDuration());
     return times;
 }
 
