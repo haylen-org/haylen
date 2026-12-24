@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 #include "haylen/2d/spatial/Cell.hpp"
 
@@ -19,8 +20,16 @@ class FieldOfView final {
 
         reveal(origin);
 
-        for (int quadrant = 0; quadrant < 4; ++quadrant) {
-            scan({.depth = 1, .start = {-1, 1}, .end = {1, 1}}, {.origin = origin, .quadrant = quadrant, .radius = radius}, opaque, reveal);
+        // The rows left to scan wait in a list, so the length of the view never grows the call stack.
+        std::vector<Row> rows;
+        for (int index = 0; index < 4; ++index) {
+            const Quadrant quadrant{.origin = origin, .quadrant = index, .radius = radius};
+            rows.push_back({.depth = 1, .start = {-1, 1}, .end = {1, 1}});
+            while (!rows.empty()) {
+                const Row row = rows.back();
+                rows.pop_back();
+                scan(row, quadrant, opaque, reveal, rows);
+            }
         }
     }
 
@@ -77,7 +86,7 @@ class FieldOfView final {
         return {2 * std::int64_t{column} - 1, 2 * std::int64_t{depth}};
     }
 
-    template <typename Opaque, typename Reveal> static void scan(Row row, const Quadrant& quadrant, Opaque& opaque, Reveal& reveal) {
+    template <typename Opaque, typename Reveal> static void scan(Row row, const Quadrant& quadrant, Opaque& opaque, Reveal& reveal, std::vector<Row>& rows) {
         if (row.depth > quadrant.radius) {
             return;
         }
@@ -98,14 +107,14 @@ class FieldOfView final {
             }
 
             if (previousOpaque == false && blocks) {
-                scan({.depth = row.depth + 1, .start = row.start, .end = slopeOf(row.depth, column)}, quadrant, opaque, reveal);
+                rows.push_back({.depth = row.depth + 1, .start = row.start, .end = slopeOf(row.depth, column)});
             }
 
             previousOpaque = blocks;
         }
 
         if (previousOpaque == false) {
-            scan({.depth = row.depth + 1, .start = row.start, .end = row.end}, quadrant, opaque, reveal);
+            rows.push_back({.depth = row.depth + 1, .start = row.start, .end = row.end});
         }
     }
 };

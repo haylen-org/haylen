@@ -151,6 +151,14 @@ TEST(FieldOfView2DTest, SeesOpenRoomsAndHidesCellsBehindWalls) {
     EXPECT_THROW(FieldOfView::compute({0, 0}, -1, [](Cell) { return false; }, [](Cell) {}), std::invalid_argument);
 }
 
+TEST(FieldOfView2DTest, SeesToTheEndOfACorridorOfAnyLength) {
+    constexpr int kLength = 1000000;
+    const CellGrid corridor(kLength, 1);
+    int farthest = 0;
+    FieldOfView::compute({0, 0}, kLength, [&corridor](Cell cell) { return corridor.isSolid(cell); }, [&farthest](Cell cell) { farthest = std::max(farthest, cell.x); });
+    EXPECT_EQ(farthest, kLength);
+}
+
 TEST(FieldOfView2DTest, IsSymmetricBetweenOpenCells) {
     constexpr int kSize = 24;
     constexpr int kRadius = 9;
