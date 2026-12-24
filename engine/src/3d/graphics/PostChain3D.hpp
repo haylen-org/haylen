@@ -89,6 +89,7 @@ class PostChain3D final {
     void noteSupport(Degradation3D::Kind kind, std::string_view subject, std::string_view name, bool runs, std::string_view reason);
     [[nodiscard]] gpu::Device::Image getAutoExposure(const ViewState3D& view) const;
     [[nodiscard]] static Scaling planScaling(const ViewState3D& view);
+    [[nodiscard]] static std::size_t countEarlier(const ViewState3D& view, std::size_t index);
     void takePostEffect(ViewState3D& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
     bool keepStepImages(const ViewState3D& view, ViewState3D::StepImages& images, const ViewState3D::StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
     static void join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept;

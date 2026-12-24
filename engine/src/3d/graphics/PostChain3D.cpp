@@ -476,6 +476,13 @@ void PostChain3D::drawEyeLight(ViewState3D& view) {
     ++shared.stats.drawCalls;
 }
 
+// The effects of the lens before one that the camera gives the same name, each of which keeps images of its own.
+std::size_t PostChain3D::countEarlier(const ViewState3D& view, std::size_t index) {
+    const auto& entries = view.postEntries;
+    const auto place = entries.begin() + static_cast<std::ptrdiff_t>(index);
+    return static_cast<std::size_t>(std::count_if(entries.begin(), place, [&place](const auto* entry) { return entry->name == (*place)->name; }));
+}
+
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
 void PostChain3D::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
@@ -501,6 +508,7 @@ void PostChain3D::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
             .settings = view.postEntries[index]->settings,
             .tier = shared.deviceSupport.getTier(),
             .view = view.slot,
+            .images = EffectImages3D(shared.device, view.effectImages, {.kind = EffectImages3D::Kind::PostEffect, .name = view.postEntries[index]->name, .place = countEarlier(view, index), .continues = holds}),
             .frame = ViewState3D::getEffectFrame(view),
             .width = images.shape.width,
             .height = images.shape.height,
@@ -629,6 +637,7 @@ void PostChain3D::antialias(ViewState3D& view) {
         .camera = view.camera,
         .tier = shared.deviceSupport.getTier(),
         .view = view.slot,
+        .images = EffectImages3D(shared.device, view.effectImages, {.kind = EffectImages3D::Kind::Antialiasing, .name = view.camera.antialiasing, .continues = view.smooths}),
         .frame = ViewState3D::getEffectFrame(view),
         .eyes = shared.makeEyes(view, false, storage),
         .width = view.width,
@@ -682,6 +691,7 @@ void PostChain3D::runEffects(ViewState3D& view) {
         .camera = view.camera,
         .tier = shared.deviceSupport.getTier(),
         .view = view.slot,
+        .images = EffectImages3D(shared.device, view.effectImages, {.continues = view.history}),
         .frame = ViewState3D::getEffectFrame(view),
         .stillFrames = view.stillFrames,
         .width = view.width,
@@ -706,6 +716,7 @@ void PostChain3D::runEffects(ViewState3D& view) {
     };
 
     for (std::size_t index = 0; index < view.effects.size(); ++index) {
+        surfaces.images = EffectImages3D(shared.device, view.effectImages, {.name = view.effectNames[index], .continues = view.history});
         shared.composer.pushDebugGroup(view.effectNames[index]);
         view.settling = view.effects[index]->render(surfaces) || view.settling;
         shared.composer.popDebugGroup();
