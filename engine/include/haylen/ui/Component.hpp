@@ -687,7 +687,7 @@ class Component {
     [[nodiscard]] float boundWidth(float outer) const noexcept;
     [[nodiscard]] float boundHeight(float outer) const noexcept;
 
-    // The rectangle the component was last drawn in, in UI coordinates.
+    // The rectangle the component was last drawn in, in UI coordinates, or the one it draws in next once its GUI laid out ahead of the frame.
     [[nodiscard]] const math::Rect2D& getBounds() const noexcept {
         return drawnBounds;
     }
@@ -1040,6 +1040,15 @@ class Component {
 
     void renderPainted(Context& context, const math::Rect2D& bounds);
 
+    // Whether the node drew in the last frame, for the time between the start of a frame and its drawing.
+    [[nodiscard]] bool drewLast(const Context& context) const noexcept;
+
+    // Moves the bounds that the node reports from where it was arranged to where it is now, by the scroll and the keyboard lift that it last drew with.
+    void moveAhead(Context& context, const math::Rect2D& arranged);
+
+    // Empties the bounds of the nodes that drew in the last frame and that the pass ahead of this one gave no place, besides a window, which places itself.
+    void forgetUnplaced(const Context& context);
+
     // Whether what the node and the nodes inside it draw lies over itself, where an opacity below 1 draws them as one group, since a plain opacity on each draw would show the lower ones through the upper ones.
     [[nodiscard]] bool drawsOverlapping() const noexcept;
     [[nodiscard]] math::Rect2D getPlacedArea() const noexcept;
@@ -1177,6 +1186,9 @@ class Component {
     // The place of the node in the template of a collection cell.
     int identity = -1;
     std::uint64_t drawnFrame = 0;
+
+    // The frame whose pass ahead of the drawing last moved the bounds.
+    std::uint64_t aheadFrame = 0;
 
     // Whether the node drew and did not hear yet that it stopped drawing.
     bool drawsNow = false;

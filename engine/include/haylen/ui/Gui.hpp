@@ -30,6 +30,9 @@
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/accessibility/DrawnElements.hpp"
 #include "haylen/ui/input/PointerState.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/layout/LayoutEnvironment.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::ui {
 
@@ -132,6 +135,12 @@ class Gui final {
 
     // Throws while the GUI walks its nodes, as it prepares, lays out or draws them or its composite nodes make their children, when it can neither replace nodes nor unmount.
     void checkNotWalked() const;
+
+    // Makes the children of composite nodes that wait for it and gives the nodes the fields of the model that changed, which `prepare` does too.
+    void takeChanges();
+
+    // Lays a GUI that drew in the last frame out again before the frame draws, in the area and the pose it draws in, when what its whole layout depends on changed, so the bounds of its nodes already lie where this frame draws them. A node that gets no place any more has empty bounds.
+    void layoutAhead(Context& context, const math::Rect2D& area, const Transform& pose = {});
 
     // Draws the GUI laid out in the area moved by the offset of the pose, scaled around its center, faded and tinted by the rest of it, as a screen that its transition moves.
     void draw(Context& context, const math::Rect2D& area, const Transform& pose = {});
@@ -260,10 +269,7 @@ class Gui final {
     // What the whole layout of the GUI depends on besides its nodes, so a change of any of it lays the whole GUI out again.
     struct Surroundings {
         math::Rect2D area;
-        math::Rect2D safe;
-        math::Rect2D display;
-        math::Vec2 density;
-        std::uint64_t revision = 0;
+        LayoutEnvironment environment;
 
         friend bool operator==(const Surroundings&, const Surroundings&) = default;
     };
@@ -296,7 +302,11 @@ class Gui final {
 
     // Lays the GUI out in the area before it draws: the whole tree when the area, the screen or the layout environment changed, and otherwise only the subtrees of the relayout roots that its nodes listed as they changed.
     void layout(Context& context, const math::Rect2D& area);
+    void layoutWhole(Context& context, const Surroundings& now, LayoutContext::Pass pass);
     void placeRoot(LayoutContext& layout, const math::Rect2D& area);
+
+    // Sets the width class and the orientation of the area of the GUI for its nodes, and returns those of the GUI around it.
+    [[nodiscard]] static StyleKey setAreaConditions(Context& context, const math::Rect2D& area);
     void relayout(LayoutContext& layout, Component& node);
     void forgetRelayoutRoots() noexcept;
 

@@ -485,6 +485,10 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
         runner->beginTree(tree.isEnabled());
     }
+
+    // The bounds that the app reads while it updates agree with the screen of this frame, since the GUIs lay out again as soon as the screen changed.
+    host->layoutAhead();
+    forEachSurface([this](ui::SurfaceRunner& runner) { runner.layoutAhead(*host); });
 }
 
 // An action reaches the element of the screen or of the surface whose tree holds it.

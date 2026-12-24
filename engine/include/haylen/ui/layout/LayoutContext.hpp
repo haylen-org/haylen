@@ -13,8 +13,15 @@ class Context;
 // What a node reads while it measures and arranges: the context of the UI with its theme, fonts and direction, the counters of the frame and the pixel grid of the screen that the edges of every node land on.
 class LayoutContext final {
   public:
-    // A pass that is forced arranges every node it reaches, as when the area or the display of a GUI changed. The pass counts into the statistics of the frame of the context, lands on the pixels of its backend and reads the revision of its layout environment, so a measure taken under another revision is never reused.
-    explicit LayoutContext(Context& ui, bool forcedPass = false) noexcept;
+    // Which nodes a pass arranges: those that changed or got another rectangle, every node it reaches, as when the area or the display of a GUI changed, or every node before the frame draws, where each node that drew in the last frame reports the bounds it draws at next.
+    enum class Pass : std::uint8_t {
+        Changes,
+        Whole,
+        Ahead,
+    };
+
+    // The pass counts into the statistics of the frame of the context, lands on the pixels of its backend and reads the revision of its layout environment, so a measure taken under another revision is never reused.
+    explicit LayoutContext(Context& ui, Pass kind = Pass::Changes) noexcept;
 
     [[nodiscard]] Context& getContext() const noexcept {
         return context;
@@ -26,7 +33,10 @@ class LayoutContext final {
         return revision;
     }
     [[nodiscard]] bool isForced() const noexcept {
-        return forced;
+        return pass != Pass::Changes;
+    }
+    [[nodiscard]] bool isAhead() const noexcept {
+        return pass == Pass::Ahead;
     }
 
     // Rounds a position along an axis to the nearest pixel of the screen, in UI units.
@@ -52,7 +62,7 @@ class LayoutContext final {
     LayoutStats& stats;
     math::Vec2 density;
     std::uint64_t revision = 0;
-    bool forced = false;
+    Pass pass = Pass::Changes;
 };
 
 } // namespace haylen::ui

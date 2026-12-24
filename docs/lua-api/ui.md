@@ -6724,6 +6724,16 @@ end
 
 Returns the rectangle where the node was last drawn, as a `haylen.Rect2D` with `x`, `y`, `width` and `height`, in the design coordinates of screen canvases. A `window` or `dialog` reports the frame it drew, which follows a window that the player drags. It returns `nil` for an unknown id, and for a node that has not drawn yet. That is the case until the GUI has drawn once, and for a window or dialog that is closed.
 
+The rectangle agrees with `viewport.visibleRect` and `viewport.safeRect` in every update of a scene. When the window, its safe area, its density, the scale of the UI, the text scale, the theme or the language changes, the GUIs that show lay out again before the scenes update. So in that same frame the node already reports where it draws next, and a node that gets no place in the new layout returns `nil`. The GUIs of a [surface](#surface) do the same when the surface changes its size.
+
+Some places follow only once the frame draws:
+
+- A listener of the change itself, such as one of `windowResized`, runs before the GUIs lay out, so it reads the rectangle of the last frame. What it sets on a GUI is already in the new layout.
+- What the app changes on a GUI while its scenes update shows in the bounds of the next frame.
+- The cells of a collection find their places as they draw, so [`cell:bounds`](#cellboundspart) answers for the last frame. The bounds of the collection itself agree, so an app that draws into cells clips to them.
+- An area that scrolls corrects its offset as it draws, such as a list that the new size shows to its end.
+- A GUI that rises above the on-screen keyboard trails it by one frame while the keyboard glides, and an anchored GUI follows its anchor as it draws.
+
 ```lua
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')

@@ -22,6 +22,7 @@
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/viewport/ScalingPolicy.hpp"
 #include "ui/AccessibilityActions.hpp"
+#include "ui/ClearScope.hpp"
 #include "ui/SurfaceProjection.hpp"
 #include "ui/editing/TextSession.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
@@ -129,19 +130,47 @@ void SurfaceRunner::beginTree(bool describing) {
     tree.beginFrame();
 }
 
-// The target of an output goes away when the output closes, which a frame that began before may find. The scripts of the GUIs may unmount others or close the surface, so a GUI that is gone draws nothing.
-void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) {
-    if (!drawing || !surface->getTarget().isValid()) {
+void SurfaceRunner::layoutAhead(const GuiHost& host) {
+    if (!drawing) {
         return;
     }
 
+    const LayoutEnvironment now = LayoutEnvironment::read(*context);
+    if (std::exchange(environment, now) == now) {
+        return;
+    }
+
+    const ClearScope scope(drawn);
+    collectGuis(host);
+    for (const std::shared_ptr<const GuiHost::Mounted>& entry : drawn) {
+        Gui& gui = *entry->gui;
+        if (host.isMounted(gui) && gui.isVisible()) {
+            gui.takeChanges();
+            gui.layoutAhead(*context, getArea(gui));
+        }
+    }
+}
+
+void SurfaceRunner::collectGuis(const GuiHost& host) {
     drawn.clear();
     for (const std::shared_ptr<GuiHost::Mounted>& entry : host.getGuis()) {
         if (entry->surface == surface.get()) {
             drawn.push_back(entry);
         }
     }
+}
 
+math::Rect2D SurfaceRunner::getArea(const Gui& gui) const {
+    return gui.getPlacement() == Placement::Screen ? backend.getDisplayRect() : backend.getSafeRect();
+}
+
+// The target of an output goes away when the output closes, which a frame that began before may find. The scripts of the GUIs may unmount others or close the surface, so a GUI that is gone draws nothing.
+void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) {
+    if (!drawing || !surface->getTarget().isValid()) {
+        return;
+    }
+
+    collectGuis(host);
     std::ranges::sort(drawn, [](const std::shared_ptr<const GuiHost::Mounted>& lhs, const std::shared_ptr<const GuiHost::Mounted>& rhs) { return std::tie(lhs->layer, lhs->order) < std::tie(rhs->layer, rhs->order); });
 
     // Collections bind their cells before anything draws, where Lua may run.
@@ -166,7 +195,7 @@ void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) 
             continue;
         }
 
-        const math::Rect2D area = entry->gui->getPlacement() == Placement::Screen ? backend.getDisplayRect() : backend.getSafeRect();
+        const math::Rect2D area = getArea(*entry->gui);
         context->pushId(entry->gui.get());
         entry->gui->draw(*context, area);
         context->popId();

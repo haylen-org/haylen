@@ -24,6 +24,7 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
+#include "haylen/ui/layout/LayoutEnvironment.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 #include "ui/GuiHost.hpp"
@@ -110,6 +111,9 @@ class SurfaceRunner final {
     // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys.
     void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys);
 
+    // Lays out again, before the scenes update, the GUIs of the surface that drew in the last frame once its size or what their nodes read changed.
+    void layoutAhead(const GuiHost& host);
+
     // Starts the elements of screen readers of the frame, which forgets those of the last one, so the actions of screen readers reach the surface before. A surface that is no decoration builds them: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
     void beginTree(bool describing);
 
@@ -137,6 +141,8 @@ class SurfaceRunner final {
     // How many stretches of an edge of a box a surface that shows on a curve maps onto the screen.
     static constexpr int kMapSteps = 8;
 
+    void collectGuis(const GuiHost& host);
+    [[nodiscard]] math::Rect2D getArea(const Gui& gui) const;
     [[nodiscard]] std::optional<math::Rect2D> mapBox(const math::Rect2D& box, const Backend& screenBackend) const;
 
     // The pane of the GUIs of a surface.
@@ -168,6 +174,7 @@ class SurfaceRunner final {
     // The pointers that the app handed the surface and the GUIs that draw in a frame, kept between frames so they allocate nothing, and the real time of the UI in the last frame, which the pointers carry.
     std::vector<PointerEvent> pointers;
     std::vector<std::shared_ptr<const GuiHost::Mounted>> drawn;
+    std::optional<LayoutEnvironment> environment;
     double elapsed = 0.0;
     bool drawing = false;
     bool keys = false;

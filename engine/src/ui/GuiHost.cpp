@@ -33,6 +33,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/paint/Panes.hpp"
+#include "ui/ClearScope.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/Typography.hpp"
@@ -82,10 +83,59 @@ void GuiHost::moveScreen(const Gui& gui, const Region& region) {
     moved.drawOrder = host.drawOrder;
 }
 
+// A composite node that makes its children may run a script that unmounts another GUI, so the pass walks a copy and skips GUIs that are gone.
+void GuiHost::layoutAhead() {
+    const LayoutEnvironment now = LayoutEnvironment::read(context);
+    if (std::exchange(environment, now) == now) {
+        return;
+    }
+
+    const ClearScope scope(laying);
+    laying.assign(guis.begin(), guis.end());
+    for (const std::shared_ptr<const Mounted>& entry : laying) {
+        layoutAhead(*entry);
+    }
+}
+
+// The GUI of a region lays out after the GUI around it, whose node gives it the area.
+void GuiHost::layoutAhead(const Mounted& entry) {
+    Gui& gui = *entry.gui;
+    if (entry.surface != nullptr || !isMounted(gui) || gui.getAnchor() || !gui.isVisible()) {
+        return;
+    }
+
+    if (const std::shared_ptr<Gui> host = entry.host.lock()) {
+        const auto around = std::ranges::find(laying, host, [](const std::shared_ptr<const Mounted>& mounted) { return mounted->gui; });
+        if (around != laying.end()) {
+            layoutAhead(**around);
+        }
+    }
+
+    const Navigation::Look look = entry.screen != nullptr ? navigation.getLook(*entry.screen) : Navigation::Look{.shown = true};
+    if (!look.shown) {
+        return;
+    }
+
+    gui.takeChanges();
+    const std::uint64_t waitsBefore = images.getWaits();
+    const std::shared_ptr<Presentation> presentation = entry.screen != nullptr ? entry.screen->getPresentation() : nullptr;
+    if (presentation) {
+        const PresentationStyle::Layout layout = presentation->getLayout(presentationView.prepare(*presentation, gui));
+        gui.layoutAhead(context, layout.area, presentationView.getPose(layout, look));
+    } else if (const std::optional<math::Rect2D> area = findArea(entry)) {
+        gui.layoutAhead(context, *area, look.pose(area->width, backend.getDisplayRect().getBottom() - area->y, context.isRightToLeft()));
+    }
+
+    if (images.getWaits() != waitsBefore) {
+        waitingAhead.push_back(&gui);
+    }
+}
+
 void GuiHost::beginDraw() {
     shownGuis.clear();
     guiLayer.beginShowing();
-    waitingGuis.clear();
+    waitingGuis.swap(waitingAhead);
+    waitingAhead.clear();
     prepareGuis();
     focus.beginDraw();
 }

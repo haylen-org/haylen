@@ -636,7 +636,7 @@ You change a mounted GUI by node id instead of building it again:
 - [`gui:set(id, properties)`](../lua-api/ui.md#guisetid-properties) changes some properties of a node and keeps the others. It checks the merged result first, so a bad value leaves the node as it was. Its `onX` keys add or replace handlers.
 - [`gui:replaceChildren(id, children)`](../lua-api/ui.md#guireplacechildrenid-children) replaces every child of a node, such as the rows of a shop.
 - [`gui:get(id)`](../lua-api/ui.md#guigetid) and [`gui:has(id)`](../lua-api/ui.md#guihasid) read the properties of a node and tell whether it exists.
-- [`gui:bounds(id)`](../lua-api/ui.md#guiboundsid) returns where a node last drew, which suits a tutorial that points at a button.
+- [`gui:bounds(id)`](../lua-api/ui.md#guiboundsid) returns where a node last drew, which suits a tutorial that points at a button. In the frame where the window changes, it already answers for the new window.
 - [`gui:states(id)`](../lua-api/ui.md#guistatesid) tells the states of a node as it last drew, such as `hovered`, `focused` or `checked`.
 - [`gui:command(id, 'focus')`](../lua-api/ui.md#guicommandid-name-arguments) moves the focus to a node.
 

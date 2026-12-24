@@ -146,21 +146,19 @@ function Shell.adaptFrame()
     Shell.gui:set('view', {margin = {top, space.s, height + space.s * 2, space.s}})
 end
 
--- Frames the chair again whenever the part of the view that the bar and the options leave changes, such as when the window resizes or a phone turns. The node "view" lies where the last frame drew it, so its part of the window comes from the window of that frame, and the frame after a resize frames the chair in the new layout.
+-- Frames the chair again whenever the part of the view that the bar and the options leave changes, such as when the window resizes or a phone turns.
 function Shell.frameChair()
-    local visible = viewport.visibleRect()
-    local drawn = Shell.drawn or visible
-    Shell.drawn = visible
     local view = Shell.gui:bounds('view')
     if not view or view.width <= 0 or view.height <= 0 then
         return
     end
 
+    local visible = viewport.visibleRect()
     local aspect = visible.width / visible.height
-    local x = (view.x - drawn.x) / drawn.width
-    local y = (view.y - drawn.y) / drawn.height
-    local width = view.width / drawn.width
-    local height = view.height / drawn.height
+    local x = (view.x - visible.x) / visible.width
+    local y = (view.y - visible.y) / visible.height
+    local width = view.width / visible.width
+    local height = view.height / visible.height
     local area = Shell.area
     local same = math.abs(area.x - x) < Shell.tolerance and math.abs(area.y - y) < Shell.tolerance and math.abs(area.width - width) < Shell.tolerance and math.abs(area.height - height) < Shell.tolerance
     if same and Shell.aspect == aspect then

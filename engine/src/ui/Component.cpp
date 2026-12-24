@@ -908,7 +908,12 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     const bool placed = drawnFrame != 0 || handedBounds.has_value();
     const math::Rect2D previous = handedBounds.value_or(layoutBounds);
     handedBounds.reset();
+    const math::Rect2D arranged = layoutBounds;
     layoutBounds = layout.roundEdges(bounds);
+    if (layout.isAhead() && !isFloating()) {
+        moveAhead(context, arranged);
+    }
+
     layoutCache.setArranged(layout, rect);
     arrangedFrom = previous.getMin();
 
@@ -927,6 +932,33 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     arrangedFrom = layoutBounds.getMin();
     if (placed && motions != nullptr && parent != nullptr && parent->common.animateLayout) {
         slideFrom(layout, previous);
+    }
+}
+
+bool Component::drewLast(const Context& context) const noexcept {
+    return drawnFrame != 0 && drawnFrame + 1 >= context.getFrame();
+}
+
+void Component::moveAhead(Context& context, const math::Rect2D& arranged) {
+    if (!drewLast(context)) {
+        return;
+    }
+
+    const math::Vec2 drawn = drawnBounds.getMin() - arranged.getMin();
+    const math::Vec2 unlifted = unliftedBounds.getMin() - arranged.getMin();
+    drawnBounds = layoutBounds.translated(drawn);
+    unliftedBounds = layoutBounds.translated(unlifted);
+    aheadFrame = context.getFrame();
+}
+
+void Component::forgetUnplaced(const Context& context) {
+    if (!isFloating() && drewLast(context) && aheadFrame != context.getFrame()) {
+        drawnBounds = {};
+        unliftedBounds = {};
+    }
+
+    for (const auto& child : children) {
+        child->forgetUnplaced(context);
     }
 }
 

@@ -454,11 +454,15 @@ void Gui::checkNotWalked() const {
 }
 
 // Preparing may run Lua, which may change properties but never the structure of the GUI, so the list of nodes stays valid.
-void Gui::prepare(Context& context) {
+void Gui::takeChanges() {
     checkNotWalked();
     takeKinds();
     takeModel();
     remakeComposites();
+}
+
+void Gui::prepare(Context& context) {
+    takeChanges();
     const WalkScope scope(walked);
 
     for (Component* component : preparations) {
@@ -842,10 +846,7 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
     motions->advance(context);
     motions->setDrawnArea(placed);
 
-    // The width class and the orientation of the area in points of the screen hold for every node of the GUI, and the area of the GUI around it holds again afterwards.
-    const StyleKey outerArea = context.getAreaConditions();
-    const float points = context.getBackend().getPointsPerUnit();
-    context.setAreaConditions(StyleKey::forArea(placed.width * points, placed.height * points));
+    const StyleKey outerArea = setAreaConditions(context, placed);
     layout(context, placed);
 
     const bool reshaped = pose.isReshaping();
@@ -871,20 +872,9 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
 
 // A change of the area, of the screen, of its pixels or of what every node reads lays out the whole GUI, and otherwise the GUI lays out again only the subtrees of the nodes that changed, each in the rectangle it had, so a frame where nothing changed measures and arranges nothing.
 void Gui::layout(Context& context, const math::Rect2D& area) {
-    const Backend& backend = context.getBackend();
-    const Surroundings now{.area = area, .safe = backend.getSafeRect(), .display = backend.getDisplayRect(), .density = backend.getDensity(), .revision = context.getLayoutRevision()};
-    LayoutStats& stats = context.getLayoutStats();
+    const Surroundings now{.area = area, .environment = LayoutEnvironment::read(context)};
     if (laidOut != now) {
-        if (laidOut && laidOut->revision != now.revision) {
-            ++stats.roots.environment;
-        } else {
-            ++stats.roots.area;
-        }
-
-        laidOut = now;
-        forgetRelayoutRoots();
-        LayoutContext whole(context, true);
-        placeRoot(whole, area);
+        layoutWhole(context, now, LayoutContext::Pass::Whole);
         return;
     }
 
@@ -906,6 +896,43 @@ void Gui::layout(Context& context, const math::Rect2D& area) {
     }
 
     relayoutRoots.clear();
+}
+
+void Gui::layoutWhole(Context& context, const Surroundings& now, LayoutContext::Pass pass) {
+    LayoutStats& stats = context.getLayoutStats();
+    if (laidOut && laidOut->environment.revision != now.environment.revision) {
+        ++stats.roots.environment;
+    } else {
+        ++stats.roots.area;
+    }
+
+    laidOut = now;
+    forgetRelayoutRoots();
+    LayoutContext layout(context, pass);
+    placeRoot(layout, now.area);
+}
+
+void Gui::layoutAhead(Context& context, const math::Rect2D& area, const Transform& pose) {
+    checkLiving();
+    const Surroundings now{.area = area.translated(pose.offset), .environment = LayoutEnvironment::read(context)};
+    if (!visible || !root->drewLast(context) || laidOut == now) {
+        return;
+    }
+
+    const WalkScope walk(walked);
+    const EventScope scope(context, events);
+    const StyleKey outerArea = setAreaConditions(context, now.area);
+    layoutWhole(context, now, LayoutContext::Pass::Ahead);
+    root->forgetUnplaced(context);
+    context.setAreaConditions(outerArea);
+}
+
+// The area counts in points of the screen.
+StyleKey Gui::setAreaConditions(Context& context, const math::Rect2D& area) {
+    const StyleKey outer = context.getAreaConditions();
+    const float points = context.getBackend().getPointsPerUnit();
+    context.setAreaConditions(StyleKey::forArea(area.width * points, area.height * points));
+    return outer;
 }
 
 void Gui::placeRoot(LayoutContext& layout, const math::Rect2D& area) {

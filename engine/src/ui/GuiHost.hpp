@@ -18,6 +18,7 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/layout/LayoutEnvironment.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::core {
@@ -125,6 +126,9 @@ class GuiHost final {
         appeared = false;
     }
 
+    // Lays out again, before the scenes update, the GUIs of the screen that drew in the last frame once the screen or what their nodes read changed, so an app reads the bounds of this frame. Anchored GUIs wait for their anchors, which place them as they draw.
+    void layoutAhead();
+
     // Starts the drawing of the frame, once before its first view, and lets the collections of the GUIs bind their cells, where Lua may run.
     void beginDraw();
 
@@ -149,6 +153,8 @@ class GuiHost final {
 
     void collectGuis(core::Engine& engine, const core::SceneView* view, bool freeGuis);
     void prepareGuis();
+
+    void layoutAhead(const Mounted& entry);
 
     void drawGuis(std::size_t first, std::size_t last, bool inert);
     [[nodiscard]] std::size_t countUnderPresentation() const;
@@ -191,7 +197,12 @@ class GuiHost final {
 
     // The GUIs that asked for a picture that had nothing to draw yet when they last drew, which a change of the navigation waits for.
     std::vector<const Gui*> waitingGuis;
+
+    // The GUIs that asked for such a picture as they laid out ahead of the frame, which join the others once it draws.
+    std::vector<const Gui*> waitingAhead;
     std::vector<std::shared_ptr<Gui>> preparing;
+    std::vector<std::shared_ptr<const Mounted>> laying;
+    std::optional<LayoutEnvironment> environment;
     bool appeared = false;
 };
 

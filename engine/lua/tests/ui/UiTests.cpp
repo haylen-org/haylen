@@ -21,12 +21,14 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -977,6 +979,41 @@ TEST_F(UiTest, EndsTheGuisThatAScriptHoldsBeforeTheKindsOfPluginsLeave) {
     fixture.restart();
     EXPECT_EQ(destroyed, 2);
     EXPECT_EQ(goneNodes, 2);
+}
+
+// A scene reads the bounds of a GUI and the window in one frame, so both answer for the window of that frame, also in the frame where it changed, and the GUI lays out once for it.
+TEST_F(UiTest, AgreesWithTheWindowInTheFrameThatResizesIt) {
+    // clang-format off
+    fixture.runLua(R"(
+        local scene = require('haylen.scene')
+        local viewport = require('haylen.viewport')
+        local ui = require('haylen.ui')
+        hud = ui.mount(ui.stack{
+            ui.spacer{id = 'view', anchor = 'stretch', margin = {40, 40, 40, 40}},
+            ui.window{id = 'map', title = 'Map', width = 300, height = 200, ui.label{id = 'name', text = 'Harbor'}},
+        }, {placement = 'screen'})
+        scene.push({update = function()
+            local view, map, name, visible = hud:bounds('view'), hud:bounds('map'), hud:bounds('name'), viewport.visibleRect()
+            if view and map and name then
+                local function near(a, b) return math.abs(a - b) <= 4 end
+                local fits = near(view.x - visible.x, 40) and near(view.y - visible.y, 40) and near(visible.width - view.width, 80) and near(visible.height - view.height, 80)
+                local centered = near(map.x + map.width / 2, visible.x + visible.width / 2) and near(map.y + map.height / 2, visible.y + visible.height / 2)
+                local inside = name.x >= map.x and name.y >= map.y and name.x + name.width <= map.x + map.width and name.y + name.height <= map.y + map.height
+                seen = string.format('%s %s %s', fits, centered, inside)
+            end
+        end})
+    )");
+    // clang-format on
+    fixture.frames(5);
+    ASSERT_EQ(fixture.lua("return seen"), "true true true");
+
+    for (const haylen::math::Vec2 size : {haylen::math::Vec2{960.0F, 1400.0F}, haylen::math::Vec2{1600.0F, 400.0F}}) {
+        fixture.device().resize(size);
+        fixture.frames(1);
+        EXPECT_EQ(fixture.lua("return seen"), "true true true") << size.x << " by " << size.y;
+        const haylen::ui::LayoutStats& stats = getEngine().getService<haylen::ui::Ui>().getContext().getLayoutStats();
+        EXPECT_EQ(stats.roots.area + stats.roots.environment, 1U);
+    }
 }
 
 } // namespace haylen::lua::ui

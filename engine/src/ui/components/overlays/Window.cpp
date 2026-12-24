@@ -66,9 +66,14 @@ math::Vec2 Window::measureContent(LayoutContext&, const Constraints&) {
     return {};
 }
 
-// A window places itself and its children while it renders, so the pass of its parent only keeps whether it was forced.
+// A window places itself and its children while it renders, so the pass of its parent only keeps whether it was forced, and a pass ahead of the frame places a window that drew in the last one.
 void Window::arrangeContent(LayoutContext& layout, const math::Rect2D&) {
-    forcedLayout = forcedLayout || layout.isForced();
+    if (!layout.isAhead() || !open || rank == 0) {
+        forcedLayout = forcedLayout || layout.isForced();
+        return;
+    }
+
+    Linear::arrangeContent(layout, getContent(layout.getContext(), place(layout)).translated(-drawnShift));
 }
 
 math::Vec2 Window::getSize(LayoutContext& layout) {
@@ -80,18 +85,10 @@ math::Vec2 Window::getSize(LayoutContext& layout) {
     return {width, height};
 }
 
-void Window::render(Context& context, const math::Rect2D&) {
-    if (!open) {
-        rank = 0;
-        dragged.reset();
-        centeredIn.reset();
-        return;
-    }
-
-    LayoutContext layout(context, std::exchange(forcedLayout, false));
-
-    // The window lies where the pointer drags it, where the app asked or the person let go of it, or in the middle of the safe area, and inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
-    // A window in the middle keeps the point it took there until the safe area changes, so content that grows, such as a section that opens, grows down and never moves away from the pointer that pressed it.
+// The window lies where the pointer drags it, where the app asked or the person let go of it, or in the middle of the safe area, and inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
+// A window in the middle keeps the point it took there until the safe area changes, so content that grows, such as a section that opens, grows down and never moves away from the pointer that pressed it.
+math::Rect2D Window::place(LayoutContext& layout) {
+    Context& context = layout.getContext();
     const math::Vec2 size = getSize(layout);
     const math::Rect2D safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
@@ -104,11 +101,28 @@ void Window::render(Context& context, const math::Rect2D&) {
     const math::Vec2 start = dragged.value_or(math::Vec2{requestedX ? requested.x : centered.x, requestedY ? requested.y : centered.y});
     position = {std::clamp(start.x, safe.x, std::max(safe.x, safe.getRight() - size.x)), std::clamp(start.y, safe.y, std::max(safe.y, safe.getBottom() - header))};
     designPosition = context.toDesign(position);
-    const math::Vec2 placed = position - math::Vec2{0.0F, context.getBackend().getKeyboardOffset()};
-    setBounds({placed.x, placed.y, size.x, size.y}, {position.x, position.y, size.x, size.y});
+    const math::Rect2D frame{position.x, position.y - context.getBackend().getKeyboardOffset(), size.x, size.y};
+    setBounds(frame, {position.x, position.y, size.x, size.y});
+    return frame;
+}
+
+math::Rect2D Window::getContent(Context& context, const math::Rect2D& frame) {
+    const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
+    return {frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
+}
+
+void Window::render(Context& context, const math::Rect2D&) {
+    if (!open) {
+        rank = 0;
+        dragged.reset();
+        centeredIn.reset();
+        return;
+    }
+
+    LayoutContext layout(context, std::exchange(forcedLayout, false) ? LayoutContext::Pass::Whole : LayoutContext::Pass::Changes);
+    const math::Rect2D frame = place(layout);
 
     // The window floats in a pane of its own over the GUIs, which a press on it or the focus that moves into it brings to the front of the other windows, as on a window of the system, and a window comes to the front as it opens.
-    const math::Rect2D frame{placed.x, placed.y, size.x, size.y};
     const Panes::Id pane = Panes::makeId("window", context.getId("##window"));
     const bool focused = context.getFocus().getFocusedPane() == pane;
     const bool pressed = getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun();
@@ -123,11 +137,12 @@ void Window::render(Context& context, const math::Rect2D&) {
 
     // The paint of the window plays inside its own pane under its children, and what its painter places after them plays over them.
     playPaint(context, true);
-    drawTitle(context, {frame.x, frame.y, frame.width, header});
+    drawTitle(context, {frame.x, frame.y, frame.width, context.getMetric(Theme::Metric::WindowTitleHeight)});
 
     // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
-    const math::Rect2D content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
-    Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
+    drawnShift = context.getTranslation();
+    const math::Rect2D content = getContent(context, frame);
+    Linear::arrangeContent(layout, content.translated(-drawnShift));
     drawClipped(context, content);
 
     if (open && closable && context.getFocus().answerCancel(pane)) {

@@ -67,6 +67,10 @@ class Window final : public Linear {
     static constexpr float kShadowLift = 1.5F;
 
     [[nodiscard]] math::Vec2 getSize(LayoutContext& layout);
+
+    // Places the window inside the safe area and returns the frame it draws in, and lays its children out in the content of a frame that draws moved by a translation.
+    [[nodiscard]] math::Rect2D place(LayoutContext& layout);
+    [[nodiscard]] static math::Rect2D getContent(Context& context, const math::Rect2D& frame);
     [[nodiscard]] math::Rect2D getCloseArea(Context& context, const math::Rect2D& bar) const;
     [[nodiscard]] math::Rect2D getGrip(Context& context, const math::Rect2D& bar) const;
     void drawTitle(Context& context, const math::Rect2D& bar);
@@ -90,6 +94,9 @@ class Window final : public Linear {
     // The place of the window among the other windows, which grows each time it comes to the front, and whether it held the focus in the last frame.
     std::uint64_t rank = 0;
     bool focusedBefore = false;
+
+    // The translation of the context when the window last drew, which moves its children from their layout to the screen.
+    math::Vec2 drawnShift;
 
     // How far the window lies from the pointer that drags it by its title bar, so the window keeps its place under the pointer.
     math::Vec2 grabbed;

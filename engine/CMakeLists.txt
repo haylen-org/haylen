@@ -1381,6 +1381,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/layout/DirectionalInsets.cpp
   src/ui/layout/LayoutCache.cpp
   src/ui/layout/LayoutContext.cpp
+  src/ui/layout/LayoutEnvironment.cpp
   src/ui/paint/DrawList.cpp
   src/ui/paint/DrawListPlayer.cpp
   src/ui/paint/PaintList.cpp

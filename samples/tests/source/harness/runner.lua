@@ -167,7 +167,6 @@ function runner.next()
     runner.current = require(test.module)(test)
     scene.push(runner.current)
     runner.watched = nil
-    runner.drawnScreen = nil
     runner.watch = timer.every(0, function() runner.watchStage(test) end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function() runner.settle(test, runner.seconds) end, {processMode = 'always', unscaled = true})
@@ -214,27 +213,25 @@ function runner.complete(test)
     runner.next()
 end
 
--- The play area of a test keeps its size from the first frame that lays it out while the window and its safe area keep theirs, so nothing that the test shows moves under the person, and a test whose play area changes alone fails once. The play area that a test reads is where its GUI drew in the frame before, so the watch holds it against the window and the safe area that the frame before read, the ones that the GUI laid out in.
+-- The play area of a test keeps its size from the first frame that lays it out while the window and its safe area keep theirs, so nothing that the test shows moves under the person, and a test whose play area changes alone fails once.
 function runner.watchStage(test)
     local visible, safe = viewport.visibleRect(), viewport.safeRect()
     local screen = string.format('%g %g %g %g %g %g', visible.width, visible.height, safe.x, safe.y, safe.width, safe.height)
-    local drawn = runner.drawnScreen
-    runner.drawnScreen = screen
     local gui = runner.current and runner.current.gui
     local stage = gui and gui:bounds('stage')
-    if not stage or not drawn then
+    if not stage then
         return
     end
     local watched = runner.watched
-    if not watched or watched.screen ~= drawn then
-        runner.watched = {width = stage.width, height = stage.height, screen = drawn}
+    if not watched or watched.screen ~= screen then
+        runner.watched = {width = stage.width, height = stage.height, screen = screen}
         return
     end
     if watched.width == stage.width and watched.height == stage.height then
         return
     end
     local message = string.format('The play area changed from %.1f by %.1f to %.1f by %.1f units while the window and its safe area kept their size.', watched.width, watched.height, stage.width, stage.height)
-    runner.watched = {width = stage.width, height = stage.height, screen = drawn}
+    runner.watched = {width = stage.width, height = stage.height, screen = screen}
     local failure = runner.failures[#runner.failures]
     if failure and failure.test == test then
         return
