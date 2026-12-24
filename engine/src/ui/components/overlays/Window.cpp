@@ -53,8 +53,6 @@ void Window::completeProperties(const PropertyReader& reader) {
             requestedY = designPosition->y;
         }
     }
-
-    position.reset();
 }
 
 math::Insets Window::getPadding(Context& context) const {
@@ -85,23 +83,29 @@ math::Vec2 Window::getSize(LayoutContext& layout) {
 void Window::render(Context& context, const math::Rect2D&) {
     if (!open) {
         rank = 0;
-        dragging = false;
+        dragged.reset();
+        centeredIn.reset();
         return;
     }
 
     LayoutContext layout(context, std::exchange(forcedLayout, false));
 
-    // The window starts where the app asked or in the middle of the safe area, and stays inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
+    // The window lies where the pointer drags it, where the app asked or the person let go of it, or in the middle of the safe area, and inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
+    // A window in the middle keeps the point it took there until the safe area changes, so content that grows, such as a section that opens, grows down and never moves away from the pointer that pressed it.
     const math::Vec2 size = getSize(layout);
     const math::Rect2D safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
-    const math::Vec2 centered = safe.getCenter() - size * 0.5F;
+    if (centeredIn != safe) {
+        centeredIn = safe;
+        centered = safe.getCenter() - size * 0.5F;
+    }
+
     const math::Vec2 requested = context.toUi({requestedX.value_or(0.0F), requestedY.value_or(0.0F)});
-    const math::Vec2 start = position.value_or(math::Vec2{requestedX ? requested.x : centered.x, requestedY ? requested.y : centered.y});
-    position = math::Vec2{std::clamp(start.x, safe.x, std::max(safe.x, safe.getRight() - size.x)), std::clamp(start.y, safe.y, std::max(safe.y, safe.getBottom() - header))};
-    designPosition = context.toDesign(*position);
-    const math::Vec2 placed = *position - math::Vec2{0.0F, context.getBackend().getKeyboardOffset()};
-    setBounds({placed.x, placed.y, size.x, size.y}, {position->x, position->y, size.x, size.y});
+    const math::Vec2 start = dragged.value_or(math::Vec2{requestedX ? requested.x : centered.x, requestedY ? requested.y : centered.y});
+    position = {std::clamp(start.x, safe.x, std::max(safe.x, safe.getRight() - size.x)), std::clamp(start.y, safe.y, std::max(safe.y, safe.getBottom() - header))};
+    designPosition = context.toDesign(position);
+    const math::Vec2 placed = position - math::Vec2{0.0F, context.getBackend().getKeyboardOffset()};
+    setBounds({placed.x, placed.y, size.x, size.y}, {position.x, position.y, size.x, size.y});
 
     // The window floats in a pane of its own over the GUIs, which a press on it or the focus that moves into it brings to the front of the other windows, as on a window of the system, and a window comes to the front as it opens.
     const math::Rect2D frame{placed.x, placed.y, size.x, size.y};
@@ -223,16 +227,15 @@ void Window::drawTitle(Context& context, const math::Rect2D& bar) {
     const Widgets::Interaction drag = Widgets::drag(context, grip, 0.0F, "##title", false);
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (drag.isPressed() && press) {
-        if (!dragging) {
-            grabbed = *position - press->position;
+        if (!dragged) {
+            grabbed = position - press->position;
         }
 
-        position = press->position + grabbed;
-        dragging = true;
+        dragged = press->position + grabbed;
         context.getBackend().setCursor(platform::Window::Cursor::ResizeAll);
-    } else if (std::exchange(dragging, false)) {
+    } else if (std::exchange(dragged, std::nullopt)) {
         // The place the person dragged the window to becomes the place it reads back as, so its properties put it there again.
-        const math::Vec2 moved = context.toDesign(*position);
+        const math::Vec2 moved = context.toDesign(position);
         requestedX = moved.x;
         requestedY = moved.y;
         context.emit(*this, Moved{.x = moved.x, .y = moved.y});

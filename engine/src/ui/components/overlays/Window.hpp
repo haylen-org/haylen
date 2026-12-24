@@ -79,9 +79,13 @@ class Window final : public Linear {
     bool movable = true;
     std::optional<float> requestedX;
     std::optional<float> requestedY;
-    std::optional<math::Vec2> position;
+
+    // Where the window lies in UI units and in design units, the point that a drag moves it to while it lasts, and the point that puts it in the middle of the safe area it was centered in.
+    math::Vec2 position;
     std::optional<math::Vec2> designPosition;
-    bool dragging = false;
+    std::optional<math::Vec2> dragged;
+    math::Vec2 centered;
+    std::optional<math::Rect2D> centeredIn;
 
     // The place of the window among the other windows, which grows each time it comes to the front, and whether it held the focus in the last frame.
     std::uint64_t rank = 0;

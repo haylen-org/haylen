@@ -326,6 +326,30 @@ TEST_F(GameComponentTest, MovesAWindowAlongOneAxis) {
     EXPECT_EQ(getBounds(*gui, "map").getMin(), math::Vec2(40.0F, 60.0F));
 }
 
+// A window that nobody placed opens in the middle of the screen, grows down from there and goes back to the middle once the screen changes, while a window that a small screen pushed in goes back to its place.
+TEST_F(GameComponentTest, KeepsWindowsInTheirPlacesWhileTheScreenChanges) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "window", "id": "map", "title": "Map", "width": 400, "height": 300}, {"kind": "window", "id": "bag", "title": "Bag", "x": 1500, "y": 100, "width": 400, "height": 300}]})");
+    frames();
+    const math::Rect2D map = getBounds(*gui, "map");
+    const math::Rect2D bag = getBounds(*gui, "bag");
+    gui->set("map", {{"height", 500}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "map").getMin(), map.getMin());
+
+    const math::Vec2 before = getUi().getBackend().getDisplayRect().getSize();
+    getUi().setScaling({.mode = Scaling::Mode::Design, .factor = 1.5F});
+    frames(2);
+    const math::Rect2D display = getUi().getBackend().getDisplayRect();
+    ASSERT_LT(display.width, before.x);
+    EXPECT_NEAR(getBounds(*gui, "map").getCenter().x, display.getCenter().x, 1.0F);
+    EXPECT_NEAR(getBounds(*gui, "map").getCenter().y, display.getCenter().y, 1.0F);
+    EXPECT_LE(getBounds(*gui, "bag").getRight(), display.getRight());
+
+    getUi().setScaling({});
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "bag"), bag);
+}
+
 TEST_F(GameComponentTest, OpensContextMenusWithEveryDevice) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
