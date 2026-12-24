@@ -939,6 +939,47 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
     // clang-format on
 }
 
+// A glass whose colors hold their alpha already looks as the same glass of straight colors does, as a shape and as a polygon, over a target that is transparent between half transparent stripes.
+TEST_P(GpuRenderer2DTest, DrawsAPremultipliedGlassAsTheStraightOne) {
+    const auto star = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 5, .innerRadius = 0.5F, .rounding = 0.2F, .innerRounding = 0.3F}));
+    const graphics2d::Glass look{.blur = 3.0F, .tint = math::Color(0.2F, 0.4F, 1.0F, 0.3F), .rim = 0.5F, .rimWidth = 4.0F};
+    // clang-format off
+    const auto drawGlasses = [&star, &look](bool premultiplied) {
+        return [&star, &look, premultiplied](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            const math::Color straightFill(1.0F, 0.7F, 0.4F, 0.6F);
+            const math::Color straightBorder(1.0F, 1.0F, 1.0F, 0.5F);
+            const math::Color fill = premultiplied ? straightFill.getPremultiplied() : straightFill;
+            const math::Color border = premultiplied ? straightBorder.getPremultiplied() : straightBorder;
+            const graphics2d::DrawOrder order{.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha};
+
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::transparent()});
+            for (int stripe = 0; stripe < 4; ++stripe) {
+                renderer.drawRect({static_cast<float>(stripe) * 32.0F, 0.0F, 16.0F, static_cast<float>(kSize)}, math::Color(0.9F, 0.2F, 0.3F, 0.5F));
+            }
+            renderer.drawGlass({.bounds = {6.0F, 6.0F, 116.0F, 46.0F}, .radii = {12.0F, 12.0F, 12.0F, 12.0F}, .color = fill, .borderWidth = 3.0F, .borderColor = border}, look, order);
+            renderer.drawGlass({.bounds = {32.0F, 58.0F, 64.0F, 64.0F}, .polygon = star, .color = fill, .borderWidth = 3.0F, .borderColor = border}, look, order);
+        };
+    };
+    // clang-format on
+    std::optional<graphics::Image> straight;
+    std::optional<graphics::Image> premultiplied;
+    readScene("straight glass", drawGlasses(false), straight);
+    readScene("premultiplied glass", drawGlasses(true), premultiplied);
+    ASSERT_TRUE(straight.has_value() && premultiplied.has_value());
+    EXPECT_GT(straight->getPixel(24, 30).a, 0.3F) << "The glass does not show between the stripes.";
+
+    // The read turns the colors into straight ones, which says little where a pixel is nearly transparent, so the comparison weighs them by their alpha again.
+    float farthest = 0.0F;
+    for (int row = 0; row < kSize; ++row) {
+        for (int column = 0; column < kSize; ++column) {
+            const math::Color expected = straight->getPixel(column, row).getPremultiplied();
+            const math::Color seen = premultiplied->getPixel(column, row).getPremultiplied();
+            farthest = std::max({farthest, std::abs(seen.r - expected.r), std::abs(seen.g - expected.g), std::abs(seen.b - expected.b), std::abs(seen.a - expected.a)});
+        }
+    }
+    EXPECT_LT(farthest, 0.02F);
+}
+
 // A progressive blur of an edge between black and white softens it along the way down by the radius that its map gives each row, as a Gaussian blur of that radius does, and keeps the row without a radius sharp. A bounded glass reads nothing that lies past its box, so the red around the blue box never reaches it.
 TEST_P(GpuRenderer2DTest, BlursProgressivelyByTheRadiusOfItsMap) {
     graphics2d::BlurMap2D map;

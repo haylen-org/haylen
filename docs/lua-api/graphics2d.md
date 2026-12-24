@@ -1128,7 +1128,7 @@ Draws a surface of glass in a shape over what lies behind it: what the canvas dr
 | `refraction` | number | `0` | Bends the image near the edge. The edge shows what lies this far past it, and the bend fades inward over three times the distance. |
 | `filter` | list | none | A [filter](#filters) for the image behind, such as `{{blur = 12}, {grayscale = 0.5}}`. Its colors grade the image after the saturation and the brightness, and its blur replaces `blur`. A glass takes no drop shadow. |
 
-The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `polygon`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
+The `color` of the shape multiplies the glass, and its alpha fades the whole glass. With the [blend](#blend-modes) `'premultiplied'` the `color` and the `borderColor` hold their alpha already, as those of any draw do, while the `tint` stays a straight color. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `polygon`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
 
 A [material](#material) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
 

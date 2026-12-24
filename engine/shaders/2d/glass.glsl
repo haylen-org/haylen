@@ -34,10 +34,14 @@ vec2 glass_normal() {
     return size > 0.0001 ? direction / size : vec2(0.0, -1.0);
 }
 
-// Paints the glass inside the border of a polygon and the border over its band, faded by how much of the pixel the polygon covers.
+// Paints the glass inside the border of a polygon and the border over its band, faded by how much of the pixel the polygon covers, in the form that the blend of the draw takes, as `haylen_shape_paint` does for a shape.
 vec4 glass_paint(vec4 fill, float depth) {
     float outer = clamp(0.5 + depth / polygon_form.x, 0.0, 1.0);
     float inner = clamp(0.5 + (depth - polygon_form.y) / polygon_form.x, 0.0, 1.0);
+    if (haylen_output_premultiply > 1.5) {
+        return fill * inner + polygon_border * (outer - inner);
+    }
+
     vec4 painted = vec4(fill.rgb * fill.a, fill.a) * inner + vec4(polygon_border.rgb * polygon_border.a, polygon_border.a) * (outer - inner);
     return vec4(painted.rgb / max(painted.a, 0.0001), painted.a);
 }
@@ -60,7 +64,7 @@ vec2 glass_normal(vec2 point) {
 }
 #endif
 
-// Glass shows the image behind its shape, bent outward near the edge by the refraction, graded and tinted, with the rim of light over it, and leaves the edge to the coverage of the shape. The image behind holds premultiplied colors, so where it is transparent the glass shows only its tint and its rim. Only the band along the edge takes the direction away from it, the bend and the light, so the inside of a glass, and a glass without a refraction and a rim, costs one lookup and the grade.
+// Glass shows the image behind its shape, bent outward near the edge by the refraction, graded and tinted, with the rim of light over it, and leaves the edge to the coverage of the shape. The image behind holds premultiplied colors, so where it is transparent the glass shows only its tint and its rim, and a draw whose colors hold their alpha already takes the glass in that form too. Only the band along the edge takes the direction away from it, the bend and the light, so the inside of a glass, and a glass without a refraction and a rim, costs one lookup and the grade.
 void main() {
 #ifdef HAYLEN_MESH
     float depth = uv.x;
@@ -109,7 +113,8 @@ void main() {
     glass = vec4(tint.rgb * tint.a, tint.a) + glass * (1.0 - tint.a);
     glass = vec4(light) + glass * (1.0 - light);
 
-    vec4 fill = vec4(glass.rgb / max(glass.a, 0.0001), glass.a) * fill_color;
+    bool premultiplied = haylen_output_premultiply > 1.5;
+    vec4 fill = (premultiplied ? glass : vec4(glass.rgb / max(glass.a, 0.0001), glass.a)) * fill_color;
 #ifdef HAYLEN_MESH
     haylen_output(glass_paint(fill, depth));
 #else
