@@ -88,6 +88,18 @@ jobs:
           outcome: ${{ steps.shaders.outcome }}
       - name: Tests of the Android libraries
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --libraries --target android
+      # An emulator that ends without a crash report of its own was ended by the kernel, which only the log of the runner tells.
+      - name: Print the last lines of the kernel log
+        if: failure()
+        run: sudo dmesg | tail -n 60
+      - name: Keep the logs of the emulator
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-gpu-logs
+          path: build/logs/android-*
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
