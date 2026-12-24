@@ -694,10 +694,10 @@ The steps run on the page and in the Worker mode, whose page keeps the audio con
 
 ## The calendar check of the web
 
-A page writes numbers, dates and lists through the `Intl` of its browser, and the day that starts the weeks of a language comes from the week of `Intl.Locale`, which some browsers do not tell, such as Firefox before 153. The engine then takes that day from the data of the CLDR, so the date pickers start their weeks on the same day in every browser. So `haylen engine test --target web` then runs this check in a browser:
+A page writes numbers, dates and lists through the `Intl` of its browser, and the day that starts the weeks of a language comes from the week of `Intl.Locale`, which some browsers do not tell, such as Firefox before 153. The engine then takes that day from the data of the CLDR, so the date pickers start their weeks on the same day in every browser. The names of the months and the days of a language come from that data too, since `Intl` writes them only inside a date. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-calendar`, which logs the first day of the week and the clock of German, American English and the Arabic of Egypt, and serves it.
-2. The driver `engine/tests/web/calendar-check.mjs` opens the page in a headless Chrome, which tells the week of a language, and the page must read Monday, Sunday and Saturday with the clocks `h23`, `h12` and `h12`.
+1. It builds the release site of the app `engine/tests/data/web-calendar`, which logs the first day of the week and the clock of German, American English and the Arabic of Egypt, a few numbers in Spanish and English and the Greek name of March, and serves it.
+2. The driver `engine/tests/web/calendar-check.mjs` opens the page in a headless Chrome, which tells the week of a language, and the page must read Monday, Sunday and Saturday with the clocks `h23`, `h12` and `h12`. It must write 1234 without a group and 12345 with one in Spanish, a number that rounds to zero without a sign and a compact number with its digits, and name March `Μάρτιος`, as a calendar does.
 3. Then the driver opens the page with a script that takes the week of `Intl.Locale` away before any script of the page runs, and the page must read the same calendars.
 
 ## The start check of an app on the web

@@ -2416,9 +2416,15 @@ class HaylenFormatter {
         }
     }
 
+    // The value "auto" groups the digits as the language does, so 1234 stays whole in Spanish, while `true` groups every thousand in every language.
+    // A number that rounds to zero carries no sign, which "exceptZero" leaves out, and it writes no plus for a number that is not above zero.
     // The digits that the call leaves at -1 come from the style, a minimum alone raises the maximum to it and a maximum alone lowers the minimum to it.
     formatNumber(call) {
-        const format = { useGrouping: call.grouping };
+        const format = { useGrouping: call.grouping ? "auto" : false };
+        if (call.value <= 0) {
+            format.signDisplay = "exceptZero";
+        }
+
         if (call.style === "percent") {
             format.style = "percent";
         } else if (call.style === "currency") {
@@ -2427,6 +2433,9 @@ class HaylenFormatter {
         } else if (call.style === "compact") {
             format.notation = "compact";
             format.compactDisplay = "short";
+            if (call.minimum >= 0 && call.maximum < 0) {
+                return this.formatCompact(call, format);
+            }
         }
 
         const fallback = new Intl.NumberFormat(call.language, format).resolvedOptions();
@@ -2444,6 +2453,18 @@ class HaylenFormatter {
 
         const digits = call.minimum >= 0 || call.maximum >= 0 ? { minimumFractionDigits: minimum, maximumFractionDigits: maximum } : {};
         return new Intl.NumberFormat(call.language, { ...format, ...digits }).format(call.value);
+    }
+
+    // The digits of a compact number depend on its size, so a minimum alone takes the place of the digits that the browser picks only for a number that shows fewer.
+    formatCompact(call, format) {
+        const compact = new Intl.NumberFormat(call.language, format);
+        const fraction = compact.formatToParts(call.value).find((part) => part.type === "fraction");
+        const shown = fraction === undefined ? 0 : [...fraction.value].length;
+        if (shown >= call.minimum) {
+            return compact.format(call.value);
+        }
+
+        return new Intl.NumberFormat(call.language, { ...format, minimumFractionDigits: call.minimum, maximumFractionDigits: call.minimum }).format(call.value);
     }
 
     // A moment at a fixed offset is the moment moved by the offset and written in UTC, which every browser formats, while the browsers that name a zone by its offset are recent.

@@ -411,7 +411,7 @@ localization.addPluralRules('tlh', {
 
 #### localization.formatNumber(value, options)
 
-Writes the number `value` with the decimal mark, the grouping and the signs of the language. A negative number starts with `-`, unless it rounds to zero. Hindi groups by the Indian system, such as `1,23,45,678`.
+Writes the number `value` with the decimal mark, the grouping and the signs of the language. A negative number starts with `-`, unless it rounds to zero. Each language groups the thousands in its own way: Spanish, Polish and Italian write `1234` whole and group from five digits up, and Hindi groups by the Indian system, such as `1,23,45,678`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -427,7 +427,7 @@ The fraction digits default by style:
 - A decimal number shows from 0 to 3 digits.
 - A percentage shows none.
 - An amount shows the digits of its currency, such as none for `JPY` and 2 for `EUR`.
-- A compact number shows one digit below ten and none from ten up.
+- A compact number shows one digit below ten and none from ten up, and a minimum alone adds digits only to a number that shows fewer.
 - When you give only one of the two options, the other moves so that the minimum never passes the maximum.
 
 The language also places the percent sign and the currency symbol, such as `25 %` and `1.234,50 €` in German or `%25` in Turkish. The symbol of a currency is the one that the language uses for it, and a code that the language has no symbol for prints itself, such as `XYZ 10.00`.

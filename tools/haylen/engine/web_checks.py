@@ -145,8 +145,16 @@ class WebChecks:
         "the view follows its node through a scroll",
         "a view that takes no parameters fails when they change",
     ]
-    # The calendar check: the day that starts the weeks and the clock of a few languages, in a browser that tells the week of `Intl.Locale` and in one that does not, whose first day comes from the data of the CLDR.
-    CALENDAR_STEPS: ClassVar[list[str]] = ["ready", "tells the week as its mode asks", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt"]
+    # The calendar check: the day that starts the weeks and the clock of a few languages, in a browser that tells the week of `Intl.Locale` and in one that does not, whose first day comes from the data of the CLDR, and the numbers and the name of a month that a browser alone writes in another way than its language.
+    CALENDAR_STEPS: ClassVar[list[str]] = [
+        "ready",
+        "tells the week as its mode asks",
+        "monday for German",
+        "sunday for American English",
+        "saturday for the Arabic of Egypt",
+        "the numbers of a language",
+        "the Greek name of a month",
+    ]
     CALENDAR_BROWSERS: ClassVar[dict[str, str]] = {"told": "tells the week of a language", "untold": "does not tell the week of a language"}
     # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output, on the page and in the Worker mode.
     AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
