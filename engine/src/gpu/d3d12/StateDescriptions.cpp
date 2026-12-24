@@ -25,11 +25,13 @@ D3D12_BLEND_DESC StateDescriptions::makeBlend(const Device::PipelineDesc& desc) 
 
         const Device::ColorTarget& color = desc.colors[index];
         target.BlendEnable = color.blend.enabled ? TRUE : FALSE;
-        target.SrcBlend = toBlend(color.blend.sourceColor);
-        target.DestBlend = toBlend(color.blend.destinationColor);
+        const bool blendsColor = takesFactors(color.blend.colorOperation);
+        const bool blendsAlpha = takesFactors(color.blend.alphaOperation);
+        target.SrcBlend = blendsColor ? toBlend(color.blend.sourceColor) : D3D12_BLEND_ONE;
+        target.DestBlend = blendsColor ? toBlend(color.blend.destinationColor) : D3D12_BLEND_ONE;
         target.BlendOp = toBlendOperation(color.blend.colorOperation);
-        target.SrcBlendAlpha = toAlphaBlend(color.blend.sourceAlpha);
-        target.DestBlendAlpha = toAlphaBlend(color.blend.destinationAlpha);
+        target.SrcBlendAlpha = blendsAlpha ? toAlphaBlend(color.blend.sourceAlpha) : D3D12_BLEND_ONE;
+        target.DestBlendAlpha = blendsAlpha ? toAlphaBlend(color.blend.destinationAlpha) : D3D12_BLEND_ONE;
         target.BlendOpAlpha = toBlendOperation(color.blend.alphaOperation);
         target.RenderTargetWriteMask = static_cast<UINT8>(color.writeMask);
     }
@@ -167,6 +169,11 @@ D3D12_BLEND StateDescriptions::toAlphaBlend(Device::BlendFactor factor) noexcept
     default:
         return toBlend(factor);
     }
+}
+
+// The minimum and the maximum compare the two colors as they are, and the debug layer warns of a factor of them other than one.
+bool StateDescriptions::takesFactors(Device::BlendOperation operation) noexcept {
+    return operation != Device::BlendOperation::Minimum && operation != Device::BlendOperation::Maximum;
 }
 
 D3D12_BLEND_OP StateDescriptions::toBlendOperation(Device::BlendOperation operation) noexcept {
