@@ -49,15 +49,21 @@ class Timeline3DBinding final {
 
     [[nodiscard]] static haylen::animation3d::TimelinePlayer3D& check(lua_State* L);
 
+    // Reads the description table at the index, whose errors name the function that took it.
+    [[nodiscard]] static haylen::animation3d::Timeline3D read(lua_State* L, int index, std::string_view function);
+
     static int name(lua_State* L);
     static int duration(lua_State* L);
 
-    // Each lists the entries of the sequence in the form that `newTimeline` takes them, so a tool changes a list and makes a new sequence of it.
+    // Each lists the entries of the sequence in the form that `newTimeline` takes them, so a tool changes a list and makes a new sequence of it or replaces the sequence with it.
     static int clips(lua_State* L);
     static int cameras(lua_State* L);
     static int sounds(lua_State* L);
     static int events(lua_State* L);
     static int properties(lua_State* L);
+
+    // Replaces the sequence with `timeline:replace(description)`, which every player of it follows at the time it reached. The errors of the listeners of a cut reach the caller.
+    static int replace(lua_State* L);
     static int getTimeline(lua_State* L);
     static int getRoot(lua_State* L);
     static int getTime(lua_State* L);

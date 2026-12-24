@@ -94,6 +94,23 @@ TEST_F(Timeline3DTest, ListsItsEntriesInTheFormThatMakesThem) {
     // clang-format on
 }
 
+// An editor replaces a sequence that plays with one it changed, which the player follows at its time, and a description that the player cannot play leaves the sequence as it was.
+TEST_F(Timeline3DTest, ReplacesASequenceUnderItsPlayer) {
+    // clang-format off
+    fixture.runLua(R"(
+        cuts = {}
+        player = animation3d.newTimelinePlayer(entrance, stage)
+        player:on('cameraCut', function(cut) cuts[#cuts + 1] = cut.camera and cut.camera.name or 'none' end)
+        player:update(1)
+        entrance:replace({name = 'edited', duration = 2, cameras = {{time = 0, node = 'Cameras/Close'}}, properties = {{node = 'Lamp', property = 'position', keys = {{time = 0, value = {0, 3, 0}}}}}})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return string.format('%s %.1f %.1f %.1f %s', player.timeline.name, entrance.duration, player.time, stage:find('Lamp').y, table.concat(cuts, ' '))"), "edited 2.0 1.0 3.0 Close");
+    EXPECT_NE(lua("entrance:replace({duration = 2, cameras = {{time = 0, node = 'Gone'}}})").find("\"Gone\""), std::string::npos);
+    EXPECT_NE(lua("entrance:replace({duration = 2, scenes = {}})").find("\"timeline:replace\""), std::string::npos);
+    EXPECT_EQ(lua("return entrance.name"), "edited");
+}
+
 // A sequence loads from a `.timeline` file of the package, and the options of a player take effect.
 TEST_F(Timeline3DTest, LoadsASequenceFromItsFile) {
     EXPECT_EQ(lua("local t = animation3d.newTimeline('scenes/entrance.timeline') return t.name .. ' ' .. t.duration"), "file 2.0");

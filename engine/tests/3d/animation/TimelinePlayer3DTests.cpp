@@ -330,6 +330,44 @@ TEST_F(TimelinePlayer3DTest, FollowsAReplacedSequenceAndRefusesOneItCannotPlay) 
     EXPECT_FALSE(player->getCamera().isValid());
 }
 
+// An editor may replace the sequence as it hears an event, so the listeners still hear the events and the end of the sequence that the update played.
+TEST_F(TimelinePlayer3DTest, ReportsAnUpdateWholeWhenAListenerReplacesTheSequence) {
+    const std::shared_ptr<Timeline3D> timeline = read(kScene);
+    const std::shared_ptr<TimelinePlayer3D> player = play(timeline, {.loop = animation::Loop::Once});
+    player->eventFired.connect([&timeline](const animation::Event&) { timeline->replace(std::move(*read(R"({"name": "empty", "duration": 1})"))); });
+    listen(*player);
+    player->update(5.0F);
+    EXPECT_EQ(reported, (std::vector<std::string>{"knock", "bell", "complete entrance"}));
+    EXPECT_EQ(timeline->getName(), "empty");
+    EXPECT_FLOAT_EQ(player->getTime(), 1.0F);
+}
+
+// The cuts of a replaced sequence come once every player follows it, so a listener of a cut moves another player of the sequence and replaces the sequence again.
+TEST_F(TimelinePlayer3DTest, MovesEveryPlayerBeforeItReportsTheCutsOfAReplacedSequence) {
+    const std::shared_ptr<Timeline3D> timeline = read(kScene);
+    const std::shared_ptr<TimelinePlayer3D> first = play(timeline);
+    const std::shared_ptr<TimelinePlayer3D> second = play(timeline);
+    int cuts = 0;
+    // clang-format off
+    first->cameraCut.connect([&](const TimelinePlayer3D::CameraCut& cut) {
+        ++cuts;
+        if (cuts > 1) {
+            return;
+        }
+
+        EXPECT_EQ(cut.camera, close);
+        EXPECT_EQ(second->getCamera(), close);
+        second->setTime(1.0F);
+        timeline->replace(std::move(*read(R"({"duration": 1, "properties": [{"node": "Lamp", "property": "position", "keys": [{"time": 0, "value": [0, 3, 0]}]}]})")));
+    });
+    // clang-format on
+    timeline->replace(std::move(*read(R"({"duration": 2, "cameras": [{"time": 0, "node": "Cameras/Close"}]})")));
+    EXPECT_EQ(cuts, 2);
+    EXPECT_FALSE(first->getCamera().isValid());
+    EXPECT_FALSE(second->getCamera().isValid());
+    EXPECT_FLOAT_EQ(lamp.getPosition().y, 3.0F);
+}
+
 // Once every animator shows the clip of its segment, an update writes the sequence without allocating.
 TEST_F(TimelinePlayer3DTest, PlaysWithoutAllocating) {
     const std::shared_ptr<TimelinePlayer3D> player = play(read(kScene), {.loop = animation::Loop::Loop});

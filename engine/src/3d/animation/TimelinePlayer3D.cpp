@@ -39,6 +39,7 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
     shownCamera = getCamera();
     static_cast<void>(timeline->onChecking([this](const Timeline3D& fresh) { checked = bind(fresh); }, {.owner = following.getLifetime()}));
     static_cast<void>(timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()}));
+    static_cast<void>(timeline->onFollowed([this] { reportCamera(); }, {.owner = following.getLifetime()}));
 }
 
 TimelinePlayer3D::Bindings TimelinePlayer3D::bind(const Timeline3D& sequence) const {
@@ -169,7 +170,6 @@ void TimelinePlayer3D::follow() {
     state.phase = std::min(state.phase, state.loop == animation::Loop::PingPong ? 2.0F * duration : duration);
     playhead.restore(state);
     show();
-    reportCamera();
 }
 
 void TimelinePlayer3D::setTime(float value) {
@@ -398,17 +398,28 @@ void TimelinePlayer3D::showProperties(float time) {
 }
 
 void TimelinePlayer3D::report(bool completes) {
-    // A listener may set the time or stop the player, so the events and the end stay those of the update, read before the first listener runs.
+    // A listener may set the time, stop the player or replace the sequence, so the events and the end stay those of the update, copied before the first listener runs.
     const float end = playhead.getTime();
-    reporting.assign(playhead.getPassed().begin(), playhead.getPassed().end());
+    const std::span<const std::size_t> passed = playhead.getPassed();
+    const std::size_t count = passed.size();
+    if (reporting.size() < count) {
+        reporting.resize(count);
+    }
+    for (std::size_t index = 0; index < count; ++index) {
+        reporting[index] = timeline->getEvents()[passed[index]];
+    }
+    if (completes) {
+        ending = {.time = end, .name = timeline->getName()};
+    }
+
     emitting = true;
     try {
         reportCamera();
-        for (const std::size_t event : reporting) {
-            eventFired.emit(timeline->getEvents()[event]);
+        for (std::size_t index = 0; index < count; ++index) {
+            eventFired.emit(reporting[index]);
         }
         if (completes) {
-            completed.emit(animation::Event{.time = end, .name = timeline->getName()});
+            completed.emit(ending);
         }
     } catch (...) {
         emitting = false;

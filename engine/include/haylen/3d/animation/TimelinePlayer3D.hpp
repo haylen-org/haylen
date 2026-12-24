@@ -96,7 +96,7 @@ class TimelinePlayer3D final {
         return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }
 
-    // Moves the time by `deltaSeconds` times the speed unless paused, shows the sequence and then reports a change of the camera, the events passed and the end of a sequence that plays once. Allocates nothing once the events of one update fit what earlier updates held and every animator shows the clips of its segments. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
+    // Moves the time by `deltaSeconds` times the speed unless paused, shows the sequence and then reports a change of the camera, the events passed and the end of a sequence that plays once. Allocates nothing but the data of the events it passes once they fit what earlier updates held and every animator shows the clips of its segments. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
 
     // Reports each event the player passes.
@@ -150,7 +150,7 @@ class TimelinePlayer3D final {
     [[nodiscard]] static bool isEndless(const core::Variant& value);
     [[nodiscard]] nodes::Component findComponent(const nodes3d::Node3D& node, std::string_view type, std::string_view use) const;
 
-    // Moves the player from the sequence that `Timeline3D::replace` replaced to the bindings that its check found, at the time it reached.
+    // Moves the player from the sequence that `Timeline3D::replace` replaced to the bindings that its check found, at the time it reached, and leaves its cut to another camera to `reportCamera` once every player of the sequence moved.
     void follow();
 
     // Shows the clips and the properties of the sequence at the time of the playhead.
@@ -180,8 +180,9 @@ class TimelinePlayer3D final {
     bool paused = false;
     bool emitting = false;
 
-    // The events that the running report hands its listeners, which the next one reuses.
-    std::vector<std::size_t> reporting;
+    // The events and the end that the running report hands its listeners, whose memory the next one reuses.
+    std::vector<animation::Event> reporting;
+    animation::Event ending;
     bool cuttingCamera = false;
     nodes3d::Node3D shownCamera;
     Bindings bindings;

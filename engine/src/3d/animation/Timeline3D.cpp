@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::animation3d {
@@ -282,11 +283,16 @@ core::Variant Timeline3D::readNodeValue(Target target, const core::JsonReader& v
     value.fail("a value of the position, rotation, scale or visibility of a node");
 }
 
+// A listener of a cut may replace the sequence again or move any of its players, so the cuts wait until every player follows the sequence.
 void Timeline3D::replace(Timeline3D fresh) {
     listeners->checking.emit(fresh);
     std::swap(listeners, fresh.listeners);
     std::swap(*this, fresh);
-    listeners->replaced.emitToAll();
+
+    core::FailureList failures;
+    failures.add(listeners->replaced.emitCollecting());
+    failures.add(listeners->followed.emitCollecting());
+    failures.raise();
 }
 
 core::Connection Timeline3D::onChecking(core::Signal<const Timeline3D&>::Slot slot, core::Signal<const Timeline3D&>::Options options) const {
@@ -295,6 +301,10 @@ core::Connection Timeline3D::onChecking(core::Signal<const Timeline3D&>::Slot sl
 
 core::Connection Timeline3D::onReplaced(core::Signal<>::Slot slot, core::Signal<>::Options options) const {
     return listeners->replaced.connect(std::move(slot), std::move(options));
+}
+
+core::Connection Timeline3D::onFollowed(core::Signal<>::Slot slot, core::Signal<>::Options options) const {
+    return listeners->followed.connect(std::move(slot), std::move(options));
 }
 
 } // namespace haylen::animation3d

@@ -38,10 +38,21 @@ int Timeline3DBinding::create(lua_State* L) {
         return 1;
     }
 
-    const haylen::core::Json description = lua::JsonConverter::read(L, 1);
-    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animation3d.newTimeline");
-    push(L, std::make_shared<Timeline3D>(Timeline3D::read(reader)));
+    push(L, std::make_shared<Timeline3D>(read(L, 1, "animation3d.newTimeline")));
     return 1;
+}
+
+Timeline3D Timeline3DBinding::read(lua_State* L, int index, std::string_view function) {
+    const haylen::core::Json description = lua::JsonConverter::read(L, index);
+    return Timeline3D::read(haylen::core::JsonReader::fromTable(description, function));
+}
+
+int Timeline3DBinding::replace(lua_State* L) {
+    const std::shared_ptr<Timeline3D> timeline = lua::Userdata::checkShared<Timeline3D>(L, 1);
+    Timeline3D fresh = read(L, 2, "timeline:replace");
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    timeline->replace(std::move(fresh));
+    return 0;
 }
 
 void Timeline3DBinding::push(lua_State* L, std::shared_ptr<Timeline3D> timeline) {
@@ -337,7 +348,7 @@ haylen::core::Connection Timeline3DBinding::listenForCuts(lua_State* L, Timeline
 }
 
 void Timeline3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("clips", &lua::Binding::native<&clips>).property("cameras", &lua::Binding::native<&cameras>).property("sounds", &lua::Binding::native<&sounds>).property("events", &lua::Binding::native<&events>).property("properties", &lua::Binding::native<&properties>).install();
+    lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("clips", &lua::Binding::native<&clips>).property("cameras", &lua::Binding::native<&cameras>).property("sounds", &lua::Binding::native<&sounds>).property("events", &lua::Binding::native<&events>).property("properties", &lua::Binding::native<&properties>).function("replace", &lua::Binding::native<&replace>).install();
     lua::ClassBuilder<TimelinePlayer3D>(L).property("timeline", &lua::Binding::native<&getTimeline>).property("root", &lua::Binding::native<&getRoot>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("paused", &lua::Binding::native<&paused>).property("finished", &lua::Binding::native<&finished>).property("camera", &lua::Binding::native<&camera>).function("play", &lua::Binding::native<&play>).function("pause", &lua::Binding::native<&pause>).function("stop", &lua::Binding::native<&stop>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).install();
 }
 

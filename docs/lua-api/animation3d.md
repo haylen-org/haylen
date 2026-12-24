@@ -397,7 +397,7 @@ scene.push({
 
 ## Timeline3D
 
-A `Timeline3D` is a sequence of a cinema scene over the nodes under a root: the segments of the clips that the animators of nodes show, the cuts between camera nodes, the segments of the sounds of nodes, the events at moments of the sequence and the keys of properties of nodes and of their components. It reads once and every player of it shares it. The [timelines guide](../3d/animation.md#timelines) explains how a player shows it.
+A `Timeline3D` is a sequence of a cinema scene over the nodes under a root: the segments of the clips that the animators of nodes show, the cuts between camera nodes, the segments of the sounds of nodes, the events at moments of the sequence and the keys of properties of nodes and of their components. Every player of it shares it. The [timelines guide](../3d/animation.md#timelines) explains how a player shows it.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -409,7 +409,7 @@ A `Timeline3D` is a sequence of a cinema scene over the nodes under a root: the 
 | `events` | list | read | The events in order of their times, whose `data` is nil for one without any. |
 | `properties` | list | read | The tables `{node, property, keys}` of the properties that keys move, each key with every value it holds. |
 
-The lists hold the entries in the form that [`animation3d.newTimeline`](#animation3dnewtimelinedescription) takes them, and each read makes new tables, so a tool changes what it read and makes a new sequence of it, while the sequence stays as it is.
+The lists hold the entries in the form that [`animation3d.newTimeline`](#animation3dnewtimelinedescription) takes them, and each read makes new tables, so a tool changes what it read and makes a new sequence of it, or hands it to [`timeline:replace`](#timelinereplacedescription), while the sequence stays as it is until then.
 
 ### animation3d.newTimeline(description)
 
@@ -442,6 +442,16 @@ local entrance = animation3d.newTimeline({
         {node = 'lamp', property = 'light3d.intensity', keys = {{time = 0, value = 0}, {time = 2, value = 5}}},
     },
 })
+```
+
+### timeline:replace(description)
+
+Replaces the whole sequence with the one of a description table, which takes the keys of [`animation3d.newTimeline`](#animation3dnewtimelinedescription). Every player of the sequence goes on with the new one at the time it reached, or at its end when the new one is shorter, and then reports `'cameraCut'` when another camera shows there, so an editor of scenes changes a sequence while it plays. The events and the end that an update passed reach their listeners even when one of them replaces the sequence. A description that breaks a rule raises the sentences of `newTimeline`, and one that a player cannot play, such as a cut to a node that its root lacks, raises the sentence of [`animation3d.newTimelinePlayer`](#animation3dnewtimelineplayertimeline-root-options), and both leave the sequence and its players as they were. A sequence of a `.timeline` file changes for every load of the file, until the file changes or loads again, and the file stays as it is.
+
+```lua
+local cameras = entrance.cameras
+cameras[2].time = 3.5
+entrance:replace({name = entrance.name, duration = entrance.duration, clips = entrance.clips, cameras = cameras, sounds = entrance.sounds, events = entrance.events, properties = entrance.properties})
 ```
 
 ## TimelinePlayer3D
@@ -494,7 +504,7 @@ The method `play` plays on from the time the player holds, or from the start of 
 
 ### player:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, to `'complete'`, which calls it with the table `{name, time}` of the sequence once a player of `'once'` reaches its end, or to `'cameraCut'`, which calls it with the table `{name, time, camera}` of the sequence each time an update, a time set, `play`, `stop` or a reloaded file shows another camera node, and returns a `Connection`. The camera is nil once a reloaded sequence has no cuts, and a listener that sets the time hears the cut that it makes once it returned. A new player reports no cut for the camera it starts with, which `camera` holds. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The timeline player has no event "<event>". Its events are "event", "complete" and "cameraCut".`.
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, to `'complete'`, which calls it with the table `{name, time}` of the sequence once a player of `'once'` reaches its end, or to `'cameraCut'`, which calls it with the table `{name, time, camera}` of the sequence each time an update, a time set, `play`, `stop` or a replaced sequence shows another camera node, and returns a `Connection`. The camera is nil once a replaced sequence has no cuts, and a listener that sets the time hears the cut that it makes once it returned. A new player reports no cut for the camera it starts with, which `camera` holds. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The timeline player has no event "<event>". Its events are "event", "complete" and "cameraCut".`.
 
 ```lua
 player:on('cameraCut', function(cut)
