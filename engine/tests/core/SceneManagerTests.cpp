@@ -870,6 +870,25 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     EXPECT_FALSE(scenes.isTransitioning());
     EXPECT_EQ(scenes.getTop(), menu.get());
     EXPECT_EQ(std::count(log.begin(), log.end(), "menu:exit"), 0);
+
+    // The change is done once the transition finished, so a last hook that fails takes no completion away.
+    // clang-format off
+    menu->onHook = [](const std::string& entry) {
+        if (entry == "menu:enterTransitionFinished") {
+            throw core::AppError("the arrival broke");
+        }
+    };
+    // clang-format on
+    auto shop = std::make_shared<test::RecordingScene>("shop", log);
+    scenes.push(shop);
+    fixture.frames(1);
+    popped.reset();
+    scenes.pop({}, [&](const SceneManager::Result& result) { popped = result; }, owner.getLifetime());
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "the arrival broke");
+    ASSERT_TRUE(popped.has_value());
+    EXPECT_EQ(popped->outcome, scenes::Outcome::Completed);
 }
 
 // An effect that shows both scenes keeps the replaced scene until its exit point, which a change that failed never reaches.

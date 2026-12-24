@@ -969,16 +969,23 @@ void SceneManager::finish(const std::shared_ptr<Change>& change) {
 
     // The next change is already pending when the hooks run, so changes they request queue behind it.
     takeNext();
-
+    FailureList failures;
     if (const std::shared_ptr<Scene> top = getTopShared(); top && top->state == Scene::State::Entering) {
         top->state = Scene::State::Active;
-        top->enterTransitionFinished(*engine);
-        publish<SceneEnterTransitionFinished>(*top);
+        // clang-format off
+        failures.attempt([this, &top] {
+            top->enterTransitionFinished(*engine);
+            publish<SceneEnterTransitionFinished>(*top);
+        });
+        // clang-format on
     }
 
+    // The change is done, so whoever waits for it hears that even when the last hook fails.
     if (change->options.completion) {
-        change->options.completion(change->failure ? Result{.outcome = scenes::Outcome::Failed, .error = change->failure} : Result{});
+        failures.attempt([&change] { change->options.completion(change->failure ? Result{.outcome = scenes::Outcome::Failed, .error = change->failure} : Result{}); });
     }
+
+    failures.raise();
 }
 
 void SceneManager::takeNext() noexcept {
