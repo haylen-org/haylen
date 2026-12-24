@@ -278,8 +278,8 @@ TEST_P(GpuTraceScene3DTest, StopsEveryRayWhereASearchThroughEveryTriangleDoes) {
 
     world->setBatch(batch, copies);
 
-    // Only the quarter where both texture coordinates start covers what lies behind it.
-    graphics::Image mask(kMaskSide, kMaskSide, math::Color::transparent());
+    // Only the quarter where both texture coordinates start covers what lies behind it. Every texel is white, so the filter blends their alpha alone.
+    graphics::Image mask(kMaskSide, kMaskSide, math::Color::white().withAlpha(0.0F));
     for (int y = 0; y < kMaskSide / 2; ++y) {
         for (int x = 0; x < kMaskSide / 2; ++x) {
             mask.setPixel(x, y, math::Color::white());
