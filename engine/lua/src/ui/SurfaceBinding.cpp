@@ -13,6 +13,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -343,6 +344,7 @@ void SurfaceBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::ui::Surface>>)
         .install();
     // clang-format on
+    lua::RegisteredObjects::add<haylen::ui::Surface>(L);
 }
 
 } // namespace haylen::lua::ui

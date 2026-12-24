@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `19afcc099cbdf72dbcf23fdb1f39fc00778379c6ab7631b53f0ce2f0cead185f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f7e2d617f2af4a2c3a9afed5d470215b6c2e4957ab50325793e65369bff7725c`.
 #pragma once
 
 #include <cstdint>
@@ -187,6 +187,22 @@ class SurfacesClient final {
         const HaylenResult code = table->describe(self, surface, &result, failure.getError());
         failure.check(code, kName, "describe");
         return SurfacesClient::Description::fromC(result);
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle surface) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, surface, &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fromInstance(self, instance, owner, &result, failure.getError());
+        failure.check(code, kName, "fromInstance");
+        return result;
     }
 
     [[nodiscard]] HaylenHandle getTarget(HaylenHandle surface, HaylenOwner owner) const {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 400 of the contract.
+The engine follows version 401 of the contract.
 
 ## The context ai
 
@@ -7230,6 +7230,27 @@ In Lua: the module `haylen.graphics3d` reaches it.
 | `add(name: string, control: object<CameraControl3D>, owner: owner)` | `handle<CameraControl3D>` | `frame` | `invalid`, `stale` | Adds a kind of control under a name and an owner, whose end removes it. |
 | `remove(control: handle<CameraControl3D>)` | Nothing | `frame` | `stale` | Removes a kind, whose controls then move their cameras no more. |
 | `find(name: string)` | `object<CameraControl3D>` | `frame` | `notFound` | Finds the kind of a name. |
+
+### `haylen.graphics3d.GuiPanels3D`
+
+A singleton service. The panels of 3D worlds that show GUIs, such as the screen of a machine or a menu in the room of the player. A panel is the component `guiPanel3d` of a node, which `haylen.nodes.Trees` adds with its size in meters and moves with its node, and its GUIs mount on the surface of the panel through `haylen.ui.Guis`. The panel hands its surface the pointers that the camera of the view and the hands of XR aim at it. The C++ layer calls it through `graphics3d::GuiPanels3DClient` and implements it through `graphics3d::GuiPanels3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSurface(tree: u64, node: u64, owner: owner)` | `handle<ui.Surfaces.Surface>` | `frame` | `notFound`, `stale` | Returns the surface of the panel of a node. The surface closes with the component. Fails with `notFound` for a node without the component `guiPanel3d` and in an app without the UI. |
+| `findPoint(tree: u64, node: u64, origin: vec3, direction: vec3)` | `struct<Hit>` | `frame` | `notFound`, `stale` | Returns the point of the surface where a ray of the world meets the front of a panel, for a pointer that a plugin aims itself, which `sendPointer` of `haylen.ui.Surfaces` takes. |
+| `getWorldPoint(tree: u64, node: u64, point: vec2)` | `vec3` | `frame` | `notFound`, `stale` | Returns where a point of the surface of a panel lies in the world, in meters. |
+
+#### The struct `GuiPanels3D.Hit` of graphics3d
+
+Where a ray meets a panel.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hit` | `bool` | Whether the ray meets the front of the panel. |
+| `point` | `vec2` | The point of the surface, in units of the UI from its top left corner. |
 
 ### `haylen.graphics3d.Materials3D`
 
@@ -19492,6 +19513,56 @@ How the messages of the style behave.
 | `corners` | `enum<Corners>` | The corners that round its messages. |
 | `travel` | `enum<Travel>` | How far its messages travel as they come in. |
 
+### `haylen.ui.GuiAnchor`
+
+An interface. Places a GUI on the screen in every frame from something the UI knows nothing of, such as a point of a world that a camera sees or a place on a map. The function `setAnchor` of `haylen.ui.Guis` gives one to a GUI. The C++ layer calls it through `ui::GuiAnchorClient` and implements it through `ui::GuiAnchorProvider`.
+
+In Lua: the module `haylen.plugins` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `locate(frame: struct<Frame>)` | `struct<Spot>` | `frame` | `failed`, `unsupported` | Returns where the GUI goes. The UI asks once or more in each frame it draws, always with the same number within one frame. |
+| `release()` | Nothing | `frame` | None | Lets go of the anchor, which places the GUI no more. |
+
+#### The struct `GuiAnchor.Frame` of ui
+
+What the UI knows of the frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `display` | `rect` | The whole visible screen in units of the UI. |
+| `safe` | `rect` | The safe area in units of the UI, without the lift of the on-screen keyboard. |
+| `number` | `u64` | The number of the frame, which grows by one each frame the UI draws. |
+| `seconds` | `f32` | The seconds of real time since the frame before. |
+
+#### The struct `GuiAnchor.Leader` of ui
+
+A line with a dot at its end from the pivot of the GUI to a point, such as the part that a label above it names, which the UI draws under the GUI while the GUI shows by its point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `point` | `vec2` | Where the line ends, in units of the UI. |
+| `color` | `color` | The color of the line, or a color with an alpha of 0 for the text color of the theme. |
+| `width` | `f32` | The width of the line in units of the UI, or 0 for no line. |
+
+#### The struct `GuiAnchor.Spot` of ui
+
+Where the GUI goes in the frame. Every field counts, so a GUI at its own size has a scale and an opacity of 1.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `visible` | `bool` | Whether the GUI shows. |
+| `point` | `vec2` | The point that the pivot of the GUI sits on, in units of the UI. A point behind the viewer lies far past the edge in the direction the viewer would turn to see it. |
+| `pivot` | `vec2` | The pivot as a share of the size of the GUI from its top left corner, so (0.5, 1) puts the middle of its bottom edge on the point. |
+| `scale` | `f32` | The scale that the GUI draws at around its pivot. |
+| `opacity` | `f32` | The opacity of the GUI, from 0 to 1. |
+| `distance` | `f32` | The distance from the viewer, by which nearer GUIs draw over farther ones. |
+| `clampToScreen` | `bool` | Whether the GUI stays inside its area within the safe area and slides along the edge toward a point outside it. |
+| `arrow` | `bool` | Whether a GUI on the edge shows an arrow toward its point. |
+| `area` | `rect` | The part of the screen that the viewer covers, such as one half of a split screen, which cuts the GUI, or an empty rectangle for the whole screen. |
+| `moving` | `bool` | Whether the anchor still moves by itself, such as one that fades, and needs the next frame. |
+| `leader` | `struct<Leader>` | The line that joins the GUI to the point it names. |
+
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
@@ -19862,6 +19933,8 @@ In Lua: the module `haylen.ui` reaches it.
 | `show(gui: handle<Gui>)` | Nothing | `frame` | `stale` | Shows a GUI that `hide` hid, whose focus comes back unless it moved elsewhere. The property `visible` shows and hides one node. |
 | `hide(gui: handle<Gui>)` | Nothing | `frame` | `stale` | Hides a GUI, which keeps its nodes and hears no input. |
 | `isVisible(gui: handle<Gui>)` | `bool` | `frame` | `stale` | Returns whether a GUI shows. |
+| `setAnchor(gui: handle<Gui>, anchor: taken object<GuiAnchor>)` | Nothing | `frame` | `invalid`, `stale` | Has an anchor place a GUI from the next frame on, such as a name over a character of a world or a note on a map, in place of its placement. An anchored GUI draws at the size that its root measures, under the other GUIs of its layer. Fails with `invalid` for a GUI that a screen of the navigation shows. |
+| `clearAnchor(gui: handle<Gui>)` | Nothing | `frame` | `stale` | Lets the anchor of a GUI go, so the GUI lays out in its placement again. |
 | `listen(gui: handle<Gui>, node: string, event: string, listener: callback<Event>, owner: owner)` | `handle<Listener>` | `frame` | `invalid`, `notFound`, `stale` | Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted. |
 | `removeListener(listener: handle<Listener>)` | Nothing | `frame` | `stale` | Removes a listener. |
 | `getBounds(gui: handle<Gui>, node: string)` | `rect` | `frame` | `notFound`, `stale` | Returns the box of a node in design units, as the last layout placed it. |
@@ -19905,6 +19978,8 @@ In Lua: the module `haylen.ui` reaches it.
 | `createOnOutput(owner: owner, output: u32, options: struct<OutputOptions>)` | `handle<Surface>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a surface of an output of `haylen.platform.AppOutputs`, whose window hands its GUIs the pointer where the platform reports it. The surface closes with its output. Fails with `invalid` for an output that another surface shows. |
 | `reshape(surface: handle<Surface>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. Fails with `invalid` for the surface of an output. |
 | `describe(surface: handle<Surface>)` | `struct<Description>` | `frame` | `stale` | Returns what a surface is now. |
+| `getInstance(surface: handle<Surface>)` | `instance` | `frame` | `stale` | Returns a surface as an object of the registered type `Surface`, which reaches a script as the surface itself. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Surface>` | `frame` | `invalid`, `stale` | Takes a surface that a script or another plugin hands over as an object of the registered type `Surface`, and shares it. The end of the handle leaves a shared surface open. Fails with `invalid` for an object of another type. |
 | `getTarget(surface: handle<Surface>, owner: owner)` | `handle<graphics.RenderTargets.RenderTarget>` | `frame` | `stale`, `failed` | Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none. |
 | `setSharedTarget(surface: handle<Surface>, target: handle<graphics.RenderTargets.RenderTarget>)` | Nothing | `frame` | `invalid`, `stale` | Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size and for the surface of an output. |
 | `show(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Shows a surface that `hide` hid. |

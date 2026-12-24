@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `824638a495e6c28b527c07b4fcd2badd116823dc0dd685f33ad38d8f55c98449`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `177715c04f0d6f711c283e8e3ee1d4a9315c489e58983dd2a1e4cfd25b489ae3`.
 #pragma once
 
 #include <exception>
@@ -11,6 +11,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/GuisProvider.hpp"
 
@@ -124,6 +125,25 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
         });
         // clang-format on
         return result;
+    }
+
+    void setAnchor(HaylenHandle gui, haylen::ui::GuiAnchorClient anchor) override {
+        // clang-format off
+        runMethod("setAnchor", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            haylen::lua::ContractValues::pushObject(L, anchor.getObject(), "haylen.ui.GuiAnchor");
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void clearAnchor(HaylenHandle gui) override {
+        // clang-format off
+        runMethod("clearAnchor", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {

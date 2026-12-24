@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d6bbea4fcb0c8ffd55abee4c73e40dee56dc67d9595e251044282d15a2951cdd`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `42d623b0098a0f7c9489382905f12d9a915370fb928be745f516199e007423a2`.
 #pragma once
 
 #include <cstdint>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 
 namespace haylen::ui {
@@ -52,6 +53,8 @@ class GuisProvider {
     virtual void show(HaylenHandle gui) = 0;
     virtual void hide(HaylenHandle gui) = 0;
     [[nodiscard]] virtual bool isVisible(HaylenHandle gui) = 0;
+    virtual void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) = 0;
+    virtual void clearAnchor(HaylenHandle gui) = 0;
     [[nodiscard]] virtual HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void removeListener(HaylenHandle listener) = 0;
     [[nodiscard]] virtual haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
@@ -102,6 +105,14 @@ class GuisProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "isVisible", {}}, [&] { *result = static_cast<GuisProvider*>(self)->isVisible(gui); });
     }
 
+    static HaylenResult setAnchorEntry(void* self, HaylenHandle gui, HaylenObject anchor, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&] { static_cast<GuisProvider*>(self)->setAnchor(gui, GuiAnchorClient(anchor)); });
+    }
+
+    static HaylenResult clearAnchorEntry(void* self, HaylenHandle gui, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "clearAnchor", {}}, [&] { static_cast<GuisProvider*>(self)->clearAnchor(gui); });
+    }
+
     static HaylenResult listenEntry(void* self, HaylenHandle gui, HaylenString node, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "listen", {}}, [&] { *result = static_cast<GuisProvider*>(self)->listen(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(event), listener, owner); });
     }
@@ -119,7 +130,7 @@ class GuisProvider {
     }
 
     [[nodiscard]] static const HaylenUiGuisTable& getTable() noexcept {
-        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .get = &GuisProvider::getEntry, .replaceChildren = &GuisProvider::replaceChildrenEntry, .command = &GuisProvider::commandEntry, .show = &GuisProvider::showEntry, .hide = &GuisProvider::hideEntry, .isVisible = &GuisProvider::isVisibleEntry, .listen = &GuisProvider::listenEntry, .removeListener = &GuisProvider::removeListenerEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry};
+        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .get = &GuisProvider::getEntry, .replaceChildren = &GuisProvider::replaceChildrenEntry, .command = &GuisProvider::commandEntry, .show = &GuisProvider::showEntry, .hide = &GuisProvider::hideEntry, .isVisible = &GuisProvider::isVisibleEntry, .setAnchor = &GuisProvider::setAnchorEntry, .clearAnchor = &GuisProvider::clearAnchorEntry, .listen = &GuisProvider::listenEntry, .removeListener = &GuisProvider::removeListenerEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry};
         return table;
     }
 };

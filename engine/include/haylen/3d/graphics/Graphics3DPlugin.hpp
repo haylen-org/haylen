@@ -69,6 +69,7 @@ class EnvironmentComponent3D;
 class FogVolumeComponent3D;
 class GuiPanelComponent3D;
 class GuiPanels3D;
+class GuiPanels3DService;
 class LightComponent3D;
 class LightProbeGridComponent3D;
 class LineComponent3D;
@@ -483,6 +484,7 @@ class Graphics3DPlugin final : public core::Plugin {
     RenderSettings3D settings;
     std::unique_ptr<Shaders3D> shaders;
     Renderer3D renderer;
+    std::unique_ptr<GuiPanels3DService> guiPanelsService;
     std::unique_ptr<Materials3DService> materialsService;
     std::unique_ptr<ModelMedia3D> media;
     std::unique_ptr<ModelCopies3D> copies;
@@ -544,6 +546,7 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject animationObject{};
     HaylenObject tracksObject{};
     HaylenObject uiObject{};
+    HaylenObject surfacesObject{};
     HaylenObject fontsObject{};
     HaylenObject mixerObject{};
     HaylenObject soundDecodersObject{};

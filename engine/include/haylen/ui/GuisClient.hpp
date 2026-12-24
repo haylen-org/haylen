@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dc70e6bf6af04a71afb9ec3d9d6e7879cc89e0abe17b1906c85badf882af97fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d1a051e16ed4ad03a93fdfed3a31d785e61281578acb3e285ca528f52f8ffdc7`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/Placement.hpp"
 
 namespace haylen::ui {
@@ -158,6 +159,18 @@ class GuisClient final {
         const HaylenResult code = table->isVisible(self, gui, &result, failure.getError());
         failure.check(code, kName, "isVisible");
         return result;
+    }
+
+    void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setAnchor(self, gui, anchor.getObject(), failure.getError());
+        failure.check(code, kName, "setAnchor");
+    }
+
+    void clearAnchor(HaylenHandle gui) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->clearAnchor(self, gui, failure.getError());
+        failure.check(code, kName, "clearAnchor");
     }
 
     [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) const {

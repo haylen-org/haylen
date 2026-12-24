@@ -1,15 +1,19 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e828687176481a582048bbf9b553a249b2573a20cc9e858f88433b6de9fe1ff0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f24678525b94c892c3ed03eb0b49ed8eecbf996af5c4b6e32d2b2113ee77f0a0`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
+#include <memory>
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/lua/ui/ScriptedGuiAnchorProvider.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/Placement.hpp"
 
@@ -22,7 +26,7 @@ class GuisClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 14> methods{{
+        static constexpr std::array<luaL_Reg, 16> methods{{
             {"mount", &mount},
             {"unmount", &unmount},
             {"set", &set},
@@ -32,6 +36,8 @@ class GuisClientBinding final {
             {"show", &show},
             {"hide", &hide},
             {"isVisible", &isVisible},
+            {"setAnchor", &setAnchor},
+            {"clearAnchor", &clearAnchor},
             {"listen", &listen},
             {"removeListener", &removeListener},
             {"getBounds", &getBounds},
@@ -158,6 +164,31 @@ class GuisClientBinding final {
         // clang-format on
     }
 
+    static int setAnchor(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto anchor = readUiGuiAnchorObject(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 3, {}, "\"haylen.ui.Guis\", which took it in \"setAnchor\"");
+            client.setAnchor(gui, anchor);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int clearAnchor(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.clearAnchor(gui);
+            return 0;
+        });
+        // clang-format on
+    }
+
     static int listen(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -233,6 +264,22 @@ class GuisClientBinding final {
         lua_setfield(L, -2, "index");
         haylen::lua::Stack::push(L, value.cellType);
         lua_setfield(L, -2, "cellType");
+    }
+
+    [[nodiscard]] static haylen::ui::GuiAnchorClient readUiGuiAnchorObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.GuiAnchor", object)) {
+            return haylen::ui::GuiAnchorClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedGuiAnchorProvider>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::ui::GuiAnchorClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.GuiAnchor");
+        return haylen::ui::GuiAnchorClient();
     }
 
     [[nodiscard]] static haylen::ui::GuisClient::Mount readUiGuisMount(lua_State* L, int index) {

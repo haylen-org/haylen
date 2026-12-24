@@ -1293,6 +1293,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractLanguageProvider.cpp
   src/ui/ContractComponent.cpp
   src/ui/ContractChildren.cpp
+  src/ui/ContractGuiAnchor.cpp
   src/ui/ContractInput.cpp
   src/ui/ContractLayer.cpp
   src/ui/ContractNavigationEffect.cpp
@@ -1929,6 +1930,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GuiPanelComponent3D.cpp
     src/3d/graphics/GuiPanelShape3D.cpp
     src/3d/graphics/GuiPanels3D.cpp
+    src/3d/graphics/GuiPanels3DService.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp

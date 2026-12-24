@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e8bd1a00e2b492fd11403fa8a943c0ab715f33bfb782bb166585d07546de6c99`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ff04627dd52822035c4fcfad3e21c5bc361e66ee7bc8dbf60b3c6fe0b463487f`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,8 @@ class SurfacesProvider {
     [[nodiscard]] virtual HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) = 0;
     virtual void reshape(HaylenHandle surface, const SurfacesClient::Options& options) = 0;
     [[nodiscard]] virtual SurfacesClient::Description describe(HaylenHandle surface) = 0;
+    [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle surface) = 0;
+    [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) = 0;
     [[nodiscard]] virtual HaylenHandle getTarget(HaylenHandle surface, HaylenOwner owner) = 0;
     virtual void setSharedTarget(HaylenHandle surface, HaylenHandle target) = 0;
     virtual void show(HaylenHandle surface) = 0;
@@ -90,6 +92,14 @@ class SurfacesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "describe", {}}, [&] { *result = SurfacesClient::Description::toC(static_cast<SurfacesProvider*>(self)->describe(surface)); });
     }
 
+    static HaylenResult getInstanceEntry(void* self, HaylenHandle surface, HaylenInstance* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "getInstance", {}}, [&] { *result = static_cast<SurfacesProvider*>(self)->getInstance(surface); });
+    }
+
+    static HaylenResult fromInstanceEntry(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "fromInstance", {}}, [&] { *result = static_cast<SurfacesProvider*>(self)->fromInstance(instance, owner); });
+    }
+
     static HaylenResult getTargetEntry(void* self, HaylenHandle surface, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "getTarget", {}}, [&] { *result = static_cast<SurfacesProvider*>(self)->getTarget(surface, owner); });
     }
@@ -128,7 +138,7 @@ class SurfacesProvider {
     }
 
     [[nodiscard]] static const HaylenUiSurfacesTable& getTable() noexcept {
-        static constexpr HaylenUiSurfacesTable table{.create = &SurfacesProvider::createEntry, .createOnOutput = &SurfacesProvider::createOnOutputEntry, .reshape = &SurfacesProvider::reshapeEntry, .describe = &SurfacesProvider::describeEntry, .getTarget = &SurfacesProvider::getTargetEntry, .setSharedTarget = &SurfacesProvider::setSharedTargetEntry, .show = &SurfacesProvider::showEntry, .hide = &SurfacesProvider::hideEntry, .focus = &SurfacesProvider::focusEntry, .setScreenCorners = &SurfacesProvider::setScreenCornersEntry, .sendPointer = &SurfacesProvider::sendPointerEntry, .release = &SurfacesProvider::releaseEntry};
+        static constexpr HaylenUiSurfacesTable table{.create = &SurfacesProvider::createEntry, .createOnOutput = &SurfacesProvider::createOnOutputEntry, .reshape = &SurfacesProvider::reshapeEntry, .describe = &SurfacesProvider::describeEntry, .getInstance = &SurfacesProvider::getInstanceEntry, .fromInstance = &SurfacesProvider::fromInstanceEntry, .getTarget = &SurfacesProvider::getTargetEntry, .setSharedTarget = &SurfacesProvider::setSharedTargetEntry, .show = &SurfacesProvider::showEntry, .hide = &SurfacesProvider::hideEntry, .focus = &SurfacesProvider::focusEntry, .setScreenCorners = &SurfacesProvider::setScreenCornersEntry, .sendPointer = &SurfacesProvider::sendPointerEntry, .release = &SurfacesProvider::releaseEntry};
         return table;
     }
 };

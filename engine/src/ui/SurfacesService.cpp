@@ -47,7 +47,7 @@ HaylenHandle SurfacesService::create(HaylenOwner owner, const SurfacesClient::Op
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(toOptions(options), lifetime); });
     setLabels(*surface, options.name, options.decorative);
-    return surfaces.add(surface, lifetime);
+    return surfaces.add({.surface = surface, .made = true}, lifetime);
 }
 
 HaylenHandle SurfacesService::createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) {
@@ -60,7 +60,7 @@ HaylenHandle SurfacesService::createOnOutput(HaylenOwner owner, std::uint32_t ou
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(*found, lifetime); });
     setLabels(*surface, options.name, options.decorative);
-    return surfaces.add(surface, lifetime);
+    return surfaces.add({.surface = surface, .made = true}, lifetime);
 }
 
 void SurfacesService::reshape(HaylenHandle surface, const SurfacesClient::Options& options) {
@@ -72,6 +72,23 @@ void SurfacesService::reshape(HaylenHandle surface, const SurfacesClient::Option
 SurfacesClient::Description SurfacesService::describe(HaylenHandle surface) {
     const Surface& found = get(surface);
     return {.size = found.getPixelSize(), .scale = found.getScale(), .safeArea = found.getSafeRect(), .focused = ui.getFocusedSurface() == &found, .visible = found.isVisible()};
+}
+
+HaylenInstance SurfacesService::getInstance(HaylenHandle surface) {
+    return {.type = engine->getTypes().get<Surface>().getId(), .pointer = &get(surface)};
+}
+
+HaylenHandle SurfacesService::fromInstance(HaylenInstance instance, HaylenOwner owner) {
+    if (instance.pointer == nullptr || instance.type != engine->getTypes().get<Surface>().getId()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The object is no surface of the UI. Pass an object of the registered type \"Surface\", such as one of \"ui.newSurface\".");
+    }
+
+    const std::shared_ptr<Surface> surface = static_cast<Surface*>(instance.pointer)->shared_from_this();
+    if (surface->isClosed()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, "The surface of the UI closed, so nothing can share it anymore.");
+    }
+
+    return surfaces.add({.surface = surface, .made = false}, engine->getKernel().getLifetimes().toLifetime(owner));
 }
 
 HaylenHandle SurfacesService::getTarget(HaylenHandle surface, HaylenOwner owner) {
@@ -132,12 +149,12 @@ void SurfacesService::release(HaylenHandle surface) {
 }
 
 Surface& SurfacesService::get(HaylenHandle surface) const {
-    const std::shared_ptr<Surface>* found = surfaces.find(surface);
-    if (found == nullptr || (*found)->isClosed()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The surface {} of the UI was released or its owner ended.", surface));
+    const Entry* found = surfaces.find(surface);
+    if (found == nullptr || found->surface->isClosed()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The surface {} of the UI closed, was released or its owner ended.", surface));
     }
 
-    return **found;
+    return *found->surface;
 }
 
 // A side larger than any surface stays larger, so the UI refuses it with its own sentence.
@@ -164,6 +181,12 @@ PointerEvent SurfacesService::toPointer(const LayerClient::Pointer& pointer) {
     const PointerEvent::Kind kind = core::EnumNames<PointerEvent::Kind>::fromName(Phases::name(pointer.phase)).value();
     const PointerEvent::Device device = core::EnumNames<PointerEvent::Device>::fromName(Devices::name(pointer.device)).value();
     return {.id = pointer.id, .kind = kind, .device = device, .position = pointer.position, .scroll = pointer.scroll};
+}
+
+void SurfacesService::leave(const Entry& entry) noexcept {
+    if (entry.made) {
+        entry.surface->close();
+    }
 }
 
 void SurfacesService::setLabels(Surface& surface, std::string_view name, bool decorative) {

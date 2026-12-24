@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c16f3ae392ff3a69cff796893e15d7c672640c9d648caebbf9282114f2786587`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `698f7dc313b03ae52facb38d9a61dad7c87346f3d144a765299195217c25377d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -136,6 +136,48 @@ typedef struct HaylenUiMessageStyleTraits {
 
 // The id of the type of `HaylenUiMessageStyleTraits`, the hash of `haylen.ui.MessageStyle.Traits`.
 static const uint64_t HAYLEN_UI_MESSAGE_STYLE_TRAITS_TYPE = 0xE88AC31DABDA5775ULL;
+
+// What the UI knows of the frame.
+typedef struct HaylenUiGuiAnchorFrame {
+    HaylenStruct header;
+    HaylenRect display;
+    HaylenRect safe;
+    uint64_t number;
+    float seconds;
+} HaylenUiGuiAnchorFrame;
+
+// The id of the type of `HaylenUiGuiAnchorFrame`, the hash of `haylen.ui.GuiAnchor.Frame`.
+static const uint64_t HAYLEN_UI_GUI_ANCHOR_FRAME_TYPE = 0xD0B39807F14E02F3ULL;
+
+// A line with a dot at its end from the pivot of the GUI to a point, such as the part that a label above it names, which the UI draws under the GUI while the GUI shows by its point.
+typedef struct HaylenUiGuiAnchorLeader {
+    HaylenStruct header;
+    HaylenVec2 point;
+    HaylenColor color;
+    float width;
+} HaylenUiGuiAnchorLeader;
+
+// The id of the type of `HaylenUiGuiAnchorLeader`, the hash of `haylen.ui.GuiAnchor.Leader`.
+static const uint64_t HAYLEN_UI_GUI_ANCHOR_LEADER_TYPE = 0xFCDEFA41C6C50F27ULL;
+
+// Where the GUI goes in the frame. Every field counts, so a GUI at its own size has a scale and an opacity of 1.
+typedef struct HaylenUiGuiAnchorSpot {
+    HaylenStruct header;
+    bool visible;
+    HaylenVec2 point;
+    HaylenVec2 pivot;
+    float scale;
+    float opacity;
+    float distance;
+    bool clampToScreen;
+    bool arrow;
+    HaylenRect area;
+    bool moving;
+    HaylenUiGuiAnchorLeader leader;
+} HaylenUiGuiAnchorSpot;
+
+// The id of the type of `HaylenUiGuiAnchorSpot`, the hash of `haylen.ui.GuiAnchor.Spot`.
+static const uint64_t HAYLEN_UI_GUI_ANCHOR_SPOT_TYPE = 0xDE28A83E679337B2ULL;
 
 // What a pointer did.
 enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
@@ -726,6 +768,14 @@ typedef struct HaylenUiMessageStyleTable {
     HaylenResult (*describe)(void* self, HaylenUiMessageStyleTraits* result, HaylenError* error);
 } HaylenUiMessageStyleTable;
 
+// Places a GUI on the screen in every frame from something the UI knows nothing of, such as a point of a world that a camera sees or a place on a map. The function `setAnchor` of `haylen.ui.Guis` gives one to a GUI.
+typedef struct HaylenUiGuiAnchorTable {
+    // Returns where the GUI goes. The UI asks once or more in each frame it draws, always with the same number within one frame.
+    HaylenResult (*locate)(void* self, const HaylenUiGuiAnchorFrame* frame, HaylenUiGuiAnchorSpot* result, HaylenError* error);
+    // Lets go of the anchor, which places the GUI no more.
+    void (*release)(void* self);
+} HaylenUiGuiAnchorTable;
+
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
     // Returns whether what the layer drew in the last frame covers a point, which is what the person saw.
@@ -817,6 +867,10 @@ typedef struct HaylenUiGuisTable {
     HaylenResult (*hide)(void* self, HaylenHandle gui, HaylenError* error);
     // Returns whether a GUI shows.
     HaylenResult (*isVisible)(void* self, HaylenHandle gui, bool* result, HaylenError* error);
+    // Has an anchor place a GUI from the next frame on, such as a name over a character of a world or a note on a map, in place of its placement. An anchored GUI draws at the size that its root measures, under the other GUIs of its layer. Fails with `invalid` for a GUI that a screen of the navigation shows.
+    HaylenResult (*setAnchor)(void* self, HaylenHandle gui, HaylenObject anchor, HaylenError* error);
+    // Lets the anchor of a GUI go, so the GUI lays out in its placement again.
+    HaylenResult (*clearAnchor)(void* self, HaylenHandle gui, HaylenError* error);
     // Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted.
     HaylenResult (*listen)(void* self, HaylenHandle gui, HaylenString node, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a listener.
@@ -840,6 +894,10 @@ typedef struct HaylenUiSurfacesTable {
     HaylenResult (*reshape)(void* self, HaylenHandle surface, const HaylenUiSurfacesOptions* options, HaylenError* error);
     // Returns what a surface is now.
     HaylenResult (*describe)(void* self, HaylenHandle surface, HaylenUiSurfacesDescription* result, HaylenError* error);
+    // Returns a surface as an object of the registered type `Surface`, which reaches a script as the surface itself.
+    HaylenResult (*getInstance)(void* self, HaylenHandle surface, HaylenInstance* result, HaylenError* error);
+    // Takes a surface that a script or another plugin hands over as an object of the registered type `Surface`, and shares it. The end of the handle leaves a shared surface open. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none.
     HaylenResult (*getTarget)(void* self, HaylenHandle surface, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size and for the surface of an output.

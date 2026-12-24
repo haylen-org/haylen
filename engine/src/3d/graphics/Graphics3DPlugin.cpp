@@ -22,6 +22,7 @@
 #include "3d/graphics/FogVolumeComponent3D.hpp"
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
+#include "3d/graphics/GuiPanels3DService.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
@@ -108,6 +109,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/SurfacesClient.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/FilePreviews.hpp"
 #include "haylen/xr/Session.hpp"
@@ -115,7 +117,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
+Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -124,6 +126,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D graphics");
     definition.provide(*this);
     definition.provide(renderer);
+    definition.provide(GuiPanels3DClient::kName, guiPanelsService->getObject());
     definition.provide(Materials3DClient::kName, materialsService->getObject());
     definition.provide(Parameters3DClient::kName, parametersService->getObject());
     definition.provide(Passes3DClient::kName, passesService->getObject());
@@ -142,6 +145,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(animation3d::Animation3DPlugin::kService, animationObject, core::PluginDefinition::Need::Optional);
     definition.require(animation::TracksClient::kName, tracksObject, core::PluginDefinition::Need::Optional);
     definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
+    definition.require(ui::SurfacesClient::kName, surfacesObject, core::PluginDefinition::Need::Optional);
     definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(audio::Decoders::kService, soundDecodersObject, core::PluginDefinition::Need::Optional);
@@ -172,6 +176,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings);
     composer.addSource(renderer);
+    guiPanelsService->start(engine, ui::SurfacesClient(surfacesObject));
     materialsService->start(engine);
     passesService->start(engine);
     postEffectsService->start(engine);

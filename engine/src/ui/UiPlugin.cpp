@@ -40,6 +40,7 @@
 #include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/PresentationStylesClient.hpp"
 #include "haylen/ui/PropertyEditorsClient.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -91,6 +92,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 }
 
 void UiPlugin::start(core::Engine& engine) {
+    engine.getTypes().add<Surface>();
     guisService.start(engine.getKernel().getLifetimes());
     surfacesService.start(engine, graphics::RenderTargetsClient(renderTargetsObject));
     navigationService.start(engine.getKernel().getLifetimes());

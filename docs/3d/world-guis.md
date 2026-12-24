@@ -124,6 +124,14 @@ local component = machine:addComponent('guiPanel3d', {size = m.vec2(0.6, 0.4), c
 ui.mount(ui.button{text = 'Brew'}, {surface = graphics3d.guiPanel(component).surface})
 ```
 
+A plugin of any language does the same through the [plugin contract](../reference/contract.md): `addComponent` of `haylen.nodes.Trees` adds the panel to a node, `getSurface` of `haylen.graphics3d.GuiPanels3D` returns its surface, and `mount` of `haylen.ui.Guis` mounts a GUI on it. The functions `findPoint` and `getWorldPoint` go from the world to the surface and back, for a pointer that the plugin aims itself.
+
+```cpp
+trees.addComponent(tree, machine, "guiPanel3d", options);
+const HaylenHandle surface = panels.getSurface(tree, machine, owner);
+const HaylenHandle gui = guis.mount(brew, {.surface = surface, .owner = owner});
+```
+
 ## What they cost
 
 A panel that shows draws its GUIs in every frame, as the GUIs of the screen do, and then one mesh in the world. An app whose [`redraw`](../reference/haylen-json.md) is `onChange` draws them only when something changed. Many small panels with a few items each cost more than one larger panel, since each one draws into an image of its own. A crowd of names or health bars is cheaper as [billboards](billboards.md).

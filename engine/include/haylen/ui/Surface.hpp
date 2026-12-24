@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
@@ -26,7 +27,7 @@ class Output;
 namespace haylen::ui {
 
 // A place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input: a render target that the app shows anywhere, such as on a panel in a 3D world, which takes the pointer that the app hands it, or an output of the app on another display, whose window hands it the pointer where the platform reports it. The GUIs that mount on a surface lay out in its area and draw into its target in every frame of the UI. `Ui::createSurface` makes one.
-class Surface final {
+class Surface final : public std::enable_shared_from_this<Surface> {
   public:
     // The size of a render target in pixels, the pixels of one UI unit, the insets of its safe area in UI units, the color that its target clears to before the GUIs draw, and whether the target keeps mipmaps, which the UI makes after each draw, so what shows it small or at an angle samples it cleanly.
     struct Options {
@@ -52,6 +53,8 @@ class Surface final {
 
     Surface(const Surface&) = delete;
     Surface& operator=(const Surface&) = delete;
+
+    static void describe(core::TypeBuilder<Surface>& type);
 
     // The target that the GUIs draw into, which is invalid while an output does not show.
     [[nodiscard]] const graphics::RenderTarget& getTarget() const noexcept;

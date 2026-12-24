@@ -19,6 +19,7 @@
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "ui/ContractGuiAnchor.hpp"
 #include "ui/SurfacesService.hpp"
 
 namespace haylen::ui {
@@ -140,6 +141,17 @@ void GuisService::hide(HaylenHandle gui) {
 
 bool GuisService::isVisible(HaylenHandle gui) {
     return find(gui)->isVisible();
+}
+
+// The anchor holds the object before anything fails, so a refused call releases it too.
+void GuisService::setAnchor(HaylenHandle gui, GuiAnchorClient anchor) {
+    const auto placed = std::make_shared<ContractGuiAnchor>(anchor);
+    const std::shared_ptr<Gui> found = find(gui);
+    core::ContractError::asInvalidResult([&] { found->setAnchor(placed); });
+}
+
+void GuisService::clearAnchor(HaylenHandle gui) {
+    find(gui)->setAnchor(nullptr);
 }
 
 HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) {

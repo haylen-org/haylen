@@ -17,6 +17,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/GuisProvider.hpp"
 
@@ -49,6 +50,8 @@ class GuisService final : public GuisProvider {
     void show(HaylenHandle gui) override;
     void hide(HaylenHandle gui) override;
     [[nodiscard]] bool isVisible(HaylenHandle gui) override;
+    void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) override;
+    void clearAnchor(HaylenHandle gui) override;
     [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
     void removeListener(HaylenHandle listener) override;
     [[nodiscard]] math::Rect2D getBounds(HaylenHandle gui, std::string_view node) override;

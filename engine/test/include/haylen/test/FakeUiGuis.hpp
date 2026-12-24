@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7ed75012a764b782070b1a6697fe6838ae238dbd8c81615fc8d948dea11f2fbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0a78aeed5f7aa7ee480eba4e1cb7694aca2837ead4a9071d84845346c8173ee6`.
 #pragma once
 
 #include <functional>
@@ -23,6 +23,8 @@ class FakeUiGuis final : public haylen::ui::GuisProvider {
         std::function<void(HaylenHandle gui)> show;
         std::function<void(HaylenHandle gui)> hide;
         std::function<bool(HaylenHandle gui)> isVisible;
+        std::function<void(HaylenHandle gui, haylen::ui::GuiAnchorClient anchor)> setAnchor;
+        std::function<void(HaylenHandle gui)> clearAnchor;
         std::function<HaylenHandle(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner)> listen;
         std::function<void(HaylenHandle listener)> removeListener;
         std::function<haylen::math::Rect2D(HaylenHandle gui, std::string_view node)> getBounds;
@@ -94,6 +96,20 @@ class FakeUiGuis final : public haylen::ui::GuisProvider {
             return answers.isVisible(gui);
         }
         return {};
+    }
+
+    void setAnchor(HaylenHandle gui, haylen::ui::GuiAnchorClient anchor) override {
+        calls.emplace_back("setAnchor");
+        if (answers.setAnchor) {
+            answers.setAnchor(gui, anchor);
+        }
+    }
+
+    void clearAnchor(HaylenHandle gui) override {
+        calls.emplace_back("clearAnchor");
+        if (answers.clearAnchor) {
+            answers.clearAnchor(gui);
+        }
     }
 
     [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {

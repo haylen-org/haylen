@@ -12,6 +12,13 @@
 
 namespace haylen::ui {
 
+void Surface::describe(core::TypeBuilder<Surface>& type) {
+    type.name("Surface");
+    type.property<&Surface::isClosed>("closed", {.flags = {.inspect = true}});
+    type.property<&Surface::getScale>("scale", {.flags = {.inspect = true}});
+    type.property<&Surface::isVisible, &Surface::setVisible>("visible", {.flags = {.inspect = true}});
+}
+
 Surface::Surface(graphics::Device& device, const Options& value) : graphics(device), options(value) {
     checkOptions(options);
     target = createTarget();

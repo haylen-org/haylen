@@ -192,6 +192,129 @@
       ]
     },
     {
+      "name": "GuiPanels3D",
+      "kind": "singleton",
+      "documentation": "The panels of 3D worlds that show GUIs, such as the screen of a machine or a menu in the room of the player. A panel is the component `guiPanel3d` of a node, which `haylen.nodes.Trees` adds with its size in meters and moves with its node, and its GUIs mount on the surface of the panel through `haylen.ui.Guis`. The panel hands its surface the pointers that the camera of the view and the hands of XR aim at it.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "structs": [
+        {
+          "name": "Hit",
+          "documentation": "Where a ray meets a panel.",
+          "fields": [
+            {
+              "name": "hit",
+              "type": "bool",
+              "documentation": "Whether the ray meets the front of the panel."
+            },
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "The point of the surface, in units of the UI from its top left corner."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getSurface",
+          "documentation": "Returns the surface of the panel of a node. The surface closes with the component. Fails with `notFound` for a node without the component `guiPanel3d` and in an app without the UI.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` takes it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for a handle that stays until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<ui.Surfaces.Surface>",
+            "documentation": "The surface, which the caller releases."
+          }
+        },
+        {
+          "name": "findPoint",
+          "documentation": "Returns the point of the surface where a ray of the world meets the front of a panel, for a pointer that a plugin aims itself, which `sendPointer` of `haylen.ui.Surfaces` takes.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` takes it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            },
+            {
+              "name": "origin",
+              "type": "vec3",
+              "documentation": "Where the ray starts in the world, in meters."
+            },
+            {
+              "name": "direction",
+              "type": "vec3",
+              "documentation": "The direction of the ray."
+            }
+          ],
+          "returns": {
+            "type": "struct<Hit>",
+            "documentation": "Where the ray meets the panel."
+          }
+        },
+        {
+          "name": "getWorldPoint",
+          "documentation": "Returns where a point of the surface of a panel lies in the world, in meters.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` takes it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            },
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "The point of the surface, in units of the UI from its top left corner."
+            }
+          ],
+          "returns": {
+            "type": "vec3",
+            "documentation": "The point in the world."
+          }
+        }
+      ]
+    },
+    {
       "name": "Materials3D",
       "kind": "singleton",
       "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.",

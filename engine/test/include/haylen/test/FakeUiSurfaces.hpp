@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a9d7603a59d62e536abdc9839e92428e741a319989779430aef23d30f4091c8d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `18dafeb7103a457a040e5f5b10f5a9a9e52c45f83993d08ce4b7a3d4751e84e3`.
 #pragma once
 
 #include <functional>
@@ -17,6 +17,8 @@ class FakeUiSurfaces final : public haylen::ui::SurfacesProvider {
         std::function<HaylenHandle(HaylenOwner owner, std::uint32_t output, const haylen::ui::SurfacesClient::OutputOptions& options)> createOnOutput;
         std::function<void(HaylenHandle surface, const haylen::ui::SurfacesClient::Options& options)> reshape;
         std::function<haylen::ui::SurfacesClient::Description(HaylenHandle surface)> describe;
+        std::function<HaylenInstance(HaylenHandle surface)> getInstance;
+        std::function<HaylenHandle(HaylenInstance instance, HaylenOwner owner)> fromInstance;
         std::function<HaylenHandle(HaylenHandle surface, HaylenOwner owner)> getTarget;
         std::function<void(HaylenHandle surface, HaylenHandle target)> setSharedTarget;
         std::function<void(HaylenHandle surface)> show;
@@ -57,6 +59,22 @@ class FakeUiSurfaces final : public haylen::ui::SurfacesProvider {
         calls.emplace_back("describe");
         if (answers.describe) {
             return answers.describe(surface);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle surface) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(surface);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) override {
+        calls.emplace_back("fromInstance");
+        if (answers.fromInstance) {
+            return answers.fromInstance(instance, owner);
         }
         return {};
     }

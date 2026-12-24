@@ -1276,6 +1276,152 @@
       ]
     },
     {
+      "name": "GuiAnchor",
+      "documentation": "Places a GUI on the screen in every frame from something the UI knows nothing of, such as a point of a world that a camera sees or a place on a map. The function `setAnchor` of `haylen.ui.Guis` gives one to a GUI.",
+      "lua": {
+        "module": "haylen.plugins"
+      },
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "What the UI knows of the frame.",
+          "fields": [
+            {
+              "name": "display",
+              "type": "rect",
+              "documentation": "The whole visible screen in units of the UI."
+            },
+            {
+              "name": "safe",
+              "type": "rect",
+              "documentation": "The safe area in units of the UI, without the lift of the on-screen keyboard."
+            },
+            {
+              "name": "number",
+              "type": "u64",
+              "documentation": "The number of the frame, which grows by one each frame the UI draws."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds of real time since the frame before."
+            }
+          ]
+        },
+        {
+          "name": "Leader",
+          "documentation": "A line with a dot at its end from the pivot of the GUI to a point, such as the part that a label above it names, which the UI draws under the GUI while the GUI shows by its point.",
+          "fields": [
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "Where the line ends, in units of the UI."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the line, or a color with an alpha of 0 for the text color of the theme."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of the line in units of the UI, or 0 for no line."
+            }
+          ]
+        },
+        {
+          "name": "Spot",
+          "documentation": "Where the GUI goes in the frame. Every field counts, so a GUI at its own size has a scale and an opacity of 1.",
+          "fields": [
+            {
+              "name": "visible",
+              "type": "bool",
+              "documentation": "Whether the GUI shows."
+            },
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "The point that the pivot of the GUI sits on, in units of the UI. A point behind the viewer lies far past the edge in the direction the viewer would turn to see it."
+            },
+            {
+              "name": "pivot",
+              "type": "vec2",
+              "documentation": "The pivot as a share of the size of the GUI from its top left corner, so (0.5, 1) puts the middle of its bottom edge on the point."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The scale that the GUI draws at around its pivot."
+            },
+            {
+              "name": "opacity",
+              "type": "f32",
+              "documentation": "The opacity of the GUI, from 0 to 1."
+            },
+            {
+              "name": "distance",
+              "type": "f32",
+              "documentation": "The distance from the viewer, by which nearer GUIs draw over farther ones."
+            },
+            {
+              "name": "clampToScreen",
+              "type": "bool",
+              "documentation": "Whether the GUI stays inside its area within the safe area and slides along the edge toward a point outside it."
+            },
+            {
+              "name": "arrow",
+              "type": "bool",
+              "documentation": "Whether a GUI on the edge shows an arrow toward its point."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The part of the screen that the viewer covers, such as one half of a split screen, which cuts the GUI, or an empty rectangle for the whole screen."
+            },
+            {
+              "name": "moving",
+              "type": "bool",
+              "documentation": "Whether the anchor still moves by itself, such as one that fades, and needs the next frame."
+            },
+            {
+              "name": "leader",
+              "type": "struct<Leader>",
+              "documentation": "The line that joins the GUI to the point it names."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "locate",
+          "documentation": "Returns where the GUI goes. The UI asks once or more in each frame it draws, always with the same number within one frame.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The frame."
+            }
+          ],
+          "returns": {
+            "type": "struct<Spot>",
+            "documentation": "Where the GUI goes."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the anchor, which places the GUI no more.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
       "lua": {
@@ -2703,6 +2849,43 @@
           }
         },
         {
+          "name": "setAnchor",
+          "documentation": "Has an anchor place a GUI from the next frame on, such as a name over a character of a world or a note on a map, in place of its placement. An anchored GUI draws at the size that its root measures, under the other GUIs of its layer. Fails with `invalid` for a GUI that a screen of the navigation shows.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "anchor",
+              "type": "object<GuiAnchor>",
+              "taken": true,
+              "documentation": "The anchor, which the GUI releases once another anchor takes its place, `clearAnchor` lets it go or the GUI ends."
+            }
+          ]
+        },
+        {
+          "name": "clearAnchor",
+          "documentation": "Lets the anchor of a GUI go, so the GUI lays out in its placement again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            }
+          ]
+        },
+        {
           "name": "listen",
           "documentation": "Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted.",
           "thread": "frame",
@@ -3020,6 +3203,50 @@
           ],
           "returns": {
             "type": "struct<Description>",
+            "documentation": "The surface."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a surface as an object of the registered type `Surface`, which reaches a script as the surface itself.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The surface, which stays valid while the handle does."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Takes a surface that a script or another plugin hands over as an object of the registered type `Surface`, and shares it. The end of the handle leaves a shared surface open. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The surface."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for a handle that stays until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<Surface>",
             "documentation": "The surface."
           }
         },

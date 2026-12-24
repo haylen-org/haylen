@@ -14,8 +14,11 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/test/FakeUiGuiAnchor.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -120,6 +123,24 @@ TEST_F(GuisServiceTest, ReleasesTheListenersOfAGuiThatUnmounts) {
 
     guis.unmount(form);
     EXPECT_EQ(heard.use_count(), 1);
+}
+
+// A plugin places a GUI itself in every frame, and the GUI releases the anchor once it lets it go and also when it refuses it.
+TEST_F(GuisServiceTest, AnAnchorOfAPluginPlacesTheGui) {
+    const HaylenHandle tag = guis.mount(toVariant(R"({"kind": "button", "id": "tag", "text": "Tag", "width": 100, "height": 40})"), {.placement = Placement::Screen});
+    test::FakeUiGuiAnchor anchor;
+    int released = 0;
+    anchor.answers.locate = [](const GuiAnchorClient::Frame&) { return GuiAnchorClient::Spot{.visible = true, .point = {400.0F, 300.0F}, .pivot = {0.5F, 1.0F}, .scale = 1.0F, .opacity = 1.0F}; };
+    anchor.answers.release = [&released] { ++released; };
+    guis.setAnchor(tag, anchor.getClient());
+    frames(2);
+    EXPECT_EQ(guis.getBounds(tag, "tag"), (math::Rect2D{350.0F, 260.0F, 100.0F, 40.0F}));
+
+    guis.clearAnchor(tag);
+    EXPECT_EQ(released, 1);
+    guis.unmount(tag);
+    EXPECT_THROW(guis.setAnchor(tag, anchor.getClient()), core::ContractError);
+    EXPECT_EQ(released, 2);
 }
 
 TEST_F(GuisServiceTest, FocusesANodeAndHidesTheGui) {

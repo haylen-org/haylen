@@ -22,7 +22,7 @@ namespace haylen::ui {
 
 class Ui;
 
-// The provider of `haylen.ui.Surfaces`, which makes the surfaces of plugins of any language in the UI, the same ones that C++ and scripts make. A surface closes with its handle, whoever ends it.
+// The provider of `haylen.ui.Surfaces`, which makes the surfaces of plugins of any language in the UI, the same ones that C++ and scripts make, and shares the ones that others made. A surface that the service made closes with its handle, whoever ends it.
 class SurfacesService final : public SurfacesProvider {
   public:
     explicit SurfacesService(Ui& owner) noexcept : ui(owner) {}
@@ -35,6 +35,8 @@ class SurfacesService final : public SurfacesProvider {
     [[nodiscard]] HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) override;
     void reshape(HaylenHandle surface, const SurfacesClient::Options& options) override;
     [[nodiscard]] SurfacesClient::Description describe(HaylenHandle surface) override;
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle surface) override;
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) override;
     [[nodiscard]] HaylenHandle getTarget(HaylenHandle surface, HaylenOwner owner) override;
     void setSharedTarget(HaylenHandle surface, HaylenHandle target) override;
     void show(HaylenHandle surface) override;
@@ -48,8 +50,15 @@ class SurfacesService final : public SurfacesProvider {
     [[nodiscard]] Surface& get(HaylenHandle surface) const;
 
   private:
+    // A surface of a handle, which the service made or only shares.
+    struct Entry {
+        std::shared_ptr<Surface> surface;
+        bool made = false;
+    };
+
     [[nodiscard]] static Surface::Options toOptions(const SurfacesClient::Options& options);
     [[nodiscard]] static PointerEvent toPointer(const LayerClient::Pointer& pointer);
+    static void leave(const Entry& entry) noexcept;
     static void setLabels(Surface& surface, std::string_view name, bool decorative);
 
     // Runs the call and fails as invalid with the sentence of the UI for what the UI refuses, such as a side without pixels or a new size for the surface of an output.
@@ -58,7 +67,7 @@ class SurfacesService final : public SurfacesProvider {
     Ui& ui;
     core::Engine* engine = nullptr;
     graphics::RenderTargetsClient targets;
-    core::OwnedEntries<std::shared_ptr<Surface>> surfaces{[](const std::shared_ptr<Surface>& surface) { surface->close(); }};
+    core::OwnedEntries<Entry> surfaces{[](const Entry& entry) { leave(entry); }};
 };
 
 } // namespace haylen::ui

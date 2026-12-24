@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include "core/VariantJson.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -10,6 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/RenderTargetsClient.hpp"
@@ -20,7 +22,9 @@
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/Placement.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "platform/OutputReport.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/UiFixture.hpp"
@@ -134,6 +138,20 @@ TEST_F(SurfacesServiceTest, AGuiShowsOnAnOutputWithTheInputOfItsWindow) {
     outputs.close(output);
     frames(1);
     EXPECT_EQ(refusalOf([&] { static_cast<void>(surfaces.describe(surface)); }), HAYLEN_RESULT_STALE);
+}
+
+// A plugin mounts a GUI on a surface that the app hands it, and the surface stays with the app once the plugin lets it go.
+TEST_F(SurfacesServiceTest, SharesASurfaceOfTheApp) {
+    const std::shared_ptr<Surface> board = getUi().createSurface({.width = 300, .height = 200});
+    const std::uint32_t type = getEngine().getTypes().get<Surface>().getId();
+    surface = surfaces.fromInstance({.type = type, .pointer = board.get()}, 0);
+    mountButton();
+    EXPECT_TRUE(press(guis.getBounds(panel, "open").getCenter()));
+    EXPECT_EQ(surfaces.getInstance(surface).pointer, board.get());
+
+    surfaces.release(surface);
+    EXPECT_FALSE(board->isClosed());
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(surfaces.fromInstance({.type = type + 1, .pointer = board.get()}, 0)); }), HAYLEN_RESULT_INVALID);
 }
 
 TEST_F(SurfacesServiceTest, RefusesWhatNoSurfaceTakes) {

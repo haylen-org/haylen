@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `77dcfef3b4e2b25256866e280f3a40db8788f6753fb318061102be55bc75d028`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e546b116bec7704b29533f4d21334573e9e15fb317c26ef96092846964710635`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -168,6 +168,16 @@ typedef struct HaylenGraphics3DCameraControl3DInput {
 
 // The id of the type of `HaylenGraphics3DCameraControl3DInput`, the hash of `haylen.graphics3d.CameraControl3D.Input`.
 static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE = 0xFEFF6F6792BEBDAFULL;
+
+// Where a ray meets a panel.
+typedef struct HaylenGraphics3DGuiPanels3DHit {
+    HaylenStruct header;
+    bool hit;
+    HaylenVec2 point;
+} HaylenGraphics3DGuiPanels3DHit;
+
+// The id of the type of `HaylenGraphics3DGuiPanels3DHit`, the hash of `haylen.graphics3d.GuiPanels3D.Hit`.
+static const uint64_t HAYLEN_GRAPHICS3D_GUI_PANELS3D_HIT_TYPE = 0x9F9C2DE80CED5A46ULL;
 
 // How light reaches a surface.
 enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LAMBERT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_BLINN_PHONG = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_TOON = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_HAIR = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_SHADOW_ONLY = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_NORMAL = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DEPTH = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_DISTANCE = 9 };
@@ -426,6 +436,19 @@ typedef struct HaylenGraphics3DCameraControls3DTable {
     // Finds the kind of a name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenGraphics3DCameraControls3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DGuiPanels3DTable`.
+static const char HAYLEN_GRAPHICS3D_GUI_PANELS3D_SERVICE[] = "haylen.graphics3d.GuiPanels3D";
+
+// The panels of 3D worlds that show GUIs, such as the screen of a machine or a menu in the room of the player. A panel is the component `guiPanel3d` of a node, which `haylen.nodes.Trees` adds with its size in meters and moves with its node, and its GUIs mount on the surface of the panel through `haylen.ui.Guis`. The panel hands its surface the pointers that the camera of the view and the hands of XR aim at it.
+typedef struct HaylenGraphics3DGuiPanels3DTable {
+    // Returns the surface of the panel of a node. The surface closes with the component. Fails with `notFound` for a node without the component `guiPanel3d` and in an app without the UI.
+    HaylenResult (*getSurface)(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns the point of the surface where a ray of the world meets the front of a panel, for a pointer that a plugin aims itself, which `sendPointer` of `haylen.ui.Surfaces` takes.
+    HaylenResult (*findPoint)(void* self, uint64_t tree, uint64_t node, HaylenVec3 origin, HaylenVec3 direction, HaylenGraphics3DGuiPanels3DHit* result, HaylenError* error);
+    // Returns where a point of the surface of a panel lies in the world, in meters.
+    HaylenResult (*getWorldPoint)(void* self, uint64_t tree, uint64_t node, HaylenVec2 point, HaylenVec3* result, HaylenError* error);
+} HaylenGraphics3DGuiPanels3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMaterials3DTable`.
 static const char HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE[] = "haylen.graphics3d.Materials3D";

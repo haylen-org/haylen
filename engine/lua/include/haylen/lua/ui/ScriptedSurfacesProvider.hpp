@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1a7c90f0fe5bd26c281f41d60cce69bd1244ec6a554008ef07f5c21f5b45338e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be3d0f947e41c140f59d1250bb3a9c69dae6e1dae9b04a15c31e22510787c26d`.
 #pragma once
 
 #include <cstddef>
@@ -72,6 +72,31 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
             haylen::lua::Stack::push(L, surface);
             callMethod(L, 1, 1);
             result = readUiSurfacesDescription(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle surface) override {
+        HaylenInstance result{};
+        // clang-format off
+        runMethod("getInstance", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, surface);
+            callMethod(L, 1, 1);
+            result = haylen::lua::ContractValues::readInstance(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("fromInstance", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushInstance(L, instance);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
         // clang-format on
         return result;

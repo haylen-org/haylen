@@ -10,9 +10,11 @@
 #include <utility>
 #include <vector>
 
+#include "core/VariantJson.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
+#include "haylen/3d/graphics/GuiPanels3DClient.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -20,6 +22,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -39,6 +42,7 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -373,6 +377,33 @@ TEST_F(GuiPanel3DTest, FollowsItsNodeAsAComponent) {
     node.setEnabled(true);
     frames(2);
     EXPECT_EQ(world->size(), 1U);
+}
+
+// A plugin of any language mounts a GUI on the panel of a node that it names by its keys.
+TEST_F(GuiPanel3DTest, TakesTheGuisOfPluginsThroughTheContract) {
+    const std::shared_ptr<nodes::World> nodesWorld = getEngine().getService<nodes::NodesPlugin>().createWorld();
+    world = graphics().getRenderWorld(*nodesWorld);
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+    const nodes3d::Node3D bare = tree->add({});
+    nodes3d::Node3D node = tree->add({});
+    const std::shared_ptr<GuiPanel3D> panel = graphics().getGuiPanel(node.addComponent(graphics().getGuiPanelType(), {{"size", {1.0, 0.5}}}));
+    const auto panels = getEngine().findClient<GuiPanels3DClient>();
+    const auto guis = getEngine().findClient<ui::GuisClient>();
+
+    const HaylenHandle surface = panels.getSurface(tree->getKey(), node.getKey(), 0);
+    const HaylenHandle buttons = guis.mount(core::VariantJson::fromJson(core::Json::parse(kTwoButtons)), {.surface = surface});
+    frames(4);
+    const math::Vec2 one = guis.getBounds(buttons, "one").getCenter();
+    const math::Vec3 toward = panels.getWorldPoint(tree->getKey(), node.getKey(), one) - camera.position;
+    const GuiPanels3DClient::Hit met = panels.findPoint(tree->getKey(), node.getKey(), camera.position, toward);
+    EXPECT_TRUE(met.hit);
+    EXPECT_NEAR(met.point.x, one.x, 0.01F);
+    EXPECT_FALSE(panels.findPoint(tree->getKey(), node.getKey(), camera.position, {0.0F, 1.0F, 0.0F}).hit);
+    const std::optional<math::Vec2> shown = panel->getScreenPoint(one);
+    ASSERT_TRUE(shown.has_value());
+    click(*shown - getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
+    EXPECT_EQ(findLastEvent("click").id, "one");
+    EXPECT_THROW(static_cast<void>(panels.getSurface(tree->getKey(), bare.getKey(), 0)), core::ContractError);
 }
 
 // A session whose runtime composes layers shows the panel as a layer, whose instance stands in the world for the rays even before the panel drew there, and the panel is back in the world without the layer, under a runtime that composes none and once the session ended.

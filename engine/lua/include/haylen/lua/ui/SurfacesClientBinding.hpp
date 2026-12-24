@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c24ea00f152e1962975d47252a95c87f96bdce794143bdf4d34ba18f9b69fa3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfe4c5f07b7fe431e7fb9521c3b1f126b080d4608d7542c949f6713a67d95d37`.
 #pragma once
 
 #include <array>
@@ -23,11 +23,13 @@ class SurfacesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 13> methods{{
+        static constexpr std::array<luaL_Reg, 15> methods{{
             {"create", &create},
             {"createOnOutput", &createOnOutput},
             {"reshape", &reshape},
             {"describe", &describe},
+            {"getInstance", &getInstance},
+            {"fromInstance", &fromInstance},
             {"getTarget", &getTarget},
             {"setSharedTarget", &setSharedTarget},
             {"show", &show},
@@ -91,6 +93,31 @@ class SurfacesClientBinding final {
             const auto surface = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto result = client.describe(surface);
             pushUiSurfacesDescription(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getInstance(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::SurfacesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto surface = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getInstance(surface);
+            haylen::lua::ContractValues::pushInstance(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int fromInstance(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::SurfacesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto instance = haylen::lua::ContractValues::readInstance(L, 2);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            const auto result = client.fromInstance(instance, owner);
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on
