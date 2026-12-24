@@ -557,6 +557,14 @@ TEST_F(WebTransportSessionTest, HandsTheAppTheReasonOfTheServerThatClosedTheSess
     EXPECT_FALSE(transports.isOpen());
 }
 
+// The peer of a script goes only as the Lua state closes, after the platform let go of its connections.
+TEST_F(WebTransportSessionTest, LetsTheConnectionGoBeforeItsPeer) {
+    const auto [session, peer] = open();
+    session->detach();
+    EXPECT_FALSE(transports.isOpen());
+    EXPECT_TRUE(readPeer(peer).empty());
+}
+
 TEST_F(WebTransportSessionTest, EndsTheSessionOnBytesThatTheFramingRefuses) {
     const auto [session, peer] = open();
     transports.sendRaw(Transports::kOrderedStream, {std::byte{0x01}, std::byte{0x09}, std::byte{0x41}});

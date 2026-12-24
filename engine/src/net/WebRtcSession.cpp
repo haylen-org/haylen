@@ -287,14 +287,18 @@ void WebRtcSession::disconnect(std::uint32_t player) {
 
 // Every player that the peer reaches hears its connection close, and destroying the provider ends the peer, which makes no call after that.
 void WebRtcSession::remove() {
+    detach();
+    arrivals = {};
+    notices = {};
+    provider.reset();
+}
+
+void WebRtcSession::detach() noexcept {
     for (auto& [player, link] : links) {
         link.connection.release();
     }
 
     links.clear();
-    arrivals = {};
-    notices = {};
-    provider.reset();
 }
 
 } // namespace haylen::net

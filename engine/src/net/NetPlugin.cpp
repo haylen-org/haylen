@@ -340,6 +340,18 @@ void NetPlugin::stop(core::Engine&) {
         }
     }
 
+    for (const std::weak_ptr<WebRtcSession>& session : webRtcSessions) {
+        if (const std::shared_ptr<WebRtcSession> held = session.lock()) {
+            held->detach();
+        }
+    }
+
+    for (const std::weak_ptr<WebTransportSession>& session : webTransportSessions) {
+        if (const std::shared_ptr<WebTransportSession> held = session.lock()) {
+            held->detach();
+        }
+    }
+
     transports->stop();
     matchmakers->stop();
     authenticators->stop();

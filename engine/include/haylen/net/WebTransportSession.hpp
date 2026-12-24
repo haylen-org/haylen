@@ -83,6 +83,9 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
         return !notices.waiting.empty() || !arrivals.waiting.empty();
     }
 
+    // Lets go of the connection at once, which the owner of the service does before the service ends, such as an engine that stops. The peer reaches no player after.
+    void detach() noexcept;
+
   private:
     friend class WebTransportPeer;
 

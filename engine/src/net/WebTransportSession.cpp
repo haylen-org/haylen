@@ -312,6 +312,13 @@ void WebTransportSession::disconnect(std::uint32_t player) {
 
 // The server hears the session close, and destroying the provider ends the peer, which makes no call after that.
 void WebTransportSession::remove() {
+    detach();
+    arrivals = {};
+    notices = {};
+    provider.reset();
+}
+
+void WebTransportSession::detach() noexcept {
     if (connected) {
         connection.release();
         connected = false;
@@ -319,9 +326,6 @@ void WebTransportSession::remove() {
 
     closed = true;
     joined = false;
-    arrivals = {};
-    notices = {};
-    provider.reset();
 }
 
 } // namespace haylen::net
