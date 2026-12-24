@@ -41,6 +41,8 @@ final class HaylenPlugins {
         private boolean checked;
         private boolean stopped;
         private final AtomicInteger starts = new AtomicInteger();
+        // What the plugins asked for while they start, which runs once all of them did, or `null` while none starts.
+        private List<Runnable> waiting;
     }
 
     private HaylenPlugins() {}
@@ -51,6 +53,11 @@ final class HaylenPlugins {
 
     // Creates the class of every plugin of `haylen-plugins.json` and starts it in its load order, where every plugin follows the plugins it depends on. A class that cannot be created, or a start that fails, is logged and leaves its plugin out with what it added, so the app runs without its native part.
     static void load(Application application) {
+        State state = state();
+        synchronized (state) {
+            state.waiting = new ArrayList<>();
+        }
+
         List<Loaded> all = new ArrayList<>();
         for (Map.Entry<String, JSONObject> declared : readDeclared(application).entrySet()) {
             String id = declared.getKey();
@@ -79,9 +86,30 @@ final class HaylenPlugins {
             all.add(new Loaded(plugin, context));
         }
 
+        List<Runnable> waited;
+        synchronized (state) {
+            state.loaded = Collections.unmodifiableList(all);
+            state.started = true;
+            waited = state.waiting;
+            state.waiting = null;
+        }
+
+        for (Runnable task : waited) {
+            task.run();
+        }
+    }
+
+    // Runs the task at once, or on the main thread once every plugin started while they start.
+    static void runOnceStarted(Runnable task) {
         State state = state();
-        state.loaded = Collections.unmodifiableList(all);
-        state.started = true;
+        synchronized (state) {
+            if (state.waiting != null) {
+                state.waiting.add(task);
+                return;
+            }
+        }
+
+        task.run();
     }
 
     // Called on the main thread when an activity is created. A manifest without the provider, which only an app that was not prepared by the tooling has, leaves the plugins of `haylen-plugins.json` without their start, which the log tells once.

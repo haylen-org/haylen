@@ -44,15 +44,15 @@ final class HaylenEngine {
         return state().application;
     }
 
-    // Keeps the engine of the process running for the reason, also without an activity, until the hold is released.
+    // Keeps the engine of the process running for the reason, also without an activity, until the hold is released. A hold that a plugin makes in its start begins once every plugin started, since the library asks for the plugins of the app as it loads and the app calls them from its first frame.
     static HaylenEngineHold hold(Context context, String reason) {
         if (reason == null || reason.isEmpty()) {
             throw new IllegalArgumentException("A hold of the engine needs a reason, the word that tells the app why it runs, such as \"car\".");
         }
 
-        load(context);
-        HaylenPlugins.appStarting(context);
-        return new HaylenRuntimeEngineHold(nativeHold(reason.getBytes(StandardCharsets.UTF_8)));
+        HaylenRuntimeEngineHold hold = new HaylenRuntimeEngineHold();
+        HaylenPlugins.runOnceStarted(() -> hold.begin(context, reason));
+        return hold;
     }
 
     private static State state() {
@@ -75,6 +75,4 @@ final class HaylenEngine {
     }
 
     private static native void nativeContext(Object assets, byte[] filesFolder);
-
-    private static native long nativeHold(byte[] reason);
 }

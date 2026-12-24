@@ -308,7 +308,7 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenEngine_nativeContext(JNIEnv* env, j
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Context>().set(*env, assets, haylen::platform::android::Jni::toString(*env, filesFolder)); });
 }
 
-JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenEngine_nativeHold(JNIEnv* env, jclass, jbyteArray reason) {
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeEngineHold_nativeHold(JNIEnv* env, jclass, jbyteArray reason) {
     return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::android::Runtime::hold(haylen::platform::android::Jni::toString(*env, reason)); });
 }
 

@@ -7,7 +7,7 @@ import androidx.activity.result.contract.ActivityResultContract;
 import androidx.appcompat.app.AppCompatActivity;
 import org.json.JSONObject;
 
-// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, the requirements it checks in the project of the app and the running activity. Methods, events, screens, streams and displays take the id of the plugin in front of their names, so `addHandler("show", ...)` answers `<id>.show`. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, while the activity and the overlay belong to the main thread.
+// What the runtime gives the native part of a plugin, once per plugin: its id, its parameters from `haylen.json` with the defaults of `plugin.json`, its overlay, the requirements it checks in the project of the app and the running activity. Methods, events, screens, streams and displays take the id of the plugin in front of their names, so `addHandler("show", ...)` answers `<id>.show`. Adding handlers and screens, emitting, covering, checking requirements and opening streams work from any thread, while the activity and the overlay belong to the main thread. A stream opens once the native library of the app loaded, which the first activity or the first hold of the engine does, so a plugin opens its streams when the app asks for them and not in its start, where both functions throw an `IllegalStateException`.
 public interface HaylenPluginContext {
     String id();
 
@@ -63,7 +63,7 @@ public interface HaylenPluginContext {
 
     void uncoverApp();
 
-    // Keeps the engine of the process running for the reason, such as `car`, until the hold is released, also while no activity shows the app, and starts the app without an activity when none runs, such as for a service that a car binds to. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process: the plugin keeps it the way Android offers, such as a bound or foreground service. Throws an `IllegalArgumentException` for an empty reason.
+    // Keeps the engine of the process running for the reason, such as `car`, until the hold is released, also while no activity shows the app, and starts the app without an activity when none runs, such as for a service that a car binds to. A hold that a plugin makes in its start begins once every plugin started. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process: the plugin keeps it the way Android offers, such as a bound or foreground service. Throws an `IllegalArgumentException` for an empty reason.
     HaylenEngineHold holdEngine(String reason);
 
     // Starts the task `name` that the system woke the app for in the background, such as the unique name of a work of WorkManager, with the seconds that the system gives it, and holds the engine for it, which starts the app without an activity when none runs, so the app runs `source/background.lua` where it has it and hears `backgroundTaskStarted`. The finish runs on the frame thread of the engine once the app finished the task or its seconds passed, with `false` for work that failed or ran too long, and tells the system, such as with the result of the `Worker`.
