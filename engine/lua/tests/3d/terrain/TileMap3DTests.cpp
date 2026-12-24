@@ -55,9 +55,9 @@ TEST_F(TileMap3DTest, EditsAndReadsCells) {
         return turns .. ' ' .. up .. ' ' .. tostring(map:placement({1, 2, 3}) == m.compose({1.5, 2, 3.5}))
     )"), "3 forward true");
     // clang-format on
-    EXPECT_EQ(failure("map:setTile({0, 0, 0}, 'lava')"), "The tileset has no tile named \"lava\".");
+    EXPECT_EQ(failure("map:setTile({0, 0, 0}, 'lava')"), "test:1: The tileset has no tile named \"lava\".");
     EXPECT_NE(failure("map:setTile({0.5, 0, 0}, 0)").find("whole numbers"), std::string::npos);
-    EXPECT_EQ(failure("terrain3d.newTileMap({tileset = tileset, size = 2})"), "Unknown option \"size\".");
+    EXPECT_EQ(failure("terrain3d.newTileMap({tileset = tileset, size = 2})"), "test:1: Unknown option \"size\".");
 }
 
 // A click of a person puts the next block where the ray says, in the space of the world.
@@ -105,7 +105,7 @@ TEST_F(TileMap3DTest, ChangesATileInPlace) {
         return changed.friction .. ' ' .. changed.collider .. ' ' .. tostring(changed.mesh.vertexCount == block.vertexCount) .. ' ' .. tostring(changed.materials[1] == stone) .. ' ' .. tileset:addTile({name = 'gap'}) .. ' ' .. tostring(tileset:findTile('door')) .. ' ' .. map.tileset.tileCount .. ' ' .. tostring(map.tileset == tileset)
     )"), "0.25 mesh true true 2 nil 3 true");
     // clang-format on
-    EXPECT_EQ(failure("tileset:addTile({name = 'door', node = 'door'})"), "The options \"node\", \"colliderNode\" and \"navigationNode\" name nodes of the option \"model\", which the tile lacks.");
+    EXPECT_EQ(failure("tileset:addTile({name = 'door', node = 'door'})"), "test:1: The options \"node\", \"colliderNode\" and \"navigationNode\" name nodes of the option \"model\", which the tile lacks.");
 }
 
 // A map joins into meshes at once or on a worker, whose promise answers the same pieces.
@@ -126,6 +126,7 @@ TEST_F(TileMap3DTest, DrawsAndCollidesThroughTheComponentOfANode) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         world = require('haylen.nodes').newWorld()
+        physics = require('haylen.physics3d').world(world)
         node = require('haylen.nodes3d').tree(world):add({position = {100, 2, 0}})
         level = node:addComponent('tileMap3d')
         local empty = tostring(terrain3d.tileMap(level))
@@ -135,7 +136,7 @@ TEST_F(TileMap3DTest, DrawsAndCollidesThroughTheComponentOfANode) {
     )"), "nil true Vec3(100.5, 2.5, 0.5)");
     fixture.frames(1);
     EXPECT_EQ(lua(R"(
-        local hit = require('haylen.physics3d').world(world):raycast(m.ray3d({100.5, 30, 0.5}, {0, -1, 0}))
+        local hit = physics:raycast(m.ray3d({100.5, 30, 0.5}, {0, -1, 0}))
         local bodies = terrain3d.bodies(level)
         terrain3d.setTileMap(level, nil)
         return tostring(math.abs(hit.point.y - 3) < 0.01) .. ' ' .. #bodies .. ' ' .. tostring(bodies[1] == hit.body) .. ' ' .. tostring(terrain3d.tileMap(level))

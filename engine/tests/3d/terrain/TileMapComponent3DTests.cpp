@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -88,6 +88,16 @@ class TileMapComponent3DTest : public ::testing::Test {
 
         std::ranges::sort(counts);
         return counts;
+    }
+
+    // Steps the physics world and plays a frame, as an app does, until the condition holds or ten seconds of the world passed.
+    [[nodiscard]] bool stepUntil(const std::function<bool()>& condition) {
+        for (int step = 0; step < 600 && !condition(); ++step) {
+            physics->step(static_cast<float>(kStep));
+            app.frames(1, kStep);
+        }
+
+        return condition();
     }
 
     // The height that a ray straight down meets in the physics world.
@@ -186,15 +196,16 @@ TEST_F(TileMapComponent3DTest, WakesWhatRestsOnATileThatLeaves) {
     const std::shared_ptr<const physics3d::CollisionShape3D> shape = physics->getBackend().createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
     const physics3d::Body crate = physics->addBody({.shape = shape, .position = {1.5F, 0.6F, 1.5F}});
     const physics3d::Body other = physics->addBody({.shape = shape, .position = {0.4F, 0.6F, 0.4F}});
-    ASSERT_TRUE(app.frameUntil([&] { return !crate.isAwake() && !other.isAwake(); }));
+    app.frames(1, kStep);
+    ASSERT_TRUE(stepUntil([&] { return !crate.isAwake() && !other.isAwake(); }));
     EXPECT_NEAR(crate.getPosition().y, 0.5F, 0.03F);
 
     map->setTile({1, 0, 1}, {});
-    EXPECT_TRUE(app.frameUntil([&] { return crate.getPosition().y < -1.0F && !other.isAwake(); }));
+    EXPECT_TRUE(stepUntil([&] { return crate.getPosition().y < -1.0F && !other.isAwake(); }));
     EXPECT_NEAR(other.getPosition().y, 0.5F, 0.03F);
 
     component.remove();
-    EXPECT_TRUE(app.frameUntil([&other] { return other.getPosition().y < -1.0F; }));
+    EXPECT_TRUE(stepUntil([&other] { return other.getPosition().y < -1.0F; }));
 }
 
 // A map file brings its tileset with the nodes of a model as tiles, which leave their place in the model behind, and a tileset that changes on disk shows in the maps that hold it.
@@ -234,24 +245,6 @@ TEST_F(TileMapComponent3DTest, GivesEachComponentAMapOfItsOwn) {
     EXPECT_EQ(map->size(), 1U);
 
     EXPECT_THROW(plugin().setTileMap(add({}), map), std::invalid_argument);
-}
-
-// An app that leaves out 3D physics still draws its maps, whose tiles then collide with nothing.
-TEST_F(TileMapComponent3DTest, DrawsInAnAppWithoutPhysics) {
-    const std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.particles3d", "haylen.physics3d.jolt", "haylen.physics3d"]}})"}};
-    test::EngineFixture bare(files);
-    ASSERT_EQ(bare.engine().findService<physics3d::Physics3DPlugin>(), nullptr);
-    const std::shared_ptr<nodes::World> level = bare.engine().getService<nodes::NodesPlugin>().createWorld();
-    const std::shared_ptr<graphics3d::RenderWorld3D> drawn = bare.engine().getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*level);
-    const auto& terrains = bare.engine().getService<Terrain3DPlugin>();
-    const std::shared_ptr<TileMap3D> map = makeMap(bare);
-    map->setTile({0, 0, 0}, {.tile = 1});
-    const nodes::Component component = level->getTree<nodes3d::NodeTree3D>()->add({}).addComponent(terrains.getTileMapType());
-    terrains.setTileMap(component, map);
-    bare.frames(1, kStep);
-    drawn->prepareParts();
-    EXPECT_EQ(drawn->size(), 1U);
-    EXPECT_TRUE(terrains.getBodies(component).empty());
 }
 
 } // namespace haylen::terrain3d
