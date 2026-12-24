@@ -1,5 +1,6 @@
 // The filters that take the light of a 3D view drawn at another size than its area, at the resolution scale of its camera, to the size of its area before its output. The program `scale3d` averages the light of the view over the pixels of the view that each pixel of the area spans, through a grid of lookups between them, one for each pixel it spans along each side, so a view of twice the size averages two by two pixels as supersampling does, and a smaller view stretches its light between its pixels. The program `scale3d_nearest` keeps the pixels of a smaller view as squares of one light. The program `scale3d_edges` enlarges a smaller view with a filter that runs along the edges it finds, and `scale3d_sharpen` brings the contrast of fine detail back at the size of the area. Their variant `stereo` takes both eyes of a view of two eyes at once, in the layer of each eye.
 @include haylen/3d/stereo3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @block scale3d_inputs
 // The settings: how many pixels of the view each pixel of the area spans across and down, how many lookups each pixel of the area takes along each side, and how much of the contrast of fine detail comes back, from 0 to 1. The size: 1 over the size of the image that the filter reads in pixels, 1 for light that is already compressed, as in a view of 8 bits.
@@ -17,6 +18,8 @@ out vec4 frag_color;
 @end
 
 @block scale3d_texels
+@include_block haylen_gamut3d
+
 // The light goes through x / (1 + m), where m is its brightest channel, so a very bright pixel weighs no more than a dim one, which the way back undoes.
 vec4 compress_light(vec4 light) {
     float brightest = max(light.r, max(light.g, light.b));
@@ -25,7 +28,7 @@ vec4 compress_light(vec4 light) {
 
 vec4 expand_light(vec4 light) {
     float brightest = max(light.r, max(light.g, light.b));
-    return size.z > 0.5 ? light : vec4(light.rgb / max(1.0 - brightest, 1.0 / 65536.0), light.a);
+    return size.z > 0.5 ? light : vec4(min(light.rgb / max(1.0 - brightest, 1.0 / 65536.0), vec3(kHaylenBrightestLight)), light.a);
 }
 
 vec4 read_light(ivec2 texel) {
