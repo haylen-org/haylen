@@ -45,6 +45,34 @@ std::string AppIdentifier::fromLocation(std::string_view location) {
     return identifier;
 }
 
+bool AppIdentifier::isWellFormed(std::string_view text) noexcept {
+    std::size_t words = 1;
+    bool starting = true;
+    for (const char character : text) {
+        const bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+        if (starting) {
+            if (!letter) {
+                return false;
+            }
+
+            starting = false;
+            continue;
+        }
+
+        if (character == '.') {
+            ++words;
+            starting = true;
+            continue;
+        }
+
+        if (!letter && character != '-' && (character < '0' || character > '9')) {
+            return false;
+        }
+    }
+
+    return words > 1 && !starting;
+}
+
 std::string_view AppIdentifier::nameOf(std::string_view location) {
     std::string_view rest = location;
     if (rest.find("://") != std::string_view::npos) {

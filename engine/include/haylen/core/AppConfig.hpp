@@ -323,6 +323,8 @@ struct AppConfig {
     [[nodiscard]] static std::vector<std::string> readNames(const JsonReader& list, std::string_view needs);
     [[nodiscard]] static std::string readName(const JsonReader& file);
     [[nodiscard]] static std::uint32_t readBuild(const JsonReader& file);
+    static void readIdentity(const JsonReader& file, AppConfig& config);
+    [[nodiscard]] static bool isVersion(std::string_view text);
     [[nodiscard]] static AppConfig read(const Json& document, std::span<const std::string_view> pluginSections, Sections sections);
     [[nodiscard]] static AppConfig readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections);
     static void readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config);

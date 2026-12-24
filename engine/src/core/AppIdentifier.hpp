@@ -19,6 +19,9 @@ class AppIdentifier final {
     // Composes the identifier of a location given as UTF-8 text. A location that holds `://` is an address, whose name is its last part without its query and fragment.
     [[nodiscard]] static std::string fromLocation(std::string_view location);
 
+    // Whether the text is two or more words joined by dots, each of ASCII letters, digits and dashes that starts with a letter, such as `com.example.game`, the form that the stores and the tooling take.
+    [[nodiscard]] static bool isWellFormed(std::string_view text) noexcept;
+
   private:
     [[nodiscard]] static std::string_view nameOf(std::string_view location);
 };

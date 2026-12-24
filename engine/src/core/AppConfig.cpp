@@ -5,6 +5,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -240,6 +241,38 @@ std::uint32_t AppConfig::readBuild(const JsonReader& file) {
     }
 
     return static_cast<std::uint32_t>(number);
+}
+
+// The identifier names the folders of the app on every platform, so a text of another form would leave the app without storage or without a name for the stores.
+void AppConfig::readIdentity(const JsonReader& file, AppConfig& config) {
+    if (const std::optional<JsonReader> found = file.find("identifier")) {
+        config.identifier = found->readText();
+        if (!AppIdentifier::isWellFormed(config.identifier)) {
+            found->fail("two or more words of letters, digits and dashes joined by dots, each of which starts with a letter, such as \"com.example.game\"");
+        }
+    }
+
+    if (const std::optional<JsonReader> found = file.find("version")) {
+        config.version = found->readText();
+        if (!isVersion(config.version)) {
+            found->fail("one to three numbers separated by dots, such as \"1.2.0\"");
+        }
+    }
+}
+
+bool AppConfig::isVersion(std::string_view text) {
+    constexpr std::size_t kMaxNumbers = 3;
+    std::size_t numbers = 0;
+    for (const auto part : std::views::split(text, '.')) {
+        const bool digits = !part.empty() && std::ranges::all_of(part, [](char character) { return character >= '0' && character <= '9'; });
+        if (!digits) {
+            return false;
+        }
+
+        ++numbers;
+    }
+
+    return numbers >= 1 && numbers <= kMaxNumbers;
 }
 
 // The names are the ones of `EnumNames<gpu::Api>`, each once, and the name that means none draws nothing.
@@ -765,8 +798,7 @@ AppConfig AppConfig::read(const Json& document, std::span<const std::string_view
     AppConfig config;
     readKeys(file, pluginSections, sections, config);
     config.name = readName(file);
-    file.readInto("identifier", config.identifier);
-    file.readInto("version", config.version);
+    readIdentity(file, config);
     config.build = readBuild(file);
 
     config.description = config.name;

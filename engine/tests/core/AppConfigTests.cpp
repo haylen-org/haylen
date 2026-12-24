@@ -213,6 +213,29 @@ TEST_F(AppConfigTest, TheBuildNumberIsAWholeNumberFromOne) {
     }
 }
 
+// An identifier or a version of another form would leave the app without storage or without a form that the stores take, so the start names the key and the form.
+TEST_F(AppConfigTest, RefusesAnIdentifierOrAVersionOfAnotherForm) {
+    EXPECT_EQ(AppConfig::fromJson(Json{{"identifier", "com.example-2.Game3"}}).identifier, "com.example-2.Game3");
+    for (const char* identifier : {"", "game", "com.", ".com.game", "com..game", "com.2game", "com.-game", "com.my game", "com.jo\u00E3o"}) {
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"identifier", identifier}})), std::invalid_argument) << identifier;
+    }
+
+    for (const char* version : {"3", "3.1", "3.1.20"}) {
+        EXPECT_EQ(AppConfig::fromJson(Json{{"version", version}}).version, version);
+    }
+
+    for (const char* version : {"", "1.", "1..2", "v1", "1.0-beta", "1.2.3.4"}) {
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"version", version}})), std::invalid_argument) << version;
+    }
+
+    try {
+        static_cast<void>(AppConfig::fromJson(Json{{"version", "beta"}}));
+        FAIL() << "A version without numbers must be refused.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The key \"version\" of \"haylen.json\" needs one to three numbers separated by dots, such as \"1.2.0\", not \"beta\".");
+    }
+}
+
 // A mistake of syntax in "haylen.json" names the file, its line and its column.
 TEST_F(AppConfigTest, NamesTheLineOfAMistakeOfSyntax) {
     EXPECT_EQ(refusalOfPackage("{\n  \"name\": \"Cave\",\n  \"version\": 1.0.0\n}", "{}"), "The file \"haylen.json\" is not valid JSON. Check line 3, column 17.");
