@@ -8,6 +8,8 @@ An app is built from screens. A screen is one page, such as a feed, a profile or
 
 A navigation stack shows screens in the area of that node. Only the top screen shows. A push puts a new screen on top, and a pop takes the top screen away. The stack plays the transition of the change inside its area, so the screens slide under the bars while the bars stay still. The frame is never built again, so its state, its focus and its scroll stay as they are.
 
+This is a whole app. Put it in the `source/main.lua` of an app from `haylen app new`: each press of the button opens one more profile, and Back goes through them again.
+
 ```lua
 local haylen = require('haylen')
 local ui = require('haylen.ui')

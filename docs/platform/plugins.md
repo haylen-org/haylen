@@ -78,6 +78,24 @@ end
 return plugin
 ```
 
+To see it work, make an app with `haylen app new ~/apps/my-game`, add the plugin to it with the second command above and put this in the `source/main.lua` of the app:
+
+```lua
+local haylen = require('haylen')
+local plugin = require('my-plugin')
+
+plugin.onEchoed(function(event)
+    print('The plugin sent "' .. event.message .. '".')
+end)
+
+haylen.spawn(function()
+    local answer, problem = plugin.echoAsync('Hello'):await()
+    print(answer and 'The plugin answered "' .. answer.message .. '".' or problem)
+end)
+```
+
+The command `haylen app run ~/apps/my-game` then writes `The plugin sent "Hello".` and `The plugin answered "Hello".` to the log. On a computer the engine part answers. With `--target ios-simulator`, `--target android` or `--target web` the same lines come from the Swift, the Kotlin or the JavaScript of the plugin. From here, change the method `echo` of each part into what your plugin does.
+
 ### Commands
 
 ```sh

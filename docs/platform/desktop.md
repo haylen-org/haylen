@@ -2,6 +2,61 @@
 
 This guide is for apps that run on Windows, macOS and Linux and want more than a plain window. On the desktop a Haylen window can drop its title bar and border, and let the desktop show through its transparent pixels. It can float above the other windows, stay out of the taskbar and the Dock, refuse the keyboard focus, let clicks pass through to the windows behind it and move when the player drags its content. Together these make apps that live on the desktop: a strip above the taskbar where a little hero walks and fights while the player works, a pet that walks along the bottom of the screen, or an overlay that shows information over other apps. The guide shows how the options fit together and what each system allows. The [`haylen.window` reference](../lua-api/window.md#desktop-windows) lists every function, and `samples/games/taskbar-quest` is a complete game built this way.
 
+## A clock on the desktop
+
+This small app has no title bar. It shows the time on a rounded card in the top right corner of the screen, with the desktop around it, moves when you drag it and closes with Escape. Make an app with `haylen app new desk-clock` and put this in its `haylen.json`:
+
+```json
+{
+    "name": "Desk Clock",
+    "window": {
+        "width": 360,
+        "height": 120,
+        "decorated": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "resizable": false,
+        "position": {"anchor": "topRight", "area": "work", "offset": [-24, 24]}
+    },
+    "design": {"width": 360, "height": 120}
+}
+```
+
+Then put this in its `source/main.lua` and start it with `haylen app run desk-clock`:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+local window = require('haylen.window')
+
+local Clock = {}
+
+function Clock:enter()
+    input.on('mouseDown', function(event)
+        if event.button == 'left' then
+            window.startDrag()
+        end
+    end, {owner = self})
+    input.on('keyDown', function(event)
+        if event.key == 'escape' then
+            haylen.quit()
+        end
+    end, {owner = self})
+end
+
+function Clock:ui()
+    graphics2d.beginScreen()
+    graphics2d.drawShape({0, 0, 360, 120}, {radius = 32, color = '#D9202432'})
+    graphics2d.drawText(nil, os.date('%H:%M:%S'), 180, 60, {size = 64, anchor = {0.5, 0.5}})
+end
+
+scene.push(Clock)
+```
+
+The sections below explain each option and each call of it.
+
 ## The window options
 
 The `window` section of `haylen.json` opens the window with these options already in effect. So a frameless window never shows a title bar, not even for its first frame. Each option also changes while the app runs.

@@ -1,6 +1,6 @@
 # 🪟 UI
 
-The UI draws the interface players see and the tools developers use, in design units, inside the safe area and with themes.
+The UI draws the interface players see and the tools developers use, in design units, inside the safe area and with themes. Read [UI](ui.md) first, whose start is a whole small app, and [Navigation](navigation.md) after it. The other guides each go deeper into one part, so read them when a screen needs that part.
 
 ## Guides
 
@@ -13,7 +13,7 @@ The UI draws the interface players see and the tools developers use, in design u
 | Text editor | How the editor of long documents lays out only the lines that show, edits with several carets, numbers its lines and keeps the state of every document it showed. | [`text-editor.md`](text-editor.md) |
 | Text input | How text fields edit through the native text input of each platform, with input methods, composition and on-screen keyboards, and what each platform does. | [`text-input.md`](text-input.md) |
 | Tools | How to build tools and editors: data grids of any number of rows whose columns the person filters, sorts, resizes, moves, pins and edits in place, tree tables that load the children of an item as it opens, timelines of tracks with clips, keys and a playhead, charts of lines, areas, bars, points and histograms that zoom and pan, inspectors that edit the properties of an object with undo and redo, command palettes that find and run commands from the keyboard, and media views that show an image, play a sound with its waveform or play a video with its controls, picked by the type of a file. | [`tools.md`](tools.md) |
-| UI | How to build a GUI step by step: mount it, lay it out, place it in the safe area, react to the player, theme it, move the focus with every device, share the screen with the game and scroll long lists, plus immediate mode windows for tools. | [`ui.md`](ui.md) |
+| UI | How to build a GUI step by step: mount it, lay it out, place it in the safe area, react to the player, theme it, move the focus with every device, share the screen with the game and scroll long lists. | [`ui.md`](ui.md) |
 
 ## Lua API
 

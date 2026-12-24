@@ -4,6 +4,47 @@ This guide explains how a Haylen app plays sound. It covers sounds and how they 
 
 Haylen mixes sound with the [miniaudio](https://miniaud.io) library. Every audio call runs on the frame thread and returns at once. The mixing itself runs on the audio thread of the platform, which Lua code never touches. When the app has [no audio output](#without-an-audio-output), the mixing runs on the frame thread instead. The [architecture guide](../core/architecture.md) describes the threads.
 
+## Your first sound
+
+This app needs no sound file, since it makes its sound itself. Make an app with `haylen app new my-game`, put this in its `source/main.lua` in the place of what is there, start it with `haylen app run my-game` and press Space or click:
+
+```lua
+local audio = require('haylen.audio')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {{name = 'ring', type = 'button', bindings = {'key:space', 'mouse:left', 'button:south'}}}})
+
+local Bell = {}
+
+function Bell:enter()
+    local rate, samples = 44100, {}
+    for index = 1, rate do
+        local time = index / rate
+        samples[index] = string.pack('<f', math.sin(time * 660 * 2 * math.pi) * math.exp(-time * 6) * 0.4)
+    end
+    self.sound = audio.newSound(table.concat(samples), {format = 'float32', sampleRate = rate, channels = 1})
+end
+
+function Bell:update()
+    if input.pressed('ring') then
+        audio.play(self.sound, {bus = 'ui', pitchVariation = 0.1})
+    end
+end
+
+scene.push(Bell)
+```
+
+With a file, `content/audio/bell.wav` for example, the hook `enter` becomes one line, `self.sound = assets.load('audio/bell.wav')`, with `assets` from `require('haylen.assets')`. In a browser the sound starts with the first press, since browsers keep a page silent until then.
+
+A few words come back on this page:
+
+- A **sample** is one number of a sound wave. A sound of 44100 hertz holds 44100 of them for each second and each channel, and a **frame** of audio is one sample of every channel.
+- To **decode** a sound is to turn its compressed file, such as an MP3, into samples.
+- The **pitch** is how high a voice sounds, where `2` plays it twice as fast and an octave higher. The **pan** is its place between the left speaker, `-1`, and the right one, `1`.
+
+For a first game, read [how the pieces fit](#how-the-pieces-fit), the table of [sounds](#sounds), [voices](#voices), [buses](#buses) and [music](#music). Add [spatial audio](spatial.md) once sounds have a place in the world, and read [sessions and interruptions](#sessions-and-interruptions) before you ship on phones.
+
 ## How the pieces fit
 
 Six ideas make up the audio of an app.

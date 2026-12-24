@@ -42,6 +42,8 @@ The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests 
 
 ## The gesture arena
 
+A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI.
+
 A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, the pan of a surface that moves along an axis, such as a sheet or a message, and the pinch of a view that two fingers scale, such as an image view. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
 
 - A control that claims the pointer wins at once, such as a touch stick or a touch button. The pointer stays with it until it lifts, wherever it moves.
@@ -54,8 +56,6 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - A second finger that lands on a view that pinches while the first finger holds a press on that view makes a pinch. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
 - Any other second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
 - A release before any of these makes the press a tap. A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
-
-The slop is 12 points of the screen, so a finger travels the same distance on every display, whatever the scale of the UI.
 
 A pen that touches the screen follows the rules of a finger, as an Apple Pencil and the stylus of Android do in the apps of their systems, and carries its pressure and tilts in every event. An area whose property `penScrolls` is `false` makes a pen that goes down inside it a precise pointer that follows the rules of the mouse, for that area and every area around it, so a drawing app turns it off on the area that holds its canvas. The [`haylen.ui` reference](../lua-api/ui.md#pens-in-the-ui) shows it.
 

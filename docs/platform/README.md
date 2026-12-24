@@ -2,6 +2,14 @@
 
 Platform covers the window and the device, the services every platform offers, the ways an app reaches native code and the ports of the engine to other platforms.
 
+No first app needs this block. Come here with a question:
+
+- To use the camera, purchases, ads or any other thing of the system, look for a plugin that has it, and [Plugins](plugins.md) shows how to add it or to write one.
+- To call a library in C, read [Native code](native.md).
+- For an app that lives on the desktop, such as a widget or a pet above the taskbar, read [Desktop](desktop.md), and [Displays](displays.md) for more than one monitor.
+- For a phone or a tablet that turns, read [Orientation](orientation.md).
+- [Platform bridge](platform-bridge.md) and [Ports](ports.md) are for people who write native parts and bring Haylen to a new platform.
+
 ## Guides
 
 | Name | Description | Link |

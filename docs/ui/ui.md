@@ -4,19 +4,58 @@ This guide teaches you how to build the interface of an app, step by step. You m
 
 The examples often come from the Haylen Island sample. Its theme is `samples/games/tiny-island/content/ui/theme.json`, its screens are in `samples/games/tiny-island/source/scenes/`, its HUD is `samples/games/tiny-island/source/ui/hud.lua`, and its shared building blocks are in `samples/games/tiny-island/source/ui/widgets.lua`.
 
-## Mount a GUI
+## Your first GUI
 
-A GUI is a tree of nodes. A node is a plain Lua table with a `kind`, such as `'button'`, an optional `id`, its children and the properties of its kind. Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. When the kind comes from a variable, `ui.node('button', {text = 'Play'})` does the same. Children go in the array part of the node or in a `children` list, but never in both.
-
-The function [`ui.mount(tree, options)`](../lua-api/ui.md#uimounttree-options) turns the tree into components and returns a [`Gui`](../lua-api/ui.md#gui). From then on, the engine draws it over the app every frame. This scene shows a pause screen:
+This whole app counts presses. Make an app with `haylen app new my-app`, put this in its `source/main.lua` in the place of what is there and start it with `haylen app run my-app`:
 
 ```lua
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
-local pause = {}
+local Counter = {count = 0}
 
-function pause:enter()
+function Counter:enter()
+    self.gui = ui.mount(ui.column{
+        justify = 'center',
+        gap = 24,
+        ui.label{id = 'count', text = 'Nobody pressed yet.', font = 'title', align = 'center'},
+        ui.button{id = 'add', text = 'Press me', variant = 'primary', align = 'center', onClick = function()
+            self.count = self.count + 1
+            self.gui:set('count', {text = 'Presses: ' .. self.count})
+        end},
+    }, {owner = self})
+    self.gui:command('add', 'focus')
+end
+
+scene.push(Counter)
+```
+
+A click, a tap, Enter and the bottom button of a gamepad all press the button. The last line of `enter` gives it the focus, so a player without a mouse can start at once.
+
+A few words come back on this page:
+
+- A **GUI** is one tree of components that shows together, such as this screen.
+- A **node** is one component of the tree, and its **kind** says what it is, such as a `label` or a `button`.
+- A **property** is one setting of a node, such as `text`, and a **handler** is a property that starts with `on` and holds the function that answers an event, such as `onClick`.
+- The **focus** marks the one control that the keyboard, a gamepad or a remote acts on.
+- The **theme** holds the colors, sizes and fonts that every node draws with.
+- A **HUD** is the GUI over a running game, such as the health and the score.
+
+For a first app, read this page up to [React to the player](#react-to-the-player), then [Navigation](navigation.md), which moves between screens. Come back for [the look](#give-it-a-look), [long content](#scroll-long-content) and [text entry](#text-entry) when a screen needs them. A game reads [Share the screen with the game](#share-the-screen-with-the-game) next.
+
+## Mount a GUI
+
+A GUI is a tree of nodes. A node is a plain Lua table with a `kind`, such as `'button'`, an optional `id`, its children and the properties of its kind. Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. When the kind comes from a variable, `ui.node('button', {text = 'Play'})` does the same. Children go in the array part of the node or in a `children` list, but never in both.
+
+The function [`ui.mount(tree, options)`](../lua-api/ui.md#uimounttree-options) turns the tree into components and returns a [`Gui`](../lua-api/ui.md#gui). From then on, the engine draws it over the app every frame. This module holds the scene of a pause screen, which a level shows with `scene.push(require('scenes.pause'))`:
+
+```lua
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+local Pause = {}
+
+function Pause:enter()
     self.gui = ui.mount(ui.column{
         justify = 'center',
         padding = 64,
@@ -32,7 +71,7 @@ function pause:enter()
     self.gui:command('resume', 'focus')
 end
 
-return pause
+return Pause
 ```
 
 ### A GUI lives with its owner

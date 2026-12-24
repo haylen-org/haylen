@@ -26,6 +26,20 @@ FFI means foreign function interface: Lua calls C functions without glue code th
 
 The function `native.load` finds the file of a library where the app ships it and hands it to Varn's `ffi`. Then Lua calls the functions that `ffi.cdef` declares.
 
+The smallest call needs no library of yours, since the C library of the system is part of every process. On macOS and Linux this prints `5` and `6`:
+
+```lua
+local ffi = require('ffi')
+
+ffi.cdef[[
+    int abs(int value);
+    size_t strlen(const char* text);
+]]
+print(ffi.C.abs(-5), ffi.C.strlen('Haylen'))
+```
+
+The text inside `ffi.cdef` is plain C, copied from the header of the library, and `ffi.C` holds the functions that the process already has. A library of your own ships with the app, as [packaging](#packaging-libraries-with-an-app) shows, and `native.load` returns its functions. This example calls the test library of the engine:
+
 ```lua
 local ffi = require('ffi')
 local native = require('haylen.native')

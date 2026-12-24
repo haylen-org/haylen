@@ -11,7 +11,10 @@ The module [`haylen.input`](../lua-api/input.md) gives an app two levels of inpu
 
 All gameplay input goes through the action map. Gameplay code reads `input.pressed('attack')` and never asks which device pressed it, so it works with every device and every platform without extra code. The UI reads the devices through its own focus navigation, which works with every device too. Menus, tools and text entry read the devices directly when they need them.
 
+This app moves a circle with every device and flashes it at each attack. Make an app with `haylen app new my-game`, put this in its `source/main.lua` in the place of what is there and start it with `haylen app run my-game`:
+
 ```lua
+local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
@@ -22,18 +25,35 @@ input.loadActions({actions = {
 }})
 
 scene.push({
-    x = 0,
-    y = 0,
+    x = 960,
+    y = 540,
+    flash = 0,
     update = function(self, dt)
         local dx, dy = input.vector('move')
-        self.x = self.x + dx * 200 * dt
-        self.y = self.y + dy * 200 * dt
+        self.x = self.x + dx * 400 * dt
+        self.y = self.y + dy * 400 * dt
+        self.flash = math.max(0, self.flash - dt)
         if input.pressed('attack') then
-            print('Attack at ' .. self.x .. ', ' .. self.y .. '.')
+            self.flash = 0.15
         end
+    end,
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawCircle(self.x, self.y, 60, self.flash > 0 and '#FFFFFFFF' or '#FFF2B23A')
     end,
 })
 ```
+
+The arrows, WASD, a stick and the directional pad of a gamepad move the circle, and Space, a click or the bottom button of the gamepad makes it flash. The names that start with `virtual` belong to controls on the screen, which [touch controls](#touch-controls-and-virtual-inputs) add for phones.
+
+A few words come back on this page:
+
+- A **binding** ties an action to one control of a device, such as `key:space`.
+- A **press** is the moment a control goes down, and a **release** the moment it comes up. Both are frame edges, which are true in one frame alone. That a control is **down** is a state, which stays true while it is held.
+- The **focus** is the place that the keyboard, a gamepad or a remote acts on, such as one button of a menu.
+- A **fixed step** is an update of the same length each time, 60 in a second by default, in which physics and other simulations advance.
+
+For a first game, read [the action map](#the-action-map) up to loading and reading actions, then [touch controls](#touch-controls-and-virtual-inputs) if it runs on phones, and [UI and gameplay input](#ui-and-gameplay-input) once it has a menu. The section on [every device](#every-device) is there to look things up.
 
 ## Frame timing
 
