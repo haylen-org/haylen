@@ -134,14 +134,8 @@ struct Device::Native {
         std::size_t conversion = 0;
     };
 
-    // A render program with the functions of its vertex and fragment stages, or a compute program with the function of its compute stage and the size of its workgroups.
-    struct ProgramEntry {
-        id<MTLLibrary> vertexLibrary = nil;
-        id<MTLLibrary> fragmentLibrary = nil;
-        id<MTLLibrary> computeLibrary = nil;
-        id<MTLFunction> vertex = nil;
-        id<MTLFunction> fragment = nil;
-        id<MTLFunction> compute = nil;
+    // Where the stages of a program read what the bindings name, and the size of the workgroups of a compute program, which its pipelines share and keep past its end.
+    struct ProgramBindings {
         MTLSize workgroup = MTLSizeMake(1, 1, 1);
         std::array<BlockSlot, kMaxBlocks> blocks{};
         std::vector<StorageSlot> storageBuffers;
@@ -149,6 +143,17 @@ struct Device::Native {
         std::vector<ResourceSlot> samplers;
         std::vector<ResourceSlot> storageImages;
         std::vector<FrameSlot> frames;
+    };
+
+    // A render program with the functions of its vertex and fragment stages, or a compute program with the function of its compute stage.
+    struct ProgramEntry {
+        id<MTLLibrary> vertexLibrary = nil;
+        id<MTLLibrary> fragmentLibrary = nil;
+        id<MTLLibrary> computeLibrary = nil;
+        id<MTLFunction> vertex = nil;
+        id<MTLFunction> fragment = nil;
+        id<MTLFunction> compute = nil;
+        std::shared_ptr<const ProgramBindings> bindings;
         ProgramSlots::Description slots{};
     };
 
@@ -161,7 +166,7 @@ struct Device::Native {
         id<MTLRenderPipelineState> state = nil;
         id<MTLComputePipelineState> computeState = nil;
         id<MTLDepthStencilState> depthStencil = nil;
-        Program program;
+        std::shared_ptr<const ProgramBindings> program;
         MTLPrimitiveType primitive = MTLPrimitiveTypeTriangle;
         MTLIndexType indexType = MTLIndexTypeUInt16;
         NSUInteger indexSize = 0;
@@ -197,7 +202,7 @@ struct Device::Native {
 
     // What draws need from the pipeline that the pass applied, copied so objects made during the pass never move it.
     struct Applied {
-        Program program;
+        std::shared_ptr<const ProgramBindings> program;
         MTLPrimitiveType primitive = MTLPrimitiveTypeTriangle;
         MTLIndexType indexType = MTLIndexTypeUInt16;
         NSUInteger indexSize = 0;
@@ -261,8 +266,8 @@ struct Device::Native {
     [[nodiscard]] id<MTLDepthStencilState> getDepthStencilState(const DepthStencil& desc, bool depth, bool stencil);
     [[nodiscard]] NSUInteger getRegionOffset(const BufferEntry& entry) const noexcept;
     void upload(id<MTLBuffer> target, std::span<const std::byte> data);
-    void bindUniformBuffers(const ProgramEntry& program, const Bindings& bound);
-    void bindFrames(const ProgramEntry& program, const Bindings& bound);
+    void bindUniformBuffers(const ProgramBindings& program, const Bindings& bound);
+    void bindFrames(const ProgramBindings& program, const Bindings& bound);
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
@@ -353,10 +358,9 @@ struct Device::Native {
     Bindings bindings;
     bool bindingsApplied = false;
 
-    // The encoder of the compute pass that records, with the program and the size of the workgroups of the compute pipeline it applied last.
+    // The encoder of the compute pass that records, with what the program of the compute pipeline it applied last binds.
     id<MTLComputeCommandEncoder> computeEncoder = nil;
-    Program computeProgram;
-    MTLSize workgroup = MTLSizeMake(1, 1, 1);
+    std::shared_ptr<const ProgramBindings> computeProgram;
 
     id<MTLBuffer> indexBuffer = nil;
     NSUInteger indexOffset = 0;
@@ -746,7 +750,7 @@ void Device::Native::upload(id<MTLBuffer> target, std::span<const std::byte> dat
 }
 
 // A uniform block reads the uniform buffer that the bindings name at its slot, from the region of the frame for a stream buffer.
-void Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindings& bound) {
+void Device::Native::bindUniformBuffers(const ProgramBindings& program, const Bindings& bound) {
     for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
         const BlockSlot& block = program.blocks[slot];
         const BufferRange& range = bound.uniformBuffers[slot];
@@ -758,7 +762,7 @@ void Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindi
 }
 
 // The chroma of a frame of video, or the one plane of any other image, and the conversion of the image reach the slots of each stream frame, so the program samples the frame in colors.
-void Device::Native::bindFrames(const ProgramEntry& program, const Bindings& bound) {
+void Device::Native::bindFrames(const ProgramBindings& program, const Bindings& bound) {
     for (const FrameSlot& frame : program.frames) {
         const ImageEntry& image = requireImage(bound.textures[frame.texture]);
         encoder.setTexture(frame.stage, image.chroma != nil ? image.chroma : image.texture, frame.chroma);
@@ -931,7 +935,7 @@ void Device::Native::loadRenderStages(ProgramEntry& entry, const ProgramDesc& de
     }
 }
 
-// The function of a compute program comes from the library of its compute stage, and Metal dispatches its threadgroups with the size of its workgroups.
+// The function of a compute program comes from the library of its compute stage.
 void Device::Native::loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc) {
     std::string error;
     entry.computeLibrary = libraries.acquire(desc.compute.source, desc.compute.bytecode, error);
@@ -957,9 +961,6 @@ void Device::Native::loadComputeStage(ProgramEntry& entry, const ProgramDesc& de
     if (labels && !desc.label.empty()) {
         entry.compute.label = toText(desc.label);
     }
-
-    const std::array<int, 3>& size = desc.workgroupSize;
-    entry.workgroup = MTLSizeMake(static_cast<NSUInteger>(size[0]), static_cast<NSUInteger>(size[1]), static_cast<NSUInteger>(size[2]));
 }
 
 // The reason of a failure leaves the pool of autoreleased objects before the throw, so no exception crosses the pool.
@@ -1567,14 +1568,15 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     const int firstVertexBuffer = static_cast<int>(Native::kFirstVertexBuffer);
     ProgramSlots::checkRegisters(desc, {.blocks = {.end = firstVertexBuffer}, .storageBuffers = {.end = firstVertexBuffer}, .storageImages = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .textures = {.end = static_cast<int>(EncoderState::kTextureSlots)}, .samplers = {.end = static_cast<int>(EncoderState::kSamplerSlots)}});
 
-    Native::ProgramEntry entry;
-    entry.slots = slots;
+    const auto bindings = std::make_shared<Native::ProgramBindings>();
+    const std::array<int, 3>& size = desc.workgroupSize;
+    bindings->workgroup = MTLSizeMake(static_cast<NSUInteger>(size[0]), static_cast<NSUInteger>(size[1]), static_cast<NSUInteger>(size[2]));
     for (const BlockBinding& block : desc.blocks) {
-        entry.blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stages = block.stages, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
+        bindings->blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stages = block.stages, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
     }
 
     for (const StorageBinding& storage : desc.storageBuffers) {
-        entry.storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .minimum = BufferRules::getStorageMinimum(storage), .binding = static_cast<NSUInteger>(storage.binding)});
+        bindings->storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .minimum = BufferRules::getStorageMinimum(storage), .binding = static_cast<NSUInteger>(storage.binding)});
     }
 
     for (const TextureBinding& texture : desc.textures) {
@@ -1583,17 +1585,17 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         }
 
         if ((slots.chromaTextures & (1U << static_cast<unsigned>(texture.slot))) == 0) {
-            entry.textures.push_back({.slot = static_cast<std::size_t>(texture.slot), .stage = texture.stage, .binding = static_cast<NSUInteger>(texture.binding)});
+            bindings->textures.push_back({.slot = static_cast<std::size_t>(texture.slot), .stage = texture.stage, .binding = static_cast<NSUInteger>(texture.binding)});
         }
     }
 
     for (const FrameBinding& frame : desc.frames) {
         const auto chroma = std::ranges::find(desc.textures, frame.planes->chroma, &TextureBinding::slot);
-        entry.frames.push_back({.texture = static_cast<std::size_t>(frame.texture), .stage = frame.stage, .chroma = static_cast<NSUInteger>(chroma->binding), .conversion = static_cast<std::size_t>(frame.planes->conversion)});
+        bindings->frames.push_back({.texture = static_cast<std::size_t>(frame.texture), .stage = frame.stage, .chroma = static_cast<NSUInteger>(chroma->binding), .conversion = static_cast<std::size_t>(frame.planes->conversion)});
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
-        entry.samplers.push_back({.slot = static_cast<std::size_t>(sampler.slot), .stage = sampler.stage, .binding = static_cast<NSUInteger>(sampler.binding)});
+        bindings->samplers.push_back({.slot = static_cast<std::size_t>(sampler.slot), .stage = sampler.stage, .binding = static_cast<NSUInteger>(sampler.binding)});
     }
 
     for (const StorageImageBinding& image : desc.storageImages) {
@@ -1601,9 +1603,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
             throw std::runtime_error(std::format("The program \"{}\" binds a storage image at index {}, and the GPU \"{}\" binds textures up to index {}.", desc.label, image.binding, native->device.name.UTF8String, native->textureBindings - 1));
         }
 
-        entry.storageImages.push_back({.slot = static_cast<std::size_t>(image.slot), .stage = Stage::Compute, .binding = static_cast<NSUInteger>(image.binding)});
+        bindings->storageImages.push_back({.slot = static_cast<std::size_t>(image.slot), .stage = Stage::Compute, .binding = static_cast<NSUInteger>(image.binding)});
     }
 
+    Native::ProgramEntry entry{.bindings = bindings, .slots = slots};
     const auto started = std::chrono::steady_clock::now();
     if (desc.isCompute()) {
         native->loadComputeStage(entry, desc);
@@ -1644,7 +1647,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     const bool depth = desc.swapchain || desc.depthStencil.format.has_value();
     const bool stencil = desc.swapchain || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
-    Native::PipelineEntry entry{.program = desc.program, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
+    Native::PipelineEntry entry{.program = program.bindings, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
     if (desc.indexType != IndexType::None) {
         entry.indexType = desc.indexType == IndexType::Uint32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
         entry.indexSize = desc.indexType == IndexType::Uint32 ? 4 : 2;
@@ -1728,12 +1731,12 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     }
 
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
-    Native::PipelineEntry entry{.program = desc.program, .description = PipelineRules::checkCompute(program.slots)};
+    Native::PipelineEntry entry{.program = program.bindings, .description = PipelineRules::checkCompute(program.slots)};
     RetireQueue<id>::Hold room = native->retired.hold();
     if (desc.compileQueue != nullptr) {
         entry.progress = PipelineState::Compiling;
         id<MTLFunction> function = program.compute;
-        const MTLSize workgroup = program.workgroup;
+        const MTLSize workgroup = program.bindings->workgroup;
         const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
         room.keep();
         native->compileComputePipeline(function, workgroup, pipeline.id, desc.label);
@@ -1754,7 +1757,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     }
 
     native->tally.record(false);
-    const std::string refusal = Native::checkWorkgroup(entry.computeState, program.workgroup, desc.label);
+    const std::string refusal = Native::checkWorkgroup(entry.computeState, program.bindings->workgroup, desc.label);
     if (!refusal.empty()) {
         throw std::runtime_error(refusal);
     }
@@ -1851,7 +1854,7 @@ void Device::destroy(QuerySet queries) noexcept {
     }
 }
 
-// Pipelines hold the code of their program, so its functions go at once and only the libraries leave the cache.
+// Pipelines hold the code and the bindings of their program, so its functions go at once and only the libraries leave the cache.
 void Device::destroy(Program program) noexcept {
     if (std::optional<Native::ProgramEntry> entry = native->programs.remove(program.id)) {
         native->releaseLibraries(*entry);
@@ -2263,7 +2266,7 @@ void Device::applyBindings(const Bindings& bindings) {
         native->indexOffset = native->getRegionOffset(buffer) + static_cast<NSUInteger>(bindings.indexOffset);
     }
 
-    const Native::ProgramEntry& program = native->requireProgram(native->applied.program);
+    const Native::ProgramBindings& program = *native->applied.program;
     native->bindUniformBuffers(program, bindings);
     for (const Native::StorageSlot& storage : program.storageBuffers) {
         const Native::BufferEntry& buffer = native->requireBuffer(bindings.storageBuffers[storage.slot]);
@@ -2293,7 +2296,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         return;
     }
 
-    const Native::BlockSlot& block = native->requireProgram(native->applied.program).blocks[static_cast<std::size_t>(slot)];
+    const Native::BlockSlot& block = native->applied.program->blocks[static_cast<std::size_t>(slot)];
 
     if (data.size() <= EncoderState::kMaxBytes) {
         if (block.stages.vertex) {
@@ -2469,7 +2472,7 @@ void Device::beginComputePass(std::string_view label) {
     openFrame();
     endPendingPass();
     ++native->passSerial;
-    native->computeProgram = {};
+    native->computeProgram.reset();
     if (native->passCounters) {
         native->passCounters->measure(native->computeDesc, native->frameSlot, label);
     }
@@ -2492,7 +2495,6 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     PipelineRules::requireReady(entry.progress);
     native->rules.applyComputePipeline(pipeline, entry.description);
     native->computeProgram = entry.program;
-    native->workgroup = native->requireProgram(entry.program).workgroup;
     [native->computeEncoder setComputePipelineState:entry.computeState];
 }
 
@@ -2504,7 +2506,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
     native->rules.applyComputeBindings(bindings, native->capabilities, [this](Buffer buffer) { return native->findBuffer(buffer); }, [this](Image image) { return native->findImage(image); }, [this](Sampler sampler) { return native->findSampler(sampler); });
 
     const id<MTLComputeCommandEncoder> encoder = native->computeEncoder;
-    const Native::ProgramEntry& program = native->requireProgram(native->computeProgram);
+    const Native::ProgramBindings& program = *native->computeProgram;
     for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
         const Native::BlockSlot& block = program.blocks[slot];
         if (block.used) {
@@ -2545,7 +2547,7 @@ void Device::dispatch(int x, int y, int z) {
         return;
     }
 
-    [native->computeEncoder dispatchThreadgroups:MTLSizeMake(static_cast<NSUInteger>(x), static_cast<NSUInteger>(y), static_cast<NSUInteger>(z)) threadsPerThreadgroup:native->workgroup];
+    [native->computeEncoder dispatchThreadgroups:MTLSizeMake(static_cast<NSUInteger>(x), static_cast<NSUInteger>(y), static_cast<NSUInteger>(z)) threadsPerThreadgroup:native->computeProgram->workgroup];
 }
 
 void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
@@ -2555,7 +2557,7 @@ void Device::dispatchIndirect(Buffer buffer, std::size_t offset) {
 
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     native->rules.dispatchIndirect(buffer, entry.description, offset);
-    [native->computeEncoder dispatchThreadgroupsWithIndirectBuffer:entry.buffer indirectBufferOffset:native->getRegionOffset(entry) + offset threadsPerThreadgroup:native->workgroup];
+    [native->computeEncoder dispatchThreadgroupsWithIndirectBuffer:entry.buffer indirectBufferOffset:native->getRegionOffset(entry) + offset threadsPerThreadgroup:native->computeProgram->workgroup];
 }
 
 void Device::endComputePass() {

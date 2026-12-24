@@ -1271,7 +1271,10 @@ class Device {
     virtual void destroy(Buffer buffer) noexcept = 0;
     virtual void destroy(Image image) noexcept = 0;
     virtual void destroy(Sampler sampler) noexcept = 0;
+
+    // The pipelines made from the program go on drawing and dispatching, since a pipeline needs its program only while it is made.
     virtual void destroy(Program program) noexcept = 0;
+
     virtual void destroy(Pipeline pipeline) noexcept = 0;
     virtual void destroy(Bundle bundle) noexcept = 0;
     virtual void destroy(QuerySet queries) noexcept = 0;
