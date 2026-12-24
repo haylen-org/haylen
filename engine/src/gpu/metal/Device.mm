@@ -244,6 +244,7 @@ struct Device::Native {
     [[nodiscard]] static std::string describeError(id<MTLCommandBuffer> commands);
     [[nodiscard]] static bool isLostError(NSInteger code) noexcept;
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
+    static void reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work);
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
     [[nodiscard]] static NSArray<id<MTLTexture>>* makeLevels(id<MTLTexture> texture);
@@ -551,20 +552,23 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
             state.gpuTime = {.seconds = seconds, .frame = frame};
         }
     } else if (commands.status == MTLCommandBufferStatusError) {
-        const NSInteger code = commands.error.code;
-        const bool lost = isLostError(code);
-        std::string message = code == MTLCommandBufferErrorNotPermitted ? "The system refused the GPU work of a frame, which happens while the app is in the background." : std::format("The GPU failed a frame. {}", describeError(commands));
-        if (lost && !state.lost.exchange(true)) {
-            message += " The GPU stopped working, so the app goes on with a new device.";
-        }
-
-        const std::scoped_lock lock(state.mutex);
-        state.errors.push_back(std::move(message));
+        reportFailure(state, commands, "a frame");
     }
 
     std::uint64_t known = state.completed.load(std::memory_order_relaxed);
     while (known < frame && !state.completed.compare_exchange_weak(known, frame, std::memory_order_release)) {}
     dispatch_semaphore_signal(state.semaphore);
+}
+
+void Device::Native::reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work) {
+    const NSInteger code = commands.error.code;
+    std::string message = code == MTLCommandBufferErrorNotPermitted ? std::format("The system refused the GPU work of {}, which happens while the app is in the background.", work) : std::format("The GPU failed {}. {}", work, describeError(commands));
+    if (isLostError(code) && !state.lost.exchange(true)) {
+        message += " The GPU stopped working, so the app goes on with a new device.";
+    }
+
+    const std::scoped_lock lock(state.mutex);
+    state.errors.push_back(std::move(message));
 }
 
 std::uint64_t Device::Native::getLastFrame(std::size_t slot) const noexcept {
@@ -2690,12 +2694,23 @@ void Device::prepareCopy() {
     endPendingPass();
 }
 
+// A copy that the GPU failed leaves its buffers and textures without their contents, so the log tells of it as it tells of a frame that failed.
 void Device::submitTransfers() {
     if (native->transferBlit == nil) {
         return;
     }
 
     [native->transferBlit endEncoding];
+    const std::shared_ptr<Native::Signals> signals = native->signals;
+    // clang-format off
+    [native->transfer addCompletedHandler:^(id<MTLCommandBuffer> commands) {
+        platform::BoundaryGuard::run("addCompletedHandler", [&] {
+            if (commands.status == MTLCommandBufferStatusError) {
+                Native::reportFailure(*signals, commands, "the copy of new buffers and textures");
+            }
+        });
+    }];
+    // clang-format on
     [native->transfer commit];
     native->transferBlit = nil;
     native->transfer = nil;
