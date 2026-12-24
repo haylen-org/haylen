@@ -3827,7 +3827,7 @@ behavior:emit('door:open', {height = 2.5})
 
 ### graphics3d.selectNode(world, ray, options)
 
-Casts a [`Ray3D`](math.md#ray3d) into a [`RenderWorld3D`](#renderworld3d) and hands the press to the graph of the copy whose node it reaches first. The ray passes nodes that `KHR_node_selectability` makes not selectable and meshes that belong to no copy with a graph. Returns `{root, node, point, distance}`, with the root of the copy, the node that the ray hit, the point of the hit in the world and its distance, or `nil` when no graph took the press. The options:
+Casts a [`Ray3D`](math.md#ray3d) into a [`RenderWorld3D`](#renderworld3d) and hands the press to the graph of the copy whose node it reaches first. The ray passes nodes that `KHR_node_selectability` makes not selectable and stops at whatever else the world shows, such as a wall in front of the copy. A mesh that is hidden or that only casts its shadow stops no ray. Returns `{root, node, point, distance}`, with the root of the copy, the node that the ray hit, the point of the hit in the world and its distance, or `nil` when no graph took the press. The options:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

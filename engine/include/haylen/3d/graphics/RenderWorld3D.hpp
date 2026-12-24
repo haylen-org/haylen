@@ -619,6 +619,9 @@ class RenderWorld3D final {
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
     void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const;
 
+    // Whether the instance and the copy that a ray met show in the views, and not only in the shadows, such as a hit of a ray that also reached the hidden instances.
+    [[nodiscard]] bool isShown(const Hit& hit) const;
+
     // Fills `found` with every instance that a ray could meet and that the frustum reaches, and every copy of a batch, such as what a person selects with the frustum of `Camera3D::getFrustum`. It tells by the triangles of the first level of each mesh, in the pose of its instance, so a frustum that reaches only the empty corners of the bounds of an instance leaves it out. An instance that its clip planes cut away as a whole stays out too.
     void queryFrustum(const math::Frustum3D& frustum, std::vector<Reached>& found, const FrustumOptions& options) const;
 
@@ -1045,9 +1048,6 @@ class RenderWorld3D final {
 
     [[nodiscard]] std::shared_ptr<Part> findPointed(const Hit& hit) const;
     [[nodiscard]] Part::Cover getCover(MeshInstance3D instance, bool pressing) const;
-
-    // Whether the instance and the copy that a ray met show in the views, and not only in the shadows.
-    [[nodiscard]] bool isShown(const Hit& hit) const;
 
     // The share of the product of the lengths of two axes of a matrix that their dot product may reach while they still meet at a right angle.
     static constexpr float kShearTolerance = 1e-4F;

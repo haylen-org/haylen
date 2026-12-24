@@ -20,6 +20,10 @@
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -38,6 +42,8 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -237,6 +243,20 @@ TEST_F(Behavior3DTest, HearsThePointerThatPressesItsNodes) {
     root.setVisible(false);
     app.frames(1);
     EXPECT_FALSE(graphics().selectNode(*renderWorld, getRay()).has_value()) << "A hidden copy takes no press.";
+}
+
+// A wall in front of a node takes the press while the views show it, and lets the press pass once it only casts its shadow.
+TEST_F(Behavior3DTest, StopsThePointerAtWhatTheViewsShow) {
+    static_cast<void>(place("house.glb"));
+    MeshData3D data;
+    data.positions = {{-5.0F, -5.0F, 0.0F}, {5.0F, -5.0F, 0.0F}, {5.0F, 5.0F, 0.0F}, {-5.0F, 5.0F, 0.0F}};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const math::Mat4 between = math::Mat4::compose({0.0F, 0.0F, 4.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const MeshInstance3D wall = renderWorld->add({.mesh = Mesh3D::create(app.engine().getGraphics(), data, {.pickable = true}), .materials = {Material3D::create()}, .transform = between});
+    app.frames(1);
+    EXPECT_FALSE(graphics().selectNode(*renderWorld, getRay()).has_value());
+    renderWorld->setShadowOnly(wall, true);
+    EXPECT_TRUE(graphics().selectNode(*renderWorld, getRay()).has_value());
 }
 
 // A pointer that moves to another copy leaves the first one, and one that rests tells the graph nothing twice.

@@ -1423,7 +1423,7 @@ std::optional<Graphics3DPlugin::Reached> Graphics3DPlugin::findReached(const Ren
         const std::optional<nodes3d::Node3D> node = findNode(world, hit.instance);
         const std::optional<BehaviorComponent3D::Owner> owner = node ? BehaviorComponent3D::findOwner(behavior, *node) : std::nullopt;
         if (!owner) {
-            if (world.isVisible(hit.instance)) {
+            if (world.isShown(hit)) {
                 return std::nullopt;
             }
 
