@@ -130,26 +130,46 @@ local heat = graphics.capabilities().subgroups and "shaders/heat-subgroups.shade
 
 A feature of variants that only changes values or branches can be a constant instead of a define. The line `@constant <feature> <name>` outside the stages declares the feature and the boolean that the code reads, which is `true` in the variants that take the feature and `false` in the others, and `@variants` lists the feature like any other. The targets of Metal, WGSL and SPIR-V keep the boolean as a specialization constant, so the variants that differ only in constants share one code in the package, and the device of each graphics API sets the constants of a variant when it makes its program: Vulkan through the specialization info of its pipelines, Metal through the function constant values of its functions and WebGPU through the constants of the stages of its pipelines. The other targets compile the value of each variant into its code and leave out the branch that the variant never runs. Both forms cost nothing at run time, and a package with many variants of constants stays small. Write a constant alone in its condition, and put any other test in an `if` inside it, so those targets drop the whole branch.
 
-```glsl
-@constant fog HAYLEN_FOG
+This [post material of 3D](../3d/post-processing.md#post-materials) colors a view, and its feature `night` turns the colors toward blue:
 
-@fs foggy_fs
-in vec2 uv;
-out vec4 frag_color;
-void main() {
-    vec3 color = vec3(uv, 1.0);
-    if (HAYLEN_FOG) {
-        color = mix(color, vec3(0.7), 0.5);
+```glsl
+// The file `content/shaders/mood.glsl`.
+@include haylen/3d/post3d.glsl
+@constant night MOOD_NIGHT
+@variants mood [night] [stereo]
+
+@fs mood_fs
+@include_block haylen_post3d_fragment
+
+vec4 haylen_post(HaylenPost p) {
+    vec3 color = p.color.rgb;
+    if (MOOD_NIGHT) {
+        color = mix(color, vec3(0.05, 0.1, 0.3) * p.color.a, 0.5);
     }
-    frag_color = vec4(color, 1.0);
+    return vec4(color, p.color.a);
 }
+
+@include_block haylen_post3d_main
 @end
 
-@program foggy foggy_vs foggy_fs
-@variants foggy [fog]
+@program mood haylen_post3d_vs mood_fs
 ```
 
-A renderer draws the variant `foggy_fog` by its name, as it draws a variant of defines, and the engine hands the device the constants of its key in the `constants` of its `ProgramDesc`, which the [RHI guide](rhi.md#specialization-constants) describes.
+A pass of the material picks the variant by its features, as it does with defines:
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local shader = assets.shader('shaders/mood.shader')
+graphics3d.addPostEffect('day', graphics3d.newPostMaterial(shader))
+graphics3d.addPostEffect('night', graphics3d.newPostMaterial(shader, {passes = {{features = {'night'}}}}))
+
+local camera = graphics3d.newCamera()
+camera.post = {effects = {'night'}}
+```
+
+The engine hands the device the constants of the variant in the `constants` of its `ProgramDesc`, which the [RHI guide](rhi.md#specialization-constants) describes.
 
 ## Compute programs
 
