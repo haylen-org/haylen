@@ -30,7 +30,10 @@
 #ifdef HAYLEN_MOTION
 out vec4 haylen_raw_current_clip;
 out vec4 haylen_raw_previous_clip;
-out float haylen_raw_previous_depth;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+// What the way from the camera to the vertex adds to the previous clip, by which a point that `haylen_raw_depth` moves along the ray finds its own.
+out vec4 haylen_raw_previous_way;
+#endif
 flat out vec4 haylen_raw_motion_pixels;
 #endif
 
@@ -83,8 +86,11 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
 #ifdef HAYLEN_MOTION
     vec4 previous_world = vec4(previous_world_position, 1.0);
     haylen_raw_current_clip = haylen_view_projection * world;
-    haylen_raw_previous_clip = haylen_previous_view_projection * previous_world;
-    haylen_raw_previous_depth = dot(haylen_previous_depth_row, previous_world);
+    haylen_raw_previous_clip = haylen_previous_place(previous_world);
+#ifdef HAYLEN_FRAGMENT_DEPTH
+    haylen_raw_current_clip.z = dot(haylen_view_depth_row, world);
+    haylen_raw_previous_way = haylen_previous_place(vec4(-haylen_toward_camera(world_position), 0.0));
+#endif
     haylen_raw_motion_pixels = haylen_view_pixels;
 #endif
     return clip;
@@ -105,7 +111,9 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
 #ifdef HAYLEN_MOTION
 in vec4 haylen_raw_current_clip;
 in vec4 haylen_raw_previous_clip;
-in float haylen_raw_previous_depth;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+in vec4 haylen_raw_previous_way;
+#endif
 flat in vec4 haylen_raw_motion_pixels;
 #endif
 
@@ -126,6 +134,11 @@ layout(location=0) out vec4 haylen_frag_transmittance;
 #ifdef HAYLEN_FRAGMENT_DEPTH
 // The depth of the point that `haylen_raw_depth` makes the pixel show, which the fragment writes.
 float haylen_raw_moved_depth = 0.0;
+
+#ifdef HAYLEN_MOTION
+// How far that point lies past the point of the mesh, as `haylen_draw_past` tells it.
+float haylen_raw_past = 0.0;
+#endif
 #endif
 
 // The time of the world in seconds, and the position of the camera of the view, which a shadow map takes from the view that it is drawn for.
@@ -151,6 +164,9 @@ void haylen_raw_depth(vec3 world_position) {
     haylen_raw_moved_depth = haylen_log_depth(w, haylen_log_depth_numbers);
 #else
     haylen_raw_moved_depth = dot(haylen_draw_clip_depth, point) / w;
+#endif
+#ifdef HAYLEN_MOTION
+    haylen_raw_past = haylen_draw_past(world_position, haylen_raw_current_clip.z);
 #endif
 }
 #endif
@@ -217,8 +233,12 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #elif defined(HAYLEN_GBUFFER)
     haylen_frag_color = vec4(haylen_fold_normal(normalize(normal)), 1.0, 1.0);
 #ifdef HAYLEN_MOTION
-    vec2 moved = (haylen_raw_current_clip.xy / haylen_raw_current_clip.w - haylen_raw_previous_clip.xy / haylen_raw_previous_clip.w) * vec2(0.5, -0.5);
-    haylen_frag_motion = vec4(moved * haylen_raw_motion_pixels.xy, haylen_raw_previous_depth, 1.0);
+    vec4 before = haylen_raw_previous_clip;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+    before += haylen_raw_previous_way * haylen_raw_past;
+#endif
+    vec2 moved = (haylen_raw_current_clip.xy / haylen_raw_current_clip.w - before.xy / before.w) * vec2(0.5, -0.5);
+    haylen_frag_motion = vec4(moved * haylen_raw_motion_pixels.xy, before.z, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)
     haylen_frag_color = vec4(alpha);

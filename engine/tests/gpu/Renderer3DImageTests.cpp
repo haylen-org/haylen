@@ -7261,6 +7261,35 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfThePointsThatAShaderMarchesTo) {
     }
 }
 
+// A camera that moves sideways sees a sphere that a shader marches to move over the screen as a mesh of the same sphere does, not as fast as the closer face of the mesh around it, so what gathers light over the frames finds the sphere where it was.
+TEST_P(GpuRenderer3DTest, MovesTheSphereThatAShaderMarchesToAsAMeshOfIt) {
+    camera.debugView = graphics3d::DebugView3D::Velocity;
+    // clang-format off
+    const auto motionOf = [&](const graphics3d::RenderWorld3D::InstanceOptions& sphere) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add(sphere));
+        camera.position.x = -0.4F;
+        static_cast<void>(readScene());
+        playScene([&](core::Engine& engine) {
+            camera.position.x += 0.2F;
+            engine.getFrameComposer().beginCapture(target);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            engine.getFrameComposer().endCapture();
+        }, 2);
+        return readTarget(target).getPixel(kSize / 2, kSize / 2);
+    };
+    // clang-format on
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const math::Color mesh = motionOf({.mesh = makeSphere(0.5F), .materials = {red}});
+    EXPECT_GT(std::max({mesh.r, mesh.g, mesh.b}), 0.2F) << "The mesh does not move over the screen.";
+    for (const auto& [kind, shader] : getMarchedSphereShaders()) {
+        const math::Color marched = motionOf({.mesh = makeCube(4.0F), .materials = {makeMarchedSphere(shader, math::Color{1.0F, 0.0F, 0.0F, 1.0F}, {}, 0.5F)}});
+        EXPECT_NEAR(marched.r, mesh.r, kTolerance) << "with the " << kind << " shader";
+        EXPECT_NEAR(marched.g, mesh.g, kTolerance) << "with the " << kind << " shader";
+        EXPECT_NEAR(marched.b, mesh.b, kTolerance) << "with the " << kind << " shader";
+    }
+}
+
 // A surface shader and a raw shader that march the ray of each pass to a sphere inside their mesh cast the shadow of the sphere, whose depth the shadow map takes along the rays of the light, so the floor that the sphere rises through stays lit where the light passes over the sphere, inside the shadow that the faces of the mesh would cast.
 TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatAShaderMarchesTo) {
     if (!castsShadows()) {

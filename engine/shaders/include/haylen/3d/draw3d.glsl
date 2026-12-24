@@ -55,6 +55,12 @@ vec3 haylen_toward_camera(vec3 world_position) {
 #endif
     return haylen_view_eye - world_position;
 }
+
+// The position in clip space of the frame before of a point of the world of that frame, with its distance along the camera then in the third number in the place of the depth, which nothing reads.
+vec4 haylen_previous_place(vec4 world) {
+    vec4 clip = haylen_previous_view_projection * world;
+    return vec4(clip.xy, dot(haylen_previous_depth_row, world), clip.w);
+}
 @end
 
 @block haylen_instance3d
@@ -247,6 +253,12 @@ vec3 haylen_draw_ray_start(vec3 world_position) {
 // The meters from the camera of the view to a point of the world along the ray that sees it.
 float haylen_draw_distance(vec3 world_position) {
     return distance(haylen_draw_ray_start(world_position), world_position);
+}
+
+// How far a point of the world lies past the point of the mesh of its pixel, whose distance along the camera the mesh gives, counted in the way from the camera to the mesh, or in meters for a camera of parallel rays, as `haylen_toward_camera` gives that way back.
+float haylen_draw_past(vec3 world_position, float mesh_depth) {
+    float depth = dot(world_position - haylen_draw_eye, haylen_draw_facing.xyz);
+    return haylen_draw_facing.w > 0.5 ? depth - mesh_depth : depth / mesh_depth - 1.0;
 }
 
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.
