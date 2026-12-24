@@ -90,6 +90,12 @@ function Settings:exit()
     self.gui:close()
 end
 
+function Settings:fixedUpdate(step)
+    if self.voyage then
+        self.voyage:fixedUpdate(step)
+    end
+end
+
 function Settings:update(dt)
     if self.voyage then
         self.voyage:drift(dt)

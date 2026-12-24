@@ -21,6 +21,9 @@ local Voyage = haylen.class('Voyage')
 -- The seconds in which the picture darkens and clears between two modes.
 Voyage.fadeTime = 0.4
 
+-- The intent behind the title and the ending, where nobody plays and only the sea and what floats on it move.
+Voyage.still = {direction = m.vec3(0, 0, 0), throttle = 0, rudder = 0, jump = false}
+
 function Voyage:init(launch)
     self.launch = launch
     self.cover = 0
@@ -153,9 +156,7 @@ function Voyage:readIntent()
 end
 
 function Voyage:fixedUpdate(step)
-    if self.mode == 'play' then
-        self.cove:step(step, self:readIntent())
-    end
+    self.cove:step(step, self.mode == 'play' and self:readIntent() or Voyage.still)
 end
 
 function Voyage:update(dt)
