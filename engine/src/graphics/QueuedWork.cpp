@@ -32,7 +32,7 @@ void QueuedWork::clear() noexcept {
 void QueuedWork::requireRoom() const {
     if (held && batches == 0 && (passes >= kMaxHeldPasses || bytes >= kMaxHeldBytes)) {
         constexpr std::size_t kMegabyte = std::size_t{1024} * 1024;
-        throw std::runtime_error(std::format("The app is in the background, where this system runs no work on the GPU, and {} passes or {} megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers when the app hears \"appBackground\", and go on when it hears \"appActive\".", kMaxHeldPasses, kMaxHeldBytes / kMegabyte));
+        throw std::runtime_error(std::format("The app is in the background, where this system runs no work on the GPU, and {} passes or {} megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers and images when the app hears \"appBackground\", and go on when it hears \"appActive\".", kMaxHeldPasses, kMaxHeldBytes / kMegabyte));
     }
 }
 

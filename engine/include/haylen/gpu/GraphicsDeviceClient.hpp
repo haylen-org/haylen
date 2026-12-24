@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `90cc7b3496a78f53f33eb0eec49908b564d6afca5cf46fe7bd8f253fd355cd9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `763eba597497ecda17a002eaa6a7fe576d43c28b5147a86b15fc75c887c25007`.
 #pragma once
 
 #include <array>
@@ -21,7 +21,7 @@
 #include "haylen/gpu/CompareFunction.hpp"
 #include "haylen/gpu/CullMode.hpp"
 #include "haylen/gpu/DepthResolve.hpp"
-#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/ExternalImageKind.hpp"
 #include "haylen/gpu/Filter.hpp"
 #include "haylen/gpu/FrontFace.hpp"
@@ -56,7 +56,7 @@
 
 namespace haylen::gpu {
 
-// The client of the interface `haylen.gpu.GraphicsDevice`, which calls the table of its provider. A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone.
+// The client of the interface `haylen.gpu.GraphicsDevice`, which calls the table of its provider. A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `invalid`, or with `stale` for an object that is gone. The structs and bytes that a call receives last for the call alone.
 class GraphicsDeviceClient final {
   public:
     // What an occlusion query answers.
@@ -1730,10 +1730,10 @@ class GraphicsDeviceClient final {
         return static_cast<Language>(table->getLanguage(self));
     }
 
-    [[nodiscard]] DeviceClient::Capabilities getCapabilities() const noexcept {
+    [[nodiscard]] DeviceCapabilities getCapabilities() const noexcept {
         HaylenGpuDeviceCapabilities result{};
         table->getCapabilities(self, &result);
-        return DeviceClient::Capabilities::fromC(result);
+        return DeviceCapabilities::fromC(result);
     }
 
     [[nodiscard]] GraphicsDeviceClient::FormatSupport getFormatSupport(PixelFormat format) const noexcept {

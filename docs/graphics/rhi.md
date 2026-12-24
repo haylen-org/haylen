@@ -1046,6 +1046,62 @@ void ShaderPicker::start(haylen::core::Engine& engine) {
 }
 ```
 
+### The device of the app
+
+The same service hands a plugin the device itself. `getGraphicsDevice` returns an object of the interface `haylen.gpu.GraphicsDevice`, whose functions are those of `gpu::Device`, so a plugin of any language makes its own buffers, images, programs and pipelines and records its own passes, draws and dispatches in the frames that the engine draws. This is how a plugin draws with its own pipelines on every graphics API. A plugin that only fills images uses the simpler [textures of plugins](rendering.md#textures-of-plugins-of-any-language) instead.
+
+The object follows the device that draws the app. A plugin asks for it once and keeps it while it runs, also when [another device replaces a lost one](#lost-devices). A plugin records between the passes of the frame in `renderOffscreen` of a [frame source](rendering.md#frame-sources-of-plugins-of-any-language), and its draws join the pass of the composer in `composite`. This renderer clears an image of its own in every frame:
+
+```cpp
+#include <algorithm>
+#include <array>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/GraphicsDeviceClient.hpp"
+#include "haylen/graphics/Device.hpp"
+
+using Graphics = haylen::gpu::GraphicsDeviceClient;
+
+void Glow::start(haylen::core::Engine& engine) {
+    service = engine.getClient<haylen::gpu::DeviceClient>();
+    device = service.getGraphicsDevice();
+    makeObjects();
+    engine.getEvents().on<haylen::graphics::Device::GraphicsRestored>([this](const haylen::graphics::Device::GraphicsRestored&, haylen::core::EventBus::Event&) { makeObjects(); }, {.owner = getLifetime()});
+}
+
+// The objects depend on what the device can do, so each time they are made they read it first.
+void Glow::makeObjects() {
+    const haylen::gpu::DeviceCapabilities capabilities = service.getCapabilities();
+    side = std::min(512, capabilities.maxImageSize);
+    image = device.makeImage({.width = side, .height = side, .layers = 1, .mipLevels = 1, .sampleCount = 1, .format = haylen::gpu::PixelFormat::Rgba8, .kind = haylen::gpu::ImageKind::RenderTarget, .label = "glow"});
+}
+
+void Glow::renderOffscreen(std::uint64_t) {
+    const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{Graphics::ColorAttachment::toC({.image = image, .clear = haylen::math::Color::fromHex(0xFFB300FF)})};
+    device.beginPass({.colors = colors, .label = "glow", .views = 1});
+    device.endPass();
+}
+
+void Glow::stop(haylen::core::Engine&) {
+    device.destroyImage(image);
+}
+```
+
+These rules hold for the device of the app:
+
+- **Values.** The structs of the contract start with every field at 0, so a plugin gives each count that `gpu::Device` starts at 1, such as the `layers`, the `mipLevels` and the `sampleCount` of an image and the `views` of a pass.
+- **Objects.** What a plugin makes belongs to the plugin, which destroys it with the `destroy` functions before it stops. An object can go while a frame that uses it still runs on the GPU.
+- **Image writes.** A frame writes every image in one call before its first pass, so `writeImages` of the device of the app joins that call. A plugin writes into the dynamic images that it made with `makeImage`, as often as it likes, in an update, in an event or in `prepare` of a frame source. The engine copies the pixels, and the next frame shows them. Where two writes reach the same pixels, the later one keeps them. Once the frame wrote its images, such as in `upload` or `renderOffscreen`, a write fails with `invalid` until the frame ends. There a plugin draws into a render target instead. The textures of the engine take new pixels through [`haylen.graphics.Textures`](rendering.md#textures-of-plugins-of-any-language).
+- **Passes.** The calls `beginPass`, `beginComputePass` and `generateMipmaps` run only inside the frame, once it wrote its images: in `renderOffscreen` of a frame source, in a step of the render graph, in a pass or in an effect. Before that, such as in an update or in `prepare`, they fail with `invalid`. The calls `writeBuffer`, `copyBuffer` and `copyBlocks` and the records of a bundle run at any moment between passes.
+- **Losses.** Between the loss and the replacement every call acts as on any [lost device](#lost-devices): it does nothing, and a `make` returns a handle that names nothing. The objects of the plugin and the surfaces that it added end with the lost device, and their handles fail on the new one. The plugin hears `GraphicsRestored`, reads the graphics API and the capabilities again and makes its objects again before it draws. The app goes on only on a device of the same GPU with the same graphics API and the same capabilities. On any other device the app [starts again](#the-app-goes-on), and the plugin starts again with it, so `start` reads the new values.
+- **Queues.** `getPreparationQueue` and `getPipelineQueue` hand out the queues that the engine compiles on. `prepareProgram` takes the first one. A pipeline that names the second one in its options compiles in the background, and the plugin draws with it once `getPipelineState` answers `ready`.
+- **What the engine keeps.** The engine ends each frame and looks after the window, so `commit`, `presentWithWindow`, `waitForDisplay`, `paceWindow`, `attachSurface`, `detachSurface` and the changes of a surface that no plugin added fail with a sentence that says so. `release` does nothing, since the device belongs to the engine, which draws the whole app on it and ends it itself.
+- **Failures.** A call that breaks a rule of `gpu::Device` fails with `invalid` and a sentence that says what is wrong and what to do instead. A call that names an object that is gone fails with `stale`. A plugin ends each pass, bundle, occlusion query, debug group and native scope in the call that began it. A frame where one stays open fails with a sentence that names it, and the engine ends what is open, so the next frame draws again.
+
+The [dedicated server](../network/dedicated-server.md) and the headless player run on a device that checks every call and draws nothing, so a plugin needs no path of its own there. Where no plugin provides the service, its calls fail with `unsupported`.
+
 ## Pixel formats
 
 `PixelFormat` names every format of images, and its `core::EnumNames` specialization names each one the way Lua writes it. The formats fall into three groups:

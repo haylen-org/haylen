@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `709d38f05799295b0349e6c152c660a9f13af050603c0ed172dcd95ac853f26d`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e63d92795a618a62b51505c20e0baaa8d7ee29040a889e4e0a76bb75c9976bc4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -114,6 +114,62 @@ enum HaylenGpuPipelineState { HAYLEN_GPU_PIPELINE_STATE_READY = 0, HAYLEN_GPU_PI
 
 // The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.
 enum HaylenGpuReadbackLayout { HAYLEN_GPU_READBACK_LAYOUT_RGBA8 = 0, HAYLEN_GPU_READBACK_LAYOUT_RGBA_FLOAT = 1 };
+
+// What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
+typedef struct HaylenGpuDeviceCapabilities {
+    HaylenStruct header;
+    int32_t maxImageSize;
+    int32_t maxArrayLayers;
+    int32_t maxVolumeSize;
+    int32_t maxCubeSize;
+    bool cubeArrays;
+    bool imageViews;
+    bool multisampledTextures;
+    bool depthLayers;
+    bool colorlessFragmentDepth;
+    bool depthReadsBesideComparisons;
+    bool zeroToOneDepth;
+    bool independentBlend;
+    uint32_t depthResolves;
+    bool memorylessAttachments;
+    bool mobileGpu;
+    bool gpuTiming;
+    bool passTiming;
+    bool occlusionQueries;
+    int32_t maxAnisotropy;
+    float maxLodBias;
+    bool borderColors;
+    uint64_t maxBufferSize;
+    int32_t maxVertexStorageBuffers;
+    int32_t maxFragmentStorageBuffers;
+    uint64_t maxStorageBufferSize;
+    bool indirectBuffers;
+    bool multiDrawIndirect;
+    bool indirectDrawCount;
+    bool indirectFirstInstance;
+    bool nativeBundles;
+    bool compute;
+    int32_t maxComputeStorageBuffers;
+    int32_t maxStorageImages;
+    bool readableStorageImages;
+    int32_t maxWorkgroupSizeX;
+    int32_t maxWorkgroupSizeY;
+    int32_t maxWorkgroupSizeZ;
+    int32_t maxWorkgroupInvocations;
+    int32_t maxWorkgroupCount;
+    bool subgroups;
+    bool multiview;
+    int32_t shadingRateTile;
+    bool externalImages;
+    bool externalFramebuffers;
+    bool foveatedImages;
+    uint32_t frameImports;
+    uint32_t frameFormats;
+    uint64_t maxUniformBlockSize;
+} HaylenGpuDeviceCapabilities;
+
+// The id of the type of `HaylenGpuDeviceCapabilities`, the hash of `haylen.gpu.DeviceCapabilities`.
+static const uint64_t HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE = 0xBE4454CF45BDB012ULL;
 
 // A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
 typedef struct HaylenGpuPlatformFrame {
@@ -958,62 +1014,6 @@ typedef struct HaylenGpuDeviceFactoryOptions {
 // The id of the type of `HaylenGpuDeviceFactoryOptions`, the hash of `haylen.gpu.DeviceFactory.Options`.
 static const uint64_t HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE = 0x0B0FC3413EA1724AULL;
 
-// What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
-typedef struct HaylenGpuDeviceCapabilities {
-    HaylenStruct header;
-    int32_t maxImageSize;
-    int32_t maxArrayLayers;
-    int32_t maxVolumeSize;
-    int32_t maxCubeSize;
-    bool cubeArrays;
-    bool imageViews;
-    bool multisampledTextures;
-    bool depthLayers;
-    bool colorlessFragmentDepth;
-    bool depthReadsBesideComparisons;
-    bool zeroToOneDepth;
-    bool independentBlend;
-    uint32_t depthResolves;
-    bool memorylessAttachments;
-    bool mobileGpu;
-    bool gpuTiming;
-    bool passTiming;
-    bool occlusionQueries;
-    int32_t maxAnisotropy;
-    float maxLodBias;
-    bool borderColors;
-    uint64_t maxBufferSize;
-    int32_t maxVertexStorageBuffers;
-    int32_t maxFragmentStorageBuffers;
-    uint64_t maxStorageBufferSize;
-    bool indirectBuffers;
-    bool multiDrawIndirect;
-    bool indirectDrawCount;
-    bool indirectFirstInstance;
-    bool nativeBundles;
-    bool compute;
-    int32_t maxComputeStorageBuffers;
-    int32_t maxStorageImages;
-    bool readableStorageImages;
-    int32_t maxWorkgroupSizeX;
-    int32_t maxWorkgroupSizeY;
-    int32_t maxWorkgroupSizeZ;
-    int32_t maxWorkgroupInvocations;
-    int32_t maxWorkgroupCount;
-    bool subgroups;
-    bool multiview;
-    int32_t shadingRateTile;
-    bool externalImages;
-    bool externalFramebuffers;
-    bool foveatedImages;
-    uint32_t frameImports;
-    uint32_t frameFormats;
-    uint64_t maxUniformBlockSize;
-} HaylenGpuDeviceCapabilities;
-
-// The id of the type of `HaylenGpuDeviceCapabilities`, the hash of `haylen.gpu.Device.Capabilities`.
-static const uint64_t HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE = 0xC35E0F1D9D0ECBA0ULL;
-
 // The native object of an image and the state it rests in between the calls of the device.
 typedef struct HaylenGpuNativeInteropImage {
     HaylenStruct header;
@@ -1086,7 +1086,7 @@ typedef struct HaylenGpuDeviceRequesterTable {
     void (*release)(void* self);
 } HaylenGpuDeviceRequesterTable;
 
-// A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone.
+// A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `invalid`, or with `stale` for an object that is gone. The structs and bytes that a call receives last for the call alone.
 typedef struct HaylenGpuGraphicsDeviceTable {
     // Returns the graphics API that the device draws through.
     uint32_t (*getApi)(void* self);
@@ -1174,13 +1174,13 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*writeBuffer)(void* self, HaylenHandle buffer, uint64_t offset, HaylenBytes data, HaylenError* error);
     // Copies bytes from a copy source into a copy destination, outside a pass.
     HaylenResult (*copyBuffer)(void* self, HaylenHandle source, uint64_t sourceOffset, HaylenHandle destination, uint64_t destinationOffset, uint64_t size, HaylenError* error);
-    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass. Every row takes the bytes of its blocks rounded up to a multiple of 256.
+    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass, at any moment on the device of the app too. Every row takes the bytes of its blocks rounded up to a multiple of 256.
     HaylenResult (*copyBlocks)(void* self, HaylenHandle source, uint64_t offset, HaylenHandle destination, int32_t mipLevel, int32_t layer, HaylenError* error);
-    // Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order.
+    // Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`.
     HaylenResult (*writeImages)(void* self, const HaylenGpuGraphicsDeviceImageWrite* writes, size_t writesCount, HaylenError* error);
-    // Fills every smaller mip level of an image from its first level, outside a pass.
+    // Fills every smaller mip level of an image from its first level, outside a pass. On the device of the app, only once the frame wrote its images, as `beginPass`.
     HaylenResult (*generateMipmaps)(void* self, HaylenHandle image, HaylenError* error);
-    // Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color.
+    // Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color. On the device of the app, passes begin only once the frame wrote its images, in an entry of a frame source, a step of the render graph, a pass or an effect, and before that the call fails with `invalid`.
     HaylenResult (*beginPass)(void* self, const HaylenGpuGraphicsDevicePassOptions* options, HaylenError* error);
     // Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself.
     int32_t (*getPassTurns)(void* self);
@@ -1214,7 +1214,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*endBundle)(void* self, HaylenHandle* result, HaylenError* error);
     // Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings.
     HaylenResult (*runBundle)(void* self, HaylenHandle bundle, HaylenError* error);
-    // Begins a pass of dispatches between the passes of draws, on a device with `compute`.
+    // Begins a pass of dispatches between the passes of draws, on a device with `compute`. On the device of the app, only once the frame wrote its images, as `beginPass`.
     HaylenResult (*beginComputePass)(void* self, HaylenString label, HaylenError* error);
     // Sets the pipeline of the dispatches after it.
     HaylenResult (*applyComputePipeline)(void* self, HaylenHandle pipeline, HaylenError* error);
@@ -1268,11 +1268,11 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*beginCapture)(void* self, HaylenString path, HaylenError* error);
     // Ends the capture after the commit of the last frame that it records.
     HaylenResult (*endCapture)(void* self, HaylenString* result, HaylenError* error);
-    // Ends the device with every object that it made.
+    // Ends the device with every object that it made. The device that `haylen.gpu.Device` hands out belongs to the engine, so its `release` does nothing.
     void (*release)(void* self);
 } HaylenGpuGraphicsDeviceTable;
 
-// A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone.
+// A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. A queue that a call hands over lasts for that call and one of `haylen.gpu.Device` while that service runs, while the works that were posted go on after it, and a device of the engine takes the queues of the engine alone.
 typedef struct HaylenGpuGraphicsQueueTable {
     // Runs a work once every work posted before it finished. The queue releases the work after it ran, on the thread that ran it, and a failure of the work reaches the app as an error of the engine.
     HaylenResult (*post)(void* self, HaylenCallback work, HaylenError* error);
@@ -1365,6 +1365,12 @@ typedef struct HaylenGpuDeviceTable {
     void (*getCapabilities)(void* self, HaylenGpuDeviceCapabilities* result);
     // Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`.
     HaylenResult (*getCaptureTool)(void* self, uint32_t* result, HaylenError* error);
+    // Returns the device itself, by which a plugin makes buffers, images, programs and pipelines and records passes, draws and dispatches in the frames of the app, such as inside the calls of a frame source. The object stays the same and valid while the plugin `haylen.graphics` runs and reaches the device that draws the app at each call, also once another one replaced a lost one. What the plugin made does not come back by itself, so the plugin makes it again when it hears `GraphicsRestored`, and an app whose new device has another graphics API or other capabilities starts again with its plugins. The frame and the window belong to the engine, so `commit`, `presentWithWindow`, `waitForDisplay`, `paceWindow`, `attachSurface`, `detachSurface` and the changes of a surface that the plugin did not add fail with `failed`, while `release` and `continueHandles` do nothing, since the device belongs to the engine.
+    HaylenResult (*getGraphicsDevice)(void* self, HaylenObject* result, HaylenError* error);
+    // Returns the queue of the engine that compiles the stages of programs, for `prepareProgram` of the device.
+    HaylenResult (*getPreparationQueue)(void* self, HaylenObject* result, HaylenError* error);
+    // Returns the queue of the engine that compiles pipelines, which a pipeline names in its options to compile in the background while the frames go on.
+    HaylenResult (*getPipelineQueue)(void* self, HaylenObject* result, HaylenError* error);
 } HaylenGpuDeviceTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGpuNativeInteropTable`.

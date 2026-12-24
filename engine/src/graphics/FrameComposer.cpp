@@ -16,6 +16,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "graphics/DeviceState.hpp"
+#include "graphics/ImageWriteQueue.hpp"
 #include "graphics/PresenterService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/FailureList.hpp"
@@ -178,6 +179,7 @@ struct FrameComposer::State {
     std::vector<std::size_t> closedCaptures;
     std::vector<Presentation> presentations;
     std::vector<gpu::Device::ImageWrite> imageWrites;
+    ImageWriteQueue queuedWrites;
 
     // The composer whose frames render those of this one, what it calls for that, whether the frame that ended waits for it, whether that frame has a transparent window, the composers whose frames joined this one and the writes of the images of them all.
     FrameComposer* outer = nullptr;
@@ -213,6 +215,8 @@ struct FrameComposer::State {
     std::optional<Shader> filter;
     bool passOpen = false;
     bool computePassOpen = false;
+    bool bundleOpen = false;
+    bool queryOpen = false;
     bool submitting = false;
     bool presenting = false;
     bool presented = false;
@@ -393,7 +397,26 @@ void FrameComposer::addImageWrite(const gpu::Device::ImageWrite& write) {
     state->imageWrites.push_back(write);
 }
 
+void FrameComposer::queueImageWrite(const gpu::Device::ImageWrite& write) {
+    State& current = *state;
+    if (current.progress.images) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame wrote its images already. Write images before the frame renders, such as in an update or in the \"prepare\" of a frame source.");
+    }
+
+    current.device.state->work.addWrite(write.pixels.size());
+    current.queuedWrites.add(write);
+}
+
+void FrameComposer::dropImageWrites(gpu::Device::Image image) noexcept {
+    state->queuedWrites.drop(image);
+}
+
+bool FrameComposer::hasWrittenImages() const noexcept {
+    return state->progress.images;
+}
+
 void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
+    requireNoPass();
     pushPendingGroups();
     state->device.getGpu().beginPass(desc);
     state->device.noteWritten(desc);
@@ -416,6 +439,7 @@ void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
 }
 
 void FrameComposer::endPass() {
+    requireClosed();
     state->device.getGpu().endPass();
     state->passOpen = false;
 }
@@ -513,6 +537,7 @@ GpuAlgorithms& FrameComposer::getAlgorithms() noexcept {
 }
 
 void FrameComposer::beginComputePass(std::string_view label) {
+    requireNoPass();
     state->device.getGpu().beginComputePass(label);
     state->computePassOpen = true;
     recordPass(label).compute = true;
@@ -525,6 +550,27 @@ void FrameComposer::endComputePass() {
 
 bool FrameComposer::isComputePassOpen() const noexcept {
     return state->computePassOpen;
+}
+
+void FrameComposer::beginBundle(const gpu::Device::BundleDesc& desc) {
+    state->device.getGpu().beginBundle(desc);
+    state->bundleOpen = true;
+}
+
+gpu::Device::Bundle FrameComposer::endBundle() {
+    const gpu::Device::Bundle bundle = state->device.getGpu().endBundle();
+    state->bundleOpen = false;
+    return bundle;
+}
+
+void FrameComposer::beginOcclusionQuery(int index) {
+    state->device.getGpu().beginOcclusionQuery(index);
+    state->queryOpen = true;
+}
+
+void FrameComposer::endOcclusionQuery() {
+    state->device.getGpu().endOcclusionQuery();
+    state->queryOpen = false;
 }
 
 // Every pixel of the image takes what the pass draws, so the pass loads nothing of what the image held.
@@ -605,6 +651,10 @@ void FrameComposer::popDebugGroup() {
     if (group.pushed) {
         current.device.getGpu().popDebugGroup();
     }
+}
+
+std::size_t FrameComposer::getDebugGroupDepth() const noexcept {
+    return state->debugGroups.size();
 }
 
 void FrameComposer::pushPendingGroups() {
@@ -692,6 +742,7 @@ void FrameComposer::dropWork() noexcept {
     State& current = *state;
     current.progress = {};
     current.dispatches.clear();
+    current.queuedWrites.clear();
     current.algorithms.finishFrame();
     current.imagePasses.clear();
     current.imagePassBlocks.clear();
@@ -735,7 +786,6 @@ void FrameComposer::prepareFrame() {
 // A device takes the images of a frame in one call before its first pass, so the images of the frames that joined this one go with its own.
 void FrameComposer::writeImages() {
     State& current = *state;
-    current.progress.images = true;
     current.frameWrites.clear();
     gatherWrites(current.frameWrites);
     if (!current.frameWrites.empty()) {
@@ -745,12 +795,19 @@ void FrameComposer::writeImages() {
 
 void FrameComposer::gatherWrites(std::vector<gpu::Device::ImageWrite>& writes) {
     State& current = *state;
+    current.progress.images = true;
     for (FrameComposer* inner : current.joined) {
         inner->gatherWrites(writes);
     }
 
     current.stats.uploadedBytes += current.device.gatherUploads(writes);
     writes.insert(writes.end(), current.imageWrites.begin(), current.imageWrites.end());
+
+    const std::span<const gpu::Device::ImageWrite> queued = current.queuedWrites.getWrites();
+    writes.insert(writes.end(), queued.begin(), queued.end());
+    for (const gpu::Device::ImageWrite& write : queued) {
+        current.stats.uploadedBytes += write.pixels.size();
+    }
 }
 
 void FrameComposer::renderFrame() {
@@ -770,6 +827,7 @@ void FrameComposer::renderFrame() {
         current.graph.compile();
         current.graph.execute(*this);
         renderPresentations();
+        requireNoPass();
         if (!current.debugGroups.empty()) {
             throw std::logic_error(std::format("The debug group \"{}\" is still open as the frame ends. Pop every debug group in the frame that pushed it.", current.debugGroups.back().name));
         }
@@ -854,11 +912,50 @@ void FrameComposer::finishFailedWork(core::FailureList& failures) {
     }
 }
 
+// What a plugin leaves open would break the next call of the engine, so that call names what is open instead.
+void FrameComposer::requireClosed() const {
+    const State& current = *state;
+    if (current.device.state->nativeScopeOpen) {
+        refuseOpen("native scope");
+    }
+
+    if (current.bundleOpen) {
+        refuseOpen("bundle");
+    }
+
+    if (current.queryOpen) {
+        refuseOpen("occlusion query");
+    }
+}
+
+void FrameComposer::requireNoPass() const {
+    requireClosed();
+    if (state->passOpen) {
+        refuseOpen("pass");
+    }
+
+    if (state->computePassOpen) {
+        refuseOpen("compute pass");
+    }
+}
+
+void FrameComposer::refuseOpen(std::string_view open) {
+    throw std::logic_error(std::format("The {} that began last is still open as the frame goes on. End it in the call that began it.", open));
+}
+
 // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, and a plugin inside its native scope, so the scope, the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
 void FrameComposer::closeFailedPasses() {
     State& current = *state;
     gpu::Device& gpu = current.device.getGpu();
     current.device.closeNativeScope();
+    if (current.bundleOpen) {
+        gpu.destroy(endBundle());
+    }
+
+    if (current.queryOpen) {
+        endOcclusionQuery();
+    }
+
     while (!current.debugGroups.empty() && current.debugGroups.back().inPass) {
         current.debugGroups.pop_back();
         gpu.popDebugGroup();

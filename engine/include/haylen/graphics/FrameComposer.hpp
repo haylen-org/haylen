@@ -145,10 +145,19 @@ class FrameComposer final : public debug::StatsSource {
     // The pixels of a texture that the frame writes along with the dynamic textures, such as a shadow atlas, which stay valid until the frame ends.
     void addImageWrite(const gpu::Device::ImageWrite& write);
 
+    // Queues a write of a plugin into a dynamic image, whose region and pixels fit the image, for the next frame of the GPU, which `submitWork` submits when the frame draws nothing. The composer copies the pixels, and a later write keeps the pixels where two reach the same ones. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` once the frame wrote its images, and `std::runtime_error` once the queue that waits in the background is full.
+    void queueImageWrite(const gpu::Device::ImageWrite& write);
+
+    // Drops the queued writes into an image that goes.
+    void dropImageWrites(gpu::Device::Image image) noexcept;
+
+    // Whether the frame that renders wrote its images, before which it takes no pass and no mip levels and after which it takes no write into an image.
+    [[nodiscard]] bool hasWrittenImages() const noexcept;
+
     // Adds the step that makes the mip levels of a render target from what the version of its image holds, for a target whose texture keeps them.
     void addMipmaps(const RenderTarget& target, RenderGraph::Resource drawn);
 
-    // Begins and ends a pass inside a step of the render graph, which keeps the count of the passes of the frame and ends a pass left open when the frame fails.
+    // Begins and ends a pass inside a step of the render graph, which keeps the count of the passes of the frame and ends a pass left open when the frame fails. Throws `std::logic_error` for a pass, a bundle, an occlusion query or a native scope that is still open.
     void beginPass(const gpu::Device::PassDesc& desc);
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
@@ -179,9 +188,18 @@ class FrameComposer final : public debug::StatsSource {
     void endComputePass();
     [[nodiscard]] bool isComputePassOpen() const noexcept;
 
+    // Begins and ends a bundle of draws or an occlusion query of the open pass, which end with a frame that fails while they are open. The caller of `endBundle` owns the bundle.
+    void beginBundle(const gpu::Device::BundleDesc& desc);
+    [[nodiscard]] gpu::Device::Bundle endBundle();
+    void beginOcclusionQuery(int index);
+    void endOcclusionQuery();
+
     // Names the passes and draws until the matching pop in the captures and traces of GPU debuggers, such as the steps of a view of 3D, and the name stays valid until then. A group pushed inside a pass closes in it, and a group pushed between passes reaches the device with the next pass that begins, so a group around no pass never shows. A swapchain pass that keeps what the pass before it drew follows it with no group pushed or popped between them. A group left open when the frame fails closes with it. Throws `std::logic_error` for a pop without a group and for a pop of a group pushed inside a pass when no pass is open or between passes when one is.
     void pushDebugGroup(std::string_view name);
     void popDebugGroup();
+
+    // How many debug groups are open.
+    [[nodiscard]] std::size_t getDebugGroupDepth() const noexcept;
 
     // Sets whether the frames draw the window, which a window in the background does not, while the outputs of displays that still show the app, such as a car display, still draw. A frame without the window opens no pass of its swapchain.
     void setWindowShown(bool value) noexcept;
@@ -283,6 +301,9 @@ class FrameComposer final : public debug::StatsSource {
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
     void pushPendingGroups();
     [[nodiscard]] PassInfo& recordPass(std::string_view label);
+    void requireClosed() const;
+    void requireNoPass() const;
+    [[noreturn]] static void refuseOpen(std::string_view open);
     void closeFailedPasses();
 
     // Ends the frame inside the handler of the exception that failed it, and throws that exception again.

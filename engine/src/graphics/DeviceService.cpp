@@ -1,46 +1,57 @@
 #include "graphics/DeviceService.hpp"
 
-#include "gpu/DescriptionWriter.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics {
 
-void DeviceService::start(Device& value) noexcept {
-    device = &value;
+// The surfaces that plugins added and the images that they made end with the lost device, so plugins add and make them again.
+void DeviceService::start(Device& device, FrameComposer& composer, const core::Lifetime& owner) {
+    current.emplace(device, composer);
+    preparations.emplace(device.getPreparations());
+    pipelines.emplace(device.getPipelineQueue());
+    device.follow({.restored = [this](gpu::Device&) { current->forgetObjects(); }}, owner);
 }
 
-void DeviceService::stop() noexcept {
-    device = nullptr;
-}
-
-gpu::Device& DeviceService::getGpu() const noexcept {
-    return device->getGpu();
+void DeviceService::stop() {
+    current->removeSurfaces();
+    current.reset();
+    preparations.reset();
+    pipelines.reset();
 }
 
 gpu::Api DeviceService::getApi() noexcept {
-    return getGpu().getApi();
+    return current->getApi();
 }
 
 gpu::Language DeviceService::getLanguage() noexcept {
-    return getGpu().getLanguage();
+    return current->getLanguage();
 }
 
-gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
-    const gpu::Device::Capabilities& capabilities = getGpu().getCapabilities();
-    gpu::DeviceClient::Capabilities written = gpu::DescriptionWriter::write(capabilities);
-    written.frameFormats = Device::getFrameFormats(capabilities);
-    return written;
+gpu::DeviceCapabilities DeviceService::getCapabilities() noexcept {
+    return current->getCapabilities();
 }
 
 gpu::CaptureTool DeviceService::getCaptureTool() {
-    const gpu::Device::CaptureSupport support = getGpu().getCaptureSupport();
+    const gpu::GraphicsDeviceClient::CaptureSupport support = current->getCaptureSupport();
     if (support.tool == gpu::CaptureTool::None) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, support.missing);
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(support.missing));
     }
 
     return support.tool;
+}
+
+gpu::GraphicsDeviceClient DeviceService::getGraphicsDevice() {
+    return current->getClient();
+}
+
+gpu::GraphicsQueueClient DeviceService::getPreparationQueue() {
+    return preparations->getClient();
+}
+
+gpu::GraphicsQueueClient DeviceService::getPipelineQueue() {
+    return pipelines->getClient();
 }
 
 } // namespace haylen::graphics

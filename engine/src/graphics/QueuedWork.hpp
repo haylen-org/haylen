@@ -4,7 +4,7 @@
 
 namespace haylen::graphics {
 
-// Counts what the app queued for the GPU and no frame of the GPU took yet: the passes over images, the dispatches and the copies of buffers, and the bytes of the writes into buffers. A frame of the GPU takes the queue in every update, whether the frame draws or not, besides the background of a system that suspends apps, which holds the queue until the app comes back, so the queue has a bound there.
+// Counts what the app queued for the GPU and no frame of the GPU took yet: the passes over images, the dispatches and the copies of buffers, and the bytes of the writes into buffers and of those of plugins into images. A frame of the GPU takes the queue in every update, whether the frame draws or not, besides the background of a system that suspends apps, which holds the queue until the app comes back, so the queue has a bound there.
 class QueuedWork final {
   public:
     // The calls of one step, sort or other work of several passes, which the queue takes whole or refuses before the first of them.

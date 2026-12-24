@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3071d479caed6406abe6d0f000a1affbce07bb3b73cc674531792c2cb7315faf`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `17ddfe6286c2927150290166c67b285f332d885249a5375d393c3ed65bcf6031`.
 #pragma once
 
 #include <cstdint>
@@ -9,7 +9,10 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/GraphicsDeviceClient.hpp"
+#include "haylen/gpu/GraphicsQueueClient.hpp"
 #include "haylen/gpu/Language.hpp"
 
 namespace haylen::gpu {
@@ -43,8 +46,11 @@ class DeviceProvider {
 
     [[nodiscard]] virtual Api getApi() noexcept = 0;
     [[nodiscard]] virtual Language getLanguage() noexcept = 0;
-    [[nodiscard]] virtual DeviceClient::Capabilities getCapabilities() noexcept = 0;
+    [[nodiscard]] virtual DeviceCapabilities getCapabilities() noexcept = 0;
     [[nodiscard]] virtual CaptureTool getCaptureTool() = 0;
+    [[nodiscard]] virtual GraphicsDeviceClient getGraphicsDevice() = 0;
+    [[nodiscard]] virtual GraphicsQueueClient getPreparationQueue() = 0;
+    [[nodiscard]] virtual GraphicsQueueClient getPipelineQueue() = 0;
 
   protected:
     DeviceProvider() = default;
@@ -59,15 +65,27 @@ class DeviceProvider {
     }
 
     static void getCapabilitiesEntry(void* self, HaylenGpuDeviceCapabilities* result) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCapabilities", {}}, [&]() noexcept { *result = DeviceClient::Capabilities::toC(static_cast<DeviceProvider*>(self)->getCapabilities()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCapabilities", {}}, [&]() noexcept { *result = DeviceCapabilities::toC(static_cast<DeviceProvider*>(self)->getCapabilities()); });
     }
 
     static HaylenResult getCaptureToolEntry(void* self, uint32_t* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCaptureTool", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getCaptureTool()); });
     }
 
+    static HaylenResult getGraphicsDeviceEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getGraphicsDevice", {}}, [&] { *result = static_cast<DeviceProvider*>(self)->getGraphicsDevice().getObject(); });
+    }
+
+    static HaylenResult getPreparationQueueEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getPreparationQueue", {}}, [&] { *result = static_cast<DeviceProvider*>(self)->getPreparationQueue().getObject(); });
+    }
+
+    static HaylenResult getPipelineQueueEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getPipelineQueue", {}}, [&] { *result = static_cast<DeviceProvider*>(self)->getPipelineQueue().getObject(); });
+    }
+
     [[nodiscard]] static const HaylenGpuDeviceTable& getTable() noexcept {
-        static constexpr HaylenGpuDeviceTable table{.getApi = &DeviceProvider::getApiEntry, .getLanguage = &DeviceProvider::getLanguageEntry, .getCapabilities = &DeviceProvider::getCapabilitiesEntry, .getCaptureTool = &DeviceProvider::getCaptureToolEntry};
+        static constexpr HaylenGpuDeviceTable table{.getApi = &DeviceProvider::getApiEntry, .getLanguage = &DeviceProvider::getLanguageEntry, .getCapabilities = &DeviceProvider::getCapabilitiesEntry, .getCaptureTool = &DeviceProvider::getCaptureToolEntry, .getGraphicsDevice = &DeviceProvider::getGraphicsDeviceEntry, .getPreparationQueue = &DeviceProvider::getPreparationQueueEntry, .getPipelineQueue = &DeviceProvider::getPipelineQueueEntry};
         return table;
     }
 };

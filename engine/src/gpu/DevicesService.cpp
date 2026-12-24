@@ -9,7 +9,7 @@
 #include "gpu/ContractDeviceFactory.hpp"
 #include "gpu/ContractDeviceOptions.hpp"
 #include "gpu/ContractSurface.hpp"
-#include "gpu/LentDevice.hpp"
+#include "gpu/UnderDevice.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
 
@@ -62,12 +62,12 @@ GraphicsDeviceClient DevicesService::createUnder(HaylenHandle factory, const Gra
     const Entry entry = get(factory);
     const DeviceOptions read = ContractDeviceOptions::read(options, entry.api);
     if (options.offscreen) {
-        return LentDevice::lend(Devices::createUnder(entry.api, *entry.provider, std::nullopt, read), nullptr);
+        return UnderDevice::lend(Devices::createUnder(entry.api, *entry.provider, std::nullopt, read), nullptr);
     }
 
     auto window = std::make_unique<ContractSurface>(surface);
     std::unique_ptr<Device> device = Devices::createUnder(entry.api, *entry.provider, window->get(), read);
-    return LentDevice::lend(std::move(device), std::move(window));
+    return UnderDevice::lend(std::move(device), std::move(window));
 }
 
 } // namespace haylen::gpu

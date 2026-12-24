@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `7ff79ba7eb748ef67b566e7bc055629865f62f620524e6f649f382cd789686ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e53a0ebf71ed167111ff2968a829175eba2b46bffd20d61dac3858fd70f3ceb0`.
 #pragma once
 
 #include <cstddef>
@@ -12,7 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/gpu/Api.hpp"
-#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
 #include "haylen/gpu/GraphicsPacerClient.hpp"
 #include "haylen/gpu/GraphicsPreparationClient.hpp"
@@ -58,7 +58,7 @@ class GraphicsDeviceProvider {
 
     [[nodiscard]] virtual Api getApi() noexcept = 0;
     [[nodiscard]] virtual Language getLanguage() noexcept = 0;
-    [[nodiscard]] virtual DeviceClient::Capabilities getCapabilities() noexcept = 0;
+    [[nodiscard]] virtual DeviceCapabilities getCapabilities() noexcept = 0;
     [[nodiscard]] virtual GraphicsDeviceClient::FormatSupport getFormatSupport(PixelFormat format) noexcept = 0;
     [[nodiscard]] virtual NativeHandles getNativeHandles() noexcept = 0;
     [[nodiscard]] virtual NativeInteropClient::Image getNativeImage(HaylenHandle image) = 0;
@@ -161,7 +161,7 @@ class GraphicsDeviceProvider {
     }
 
     static void getCapabilitiesEntry(void* self, HaylenGpuDeviceCapabilities* result) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "getCapabilities", {}}, [&]() noexcept { *result = DeviceClient::Capabilities::toC(static_cast<GraphicsDeviceProvider*>(self)->getCapabilities()); });
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "getCapabilities", {}}, [&]() noexcept { *result = DeviceCapabilities::toC(static_cast<GraphicsDeviceProvider*>(self)->getCapabilities()); });
     }
 
     static void getFormatSupportEntry(void* self, uint32_t format, HaylenGpuGraphicsDeviceFormatSupport* result) noexcept {

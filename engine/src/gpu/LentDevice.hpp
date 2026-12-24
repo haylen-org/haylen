@@ -12,20 +12,18 @@
 #include "gpu/DescriptionReader.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
 #include "haylen/gpu/GraphicsDeviceProvider.hpp"
 
 namespace haylen::gpu {
 
-// A GPU device of the engine lent through `haylen.gpu.GraphicsDevice` to the plugin that wraps it, which releases it once. It keeps the surfaces that the plugin gives the device until the device lets go of them, and the draws of a frame that repeats allocate nothing here.
-class LentDevice final : public GraphicsDeviceProvider {
+// A GPU device of the engine lent to a plugin through `haylen.gpu.GraphicsDevice`: the device under the one of a plugin, `UnderDevice`, or the one that draws the app, `graphics::CurrentDevice`. It keeps the surfaces that the plugin gives the device until the device lets go of them, and the draws of a frame that repeats allocate nothing here.
+class LentDevice : public GraphicsDeviceProvider {
   public:
-    // Lends the device with the surface of the window that it was made on, or none for a device that draws offscreen.
-    [[nodiscard]] static GraphicsDeviceClient lend(std::unique_ptr<Device> device, std::unique_ptr<ContractSurface> window);
-
     [[nodiscard]] Api getApi() noexcept override;
     [[nodiscard]] Language getLanguage() noexcept override;
-    [[nodiscard]] DeviceClient::Capabilities getCapabilities() noexcept override;
+    [[nodiscard]] DeviceCapabilities getCapabilities() noexcept override;
     [[nodiscard]] GraphicsDeviceClient::FormatSupport getFormatSupport(PixelFormat format) noexcept override;
     [[nodiscard]] NativeHandles getNativeHandles() noexcept override;
     [[nodiscard]] NativeInteropClient::Image getNativeImage(HaylenHandle image) override;
@@ -120,21 +118,22 @@ class LentDevice final : public GraphicsDeviceProvider {
     [[nodiscard]] GraphicsDeviceClient::Gamut getGamut() override;
     void beginCapture(std::string_view path) override;
     [[nodiscard]] std::string_view endCapture() override;
-    void release() noexcept override;
 
-  private:
+  protected:
     // The surface of the window, by which its surface lies among the others.
     static constexpr int kWindow = 0;
 
-    LentDevice(std::unique_ptr<Device> lent, std::unique_ptr<ContractSurface> window);
+    LentDevice() = default;
 
+    // The device that the calls reach.
+    [[nodiscard]] virtual Device& getDevice() const noexcept = 0;
+
+    std::unordered_map<int, std::unique_ptr<ContractSurface>> surfaces;
+    DescriptionReader reader;
+
+  private:
     // Tells the plugin that the device let go of the buffer of a frame that it handed over.
     static void letGo(const core::ContractCallback& released, std::uint64_t handle) noexcept;
-
-    // The device ends before the surfaces that it draws into.
-    std::unordered_map<int, std::unique_ptr<ContractSurface>> surfaces;
-    std::unique_ptr<Device> device;
-    DescriptionReader reader;
 
     // The texts that the last call of each function answered.
     std::string adapterName;

@@ -59,7 +59,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     Device& device = engine.getGraphics();
     imageDecodersService.start(engine.getKernel().getLifetimes());
     vectorFormatsService.start(engine.getKernel().getLifetimes());
-    deviceService.start(device);
+    deviceService.start(device, engine.getFrameComposer(), getLifetime());
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
     outputTaps.start(engine);

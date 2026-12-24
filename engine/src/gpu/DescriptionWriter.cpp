@@ -17,7 +17,7 @@ template <typename Item, typename Written> std::span<const Written> DescriptionW
     return list;
 }
 
-DeviceClient::Capabilities DescriptionWriter::write(const Device::Capabilities& capabilities) noexcept {
+DeviceCapabilities DescriptionWriter::write(const Device::Capabilities& capabilities) noexcept {
     return {
         .maxImageSize = capabilities.maxImageSize,
         .maxArrayLayers = capabilities.maxArrayLayers,

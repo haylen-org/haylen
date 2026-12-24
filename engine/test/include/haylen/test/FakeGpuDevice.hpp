@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `60a838def2b6350c5f82108f9fb1bbc995ffaf6b4170eb40d8f7d150815c3355`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f65977001f1f671c43de837e8180e782741a581b38ab5f68b921f9b86aa5a690`.
 #pragma once
 
 #include <functional>
@@ -15,8 +15,11 @@ class FakeGpuDevice final : public haylen::gpu::DeviceProvider {
     struct Answers {
         std::function<haylen::gpu::Api()> getApi;
         std::function<haylen::gpu::Language()> getLanguage;
-        std::function<haylen::gpu::DeviceClient::Capabilities()> getCapabilities;
+        std::function<haylen::gpu::DeviceCapabilities()> getCapabilities;
         std::function<haylen::gpu::CaptureTool()> getCaptureTool;
+        std::function<haylen::gpu::GraphicsDeviceClient()> getGraphicsDevice;
+        std::function<haylen::gpu::GraphicsQueueClient()> getPreparationQueue;
+        std::function<haylen::gpu::GraphicsQueueClient()> getPipelineQueue;
     };
 
     Answers answers;
@@ -38,7 +41,7 @@ class FakeGpuDevice final : public haylen::gpu::DeviceProvider {
         return {};
     }
 
-    [[nodiscard]] haylen::gpu::DeviceClient::Capabilities getCapabilities() noexcept override {
+    [[nodiscard]] haylen::gpu::DeviceCapabilities getCapabilities() noexcept override {
         calls.emplace_back("getCapabilities");
         if (answers.getCapabilities) {
             return answers.getCapabilities();
@@ -50,6 +53,30 @@ class FakeGpuDevice final : public haylen::gpu::DeviceProvider {
         calls.emplace_back("getCaptureTool");
         if (answers.getCaptureTool) {
             return answers.getCaptureTool();
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::gpu::GraphicsDeviceClient getGraphicsDevice() override {
+        calls.emplace_back("getGraphicsDevice");
+        if (answers.getGraphicsDevice) {
+            return answers.getGraphicsDevice();
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::gpu::GraphicsQueueClient getPreparationQueue() override {
+        calls.emplace_back("getPreparationQueue");
+        if (answers.getPreparationQueue) {
+            return answers.getPreparationQueue();
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::gpu::GraphicsQueueClient getPipelineQueue() override {
+        calls.emplace_back("getPipelineQueue");
+        if (answers.getPipelineQueue) {
+            return answers.getPipelineQueue();
         }
         return {};
     }

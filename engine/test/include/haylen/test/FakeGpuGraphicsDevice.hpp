@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `0b196e5208586d6e61d462596e352283d75a796ab2b2c2fc4ae5f9f2e189fc1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `787433c1f3c3d64d16c88392d1cf11d312126e2b66f9a47b64eafd853830027d`.
 #pragma once
 
 #include <functional>
@@ -15,7 +15,7 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
     struct Answers {
         std::function<haylen::gpu::Api()> getApi;
         std::function<haylen::gpu::Language()> getLanguage;
-        std::function<haylen::gpu::DeviceClient::Capabilities()> getCapabilities;
+        std::function<haylen::gpu::DeviceCapabilities()> getCapabilities;
         std::function<haylen::gpu::GraphicsDeviceClient::FormatSupport(haylen::gpu::PixelFormat format)> getFormatSupport;
         std::function<haylen::gpu::NativeHandles()> getNativeHandles;
         std::function<haylen::gpu::NativeInteropClient::Image(HaylenHandle image)> getNativeImage;
@@ -125,7 +125,7 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         return {};
     }
 
-    [[nodiscard]] haylen::gpu::DeviceClient::Capabilities getCapabilities() noexcept override {
+    [[nodiscard]] haylen::gpu::DeviceCapabilities getCapabilities() noexcept override {
         calls.emplace_back("getCapabilities");
         if (answers.getCapabilities) {
             return answers.getCapabilities();

@@ -8,7 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
 #include "haylen/gpu/GraphicsQueueClient.hpp"
 
@@ -17,7 +17,7 @@ namespace haylen::gpu {
 // Writes what `gpu::Device` takes and answers in the structs of `haylen.gpu.GraphicsDevice`. The lists of a struct lie in the writer until it writes the next struct of the same kind, and their room stays, so the passes and the draws of a frame that repeats allocate nothing.
 class DescriptionWriter final {
   public:
-    [[nodiscard]] static DeviceClient::Capabilities write(const Device::Capabilities& capabilities) noexcept;
+    [[nodiscard]] static DeviceCapabilities write(const Device::Capabilities& capabilities) noexcept;
     [[nodiscard]] static GraphicsDeviceClient::FormatSupport write(const Device::FormatSupport& support) noexcept;
     [[nodiscard]] static GraphicsDeviceClient::Size write(const Surface::Size& size) noexcept;
     [[nodiscard]] static NativeInteropClient::Image write(const Device::NativeImage& image) noexcept;

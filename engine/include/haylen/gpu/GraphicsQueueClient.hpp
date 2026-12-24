@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `037bae68711b9d1910bbbb6c37c6582b45fb4f2a9f814d5dae98c1c9c211b281`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `481a0526c878aaad92529a230a5712a39690b38c03c8bc4496e4ac4646c04c87`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,7 @@
 
 namespace haylen::gpu {
 
-// The client of the interface `haylen.gpu.GraphicsQueue`, which calls the table of its provider. A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone.
+// The client of the interface `haylen.gpu.GraphicsQueue`, which calls the table of its provider. A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. A queue that a call hands over lasts for that call and one of `haylen.gpu.Device` while that service runs, while the works that were posted go on after it, and a device of the engine takes the queues of the engine alone.
 class GraphicsQueueClient final {
   public:
     // What a work of the queue receives on the thread of its worker.

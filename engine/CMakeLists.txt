@@ -602,11 +602,21 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TypeInspector.cpp
   src/gpu/ContractDeviceRequester.cpp
   src/gpu/ContractError.cpp
+  src/gpu/ContractGlContext.cpp
+  src/gpu/ContractSurface.cpp
+  src/gpu/ContractWindowTransactions.cpp
   src/gpu/DescriptionReader.cpp
   src/gpu/DescriptionWriter.cpp
   src/gpu/DeviceRequests.cpp
   src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp
+  src/gpu/LentCalls.cpp
+  src/gpu/LentDevice.cpp
+  src/gpu/LentGlContext.cpp
+  src/gpu/LentPreparation.cpp
+  src/gpu/LentQueue.cpp
+  src/gpu/LentReadback.cpp
+  src/gpu/LentWindowTransactions.cpp
   src/gpu/PlatformFrames.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp
@@ -627,6 +637,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ContractTextures.cpp
   src/graphics/ContractVectorFormat.cpp
   src/graphics/ContractVectorPicture.cpp
+  src/graphics/CurrentDevice.cpp
   src/graphics/DeviceService.cpp
   src/graphics/EngineImageDecoder.cpp
   src/graphics/ExrWriter.cpp
@@ -653,6 +664,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp
   src/graphics/Image.cpp
+  src/graphics/ImageWriteQueue.cpp
   src/graphics/ImageOutline.cpp
   src/graphics/KtxLevels.cpp
   src/graphics/KtxTexture.cpp

@@ -43,7 +43,7 @@ std::uint8_t DescriptionReader::readByte(std::uint32_t value) noexcept {
     return static_cast<std::uint8_t>(value & 0xFFU);
 }
 
-Device::Capabilities DescriptionReader::read(const DeviceClient::Capabilities& capabilities) {
+Device::Capabilities DescriptionReader::read(const DeviceCapabilities& capabilities) {
     return {
         .maxImageSize = capabilities.maxImageSize,
         .maxArrayLayers = capabilities.maxArrayLayers,

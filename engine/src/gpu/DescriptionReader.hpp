@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/DeviceCapabilities.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
 
 namespace haylen::core {
@@ -23,7 +23,7 @@ namespace haylen::gpu {
 class DescriptionReader final {
   public:
     // The capabilities without the support of the pixel formats, which a device tells one by one.
-    [[nodiscard]] static Device::Capabilities read(const DeviceClient::Capabilities& capabilities);
+    [[nodiscard]] static Device::Capabilities read(const DeviceCapabilities& capabilities);
     [[nodiscard]] static Device::FormatSupport read(const GraphicsDeviceClient::FormatSupport& support) noexcept;
     [[nodiscard]] static Surface::Size read(const GraphicsDeviceClient::Size& size) noexcept;
     [[nodiscard]] static Device::NativeImage read(const NativeInteropClient::Image& image) noexcept;

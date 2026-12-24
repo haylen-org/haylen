@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 412 of the contract.
+The engine follows version 413 of the contract.
 
 ## The context ai
 
@@ -4356,6 +4356,61 @@ The layout of the pixels of a copy of an image, red, green, blue and alpha in th
 | `rgba8` | Four bytes a pixel, which clamp each channel to the range from 0 to 1. |
 | `rgbaFloat` | Four floats of 32 bits a pixel, which keep each channel as the format stores it. |
 
+#### The struct `DeviceCapabilities` of gpu
+
+What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxImageSize` | `i32` | The largest side of a flat image and of the layers of an array. |
+| `maxArrayLayers` | `i32` | The most layers of an array and of a cube array. |
+| `maxVolumeSize` | `i32` | The largest side and the most slices of a volume. |
+| `maxCubeSize` | `i32` | The largest side of the faces of a cube and of a cube array. |
+| `cubeArrays` | `bool` | Whether images of cube arrays exist and programs sample them. |
+| `imageViews` | `bool` | Whether the device makes views of ranges of the mip levels and layers of images. |
+| `multisampledTextures` | `bool` | Whether programs read the samples of multisampled images one by one. |
+| `depthLayers` | `bool` | Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array. |
+| `colorlessFragmentDepth` | `bool` | Whether a draw that writes no color keeps the depth that its fragment stage writes. |
+| `depthReadsBesideComparisons` | `bool` | Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers. |
+| `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
+| `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
+| `depthResolves` | `u32` | The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on. |
+| `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
+| `mobileGpu` | `bool` | Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell. |
+| `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
+| `passTiming` | `bool` | Whether the device measures the time that the GPU takes for each pass of a frame. |
+| `occlusionQueries` | `bool` | Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests. |
+| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering that a sampler takes, 1 without it. |
+| `maxLodBias` | `f32` | The largest bias of the level of detail that a sampler adds, 0 without a bias. |
+| `borderColors` | `bool` | Whether samplers read a border color outside the image. |
+| `maxBufferSize` | `u64` | The most bytes of one buffer of any usage, and of a texture that fills with a color. |
+| `maxVertexStorageBuffers` | `i32` | The most storage buffers that the vertex stage of a program reads, 0 without storage buffers. |
+| `maxFragmentStorageBuffers` | `i32` | The most storage buffers that the fragment stage of a program reads, 0 without storage buffers. |
+| `maxStorageBufferSize` | `u64` | The largest storage buffer that a stage reads, in bytes. |
+| `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws and dispatches. |
+| `multiDrawIndirect` | `bool` | Whether one indirect draw runs its records of arguments as one command of the graphics API, while other devices run a command for each record. |
+| `indirectDrawCount` | `bool` | Whether a count that the GPU wrote into a buffer tells how many records an indirect draw runs. |
+| `indirectFirstInstance` | `bool` | Whether the records of indirect draws start their instances at another one than 0. |
+| `nativeBundles` | `bool` | Whether a bundle runs as commands that the graphics API recorded once, while other devices run its recorded calls again in each pass. |
+| `compute` | `bool` | Whether the device runs compute programs. |
+| `maxComputeStorageBuffers` | `i32` | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
+| `maxStorageImages` | `i32` | The most storage images that a compute program writes, 0 without compute programs. |
+| `readableStorageImages` | `bool` | Whether a compute program reads the storage images of the format `r32Float` that it writes. |
+| `maxWorkgroupSizeX` | `i32` | The most invocations of a workgroup along the first axis. |
+| `maxWorkgroupSizeY` | `i32` | The most invocations of a workgroup along the second axis. |
+| `maxWorkgroupSizeZ` | `i32` | The most invocations of a workgroup along the third axis. |
+| `maxWorkgroupInvocations` | `i32` | The most invocations of a workgroup in all. |
+| `maxWorkgroupCount` | `i32` | The most workgroups that a dispatch runs along each axis. |
+| `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
+| `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
+| `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
+| `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
+| `externalFramebuffers` | `bool` | Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made. |
+| `foveatedImages` | `bool` | Whether the device draws into images outside it that carry the foveation of an XR runtime. |
+| `frameImports` | `u32` | The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none. |
+| `frameFormats` | `u32` | The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`. |
+| `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
+
 #### The struct `PlatformFrame` of gpu
 
 A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
@@ -4491,7 +4546,7 @@ What the requester makes the Vulkan device with.
 
 ### `haylen.gpu.GraphicsDevice`
 
-An interface. A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone. The C++ layer calls it through `gpu::GraphicsDeviceClient` and implements it through `gpu::GraphicsDeviceProvider`.
+An interface. A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `invalid`, or with `stale` for an object that is gone. The structs and bytes that a call receives last for the call alone. The C++ layer calls it through `gpu::GraphicsDeviceClient` and implements it through `gpu::GraphicsDeviceProvider`.
 
 In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
 
@@ -4499,7 +4554,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | --- | --- | --- | --- | --- |
 | `getApi()` | `enum<Api>` | `frame` | None | Returns the graphics API that the device draws through. |
 | `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs. |
-| `getCapabilities()` | `struct<Device.Capabilities>` | `frame` | None | Returns what the device can do, which stays the same while it lives. |
+| `getCapabilities()` | `struct<DeviceCapabilities>` | `frame` | None | Returns what the device can do, which stays the same while it lives. |
 | `getFormatSupport(format: enum<PixelFormat>)` | `struct<FormatSupport>` | `frame` | None | Returns what the device does with a pixel format, which stays the same while it lives. |
 | `getNativeHandles()` | `struct<NativeHandles>` | `frame` | None | Returns the objects of the graphics API that the device draws with. |
 | `getNativeImage(image: handle<Image>)` | `struct<NativeInterop.Image>` | `frame` | `failed`, `stale` | Returns the object of the graphics API behind an image, as `getImage` of `haylen.gpu.NativeInterop` does. Fails with `stale` for an image that the device does not have. |
@@ -4514,21 +4569,21 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `readPools(pools: sink<Pool>)` | Nothing | `frame` | `failed` | Writes how many objects of each kind exist. |
 | `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. |
 | `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
-| `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `unsupported` | Makes a buffer. |
-| `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes an image. |
-| `makeSampler(options: struct<SamplerOptions>)` | `handle<Sampler>` | `frame` | `failed`, `unsupported` | Makes a sampler. |
-| `makeProgram(options: struct<ProgramOptions>)` | `handle<Program>` | `frame` | `failed`, `unsupported` | Makes a program. |
-| `makePipeline(options: struct<PipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `unsupported` | Makes a pipeline of draws. |
-| `makeComputePipeline(options: struct<ComputePipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `unsupported` | Makes a pipeline of dispatches, on a device with `compute`. |
-| `makeView(options: struct<ViewOptions>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it. |
-| `importImage(image: struct<ExternalImage>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was. |
-| `importFrame(frame: struct<ExternalFrame>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. |
-| `prepareProgram(program: struct<ProgramOptions>, queue: object<GraphicsQueue>)` | `object<GraphicsPreparation> or none` | `frame` | `failed`, `unsupported` | Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns. |
-| `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
+| `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a buffer. |
+| `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image. |
+| `makeSampler(options: struct<SamplerOptions>)` | `handle<Sampler>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a sampler. |
+| `makeProgram(options: struct<ProgramOptions>)` | `handle<Program>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a program. |
+| `makePipeline(options: struct<PipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a pipeline of draws. |
+| `makeComputePipeline(options: struct<ComputePipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a pipeline of dispatches, on a device with `compute`. |
+| `makeView(options: struct<ViewOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it. |
+| `importImage(image: struct<ExternalImage>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was. |
+| `importFrame(frame: struct<ExternalFrame>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. |
+| `prepareProgram(program: struct<ProgramOptions>, queue: object<GraphicsQueue>)` | `object<GraphicsPreparation> or none` | `frame` | `failed`, `invalid`, `unsupported` | Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns. |
+| `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed`, `invalid`, `stale` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
 | `getPipelineCounts()` | `struct<PipelineCounts>` | `frame` | None | Returns how many pipelines the device made since it started. |
 | `keepPipelines(queue: object<GraphicsQueue>)` | Nothing | `frame` | `failed` | Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it. |
-| `makeQuerySet(options: struct<QuerySetOptions>)` | `handle<QuerySet>` | `frame` | `failed`, `unsupported` | Makes a set of occlusion queries, on a device with `occlusionQueries`. |
-| `getOcclusion(queries: handle<QuerySet>, index: i32)` | `enum<Occlusion>` | `frame` | `failed` | Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting. |
+| `makeQuerySet(options: struct<QuerySetOptions>)` | `handle<QuerySet>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a set of occlusion queries, on a device with `occlusionQueries`. |
+| `getOcclusion(queries: handle<QuerySet>, index: i32)` | `enum<Occlusion>` | `frame` | `failed`, `invalid`, `stale` | Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting. |
 | `continueHandles(losses: u32, slots: u64)` | Nothing | `frame` | None | Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again. |
 | `getLastSlot()` | `u64` | `frame` | None | Returns the largest number of a slot that a handle of the device names. |
 | `destroyBuffer(buffer: handle<Buffer>)` | Nothing | `frame` | None | Destroys a buffer once the frames in flight that use it finished on the GPU. |
@@ -4538,56 +4593,56 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `destroyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | None | Destroys a pipeline once the frames in flight that use it finished on the GPU. |
 | `destroyBundle(bundle: handle<Bundle>)` | Nothing | `frame` | None | Destroys a bundle once the frames in flight that use it finished on the GPU. |
 | `destroyQuerySet(queries: handle<QuerySet>)` | Nothing | `frame` | None | Destroys a set of queries once the frames in flight that use it finished on the GPU. |
-| `writeBuffer(buffer: handle<Buffer>, offset: u64, data: bytes)` | Nothing | `frame` | `failed` | Writes data into a buffer that is not immutable, outside a pass. |
-| `copyBuffer(source: handle<Buffer>, sourceOffset: u64, destination: handle<Buffer>, destinationOffset: u64, size: u64)` | Nothing | `frame` | `failed` | Copies bytes from a copy source into a copy destination, outside a pass. |
-| `copyBlocks(source: handle<Buffer>, offset: u64, destination: handle<Image>, mipLevel: i32, layer: i32)` | Nothing | `frame` | `failed` | Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass. Every row takes the bytes of its blocks rounded up to a multiple of 256. |
-| `writeImages(writes: list<struct<ImageWrite>>)` | Nothing | `frame` | `failed`, `unsupported` | Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. |
-| `generateMipmaps(image: handle<Image>)` | Nothing | `frame` | `failed` | Fills every smaller mip level of an image from its first level, outside a pass. |
-| `beginPass(options: struct<PassOptions>)` | Nothing | `frame` | `failed`, `unsupported` | Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color. |
+| `writeBuffer(buffer: handle<Buffer>, offset: u64, data: bytes)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Writes data into a buffer that is not immutable, outside a pass. |
+| `copyBuffer(source: handle<Buffer>, sourceOffset: u64, destination: handle<Buffer>, destinationOffset: u64, size: u64)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Copies bytes from a copy source into a copy destination, outside a pass. |
+| `copyBlocks(source: handle<Buffer>, offset: u64, destination: handle<Image>, mipLevel: i32, layer: i32)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass, at any moment on the device of the app too. Every row takes the bytes of its blocks rounded up to a multiple of 256. |
+| `writeImages(writes: list<struct<ImageWrite>>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`. |
+| `generateMipmaps(image: handle<Image>)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Fills every smaller mip level of an image from its first level, outside a pass. On the device of the app, only once the frame wrote its images, as `beginPass`. |
+| `beginPass(options: struct<PassOptions>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color. On the device of the app, passes begin only once the frame wrote its images, in an entry of a frame source, a step of the render graph, a pass or an effect, and before that the call fails with `invalid`. |
 | `getPassTurns()` | `i32` | `frame` | None | Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself. |
-| `applyViewport(pixels: rect)` | Nothing | `frame` | `failed` | Sets the viewport of the draws after it. |
-| `applyScissor(pixels: rect)` | Nothing | `frame` | `failed` | Sets the scissor of the draws after it. |
-| `applyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed` | Sets the pipeline of the draws after it, which is `ready`. |
-| `applyBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `unsupported` | Sets what the draws after it read. |
-| `applyUniforms(slot: i32, data: bytes)` | Nothing | `frame` | `failed` | Gives a uniform block of the pipeline its bytes for the draws after it. |
-| `applyStencilReference(value: u32)` | Nothing | `frame` | `failed` | Sets the reference of the stencil test of the draws after it. |
-| `applyBlendColor(value: color)` | Nothing | `frame` | `failed` | Sets the blend color of the draws after it. |
-| `draw(first: i32, count: i32, instances: i32)` | Nothing | `frame` | `failed` | Draws vertices, or indices with a pipeline that has them. |
-| `drawIndirect(draws: struct<IndirectDraws>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the records of a buffer, on a device with `indirectBuffers`. |
-| `endPass()` | Nothing | `frame` | `failed` | Ends the pass. |
-| `beginOcclusionQuery(index: i32)` | Nothing | `frame` | `failed` | Runs a query of the set of the pass over the draws until its end. Queries never nest. |
-| `endOcclusionQuery()` | Nothing | `frame` | `failed` | Ends the query. |
-| `beginBundle(options: struct<BundleOptions>)` | Nothing | `frame` | `failed`, `unsupported` | Begins to record a bundle outside a pass, which takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` alone and which passes of later frames run with one call. |
-| `endBundle()` | `handle<Bundle>` | `frame` | `failed` | Ends the bundle. |
-| `runBundle(bundle: handle<Bundle>)` | Nothing | `frame` | `failed` | Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings. |
-| `beginComputePass(label: string)` | Nothing | `frame` | `failed` | Begins a pass of dispatches between the passes of draws, on a device with `compute`. |
-| `applyComputePipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed` | Sets the pipeline of the dispatches after it. |
-| `applyComputeBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `unsupported` | Sets what the dispatches after it read and write. |
-| `dispatch(x: i32, y: i32, z: i32)` | Nothing | `frame` | `failed` | Runs the compute program in workgroups. |
-| `dispatchIndirect(buffer: handle<Buffer>, offset: u64)` | Nothing | `frame` | `failed` | Runs the compute program in the workgroups that a buffer names. |
-| `endComputePass()` | Nothing | `frame` | `failed` | Ends the pass of dispatches. |
-| `pushDebugGroup(name: string)` | Nothing | `frame` | `failed` | Names the commands until the matching pop in the captures and traces of GPU debuggers. |
-| `popDebugGroup()` | Nothing | `frame` | `failed` | Ends the last group. |
-| `commit()` | Nothing | `frame` | `failed` | Submits the passes of the frame and presents the swapchain of every surface that a pass drew into. |
+| `applyViewport(pixels: rect)` | Nothing | `frame` | `failed`, `invalid` | Sets the viewport of the draws after it. |
+| `applyScissor(pixels: rect)` | Nothing | `frame` | `failed`, `invalid` | Sets the scissor of the draws after it. |
+| `applyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Sets the pipeline of the draws after it, which is `ready`. |
+| `applyBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Sets what the draws after it read. |
+| `applyUniforms(slot: i32, data: bytes)` | Nothing | `frame` | `failed`, `invalid` | Gives a uniform block of the pipeline its bytes for the draws after it. |
+| `applyStencilReference(value: u32)` | Nothing | `frame` | `failed`, `invalid` | Sets the reference of the stencil test of the draws after it. |
+| `applyBlendColor(value: color)` | Nothing | `frame` | `failed`, `invalid` | Sets the blend color of the draws after it. |
+| `draw(first: i32, count: i32, instances: i32)` | Nothing | `frame` | `failed`, `invalid` | Draws vertices, or indices with a pipeline that has them. |
+| `drawIndirect(draws: struct<IndirectDraws>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Draws the records of a buffer, on a device with `indirectBuffers`. |
+| `endPass()` | Nothing | `frame` | `failed`, `invalid` | Ends the pass. |
+| `beginOcclusionQuery(index: i32)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Runs a query of the set of the pass over the draws until its end. Queries never nest. |
+| `endOcclusionQuery()` | Nothing | `frame` | `failed`, `invalid` | Ends the query. |
+| `beginBundle(options: struct<BundleOptions>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Begins to record a bundle outside a pass, which takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` alone and which passes of later frames run with one call. |
+| `endBundle()` | `handle<Bundle>` | `frame` | `failed`, `invalid` | Ends the bundle. |
+| `runBundle(bundle: handle<Bundle>)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings. |
+| `beginComputePass(label: string)` | Nothing | `frame` | `failed`, `invalid` | Begins a pass of dispatches between the passes of draws, on a device with `compute`. On the device of the app, only once the frame wrote its images, as `beginPass`. |
+| `applyComputePipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Sets the pipeline of the dispatches after it. |
+| `applyComputeBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Sets what the dispatches after it read and write. |
+| `dispatch(x: i32, y: i32, z: i32)` | Nothing | `frame` | `failed`, `invalid` | Runs the compute program in workgroups. |
+| `dispatchIndirect(buffer: handle<Buffer>, offset: u64)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Runs the compute program in the workgroups that a buffer names. |
+| `endComputePass()` | Nothing | `frame` | `failed`, `invalid` | Ends the pass of dispatches. |
+| `pushDebugGroup(name: string)` | Nothing | `frame` | `failed`, `invalid` | Names the commands until the matching pop in the captures and traces of GPU debuggers. |
+| `popDebugGroup()` | Nothing | `frame` | `failed`, `invalid` | Ends the last group. |
+| `commit()` | Nothing | `frame` | `failed`, `invalid` | Submits the passes of the frame and presents the swapchain of every surface that a pass drew into. |
 | `presentWithWindow()` | Nothing | `frame` | `failed` | Presents the swapchains of the frame that records in one transaction with the changes of the window in the same frame, where the graphics API or the platform offers it. A device without such a transaction presents as always. |
 | `waitForDisplay()` | Nothing | `frame` | `failed` | Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one. |
 | `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`. |
-| `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
+| `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed`, `invalid` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
 | `trim()` | Nothing | `frame` | `failed` | Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU. |
-| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame. |
+| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame. |
 | `setVsync(value: bool)` | Nothing | `frame` | `failed` | Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`. |
-| `detachSurface()` | Nothing | `frame` | `failed` | Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object. |
-| `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
-| `addSurface(surface: struct<Surface>)` | `i32` | `frame` | `failed`, `unsupported` | Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window. |
-| `removeSurface(surface: i32)` | Nothing | `frame` | `failed` | Lets go of a surface that `addSurface` made. |
-| `readImage(image: handle<Image>, width: i32, height: i32, layout: enum<ReadbackLayout>)` | `object<GraphicsReadback>` | `frame` | `failed`, `unsupported` | Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed. |
-| `readBuffer(buffer: handle<Buffer>, offset: u64, size: u64)` | `object<GraphicsReadback>` | `frame` | `failed` | Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed. |
+| `detachSurface()` | Nothing | `frame` | `failed`, `invalid` | Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object. |
+| `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
+| `addSurface(surface: struct<Surface>)` | `i32` | `frame` | `failed`, `invalid`, `unsupported` | Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window. |
+| `removeSurface(surface: i32)` | Nothing | `frame` | `failed`, `invalid` | Lets go of a surface that `addSurface` made. |
+| `readImage(image: handle<Image>, width: i32, height: i32, layout: enum<ReadbackLayout>)` | `object<GraphicsReadback>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed. |
+| `readBuffer(buffer: handle<Buffer>, offset: u64, size: u64)` | `object<GraphicsReadback>` | `frame` | `failed`, `invalid`, `stale` | Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed. |
 | `getCaptureSupport()` | `struct<CaptureSupport>` | `frame` | `failed` | Returns the tool that captures the frames of the device, which the process loads before the device exists. |
 | `getDynamicRange()` | `struct<DynamicRange>` | `frame` | `failed` | Returns the range of the swapchains of the device. |
 | `getGamut()` | `struct<Gamut>` | `frame` | `failed` | Returns the colors of the swapchains of the device. |
-| `beginCapture(path: string)` | Nothing | `frame` | `failed` | Starts recording every command of the device into a capture of its capture tool, between frames. |
-| `endCapture()` | `string` | `frame` | `failed` | Ends the capture after the commit of the last frame that it records. |
-| `release()` | Nothing | `frame` | None | Ends the device with every object that it made. |
+| `beginCapture(path: string)` | Nothing | `frame` | `failed`, `invalid` | Starts recording every command of the device into a capture of its capture tool, between frames. |
+| `endCapture()` | `string` | `frame` | `failed`, `invalid` | Ends the capture after the commit of the last frame that it records. |
+| `release()` | Nothing | `frame` | None | Ends the device with every object that it made. The device that `haylen.gpu.Device` hands out belongs to the engine, so its `release` does nothing. |
 
 #### The enum `GraphicsDevice.Occlusion` of gpu
 
@@ -5200,7 +5255,7 @@ The colors of the swapchains of the device.
 
 ### `haylen.gpu.GraphicsQueue`
 
-An interface. A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone. The C++ layer calls it through `gpu::GraphicsQueueClient` and implements it through `gpu::GraphicsQueueProvider`.
+An interface. A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. A queue that a call hands over lasts for that call and one of `haylen.gpu.Device` while that service runs, while the works that were posted go on after it, and a device of the engine takes the queues of the engine alone. The C++ layer calls it through `gpu::GraphicsQueueClient` and implements it through `gpu::GraphicsQueueProvider`.
 
 In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
 
@@ -5373,63 +5428,11 @@ In Lua: Scripts read the graphics API, the capabilities and the capture tool of 
 | --- | --- | --- | --- | --- |
 | `getApi()` | `enum<Api>` | `frame` | None | Returns the graphics API that the device draws through. |
 | `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs, whose code of a shader package it reads. |
-| `getCapabilities()` | `struct<Capabilities>` | `frame` | None | Returns what the device can do. |
+| `getCapabilities()` | `struct<DeviceCapabilities>` | `frame` | None | Returns what the device can do. |
 | `getCaptureTool()` | `enum<CaptureTool>` | `frame` | `unsupported` | Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`. |
-
-#### The struct `Device.Capabilities` of gpu
-
-What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `maxImageSize` | `i32` | The largest side of a flat image and of the layers of an array. |
-| `maxArrayLayers` | `i32` | The most layers of an array and of a cube array. |
-| `maxVolumeSize` | `i32` | The largest side and the most slices of a volume. |
-| `maxCubeSize` | `i32` | The largest side of the faces of a cube and of a cube array. |
-| `cubeArrays` | `bool` | Whether images of cube arrays exist and programs sample them. |
-| `imageViews` | `bool` | Whether the device makes views of ranges of the mip levels and layers of images. |
-| `multisampledTextures` | `bool` | Whether programs read the samples of multisampled images one by one. |
-| `depthLayers` | `bool` | Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array. |
-| `colorlessFragmentDepth` | `bool` | Whether a draw that writes no color keeps the depth that its fragment stage writes. |
-| `depthReadsBesideComparisons` | `bool` | Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers. |
-| `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
-| `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
-| `depthResolves` | `u32` | The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on. |
-| `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
-| `mobileGpu` | `bool` | Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell. |
-| `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
-| `passTiming` | `bool` | Whether the device measures the time that the GPU takes for each pass of a frame. |
-| `occlusionQueries` | `bool` | Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests. |
-| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering that a sampler takes, 1 without it. |
-| `maxLodBias` | `f32` | The largest bias of the level of detail that a sampler adds, 0 without a bias. |
-| `borderColors` | `bool` | Whether samplers read a border color outside the image. |
-| `maxBufferSize` | `u64` | The most bytes of one buffer of any usage, and of a texture that fills with a color. |
-| `maxVertexStorageBuffers` | `i32` | The most storage buffers that the vertex stage of a program reads, 0 without storage buffers. |
-| `maxFragmentStorageBuffers` | `i32` | The most storage buffers that the fragment stage of a program reads, 0 without storage buffers. |
-| `maxStorageBufferSize` | `u64` | The largest storage buffer that a stage reads, in bytes. |
-| `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws and dispatches. |
-| `multiDrawIndirect` | `bool` | Whether one indirect draw runs its records of arguments as one command of the graphics API, while other devices run a command for each record. |
-| `indirectDrawCount` | `bool` | Whether a count that the GPU wrote into a buffer tells how many records an indirect draw runs. |
-| `indirectFirstInstance` | `bool` | Whether the records of indirect draws start their instances at another one than 0. |
-| `nativeBundles` | `bool` | Whether a bundle runs as commands that the graphics API recorded once, while other devices run its recorded calls again in each pass. |
-| `compute` | `bool` | Whether the device runs compute programs. |
-| `maxComputeStorageBuffers` | `i32` | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
-| `maxStorageImages` | `i32` | The most storage images that a compute program writes, 0 without compute programs. |
-| `readableStorageImages` | `bool` | Whether a compute program reads the storage images of the format `r32Float` that it writes. |
-| `maxWorkgroupSizeX` | `i32` | The most invocations of a workgroup along the first axis. |
-| `maxWorkgroupSizeY` | `i32` | The most invocations of a workgroup along the second axis. |
-| `maxWorkgroupSizeZ` | `i32` | The most invocations of a workgroup along the third axis. |
-| `maxWorkgroupInvocations` | `i32` | The most invocations of a workgroup in all. |
-| `maxWorkgroupCount` | `i32` | The most workgroups that a dispatch runs along each axis. |
-| `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
-| `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
-| `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
-| `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
-| `externalFramebuffers` | `bool` | Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made. |
-| `foveatedImages` | `bool` | Whether the device draws into images outside it that carry the foveation of an XR runtime. |
-| `frameImports` | `u32` | The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none. |
-| `frameFormats` | `u32` | The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`. |
-| `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
+| `getGraphicsDevice()` | `object<GraphicsDevice>` | `frame` | `failed`, `unsupported` | Returns the device itself, by which a plugin makes buffers, images, programs and pipelines and records passes, draws and dispatches in the frames of the app, such as inside the calls of a frame source. The object stays the same and valid while the plugin `haylen.graphics` runs and reaches the device that draws the app at each call, also once another one replaced a lost one. What the plugin made does not come back by itself, so the plugin makes it again when it hears `GraphicsRestored`, and an app whose new device has another graphics API or other capabilities starts again with its plugins. The frame and the window belong to the engine, so `commit`, `presentWithWindow`, `waitForDisplay`, `paceWindow`, `attachSurface`, `detachSurface` and the changes of a surface that the plugin did not add fail with `failed`, while `release` and `continueHandles` do nothing, since the device belongs to the engine. |
+| `getPreparationQueue()` | `object<GraphicsQueue>` | `frame` | `failed`, `unsupported` | Returns the queue of the engine that compiles the stages of programs, for `prepareProgram` of the device. |
+| `getPipelineQueue()` | `object<GraphicsQueue>` | `frame` | `failed`, `unsupported` | Returns the queue of the engine that compiles pipelines, which a pipeline names in its options to compile in the background while the frames go on. |
 
 ### `haylen.gpu.NativeInterop`
 

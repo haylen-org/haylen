@@ -2544,7 +2544,7 @@ These messages come from the functions and methods of the module.
 
 | Message | Cause |
 | --- | --- |
-| `The app is in the background, where this system runs no work on the GPU, and <count> passes or <count> megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers when the app hears "appBackground", and go on when it hears "appActive".` | A step, a dispatch, a copy or a write passed the bound of the [work that waits in the background](../graphics/shaders.md#work-in-updates-that-draw-nothing). |
+| `The app is in the background, where this system runs no work on the GPU, and <count> passes or <count> megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers and images when the app hears "appBackground", and go on when it hears "appActive".` | A step, a dispatch, a copy or a write passed the bound of the [work that waits in the background](../graphics/shaders.md#work-in-updates-that-draw-nothing). |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
 | `The "budget" of the streamed textures and meshes must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setStreaming` is out of range. |
 | `The pixels that a texture covers on the screen must be more than 0.` | The `pixels` of `texture:requestLevels` are 0 or less. |
