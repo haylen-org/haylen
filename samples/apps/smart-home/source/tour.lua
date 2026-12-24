@@ -20,10 +20,11 @@ function Tour.waitFor(check, message)
     error(message)
 end
 
+-- Waits for the element of a label that shows, or for one that takes `action`, which may lie out of the sight of its scroll area.
 function Tour.element(label, action)
     return Tour.waitFor(function()
         for _, item in ipairs(accessibility.elements()) do
-            if item.label == label and not item.disabled and item.bounds.width > 0 and item.bounds.height > 0 then
+            if item.label == label and not item.disabled and (action or (item.bounds.width > 0 and item.bounds.height > 0)) then
                 if not action then
                     return item
                 end
