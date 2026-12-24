@@ -88,6 +88,12 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         const Entry& placeAtNode(std::size_t index);
 
       private:
+        // What one entry plays, which a run keeps alive while it advances.
+        struct Playing {
+            std::shared_ptr<System> system{};
+            std::shared_ptr<Emitter> emitter{};
+        };
+
         // Places what the entry plays by the world transform of its node, and after a rest without the way that the node went meanwhile.
         static void place(const Entry& entry, const math::Transform2D& world, bool rested);
 
@@ -96,6 +102,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         core::JobSystem& jobs;
         std::shared_ptr<GpuSimulation2D> gpu;
         std::vector<Entry> entries;
+        std::vector<Playing> playing;
 
         // The seed of the next particles that the pool makes, so two torches side by side never flicker alike.
         std::uint64_t made = 0;

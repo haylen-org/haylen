@@ -10,6 +10,8 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/Emitters2DClient.hpp"
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/ModulesClient.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/assets/AssetsClient.hpp"
@@ -30,6 +32,26 @@ namespace haylen::particles2d {
 // Plugins of every language play effects in the 2D nodes and steer their emitters through `haylen.particles2d.Emitters2D`, such as the sparks of a plugin of C.
 class Emitters2DServiceTest : public ::testing::Test {
   protected:
+    // A module that puts out the torch it burns on: it destroys the node of its emitter in its first update.
+    class Rain final : public ModuleProvider {
+      public:
+        explicit Rain(nodes2d::Node2D value) : torch(std::move(value)) {}
+
+        void update(const ModuleClient::Step&) override {
+            ++updates;
+            torch.destroy();
+        }
+        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+            return {};
+        }
+        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+            return {};
+        }
+
+        nodes2d::Node2D torch;
+        int updates = 0;
+    };
+
     [[nodiscard]] HaylenResult strike(std::uint32_t& count) {
         const HaylenObject sparks = app.engine().findObject(core::Names::intern(TEST_SPARKS_SERVICE));
         return static_cast<const TestSparksTable*>(sparks.table)->strike2D(sparks.self, tree->getKey(), node.getKey(), &count, &failure);
@@ -94,6 +116,23 @@ TEST_F(Emitters2DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
     node.destroy();
     app.frames(1);
     EXPECT_FALSE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles"));
+}
+
+// The emitter whose module destroys its node ends its update first, and the particles of the other nodes go on.
+TEST_F(Emitters2DServiceTest, AModuleDestroysTheNodeOfItsEmitter) {
+    Rain rain(node);
+    static_cast<void>(app.engine().getClient<ModulesClient>().add("test.rain", rain.getClient(), 0));
+    const Particles2DPlugin& plugin = app.engine().getService<Particles2DPlugin>();
+    const graphics::Texture spark = app.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    const nodes::Component torch = addParticles();
+    plugin.setEmitter(torch, {.texture = spark, .rate = 0.0F, .bursts = {{.count = {4, 4}}}, .maxParticles = 8, .modules = {plugin.findModule("test.rain")}});
+    const nodes::Component lantern = tree->add({}).addComponent(app.engine().getService<nodes::NodesPlugin>().getComponentTypes().find("particles2d"));
+    plugin.setEmitter(lantern, {.texture = spark, .rate = 0.0F, .bursts = {{.count = {3, 3}}}, .maxParticles = 8});
+
+    tree->getComponents().run(nodes::Phase::AfterTransforms, 0.1F);
+    EXPECT_EQ(rain.updates, 1);
+    EXPECT_FALSE(node.isValid());
+    EXPECT_EQ(plugin.getEmitter(lantern)->getCount(), 3U);
 }
 
 TEST_F(Emitters2DServiceTest, TellsWhatANodeLacks) {

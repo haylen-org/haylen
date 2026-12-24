@@ -156,8 +156,9 @@ const ParticlesComponent2D::Entry& ParticlesComponent2D::Pool::placeAtNode(std::
     return entry;
 }
 
-// The tree placed its nodes before this phase, so particles are born where their nodes moved this frame.
+// The tree placed its nodes before this phase, so particles are born where their nodes moved this frame. A module of a plugin may change the components of the tree, so every set of particles has its place before the first one advances, and they advance from a list of their own.
 void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
+    playing.clear();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         Entry& entry = entries[index];
         if (batch.active[index] == 0) {
@@ -166,12 +167,18 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         place(entry, tree.getWorldState(batch.nodes[index].getIndex()).transform, std::exchange(entry.rested, false));
-        if (entry.system) {
-            entry.system->update(batch.deltaSeconds, jobs);
-        } else if (entry.emitter) {
-            entry.emitter->update(batch.deltaSeconds, jobs);
+        playing.push_back({.system = entry.system, .emitter = entry.emitter});
+    }
+
+    for (const Playing& particles : playing) {
+        if (particles.system) {
+            particles.system->update(batch.deltaSeconds, jobs);
+        } else if (particles.emitter) {
+            particles.emitter->update(batch.deltaSeconds, jobs);
         }
     }
+
+    playing.clear();
 }
 
 bool ParticlesComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
