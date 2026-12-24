@@ -805,7 +805,7 @@
       "functions": [
         {
           "name": "create",
-          "documentation": "Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into.",
+          "documentation": "Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [

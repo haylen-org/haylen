@@ -177,8 +177,11 @@ class ComponentStore final {
     // Runs what `endLater` kept, the newest first, which may remove more components and nodes.
     void runEndings() noexcept;
 
-    // Writes the options into the values of the component at the index of the pool.
-    static void writeOptions(Pool& pool, std::size_t index, const core::Json& options);
+    // Finds the component that a node takes now, whose place the setters of its type may change, and throws when one of them removed it.
+    [[nodiscard]] Place locateNew(const Node& node, const ComponentType& type);
+
+    // Writes the options into the values of the component that a node takes now.
+    void writeOptions(const Node& node, const ComponentType& type, const core::Json& options);
 
     // Calls the visitor with every property marked `serialize` of the values of a type and then of its bases, in a fixed order.
     template <typename Visitor> static void visitOptions(const core::TypeDescriptor& values, Visitor&& visitor) {

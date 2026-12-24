@@ -71,6 +71,7 @@ class ContractComponentType final : public ComponentType, public std::enable_sha
         }
         void add(const Node& node) override;
         void remove(std::size_t index) override;
+        void copy(std::size_t index, const Node& node) override;
         [[nodiscard]] void* getValues(std::size_t index) noexcept override {
             return values[index].pointer;
         }
@@ -81,6 +82,9 @@ class ContractComponentType final : public ComponentType, public std::enable_sha
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
 
       private:
+        // Asks the plugin for the values of a component, and throws for values of another type.
+        [[nodiscard]] HaylenInstance make() const;
+
         const ContractComponentType& owner;
         NodeTree& tree;
         NodeObjects& nodeObjects;

@@ -43,19 +43,23 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds a \"" + std::string(type->getName()) + "\" component already.");
     }
 
-    // The component takes its options before the store tracks it, so options that fail leave the pool as it was.
+    // The store tracks the component before it takes its options, since the setters of a plugin may add and remove components of the same type meanwhile, and options that fail take it off again.
     pool->components->add(node);
-    const std::size_t index = pool->components->size() - 1;
+    track(*pool, node);
     try {
-        writeOptions(*pool, index, options);
-        pool->components->apply(index);
+        writeOptions(node, *type, options);
+        const Place made = locateNew(node, *type);
+        made.pool.apply(made.index);
     } catch (...) {
-        pool->components->remove(index);
-        runEndings();
+        pool = findPool(*type);
+        const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
+        if (index != kAbsent) {
+            removeAt(*pool, index);
+            runEndings();
+        }
+
         throw;
     }
-
-    track(*pool, node);
 }
 
 void ComponentStore::remove(const Node& node, const ComponentType& type) {
@@ -427,21 +431,30 @@ void ComponentStore::removeAt(Pool& pool, std::size_t index) {
     pool.active.pop_back();
 }
 
-void ComponentStore::writeOptions(Pool& pool, std::size_t index, const core::Json& options) {
-    const ComponentType& type = *pool.type;
+ComponentStore::Place ComponentStore::locateNew(const Node& node, const ComponentType& type) {
+    const Pool* pool = findPool(type);
+    const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
+    if (index == kAbsent) {
+        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component left its node while it took its options, since a setter of its type removed it.");
+    }
+
+    return {.pool = *pool->components, .index = index};
+}
+
+void ComponentStore::writeOptions(const Node& node, const ComponentType& type, const core::Json& options) {
     if (!options.is_object()) {
         throw std::invalid_argument("The options of the \"" + std::string(type.getName()) + "\" component are an object of the values of its properties by their names.");
     }
 
     const core::TypeDescriptor& values = type.getValues();
-    void* object = pool.components->getValues(index);
     for (const auto& [key, value] : options.items()) {
         const core::TypeDescriptor::Property* property = values.findProperty(key);
         if (property == nullptr || !property->getFlags().serialize) {
             throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no option \"" + key + "\".");
         }
 
-        values.write(object, *property, PropertyJson::read(type.getName(), *property, value));
+        const Place made = locateNew(node, type);
+        values.write(made.pool.getValues(made.index), *property, PropertyJson::read(type.getName(), *property, value));
     }
 }
 

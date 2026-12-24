@@ -2,7 +2,9 @@
 
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::nodes {
@@ -20,9 +22,7 @@ ContractComponentType::Pool::~Pool() {
     }
 }
 
-// The place of the values is taken before the plugin makes them, so nothing it made is lost to a failed allocation.
-void ContractComponentType::Pool::add(const Node&) {
-    values.reserve(values.size() + 1);
+HaylenInstance ContractComponentType::Pool::make() const {
     const HaylenInstance made = owner.component.create({.name = owner.definition.name});
     if (made.pointer == nullptr || made.type != owner.getValues().getId()) {
         if (made.pointer != nullptr) {
@@ -32,7 +32,38 @@ void ContractComponentType::Pool::add(const Node&) {
         throw std::invalid_argument("The component type \"" + owner.definition.name + "\" made the values of a component that are not of the type of its values.");
     }
 
-    values.push_back(made);
+    return made;
+}
+
+// The place of the values is taken before the plugin makes them, so nothing it made is lost to a failed allocation.
+void ContractComponentType::Pool::add(const Node&) {
+    values.reserve(values.size() + 1);
+    values.push_back(make());
+}
+
+// The copy joins the pool only once it took its values, since the setters of the plugin may add and remove components of the type meanwhile.
+void ContractComponentType::Pool::copy(std::size_t index, const Node&) {
+    const core::TypeDescriptor& described = owner.getValues();
+    std::vector<std::pair<const core::TypeDescriptor::Property*, core::Variant>> copied;
+    for (const core::TypeDescriptor* part = &described; part != nullptr; part = part->getBase()) {
+        for (const core::TypeDescriptor::Property& property : part->getProperties()) {
+            if (!property.isReadOnly()) {
+                copied.emplace_back(&property, described.read(values[index].pointer, property));
+            }
+        }
+    }
+
+    const HaylenInstance made = make();
+    try {
+        for (const auto& [property, value] : copied) {
+            described.write(made.pointer, *property, value);
+        }
+
+        values.push_back(made);
+    } catch (...) {
+        owner.component.destroy(made);
+        throw;
+    }
 }
 
 // The plugin destroys the values once the tree finished the removal, which may be the last thing that the type does.

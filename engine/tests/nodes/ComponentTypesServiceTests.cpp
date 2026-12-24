@@ -57,6 +57,9 @@ class ComponentTypesServiceTest : public ::testing::Test {
         }
         void write(HaylenInstance target, std::uint32_t, const core::Variant& written) override {
             static_cast<Spin*>(target.pointer)->speed = written.getNumber();
+            if (const std::function<void()> once = std::exchange(writing, {})) {
+                once();
+            }
         }
         [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
             return value;
@@ -64,6 +67,8 @@ class ComponentTypesServiceTest : public ::testing::Test {
         [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
             return true;
         }
+
+        std::function<void()> writing;
 
       private:
         core::Variant value;
@@ -274,6 +279,46 @@ TEST_F(ComponentTypesServiceTest, AComponentChangesTheTreeAsItIsDestroyed) {
 
     tree->getComponents().run(Phase::Update, 1.0F);
     EXPECT_FLOAT_EQ(mill.getRotation(), 4.0F);
+}
+
+// The setter of a plugin adds and removes components of its own type while a new one or a copy takes its options, and every node keeps the values of its own component.
+TEST_F(ComponentTypesServiceTest, ASetterAddsAComponentOfItsTypeWhileANewOneTakesItsOptions) {
+    Spinner spinner(types, addSpinType());
+    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find("spinner2d");
+    nodes2d::Node2D gear = tree->add({});
+    nodes2d::Node2D mill = tree->add({});
+    nodes2d::Node2D crank = tree->add({});
+    nodes2d::Node2D wheel = tree->add({});
+    nodes2d::Node2D pump = tree->add({});
+    Component geared = gear.addComponent(type, {{"speed", 3.0}});
+
+    accessors.writing = [&] { static_cast<void>(crank.addComponent(type, {{"speed", 5.0}})); };
+    const Component turning = mill.addComponent(type, {{"speed", 4.0}});
+    EXPECT_DOUBLE_EQ(turning.get("speed").getNumber(), 4.0);
+    EXPECT_DOUBLE_EQ(tree->getComponents().get(crank, *type, "speed").getNumber(), 5.0);
+
+    accessors.writing = [&] { geared.remove(); };
+    const Component pumping = pump.addComponent(type, {{"speed", 2.0}});
+    EXPECT_FALSE(tree->getComponents().has(gear, *type));
+    EXPECT_DOUBLE_EQ(pumping.get("speed").getNumber(), 2.0);
+    EXPECT_DOUBLE_EQ(turning.get("speed").getNumber(), 4.0);
+    EXPECT_DOUBLE_EQ(tree->getComponents().get(crank, *type, "speed").getNumber(), 5.0);
+
+    accessors.writing = [&] { static_cast<void>(wheel.addComponent(type, {{"speed", 6.0}})); };
+    const nodes2d::Node2D twin = mill.clone();
+    EXPECT_DOUBLE_EQ(tree->getComponents().get(twin, *type, "speed").getNumber(), 4.0);
+    EXPECT_DOUBLE_EQ(tree->getComponents().get(wheel, *type, "speed").getNumber(), 6.0);
+
+    // A setter that takes its own component off leaves the node without one.
+    accessors.writing = [&] { tree->getComponents().remove(gear, *type); };
+    EXPECT_THROW(static_cast<void>(gear.addComponent(type, {{"speed", 7.0}})), std::invalid_argument);
+    EXPECT_FALSE(tree->getComponents().has(gear, *type));
+    EXPECT_EQ(tree->getComponents().size(), 5U);
 }
 
 // A 3D component type of a plugin moves the nodes of a 3D tree through their registered type, as the built-in components of 3D do, and leaves with its owner.
