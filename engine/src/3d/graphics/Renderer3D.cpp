@@ -12233,7 +12233,7 @@ void Renderer3D::State::mergeEyes() {
         const auto globals = static_cast<std::size_t>(left.lights.counts[0]);
         const std::size_t taken = left.lightCandidates.size() - left.lightsCut;
         buildClusters(left, globals, taken);
-        ++stats.stereoViews;
+        stats.stereoViews += left.prepares ? 0U : 1U;
     }
 }
 
