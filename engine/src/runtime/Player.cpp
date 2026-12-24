@@ -115,11 +115,12 @@ void Player::prepare(int argc, char** argv, const Options& options) {
     }
 
     // clang-format off
-    runtime.pending = runtime.load([&runtime, &launchOptions] {
-        return runtime.launches.mountShaders(launchOptions.package.empty() ? Process::getCurrent().openBundledPackage() : io::Package::open(launchOptions.package));
+    runtime.pending = runtime.load([&runtime, path = launchOptions.package] {
+        return runtime.launches.mountShaders(path.empty() ? Process::getCurrent().openBundledPackage() : io::Package::open(path));
     });
     // clang-format on
     runtime.package = runtime.pending.package;
+    runtime.reopen = runtime.pending.reopen;
 
     // A link that launched the process reaches the instance that runs already, or this app once it starts, which takes the links of later processes from then on.
     const std::string& identifier = runtime.pending.config.identifier;
@@ -169,13 +170,13 @@ std::optional<math::Rect2D> Player::getOpeningFrame() {
 }
 
 void Player::restart(std::shared_ptr<io::Package> source) {
-    restart([&source] { return std::move(source); });
+    restart([opened = std::move(source)] { return opened; });
 }
 
 void Player::restart(const std::function<std::shared_ptr<io::Package>()>& open) {
     Player& runtime = getCurrent();
     runtime.endLaunched();
-    runtime.replace(runtime.load([&runtime, &open] { return runtime.launches.mountShaders(open()); }));
+    runtime.replace(runtime.load([&runtime, open] { return runtime.launches.mountShaders(open()); }));
 }
 
 void Player::restart() {
@@ -184,9 +185,14 @@ void Player::restart() {
     runtime.restartApp();
 }
 
-// The app that plays starts again as it started, so one that another app launched still returns to it.
+// The app that plays starts again as it started, so one that another app launched still returns to it. A package that did not open opens again, so its reason shows again or the app plays once the package is right, unless a page or a development server wrote files in its place.
 void Player::restartApp() {
-    replace(load([this] { return package; }));
+    if (reopen != nullptr && package->list("").empty()) {
+        replace(load(std::function(reopen)));
+        return;
+    }
+
+    replace(load([opened = package] { return opened; }));
 }
 
 // The engine of the launched app closes before its development session ends, since the plugins of that engine hold it.
@@ -198,13 +204,16 @@ void Player::endLaunched() {
     close();
     while (launches.isLaunched()) {
         package = launches.pop().package;
+        reopen = nullptr;
     }
 }
 
 void Player::stage(std::shared_ptr<io::Package> source) {
     stop();
-    getCurrent().launches.setShaders({});
-    getCurrent().package = std::move(source);
+    Player& runtime = getCurrent();
+    runtime.launches.setShaders({});
+    runtime.package = std::move(source);
+    runtime.reopen = nullptr;
 }
 
 DevelopmentSession* Player::getDevelopmentSession() noexcept {
@@ -508,7 +517,7 @@ Player& Player::getCurrent() noexcept {
     return *Process::getCurrent().getPlayer();
 }
 
-// Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error in every orientation. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
+// Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error in every orientation. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change. One that did not open leaves an empty package and how it opens, for a restart to open it again.
 Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& open) {
     App app;
     try {
@@ -534,6 +543,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
     } catch (const std::exception& error) {
         if (app.package == nullptr) {
             app.package = withOverlay(std::make_shared<io::MemoryPackage>("missing"));
+            app.reopen = open;
         }
 
         app.config = {};
@@ -702,13 +712,13 @@ void Player::launchPackage(const core::Engine::Launch& request) {
     }
 
     // A launcher that downloaded the package names the address it came from, which names the app whose `haylen.json` names no identifier.
-    replace(load([this, &request] { return launches.mountShaders(io::Package::open(request.package, request.address)); }));
+    replace(load([this, path = request.package, address = request.address] { return launches.mountShaders(io::Package::open(path, address)); }));
 }
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.
 void Player::returnToLauncher() {
     LaunchStack::Return launcher = launches.pop();
-    replace(load([&launcher] { return std::move(launcher.package); }));
+    replace(load([opened = std::move(launcher.package)] { return opened; }));
 }
 
 void Player::waitBeforeInput() {
@@ -959,6 +969,7 @@ void Player::replace(App app) {
 
     if (app.playing) {
         package = app.package;
+        reopen = app.reopen;
     }
 
     pending = std::move(app);
