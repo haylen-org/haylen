@@ -109,11 +109,12 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
     ASSERT_TRUE(plugin().getGpuSimulation()->isAvailable());
     Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}, .light = EmitterConfig::Light{}});
     EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Gpu);
+    const graphics2d::Renderer2D& renderer = fixture->engine().getService<graphics2d::Renderer2D>();
 
     emitter.update(0.1F);
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(8, 1));
-    EXPECT_THROW(static_cast<void>(emitter.getPositions()), std::logic_error);
     EXPECT_EQ(renderer.getStats().lights, 1U);
+    EXPECT_THROW(static_cast<void>(emitter.getPositions()), std::logic_error);
     EXPECT_THROW(static_cast<void>(emitter.getParticle(0)), std::logic_error);
 
     // The null device counts no particle, so once its count arrives the emitter holds none and stays alive only while it emits.
@@ -122,8 +123,8 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
     EXPECT_TRUE(fixture->frameUntil([&emitter] { return !emitter.isAlive(); }));
     EXPECT_EQ(emitter.getCount(), 0U);
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(0, 0));
-}
     EXPECT_EQ(renderer.getStats().lights, 0U) << "The light goes out with the last particle.";
+}
 
 // While its programs compile in the background, an emitter holds its time and its bursts and the frame is incomplete, and once they compiled it goes on as an emitter that never waited: the burst it held spawns with its first step.
 TEST_F(GpuSimulation2DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {

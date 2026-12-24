@@ -835,9 +835,10 @@ void Emitter::trigger(std::size_t subEmitter, std::size_t index, float lived) {
     child.spawn(count, at, at, inherited, tint, 0.0F, lived);
 }
 
-// The sub-emitters scale, turn and mirror with this emitter.
+// The sub-emitters stand, scale, turn and mirror with this emitter, so what their effects set relative to the emitter, such as a floor or a pull, lies around it.
 void Emitter::placeChildren() noexcept {
     for (const std::unique_ptr<Emitter>& child : children) {
+        child->position = position;
         child->scale = scale;
         child->rotation = rotation;
         child->mirrored = mirrored;
@@ -1496,8 +1497,8 @@ void Emitter::draw(graphics2d::Renderer2D& renderer) const {
         if (gpuParticles->mayHaveParticles()) {
             placeOnGpu();
             gpuParticles->draw(renderer, config);
-        }
             drawLights(renderer);
+        }
     } else if (getCount() > 0) {
         instances.clear();
         const bool newestFirst = config.particleOrder == EmitterConfig::ParticleOrder::NewestFirst;

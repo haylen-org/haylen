@@ -126,7 +126,7 @@ A particle that hits slower than 30 units per second comes to rest instead of bo
 
 #### Sub-emitters
 
-The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates, scales, turns and draws with its parent and hits the physics world and the distance field of its parent where its effect collides with them. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
+The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which stands, updates, scales, turns and draws with its parent and hits the physics world and the distance field of its parent where its effect collides with them. What its effect sets relative to the emitter, such as its floor, its bounds and its attractors, lies around the parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |

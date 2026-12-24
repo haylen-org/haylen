@@ -1052,11 +1052,11 @@ TEST_F(Particles2DTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
     EXPECT_EQ(drawFrame({&living}).sprites, 5U);
 }
 
-// The particle of the sub-emitter is born outside the bounds that the child has without the scale of its parent.
-TEST_F(Particles2DTest, SubEmittersTakeTheScaleOfTheirParent) {
-    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{-1.0F, -1.0F, 30.0F, 30.0F}});
-    Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Birth}}});
-    emitter.position = {40.0F, 0.0F};
+// The particle of the sub-emitter is born 20 units from its parent, inside the bounds only where they lie around the parent with its scale.
+TEST_F(Particles2DTest, SubEmittersTakeThePlaceAndTheScaleOfTheirParent) {
+    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{-12.0F, -12.0F, 24.0F, 24.0F}});
+    Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .shape = EmitterConfig::Shape::Ring, .shapeSize = {10.0F, 0.0F}, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Birth}}});
+    emitter.position = {400.0F, 300.0F};
     emitter.scale = 2.0F;
     emitter.burst(1);
     emitter.update(0.1F);
