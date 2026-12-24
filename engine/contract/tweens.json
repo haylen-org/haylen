@@ -425,6 +425,42 @@
           ]
         },
         {
+          "name": "State",
+          "documentation": "Where a tween is and how it plays.",
+          "fields": [
+            {
+              "name": "time",
+              "type": "f32",
+              "documentation": "The seconds that the tween played, with its loops and the pauses between them."
+            },
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "How far the tween is through all its loops, or through the current loop when it repeats forever, from 0 to 1."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The seconds of one loop."
+            },
+            {
+              "name": "timeScale",
+              "type": "f32",
+              "documentation": "The factor of the time of the tween alone."
+            },
+            {
+              "name": "paused",
+              "type": "bool",
+              "documentation": "Whether the tween is paused."
+            },
+            {
+              "name": "reversed",
+              "type": "bool",
+              "documentation": "Whether the tween plays backwards."
+            }
+          ]
+        },
+        {
           "name": "Options",
           "documentation": "How a tween plays.",
           "fields": [
@@ -472,6 +508,11 @@
               "name": "repeatCount",
               "type": "i32",
               "documentation": "How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled."
+            },
+            {
+              "name": "repeatDelay",
+              "type": "f32",
+              "documentation": "The seconds between one loop and the next, which must not be negative."
             },
             {
               "name": "loopMode",
@@ -643,6 +684,118 @@
               "documentation": "The tween."
             }
           ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Takes a tween back to its start, waits its delay again and plays it forward.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "reverse",
+          "documentation": "Plays a tween backwards from where it is. It completes at its start, and its callback hears it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The time from the start of the first loop."
+            }
+          ]
+        },
+        {
+          "name": "setProgress",
+          "documentation": "Moves a tween to a share of its whole length without any callback, or of its current loop when it repeats forever.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            },
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The share from 0 to 1, where a value outside of it counts as the nearest one."
+            }
+          ]
+        },
+        {
+          "name": "setTweenTimeScale",
+          "documentation": "Scales the time of one tween, on top of the time scale of its tag.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The factor, 0 or more, where 1 is the speed that the tween was made with."
+            }
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Tells where a tween is and how it plays.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ],
+          "returns": {
+            "type": "struct<State>",
+            "documentation": "The state of the tween."
+          }
         },
         {
           "name": "cancelTag",

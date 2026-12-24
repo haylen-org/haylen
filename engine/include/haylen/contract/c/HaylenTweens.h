@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8c72e23661b3109bf635ce0b1b2d834beea6ee65cf8083c9089b4caed7a373af`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `22c7a536c1a8e635dc462384d8aac116d357ce4219f79188c697357977d7d77f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -36,6 +36,20 @@ typedef struct HaylenTweensTweensFinished {
 // The id of the type of `HaylenTweensTweensFinished`, the hash of `haylen.tweens.Tweens.Finished`.
 static const uint64_t HAYLEN_TWEENS_TWEENS_FINISHED_TYPE = 0xFB706F7553657B34ULL;
 
+// Where a tween is and how it plays.
+typedef struct HaylenTweensTweensState {
+    HaylenStruct header;
+    float time;
+    float progress;
+    float duration;
+    float timeScale;
+    bool paused;
+    bool reversed;
+} HaylenTweensTweensState;
+
+// The id of the type of `HaylenTweensTweensState`, the hash of `haylen.tweens.Tweens.State`.
+static const uint64_t HAYLEN_TWEENS_TWEENS_STATE_TYPE = 0xD818A95CFBD2E1C7ULL;
+
 // How a tween plays.
 typedef struct HaylenTweensTweensOptions {
     HaylenStruct header;
@@ -48,6 +62,7 @@ typedef struct HaylenTweensTweensOptions {
     HaylenString motion;
     HaylenVariant motionParameters;
     int32_t repeatCount;
+    float repeatDelay;
     uint32_t loopMode;
     uint32_t processMode;
     HaylenObject parent;
@@ -149,6 +164,18 @@ typedef struct HaylenTweensTweensTable {
     HaylenResult (*pause)(void* self, HaylenHandle tween, HaylenError* error);
     // Lets a paused tween run again from where it stood.
     HaylenResult (*resume)(void* self, HaylenHandle tween, HaylenError* error);
+    // Takes a tween back to its start, waits its delay again and plays it forward.
+    HaylenResult (*restart)(void* self, HaylenHandle tween, HaylenError* error);
+    // Plays a tween backwards from where it is. It completes at its start, and its callback hears it.
+    HaylenResult (*reverse)(void* self, HaylenHandle tween, HaylenError* error);
+    // Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop.
+    HaylenResult (*seek)(void* self, HaylenHandle tween, float seconds, HaylenError* error);
+    // Moves a tween to a share of its whole length without any callback, or of its current loop when it repeats forever.
+    HaylenResult (*setProgress)(void* self, HaylenHandle tween, float progress, HaylenError* error);
+    // Scales the time of one tween, on top of the time scale of its tag.
+    HaylenResult (*setTweenTimeScale)(void* self, HaylenHandle tween, float scale, HaylenError* error);
+    // Tells where a tween is and how it plays.
+    HaylenResult (*getState)(void* self, HaylenHandle tween, HaylenTweensTweensState* result, HaylenError* error);
     // Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call.
     HaylenResult (*cancelTag)(void* self, HaylenString tag, HaylenError* error);
     // Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update.

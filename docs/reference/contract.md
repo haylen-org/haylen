@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 385 of the contract.
+The engine follows version 386 of the contract.
 
 ## The context ai
 
@@ -18366,6 +18366,12 @@ In Lua: the module `haylen.tween` reaches it.
 | `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
 | `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
 | `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
+| `restart(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Takes a tween back to its start, waits its delay again and plays it forward. |
+| `reverse(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Plays a tween backwards from where it is. It completes at its start, and its callback hears it. |
+| `seek(tween: handle<Tween>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop. |
+| `setProgress(tween: handle<Tween>, progress: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a tween to a share of its whole length without any callback, or of its current loop when it repeats forever. |
+| `setTweenTimeScale(tween: handle<Tween>, scale: f32)` | Nothing | `frame` | `invalid`, `stale` | Scales the time of one tween, on top of the time scale of its tag. |
+| `getState(tween: handle<Tween>)` | `struct<State>` | `frame` | `stale` | Tells where a tween is and how it plays. |
 | `cancelTag(tag: string)` | Nothing | `frame` | `failed` | Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
 | `play(tween: taken object<Tween>)` | `handle<Tween>` | `frame` | `invalid`, `unsupported` | Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. |
 | `overwrite(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `unsupported`, `failed` | Makes a tween the only one that animates its fields, so every other tween gives up the same fields of the same targets and a tween left with nothing to animate is cancelled. |
@@ -18394,6 +18400,19 @@ What the callback of a tween receives once the tween ends.
 | `tween` | `handle<Tween>` | The handle of the tween. |
 | `completed` | `bool` | Whether the tween reached its end, which is false for a tween that was cancelled or whose object or owner ended first. |
 
+#### The struct `Tweens.State` of tweens
+
+Where a tween is and how it plays.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The seconds that the tween played, with its loops and the pauses between them. |
+| `progress` | `f32` | How far the tween is through all its loops, or through the current loop when it repeats forever, from 0 to 1. |
+| `duration` | `f32` | The seconds of one loop. |
+| `timeScale` | `f32` | The factor of the time of the tween alone. |
+| `paused` | `bool` | Whether the tween is paused. |
+| `reversed` | `bool` | Whether the tween plays backwards. |
+
 #### The struct `Tweens.Options` of tweens
 
 How a tween plays.
@@ -18409,6 +18428,7 @@ How a tween plays.
 | `motion` | `string` | The name of a motion of the registry `Motions`, or an empty text for a straight line from the start to the end. |
 | `motionParameters` | `variant` | The parameters that the motion is made with. |
 | `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled. |
+| `repeatDelay` | `f32` | The seconds between one loop and the next, which must not be negative. |
 | `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
 | `parent` | `taken object<core.ProcessModeSource> or none` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the tween ended, or none for a tween without a parent. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `662cfdba523fcfe4b71c0cb494aa94666c4f4bca268acdbd6abd34c850e563bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `b96df9ec6850f7e6d0a0daeeff4c8cfd564e257388be82ef994a6a5be4d587a8`.
 #pragma once
 
 #include <functional>
@@ -20,6 +20,12 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         std::function<void(HaylenHandle tween)> complete;
         std::function<void(HaylenHandle tween)> pause;
         std::function<void(HaylenHandle tween)> resume;
+        std::function<void(HaylenHandle tween)> restart;
+        std::function<void(HaylenHandle tween)> reverse;
+        std::function<void(HaylenHandle tween, float seconds)> seek;
+        std::function<void(HaylenHandle tween, float progress)> setProgress;
+        std::function<void(HaylenHandle tween, float scale)> setTweenTimeScale;
+        std::function<haylen::tweens::TweensClient::State(HaylenHandle tween)> getState;
         std::function<void(std::string_view tag)> cancelTag;
         std::function<HaylenHandle(haylen::tweens::TweenClient tween)> play;
         std::function<void(HaylenHandle tween)> overwrite;
@@ -79,6 +85,49 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         if (answers.resume) {
             answers.resume(tween);
         }
+    }
+
+    void restart(HaylenHandle tween) override {
+        calls.emplace_back("restart");
+        if (answers.restart) {
+            answers.restart(tween);
+        }
+    }
+
+    void reverse(HaylenHandle tween) override {
+        calls.emplace_back("reverse");
+        if (answers.reverse) {
+            answers.reverse(tween);
+        }
+    }
+
+    void seek(HaylenHandle tween, float seconds) override {
+        calls.emplace_back("seek");
+        if (answers.seek) {
+            answers.seek(tween, seconds);
+        }
+    }
+
+    void setProgress(HaylenHandle tween, float progress) override {
+        calls.emplace_back("setProgress");
+        if (answers.setProgress) {
+            answers.setProgress(tween, progress);
+        }
+    }
+
+    void setTweenTimeScale(HaylenHandle tween, float scale) override {
+        calls.emplace_back("setTweenTimeScale");
+        if (answers.setTweenTimeScale) {
+            answers.setTweenTimeScale(tween, scale);
+        }
+    }
+
+    [[nodiscard]] haylen::tweens::TweensClient::State getState(HaylenHandle tween) override {
+        calls.emplace_back("getState");
+        if (answers.getState) {
+            return answers.getState(tween);
+        }
+        return {};
     }
 
     void cancelTag(std::string_view tag) override {

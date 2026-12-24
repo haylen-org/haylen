@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `22ac90cf0988138f544e74e905e6fed0ad48a4bae60f1d5cbe1abf5ed33a6757`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72f5fae820712b8aa0e60d04d7dcbdd2e2e7e550c4758a605992e954b0e888b3`.
 #pragma once
 
 #include <exception>
@@ -91,6 +91,66 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
             callMethod(L, 1, 0);
         });
         // clang-format on
+    }
+
+    void restart(HaylenHandle tween) override {
+        // clang-format off
+        runMethod("restart", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void reverse(HaylenHandle tween) override {
+        // clang-format off
+        runMethod("reverse", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void seek(HaylenHandle tween, float seconds) override {
+        // clang-format off
+        runMethod("seek", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            haylen::lua::Stack::push(L, seconds);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void setProgress(HaylenHandle tween, float progress) override {
+        // clang-format off
+        runMethod("setProgress", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            haylen::lua::Stack::push(L, progress);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void setTweenTimeScale(HaylenHandle tween, float scale) override {
+        // clang-format off
+        runMethod("setTweenTimeScale", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            haylen::lua::Stack::push(L, scale);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::tweens::TweensClient::State getState(HaylenHandle tween) override {
+        haylen::tweens::TweensClient::State result{};
+        // clang-format off
+        runMethod("getState", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            callMethod(L, 1, 1);
+            result = readTweensTweensState(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 
     void cancelTag(std::string_view tag) override {
@@ -214,7 +274,7 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     static void pushTweensTweensOptions(lua_State* L, const haylen::tweens::TweensClient::Options& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 17);
         haylen::lua::VariantConverter::push(L, value.from);
         lua_setfield(L, -2, "from");
         haylen::lua::VariantConverter::push(L, value.to);
@@ -233,6 +293,8 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         lua_setfield(L, -2, "motionParameters");
         haylen::lua::Stack::push(L, value.repeatCount);
         lua_setfield(L, -2, "repeatCount");
+        haylen::lua::Stack::push(L, value.repeatDelay);
+        lua_setfield(L, -2, "repeatDelay");
         haylen::lua::Stack::push(L, value.loopMode);
         lua_setfield(L, -2, "loopMode");
         haylen::lua::Stack::push(L, value.processMode);
@@ -255,6 +317,19 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         haylen::tweens::TweensClient::Finished result;
         haylen::lua::ContractValues::readField(L, table, "tween", [&] { result.tween = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "completed", [&] { result.completed = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::tweens::TweensClient::State readTweensTweensState(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::tweens::TweensClient::State result;
+        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "progress", [&] { result.progress = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "timeScale", [&] { result.timeScale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "paused", [&] { result.paused = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "reversed", [&] { result.reversed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

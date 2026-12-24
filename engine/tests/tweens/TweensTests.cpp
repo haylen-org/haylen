@@ -236,7 +236,7 @@ class TweensTest : public ::testing::Test {
     }
 
     [[nodiscard]] TweensClient::Options optionsTo(double value) const {
-        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .interpolator = "", .motion = "", .motionParameters = core::Variant(), .repeatCount = 0, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
+        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .interpolator = "", .motion = "", .motionParameters = core::Variant(), .repeatCount = 0, .repeatDelay = 0.0F, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
     }
 
     [[nodiscard]] HaylenCallback record() {
@@ -298,6 +298,40 @@ TEST_F(TweensTest, PausesResumesAndCancelsATweenByItsHandle) {
     fixture.frames(2, 0.125);
     EXPECT_EQ(releases, 1);
     EXPECT_EQ(resultOf([&] { tweens.complete(tween); }), HAYLEN_RESULT_STALE);
+}
+
+// A plugin scrubs a tween, slows it alone, plays it back to its start and waits between its loops.
+TEST_F(TweensTest, MovesTurnsAndSlowsATweenByItsHandle) {
+    Lamp lamp;
+    TweensClient::Options options = optionsTo(8.0);
+    options.repeatCount = 1;
+    options.repeatDelay = 1.0F;
+    const HaylenHandle tween = tweens.animate(instanceOf(lamp), "brightness", record(), options);
+    tweens.seek(tween, 0.5F);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+
+    // The whole of two loops of a second with a second between them is three seconds, so the middle lies in the wait.
+    tweens.setProgress(tween, 0.5F);
+    EXPECT_FLOAT_EQ(tweens.getState(tween).time, 1.5F);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
+
+    tweens.restart(tween);
+    tweens.setTweenTimeScale(tween, 2.0F);
+    fixture.frames(2, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+    tweens.reverse(tween);
+    fixture.frames(1, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
+    const TweensClient::State state = tweens.getState(tween);
+    EXPECT_TRUE(state.reversed);
+    EXPECT_FALSE(state.paused);
+    EXPECT_FLOAT_EQ(state.duration, 1.0F);
+    EXPECT_FLOAT_EQ(state.timeScale, 2.0F);
+
+    fixture.frames(1, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 0.0);
+    EXPECT_EQ(endings, std::vector<bool>{true});
+    EXPECT_EQ(resultOf([&] { tweens.restart(tween); }), HAYLEN_RESULT_STALE);
 }
 
 // The time scale of a tag slows every tween with the tag, and cancelling the tag ends them.

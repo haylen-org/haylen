@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `53754a44cc9c4df087690a194ab3cf678a9af00f28aa54839eada44bf5dd462e`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ed738fff47446e7a3651715d326023aa94f592a21e569759cfd0788110615f40`.
 #pragma once
 
 #include <cstdint>
@@ -63,6 +63,41 @@ class TweensClient final {
         }
     };
 
+    // Where a tween is and how it plays.
+    struct State {
+        float time{};
+        float progress{};
+        float duration{};
+        float timeScale{};
+        bool paused{};
+        bool reversed{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenTweensTweensState toC(const State& value) noexcept {
+            HaylenTweensTweensState result{};
+            result.header.type = HAYLEN_TWEENS_TWEENS_STATE_TYPE;
+            result.header.next = value.next;
+            result.time = value.time;
+            result.progress = value.progress;
+            result.duration = value.duration;
+            result.timeScale = value.timeScale;
+            result.paused = value.paused;
+            result.reversed = value.reversed;
+            return result;
+        }
+        [[nodiscard]] static State fromC(const HaylenTweensTweensState& value) noexcept {
+            State result;
+            result.time = value.time;
+            result.progress = value.progress;
+            result.duration = value.duration;
+            result.timeScale = value.timeScale;
+            result.paused = value.paused;
+            result.reversed = value.reversed;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a tween plays.
     struct Options {
         haylen::core::Variant from{};
@@ -74,6 +109,7 @@ class TweensClient final {
         std::string_view motion{};
         haylen::core::Variant motionParameters{};
         std::int32_t repeatCount{};
+        float repeatDelay{};
         LoopMode loopMode{};
         haylen::core::ProcessMode processMode{};
         haylen::core::ProcessModeSourceClient parent{};
@@ -96,6 +132,7 @@ class TweensClient final {
             result.motion = haylen::core::ContractValues::toC(value.motion);
             result.motionParameters = haylen::core::ContractValues::toC(value.motionParameters);
             result.repeatCount = value.repeatCount;
+            result.repeatDelay = value.repeatDelay;
             result.loopMode = static_cast<std::uint32_t>(value.loopMode);
             result.processMode = static_cast<std::uint32_t>(value.processMode);
             result.parent = value.parent.getObject();
@@ -116,6 +153,7 @@ class TweensClient final {
             result.motion = haylen::core::ContractValues::fromC(value.motion);
             result.motionParameters = haylen::core::ContractValues::fromC(value.motionParameters);
             result.repeatCount = value.repeatCount;
+            result.repeatDelay = value.repeatDelay;
             result.loopMode = static_cast<LoopMode>(value.loopMode);
             result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
             result.parent = haylen::core::ProcessModeSourceClient(value.parent);
@@ -180,6 +218,44 @@ class TweensClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, tween, failure.getError());
         failure.check(code, kName, "resume");
+    }
+
+    void restart(HaylenHandle tween) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->restart(self, tween, failure.getError());
+        failure.check(code, kName, "restart");
+    }
+
+    void reverse(HaylenHandle tween) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->reverse(self, tween, failure.getError());
+        failure.check(code, kName, "reverse");
+    }
+
+    void seek(HaylenHandle tween, float seconds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->seek(self, tween, seconds, failure.getError());
+        failure.check(code, kName, "seek");
+    }
+
+    void setProgress(HaylenHandle tween, float progress) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setProgress(self, tween, progress, failure.getError());
+        failure.check(code, kName, "setProgress");
+    }
+
+    void setTweenTimeScale(HaylenHandle tween, float scale) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTweenTimeScale(self, tween, scale, failure.getError());
+        failure.check(code, kName, "setTweenTimeScale");
+    }
+
+    [[nodiscard]] TweensClient::State getState(HaylenHandle tween) const {
+        HaylenTweensTweensState result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getState(self, tween, &result, failure.getError());
+        failure.check(code, kName, "getState");
+        return TweensClient::State::fromC(result);
     }
 
     void cancelTag(std::string_view tag) const {

@@ -88,6 +88,46 @@ void TweensService::resume(HaylenHandle tween) {
     find(tween)->resume();
 }
 
+void TweensService::restart(HaylenHandle tween) {
+    find(tween)->restart();
+}
+
+void TweensService::reverse(HaylenHandle tween) {
+    find(tween)->reverse();
+}
+
+void TweensService::seek(HaylenHandle tween, float seconds) {
+    const std::shared_ptr<core::Tween> moved = find(tween);
+    try {
+        moved->seek(seconds);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void TweensService::setProgress(HaylenHandle tween, float progress) {
+    const std::shared_ptr<core::Tween> moved = find(tween);
+    try {
+        moved->setProgress(progress);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void TweensService::setTweenTimeScale(HaylenHandle tween, float scale) {
+    const std::shared_ptr<core::Tween> scaled = find(tween);
+    try {
+        scaled->setTimeScale(scale);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+TweensClient::State TweensService::getState(HaylenHandle tween) {
+    const std::shared_ptr<core::Tween> playing = find(tween);
+    return {.time = playing->getTime(), .progress = playing->getProgress(), .duration = playing->getDuration(), .timeScale = playing->getTimeScale(), .paused = playing->isPaused(), .reversed = playing->isReversed(), .next = nullptr};
+}
+
 void TweensService::cancelTag(std::string_view tag) {
     tweens.cancelTag(tag);
 }
@@ -220,6 +260,7 @@ void TweensService::configure(core::PropertyTween& tween, const TweensClient::Op
     tween.setEase(easings.resolve(options.ease));
     tween.setDelay(options.delay);
     tween.setRepeatCount(options.repeatCount);
+    tween.setRepeatDelay(options.repeatDelay);
     tween.setLoopMode(options.loopMode);
     tween.setProcessMode(options.processMode);
     tween.setParentMode(std::move(parentMode));
