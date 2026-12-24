@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 370 of the contract.
+The engine follows version 371 of the contract.
 
 ## The context ai
 
@@ -12758,7 +12758,7 @@ A template of soft bodies that the engine checked.
 
 ### `haylen.physics3d.StepHook3D`
 
-An interface. A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function.
 
@@ -12778,16 +12778,111 @@ In Lua: Backends simulate on the threads of the steps of their worlds, where Lua
 | `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend and destroys the worlds that it simulates. |
 | `find(name: string)` | `object<Backend3D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `jolt` that a backend of a plugin wraps, which stays valid while the backend is added. |
 
+### `haylen.physics3d.Bodies3D`
+
+A singleton service. The bodies of the 3D worlds, such as the body that a component `body3d` of a node built, which plugins read, move and push. A body is known by its world and its handle, as the hits and the events of `Worlds3D` name it, and a body that was destroyed fails with `stale`. The type, the shape, the material and the filter of the body of a node are properties of its component, which `haylen.nodes.Trees` sets. The C++ layer calls it through `physics3d::Bodies3DClient` and implements it through `physics3d::Bodies3DProvider`.
+
+In Lua: Scripts reach the bodies through the `Body3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `findOfNode(tree: u64, node: u64)` | `struct<BodyOfNode>` | `frame` | `notFound`, `invalid`, `stale` | Returns the body that the component `body3d` of a node built. The component builds its body at the next frame after it was added, so a node that is new has none yet. |
+| `findNode(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `struct<NodeOfBody>` | `frame` | `invalid`, `stale` | Returns the node whose component `body3d` built a body, such as the body that a ray hit. |
+| `getTransform(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `struct<BodyTransform3D>` | `frame` | `invalid`, `stale` | Returns where a body stands. |
+| `setTransform(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, transform: struct<BodyTransform3D>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`. |
+| `moveTo(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, transform: struct<BodyTransform3D>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it. |
+| `getLinearVelocity(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the velocity of the center of mass of a body. |
+| `setLinearVelocity(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, velocity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the velocity of the center of mass of a body. |
+| `getAngularVelocity(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `vec3` | `frame` | `invalid`, `stale` | Returns how fast a body turns. |
+| `setAngularVelocity(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, velocity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes how fast a body turns. |
+| `getVelocityAt(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, point: vec3)` | `vec3` | `frame` | `invalid`, `stale` | Returns the velocity of a point of the world that moves with a body, which includes its turn. |
+| `getMass(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `struct<Mass>` | `frame` | `invalid`, `stale` | Returns the mass of a body, which is zero for a body that no push moves. |
+| `applyForce(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, force: vec3, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Pushes a dynamic body for the time of the next step, in newtons, so a push that lasts applies its force before every step. |
+| `applyImpulse(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, impulse: vec3, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the velocity of a dynamic body at once by an impulse divided by its mass, such as a jump or a blast. |
+| `applyTorque(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, torque: vec3, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Turns a dynamic body for the time of the next step. |
+| `applyAngularImpulse(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, impulse: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the turn of a dynamic body at once. |
+| `isAwake(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a body moves or may move in the next step, while a body that came to rest sleeps until something wakes it. |
+| `wake(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Wakes a body, so the next step moves it. |
+| `sleep(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Puts a body to sleep, which stops it until something wakes it, such as a push or a body that touches it. |
+| `getInstance(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a body as an object of the registered type `Body3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Body3D`](../lua-api/physics3d.md#body3d). The object is valid until the next call of this function. A script receives the body once it holds its world, which `physics3d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<BodyOfNode>` | `frame` | `invalid`, `stale` | Returns the body that a script or another plugin hands over as an object of the registered type `Body3D`. |
+
+#### The struct `Bodies3D.BodyOfNode` of physics3d
+
+The body that the component of a node built.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds3D.World>` | The world of the body, or 0 while the component waits to build it. |
+| `body` | `handle<Simulation3D.Body>` | The body, or 0. |
+
+#### The struct `Bodies3D.NodeOfBody` of physics3d
+
+The node whose component built a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree, or 0 for a body that no component built. |
+| `node` | `u64` | The key of the node, or 0. |
+
+#### The struct `Bodies3D.Mass` of physics3d
+
+The mass of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mass` | `f32` | The mass in kilograms. |
+| `center` | `vec3` | The center of mass in the world. |
+| `inertia` | `vec3` | The rotational inertia around the axes of the body in kilogram square meters. |
+
+#### The struct `Bodies3D.PushOptions` of physics3d
+
+How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `atPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
+| `point` | `vec3` | The point in the world. |
+| `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
+
+### `haylen.physics3d.Shapes3D`
+
+A singleton service. The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes. The C++ layer calls it through `physics3d::Shapes3DClient` and implements it through `physics3d::Shapes3DProvider`.
+
+In Lua: Scripts make shapes with the makers of `haylen.physics3d`, such as `physics3d.newSphere`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Backend3D.ShapeSettings>)` | `handle<Shape>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a shape. The errors of its values are those of the shapes of scripts, such as a hull of points on one plane. |
+| `lend(shape: handle<Shape>)` | `object<Shape3D>` | `frame` | `stale` | Lends a shape as the object that tells its bounds, its mass and its triangles and that the child of a compound takes. |
+| `release(shape: handle<Shape>)` | Nothing | `frame` | `stale` | Lets go of a shape, which the compounds that hold it keep. |
+
 ### `haylen.physics3d.Worlds3D`
 
-A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks that plugins add to them. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
+A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
 
 In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `listWorlds(worlds: sink<World>)` | Nothing | `frame` | None | Writes the worlds that live into the sink. |
-| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook3D>, owner: owner)` | `handle<StepHook>` | `frame` | `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
+| `getOfTree(tree: u64)` | `handle<World>` | `frame` | `notFound`, `invalid`, `failed` | Returns the physics world of the world of nodes that holds a tree of 3D nodes, which the plugin makes with the settings of `physics3d` of `haylen.json` the first time something asks for it. The world ends with its world of nodes. |
+| `getGravity(world: handle<World>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the gravity of a world. |
+| `setGravity(world: handle<World>, gravity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the gravity of a world, which wakes its bodies. |
+| `raycast(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a ray. |
+| `raycastAny(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight. |
+| `raycastAll(world: handle<World>, ray: struct<Simulation3D.Ray>, filter: struct<Simulation3D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
+| `raycastBatch(world: handle<World>, rays: view, filter: struct<Simulation3D.QueryFilter>, hits: view, bodies: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Casts many rays in one call on the workers of the engine and writes the closest hit of each one, so thousands of rays cost a fraction of separate calls. The views hold floats of 32 bits, as the batches of rays of scripts do. It takes at most 1048576 rays. |
+| `castShape(world: handle<World>, shape: handle<Shapes3D.Shape>, start: struct<BodyTransform3D>, motion: vec3, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing. |
+| `castShapeAny(world: handle<World>, shape: handle<Shapes3D.Shape>, start: struct<BodyTransform3D>, motion: vec3, filter: struct<Simulation3D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a shape that moves, which stops at the first one that it finds. |
+| `castShapeAll(world: handle<World>, shape: handle<Shapes3D.Shape>, start: struct<BodyTransform3D>, motion: vec3, filter: struct<Simulation3D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
+| `collideShape(world: handle<World>, shape: handle<Shapes3D.Shape>, transform: struct<BodyTransform3D>, filter: struct<Simulation3D.QueryFilter>, hits: sink<ShapeHit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes where a shape that stands still overlaps the parts of bodies into the sink, with how deep it reaches and the way out. |
+| `overlapShape(world: handle<World>, shape: handle<Shapes3D.Shape>, transform: struct<BodyTransform3D>, filter: struct<Simulation3D.QueryFilter>, bodies: sink<Simulation3D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once. |
+| `queryPoint(world: handle<World>, point: vec3, filter: struct<Simulation3D.QueryFilter>, bodies: sink<Simulation3D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that hold a point into the sink, each once. |
+| `querySphere(world: handle<World>, center: vec3, radius: f32, filter: struct<Simulation3D.QueryFilter>, bodies: sink<Simulation3D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that overlap a sphere into the sink, each once. |
+| `queryBox(world: handle<World>, box: box3d, filter: struct<Simulation3D.QueryFilter>, bodies: sink<Simulation3D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies whose bounds overlap a box into the sink, each once, which costs the least and may find a body whose shape stays outside. |
+| `listen(world: handle<World>, heard: callback<StepEvents>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body3d`. |
+| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook3D>, owner: owner)` | `handle<StepHook>` | `frame` | `invalid`, `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
 
 #### The enum `Worlds3D.StepPhase` of physics3d
@@ -12799,6 +12894,21 @@ When a hook runs in a step.
 | `before` | Before the simulation advances, where forces apply. |
 | `after` | After the simulation advanced, where the new positions are known. |
 
+#### The enum `Worlds3D.EventKind` of physics3d
+
+What happened in a step.
+
+| Value | Description |
+| --- | --- |
+| `contactBegin` | Two bodies began to touch. |
+| `contactPersist` | Two bodies still touch. |
+| `contactEnd` | Two bodies stopped touching. |
+| `hit` | Two bodies hit each other faster than the threshold of hits of the world. |
+| `sensorBegin` | A body entered a sensor, which comes first. |
+| `sensorEnd` | A body left a sensor, which comes first. |
+| `bodyWake` | A body woke. |
+| `bodySleep` | A body fell asleep. |
+
 #### The struct `Worlds3D.World` of physics3d
 
 A world that lives.
@@ -12807,6 +12917,55 @@ A world that lives.
 | --- | --- | --- |
 | `world` | `handle<World>` | The world. |
 | `backend` | `string` | The name of the backend that simulates it. |
+
+#### The struct `Worlds3D.Hit` of physics3d
+
+Where a ray or a moving shape met the surface of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether it met one, while the other fields of a miss are zero. |
+| `body` | `handle<Simulation3D.Body>` | The body. |
+| `shape` | `i32` | The child of the compound of the body that it met, or -1 for a body of another shape. |
+| `point` | `vec3` | The point of the surface. |
+| `normal` | `vec3` | The normal of the surface. |
+| `distance` | `f32` | How far along the cast the hit lies, in meters. |
+| `fraction` | `f32` | The share of the cast before the hit, from 0 to 1. |
+
+#### The struct `Worlds3D.ShapeHit` of physics3d
+
+Where a shape that stands still overlaps a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Simulation3D.Body>` | The body. |
+| `shape` | `i32` | The child of the compound of the body, or -1. |
+| `point` | `vec3` | The deepest point on the body. |
+| `normal` | `vec3` | The way out of the body. |
+| `depth` | `f32` | How deep the shape reaches, in meters. |
+
+#### The struct `Worlds3D.Event` of physics3d
+
+What two bodies, or one body, did in a step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `first` | `handle<Simulation3D.Body>` | The first body, which is the sensor of an event of a sensor. |
+| `second` | `handle<Simulation3D.Body>` | The second body, which is the visitor of a sensor, or 0 for a body that woke or fell asleep. |
+| `normal` | `vec3` | The normal of the contact, which points from the first body toward the second, and zero for an event without a contact. |
+| `speed` | `f32` | How fast the bodies closed in along the normal. |
+| `tangentImpulse` | `f32` | The impulse of the friction. |
+| `points` | `list<struct<ContactFilter3D.ContactPoint>>` | The points where the bodies touch. |
+
+#### The struct `Worlds3D.StepEvents` of physics3d
+
+The events of one step of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<World>` | The world. |
+| `events` | `list<struct<Event>>` | The events by kind, in the order of `EventKind`, and those of a kind in an order that the same steps repeat. |
 
 ## The context platform
 

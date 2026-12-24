@@ -7,8 +7,10 @@
 #include <utility>
 
 #include "3d/physics/Backends3DService.hpp"
+#include "3d/physics/Bodies3DService.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
 #include "3d/physics/PhysicsGround3D.hpp"
+#include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
@@ -16,9 +18,11 @@
 #include "3d/physics/Worlds3DService.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backends3DClient.hpp"
+#include "haylen/3d/physics/Bodies3DClient.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Shapes3DClient.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
@@ -36,7 +40,7 @@
 
 namespace haylen::physics3d {
 
-Physics3DPlugin::Physics3DPlugin() : worldsService(std::make_unique<Worlds3DService>()), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
+Physics3DPlugin::Physics3DPlugin() : shapesService(std::make_unique<Shapes3DService>(*this)), worldsService(std::make_unique<Worlds3DService>(*this, *shapesService)), bodiesService(std::make_unique<Bodies3DService>(*this, *worldsService)), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -46,6 +50,8 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(static_cast<animation3d::Ground3D&>(*ground));
     definition.provide(Backends3DClient::kName, backendsService->getObject());
+    definition.provide(Bodies3DClient::kName, bodiesService->getObject());
+    definition.provide(Shapes3DClient::kName, shapesService->getObject());
     definition.provide(Worlds3DClient::kName, worldsService->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -55,7 +61,9 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics3DPlugin::start(core::Engine& engine) {
     running = &engine;
-    worldsService->start(engine.getKernel().getLifetimes());
+    shapesService->start(engine.getKernel().getLifetimes());
+    worldsService->start(engine);
+    bodiesService->start(engine);
     backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
@@ -96,7 +104,9 @@ void Physics3DPlugin::stop(core::Engine&) {
     }
 
     backendsService->stop();
+    bodiesService->stop();
     worldsService->stop();
+    shapesService->stop();
     worlds.clear();
     running = nullptr;
 }

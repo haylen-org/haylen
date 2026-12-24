@@ -1,14 +1,20 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1e0c4335a89dcb5d4cd020642404b9bbea0f572d93b58d9c413cbdbcee17c2d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0bcf442413423d3dd0ba12a3167f3178f25766f36680b0ed450ae8d35252ee3d`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
+#include "haylen/3d/physics/BodyTransform3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/StepHook3DClient.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
@@ -40,6 +46,22 @@ class Worlds3DProvider {
     }
 
     virtual void listWorlds(HaylenSink worlds) noexcept = 0;
+    [[nodiscard]] virtual HaylenHandle getOfTree(std::uint64_t tree) = 0;
+    [[nodiscard]] virtual haylen::math::Vec3 getGravity(HaylenHandle world) = 0;
+    virtual void setGravity(HaylenHandle world, haylen::math::Vec3 gravity) = 0;
+    [[nodiscard]] virtual Worlds3DClient::Hit raycast(HaylenHandle world, const Simulation3DClient::Ray& ray, const Simulation3DClient::QueryFilter& filter) = 0;
+    [[nodiscard]] virtual Worlds3DClient::Hit raycastAny(HaylenHandle world, const Simulation3DClient::Ray& ray, const Simulation3DClient::QueryFilter& filter) = 0;
+    virtual void raycastAll(HaylenHandle world, const Simulation3DClient::Ray& ray, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) = 0;
+    virtual void raycastBatch(HaylenHandle world, varn_dataview* rays, const Simulation3DClient::QueryFilter& filter, varn_dataview* hits, varn_dataview* bodies) = 0;
+    [[nodiscard]] virtual Worlds3DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& start, haylen::math::Vec3 motion, const Simulation3DClient::QueryFilter& filter) = 0;
+    [[nodiscard]] virtual Worlds3DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& start, haylen::math::Vec3 motion, const Simulation3DClient::QueryFilter& filter) = 0;
+    virtual void castShapeAll(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& start, haylen::math::Vec3 motion, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) = 0;
+    virtual void collideShape(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& transform, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) = 0;
+    virtual void overlapShape(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& transform, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
+    virtual void queryPoint(HaylenHandle world, haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
+    virtual void querySphere(HaylenHandle world, haylen::math::Vec3 center, float radius, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
+    virtual void queryBox(HaylenHandle world, haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
+    virtual void listen(HaylenHandle world, HaylenCallback heard, HaylenOwner owner) = 0;
     [[nodiscard]] virtual HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) = 0;
     virtual void removeStepHook(HaylenHandle hook) = 0;
 
@@ -51,6 +73,138 @@ class Worlds3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "listWorlds", {}}, [&]() noexcept { static_cast<Worlds3DProvider*>(self)->listWorlds(worlds); });
     }
 
+    static HaylenResult getOfTreeEntry(void* self, uint64_t tree, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "getOfTree", {}}, [&] { *result = static_cast<Worlds3DProvider*>(self)->getOfTree(tree); });
+    }
+
+    static HaylenResult getGravityEntry(void* self, HaylenHandle world, HaylenVec3* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "getGravity", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Worlds3DProvider*>(self)->getGravity(world)); });
+    }
+
+    static HaylenResult setGravityEntry(void* self, HaylenHandle world, HaylenVec3 gravity, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "setGravity", {}}, [&] { static_cast<Worlds3DProvider*>(self)->setGravity(world, haylen::core::ContractValues::fromC(gravity)); });
+    }
+
+    static HaylenResult raycastEntry(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "raycast", {{ray == nullptr ? nullptr : &ray->header, HAYLEN_PHYSICS3D_SIMULATION3D_RAY_TYPE, "haylen.physics3d.Simulation3D.Ray"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(ray->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycast");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycast");
+            *result = Worlds3DClient::Hit::toC(static_cast<Worlds3DProvider*>(self)->raycast(world, Simulation3DClient::Ray::fromC(*ray), Simulation3DClient::QueryFilter::fromC(*filter)));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult raycastAnyEntry(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "raycastAny", {{ray == nullptr ? nullptr : &ray->header, HAYLEN_PHYSICS3D_SIMULATION3D_RAY_TYPE, "haylen.physics3d.Simulation3D.Ray"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(ray->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycastAny");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycastAny");
+            *result = Worlds3DClient::Hit::toC(static_cast<Worlds3DProvider*>(self)->raycastAny(world, Simulation3DClient::Ray::fromC(*ray), Simulation3DClient::QueryFilter::fromC(*filter)));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult raycastAllEntry(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "raycastAll", {{ray == nullptr ? nullptr : &ray->header, HAYLEN_PHYSICS3D_SIMULATION3D_RAY_TYPE, "haylen.physics3d.Simulation3D.Ray"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(ray->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycastAll");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycastAll");
+            static_cast<Worlds3DProvider*>(self)->raycastAll(world, Simulation3DClient::Ray::fromC(*ray), Simulation3DClient::QueryFilter::fromC(*filter), hits);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult raycastBatchEntry(void* self, HaylenHandle world, varn_dataview* rays, const HaylenPhysics3DSimulation3DQueryFilter* filter, varn_dataview* hits, varn_dataview* bodies, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "raycastBatch", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "raycastBatch");
+            static_cast<Worlds3DProvider*>(self)->raycastBatch(world, rays, Simulation3DClient::QueryFilter::fromC(*filter), hits, bodies);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult castShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "castShape", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE, "haylen.physics3d.BodyTransform3D"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShape");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShape");
+            *result = Worlds3DClient::Hit::toC(static_cast<Worlds3DProvider*>(self)->castShape(world, shape, BodyTransform3D::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation3DClient::QueryFilter::fromC(*filter)));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult castShapeAnyEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "castShapeAny", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE, "haylen.physics3d.BodyTransform3D"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShapeAny");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShapeAny");
+            *result = Worlds3DClient::Hit::toC(static_cast<Worlds3DProvider*>(self)->castShapeAny(world, shape, BodyTransform3D::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation3DClient::QueryFilter::fromC(*filter)));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult castShapeAllEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "castShapeAll", {{start == nullptr ? nullptr : &start->header, HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE, "haylen.physics3d.BodyTransform3D"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(start->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShapeAll");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "castShapeAll");
+            static_cast<Worlds3DProvider*>(self)->castShapeAll(world, shape, BodyTransform3D::fromC(*start), haylen::core::ContractValues::fromC(motion), Simulation3DClient::QueryFilter::fromC(*filter), hits);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult collideShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* transform, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "collideShape", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE, "haylen.physics3d.BodyTransform3D"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "collideShape");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "collideShape");
+            static_cast<Worlds3DProvider*>(self)->collideShape(world, shape, BodyTransform3D::fromC(*transform), Simulation3DClient::QueryFilter::fromC(*filter), hits);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult overlapShapeEntry(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* transform, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "overlapShape", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE, "haylen.physics3d.BodyTransform3D"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "overlapShape");
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "overlapShape");
+            static_cast<Worlds3DProvider*>(self)->overlapShape(world, shape, BodyTransform3D::fromC(*transform), Simulation3DClient::QueryFilter::fromC(*filter), bodies);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult queryPointEntry(void* self, HaylenHandle world, HaylenVec3 point, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "queryPoint", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "queryPoint");
+            static_cast<Worlds3DProvider*>(self)->queryPoint(world, haylen::core::ContractValues::fromC(point), Simulation3DClient::QueryFilter::fromC(*filter), bodies);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult querySphereEntry(void* self, HaylenHandle world, HaylenVec3 center, float radius, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "querySphere", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "querySphere");
+            static_cast<Worlds3DProvider*>(self)->querySphere(world, haylen::core::ContractValues::fromC(center), radius, Simulation3DClient::QueryFilter::fromC(*filter), bodies);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult queryBoxEntry(void* self, HaylenHandle world, HaylenBox3D box, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "queryBox", {{filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Worlds3DProvider*>(self)->getKnownChains(), Worlds3DClient::kName, "queryBox");
+            static_cast<Worlds3DProvider*>(self)->queryBox(world, haylen::core::ContractValues::fromC(box), Simulation3DClient::QueryFilter::fromC(*filter), bodies);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult listenEntry(void* self, HaylenHandle world, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "listen", {}}, [&] { static_cast<Worlds3DProvider*>(self)->listen(world, heard, owner); });
+    }
+
     static HaylenResult addStepHookEntry(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "addStepHook", {}}, [&] { *result = static_cast<Worlds3DProvider*>(self)->addStepHook(world, static_cast<Worlds3DClient::StepPhase>(phase), StepHook3DClient(hook), owner); });
     }
@@ -60,7 +214,7 @@ class Worlds3DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics3DWorlds3DTable& getTable() noexcept {
-        static constexpr HaylenPhysics3DWorlds3DTable table{.listWorlds = &Worlds3DProvider::listWorldsEntry, .addStepHook = &Worlds3DProvider::addStepHookEntry, .removeStepHook = &Worlds3DProvider::removeStepHookEntry};
+        static constexpr HaylenPhysics3DWorlds3DTable table{.listWorlds = &Worlds3DProvider::listWorldsEntry, .getOfTree = &Worlds3DProvider::getOfTreeEntry, .getGravity = &Worlds3DProvider::getGravityEntry, .setGravity = &Worlds3DProvider::setGravityEntry, .raycast = &Worlds3DProvider::raycastEntry, .raycastAny = &Worlds3DProvider::raycastAnyEntry, .raycastAll = &Worlds3DProvider::raycastAllEntry, .raycastBatch = &Worlds3DProvider::raycastBatchEntry, .castShape = &Worlds3DProvider::castShapeEntry, .castShapeAny = &Worlds3DProvider::castShapeAnyEntry, .castShapeAll = &Worlds3DProvider::castShapeAllEntry, .collideShape = &Worlds3DProvider::collideShapeEntry, .overlapShape = &Worlds3DProvider::overlapShapeEntry, .queryPoint = &Worlds3DProvider::queryPointEntry, .querySphere = &Worlds3DProvider::querySphereEntry, .queryBox = &Worlds3DProvider::queryBoxEntry, .listen = &Worlds3DProvider::listenEntry, .addStepHook = &Worlds3DProvider::addStepHookEntry, .removeStepHook = &Worlds3DProvider::removeStepHookEntry};
         return table;
     }
 };

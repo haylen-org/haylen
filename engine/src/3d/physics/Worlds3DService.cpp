@@ -1,94 +1,58 @@
 #include "3d/physics/Worlds3DService.hpp"
 
-#include <format>
-#include <optional>
-#include <utility>
+#include <vector>
 
-#include "3d/physics/ContractTypes3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
-#include "haylen/3d/physics/World.hpp"
-#include "haylen/core/ContractError.hpp"
+#include "3d/nodes/NodeKeys3D.hpp"
+#include "3d/physics/Shapes3DService.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
+#include "haylen/3d/physics/ShapeHit3D.hpp"
+#include "haylen/3d/physics/Worlds3DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
+#include "physics/WorldCalls.hpp"
 
 namespace haylen::physics3d {
 
-Worlds3DService::Worlds3DService() = default;
+Worlds3DService::Worlds3DService(Physics3DPlugin& owner, Shapes3DService& makers) noexcept : plugin(owner), shapes(makers) {}
 
-Worlds3DService::~Worlds3DService() {
-    stop();
+void Worlds3DService::collideShape(HaylenHandle world, HaylenHandle shape, const BodyTransform3D& transform, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) {
+    const std::shared_ptr<physics3d::World> asked = require(world);
+    const std::shared_ptr<const CollisionShape3D> standing = requireShape(shape);
+    std::vector<ShapeHit3D> found;
+    physics::WorldCalls::run([&] { asked->collideShape(*standing, ContractTypes3D::fromContract(transform), found, resolve(*asked, filter)); });
+    for (const ShapeHit3D& hit : found) {
+        ContractTypes3D::write(hits, Worlds3DClient::ShapeHit{.body = hit.body.getId(), .shape = ServiceTypes3D::toShapeIndex(hit.shape), .point = hit.point, .normal = hit.normal, .depth = hit.depth});
+    }
 }
 
-void Worlds3DService::stop() noexcept {
-    hooks.removeAll([](Hook hook) { endHook(hook); });
-    worlds.clear();
-    lifetimes = nullptr;
+void Worlds3DService::querySphere(HaylenHandle world, math::Vec3 center, float radius, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
+    query(world, filter, bodies, [center, radius](physics3d::World& asked, std::vector<physics3d::Body>& found, const PhysicsQueryFilter3D& resolved) { asked.querySphere({.center = center, .radius = radius}, found, resolved); });
 }
 
-void Worlds3DService::add(const std::shared_ptr<World>& world) {
-    worlds.removeIf([](const std::weak_ptr<World>& known) { return known.expired(); });
-    static_cast<void>(worlds.add(world));
+void Worlds3DService::queryBox(HaylenHandle world, math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) {
+    query(world, filter, bodies, [&box](physics3d::World& asked, std::vector<physics3d::Body>& found, const PhysicsQueryFilter3D& resolved) { asked.queryBox(box, found, resolved); });
 }
 
-void Worlds3DService::destroyWorlds(std::string_view backend) {
+std::shared_ptr<physics3d::World> Worlds3DService::getWorldOfTree(std::uint64_t tree) {
+    const std::shared_ptr<nodes3d::NodeTree3D> wanted = nodes3d::NodeKeys3D::requireTree(getEngine(), tree);
+    std::shared_ptr<physics3d::World> found;
     // clang-format off
-    worlds.forEach([backend](HaylenHandle, const std::weak_ptr<World>& known) {
-        const std::shared_ptr<World> world = known.lock();
-        if (world != nullptr && !world->isDestroyed() && world->getBackendName() == backend) {
-            world->destroy();
+    getEngine().getService<nodes::NodesPlugin>().forEachWorld([&](nodes::World& world) {
+        if (world.findTree(nodes::Dimension::ThreeD) == wanted) {
+            found = plugin.getWorld(world);
         }
     });
     // clang-format on
-}
-
-void Worlds3DService::listWorlds(HaylenSink sink) noexcept {
-    // clang-format off
-    worlds.forEach([sink](HaylenHandle handle, const std::weak_ptr<World>& known) {
-        const std::shared_ptr<World> world = known.lock();
-        if (world != nullptr && !world->isDestroyed()) {
-            ContractTypes3D::write(sink, Worlds3DClient::World{.world = handle, .backend = world->getBackendName()});
-        }
-    });
-    // clang-format on
-}
-
-// The hook runs on the thread that steps the world, and a failure of the plugin fails the step, as a hook of the engine does.
-HaylenHandle Worlds3DService::addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) {
-    const std::shared_ptr<World> found = require(world);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    const core::Connection step = found->addStepHook(ContractTypes3D::toEnum<World::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
-
-    const HaylenHandle handle = hooks.add({.step = step, .ending = {}});
-    hooks.find(handle)->ending = lifetime.onEnd([this, handle] { dropHook(handle); });
-    return handle;
-}
-
-void Worlds3DService::removeStepHook(HaylenHandle hook) {
-    if (hooks.find(hook) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The step hook {} was removed or never added.", hook));
-    }
-
-    dropHook(hook);
-}
-
-std::shared_ptr<World> Worlds3DService::require(HaylenHandle world) const {
-    const std::weak_ptr<World>* known = worlds.find(world);
-    std::shared_ptr<World> found = known == nullptr ? nullptr : known->lock();
-    if (found == nullptr || found->isDestroyed()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The 3D physics world {} ended, or the plugin never made it.", world));
-    }
-
     return found;
 }
 
-void Worlds3DService::dropHook(HaylenHandle hook) noexcept {
-    std::optional<Hook> removed = hooks.remove(hook);
-    if (removed) {
-        endHook(*removed);
-    }
-}
-
-void Worlds3DService::endHook(Hook& hook) noexcept {
-    hook.ending.disconnect();
-    hook.step.disconnect();
+std::shared_ptr<const CollisionShape3D> Worlds3DService::requireShape(HaylenHandle shape) const {
+    return shapes.require(shape);
 }
 
 } // namespace haylen::physics3d

@@ -37,6 +37,8 @@ namespace haylen::physics3d {
 class PhysicsGround3D;
 class TreeWorlds3D;
 class Backends3DService;
+class Bodies3DService;
+class Shapes3DService;
 class Worlds3DService;
 class BodyComponent3D;
 class VehicleComponent3D;
@@ -136,7 +138,9 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     core::Engine* running = nullptr;
     BackendRegistry backends;
+    std::unique_ptr<Shapes3DService> shapesService;
     std::unique_ptr<Worlds3DService> worldsService;
+    std::unique_ptr<Bodies3DService> bodiesService;
     std::unique_ptr<Backends3DService> backendsService;
     WorldSettings defaults;
     CollisionCategories categories;

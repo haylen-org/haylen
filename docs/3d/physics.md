@@ -1202,7 +1202,7 @@ The checks of the world keep every rule that Jolt holds its settings to, so a va
 
 ### Backends of the plugin contract
 
-A plugin of any language reaches 3D physics through two services of the [plugin contract](../reference/contract.md), which the plugin of 3D physics provides. The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are destroyed before it goes.
+A plugin of any language brings a backend through the [plugin contract](../reference/contract.md). The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are destroyed before it goes.
 
 A backend of the contract implements the interface `haylen.physics3d.Backend3D`. Its `createShape` and `createSoftBodyShape` make the objects `haylen.physics3d.Shape3D` and `haylen.physics3d.SoftBodyShape3D` from the settings of a shape or a template, which the engine checked first, and its `createSimulation` makes the `haylen.physics3d.Simulation3D` of one world with the settings of the world. The simulation offers what `physics3d::Simulation` offers in C++: bodies, joints and soft bodies as ids that are never 0, characters and vehicles as the objects `CharacterMotion3D`, `RigidCharacterMotion3D`, `WheeledVehicleMotion3D` and `TrackedVehicleMotion3D`, the contact rules of the world through the object `ContactFilter3D` that the world hands it, and the events of a step, which the world reads once the step ends. Every value crosses only after the world checked it, so the simulation of a plugin never sees a value that the engine refuses.
 
@@ -1243,9 +1243,65 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
 
 A body takes the structs of the contract that its backend reads in `next` of `Body::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A struct that the backend does not know is skipped, unless its writer marks it as required, which fails the call with the code `unsupported`, and `jolt` treats every struct that way.
 
-The service `haylen.physics3d.Worlds3D` lists the worlds that the plugin of 3D physics made, with the name of the backend of each one, and adds the step hooks of plugins to a world under an owner. A hook of the interface `haylen.physics3d.StepHook3D` runs before or after the simulation advances, on the thread that steps the world, as `World::addStepHook` does, and leaves when it is removed or its owner ends.
+Lua names a backend with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 
-Lua names a backend with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends and hooks are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
+### Worlds and bodies from plugins
+
+A plugin of any language works with the physics of the app through three services of the [plugin contract](../reference/contract.md). The service `haylen.physics3d.Worlds3D` asks a world what it holds and hears its steps, `haylen.physics3d.Bodies3D` reads, moves and pushes its bodies, and `haylen.physics3d.Shapes3D` makes the shapes that a plugin sweeps and overlaps. They take the words and the order of the services of [2D physics](../2d/physics.md#worlds-and-bodies-from-plugins), in meters, kilograms and newtons.
+
+The function `getOfTree` returns the physics world that the 3D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body3d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was destroyed fails with `stale`.
+
+| What a plugin wants | Functions |
+| --- | --- |
+| Find what lies on a line | `raycast`, `raycastAny`, `raycastAll`, and `raycastBatch` for many rays in one call over views of floats |
+| Find what a moving shape meets | `castShape`, `castShapeAny` and `castShapeAll`, with a shape of `Shapes3D.create` |
+| Find what an area holds | `overlapShape`, `collideShape`, which also tells how deep the shape reaches, `queryPoint`, `querySphere` and `queryBox` |
+| Hear the contacts, hits, sensors and sleep | `listen`, which hands over every event of a step in one list |
+| Act before or after each step | `addStepHook` with an object of the interface `haylen.physics3d.StepHook3D` |
+| Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies3D` |
+| Reach every other property of a body | `Bodies3D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body3D`](../lua-api/physics3d.md#body3d) |
+
+The filter of a query finds nothing while its `mask` is 0, so a plugin sets it to `UINT32_MAX` for every category. The rotation of a transform is a quaternion of length 1, so a transform without a turn sets its `w` to 1.
+
+This plugin in C lifts every dynamic body around a point. The query writes the bodies into a sink, which may ask and push the world for each one:
+
+```c
+typedef struct LiftWave {
+    LiftState* state;
+    HaylenHandle world;
+} LiftWave;
+
+static void liftBody(void* user, const void* item) {
+    const LiftWave* wave = (const LiftWave*)user;
+    const HaylenPhysics3DSimulation3DBodyEntry* entry = (const HaylenPhysics3DSimulation3DBodyEntry*)item;
+    const HaylenPhysics3DBodies3DTable* bodies = (const HaylenPhysics3DBodies3DTable*)wave->state->bodies.table;
+    const HaylenVec3 up = {0.0F, 6.0F, 0.0F};
+    bool awake = false;
+    if (bodies->isAwake(wave->state->bodies.self, wave->world, entry->body, &awake, NULL) == HAYLEN_RESULT_OK && awake) {
+        (void)bodies->setLinearVelocity(wave->state->bodies.self, wave->world, entry->body, up, NULL);
+    }
+}
+
+static HaylenResult liftAround(LiftState* state, uint64_t tree, HaylenVec3 center, float radius, HaylenError* error) {
+    const HaylenPhysics3DWorlds3DTable* worlds = (const HaylenPhysics3DWorlds3DTable*)state->worlds.table;
+    HaylenPhysics3DSimulation3DQueryFilter filter;
+    LiftWave wave = {state, 0};
+    const HaylenSink found = {liftBody, &wave};
+    HaylenResult result = worlds->getOfTree(state->worlds.self, tree, &wave.world, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&filter, 0, sizeof filter);
+    filter.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE;
+    filter.mask = UINT32_MAX;
+    return worlds->querySphere(state->worlds.self, wave.world, center, radius, &filter, found, error);
+}
+```
+
+A step hook and a listener run inside a step on the frame thread, and both may call every function of the services: they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+
+A world that a script makes again with `physics3d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
 
 ## x64 processors
 

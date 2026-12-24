@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2742bc5dec2870b8a00ba4106bb089811e33833e430f652028829798974aba6c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5cf864bf6fe87d6425bc312149d3cfa42489cf008e89bdd7b741a0b7992c0c5c`.
 #pragma once
 
 #include <functional>
@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/3d/physics/Worlds3DProvider.hpp"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace haylen::test {
 
@@ -14,6 +15,22 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
   public:
     struct Answers {
         std::function<void(HaylenSink worlds)> listWorlds;
+        std::function<HaylenHandle(std::uint64_t tree)> getOfTree;
+        std::function<haylen::math::Vec3(HaylenHandle world)> getGravity;
+        std::function<void(HaylenHandle world, haylen::math::Vec3 gravity)> setGravity;
+        std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> raycast;
+        std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> raycastAny;
+        std::function<void(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> raycastAll;
+        std::function<void(HaylenHandle world, varn_dataview* rays, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, varn_dataview* hits, varn_dataview* bodies)> raycastBatch;
+        std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> castShape;
+        std::function<haylen::physics3d::Worlds3DClient::Hit(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter)> castShapeAny;
+        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> castShapeAll;
+        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& transform, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits)> collideShape;
+        std::function<void(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& transform, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> overlapShape;
+        std::function<void(HaylenHandle world, haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> queryPoint;
+        std::function<void(HaylenHandle world, haylen::math::Vec3 center, float radius, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> querySphere;
+        std::function<void(HaylenHandle world, haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies)> queryBox;
+        std::function<void(HaylenHandle world, HaylenCallback heard, HaylenOwner owner)> listen;
         std::function<HaylenHandle(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner)> addStepHook;
         std::function<void(HaylenHandle hook)> removeStepHook;
     };
@@ -26,6 +43,126 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         if (answers.listWorlds) {
             answers.listWorlds(worlds);
         }
+    }
+
+    [[nodiscard]] HaylenHandle getOfTree(std::uint64_t tree) override {
+        calls.emplace_back("getOfTree");
+        if (answers.getOfTree) {
+            return answers.getOfTree(tree);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::math::Vec3 getGravity(HaylenHandle world) override {
+        calls.emplace_back("getGravity");
+        if (answers.getGravity) {
+            return answers.getGravity(world);
+        }
+        return {};
+    }
+
+    void setGravity(HaylenHandle world, haylen::math::Vec3 gravity) override {
+        calls.emplace_back("setGravity");
+        if (answers.setGravity) {
+            answers.setGravity(world, gravity);
+        }
+    }
+
+    [[nodiscard]] haylen::physics3d::Worlds3DClient::Hit raycast(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter) override {
+        calls.emplace_back("raycast");
+        if (answers.raycast) {
+            return answers.raycast(world, ray, filter);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::physics3d::Worlds3DClient::Hit raycastAny(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter) override {
+        calls.emplace_back("raycastAny");
+        if (answers.raycastAny) {
+            return answers.raycastAny(world, ray, filter);
+        }
+        return {};
+    }
+
+    void raycastAll(HaylenHandle world, const haylen::physics3d::Simulation3DClient::Ray& ray, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits) override {
+        calls.emplace_back("raycastAll");
+        if (answers.raycastAll) {
+            answers.raycastAll(world, ray, filter, hits);
+        }
+    }
+
+    void raycastBatch(HaylenHandle world, varn_dataview* rays, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, varn_dataview* hits, varn_dataview* bodies) override {
+        calls.emplace_back("raycastBatch");
+        if (answers.raycastBatch) {
+            answers.raycastBatch(world, rays, filter, hits, bodies);
+        }
+    }
+
+    [[nodiscard]] haylen::physics3d::Worlds3DClient::Hit castShape(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter) override {
+        calls.emplace_back("castShape");
+        if (answers.castShape) {
+            return answers.castShape(world, shape, start, motion, filter);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::physics3d::Worlds3DClient::Hit castShapeAny(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter) override {
+        calls.emplace_back("castShapeAny");
+        if (answers.castShapeAny) {
+            return answers.castShapeAny(world, shape, start, motion, filter);
+        }
+        return {};
+    }
+
+    void castShapeAll(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& start, haylen::math::Vec3 motion, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits) override {
+        calls.emplace_back("castShapeAll");
+        if (answers.castShapeAll) {
+            answers.castShapeAll(world, shape, start, motion, filter, hits);
+        }
+    }
+
+    void collideShape(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& transform, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink hits) override {
+        calls.emplace_back("collideShape");
+        if (answers.collideShape) {
+            answers.collideShape(world, shape, transform, filter, hits);
+        }
+    }
+
+    void overlapShape(HaylenHandle world, HaylenHandle shape, const haylen::physics3d::BodyTransform3D& transform, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("overlapShape");
+        if (answers.overlapShape) {
+            answers.overlapShape(world, shape, transform, filter, bodies);
+        }
+    }
+
+    void queryPoint(HaylenHandle world, haylen::math::Vec3 point, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("queryPoint");
+        if (answers.queryPoint) {
+            answers.queryPoint(world, point, filter, bodies);
+        }
+    }
+
+    void querySphere(HaylenHandle world, haylen::math::Vec3 center, float radius, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("querySphere");
+        if (answers.querySphere) {
+            answers.querySphere(world, center, radius, filter, bodies);
+        }
+    }
+
+    void queryBox(HaylenHandle world, haylen::math::Box3D box, const haylen::physics3d::Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override {
+        calls.emplace_back("queryBox");
+        if (answers.queryBox) {
+            answers.queryBox(world, box, filter, bodies);
+        }
+    }
+
+    void listen(HaylenHandle world, HaylenCallback heard, HaylenOwner owner) override {
+        calls.emplace_back("listen");
+        if (answers.listen) {
+            answers.listen(world, heard, owner);
+            return;
+        }
+        haylen::core::ContractCallback(heard).release();
     }
 
     [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner) override {

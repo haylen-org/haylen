@@ -17,6 +17,7 @@
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "physics/StepScope.hpp"
 
 namespace haylen::physics3d {
 
@@ -266,7 +267,7 @@ void World::finishReads() {
 void World::step(float deltaSeconds) {
     checkLive();
     checkStepTime(deltaSeconds);
-    const SteppingScope scope(stepping);
+    const physics::StepScope scope(stepping);
     beforeHooks.emit(deltaSeconds);
     if (simulation == nullptr) {
         return;
@@ -277,7 +278,7 @@ void World::step(float deltaSeconds) {
     }
 
     moveAttachedVertices(deltaSeconds);
-    const Simulation::StepReport report = changeSimulation().step(deltaSeconds);
+    const Simulation::StepReport report = advance(deltaSeconds);
     if (articulationIslands != nullptr) {
         articulationIslands->rest();
     }
@@ -291,6 +292,12 @@ void World::step(float deltaSeconds) {
     }
 
     afterHooks.emit(deltaSeconds);
+}
+
+Simulation::StepReport World::advance(float deltaSeconds) {
+    Simulation& simulated = changeSimulation();
+    const physics::StepScope scope(advancing);
+    return simulated.step(deltaSeconds);
 }
 
 void World::checkJointBodies(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) const {

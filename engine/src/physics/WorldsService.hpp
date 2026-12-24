@@ -14,6 +14,7 @@
 
 #include "core/ContractEnums.hpp"
 #include "core/ContractViews.hpp"
+#include "core/OwnedEntries.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -52,7 +53,7 @@ template <typename Types> class WorldsService : public Types::Provider {
 
     // Removes every hook and forgets the worlds once the plugin stops.
     void stop() noexcept {
-        hooks.removeAll([](Hook hook) { endHook(hook); });
+        hooks.clear();
         worlds.clear();
         engine = nullptr;
     }
@@ -226,19 +227,11 @@ template <typename Types> class WorldsService : public Types::Provider {
         const auto when = core::ContractEnums::convert<typename World::StepPhase>(phase, "phase of a step hook");
         const std::shared_ptr<World> found = require(world);
         const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-        const core::Connection step = found->addStepHook(when, [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
-
-        const HaylenHandle handle = hooks.add({.step = step, .ending = {}});
-        hooks.find(handle)->ending = lifetime.onEnd([this, handle] { dropHook(handle); });
-        return handle;
+        return hooks.add(found->addStepHook(when, [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); }), lifetime);
     }
 
     void removeStepHook(HaylenHandle hook) override {
-        if (hooks.find(hook) == nullptr) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The step hook {} was removed or never added.", hook));
-        }
-
-        dropHook(hook);
+        hooks.remove(hook, std::format("The step hook {}", hook));
     }
 
   protected:
@@ -279,11 +272,6 @@ template <typename Types> class WorldsService : public Types::Provider {
     }
 
   private:
-    struct Hook {
-        core::Connection step;
-        core::Connection ending;
-    };
-
     template <typename Found> [[nodiscard]] static Hit toHit(const std::optional<Found>& found) {
         return found ? toHit(*found) : Hit{};
     }
@@ -314,21 +302,14 @@ template <typename Types> class WorldsService : public Types::Provider {
         // clang-format on
     }
 
-    void dropHook(HaylenHandle hook) noexcept {
-        std::optional<Hook> removed = hooks.remove(hook);
-        if (removed) {
-            endHook(*removed);
-        }
-    }
-
-    static void endHook(Hook& hook) noexcept {
-        hook.ending.disconnect();
-        hook.step.disconnect();
+    static void leaveSteps(const core::Connection& hook) {
+        core::Connection leaving = hook;
+        leaving.disconnect();
     }
 
     core::Engine* engine = nullptr;
     core::SlotMap<std::weak_ptr<World>> worlds;
-    core::SlotMap<Hook> hooks;
+    core::OwnedEntries<core::Connection> hooks{&leaveSteps};
 
     // The lists of a query, which the next one reuses, so a query of many bodies allocates nothing once they grew.
     std::vector<typename Types::EngineHit> foundHits;

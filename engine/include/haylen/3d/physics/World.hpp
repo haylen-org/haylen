@@ -9,7 +9,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "haylen/3d/physics/Backend.hpp"
@@ -170,6 +169,11 @@ class World final {
     // Whether the world runs a step now, whose hooks cannot move the origin.
     [[nodiscard]] bool isStepping() const noexcept {
         return stepping;
+    }
+
+    // Whether the backend moves the bodies now, inside a step between the hooks before it and those after it, when only a contact filter runs and the world takes no call.
+    [[nodiscard]] bool isAdvancing() const noexcept {
+        return advancing;
     }
 
     // Adds a function that the world calls with the offset of every shift of its origin, once the bodies moved, until its connection or its owner ends or the world is destroyed. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
@@ -336,22 +340,6 @@ class World final {
         BreakLimits limits;
     };
 
-    // Marks that the world runs a step while it lives, inside the step of a hook too.
-    class SteppingScope final {
-      public:
-        explicit SteppingScope(bool& flag) noexcept : running(flag), previous(std::exchange(flag, true)) {}
-        ~SteppingScope() {
-            running = previous;
-        }
-
-        SteppingScope(const SteppingScope&) = delete;
-        SteppingScope& operator=(const SteppingScope&) = delete;
-
-      private:
-        bool& running;
-        bool previous;
-    };
-
     // A batch of rays that the workers cast, whose hits reach the app at the next frame, and which moves with the origin until then.
     struct PendingRead {
         std::shared_ptr<QueryJobs3D> jobs;
@@ -418,6 +406,9 @@ class World final {
     void collectEvents();
     [[nodiscard]] ContactEvent3D makeContact(const Simulation::Event& event);
     void recordMotion();
+
+    // Runs the step of the backend, which takes no call until it ends.
+    Simulation::StepReport advance(float deltaSeconds);
     [[nodiscard]] Body::Transform blendMotion(Simulation::BodyId id, float blend) const;
     void checkTransforms(std::span<const Body> bodies, std::size_t valueCount) const;
 
@@ -509,6 +500,7 @@ class World final {
     std::vector<PendingRead> pendingReads;
     math::DVec3 origin;
     bool stepping = false;
+    bool advancing = false;
 
     std::vector<ContactEvent3D> contactBegins;
     std::vector<ContactEvent3D> contactPersists;

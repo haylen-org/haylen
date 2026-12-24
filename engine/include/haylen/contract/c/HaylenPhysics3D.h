@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `29dc880e0045104e02d17c6ff2a74085e4656a77a258543d370cf95400552925`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8d4228b57025cfe7536d5873cf7a3bd6bef1f9eac532c6665d51357da875b70c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1047,8 +1047,53 @@ typedef struct HaylenPhysics3DBackend3DSoftBodyShapeSettings {
 // The id of the type of `HaylenPhysics3DBackend3DSoftBodyShapeSettings`, the hash of `haylen.physics3d.Backend3D.SoftBodyShapeSettings`.
 static const uint64_t HAYLEN_PHYSICS3D_BACKEND3D_SOFT_BODY_SHAPE_SETTINGS_TYPE = 0x528E730BC86218E7ULL;
 
+// The body that the component of a node built.
+typedef struct HaylenPhysics3DBodies3DBodyOfNode {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle body;
+} HaylenPhysics3DBodies3DBodyOfNode;
+
+// The id of the type of `HaylenPhysics3DBodies3DBodyOfNode`, the hash of `haylen.physics3d.Bodies3D.BodyOfNode`.
+static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_BODY_OF_NODE_TYPE = 0x866919CFB14A25F8ULL;
+
+// The node whose component built a body.
+typedef struct HaylenPhysics3DBodies3DNodeOfBody {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t node;
+} HaylenPhysics3DBodies3DNodeOfBody;
+
+// The id of the type of `HaylenPhysics3DBodies3DNodeOfBody`, the hash of `haylen.physics3d.Bodies3D.NodeOfBody`.
+static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_NODE_OF_BODY_TYPE = 0x38364AFB47FF16E0ULL;
+
+// The mass of a body.
+typedef struct HaylenPhysics3DBodies3DMass {
+    HaylenStruct header;
+    float mass;
+    HaylenVec3 center;
+    HaylenVec3 inertia;
+} HaylenPhysics3DBodies3DMass;
+
+// The id of the type of `HaylenPhysics3DBodies3DMass`, the hash of `haylen.physics3d.Bodies3D.Mass`.
+static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_MASS_TYPE = 0x4920D4BA0492D9FDULL;
+
+// How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
+typedef struct HaylenPhysics3DBodies3DPushOptions {
+    HaylenStruct header;
+    bool atPoint;
+    HaylenVec3 point;
+    bool keepsAsleep;
+} HaylenPhysics3DBodies3DPushOptions;
+
+// The id of the type of `HaylenPhysics3DBodies3DPushOptions`, the hash of `haylen.physics3d.Bodies3D.PushOptions`.
+static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_PUSH_OPTIONS_TYPE = 0x4A4336388A5E2A61ULL;
+
 // When a hook runs in a step.
 enum HaylenPhysics3DWorlds3DStepPhase { HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_BEFORE = 0, HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_AFTER = 1 };
+
+// What happened in a step.
+enum HaylenPhysics3DWorlds3DEventKind { HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_BEGIN = 0, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_PERSIST = 1, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_END = 2, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_HIT = 3, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_BEGIN = 4, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_END = 5, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_WAKE = 6, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_SLEEP = 7 };
 
 // A world that lives.
 typedef struct HaylenPhysics3DWorlds3DWorld {
@@ -1059,6 +1104,61 @@ typedef struct HaylenPhysics3DWorlds3DWorld {
 
 // The id of the type of `HaylenPhysics3DWorlds3DWorld`, the hash of `haylen.physics3d.Worlds3D.World`.
 static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_WORLD_TYPE = 0x931CF9A84931B2E2ULL;
+
+// Where a ray or a moving shape met the surface of a body.
+typedef struct HaylenPhysics3DWorlds3DHit {
+    HaylenStruct header;
+    bool found;
+    HaylenHandle body;
+    int32_t shape;
+    HaylenVec3 point;
+    HaylenVec3 normal;
+    float distance;
+    float fraction;
+} HaylenPhysics3DWorlds3DHit;
+
+// The id of the type of `HaylenPhysics3DWorlds3DHit`, the hash of `haylen.physics3d.Worlds3D.Hit`.
+static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_HIT_TYPE = 0xFDEE7B650B17D5CFULL;
+
+// Where a shape that stands still overlaps a body.
+typedef struct HaylenPhysics3DWorlds3DShapeHit {
+    HaylenStruct header;
+    HaylenHandle body;
+    int32_t shape;
+    HaylenVec3 point;
+    HaylenVec3 normal;
+    float depth;
+} HaylenPhysics3DWorlds3DShapeHit;
+
+// The id of the type of `HaylenPhysics3DWorlds3DShapeHit`, the hash of `haylen.physics3d.Worlds3D.ShapeHit`.
+static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_SHAPE_HIT_TYPE = 0x6BE64925C18CFFECULL;
+
+// What two bodies, or one body, did in a step.
+typedef struct HaylenPhysics3DWorlds3DEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenHandle first;
+    HaylenHandle second;
+    HaylenVec3 normal;
+    float speed;
+    float tangentImpulse;
+    const HaylenPhysics3DContactFilter3DContactPoint* points;
+    size_t pointsCount;
+} HaylenPhysics3DWorlds3DEvent;
+
+// The id of the type of `HaylenPhysics3DWorlds3DEvent`, the hash of `haylen.physics3d.Worlds3D.Event`.
+static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_EVENT_TYPE = 0xA1E35C6A2773981AULL;
+
+// The events of one step of a world.
+typedef struct HaylenPhysics3DWorlds3DStepEvents {
+    HaylenStruct header;
+    HaylenHandle world;
+    const HaylenPhysics3DWorlds3DEvent* events;
+    size_t eventsCount;
+} HaylenPhysics3DWorlds3DStepEvents;
+
+// The id of the type of `HaylenPhysics3DWorlds3DStepEvents`, the hash of `haylen.physics3d.Worlds3D.StepEvents`.
+static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_STEP_EVENTS_TYPE = 0x4159EA43788E0F65ULL;
 
 // A collision shape that a backend made for the bodies of its worlds, which many bodies share and which belongs to no world.
 typedef struct HaylenPhysics3DShape3DTable {
@@ -1422,7 +1522,7 @@ typedef struct HaylenPhysics3DBackend3DTable {
     HaylenResult (*createSoftBodyShape)(void* self, const HaylenPhysics3DBackend3DSoftBodyShapeSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DBackend3DTable;
 
-// A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it.
+// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 typedef struct HaylenPhysics3DStepHook3DTable {
     // Runs at the phase of the step.
     HaylenResult (*run)(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error);
@@ -1441,13 +1541,105 @@ typedef struct HaylenPhysics3DBackends3DTable {
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DBackends3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DBodies3DTable`.
+static const char HAYLEN_PHYSICS3D_BODIES3D_SERVICE[] = "haylen.physics3d.Bodies3D";
+
+// The bodies of the 3D worlds, such as the body that a component `body3d` of a node built, which plugins read, move and push. A body is known by its world and its handle, as the hits and the events of `Worlds3D` name it, and a body that was destroyed fails with `stale`. The type, the shape, the material and the filter of the body of a node are properties of its component, which `haylen.nodes.Trees` sets.
+typedef struct HaylenPhysics3DBodies3DTable {
+    // Returns the body that the component `body3d` of a node built. The component builds its body at the next frame after it was added, so a node that is new has none yet.
+    HaylenResult (*findOfNode)(void* self, uint64_t tree, uint64_t node, HaylenPhysics3DBodies3DBodyOfNode* result, HaylenError* error);
+    // Returns the node whose component `body3d` built a body, such as the body that a ray hit.
+    HaylenResult (*findNode)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics3DBodies3DNodeOfBody* result, HaylenError* error);
+    // Returns where a body stands.
+    HaylenResult (*getTransform)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics3DBodyTransform3D* result, HaylenError* error);
+    // Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`.
+    HaylenResult (*setTransform)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics3DBodyTransform3D* transform, HaylenError* error);
+    // Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it.
+    HaylenResult (*moveTo)(void* self, HaylenHandle world, HaylenHandle body, const HaylenPhysics3DBodyTransform3D* transform, float seconds, HaylenError* error);
+    // Returns the velocity of the center of mass of a body.
+    HaylenResult (*getLinearVelocity)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3* result, HaylenError* error);
+    // Changes the velocity of the center of mass of a body.
+    HaylenResult (*setLinearVelocity)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 velocity, HaylenError* error);
+    // Returns how fast a body turns.
+    HaylenResult (*getAngularVelocity)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3* result, HaylenError* error);
+    // Changes how fast a body turns.
+    HaylenResult (*setAngularVelocity)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 velocity, HaylenError* error);
+    // Returns the velocity of a point of the world that moves with a body, which includes its turn.
+    HaylenResult (*getVelocityAt)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 point, HaylenVec3* result, HaylenError* error);
+    // Returns the mass of a body, which is zero for a body that no push moves.
+    HaylenResult (*getMass)(void* self, HaylenHandle world, HaylenHandle body, HaylenPhysics3DBodies3DMass* result, HaylenError* error);
+    // Pushes a dynamic body for the time of the next step, in newtons, so a push that lasts applies its force before every step.
+    HaylenResult (*applyForce)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 force, const HaylenPhysics3DBodies3DPushOptions* options, HaylenError* error);
+    // Changes the velocity of a dynamic body at once by an impulse divided by its mass, such as a jump or a blast.
+    HaylenResult (*applyImpulse)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 impulse, const HaylenPhysics3DBodies3DPushOptions* options, HaylenError* error);
+    // Turns a dynamic body for the time of the next step.
+    HaylenResult (*applyTorque)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 torque, const HaylenPhysics3DBodies3DPushOptions* options, HaylenError* error);
+    // Changes the turn of a dynamic body at once.
+    HaylenResult (*applyAngularImpulse)(void* self, HaylenHandle world, HaylenHandle body, HaylenVec3 impulse, HaylenError* error);
+    // Tells whether a body moves or may move in the next step, while a body that came to rest sleeps until something wakes it.
+    HaylenResult (*isAwake)(void* self, HaylenHandle world, HaylenHandle body, bool* result, HaylenError* error);
+    // Wakes a body, so the next step moves it.
+    HaylenResult (*wake)(void* self, HaylenHandle world, HaylenHandle body, HaylenError* error);
+    // Puts a body to sleep, which stops it until something wakes it, such as a push or a body that touches it.
+    HaylenResult (*sleep)(void* self, HaylenHandle world, HaylenHandle body, HaylenError* error);
+    // Returns a body as an object of the registered type `Body3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Body3D`](../lua-api/physics3d.md#body3d). The object is valid until the next call of this function. A script receives the body once it holds its world, which `physics3d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle body, HaylenInstance* result, HaylenError* error);
+    // Returns the body that a script or another plugin hands over as an object of the registered type `Body3D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DBodies3DBodyOfNode* result, HaylenError* error);
+} HaylenPhysics3DBodies3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DShapes3DTable`.
+static const char HAYLEN_PHYSICS3D_SHAPES3D_SERVICE[] = "haylen.physics3d.Shapes3D";
+
+// The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes.
+typedef struct HaylenPhysics3DShapes3DTable {
+    // Makes a shape. The errors of its values are those of the shapes of scripts, such as a hull of points on one plane.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenPhysics3DBackend3DShapeSettings* options, HaylenHandle* result, HaylenError* error);
+    // Lends a shape as the object that tells its bounds, its mass and its triangles and that the child of a compound takes.
+    HaylenResult (*lend)(void* self, HaylenHandle shape, HaylenObject* result, HaylenError* error);
+    // Lets go of a shape, which the compounds that hold it keep.
+    HaylenResult (*release)(void* self, HaylenHandle shape, HaylenError* error);
+} HaylenPhysics3DShapes3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DWorlds3DTable`.
 static const char HAYLEN_PHYSICS3D_WORLDS3D_SERVICE[] = "haylen.physics3d.Worlds3D";
 
-// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks that plugins add to them.
+// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 typedef struct HaylenPhysics3DWorlds3DTable {
     // Writes the worlds that live into the sink.
     void (*listWorlds)(void* self, HaylenSink worlds);
+    // Returns the physics world of the world of nodes that holds a tree of 3D nodes, which the plugin makes with the settings of `physics3d` of `haylen.json` the first time something asks for it. The world ends with its world of nodes.
+    HaylenResult (*getOfTree)(void* self, uint64_t tree, HaylenHandle* result, HaylenError* error);
+    // Returns the gravity of a world.
+    HaylenResult (*getGravity)(void* self, HaylenHandle world, HaylenVec3* result, HaylenError* error);
+    // Changes the gravity of a world, which wakes its bodies.
+    HaylenResult (*setGravity)(void* self, HaylenHandle world, HaylenVec3 gravity, HaylenError* error);
+    // Returns the closest hit of a ray.
+    HaylenResult (*raycast)(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error);
+    // Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight.
+    HaylenResult (*raycastAny)(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error);
+    // Writes every hit of a ray into the sink, sorted from the start of the ray.
+    HaylenResult (*raycastAll)(void* self, HaylenHandle world, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
+    // Casts many rays in one call on the workers of the engine and writes the closest hit of each one, so thousands of rays cost a fraction of separate calls. The views hold floats of 32 bits, as the batches of rays of scripts do. It takes at most 1048576 rays.
+    HaylenResult (*raycastBatch)(void* self, HaylenHandle world, varn_dataview* rays, const HaylenPhysics3DSimulation3DQueryFilter* filter, varn_dataview* hits, varn_dataview* bodies, HaylenError* error);
+    // Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing.
+    HaylenResult (*castShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error);
+    // Returns any hit of a shape that moves, which stops at the first one that it finds.
+    HaylenResult (*castShapeAny)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DWorlds3DHit* result, HaylenError* error);
+    // Writes every hit of a shape that moves into the sink, sorted from its start.
+    HaylenResult (*castShapeAll)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* start, HaylenVec3 motion, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
+    // Writes where a shape that stands still overlaps the parts of bodies into the sink, with how deep it reaches and the way out.
+    HaylenResult (*collideShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* transform, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
+    // Writes the bodies that a shape overlaps where it stands into the sink, each once.
+    HaylenResult (*overlapShape)(void* self, HaylenHandle world, HaylenHandle shape, const HaylenPhysics3DBodyTransform3D* transform, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    // Writes the bodies that hold a point into the sink, each once.
+    HaylenResult (*queryPoint)(void* self, HaylenHandle world, HaylenVec3 point, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    // Writes the bodies that overlap a sphere into the sink, each once.
+    HaylenResult (*querySphere)(void* self, HaylenHandle world, HaylenVec3 center, float radius, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    // Writes the bodies whose bounds overlap a box into the sink, each once, which costs the least and may find a body whose shape stays outside.
+    HaylenResult (*queryBox)(void* self, HaylenHandle world, HaylenBox3D box, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
+    // Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body3d`.
+    HaylenResult (*listen)(void* self, HaylenHandle world, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends.
     HaylenResult (*addStepHook)(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a hook.

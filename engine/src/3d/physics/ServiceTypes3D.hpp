@@ -1,0 +1,90 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "3d/physics/ContractTypes3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/physics/Bodies3DClient.hpp"
+#include "haylen/3d/physics/Bodies3DProvider.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/BodyTransform3D.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ContactEvent3D.hpp"
+#include "haylen/3d/physics/ContactFilter3DClient.hpp"
+#include "haylen/3d/physics/ContactPoint3D.hpp"
+#include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
+#include "haylen/3d/physics/RayBatch3D.hpp"
+#include "haylen/3d/physics/RaycastHit3D.hpp"
+#include "haylen/3d/physics/SensorEvent3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/3d/physics/StepHook3DClient.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Worlds3DClient.hpp"
+#include "haylen/3d/physics/Worlds3DProvider.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::physics3d {
+
+// The types of 3D that the providers of the worlds and the bodies take, with the conversions that differ between the dimensions.
+struct ServiceTypes3D {
+    using Provider = Worlds3DProvider;
+    using Client = Worlds3DClient;
+    using BodiesProvider = Bodies3DProvider;
+    using BodiesClient = Bodies3DClient;
+    using Convert = ContractTypes3D;
+    using World = physics3d::World;
+    using Body = physics3d::Body;
+    using Node = nodes3d::Node3D;
+    using Shape = CollisionShape3D;
+    using RayBatch = RayBatch3D;
+    using EngineFilter = PhysicsQueryFilter3D;
+    using EngineHit = RaycastHit3D;
+    using Vector = math::Vec3;
+    using Turn = math::Vec3;
+    using Place = BodyTransform3D;
+    using Ray = Simulation3DClient::Ray;
+    using QueryFilter = Simulation3DClient::QueryFilter;
+    using BodyEntry = Simulation3DClient::BodyEntry;
+    using StepHook = StepHook3DClient;
+    using EventOfC = HaylenPhysics3DWorlds3DEvent;
+    using PointOfC = HaylenPhysics3DContactFilter3DContactPoint;
+
+    static constexpr std::string_view kDimension = "3D";
+
+    [[nodiscard]] static physics3d::Body toBody(physics3d::World& world, HaylenHandle body) noexcept {
+        return {&world, world.getKey(), body};
+    }
+
+    [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {
+        return shape ? static_cast<std::int32_t>(*shape) : -1;
+    }
+
+    [[nodiscard]] static PointOfC toPoint(const ContactPoint3D& point) noexcept {
+        return ContactFilter3DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse});
+    }
+
+    [[nodiscard]] static Worlds3DClient::Event toEvent(const ContactEvent3D& contact) noexcept {
+        return {.first = contact.first.getId(), .second = contact.second.getId(), .normal = contact.normal, .speed = contact.speed, .tangentImpulse = contact.tangentImpulse};
+    }
+
+    [[nodiscard]] static Worlds3DClient::Event toEvent(const SensorEvent3D& sensor) noexcept {
+        return {.first = sensor.sensor.getId(), .second = sensor.visitor.getId()};
+    }
+
+    [[nodiscard]] static Place getPlace(const physics3d::Body& body) {
+        return ContractTypes3D::toContract(body.getTransform());
+    }
+
+    static void setPlace(physics3d::Body& body, const Place& place) {
+        body.setTransform(ContractTypes3D::fromContract(place));
+    }
+
+    static void moveTo(physics3d::Body& body, const Place& place, float seconds) {
+        body.moveTo(ContractTypes3D::fromContract(place), seconds);
+    }
+};
+
+} // namespace haylen::physics3d
