@@ -4,15 +4,18 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <iterator>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-#include "haylen/core/ContractCallback.hpp"
+#include "core/ContractAnswer.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
@@ -69,7 +72,7 @@ HaylenHandle Xr::add(RuntimeClient runtime, HaylenOwner owner) {
     }
 
     const HaylenHandle handle = runtimes->add(runtime, owner);
-    order.push_back(handle);
+    order.push_back({.handle = handle, .presence = std::make_unique<core::LifetimeSource>()});
     return handle;
 }
 
@@ -110,7 +113,7 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
 
 // A runtime leaves while its object still lives, so the sessions that it opened end here and nothing reaches it later. The app hears the end of each one and may open another session from a listener, so the sessions are read from a copy.
 void Xr::forget(HaylenHandle runtime) {
-    std::erase(order, runtime);
+    std::erase_if(order, [runtime](const Listed& listed) { return listed.handle == runtime; });
     const std::vector<std::shared_ptr<Session>> open = sessions;
     for (const std::shared_ptr<Session>& session : open) {
         if (session->getRuntimeHandle() == runtime) {
@@ -232,55 +235,55 @@ void Xr::inquire(Session::Mode mode, const core::Lifetime& owner, std::function<
 
     auto inquiry = std::make_shared<Inquiry>();
     inquiry->mode = mode;
-    inquiry->runtimes.assign(order.rbegin(), order.rend());
+    std::ranges::copy(order | std::views::reverse | std::views::transform(&Listed::handle), std::back_inserter(inquiry->runtimes));
     inquiry->owner = owner;
     inquiry->done = std::move(done);
     ask(inquiry);
 }
 
-// The runtime added last answers first, so a plugin serves its modes before the runtimes of the engine. Each runtime answers through a callback that may run at once or later, an answer that comes once the owner or the engine ended goes nowhere, and a runtime that left meanwhile is passed over.
+// The runtime added last answers first, so a plugin serves its modes before the runtimes of the engine. Each runtime answers at once or later, an answer that comes once the owner or the engine ended goes nowhere, and a runtime that refuses the question, leaves meanwhile or lets it go is passed over.
 void Xr::ask(const std::shared_ptr<Inquiry>& inquiry) {
-    if (inquiry->next == inquiry->runtimes.size()) {
+    auto listed = order.end();
+    while (listed == order.end() && inquiry->next < inquiry->runtimes.size()) {
+        listed = std::ranges::find(order, inquiry->runtimes[inquiry->next++], &Listed::handle);
+    }
+
+    if (listed == order.end()) {
         finish(inquiry);
         return;
     }
 
-    const HaylenHandle handle = inquiry->runtimes[inquiry->next];
-    const std::optional<RuntimeClient> runtime = runtimes->find(handle);
-    if (!runtime) {
-        ++inquiry->next;
+    const HaylenHandle handle = listed->handle;
+    const RuntimeClient runtime = runtimes->get(handle);
+    // clang-format off
+    core::ContractAnswer<RuntimeClient::Support>::ask(engine->getJobs(), {.name = std::format("The runtime \"{}\" of XR", runtime.getName()), .lifetime = listed->presence->getLifetime()}, inquiry->owner, [this, inquiry, handle, lifetime = alive->getLifetime()](const core::Result<const RuntimeClient::Support*>& answer) {
+        if (!lifetime.isEnded()) {
+            hearSupport(inquiry, handle, answer);
+        }
+    }, [&runtime, &inquiry](HaylenCallback heard) { runtime.getSupport(inquiry->mode, heard); });
+    // clang-format on
+}
+
+void Xr::hearSupport(const std::shared_ptr<Inquiry>& inquiry, HaylenHandle runtime, const core::Result<const RuntimeClient::Support*>& answer) {
+    if (!answer.isOk()) {
+        inquiry->reasons.append(" ").append(answer.getFailure().message);
         ask(inquiry);
         return;
     }
 
-    // clang-format off
-    std::function<void(const RuntimeClient::Support&)> heard = [this, inquiry, handle, lifetime = alive->getLifetime()](const RuntimeClient::Support& support) {
-        if (lifetime.isEnded() || inquiry->owner.isEnded()) {
-            return;
-        }
+    const RuntimeClient::Support& support = *answer.getValue();
+    if (support.state == RuntimeClient::SupportState::Granted || support.state == RuntimeClient::SupportState::Prompt) {
+        const auto state = support.state == RuntimeClient::SupportState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
+        inquiry->done({.state = state, .message = std::string(support.reason)}, runtime);
+        return;
+    }
 
-        if (!runtimes->find(handle)) {
-            ++inquiry->next;
-            ask(inquiry);
-            return;
-        }
+    inquiry->denied = inquiry->denied || support.state == RuntimeClient::SupportState::Denied;
+    if (!support.reason.empty()) {
+        inquiry->reasons.append(" ").append(support.reason);
+    }
 
-        if (support.state == RuntimeClient::SupportState::Granted || support.state == RuntimeClient::SupportState::Prompt) {
-            const auto state = support.state == RuntimeClient::SupportState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
-            inquiry->done({.state = state, .message = std::string(support.reason)}, handle);
-            return;
-        }
-
-        inquiry->denied = inquiry->denied || support.state == RuntimeClient::SupportState::Denied;
-        if (!support.reason.empty()) {
-            inquiry->reasons.append(" ").append(support.reason);
-        }
-
-        ++inquiry->next;
-        ask(inquiry);
-    };
-    // clang-format on
-    runtime->getSupport(inquiry->mode, core::ContractCallback::make(std::move(heard)));
+    ask(inquiry);
 }
 
 void Xr::finish(const std::shared_ptr<Inquiry>& inquiry) {

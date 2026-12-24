@@ -836,7 +836,9 @@ TEST_F(XrTest, PassesOverARuntimeThatLeavesBeforeItAnswers) {
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     EXPECT_EQ(first.getSession(), nullptr);
 
+    // The app waits for no answer of a runtime that is gone, whose late answer reaches nothing.
     runtimes.remove(added);
+    fixture.frames(1);
     last.grantHeldSupport();
     EXPECT_FALSE(last.request.has_value());
     EXPECT_NE(first.getSession(), nullptr);

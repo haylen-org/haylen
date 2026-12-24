@@ -16,6 +16,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/DevicesClient.hpp"
@@ -172,6 +173,12 @@ class Xr final : public RuntimesProvider {
     void loseDevice();
 
   private:
+    // A runtime in the order of the runtimes, with the source of the lifetime that ends when it leaves.
+    struct Listed {
+        HaylenHandle handle = 0;
+        std::unique_ptr<core::LifetimeSource> presence;
+    };
+
     // One question for a mode, which asks the runtimes one after another from a snapshot of their order.
     struct Inquiry {
         Session::Mode mode = Session::Mode::Inline;
@@ -197,6 +204,7 @@ class Xr final : public RuntimesProvider {
 
     [[nodiscard]] bool hasImmersiveSession() const noexcept;
     void ask(const std::shared_ptr<Inquiry>& inquiry);
+    void hearSupport(const std::shared_ptr<Inquiry>& inquiry, HaylenHandle runtime, const core::Result<const RuntimeClient::Support*>& answer);
     static void finish(const std::shared_ptr<Inquiry>& inquiry);
 
     void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime)> done);
@@ -217,7 +225,7 @@ class Xr final : public RuntimesProvider {
     core::LifetimesClient owners;
     HaylenOwner devicesOwner = 0;
     std::optional<core::ContractRegistry<RuntimeClient>> runtimes;
-    std::vector<HaylenHandle> order;
+    std::vector<Listed> order;
     std::vector<std::shared_ptr<Session>> sessions;
     std::vector<Pending> pending;
     std::vector<BoundsCrossed> crossings;
