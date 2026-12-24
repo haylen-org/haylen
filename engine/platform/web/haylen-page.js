@@ -3255,6 +3255,12 @@ class HaylenPageInput {
         return target instanceof Element && target !== Module.canvas && target !== document.body && target !== document.documentElement && !this.page.textFields.isElement(target);
     }
 
+    // An input of the person belongs to the app on what the app owns and on the elements that the runtime lays over the canvas for plugins, native views and screen readers, while the rest of the page is of the site around it.
+    isOfApp(target) {
+        const layers = [this.page.overlays.layer, this.page.accessibility.layer, ...this.page.nativeViews.getLayers()];
+        return !this.isForeign(target) || layers.some((layer) => layer !== null && layer.contains(target));
+    }
+
     // A key that reaches the app goes on to SDL on the page, and to the worker in the Worker mode, whose page reads no key otherwise.
     reachApp(event) {
         if (this.page.worker !== null) {
@@ -4183,7 +4189,8 @@ class HaylenWakeLock {
 }
 
 // Browsers let a page write the clipboard only in a secure context, served over https or from localhost, and during an input of the person. Chromium reads it for a page that the person allowed, and the other browsers show a paste control at each read. So a write and a read answer the engine once the browser settles them, and a paste of the person into a field of the UI takes the text of the last paste of the page or the last text it wrote.
-// Safari starts a write only inside the handler of an input of the person, while the app asks for a write in a later frame, so every lift of a pointer and every key starts a write whose text is a promise, the reservation of that input, which the first write of the app resolves while the input is still active, as Chromium and Firefox count it. A reservation that no write uses ends without writing anything.
+// Safari starts a write only inside the handler of an input of the person, while the app asks for a write in a later frame, so every lift of a pointer and every key that the app gets starts a write whose text is a promise, the reservation of that input, which the first write of the app resolves while the input is still active, as Chromium and Firefox count it. A reservation that no write uses ends without writing anything.
+// What the person clicks, types and pastes in the site around the app stays with the site: a reservation there would stand in the way of a copy button of the site, and a paste into a field of the site may hold what the app has no business with.
 class HaylenClipboard {
     constructor(page) {
         this.page = page;
@@ -4192,10 +4199,19 @@ class HaylenClipboard {
     }
 
     follow() {
-        window.addEventListener("paste", (event) => this.keep(event.clipboardData.getData("text/plain")), true);
-        window.addEventListener("pointerup", () => this.reserve(), true);
+        const input = this.page.input;
+        window.addEventListener("paste", (event) => {
+            if (input.isOfApp(event.target)) {
+                this.keep(event.clipboardData.getData("text/plain"));
+            }
+        }, true);
+        window.addEventListener("pointerup", (event) => {
+            if (input.isOfApp(event.target)) {
+                this.reserve();
+            }
+        }, true);
         window.addEventListener("keydown", (event) => {
-            if (!event.repeat) {
+            if (!event.repeat && input.isOfApp(event.target)) {
                 this.reserve();
             }
         }, true);
@@ -4666,6 +4682,12 @@ class HaylenNativeViews {
         const made = new HaylenNativeViewsWindow(output, opened, output === 0 && this.cutouts, () => this.layout());
         this.windows.set(output, made);
         return made;
+    }
+
+    // The layers of the page that hold the native views, none before the first view shows.
+    getLayers() {
+        const shown = this.windows.get(0);
+        return shown === undefined ? [] : [shown.layer, shown.regions];
     }
 
     // The views of an output that closes fail, since their elements went with its window.
