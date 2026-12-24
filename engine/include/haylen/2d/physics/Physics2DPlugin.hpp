@@ -116,6 +116,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::vector<std::weak_ptr<World2D>> worlds;
     std::shared_ptr<TreeWorlds2D> treeWorlds;
     std::shared_ptr<BodyComponent2D> body;
+    HaylenObject lifetimesObject{};
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;

@@ -23,7 +23,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/io/Path.hpp"
@@ -46,6 +46,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Shapes2DClient::kName, shapes->getObject());
     definition.provide(Worlds2DClient::kName, worldsService->getObject());
     definition.readSection(kSection);
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -53,8 +54,9 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
-    worldsService->start(engine.getKernel().getLifetimes());
-    backendsService->start(engine.getKernel().getLifetimes(), *jobs);
+    const core::LifetimesClient lifetimes(lifetimesObject);
+    worldsService->start(lifetimes);
+    backendsService->start(lifetimes, *jobs);
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {

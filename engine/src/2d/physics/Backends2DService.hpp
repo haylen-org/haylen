@@ -10,12 +10,12 @@
 #include "haylen/2d/physics/BackendRegistry2D.hpp"
 #include "haylen/2d/physics/Backends2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractRegistry.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
-class LifetimesService;
-} // namespace haylen::core
+}
 
 namespace haylen::physics2d {
 
@@ -32,11 +32,8 @@ class Backends2DService final : public Backends2DProvider {
     Backends2DService(const Backends2DService&) = delete;
     Backends2DService& operator=(const Backends2DService&) = delete;
 
-    // Takes the owners of the kernel, which turn the owners of the backends into their lifetimes, and the job system that the lent backends step on, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, core::JobSystem& jobSystem) noexcept {
-        lifetimes = &owners;
-        jobs = &jobSystem;
-    }
+    // Takes the owners that the backends are added under and the job system that the lent backends step on, once the engine starts the plugin.
+    void start(core::LifetimesClient lifetimes, core::JobSystem& jobSystem);
 
     // Removes the backends that plugins added once the plugin stops.
     void stop() noexcept;
@@ -46,21 +43,15 @@ class Backends2DService final : public Backends2DProvider {
     [[nodiscard]] Backend2DClient find(std::string_view name) override;
 
   private:
-    struct Added {
-        std::string name;
-        core::Connection ending;
-    };
-
     void leave(HaylenHandle backend) noexcept;
 
     BackendRegistry2D& backends;
     Worlds2DService& worlds;
     Shapes2DService& shapes;
-    core::LifetimesService* lifetimes = nullptr;
     core::JobSystem* jobs = nullptr;
-    std::unordered_map<HaylenHandle, Added> added;
+    std::unique_ptr<core::ContractRegistry<Backend2DClient>> registry;
+    std::unordered_map<HaylenHandle, std::string> names;
     std::map<std::string, std::unique_ptr<LentBackend2D>, std::less<>> lent;
-    HaylenHandle next = 1;
 };
 
 } // namespace haylen::physics2d

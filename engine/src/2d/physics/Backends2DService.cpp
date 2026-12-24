@@ -7,7 +7,7 @@
 #include "2d/physics/ContractBackend2D.hpp"
 #include "2d/physics/LentBackend2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
+#include "haylen/2d/physics/Backends2DClient.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics2d {
@@ -16,18 +16,23 @@ Backends2DService::Backends2DService(BackendRegistry2D& registry, Worlds2DServic
 
 Backends2DService::~Backends2DService() = default;
 
+void Backends2DService::start(core::LifetimesClient lifetimes, core::JobSystem& jobSystem) {
+    jobs = &jobSystem;
+    registry = std::make_unique<core::ContractRegistry<Backend2DClient>>(Backends2DClient::kName, lifetimes);
+    registry->setLeaving([this](HaylenHandle backend) { leave(backend); });
+}
+
 void Backends2DService::stop() noexcept {
-    while (!added.empty()) {
-        leave(added.begin()->first);
+    registry.reset();
+    while (!names.empty()) {
+        leave(names.begin()->first);
     }
 
     lent.clear();
-    lifetimes = nullptr;
     jobs = nullptr;
 }
 
 HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     std::unique_ptr<ContractBackend2D> contracted;
     try {
         contracted = std::make_unique<ContractBackend2D>(backend, shapes);
@@ -35,23 +40,19 @@ HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) 
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const std::string name(contracted->getName());
+    std::string name(contracted->getName());
     if (backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A 2D physics backend named \"{}\" is registered already.", name));
     }
 
+    const HaylenHandle handle = registry->add(backend, owner);
+    names.emplace(handle, std::move(name));
     backends.add(std::move(contracted));
-    const HaylenHandle handle = next++;
-    added.emplace(handle, Added{.name = name, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
     return handle;
 }
 
 void Backends2DService::remove(HaylenHandle backend) {
-    if (!added.contains(backend)) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The 2D physics backend {} was removed or never added.", backend));
-    }
-
-    leave(backend);
+    registry->remove(backend);
 }
 
 // A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
@@ -75,16 +76,15 @@ Backend2DClient Backends2DService::find(std::string_view name) {
 
 // The worlds of the backend end before the backend, since each of them holds a simulation that the backend made.
 void Backends2DService::leave(HaylenHandle backend) noexcept {
-    const auto found = added.find(backend);
-    if (found == added.end()) {
+    const auto found = names.find(backend);
+    if (found == names.end()) {
         return;
     }
 
-    Added leaving = std::move(found->second);
-    added.erase(found);
-    leaving.ending.disconnect();
-    worlds.destroyWorlds(leaving.name);
-    backends.remove(leaving.name);
+    const std::string name = std::move(found->second);
+    names.erase(found);
+    worlds.destroyWorlds(name);
+    backends.remove(name);
 }
 
 } // namespace haylen::physics2d

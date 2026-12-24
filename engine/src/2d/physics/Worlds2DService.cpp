@@ -1,12 +1,10 @@
 #include "2d/physics/Worlds2DService.hpp"
 
 #include <format>
-#include <optional>
 #include <utility>
 
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/ContractWorldHelper2D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/ContractError.hpp"
 
@@ -18,11 +16,25 @@ Worlds2DService::~Worlds2DService() {
     stop();
 }
 
+void Worlds2DService::start(core::LifetimesClient lifetimes) {
+    hookEntries = std::make_unique<core::ContractRegistry<StepHook2DClient>>(Worlds2DClient::kName, lifetimes);
+    hookEntries->setLeaving([this](HaylenHandle hook) { dropHook(hook); });
+    helperEntries = std::make_unique<core::ContractRegistry<WorldHelper2DClient>>(Worlds2DClient::kName, lifetimes);
+    helperEntries->setLeaving([this](HaylenHandle helper) { dropHelper(helper); });
+}
+
 void Worlds2DService::stop() noexcept {
-    hooks.removeAll([](Hook hook) { endHook(hook); });
-    helpers.removeAll([](Helper helper) { endHelper(helper); });
+    hookEntries.reset();
+    while (!hooks.empty()) {
+        dropHook(hooks.begin()->first);
+    }
+
+    helperEntries.reset();
+    while (!helpers.empty()) {
+        dropHelper(helpers.begin()->first);
+    }
+
     worlds.clear();
-    lifetimes = nullptr;
 }
 
 void Worlds2DService::add(const std::shared_ptr<World2D>& world) {
@@ -55,39 +67,27 @@ void Worlds2DService::listWorlds(HaylenSink sink) noexcept {
 // The hook runs on the thread that steps the world, and a failure of the plugin fails the step, as a hook of the engine does.
 HaylenHandle Worlds2DService::addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) {
     const std::shared_ptr<World2D> found = require(world);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
-    const core::Connection step = found->addStepHook(ContractTypes2D::toEnum<World2D::StepPhase>(phase), [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); });
-
-    const HaylenHandle handle = hooks.add({.step = step, .ending = {}});
-    hooks.find(handle)->ending = lifetime.onEnd([this, handle] { dropHook(handle); });
+    const World2D::StepPhase when = ContractTypes2D::toEnum<World2D::StepPhase>(phase);
+    const HaylenHandle handle = hookEntries->add(hook, owner);
+    hooks.emplace(handle, found->addStepHook(when, [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); }));
     return handle;
 }
 
 void Worlds2DService::removeStepHook(HaylenHandle hook) {
-    if (hooks.find(hook) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The step hook {} was removed or never added.", hook));
-    }
-
-    dropHook(hook);
+    hookEntries->remove(hook);
 }
 
 HaylenHandle Worlds2DService::addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) {
     const std::shared_ptr<World2D> found = require(world);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     auto added = std::make_unique<ContractWorldHelper2D>(helper);
+    const HaylenHandle handle = helperEntries->add(helper, owner);
     found->addHelper(*added);
-
-    const HaylenHandle handle = helpers.add({.world = found, .helper = std::move(added), .ending = {}});
-    helpers.find(handle)->ending = lifetime.onEnd([this, handle] { dropHelper(handle); });
+    helpers.emplace(handle, Helper{.world = found, .helper = std::move(added)});
     return handle;
 }
 
 void Worlds2DService::removeHelper(HaylenHandle helper) {
-    if (helpers.find(helper) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The helper {} was removed or never added.", helper));
-    }
-
-    dropHelper(helper);
+    helperEntries->remove(helper);
 }
 
 std::shared_ptr<World2D> Worlds2DService::require(HaylenHandle world) const {
@@ -101,29 +101,27 @@ std::shared_ptr<World2D> Worlds2DService::require(HaylenHandle world) const {
 }
 
 void Worlds2DService::dropHook(HaylenHandle hook) noexcept {
-    std::optional<Hook> removed = hooks.remove(hook);
-    if (removed) {
-        endHook(*removed);
+    const auto found = hooks.find(hook);
+    if (found == hooks.end()) {
+        return;
     }
-}
 
-void Worlds2DService::dropHelper(HaylenHandle helper) noexcept {
-    std::optional<Helper> removed = helpers.remove(helper);
-    if (removed) {
-        endHelper(*removed);
-    }
-}
-
-void Worlds2DService::endHook(Hook& hook) noexcept {
-    hook.ending.disconnect();
-    hook.step.disconnect();
+    core::Connection leaving = std::move(found->second);
+    hooks.erase(found);
+    leaving.disconnect();
 }
 
 // The world lets the helper go before the helper ends.
-void Worlds2DService::endHelper(Helper& helper) noexcept {
-    helper.ending.disconnect();
-    if (const std::shared_ptr<World2D> world = helper.world.lock(); world != nullptr && !world->isDestroyed()) {
-        world->removeHelper(*helper.helper);
+void Worlds2DService::dropHelper(HaylenHandle helper) noexcept {
+    const auto found = helpers.find(helper);
+    if (found == helpers.end()) {
+        return;
+    }
+
+    const Helper leaving = std::move(found->second);
+    helpers.erase(found);
+    if (const std::shared_ptr<World2D> world = leaving.world.lock(); world != nullptr && !world->isDestroyed()) {
+        world->removeHelper(*leaving.helper);
     }
 }
 

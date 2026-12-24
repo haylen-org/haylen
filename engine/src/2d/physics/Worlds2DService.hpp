@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string_view>
+#include <unordered_map>
 
 #include "haylen/2d/physics/StepHook2DClient.hpp"
 #include "haylen/2d/physics/WorldHelper2DClient.hpp"
@@ -9,11 +10,9 @@
 #include "haylen/2d/physics/Worlds2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractRegistry.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SlotMap.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::physics2d {
 
@@ -29,10 +28,8 @@ class Worlds2DService final : public Worlds2DProvider {
     Worlds2DService(const Worlds2DService&) = delete;
     Worlds2DService& operator=(const Worlds2DService&) = delete;
 
-    // Takes the owners of the kernel, which turn the owners of hooks and helpers into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
-    }
+    // Takes the owners that the hooks and the helpers are added under, once the engine starts the plugin.
+    void start(core::LifetimesClient lifetimes);
 
     // Removes every hook and helper and forgets the worlds once the plugin stops.
     void stop() noexcept;
@@ -50,15 +47,9 @@ class Worlds2DService final : public Worlds2DProvider {
     void removeHelper(HaylenHandle helper) override;
 
   private:
-    struct Hook {
-        core::Connection step;
-        core::Connection ending;
-    };
-
     struct Helper {
         std::weak_ptr<World2D> world;
         std::unique_ptr<ContractWorldHelper2D> helper;
-        core::Connection ending;
     };
 
     // Returns a world that lives. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for a world that ended.
@@ -66,13 +57,12 @@ class Worlds2DService final : public Worlds2DProvider {
 
     void dropHook(HaylenHandle hook) noexcept;
     void dropHelper(HaylenHandle helper) noexcept;
-    static void endHook(Hook& hook) noexcept;
-    static void endHelper(Helper& helper) noexcept;
 
-    core::LifetimesService* lifetimes = nullptr;
     core::SlotMap<std::weak_ptr<World2D>> worlds;
-    core::SlotMap<Hook> hooks;
-    core::SlotMap<Helper> helpers;
+    std::unique_ptr<core::ContractRegistry<StepHook2DClient>> hookEntries;
+    std::unique_ptr<core::ContractRegistry<WorldHelper2DClient>> helperEntries;
+    std::unordered_map<HaylenHandle, core::Connection> hooks;
+    std::unordered_map<HaylenHandle, Helper> helpers;
 };
 
 } // namespace haylen::physics2d
