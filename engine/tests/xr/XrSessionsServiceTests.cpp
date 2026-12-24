@@ -91,7 +91,7 @@ TEST_F(XrSessionsServiceTest, APluginOpensASessionFollowsTheHeadAndEndsIt) {
     EXPECT_EQ(runtime.request->optional, std::vector<std::string>{"handTracking"});
     EXPECT_EQ(getKnown().views, 2U);
     EXPECT_FLOAT_EQ(getKnown().head.y, 1.6F);
-    EXPECT_FLOAT_EQ(sessions.getView(session, 1).pose.position.x, 1.0F + 0.032F);
+    EXPECT_FLOAT_EQ(sessions.getView(session, 1).pose.position.x, 1.0F + test::TestXrRuntime::kEyeOffset);
     EXPECT_EQ(sessions.getInfo(session).runtime, "test");
     EXPECT_EQ(sessions.getInfo(session).state, Session::State::Focused);
     EXPECT_EQ(listSessions(), std::vector<HaylenHandle>{session});

@@ -88,7 +88,7 @@ class GpuXrSessionTest : public test::Renderer3DFixture {
 
         provided->report(xr::Session::State::Focused);
 
-        // The views of the test runtime move along x with each frame, so the camera moves the other way and the eyes stay 3.2 centimeters each side of the origin.
+        // The views of the test runtime move along x with each frame, so the camera moves the other way and the eyes stay each on its side of the origin.
         // clang-format off
         const auto scene = std::make_shared<test::DrawingScene>([this, &session, &runtime](core::Engine& drawing) {
             camera.position = {-static_cast<float>(runtime.begins), -1.6F, 0.0F};
@@ -170,7 +170,7 @@ class GpuXrSessionTest : public test::Renderer3DFixture {
     }
 };
 
-// A red square 2 centimeters wide stands half a meter in front of the middle of the eyes. The left eye sees it right of the middle of its half and the right eye left of the middle of its half, about 32 pixels from it, and the image keeps both views once the session ended and gave its images back.
+// A red square 2 centimeters wide stands half a meter in front of the middle of the eyes. The left eye sees it right of the middle of its half and the right eye left of the middle of its half, about 31 pixels from it, and the image keeps both views once the session ended and gave its images back.
 TEST_P(GpuXrSessionTest, DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime) {
     const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
     addSurface(makeQuad(0.02F), {.model = graphics3d::Material3D::Model::Unlit, .baseColor = red}, {0.0F, 0.0F, -0.5F});

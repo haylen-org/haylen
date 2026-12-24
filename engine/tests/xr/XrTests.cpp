@@ -158,8 +158,8 @@ TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppU
     EXPECT_EQ(runtime.begins, 3);
     EXPECT_EQ(runtime.ends, 3);
     ASSERT_EQ(session->getViews().size(), 2U);
-    EXPECT_FLOAT_EQ(session->getViews()[0].pose.position.x, 3.0F - 0.032F);
-    EXPECT_FLOAT_EQ(session->getViews()[1].pose.position.x, 3.0F + 0.032F);
+    EXPECT_FLOAT_EQ(session->getViews()[0].pose.position.x, 3.0F - test::TestXrRuntime::kEyeOffset);
+    EXPECT_FLOAT_EQ(session->getViews()[1].pose.position.x, 3.0F + test::TestXrRuntime::kEyeOffset);
     EXPECT_DOUBLE_EQ(session->getDisplayTime(), 3.0 * 0.0125);
     EXPECT_EQ(session->getFrameRates(), (std::vector<float>{72.0F, 90.0F}));
     session->requestFrameRate(90.0F);
