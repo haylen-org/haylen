@@ -1047,7 +1047,7 @@ The keys of each system add a caret on the line above the first caret or below t
 | `change` | `saved` | The person changed the text. The field `saved` tells whether the text is the one that `markSaved` last marked, which an undo reaches again. The event carries no text, and `gui:get(id).value` reads it. |
 | `search` | `count`, `error` | The search found its matches again, after `search` changed or an edit. The field `count` holds how many, at most 100000, and `error` the sentence that tells why a query finds nothing, such as `The search "(" is not a valid regular expression.`, or an empty string. A document longer than 64 KiB searches on the task pool, so its `search` arrives a few frames later. The commands that follow a query that is not a valid regular expression select and replace nothing. |
 
-The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`, and the list of its completions and actions in the part `popup`.
+The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1099,7 +1099,7 @@ The editor answers the commands of `textEditor` and these:
 
 A fold shows its lines again when an edit reaches them, or when a caret lands on them, as `goToLine` or a search puts it.
 
-The services of a language, its suggestions, hints, signatures, code actions, formatting and diagnostics, come from the provider that [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) adds for the language of the editor, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The commands of a service that no provider offers do nothing.
+The services of a language, its suggestions, hints, signatures, code actions, formatting and diagnostics, come from the provider that [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) adds for the language of the editor, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The commands of a service that no provider offers do nothing. The editor paints the parts of `textEditor`, and the lists and hints of these services in the part `popup`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1136,7 +1136,7 @@ The definition takes these keys, with at least one of the methods of a service:
 | `signatureTriggers` | string | Optional. The characters whose typing asks for the signature, such as `'(,'`. |
 | `owner` | table or userdata | Optional. The owner that the provider ends with, the [default owner](events.md#owners) without it. |
 
-The editors call each method with the table as `self`, a request and `done`, an object that a call hands the answer to, so a method is written as `function(self, request, done)`. The request is `{id, revision, document, language, text, position, end, trigger}`, with the whole text, the caret or the start of the selection in `position` and its end in `end`, each a position `{line, column}` counted from 1 with columns in characters, and the character that asked in `trigger`, such as `'.'`, or `nil` when a key or a command asked. A method answers in one of three ways: it returns the answer, it returns a promise that resolves with it, or it returns nothing and calls `done` with the answer once it has it, in the call or in a later frame. An edit is `{from, to, text}` with two positions in the text of the request.
+The editors call each method with the table as `self`, a request and `done`, an object that a call hands the answer to, so a method is written as `function(self, request, done)`. The request is `{id, revision, document, language, text, position, end, trigger}`, with the whole text, the caret or the start of the selection in `position` and its end in `end`, each a position `{line, column}` counted from 1 with columns in characters, and the character that asked in `trigger`, such as `'.'`, or `nil` when a key or a command asked. The name `end` is a word of Lua, so a method reads that position with `request['end']`. A method answers in one of three ways: it returns the answer, it returns a promise that resolves with it, or it returns nothing and calls `done` with the answer once it has it, in the call or in a later frame. An edit is `{from, to, text}` with two positions in the text of the request.
 
 These errors can happen:
 
@@ -1144,7 +1144,7 @@ These errors can happen:
 - A definition without a method of a service raises `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".`.
 - A method that is not a function raises `The method "<name>" of a language provider is a <type>. Give a function or leave it out.`.
 - A method that returns anything but a table, a promise or nothing raises `A function that answers through its last argument returned a <type>. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.`.
-- An answer that the editor cannot read, such as a suggestion of a kind that it does not know, reaches the error screen, and so does a method that fails or a promise that rejects, which the editor takes as an empty answer. A provider whose server may be away catches that failure and answers with an empty table. A promise that rejects with the code `cancelled` only ends the request.
+- An answer that the editor cannot read, such as a suggestion of a kind that it does not know, a line or a column that the text does not hold or edits that overlap, reaches the error screen, and so does a method that fails or a promise that rejects, which the editor takes as an empty answer. A provider whose server may be away catches that failure and answers with an empty table. A promise that rejects with the code `cancelled` only ends the request.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1189,7 +1189,7 @@ The editor answers the commands of `textEditor` and these:
 | `'list'` | `{kind = string}` | Turns the lines of the selection into items of a `'bullet'` or a `'numbered'` list, or back into plain lines when all of them already are. |
 | `'clearFormat'` | none | Takes every style of the spans of the selection away. |
 
-Each command styles every range of the selection as one step of undo, and on a caret alone it styles the text typed there next. Markup that the editor does not edit raises `The property "markup" of a "richTextEditor" holds <what it holds>, which the rich text editor does not edit.`, and markup that does not read raises the error of the markup after `holds markup that does not read:`. A command with other arguments raises `The "<name>" command of a "richTextEditor" takes <what it takes>.`.
+Each command styles every range of the selection as one step of undo, and on a caret alone it styles the text typed there next. A read-only editor keeps its styles, so these commands change nothing there. Markup that the editor does not edit raises `The property "markup" of a "richTextEditor" holds <what it holds>, which the rich text editor does not edit.`, and markup that does not read raises the error of the markup after `holds markup that does not read:`. A command with other arguments raises `The "<name>" command of a "richTextEditor" takes <what it takes>.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -7450,6 +7450,10 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `A language provider needs the name of its language in "language", such as "lua".` | Raised by `ui.addLanguageProvider`, as its section explains. |
 | `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".` | Raised by `ui.addLanguageProvider`, as its section explains. |
 | `The method "<name>" of a language provider is a <type>. Give a function or leave it out.` | Raised by `ui.addLanguageProvider`, as its section explains. |
+| `The language provider answered line <line>, which the text does not hold. Lines count from 1.` | An edit of a provider of [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) names a line that the text of its request lacks. |
+| `The language provider answered column <column> of line <line>, which the line does not hold. Columns count code points from 1.` | An edit of a provider names a column past the end of its line. |
+| `The language provider answered an edit that ends before it starts, at line <line>.` | The `to` of an edit of a provider lies before its `from`. |
+| `The language provider answered edits that overlap. Answer edits that lie apart.` | Two edits of one answer of a provider change the same text. |
 | `The property "diagnostics" of a "codeEditor" is read-only, since it holds what the provider of the language answered, so show the diagnostics of the app with "decorations".` | Raised by `ui.codeEditor`, since only its language provider sets its diagnostics. |
 | `The property "buttons" of a "dialog" must hold objects with an id.` | Raised by `ui.dialog`, as its section explains. |
 | `The property "buttons" of a "dialog" uses the id "<id>" more than once.` | Raised by `ui.dialog`, as its section explains. |
