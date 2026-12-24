@@ -1,4 +1,4 @@
--- Tone mapping, grading and exposure: a row of glowing panels from a quarter of white to 32 times white next to colored spheres in the light of a sun, seen through one curve of tone mapping on the left of a line that the person drags and another on the right. The person picks the curve of each side among the curves of the engine and a soft curve that a shader of the test project adds, the look of AgX, a grading of the right side, the exposure in stops and the automatic exposure, and drags the sun across the sky, so the bright panels roll off toward white instead of clipping and every grading moves the colors of the whole view. The code card shows the calls with the values on screen.
+-- Tone mapping, grading and exposure: a row of glowing panels from a quarter of white to 32 times white next to colored spheres in the light of a sun, seen through one curve of tone mapping on the left of a line that the person drags and another on the right. The person picks the curve of each side among the curves of the engine and a soft curve that a shader of the test project adds, the look of AgX, a grading of the right side, the exposure in stops and the automatic exposure, and drags the sun across the sky, so the bright panels roll off toward white instead of clipping and every grading moves the colors of the right side. The code card shows the calls with the values on screen.
 local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -29,7 +29,7 @@ ToneMapping.gradingCode = {
     lamp = '{temperature = 4200}',
     shade = '{temperature = 9000, tint = 0.1}',
     bleach = '{saturation = 0.35, contrast = 1.25}',
-    film = '{hue = 0.05, saturation = 1.15, lift = m.vec3(0.03, 0.02, 0.05)}',
+    film = '{hue = 0.05, saturation = 1.15, lift = m.vec3(0.03, 0.02, 0.05), gamma = m.vec3(1.05, 1, 0.95), gain = m.vec3(1.02, 1, 0.94)}',
 }
 
 -- The soft curve of the test project reads how fast it rolls off from the first of the settings of the camera.
@@ -75,7 +75,7 @@ function ToneMapping:enter()
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = ToneMapping.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:frame({
-        hint = 'The panels double in brightness from left to right: a curve rolls the bright ones off toward white while None clips them to one flat color. Soft is a curve of the test project, a shader that adds itself as a tone mapping. The looks of AgX and the gradings change the colors of the whole view, and the automatic exposure darkens the view toward middle gray over a second.',
+        hint = 'The panels double in brightness from left to right: a curve rolls the bright ones off toward white while None clips them to one flat color. Soft is a curve of the test project, a shader that adds itself as a tone mapping. The looks change the colors of every side that draws with AgX, a grading changes those of the right side alone, and the automatic exposure darkens the view toward middle gray over a second.',
         controls = {
             ui.formField{label = 'Right curve', ui.stepper{id = 'rightCurve', items = ToneMapping.curves, selected = 'agx', wrap = true, onChange = function(event) self:pickCurve(self:eye(), self.right, event.value) end}},
             ui.formField{label = 'Left curve', ui.stepper{id = 'leftCurve', items = ToneMapping.curves, selected = 'none', wrap = true, onChange = function(event) self:pickCurve(self.before, self.left, event.value) end}},
