@@ -1288,6 +1288,13 @@ class Render3DBenchmark final {
         }
     }
 
+    // A pane in front of the five hundred spheres, by the row that measures it.
+    struct Layer {
+        const char* name;
+        graphics3d::Mesh3D mesh;
+        graphics3d::Material3D material;
+    };
+
     // Five hundred spheres that each draw with a physically based material of their own, over eight textures of base color and eight of roughness and metal that the materials share in turns.
     static void measureMaterials3D(core::Engine& engine, BenchmarkFrames& frames) {
         constexpr std::size_t kTextures = 8;
@@ -1336,17 +1343,25 @@ class Render3DBenchmark final {
             // clang-format on
         }
 
-        // The same pane as one layer of each kind of program that can cut by clip planes. No plane cuts the first three, so they show what the check for planes costs each pixel, and a plane crosses the last one and keeps all that the screen shows, so its difference from the opaque layer is the cost of the cut.
-        const std::array<std::pair<graphics3d::Material3D::Options, const char*>, 4> layers{{
-            {{.roughness = 1.0F}, "3D view, 500 materials behind an opaque layer"},
-            {{.roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask}, "3D view, 500 materials behind a masked layer"},
-            {{.baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .softDistance = 1.0F}, "3D view, 500 materials behind a soft layer"},
-            {{.roughness = 1.0F, .clipPlanes = {{.normal = math::Vec3::up(), .distance = -50.0F}}}, "3D view, 500 materials behind an opaque layer that a plane cuts"},
+        // The same pane as one layer of each kind of program that can cut by clip planes. No plane cuts the first three, so they show what the check for planes costs each pixel, and a plane crosses the last one and keeps all that the screen shows, so its difference from the opaque layer is the cost of the cut. The soft layer is one particle that covers the screen, since only a surface shader fades softly, and its quad needs the texture coordinates that the other layers draw without.
+        graphics3d::MeshData3D particleData = paneData;
+        particleData.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+        const graphics3d::Mesh3D particle = graphics3d::Mesh3D::create(engine.getGraphics(), particleData);
+        graphics3d::Material3D soft = graphics3d::Material3D::create({.alphaMode = graphics3d::Material3D::AlphaMode::Blend, .softDistance = 1.0F, .shader = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("particle")});
+        soft.set("particle_color", math::Color{1.0F, 1.0F, 1.0F, 0.5F});
+
+        const graphics3d::Mesh3D plain = graphics3d::Mesh3D::create(engine.getGraphics(), paneData);
+        const std::array<Layer, 4> layers{{
+            {"3D view, 500 materials behind an opaque layer", plain, graphics3d::Material3D::create({.roughness = 1.0F})},
+            {"3D view, 500 materials behind a masked layer", plain, graphics3d::Material3D::create({.roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask})},
+            {"3D view, 500 materials behind a soft layer", particle, soft},
+            {"3D view, 500 materials behind an opaque layer that a plane cuts", plain, graphics3d::Material3D::create({.roughness = 1.0F, .clipPlanes = {{.normal = math::Vec3::up(), .distance = -50.0F}}})},
         }};
-        for (const auto& [options, name] : layers) {
-            world->setMaterials(pane, {graphics3d::Material3D::create(options)});
+        for (const Layer& layer : layers) {
+            world->setMesh(pane, layer.mesh);
+            world->setMaterials(pane, {layer.material});
             // clang-format off
-            frames.measure(name, [world, camera](core::Engine& current) {
+            frames.measure(layer.name, [world, camera](core::Engine& current) {
                 current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on
