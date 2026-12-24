@@ -95,7 +95,7 @@ The view cuts the space in front of the camera into a grid: squares of 16 by 16 
 - A stereo view fills a grid for each eye, so the beams have depth. A camera with an `orthographic` projection fills one of parallel rays from its plane.
 - The grid of a view of 1920 by 1080 pixels takes about 13 megabytes at the quality `high`, and four times as many with cells of half the side. A device whose storage buffers hold less gets larger cells.
 
-A device without compute programs, such as one that runs WebGL2, shows the fog of the formula: the same haze and the same glow of the sun, without the shadows and the lamps in it. The log says so once. The faces of [reflection probes](reflection-probes.md), the captures of the sky and the cells of a [model atlas](model-atlases.md) take that fog on every device.
+A device without compute programs, such as one that runs WebGL2, shows the fog of the formula: the same haze and the same glow of the sun, without the shadows and the lamps in it. The log says so once. The faces of [reflection probes](reflection-probes.md), the captures of the sky, the cells of a [model atlas](model-atlases.md) and the views with `feedsWorld`, such as the reflection that water draws, take that fog on every device.
 
 ## Fog and the sky
 
