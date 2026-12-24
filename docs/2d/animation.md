@@ -620,7 +620,7 @@ const HaylenHandle walk = engine.getClient<haylen::animation::BlendNodesClient>(
 local animation2d = require('haylen.animation2d')
 local m = require('haylen.math')
 
-local animator = animation2d.animator(hero:component('animator2d'))
+local animator = animation2d.animator(heroNode:component('animator2d'))
 local speed = 3
 animator:addLayer('walk', {clip = 'walk', weight = 0})
 animator:addLayer('run', {clip = 'run', weight = 0})
