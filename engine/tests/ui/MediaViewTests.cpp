@@ -272,7 +272,7 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
 
     const test::RecordedEvent& failed = findLastEvent("fail");
     EXPECT_NE(failed.value.at("message").get<std::string>().find("no video this platform decodes"), std::string::npos);
-    EXPECT_FALSE(failed.value.at("unsupported").get<bool>());
+    EXPECT_EQ(failed.value.at("code").get<std::string>(), "failed");
 }
 
 // A file preview shows each file with the view of its asset type, the view that a plugin adds for a type in place of the one of the engine while it lasts, and the name of a file of a type without a view.
