@@ -45,7 +45,7 @@ function System.describeEvent(name, data)
     if name == 'batteryChanged' then
         return System.describeBattery(data)
     elseif name == 'powerSavingChanged' then
-        return 'Power saving is now ' .. describePowerSaving(data.enabled):lower() .. '.'
+        return 'Power saving is now ' .. System.describePowerSaving(data.enabled):lower() .. '.'
     elseif name == 'thermalStateChanged' then
         return 'The thermal state is now ' .. System.thermalStates[data.state]:lower() .. '.'
     elseif name == 'timeZoneChanged' then
