@@ -636,6 +636,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     // Runs the skeleton modifiers of the animators that updated since the last run, each over the pose that the clips wrote and in the surroundings, whose tree each animator sets to its own, and computes the model matrices of their poses again. A modifier that throws leaves the pose of its animator as the clips wrote it, and the run throws its error once every other animator moved.
     void applyModifiers(const ModifierPose3D::Surroundings& around) const;
 
+    // Gives the pose of the animator back as the clips wrote it last, while the animator lives and keeps the skeleton that the modifiers moved.
+    static void restoreClipped(const Modifiers& modifiers);
+
   private:
     // Asks a blend node and gives the layers of its animator the weights. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
     static void runBlend(Blending& blending, float deltaSeconds);

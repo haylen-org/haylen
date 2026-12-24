@@ -207,6 +207,7 @@ void AnimatorComponent3D::applyModifiers(const ModifierPose3D::Surroundings& aro
             runModifiers(*modifiers, around);
         } catch (const std::exception&) {
             failures.add(std::current_exception());
+            restoreClipped(*modifiers);
         }
     }
 
@@ -289,6 +290,19 @@ void AnimatorComponent3D::publishModifiers(Modifiers& modifiers) {
 
     std::ranges::copy(moved, modifiers.animator->pose->getLocalTransforms().begin());
     modifiers.animator->pose->computeModelMatrices();
+}
+
+void AnimatorComponent3D::restoreClipped(const Modifiers& modifiers) {
+    Animator* animator = modifiers.animator;
+    if (animator == nullptr || !animator->pose || !modifiers.pose || animator->pose->getSkeletonPointer() != modifiers.pose->getSkeletonPointer()) {
+        return;
+    }
+
+    const std::span<math::Transform3D> local = animator->pose->getLocalTransforms();
+    if (modifiers.clipped.size() == local.size()) {
+        std::ranges::copy(modifiers.clipped, local.begin());
+        animator->pose->computeModelMatrices();
+    }
 }
 
 // What the modifiers keep in the world, such as the swing of a spring bone, moves with the origin of the tree, so no bone swings for it.
@@ -707,7 +721,7 @@ bool AnimatorComponent3D::Animator::isModifying() const noexcept {
     return fades || modifiers->moving;
 }
 
-// A modifier that the new skeleton lacks a bone of keeps the skeleton as it was, so every modifier binds back to that skeleton.
+// A modifier that refuses the new skeleton, whatever its error, such as the one of a plugin, keeps the skeleton as it was, so every modifier binds back to that skeleton.
 void AnimatorComponent3D::Animator::bindModifiers(const Skeleton3D& bound) const {
     if (!modifiers) {
         return;
@@ -717,7 +731,7 @@ void AnimatorComponent3D::Animator::bindModifiers(const Skeleton3D& bound) const
         for (const Modifier& entry : modifiers->entries) {
             entry.modifier->bind(bound);
         }
-    } catch (const std::invalid_argument&) {
+    } catch (const std::exception&) {
         if (skeleton) {
             for (const Modifier& entry : modifiers->entries) {
                 entry.modifier->bind(*skeleton);

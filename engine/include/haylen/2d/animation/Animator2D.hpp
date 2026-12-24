@@ -131,7 +131,7 @@ class Animator2D final {
     [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeleton() const;
     void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 
-    // The pose that the animator plays its clips on, as of the last update, or null without a skeleton.
+    // The pose that the animator plays its clips on, as of the last update, or null without a skeleton. The skin, the attachments, the colors and the targets of inverse kinematics are the app's to set, while the clips write the bones in every update that one plays, and while the animator holds modifiers, they and the modifiers alone do.
     [[nodiscard]] const std::shared_ptr<Pose2D>& getPose() const;
 
     // The pose of the animator of a node, or null for a node without an animator or an animator without a skeleton, which the `skeleton2d` component draws.

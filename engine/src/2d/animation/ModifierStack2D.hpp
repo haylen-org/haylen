@@ -55,7 +55,7 @@ class ModifierStack2D final : public std::enable_shared_from_this<ModifierStack2
         written = true;
     }
 
-    // Runs the modifiers in their order over the bones that the clips wrote and hands the pose of the animator what they left. A modifier that throws leaves that pose as the clips wrote it. The run walks a copy of the list, so a modifier that adds or removes modifiers changes the next update.
+    // Runs the modifiers in their order over the bones that the clips wrote and hands the pose of the animator what they left. A modifier that throws leaves that pose as the clips wrote it last. The run walks a copy of the list, so a modifier that adds or removes modifiers changes the next update.
     void run();
 
     // Copies the weights and what the modifiers keep into the states, reusing their memory, and takes them back into the same modifiers, which `holds` tells.
@@ -81,6 +81,12 @@ class ModifierStack2D final : public std::enable_shared_from_this<ModifierStack2
 
     // The place of the modifier of the name in the list. Throws `std::invalid_argument` for a name of no modifier.
     [[nodiscard]] std::size_t locate(std::string_view name) const;
+
+    // Runs every modifier over the pose of the stack, and returns whether the animator still holds the pose that the run began with.
+    [[nodiscard]] bool applyAll(const std::shared_ptr<Pose2D>& animated);
+
+    // Gives the pose of the animator back as the clips wrote it last.
+    void restoreClipped() const;
 
     // Runs one modifier over the pose of the stack and mixes what it wrote by its weight.
     void apply(const Running& step, const math::Transform2D& world);

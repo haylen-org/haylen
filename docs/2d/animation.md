@@ -323,7 +323,7 @@ Some motion has no clip, because it depends on what happens in the game: a cape 
 2. The constraints of the skeleton bend their bones, such as an arm that reaches.
 3. The modifiers run in the order the app added them, each over the pose that the one before it left.
 
-So a cape sees the arm where it ends up, and the pose that a modifier leaves is the one that draws. Every update starts again from what the clips wrote, so a modifier never piles its motion up by accident. What a modifier has to remember, such as the speed of a cape, it keeps itself.
+So a cape sees the arm where it ends up, and the pose that a modifier leaves is the one that draws. Every update starts again from what the clips wrote, or from what they wrote last while none plays, so a modifier never piles its motion up by accident. While an animator holds modifiers, only the clips, the constraints and the modifiers write the bones of its pose, so code that moves a bone by hand does it in a modifier. A modifier that fails stops the app with its error and gives the pose back as the clips wrote it last. What a modifier has to remember, such as the speed of a cape, it keeps itself.
 
 A script adds a kind of modifier with `animation2d.addModifierKind(name, factory, {owner})`. The factory gets the description of each modifier and returns a table with the function `apply(pose)`. The animator then takes a modifier of that kind by its name:
 

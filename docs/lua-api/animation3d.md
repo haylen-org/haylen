@@ -788,7 +788,7 @@ end)
 animator:addModifier('hover', {kind = 'hover', bone = 'Hips'})
 ```
 
-A name of a kind that exists raises `The kind of skeleton modifier "<name>" exists already. Give the kind another name.`, a factory that returns no table raises `The function of the kind of skeleton modifier "<name>" returned no modifier. Return a table with the function "apply".`, a table without `apply` raises `The modifier that the kind of skeleton modifier "<name>" made needs the function "apply".`, and a `reset` or `moving` that is no function raises `The field "<field>" of the modifier that the kind of skeleton modifier "<name>" made needs a function or nil.`. An error of `apply` stops the app with its message and leaves the pose as the clips wrote it in that update.
+A name of a kind that exists raises `The kind of skeleton modifier "<name>" exists already. Give the kind another name.`, a factory that returns no table raises `The function of the kind of skeleton modifier "<name>" returned no modifier. Return a table with the function "apply".`, a table without `apply` raises `The modifier that the kind of skeleton modifier "<name>" made needs the function "apply".`, and a `reset` or `moving` that is no function raises `The field "<field>" of the modifier that the kind of skeleton modifier "<name>" made needs a function or nil.`. An error of `apply` stops the app with its message and gives the pose back as the clips wrote it last.
 
 ### animation3d.modifierKinds()
 

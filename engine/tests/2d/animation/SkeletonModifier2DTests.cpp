@@ -22,6 +22,8 @@
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -41,7 +43,7 @@ class SkeletonModifier2DTest : public ::testing::Test {
     static constexpr float kQuarterTurn = std::numbers::pi_v<float> * 0.5F;
     static constexpr const char* kBareSkeleton = R"({"atlas": "hero.json", "bones": [{"name": "root"}]})";
 
-    // A modifier of a test that moves one bone, through a function, and counts its updates, which it saves.
+    // A modifier of a test that moves one bone, through a function, and counts its updates, which it saves. It refuses a skeleton with the error that a modifier of a plugin fails with.
     class Mover final : public SkeletonModifier2D {
       public:
         using Move = std::function<void(ModifierPose2D& pose, std::size_t bone)>;
@@ -51,10 +53,11 @@ class SkeletonModifier2DTest : public ::testing::Test {
         void bind(const Skeleton2D& skeleton) override {
             const std::optional<std::size_t> found = skeleton.findBone(boneName);
             if (!found) {
-                throw std::invalid_argument(std::format("The skeleton lacks the bone \"{}\".", boneName));
+                throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The skeleton lacks the bone \"{}\".", boneName));
             }
 
             bone = *found;
+            bound = &skeleton;
         }
         void apply(ModifierPose2D& pose) override {
             ++updates;
@@ -72,6 +75,7 @@ class SkeletonModifier2DTest : public ::testing::Test {
 
         float updates = 0.0F;
         bool swings = false;
+        const Skeleton2D* bound = nullptr;
 
       private:
         std::string boneName;
@@ -190,20 +194,30 @@ TEST_F(SkeletonModifier2DTest, AsksForFramesWhileItMovesAndAllocatesNothing) {
 TEST_F(SkeletonModifier2DTest, LeavesTheAnimatorAsItWasWhenItFails) {
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
     const std::shared_ptr<const Skeleton2D> skeleton = animator.getSkeleton();
+    const auto base = std::make_shared<Mover>("root", [](ModifierPose2D&, std::size_t) {});
+    animator.addModifier("base", base);
     // clang-format off
-    const auto lift = std::make_shared<Mover>("body", [](ModifierPose2D& pose, std::size_t bone) {
+    bool broken = false;
+    const auto lift = std::make_shared<Mover>("body", [&broken](ModifierPose2D& pose, std::size_t bone) {
         pose.setLocal(bone, {.position = {0.0F, -500.0F}});
-        throw std::runtime_error("The lift broke.");
+        if (broken) {
+            throw std::runtime_error("The lift broke.");
+        }
     });
     // clang-format on
     animator.addModifier("lift", lift);
-    EXPECT_THROW(animator.setSkeleton(test::SkeletonFiles::load(app.engine().getGraphics(), kBareSkeleton)), std::invalid_argument);
+    EXPECT_THROW(animator.setSkeleton(test::SkeletonFiles::load(app.engine().getGraphics(), kBareSkeleton)), core::ContractError);
     EXPECT_EQ(animator.getSkeleton(), skeleton);
-    EXPECT_THROW(animator.addModifier("tail", std::make_shared<Mover>("tail", [](ModifierPose2D&, std::size_t) {})), std::invalid_argument);
+    EXPECT_EQ(base->bound, skeleton.get());
+    EXPECT_THROW(animator.addModifier("tail", std::make_shared<Mover>("tail", [](ModifierPose2D&, std::size_t) {})), core::ContractError);
     EXPECT_THROW(animator.addModifier("lift", std::make_shared<Mover>("body", [](ModifierPose2D&, std::size_t) {})), std::invalid_argument);
     EXPECT_THROW(addAnimator(tree->add({.name = "Twin"})).addModifier("lift", lift), std::invalid_argument);
 
+    // The pose goes back to the clips also when none of them wrote it in the update, after the modifiers moved it in the one before.
     const math::Vec2 before = placeOf(animator, "body").position;
+    app.frames(1);
+    expectNear(placeOf(animator, "body").position, {0.0F, -500.0F});
+    broken = true;
     tree->getComponents().run(nodes::Phase::Update, 0.01F);
     EXPECT_THROW(app.engine().getService<Animation2DPlugin>().update(app.engine(), {}), std::runtime_error);
     expectNear(placeOf(animator, "body").position, before);

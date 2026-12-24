@@ -279,15 +279,10 @@ void Animator3D::removeModifier(std::string_view name) {
 
     found->modifier->holder.reset();
     modifiers.entries.erase(found);
-    if (!modifiers.entries.empty() || !modifiers.pose) {
-        return;
+    if (modifiers.entries.empty()) {
+        AnimatorComponent3D::restoreClipped(modifiers);
+        modifiers.clipped.clear();
     }
-
-    if (animator.pose && animator.pose->getSkeletonPointer() == modifiers.pose->getSkeletonPointer() && modifiers.clipped.size() == animator.pose->getLocalTransforms().size()) {
-        std::ranges::copy(modifiers.clipped, animator.pose->getLocalTransforms().begin());
-        animator.pose->computeModelMatrices();
-    }
-    modifiers.clipped.clear();
 }
 
 std::shared_ptr<SkeletonModifier3D> Animator3D::findModifier(std::string_view name) const {

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -16,7 +17,9 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/StatePart.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/Phase.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -40,6 +43,22 @@ class ContractSkeletonModifier3DTest : public ::testing::Test {
         return animator.getPose()->getModelMatrices()[0].getTranslation().x;
     }
 
+    // A modifier of the app that moves nothing, keeps the skeleton that it is bound to and fails once it is told to.
+    class Witness final : public SkeletonModifier3D {
+      public:
+        void bind(const Skeleton3D& skeleton) override {
+            bound = &skeleton;
+        }
+        void apply(ModifierPose3D&) override {
+            if (fails) {
+                throw std::runtime_error("The witness failed.");
+            }
+        }
+
+        const Skeleton3D* bound = nullptr;
+        bool fails = false;
+    };
+
     // A modifier that an app still holds once the engine stopped and the plugin went.
     std::shared_ptr<SkeletonModifier3D> follow;
 
@@ -51,6 +70,8 @@ TEST_F(ContractSkeletonModifier3DTest, APluginMovesABoneTowardTheTargetAndRollsI
     const nodes3d::Node3D character = world->getTree<nodes3d::NodeTree3D>()->add({.name = "Character", .position = {2.0F, 0.0F, 0.0F}});
     Animator3D animator(character.addComponent(plugin().getAnimatorType()));
     animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Hand"}}));
+    const auto witness = std::make_shared<Witness>();
+    animator.addModifier("witness", witness);
     follow = make("Hand");
     follow->setTarget({.transform = {.position = {3.0F, 0.0F, 0.0F}}});
     animator.addModifier("follow", follow);
@@ -78,6 +99,17 @@ TEST_F(ContractSkeletonModifier3DTest, APluginMovesABoneTowardTheTargetAndRollsI
     } catch (const core::ContractError& failure) {
         EXPECT_STREQ(failure.what(), "The skeleton lacks the bone \"Tail\" that the modifier moves.");
     }
+
+    // A skeleton that the modifier of the plugin refuses leaves every modifier bound to the one that the animator keeps.
+    EXPECT_THROW(animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Tail"}})), core::ContractError);
+    EXPECT_EQ(witness->bound, animator.getSkeleton().get());
+
+    // A modifier that fails gives the pose back as the clips wrote it, also when no clip wrote it in the update.
+    EXPECT_GT(handOf(animator), 0.1F);
+    witness->fails = true;
+    character.getTree().getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
+    EXPECT_THROW(plugin().update(app.engine(), {}), std::runtime_error);
+    EXPECT_NEAR(handOf(animator), 0.0F, 1e-5F);
 }
 
 } // namespace haylen::animation3d

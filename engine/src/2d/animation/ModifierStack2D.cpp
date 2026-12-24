@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <exception>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -48,16 +49,11 @@ void ModifierStack2D::remove(std::string_view name) {
 
     found->modifier->holder.reset();
     entries.erase(found);
-    if (!entries.empty()) {
-        return;
+    if (entries.empty()) {
+        restoreClipped();
+        clipped.clear();
+        moving = false;
     }
-
-    moving = false;
-    if (pose && !clipped.empty()) {
-        std::ranges::copy(clipped, pose->getBonePoses().begin());
-        pose->composeWorldTransforms();
-    }
-    clipped.clear();
 }
 
 std::shared_ptr<SkeletonModifier2D> ModifierStack2D::find(std::string_view name) const {
@@ -101,13 +97,13 @@ bool ModifierStack2D::isMoving() const noexcept {
     return moving || std::ranges::any_of(entries, [](const Entry& entry) { return entry.weight != entry.target; });
 }
 
-// A modifier that the new skeleton lacks a bone of keeps the skeleton as it was, so every modifier binds back to that skeleton.
+// A modifier that refuses the new skeleton, whatever its error, such as the one of a plugin, keeps the skeleton as it was, so every modifier binds back to that skeleton.
 void ModifierStack2D::bind(const Skeleton2D& skeleton) const {
     try {
         for (const Entry& entry : entries) {
             entry.modifier->bind(skeleton);
         }
-    } catch (const std::invalid_argument&) {
+    } catch (const std::exception&) {
         if (pose) {
             for (const Entry& entry : entries) {
                 entry.modifier->bind(pose->getSkeleton());
@@ -155,26 +151,49 @@ void ModifierStack2D::run() {
         running.push_back({.modifier = entry.modifier, .weight = entry.weight});
     }
 
-    // A node scaled to zero shows no bone and no place in the world lies in its space, so its pose stays as the clips wrote it.
     moving = false;
-    const math::Transform2D world = node.getWorldTransform();
-    if (world.isInvertible()) {
-        for (const Running& step : running) {
-            if (step.weight > 0.0F) {
-                apply(step, world);
-            }
-
-            // A modifier may run code of the app, which may end the animator or give it another skeleton, whose bones the modifiers after it are bound to.
-            if (pose != animated) {
-                return;
-            }
+    try {
+        if (!applyAll(animated)) {
+            return;
         }
+    } catch (const std::exception&) {
+        restoreClipped();
+        throw;
     }
 
     // The last modifier that left while the modifiers ran gave the pose back as the clips wrote it.
     if (!clipped.empty()) {
         std::ranges::copy(moved->getBonePoses(), animated->getBonePoses().begin());
         animated->composeWorldTransforms();
+    }
+}
+
+// A node scaled to zero shows no bone and no place in the world lies in its space, so its pose stays as the clips wrote it.
+bool ModifierStack2D::applyAll(const std::shared_ptr<Pose2D>& animated) {
+    const math::Transform2D world = node.getWorldTransform();
+    if (!world.isInvertible()) {
+        return true;
+    }
+
+    for (const Running& step : running) {
+        if (step.weight > 0.0F) {
+            apply(step, world);
+        }
+
+        // A modifier may run code of the app, which may end the animator or give it another skeleton, whose bones the modifiers after it are bound to.
+        if (pose != animated) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// The bones that the clips wrote belong to the skeleton of the pose, since another pose of the animator clears them.
+void ModifierStack2D::restoreClipped() const {
+    if (pose && !clipped.empty()) {
+        std::ranges::copy(clipped, pose->getBonePoses().begin());
+        pose->composeWorldTransforms();
     }
 }
 
