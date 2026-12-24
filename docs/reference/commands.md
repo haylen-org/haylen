@@ -572,7 +572,7 @@ Builds the engine for one or more targets with the engine port that serves them,
 
 | Target | SDK |
 | --- | --- |
-| `player`, `windows`, `linux`, `server` | The desktop SDK of this machine, with the desktop player, the headless player, the dedicated server and the content tool. |
+| `player`, `windows`, `linux`, `server` | The desktop SDK of this machine, with the desktop player, the headless player, the dedicated server, the content tool and the model tool. |
 | `macos`, `catalyst`, `ios`, `ios-simulator`, `tvos`, `tvos-simulator`, `visionos`, `visionos-simulator` | The Apple SDK, one slice per system and environment. |
 | `android` | The Android SDK, one slice per ABI. |
 | `web` | The web SDK. |
