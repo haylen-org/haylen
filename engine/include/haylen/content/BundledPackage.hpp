@@ -11,7 +11,7 @@
 
 namespace haylen::content {
 
-// Opens the package that ships with an app, which every platform does in `port::PlatformService::openBundledPackage`, a port too, with the files of the content store of its device. It has no Lua binding, since a platform opens the package before any engine or Lua runs.
+// Opens the package that ships with an app, which the runtime of every platform does in its `openBundledPackage`, that of a port too, with the files of the content store of its device. It has no Lua binding, since a platform opens the package before any engine or Lua runs.
 class BundledPackage final {
   public:
     // Opens the content store of the app by its identifier, in a folder of the device or in the storage of a browser.

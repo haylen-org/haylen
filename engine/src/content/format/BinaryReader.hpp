@@ -30,7 +30,6 @@ class BinaryReader final {
     [[nodiscard]] std::span<const std::uint8_t> readBytes(std::size_t count);
     [[nodiscard]] Digest readDigest();
 
-    // Reads a string of at most `maximum` bytes.
     [[nodiscard]] std::string_view readString(std::size_t maximum);
 
     // Skips fields that were read already.
