@@ -197,6 +197,13 @@ TEST_F(Graphics2DTest, ListsTheTexturedQuadsAndTextOfTheOpenCanvas) {
     EXPECT_NE(render("graphics2d.drawn()").find("No canvas is active"), std::string::npos);
 }
 
+// The group that an overlay leaves open ends with its canvas, so the next canvas starts without one.
+TEST_F(Graphics2DTest, EndsTheGroupsThatAnOverlayLeavesOpen) {
+    lua("overlay = graphics2d.addCanvasOverlay(function(kind) if kind == 'world' then graphics2d.beginGroup({opacity = 0.5}) end end)");
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.beginScreen() graphics2d.endGroup()").find("The \"endGroup\" call has no matching \"beginGroup\"."), std::string::npos);
+    lua("overlay:disconnect()");
+}
+
 // An overlay of a script draws in every canvas just before it closes, in the coordinates of the canvas, until its connection ends.
 TEST_F(Graphics2DTest, DrawsOverlaysInEveryCanvasUntilTheirConnectionEnds) {
     lua("kinds = {} overlay = graphics2d.addCanvasOverlay(function(kind) if recording then kinds[#kinds + 1] = kind graphics2d.drawRect({0, 0, 4, 4}, '#FFFF0000') end end)");

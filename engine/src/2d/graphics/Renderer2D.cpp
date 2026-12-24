@@ -1548,7 +1548,7 @@ void Renderer2D::drawFlash() {
     drawRect(getCanvasBounds().expanded(1.0F), flash, {.layer = std::numeric_limits<int>::max() / 2 - 1, .unshaded = true});
 }
 
-// An overlay may add or remove overlays, and they never run inside each other.
+// An overlay may add or remove overlays, and they never run inside each other. The groups and masks that an overlay leaves open end with it, so none reaches the canvas after it.
 void Renderer2D::runOverlays() {
     if (state->overlays.empty() || state->drawingOverlays) {
         return;
@@ -1564,11 +1564,13 @@ void Renderer2D::runOverlays() {
         state->overlays.emit(*this);
     } catch (...) {
         state->drawingOverlays = false;
+        closeGroups(0);
         state->closeCanvas();
         throw;
     }
 
     state->drawingOverlays = false;
+    closeGroups(0);
 }
 
 void Renderer2D::drawBounds(text::Font& font, math::Color color, float labelSize) {
