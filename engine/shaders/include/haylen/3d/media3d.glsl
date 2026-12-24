@@ -465,22 +465,30 @@ vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int ey
     return haylen_media_join(fog, haylen_air_ray(air, from + direction * start, direction, meters - start));
 }
 
-// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air. The grid holds the fog of the world and the volumes together, so the volumes take the part of its light that they take of what it hides.
+#ifdef HAYLEN_STORAGE_BUFFERS
+// The fog of the grid between the eye and a distance along the ray of a pixel, as much of it as the fog lays over the background of the view by its opacity there. The grid holds the fog of the world and the volumes together, so the volumes, which keep all that they hide, take the part of its light that they take of what it hides.
+vec4 haylen_fog_gathered_background(vec3 from, vec3 direction, vec2 pixel, int eye, float meters, float opacity) {
+    vec4 front = haylen_fog_gathered(pixel, eye, meters);
+    if (opacity >= 1.0) {
+        return front;
+    }
+
+    float misty = haylen_fog_through(from + direction * meters, direction, meters);
+    float clouded = haylen_fog_volume_sun.w > 0.5 ? clamp(front.a / max(misty, 1e-6), 1e-6, 1.0) : 1.0;
+    float whole = -log(clamp(misty, 1e-6, 1.0)) - log(clouded);
+    float share = whole > 1e-5 ? -log(clouded) / whole : 0.0;
+    return vec4(front.rgb * mix(opacity, 1.0, share), (1.0 - (1.0 - misty) * opacity) * clouded);
+}
+#endif
+
+// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.
 vec4 haylen_fog_background(vec3 direction, vec2 pixel, int eye) {
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
         float reach = haylen_fog_grid.w;
         float opacity = haylen_fog_light.a > 0.5 ? haylen_fog_limits.y : 1.0;
         vec3 from = haylen_lights_eye();
-        vec4 front = haylen_fog_gathered(pixel, eye, reach);
-        if (opacity < 1.0) {
-            float misty = haylen_fog_through(from + direction * reach, direction, reach);
-            float clouded = haylen_fog_volume_sun.w > 0.5 ? clamp(front.a / max(misty, 1e-6), 1e-6, 1.0) : 1.0;
-            float whole = -log(clamp(misty, 1e-6, 1.0)) - log(clouded);
-            float share = whole > 1e-5 ? -log(clouded) / whole : 0.0;
-            front = vec4(front.rgb * mix(opacity, 1.0, share), (1.0 - (1.0 - misty) * opacity) * clouded);
-        }
-
+        vec4 front = haylen_fog_gathered_background(from, direction, pixel, eye, reach, opacity);
         float last = 1.0 - (1.0 - haylen_fog_endless(direction)) * opacity;
         return haylen_media_join(front, haylen_fog_crossed(from, direction, reach, kHaylenFogEndless, opacity, last));
     }
