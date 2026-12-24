@@ -143,7 +143,7 @@ class ContractValues final {
     static void pushView(lua_State* L, varn_dataview* view);
     [[nodiscard]] static varn_dataview* readView(lua_State* L, int index, Storage& storage);
 
-    // Pushes the object of a registered type as an object of `lua::TypeObjects`, and reads one.
+    // Pushes an object of a registered type and reads one through `lua::RegisteredObjects`. The object that a script gave is valid while its value stays on the Lua stack, so a plugin that keeps it longer keeps its handle instead.
     static void pushInstance(lua_State* L, HaylenInstance instance);
     [[nodiscard]] static HaylenInstance readInstance(lua_State* L, int index);
 

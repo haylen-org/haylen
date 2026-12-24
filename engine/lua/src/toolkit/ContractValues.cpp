@@ -14,10 +14,10 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/TypeObjects.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/ValueCheck.hpp"
 #include "runtime/Owners.hpp"
@@ -207,17 +207,16 @@ varn_dataview* ContractValues::readView(lua_State* L, int index, Storage& storag
 }
 
 void ContractValues::pushInstance(lua_State* L, HaylenInstance instance) {
-    const haylen::core::TypeDescriptor& type = Runtime::getEngine(L).getTypes().at(instance.type);
-    TypeObjects::push(L, type, instance.pointer);
+    RegisteredObjects::push(L, instance);
 }
 
 HaylenInstance ContractValues::readInstance(lua_State* L, int index) {
-    const std::optional<TypeObjects::Object> object = TypeObjects::test(L, index);
-    if (!object) {
+    const std::optional<HaylenInstance> instance = RegisteredObjects::read(L, index);
+    if (!instance) {
         ValueCheck::failType(L, index, "object of a registered type");
     }
 
-    return {.type = object->type->getId(), .pointer = object->pointer};
+    return *instance;
 }
 
 void ContractValues::pushOwner(lua_State* L, HaylenOwner owner) {

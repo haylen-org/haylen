@@ -40,6 +40,10 @@ void Nodes2DBinding::emplaceNode(lua_State* L, const haylen::nodes::Node& node) 
     lua::Userdata::emplace<Node2D>(L, Node2D::from(node));
 }
 
+void Nodes2DBinding::pushObject(lua_State* L, const void* object) {
+    NodeBinding::pushNode(L, *static_cast<const Node2D*>(object));
+}
+
 haylen::nodes::Node* Nodes2DBinding::testNode(lua_State* L, int index) {
     return lua::Userdata::test<Node2D>(L, index);
 }
@@ -157,7 +161,7 @@ void Nodes2DBinding::install(lua_State* L) {
     NodeBinding::addNodeMembers(nodes);
     nodes.liveAccessor<&Node2D::getPosition, &Node2D::setPosition>("position").liveAccessor<&Node2D::getX, &Node2D::setX>("x").liveAccessor<&Node2D::getY, &Node2D::setY>("y").liveAccessor<&Node2D::getRotation, &Node2D::setRotation>("rotation").liveAccessor<&Node2D::getScale, &Node2D::setScale>("scale").liveAccessor<&Node2D::getScaleX, &Node2D::setScaleX>("scaleX").liveAccessor<&Node2D::getScaleY, &Node2D::setScaleY>("scaleY").liveAccessor<&Node2D::getColor, &Node2D::setColor>("color").accessor<&Node2D::isVisible, &Node2D::setVisible>("visible").accessor<&Node2D::getLayer, &Node2D::setLayer>("layer").liveAccessor<&Node2D::getDepth, &Node2D::setDepth>("depth").accessor<&Node2D::getSortOffset, &Node2D::setSortOffset>("sortOffset").property("worldTransform", &lua::Binding::method<&Node2D::getWorldTransform>).liveAccessor<&Node2D::getWorldPosition, &Node2D::setWorldPosition>("worldPosition").liveAccessor<&Node2D::getWorldRotation, &Node2D::setWorldRotation>("worldRotation").property("worldScale", &lua::Binding::method<&Node2D::getWorldScale>).property("worldColor", &lua::Binding::method<&Node2D::getWorldColor>).property("worldLayer", &lua::Binding::method<&Node2D::getWorldLayer>).property("worldVisible", &lua::Binding::method<&Node2D::isWorldVisible>).accessor<&Node2D::isInterpolating, &Node2D::setInterpolating>("interpolate").function("resetInterpolation", &lua::Binding::method<&Node2D::resetInterpolation>).function("add", &lua::Binding::native<&add>).function("toWorld", &lua::Binding::method<&Node2D::toWorld>).function("toLocal", &lua::Binding::method<&Node2D::toLocal>).install();
 
-    lua::RegisteredObjects::add<Node2D>(L);
+    lua::RegisteredObjects::add<Node2D, &pushObject>(L);
     lua::SnapshotSubjects::add<NodeTree2D>(L, &NodeBinding::makeSnapshotPart);
     lua::Binding::preload(L, "haylen.nodes2d", &lua::Binding::native<&open>);
 }

@@ -43,6 +43,7 @@ class Nodes2DBinding final {
 
     static void emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
     static void emplaceNode(lua_State* L, const haylen::nodes::Node& node);
+    static void pushObject(lua_State* L, const void* object);
     [[nodiscard]] static haylen::nodes::Node* testNode(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::NodeTree* testTree(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes2d::NodeTree2D& checkTree(lua_State* L, int index);

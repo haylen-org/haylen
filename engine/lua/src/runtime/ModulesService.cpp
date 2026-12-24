@@ -10,8 +10,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/TypeObjects.hpp"
 
 namespace haylen::lua {
 
@@ -189,7 +189,7 @@ int ModulesService::buildObjects(lua_State* L) {
             throw std::invalid_argument(std::format("The field \"{}\" of the Lua module \"{}\" holds an object of a type that the app never registered.", field.name, name));
         }
 
-        TypeObjects::push(L, types.at(field.object.type), field.object.pointer);
+        RegisteredObjects::push(L, field.object);
         lua_setfield(L, -2, std::string(field.name).c_str());
     }
 

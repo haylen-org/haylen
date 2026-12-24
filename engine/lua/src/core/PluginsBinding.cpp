@@ -15,11 +15,11 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/ServiceClient.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/TypeObjects.hpp"
 #include "runtime/PublishedServices.hpp"
 
 namespace haylen::lua::core {
@@ -69,7 +69,7 @@ int PluginsBinding::service(lua_State* L) {
         throw std::invalid_argument(std::format("The service \"{}\" holds an object of a type that the app never registered.", name));
     }
 
-    TypeObjects::push(L, types.at(instance.type), instance.pointer);
+    RegisteredObjects::push(L, instance);
     return 1;
 }
 

@@ -41,6 +41,11 @@ class BodyBinding final {
 
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
     [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
+    [[nodiscard]] static HaylenInstance readObject(lua_State* L, int index);
+    static void pushObject(lua_State* L, const void* object);
+
+    static constexpr lua::RegisteredObjects::Access kAccess{.find = &findObject, .read = &readObject, .push = &pushObject};
+
     [[nodiscard]] static haylen::physics3d::Body::MotionLocks readLocks(lua_State* L, int index);
     static void pushLocks(lua_State* L, const haylen::physics3d::Body::MotionLocks& locks);
 

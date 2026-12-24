@@ -41,6 +41,10 @@ void Nodes3DBinding::emplaceNode(lua_State* L, const haylen::nodes::Node& node) 
     lua::Userdata::emplace<Node3D>(L, Node3D::from(node));
 }
 
+void Nodes3DBinding::pushObject(lua_State* L, const void* object) {
+    NodeBinding::pushNode(L, *static_cast<const Node3D*>(object));
+}
+
 haylen::nodes::Node* Nodes3DBinding::testNode(lua_State* L, int index) {
     return lua::Userdata::test<Node3D>(L, index);
 }
@@ -191,7 +195,7 @@ void Nodes3DBinding::install(lua_State* L) {
     NodeBinding::addNodeMembers(nodes);
     nodes.liveAccessor<&Node3D::getPosition, &Node3D::setPosition>("position").liveAccessor<&Node3D::getX, &Node3D::setX>("x").liveAccessor<&Node3D::getY, &Node3D::setY>("y").liveAccessor<&Node3D::getZ, &Node3D::setZ>("z").liveAccessor<&Node3D::getRotation, &Node3D::setRotation>("rotation").liveAccessor<&Node3D::getScale, &Node3D::setScale>("scale").accessor<&Node3D::getTransform, &Node3D::setTransform>("transform").accessor<&Node3D::isVisible, &Node3D::setVisible>("visible").accessor<&Node3D::getLayers, &Node3D::setLayers>("layers").accessor<&Node3D::isStatic, &Node3D::setStatic>("static").accessor<&Node3D::hasFrustumCulling, &Node3D::setFrustumCulling>("frustumCulling").accessor<&Node3D::getRenderOrder, &Node3D::setRenderOrder>("renderOrder").property("inheritPosition", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::position>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::position>>).property("inheritRotation", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::rotation>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::rotation>>).property("inheritScale", &lua::Binding::native<&nodeGetInherit<&Inheritance3D::scale>>, &lua::Binding::native<&nodeSetInherit<&Inheritance3D::scale>>).property("worldMatrix", &lua::Binding::method<&Node3D::getWorldMatrix>).liveAccessor<&Node3D::getWorldPosition, &Node3D::setWorldPosition>("worldPosition").liveAccessor<&Node3D::getWorldRotation, &Node3D::setWorldRotation>("worldRotation").property("worldScale", &lua::Binding::method<&Node3D::getWorldScale>).property("worldVisible", &lua::Binding::method<&Node3D::isWorldVisible>).accessor<&Node3D::isInterpolating, &Node3D::setInterpolating>("interpolate").function("resetInterpolation", &lua::Binding::method<&Node3D::resetInterpolation>).function("add", &lua::Binding::native<&add>).function("toWorld", &lua::Binding::method<&Node3D::toWorld>).function("toLocal", &lua::Binding::method<&Node3D::toLocal>).function("lookAt", &lua::Binding::native<&nodeLookAt>).install();
 
-    lua::RegisteredObjects::add<Node3D>(L);
+    lua::RegisteredObjects::add<Node3D, &pushObject>(L);
     lua::SnapshotSubjects::add<NodeTree3D>(L, &NodeBinding::makeSnapshotPart);
     lua::Binding::preload(L, "haylen.nodes3d", &lua::Binding::native<&open>);
 }

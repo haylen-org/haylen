@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -19,6 +20,8 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/AutoloadProvider.hpp"
 #include "haylen/lua/AutoloadsClient.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ModuleClient.hpp"
 #include "haylen/lua/ModuleProvider.hpp"
 #include "haylen/lua/ModulesClient.hpp"
@@ -119,6 +122,15 @@ class PluginModulesTest : public ::testing::Test {
         std::string_view module;
     };
 
+    // A method of a plugin that takes the node of a script, keeps its handle and hands the node back.
+    static int carryNode(lua_State* L) {
+        const HaylenInstance given = ContractValues::readInstance(L, 1);
+        haylen::nodes2d::Node2D kept = *static_cast<const haylen::nodes2d::Node2D*>(given.pointer);
+        kept.setPosition({3.0F, 4.0F});
+        ContractValues::pushInstance(L, {.type = given.type, .pointer = &kept});
+        return 1;
+    }
+
     [[nodiscard]] static ServicesClient getServices(haylen::core::Engine& engine) {
         return ServicesClient(engine.findObject(haylen::core::Names::intern(ServicesClient::kName)));
     }
@@ -166,6 +178,13 @@ TEST_F(PluginModulesTest, ScriptsUseTheObjectsOfATypeOfAPluginWithNoBinding) {
     // A module that leaves takes its name out of the state, while the value that a script already required stays with it.
     getModules(engine).remove(handle);
     EXPECT_NE(fixture.lua("return require('maps')").find("The module \"maps\" was not found."), std::string::npos);
+}
+
+TEST_F(PluginModulesTest, APluginHandsTheNodeOfAScriptBackAsTheSameNode) {
+    test::LuaFixture fixture;
+    lua_register(fixture.lua(), "carry", &Binding::native<&carryNode>);
+    fixture.runLua("world = require('haylen.nodes').newWorld() crate = require('haylen.nodes2d').tree(world):add({name = 'crate', data = {health = 3}}) carried = carry(crate)");
+    EXPECT_EQ(fixture.lua("return tostring(carried == crate) .. ' ' .. crate.x .. ' ' .. carried.data.health"), "true 3.0 3");
 }
 
 TEST_F(PluginModulesTest, AModuleOfSourceRunsOnceAScriptRequiresIt) {
