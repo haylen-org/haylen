@@ -127,7 +127,7 @@ void Simulation::saveState(std::vector<std::byte>& bytes) const {
         const JPH::Body& body = getBody(Converter::fromJoltBody(id));
         writer.Write(body.IsInBroadPhase());
         if (!body.IsInBroadPhase()) {
-            system.SaveBodyState(body, writer);
+            body.SaveState(writer);
         }
     }
 
@@ -158,7 +158,7 @@ bool Simulation::restoreState(std::span<const std::byte> bytes) {
     return !reader.IsFailed() && reader.IsEOF();
 }
 
-// Jolt saves only the bodies in the simulation and wakes a body that the state holds awake wherever it is, so every body enters or leaves the simulation as the state had it first, and one outside it keeps its own state here.
+// Jolt saves only the bodies in the simulation and wakes a body that the state holds awake wherever it is, so every body enters or leaves the simulation as the state had it first. One outside it is never awake and stands in no broad phase that a restore through the system would tell, so it reads its own state.
 void Simulation::restoreEnabled(const JPH::BodyID& id, StateReader3D& reader) {
     JPH::Body& body = getBody(Converter::fromJoltBody(id));
     bool enabled = false;
@@ -172,7 +172,7 @@ void Simulation::restoreEnabled(const JPH::BodyID& id, StateReader3D& reader) {
     }
 
     if (!enabled) {
-        system.RestoreBodyState(body, reader);
+        body.RestoreState(reader);
     }
 }
 
