@@ -44,7 +44,8 @@ class ModelInstancer3D final {
     static void addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 
     // Gives a node of the tree the lines and the points of the mesh of a node of the file, where it has them and the node holds no component of them yet, unless the node draws its mesh as copies.
-    static void addStrokes(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
+    static void addLines(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
+    static void addPoints(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 
     // The lines and the points that a node of the file draws, or null.
     [[nodiscard]] static std::shared_ptr<const LineData3D> getLines(const Model3D& model, std::size_t node);

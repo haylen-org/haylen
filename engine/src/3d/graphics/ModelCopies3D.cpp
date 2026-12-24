@@ -409,7 +409,9 @@ void ModelCopies3D::Change::refreshCopy(Copy& copy, std::vector<nodes3d::Node3D>
     refreshNodes(copy, placed, lost);
     placeNodes(copy, placed);
     copy.nodes = std::move(placed);
-    if (types.animator && (after.getSkeleton() || !after.getClips().empty()) && !copy.root.findComponent(types.animator).isValid()) {
+    const bool wasAnimated = before.getSkeleton() || !before.getClips().empty();
+    const bool isAnimated = after.getSkeleton() || !after.getClips().empty();
+    if (types.animator && isAnimated && !wasAnimated && !copy.root.findComponent(types.animator).isValid()) {
         addAnimator(copy.root);
     }
 
@@ -470,7 +472,7 @@ void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::No
     }
 }
 
-// A node that stays keeps its transform and the components that the app gave it, and takes the parts of the new file: its mesh, and its camera and light once the file gains them, which the app may have changed since and so keep their values. The baked light around it is that of the new file, unless the app changed or removed it or gave the node its own.
+// A node that stays keeps its transform and the components that the app gave it, and takes the parts of the new file: its mesh, and its camera and light once the file gains them, which the app may have changed since and so keep their values. A part that the app removed stays away. The baked light around it is that of the new file, unless the app changed or removed it or gave the node its own.
 void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
     const ModelData3D::Node& was = before.getNodes()[from];
     const ModelData3D::Node& is = after.getNodes()[to];
@@ -478,14 +480,14 @@ void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const 
     refreshStrokes(from, to, node);
 
     nodes::Component camera = node.findComponent(types.camera);
-    if (is.camera && !camera.isValid()) {
+    if (is.camera && !was.camera && !camera.isValid()) {
         ModelInstancer3D::addCamera(after, to, node, types);
     } else if (!is.camera && was.camera && camera.isValid()) {
         camera.remove();
     }
 
     nodes::Component light = node.findComponent(types.light);
-    if (is.light && !light.isValid()) {
+    if (is.light && !was.light && !light.isValid()) {
         ModelInstancer3D::addLight(after, to, node, types);
     } else if (!is.light && was.light && light.isValid()) {
         light.remove();
@@ -523,13 +525,18 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     }
 
     if (!component.isValid()) {
-        ModelInstancer3D::addMesh(after, to, node, types);
+        const bool shown = was.mesh && (before.getMeshes()[*was.mesh].isValid() || before.getSplats(*was.mesh));
+        if (!shown) {
+            ModelInstancer3D::addMesh(after, to, node, types);
+        }
+
         return;
     }
 
-    // A mesh without triangles draws the cloud of the new file, or nothing once the file has none.
+    // A mesh without triangles draws the cloud of the new file, which takes no copies, or nothing once the file has none.
     if (!after.getMeshes()[*is.mesh].isValid()) {
         if (const std::optional<Splats3D>& splats = after.getSplats(*is.mesh)) {
+            MeshComponent3D::setCopies(component, std::nullopt);
             MeshComponent3D::setSplats(component, *splats);
         } else {
             component.remove();
@@ -602,11 +609,11 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
 }
 
 void ModelCopies3D::Change::refreshStrokes(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
-    const std::shared_ptr<const LineData3D> lines = ModelInstancer3D::getLines(after, to);
-    const std::shared_ptr<const PointData3D> points = ModelInstancer3D::getPoints(after, to);
     nodes::Component lineComponent = node.findComponent(types.lines);
-    if (lineComponent.isValid() && ModelInstancer3D::getLines(before, from)) {
-        if (lines) {
+    if (!ModelInstancer3D::getLines(before, from)) {
+        ModelInstancer3D::addLines(after, to, node, types);
+    } else if (lineComponent.isValid()) {
+        if (const std::shared_ptr<const LineData3D> lines = ModelInstancer3D::getLines(after, to)) {
             LineComponent3D::setData(lineComponent, lines);
         } else {
             lineComponent.remove();
@@ -614,15 +621,15 @@ void ModelCopies3D::Change::refreshStrokes(std::size_t from, std::size_t to, con
     }
 
     nodes::Component pointComponent = node.findComponent(types.points);
-    if (pointComponent.isValid() && ModelInstancer3D::getPoints(before, from)) {
-        if (points) {
+    if (!ModelInstancer3D::getPoints(before, from)) {
+        ModelInstancer3D::addPoints(after, to, node, types);
+    } else if (pointComponent.isValid()) {
+        if (const std::shared_ptr<const PointData3D> points = ModelInstancer3D::getPoints(after, to)) {
             PointComponent3D::setData(pointComponent, points);
         } else {
             pointComponent.remove();
         }
     }
-
-    ModelInstancer3D::addStrokes(after, to, node, types);
 }
 
 void ModelCopies3D::Change::refreshLines(nodes::ComponentPool& components) const {

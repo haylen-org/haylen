@@ -745,11 +745,14 @@ TEST_F(Model3DTest, StandsWholeBeforeAListenerHearsOfIt) {
     EXPECT_EQ(heard, (std::vector<std::string>{"crate", "crate", "cube", "crate"}));
 }
 
-// The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.
+// The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it and stays without the light that the app removed, a node that the file lost goes and a node that the file gained joins the copy.
 TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["nodes"] = core::Json::array({core::Json{{"name", "Kept"}, {"mesh", 0}}, core::Json{{"name", "Gone"}, {"mesh", 0}}});
     file.document["scenes"][0]["nodes"] = core::Json::array({0, 1});
+    file.document["extensionsUsed"] = {"KHR_lights_punctual"};
+    file.document["extensions"]["KHR_lights_punctual"]["lights"] = core::Json::array({core::Json{{"type", "point"}}});
+    file.document["nodes"][0]["extensions"]["KHR_lights_punctual"]["light"] = 0;
     app.package().setFile("content/pair.glb", test::GltfFiles::glb(file));
     const Model3D model = load("pair.glb");
     const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
@@ -759,6 +762,9 @@ TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     ASSERT_TRUE(gone.isValid());
     kept.setPosition({0.0F, 2.0F, 0.0F});
     const nodes3d::Node3D tag = kept.add({.name = "Tag"});
+    nodes::Component light = kept.findComponent(graphics().getLightType());
+    ASSERT_TRUE(light.isValid());
+    light.remove();
 
     file.document["nodes"][1]["name"] = "Added";
     app.package().setFile("content/pair.glb", test::GltfFiles::glb(file));
@@ -768,6 +774,7 @@ TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
     EXPECT_EQ(kept.getPosition().y, 2.0F);
     EXPECT_TRUE(tag.isValid());
     EXPECT_EQ(tag.getParent(), kept);
+    EXPECT_FALSE(kept.findComponent(graphics().getLightType()).isValid());
 
     const nodes3d::Node3D added = root.find("Added");
     ASSERT_TRUE(added.isValid());
