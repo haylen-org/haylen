@@ -36,6 +36,12 @@ class TileBaker final {
     // The longest edge that a setting asks for, past every edge that a tile holds, whose square still fits a whole number.
     static constexpr int kMaxEdgeCells = 16384;
 
+    // How many voxels the top of the voxels of a ground reaches above it at most, with room for rounding.
+    static constexpr float kVoxelReach = 1.01F;
+
+    // Takes the walkable ground above a height out of the voxels, which stay as ceilings.
+    static void closeAbove(rcHeightfield& solid, float height);
+
     void bakeMesh(rcCompactHeightfield& voxels, int x, int z, Column& column);
     void bakeLayers(const rcCompactHeightfield& voxels, int x, int z, Column& column);
 

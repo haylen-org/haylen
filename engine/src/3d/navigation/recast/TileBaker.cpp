@@ -74,13 +74,14 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
         areas.push_back(source.getTriangleAreas()[static_cast<std::size_t>(triangle)]);
     }
 
-    // The bounds of the settings cut the height too, such as to bake one floor of a building.
+    // The bounds of the settings cut the height too, such as to bake one floor of a building. The voxels go on by the height of the agent above them, so a ceiling there still leaves too little room on the ground below it.
     if (settings.bounds) {
         bottom = std::max(bottom, settings.bounds->min.y);
-        top = std::min(top, settings.bounds->max.y);
-        if (bottom > top) {
+        if (bottom > std::min(top, settings.bounds->max.y)) {
             return column;
         }
+
+        top = std::min(top, settings.bounds->max.y + settings.agentHeight + settings.cellHeight);
     }
 
     if ((top - bottom) / settings.cellHeight >= static_cast<float>(RC_SPAN_MAX_HEIGHT)) {
@@ -108,6 +109,9 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
     if (settings.filterLowCeilings) {
         rcFilterWalkableLowHeightSpans(&context, config.walkableHeight, *solid);
     }
+    if (settings.bounds && top > settings.bounds->max.y) {
+        closeAbove(*solid, settings.bounds->max.y);
+    }
 
     const std::unique_ptr<rcCompactHeightfield, decltype(&rcFreeCompactHeightfield)> voxels(rcAllocCompactHeightfield(), &rcFreeCompactHeightfield);
     require(voxels != nullptr, x, z);
@@ -124,6 +128,18 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
     }
 
     return column;
+}
+
+void TileBaker::closeAbove(rcHeightfield& solid, float height) {
+    const std::size_t count = static_cast<std::size_t>(solid.width) * static_cast<std::size_t>(solid.height);
+    for (std::size_t index = 0; index < count; ++index) {
+        for (rcSpan* span = solid.spans[index]; span != nullptr; span = span->next) {
+            // The top of a voxel lies up to its height above the ground that filled it.
+            if (solid.bmin[1] + static_cast<float>(span->smax) * solid.ch > height + solid.ch * kVoxelReach) {
+                span->area = RC_NULL_AREA;
+            }
+        }
+    }
 }
 
 void TileBaker::bakeMesh(rcCompactHeightfield& voxels, int x, int z, Column& column) {

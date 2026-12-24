@@ -263,6 +263,14 @@ TEST_F(NavMesh3DTest, BakesOnlyTheFloorsWithinTheHeightOfItsBounds) {
 
     EXPECT_TRUE(mesh.findNearest({0.0F, 0.0F, 0.0F}).has_value());
     EXPECT_FALSE(mesh.findNearest({0.0F, 6.0F, 0.0F}).has_value());
+
+    // A ceiling above the bounds still leaves no room for the agent on the ground within them.
+    SourceGeometry3D cellar;
+    addFloor(cellar, 30.0F);
+    addFloor(cellar, 30.0F, 1.8F);
+    NavMeshSettings3D low = settings();
+    low.bounds = math::Box3D{{-15.0F, -1.0F, -15.0F}, {15.0F, 1.5F, 15.0F}};
+    EXPECT_EQ(NavMesh3D::build(test::NavMeshBackends3D::getRecast(), cellar, low).getPolygonCount(), 0U);
 }
 
 TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
