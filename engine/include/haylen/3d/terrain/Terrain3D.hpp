@@ -15,6 +15,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/DVec3.hpp"
+#include "haylen/math/Random.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -256,7 +257,8 @@ class Terrain3D final {
     void checkBrush(const Brush& brush) const;
     [[nodiscard]] Edit capture(int column, int row, int columns, int rows) const;
     void restore(const Edit& edit);
-    void paint(std::size_t sample, int layer, float amount);
+    void paint(std::size_t sample, int layer, float amount, math::Random& random);
+    [[nodiscard]] static int roundShare(float value, math::Random& random) noexcept;
     void checkBytes(std::size_t given, std::size_t expected, std::string_view what) const;
     void changed(int column, int row, int lastColumn, int lastRow);
 

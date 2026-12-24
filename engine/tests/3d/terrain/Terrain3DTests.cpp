@@ -179,6 +179,35 @@ TEST_F(Terrain3DTest, PaintsLayersWhoseWeightsKeepTheirSum) {
     EXPECT_NE(paint.weights.size(), 0U);
 }
 
+// A brush that a person drags paints a little in each frame, less than one step of a byte, and its strokes add up over many layers as they do over one.
+TEST_F(Terrain3DTest, WeakStrokesOfABrushAddUp) {
+    Terrain3D terrain = makeTerrain(4, 1);
+    const std::vector<std::uint8_t> even(terrain.getWeights().size(), 1);
+    terrain.setWeights(even);
+    for (int stroke = 0; stroke < 1000; ++stroke) {
+        static_cast<void>(terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 1}));
+        static_cast<void>(terrain.applyBrush({.kind = Terrain3D::BrushKind::Density, .center = {8.0F, 8.0F}, .radius = 6.0F, .strength = 0.0007F, .falloff = 0.0F, .layer = 0}));
+    }
+
+    double painted = 0.0;
+    double sparse = 0.0;
+    double others = 0.0;
+    int samples = 0;
+    for (int row = 5; row <= 11; ++row) {
+        for (int column = 5; column <= 11; ++column) {
+            painted += terrain.getWeight(1, column, row);
+            others += terrain.getWeight(0, column, row) - terrain.getWeight(3, column, row);
+            sparse += terrain.getDensity(0, column, row);
+            ++samples;
+        }
+    }
+
+    // A thousand strokes that each take 0.0007 of what is missing leave about half of it.
+    EXPECT_NEAR(painted / samples, 160.0, 6.0);
+    EXPECT_NEAR(sparse / samples, 128.0, 6.0);
+    EXPECT_NEAR(others / samples, 0.0, 6.0);
+}
+
 TEST_F(Terrain3DTest, CutsAndFillsHolesWithABrush) {
     Terrain3D terrain = makeTerrain();
     const Terrain3D::Edit cut = terrain.applyBrush({.kind = Terrain3D::BrushKind::Hole, .center = {8.0F, 8.0F}, .radius = 1.0F, .falloff = 0.0F});
