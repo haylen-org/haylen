@@ -182,6 +182,21 @@ TEST_F(StateGraphPlayerTest, AFadeThatSyncsHandsOverTheShareOfOnePass) {
     EXPECT_FLOAT_EQ(target->plays.back().share, 0.25F);
 }
 
+// The tree of an idle character plays for months in an app that stays open, and a fade that syncs still takes over where its clip stands.
+TEST_F(StateGraphPlayerTest, SyncsWithATreeThatPlayedForMonths) {
+    const std::shared_ptr<const StateGraph> graph = parse(R"({"parameters": {"run": false}, "states": {"walk": {"tree": "walk"}, "run": {"clip": "run"}}, "initial": "walk", "transitions": [{"from": "walk", "to": "run", "when": "run", "sync": true}]})");
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+
+    player.update(8'388'608.0F);
+    player.update(0.125F);
+    EXPECT_EQ(player.getStateTime(), 8'388'608.125);
+    player.setBoolean("run", true);
+    player.update(0.125F);
+    EXPECT_EQ(target->plays.back().clip, "run");
+    EXPECT_EQ(target->plays.back().share, 0.25F);
+}
+
 TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     // clang-format off
     const auto error = [](const char* description) {

@@ -68,7 +68,7 @@ void StateGraphPlayer::bind(const StateGraph* before) {
 void StateGraphPlayer::start() {
     current = graph->getInitial();
     stateTime = 0.0;
-    treeTime = 0.0F;
+    treeTime = 0.0;
     fade = {};
     fadeTime = 0.0F;
     enteredShare = 0.0F;
@@ -189,7 +189,7 @@ math::Vec2 StateGraphPlayer::getVector(std::string_view name) const {
 }
 
 double StateGraphPlayer::getPlayed(const StateGraph::State& state) const {
-    return state.tree ? static_cast<double>(treeTime) : target->getElapsed();
+    return state.tree ? treeTime : target->getElapsed();
 }
 
 float StateGraphPlayer::getCycle(const StateGraph::State& state) const {
@@ -206,7 +206,7 @@ float StateGraphPlayer::getShare(const StateGraph::State& state) const {
         return 0.0F;
     }
 
-    const double played = state.tree ? static_cast<double>(treeTime) : target->getTime();
+    const double played = state.tree ? treeTime : target->getTime();
     return static_cast<float>(std::fmod(played, static_cast<double>(cycle)) / static_cast<double>(cycle));
 }
 
@@ -256,7 +256,7 @@ void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& wit
 
     current = state;
     stateTime = 0.0;
-    treeTime = 0.0F;
+    treeTime = 0.0;
     fade = with;
     fadeTime = 0.0F;
     const StateGraph::State& entered = graph->getStates()[current];
@@ -294,7 +294,7 @@ void StateGraphPlayer::update(float deltaSeconds) {
     target->requireCharacter();
     updating.emit(deltaSeconds);
     stateTime += static_cast<double>(deltaSeconds);
-    treeTime += deltaSeconds * leadSpeed;
+    treeTime += static_cast<double>(deltaSeconds * leadSpeed);
     fadeTime += deltaSeconds;
     const StateGraph::State& state = graph->getStates()[current];
     if (state.by) {

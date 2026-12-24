@@ -158,7 +158,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     double stateTime = 0.0;
 
     // The seconds that the heaviest clip of the tree of the state played, at the speed that it had in each update.
-    float treeTime = 0.0F;
+    double treeTime = 0.0;
 
     // The time of the trees of the graph, the leaves of an update and the parameters that its trees answered, whose room the next update reuses, the state of a tree that fades out under the state that plays with the share it fades out from, the fade of the state that plays with its seconds so far, and whether the target blends leaves.
     std::vector<BlendTree::Playback> playbacks;
