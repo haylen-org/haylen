@@ -14,8 +14,9 @@ demo.onUrlOpened(function(link)
   print(link.url)  -- Such as "haylendemo://hello".
 end)]]
 
--- The links outlive the scene, because a retained event reaches only the listener that connects first.
+-- The links outlive the scene, because a retained event reaches only the listener that connects first and the link that launched the app may arrive before the scene enters.
 Urls.received = {}
+Urls.shown = nil
 
 -- How to open a link of the scheme on each platform, from a terminal of the computer or from the page.
 Urls.ways = {
@@ -46,26 +47,27 @@ function Urls:enter()
             },
         },
     }
-    events.on('linkOpened', function(link)
-        self:record(link.url, 'the engine')
-    end, {owner = self})
+    Urls.shown = self
     self:showLinks()
     if not self.native then
         return
     end
 
     self.connection = demo.onUrlOpened(function(payload)
-        self:record(payload.url, 'the native part')
+        Urls.record(payload.url, 'the native part')
     end)
 end
 
-function Urls:record(url, source)
+function Urls.record(url, source)
     local received = Urls.received
     received[#received + 1] = {url = url, source = source, frame = haylen.frameIndex()}
-    self:showLinks()
+    if Urls.shown then
+        Urls.shown:showLinks()
+    end
 end
 
 function Urls:exit()
+    Urls.shown = nil
     if self.connection then
         self.connection:disconnect()
     end
@@ -82,10 +84,14 @@ function Urls:showLinks()
     for _, entry in ipairs(received) do
         arrivals[entry.source] = (arrivals[entry.source] or 0) + 1
     end
-    self.results:set('opened', 'pass', 'A link opens the app', string.format('The engine published %d as "linkOpened" and the native part sent %d as "urlOpened". A link that launches the app may arrive before this test listens to the engine.', arrivals['the engine'] or 0, arrivals['the native part'] or 0))
+    self.results:set('opened', 'pass', 'A link opens the app', string.format('The engine published %d as "linkOpened" and the native part sent %d as "urlOpened". The count starts when this test opens for the first time.', arrivals['the engine'] or 0, arrivals['the native part'] or 0))
     for index, entry in ipairs(received) do
         self.results:set(index, 'info', string.format('Arrival %d', index), string.format('The link "%s" came from %s at frame %d.', entry.url, entry.source, entry.frame))
     end
 end
+
+events.on('linkOpened', function(link)
+    Urls.record(link.url, 'the engine')
+end)
 
 return Urls

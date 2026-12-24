@@ -12,12 +12,14 @@ class DesktopUiTestCase(ABC):
     TIMEOUT = 60.0
     POLL = 0.25
 
+    # The options of the player that come before the launch arguments, such as the link that opens the app.
+    options: tuple[str, ...] = ()
     launch_arguments: tuple[str, ...] = ()
 
     def setup_method(self) -> None:
         self.connect()
         arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
-        self.process = subprocess.Popen([self.executable(), *arguments], env=self.environment(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = subprocess.Popen([self.executable(), *self.options, *arguments], env=self.environment(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             self.window = self.wait_for_window()
         except BaseException:
