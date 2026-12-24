@@ -21,7 +21,7 @@ The engine for games, multimedia apps and applications, with a fast C++20 core, 
 
 Haylen is a reusable engine for games, multimedia apps and applications. It draws in 2D and in 3D, in windows, in headsets and over the world through a camera. Its core is C++20, and its whole API is exported to Lua through the [Varn](https://github.com/varn-org/varn) runtime, so apps are written in Lua while every capability stays usable from C++.
 
-An app is a package: a folder or a zip file with `haylen.json`, its Lua modules under `source/` and its assets under `content/`. The same package runs on every platform. The engine is built once into an SDK for each target, and apps link it without compiling it. The native project of each platform is generated for every build from `haylen.json`, so an app keeps only its own code, assets and settings.
+An app is a package: a folder or a zip file with `haylen.json`, its Lua modules under `source/` and its assets under `content/`. The same package runs on every platform. The engine is built once into an SDK for each target, and apps link that SDK, so building an app never compiles the engine. The native project of each platform is generated for every build from `haylen.json`, so an app keeps only its own code, assets and settings.
 
 ## Made with AI in mind
 
@@ -37,11 +37,13 @@ Haylen is built so that coding agents write correct apps and extend the engine w
 | 📱 | iOS and iPadOS | Metal |
 | 💻 | Mac Catalyst | Metal |
 | 📺 | tvOS | Metal |
-| 🤖 | Android phones, tablets and TVs from one APK | Vulkan and OpenGL ES |
+| 🤖 | Android phones, tablets and TVs from one APK, watches and cars in builds of their own | Vulkan and OpenGL ES |
 | 🌐 | Web | WebGPU and WebGL2 |
 | 🥽 | visionOS | Metal |
 
-Sessions of XR run through WebXR in browsers, OpenXR on Windows, Linux and Android and the immersive spaces of visionOS, next to the window of the app.
+XR runs through WebXR in browsers, OpenXR on Windows, Linux and Android and the immersive spaces of visionOS, next to the window of the app. A plugin can bring another XR system, such as the augmented reality of a phone.
+
+The same app also runs as a dedicated server, without a window, a GPU or an audio device, on macOS, Windows and Linux.
 
 Each build carries every graphics API of its platform and uses the first one that starts on the machine, in the order of the table, while the app or its player can ask for another. Game consoles need a port in a private repository, which the engine is built to take.
 
@@ -52,27 +54,32 @@ The guide to distribution in the documentation lists the minimum versions and ho
 - 🎨 **2D rendering:** sprites, batches, shapes with smooth edges, meshes, nine-slices, cameras, parallax, render targets, custom shaders, lighting with shadows and post-processing.
 - 🧊 **3D rendering:** lit materials with textures and layers, lights with shadows, skies and image-based light, glTF 2.0 models, gaussian splats, water, vegetation, terrain, surface shaders of your own and a chain of effects of the camera.
 - 🎞️ **Animation:** frame animations, state graphs, skeletons in 2D and 3D, inverse kinematics, morph targets, tweens and timelines, particle effects and chains for procedural animation.
-- 🧱 **Physics:** bodies, joints, sensors and casts on several threads in 2D and 3D, with ropes, ragdolls, vehicles, characters, soft bodies, destructible terrain and fluids.
+- 🧱 **Physics:** bodies, joints, sensors, casts, characters, vehicles, ragdolls and fracture in 2D and 3D, with steps that end in the same state on every platform. It adds ropes, fluids and terrain that breaks in 2D, and chains, soft bodies, boats and articulations in 3D.
 - 🥽 **XR:** sessions of virtual and augmented reality, controllers and hands, anchors, layers and GUIs on panels in the world.
 - 🗺️ **Tiled maps:** every orientation, animated tiles, parallax, collision, objects and worlds.
-- 🧭 **Gameplay:** path finding, navigation meshes and crowds in 2D and 3D, spatial queries, procedural generation, behavior trees and utility AI.
-- 🧩 **UI:** themed components, focus navigation for every device, safe areas, right-to-left layouts and screen readers.
+- 🧭 **Gameplay:** path finding, navigation meshes and crowds in 2D and 3D, spatial queries, procedural generation, state machines, behavior trees, utility AI and branching conversations.
+- 🧩 **UI:** themed components, screens with stacks, tabs and sheets, focus navigation for every device, safe areas, right-to-left layouts and screen readers.
 - 🔤 **Text:** every script in both directions, distance field and bitmap fonts, rich text and localization.
 - 🔊 **Audio:** sounds, streamed music, buses, effects, positional and binaural audio in 2D and 3D and mobile audio sessions.
+- 🎬 **Video:** files that play into a texture through the decoder of the platform or of a plugin, with their sound in the mixer.
 - 🎮 **Input:** keyboard, mouse, touch, gestures, gamepads, TV remotes and the controllers of XR behind one action map.
 - 🌍 **Network:** HTTP, sockets and WebSocket connections that never block the frame, and matches of several players with rollback, replicated state or prediction, over direct connections or a dedicated server.
+- 💾 **Storage:** preferences, private files and save slots with backups, versions and migrations.
 - 📦 **Content:** models and textures prepared for the GPU of each platform, protected releases, on-demand downloads and updates that apply on the next start.
-- 🔌 **Native plugins:** Swift, Objective-C, Kotlin, Java, JavaScript and C++ behind one Lua API.
-- 🔁 **Development:** hot reload, an error screen that keeps the app alive and a debug overlay.
+- 🔌 **Plugins:** native code in Swift, Objective-C, Kotlin, Java, JavaScript and C++ behind one Lua API, and parts that add to the engine or replace what it does.
+- 🔁 **Development:** hot reload, a Lua debugger for editors, a console, an inspector, statistics, GPU captures and an error screen that keeps the app alive.
 - 🛠️ **Tools:** one command that creates, runs, checks, packages and tests apps on every platform.
 
 ## Quick start
 
-The command line of Haylen needs only [uv](https://docs.astral.sh/uv), which brings the Python it runs on, its packages and the CMake, Ninja and clang-format that the builds run, all at the versions of its lock. Building the engine needs a C++20 compiler, Apple platforms need Xcode, and Android needs the Android SDK. The command `haylen doctor` shows what this machine has and lacks for every target, and the other tools download when a build first needs them.
+The command line of Haylen needs only [uv](https://docs.astral.sh/uv), which brings the Python it runs on, its packages and the CMake, Ninja and clang-format that the builds run, all at the versions of its lock. Building the engine also needs the compiler of the platform: Xcode on macOS, Visual Studio with the C++ workload on Windows, and Clang with lld and LLVM on Linux. Android needs the Android SDK with its NDK and a JDK. The command `haylen doctor` shows what this machine has and lacks for every target. Other tools, such as Gradle and the Emscripten SDK of the web, download with the first build that needs them.
 
-The script `haylen` at the root of the repository, or `haylen.cmd` on Windows, runs the tooling through uv. From the root, create an app and run it:
+The script `haylen` at the root of the repository, or `haylen.cmd` on Windows, runs the tooling through uv. Get the repository, check the machine, create an app and run it:
 
 ```sh
+git clone https://github.com/haylen-org/haylen.git
+cd haylen
+./haylen doctor
 ./haylen app new ~/apps/my-app --name "My App" --identifier com.example.myapp
 ./haylen app run ~/apps/my-app
 ```
@@ -91,6 +98,8 @@ An app written in C++ starts the same way and goes through the same targets, wit
 ```
 
 Put the root of the repository on `PATH` to run `haylen` from any folder.
+
+The entry point of a Lua app is `source/main.lua`. The smallest one pushes a scene that draws a text in the middle of the screen, in the 1920 by 1080 units that every app designs for by default:
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
