@@ -236,16 +236,6 @@ TEST_P(PackageTest, ListsFilesRecursively) {
     EXPECT_THROW(static_cast<void>(package->listAssets("maps/../..")), std::invalid_argument);
 }
 
-TEST_P(PackageTest, NamesItsFolderOnlyWhenItReadsAFolder) {
-    const std::unique_ptr<Package> package = makePackage();
-    if (GetParam() == "directory") {
-        EXPECT_EQ(package->getDirectory(), std::filesystem::canonical(directory.getPath()));
-        return;
-    }
-
-    EXPECT_FALSE(package->getDirectory().has_value());
-}
-
 INSTANTIATE_TEST_SUITE_P(Sources, PackageTest, ::testing::Values("directory", "zipFile", "zipMemory", "memory"), PackageTest::nameSource);
 
 TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
@@ -485,11 +475,6 @@ TEST(OverlayPackageTest, ReadsReplacedFilesOverTheBaseAndHidesRemovedOnes) {
     EXPECT_EQ(overlay.getName(), "base");
     EXPECT_FALSE(overlay.isLuaBytecode("source/a.lua"));
     EXPECT_EQ(base->readText("source/a.lua"), "a");
-
-    // An overlay names the folder of the package it covers, when that package reads a folder.
-    EXPECT_FALSE(overlay.getDirectory().has_value());
-    const test::TemporaryDirectory folder;
-    EXPECT_EQ(OverlayPackage(Package::openDirectory(folder.getPath())).getDirectory(), std::filesystem::canonical(folder.getPath()));
 
     overlay.setFile("source/b.lua", test::TestFiles::bytes("back"));
     EXPECT_EQ(overlay.readText("source/b.lua"), "back");

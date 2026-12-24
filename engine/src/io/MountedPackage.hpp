@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -46,9 +45,6 @@ class MountedPackage final : public Package {
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
     [[nodiscard]] bool isLuaBytecode(std::string_view path) const override;
-    [[nodiscard]] std::optional<std::filesystem::path> getDirectory() const override {
-        return app->getDirectory();
-    }
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return app->getLocation();
     }

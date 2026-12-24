@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -30,9 +29,6 @@ class RecordingPackage final : public Package {
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override {
         return source.list(directory);
-    }
-    [[nodiscard]] std::optional<std::filesystem::path> getDirectory() const override {
-        return source.getDirectory();
     }
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return source.getLocation();

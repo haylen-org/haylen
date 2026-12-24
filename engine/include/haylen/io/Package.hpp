@@ -37,11 +37,6 @@ class Package {
     [[nodiscard]] virtual std::unique_ptr<PackageReader> openReader(std::string_view path) const = 0;
     [[nodiscard]] virtual std::vector<std::string> list(std::string_view directory) const = 0;
 
-    // The folder a package reads from, which only folder packages have.
-    [[nodiscard]] virtual std::optional<std::filesystem::path> getDirectory() const {
-        return std::nullopt;
-    }
-
     // Where a package comes from as UTF-8 text, which names an app whose `haylen.json` names no identifier: the resolved path of a folder or a zip file on disk, the address that a launched package came from, or the location that the creator of a package in memory names. The bundle of a built app has none, since the tooling writes the identifier into it.
     [[nodiscard]] virtual std::optional<std::string> getLocation() const {
         return std::nullopt;

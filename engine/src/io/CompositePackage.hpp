@@ -1,6 +1,5 @@
 #pragma once
 
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,7 +9,7 @@
 
 namespace haylen::io {
 
-// Shows several packages as one. A file that more than one layer holds comes from the last of them, so later layers patch earlier ones, and listings merge every layer. The folder and the location of the package are those of its first layer.
+// Shows several packages as one. A file that more than one layer holds comes from the last of them, so later layers patch earlier ones, and listings merge every layer. The location of the package is that of its first layer.
 class CompositePackage final : public Package {
   public:
     CompositePackage(std::string packageName, std::vector<std::shared_ptr<const Package>> packageLayers);
@@ -23,7 +22,6 @@ class CompositePackage final : public Package {
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
     [[nodiscard]] bool isLuaBytecode(std::string_view path) const override;
-    [[nodiscard]] std::optional<std::filesystem::path> getDirectory() const override;
     [[nodiscard]] std::optional<std::string> getLocation() const override;
 
   private:

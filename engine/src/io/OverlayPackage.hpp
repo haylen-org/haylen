@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -31,9 +30,6 @@ class OverlayPackage final : public Package {
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const override;
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
-    [[nodiscard]] std::optional<std::filesystem::path> getDirectory() const override {
-        return base->getDirectory();
-    }
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return base->getLocation();
     }

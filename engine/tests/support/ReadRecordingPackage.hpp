@@ -33,9 +33,6 @@ class ReadRecordingPackage final : public io::Package {
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override {
         return inner->list(directory);
     }
-    [[nodiscard]] std::optional<std::filesystem::path> getDirectory() const override {
-        return inner->getDirectory();
-    }
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return inner->getLocation();
     }
