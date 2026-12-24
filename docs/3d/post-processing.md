@@ -722,7 +722,7 @@ A material with a denoiser stops measuring once a still view gathered every patt
 
 The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views runs none of these effects, so its views draw without them, and the log says why once for each effect.
 
-A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its `getTileChanges` lists, as sentences, what it draws differently in the tiles of a [large capture](rendering.md#captures). Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
 
 ```cpp
 #include "haylen/3d/graphics/Denoiser3D.hpp"
@@ -745,6 +745,9 @@ class Haze final : public haylen::graphics3d::ViewEffect3D {
     bool render(const Surfaces& surfaces) override {
         // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer with noise that turns by surfaces.frame % kNoiseFrames, denoise them and write surfaces.indirect with denoiser.upsample, and skip the passes while denoiser.keeps(surfaces).
         return denoiser.isSettling(surfaces);
+    }
+    std::vector<std::string> getTileChanges(int) const override {
+        return {};
     }
 
   private:
