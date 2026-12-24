@@ -13,9 +13,9 @@
 #include "3d/physics/LentSoftBodyShape3D.hpp"
 #include "3d/physics/LentTrackedVehicleMotion3D.hpp"
 #include "3d/physics/LentWheeledVehicleMotion3D.hpp"
-#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/SinkList.hpp"
 
 namespace haylen::physics3d {
 

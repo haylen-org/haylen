@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
-#include "navigation/ApproachSpeed.hpp"
+#include "haylen/navigation/ApproachSpeed.hpp"
 
 namespace haylen::navigation2d::delaunay {
 

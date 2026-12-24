@@ -12,7 +12,7 @@
 #include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
-#include "navigation/ApproachSpeed.hpp"
+#include "haylen/navigation/ApproachSpeed.hpp"
 
 namespace haylen::navigation3d::recast {
 

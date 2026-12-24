@@ -8,9 +8,9 @@
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/LentCharacterMotion2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
-#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/SinkList.hpp"
 
 namespace haylen::physics2d {
 

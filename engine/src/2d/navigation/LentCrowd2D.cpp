@@ -3,8 +3,8 @@
 #include <optional>
 
 #include "2d/navigation/ContractTypes2D.hpp"
-#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/SinkList.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::navigation2d {

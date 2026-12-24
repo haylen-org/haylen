@@ -5,12 +5,12 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/SinkList.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/SinkList.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 
