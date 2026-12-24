@@ -3,11 +3,13 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/WebTransport.hpp"
@@ -33,6 +35,23 @@ namespace haylen::lua::net {
 // The WebTransport sessions of `haylen.net` with their streams, `haylen.WebTransport` and `haylen.WebTransportStream`.
 class WebTransportBinding final {
   public:
+    // What `transport:on` listens to.
+    enum class TransportEvent : std::uint8_t {
+        Connected,
+        Stream,
+        Datagram,
+        Error,
+        Closed,
+    };
+
+    // What `stream:on` listens to.
+    enum class StreamEvent : std::uint8_t {
+        Data,
+        Finished,
+        Reset,
+        Stopped,
+    };
+
     static void addFunctions(lua_State* L);
     static void install(lua_State* L);
 
@@ -79,3 +98,15 @@ class WebTransportBinding final {
 };
 
 } // namespace haylen::lua::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::net::WebTransportBinding::TransportEvent> : EnumTable<haylen::lua::net::WebTransportBinding::TransportEvent> {
+    static constexpr std::array<Entry, 5> kNames{{{"connected", Value::Connected}, {"stream", Value::Stream}, {"datagram", Value::Datagram}, {"error", Value::Error}, {"closed", Value::Closed}}};
+};
+
+template <> struct EnumNames<haylen::lua::net::WebTransportBinding::StreamEvent> : EnumTable<haylen::lua::net::WebTransportBinding::StreamEvent> {
+    static constexpr std::array<Entry, 4> kNames{{{"data", Value::Data}, {"finished", Value::Finished}, {"reset", Value::Reset}, {"stopped", Value::Stopped}}};
+};
+
+} // namespace haylen::core

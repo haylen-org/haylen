@@ -119,9 +119,9 @@ int EmbeddedRuntimeBinding::sendToHost(lua_State* L) {
 
 // Listens with `embedded.on('message', function(name, data), {owner})` to the messages of the app that runs this app, and hears none while no app does.
 int EmbeddedRuntimeBinding::onHost(lua_State* L) {
-    const auto event = lua::Stack::read<std::string_view>(L, 1);
-    if (event != "message") {
-        throw std::runtime_error(std::format("The module \"haylen.embedded\" has no event \"{}\". Its event is \"message\".", event));
+    const auto name = lua::Stack::read<std::string_view>(L, 1);
+    if (!haylen::core::EnumNames<HostEvent>::fromName(name)) {
+        throw std::runtime_error(std::format("The module \"haylen.embedded\" has no event \"{}\". Its event is \"message\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
@@ -274,9 +274,10 @@ int EmbeddedRuntimeBinding::runCommandAsync(lua_State* L) {
 // Listens with `runtime:on(event, function, {owner})` to `log`, `error`, `status`, `message`, `window` and `quit`, as the reference of `haylen.embedded` describes.
 int EmbeddedRuntimeBinding::on(lua_State* L) {
     EmbeddedRuntime& runtime = lua::Userdata::check<EmbeddedRuntime>(L, 1);
-    const auto event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "log" && event != "error" && event != "status" && event != "message" && event != "window" && event != "quit") {
-        throw std::runtime_error(std::format("The embedded app has no event \"{}\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", event));
+    const auto name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    if (!event) {
+        throw std::runtime_error(std::format("The embedded app has no event \"{}\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
@@ -285,7 +286,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
 
     // clang-format off
     haylen::core::Connection connection;
-    if (event == "log") {
+    if (event == Event::Log) {
         connection = runtime.logged.connect([function, main](const EmbeddedRuntime::LogLine& line) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -294,7 +295,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == "error") {
+    } else if (event == Event::Error) {
         connection = runtime.failed.connect([function, main](const haylen::core::AppError& error, std::string_view phase) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -303,7 +304,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == "status") {
+    } else if (event == Event::Status) {
         connection = runtime.statusChanged.connect([function, main](EmbeddedRuntime::Status value) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -312,7 +313,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == "message") {
+    } else if (event == Event::Message) {
         connection = runtime.messageReceived.connect([function, main](std::string_view name, const haylen::core::Json& data) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -321,7 +322,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == "window") {
+    } else if (event == Event::Window) {
         connection = runtime.windowRequested.connect([function, main](const EmbeddedRuntime::WindowRequests& requests) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <memory>
 
 #include "haylen/3d/navigation/Agent3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -23,6 +26,12 @@ namespace haylen::lua::navigation3d {
 // Installs the `Agent3D` class of `haylen.navigation3d`, which sends the nodes with an `agent3d` component over the meshes of their world, and gives the worlds of nodes their meshes.
 class Agent3DBinding final {
   public:
+    // What `agent:on` listens to.
+    enum class Event : std::uint8_t {
+        Arrive,
+        Link,
+    };
+
     static void install(lua_State* L);
 
     // Returns the agent of an `agent3d` component with `agent(component)`.
@@ -61,3 +70,11 @@ class Agent3DBinding final {
 };
 
 } // namespace haylen::lua::navigation3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::navigation3d::Agent3DBinding::Event> : EnumTable<haylen::lua::navigation3d::Agent3DBinding::Event> {
+    static constexpr std::array<Entry, 2> kNames{{{"arrive", Value::Arrive}, {"link", Value::Link}}};
+};
+
+} // namespace haylen::core

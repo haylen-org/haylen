@@ -748,7 +748,7 @@ int NodeBinding::nodeDestroy(lua_State* L) {
 int NodeBinding::treeOn(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    if (name != "destroyed") {
+    if (!haylen::core::EnumNames<TreeEvent>::fromName(name)) {
         throw std::runtime_error(std::format("The node tree has no event \"{}\". Its only event is \"destroyed\".", name));
     }
 

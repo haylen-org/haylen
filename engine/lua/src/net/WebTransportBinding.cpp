@@ -129,17 +129,22 @@ int WebTransportBinding::pushConnection(lua_State* L, const Listener& listener, 
 // Listens with `on(event, function)` to `connected`, `stream` (`stream`), `datagram` (`bytes`), `error` (`{code, message}`) or `closed` (`code`, `reason`), and returns a connection.
 int WebTransportBinding::onTransport(lua_State* L) {
     haylen::net::WebTransport& transport = checkTransport(L);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<TransportEvent> event = haylen::core::EnumNames<TransportEvent>::fromName(name);
+    if (!event) {
+        throw std::invalid_argument(std::format("The WebTransport session has no event \"{}\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", name));
+    }
+
     const Listener listener = readListener(L);
 
     // clang-format off
-    if (event == "connected") {
+    if (event == TransportEvent::Connected) {
         return pushConnection(L, listener, transport.opened.connect([listener] {
             listener.call([](lua_State*) { return 0; });
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "stream") {
+    if (event == TransportEvent::Stream) {
         return pushConnection(L, listener, transport.streamOpened.connect([listener](const std::shared_ptr<haylen::net::WebTransportStream>& stream) {
             listener.call([&](lua_State* state) {
                 lua::Userdata::emplace<haylen::net::WebTransportStream>(state, stream);
@@ -148,7 +153,7 @@ int WebTransportBinding::onTransport(lua_State* L) {
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "datagram") {
+    if (event == TransportEvent::Datagram) {
         return pushConnection(L, listener, transport.datagramReceived.connect([listener](std::span<const std::byte> data) {
             listener.call([&](lua_State* state) {
                 lua_pushlstring(state, reinterpret_cast<const char*>(data.data()), data.size());
@@ -157,7 +162,7 @@ int WebTransportBinding::onTransport(lua_State* L) {
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "error") {
+    if (event == TransportEvent::Error) {
         return pushConnection(L, listener, transport.failed.connect([listener](const haylen::net::Failure& failure) {
             listener.call([&](lua_State* state) {
                 Failures::push(state, failure);
@@ -166,18 +171,14 @@ int WebTransportBinding::onTransport(lua_State* L) {
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "closed") {
-        return pushConnection(L, listener, transport.closed.connect([listener](std::uint32_t code, std::string_view reason) {
-            listener.call([&](lua_State* state) {
-                lua::Stack::push(state, code);
-                lua::Stack::push(state, reason);
-                return 2;
-            });
-        }, {.owner = listener.lifetime}));
-    }
+    return pushConnection(L, listener, transport.closed.connect([listener](std::uint32_t code, std::string_view reason) {
+        listener.call([&](lua_State* state) {
+            lua::Stack::push(state, code);
+            lua::Stack::push(state, reason);
+            return 2;
+        });
+    }, {.owner = listener.lifetime}));
     // clang-format on
-
-    throw std::invalid_argument(std::format("The WebTransport session has no event \"{}\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", event));
 }
 
 int WebTransportBinding::getState(lua_State* L) {
@@ -223,11 +224,16 @@ int WebTransportBinding::reset(lua_State* L) {
 // Listens with `on(event, function)` to `data` (`bytes`), `finished`, `reset` (`code`) or `stopped` (`code`), and returns a connection.
 int WebTransportBinding::onStream(lua_State* L) {
     haylen::net::WebTransportStream& stream = checkStream(L);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<StreamEvent> event = haylen::core::EnumNames<StreamEvent>::fromName(name);
+    if (!event) {
+        throw std::invalid_argument(std::format("The WebTransport stream has no event \"{}\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", name));
+    }
+
     const Listener listener = readListener(L);
 
     // clang-format off
-    if (event == "data") {
+    if (event == StreamEvent::Data) {
         return pushConnection(L, listener, stream.received.connect([listener](std::span<const std::byte> data) {
             listener.call([&](lua_State* state) {
                 lua_pushlstring(state, reinterpret_cast<const char*>(data.data()), data.size());
@@ -236,24 +242,20 @@ int WebTransportBinding::onStream(lua_State* L) {
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "finished") {
+    if (event == StreamEvent::Finished) {
         return pushConnection(L, listener, stream.finished.connect([listener] {
             listener.call([](lua_State*) { return 0; });
         }, {.owner = listener.lifetime}));
     }
 
-    if (event == "reset" || event == "stopped") {
-        haylen::core::Signal<std::uint32_t>& ended = event == "reset" ? stream.aborted : stream.stopped;
-        return pushConnection(L, listener, ended.connect([listener](std::uint32_t code) {
-            listener.call([&](lua_State* state) {
-                lua::Stack::push(state, code);
-                return 1;
-            });
-        }, {.owner = listener.lifetime}));
-    }
+    haylen::core::Signal<std::uint32_t>& ended = event == StreamEvent::Reset ? stream.aborted : stream.stopped;
+    return pushConnection(L, listener, ended.connect([listener](std::uint32_t code) {
+        listener.call([&](lua_State* state) {
+            lua::Stack::push(state, code);
+            return 1;
+        });
+    }, {.owner = listener.lifetime}));
     // clang-format on
-
-    throw std::invalid_argument(std::format("The WebTransport stream has no event \"{}\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", event));
 }
 
 int WebTransportBinding::getId(lua_State* L) {

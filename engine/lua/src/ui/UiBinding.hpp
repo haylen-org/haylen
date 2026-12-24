@@ -2,12 +2,14 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -28,6 +30,11 @@ namespace haylen::lua::ui {
 // Installs `haylen.ui`, which mounts GUIs of components built from Lua tables, and the `Gui` class.
 class UiBinding final {
   public:
+    // What `ui.on` listens to.
+    enum class ModuleEvent : std::uint8_t {
+        Event,
+    };
+
     static void install(lua_State* L);
 
     // Calls the Lua handler a GUI declared for the event, when it has one.
@@ -176,3 +183,11 @@ class UiBinding final {
 };
 
 } // namespace haylen::lua::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ui::UiBinding::ModuleEvent> : EnumTable<haylen::lua::ui::UiBinding::ModuleEvent> {
+    static constexpr std::array<Entry, 1> kNames{{{"event", Value::Event}}};
+};
+
+} // namespace haylen::core

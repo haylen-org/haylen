@@ -1,12 +1,14 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/ConversationState.hpp"
 #include "haylen/conversation/Extensions.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Type.hpp"
@@ -32,6 +34,11 @@ namespace haylen::lua::conversation {
 // Installs `haylen.conversation` with the `Conversation` and `ConversationState` classes. Lines and choices resolve their text through the localization catalog, with the variables as the arguments of the text, and keep the key they came from.
 class ConversationBinding final {
   public:
+    // What `conversation:on` listens to.
+    enum class Event : std::uint8_t {
+        Command,
+    };
+
     static void install(lua_State* L);
     static void pushConversation(lua_State* L, std::shared_ptr<haylen::conversation::Conversation> conversation);
 
@@ -70,3 +77,11 @@ class ConversationBinding final {
 };
 
 } // namespace haylen::lua::conversation
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::conversation::ConversationBinding::Event> : EnumTable<haylen::lua::conversation::ConversationBinding::Event> {
+    static constexpr std::array<Entry, 1> kNames{{{"command", Value::Command}}};
+};
+
+} // namespace haylen::core

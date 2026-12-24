@@ -1,11 +1,13 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Type.hpp"
@@ -27,6 +29,21 @@ namespace haylen::lua::platform {
 // Installs `haylen.embedded`, which runs apps inside the app with the `EmbeddedRuntime` class, and lets an app that another app runs talk to it.
 class EmbeddedRuntimeBinding final {
   public:
+    // What `embedded.on` listens to.
+    enum class HostEvent : std::uint8_t {
+        Message,
+    };
+
+    // What `runtime:on` listens to.
+    enum class Event : std::uint8_t {
+        Log,
+        Error,
+        Status,
+        Message,
+        Window,
+        Quit,
+    };
+
     static void install(lua_State* L);
 
   private:
@@ -100,3 +117,15 @@ class EmbeddedRuntimeBinding final {
 };
 
 } // namespace haylen::lua::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::platform::EmbeddedRuntimeBinding::HostEvent> : EnumTable<haylen::lua::platform::EmbeddedRuntimeBinding::HostEvent> {
+    static constexpr std::array<Entry, 1> kNames{{{"message", Value::Message}}};
+};
+
+template <> struct EnumNames<haylen::lua::platform::EmbeddedRuntimeBinding::Event> : EnumTable<haylen::lua::platform::EmbeddedRuntimeBinding::Event> {
+    static constexpr std::array<Entry, 6> kNames{{{"log", Value::Log}, {"error", Value::Error}, {"status", Value::Status}, {"message", Value::Message}, {"window", Value::Window}, {"quit", Value::Quit}}};
+};
+
+} // namespace haylen::core

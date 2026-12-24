@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SnapshotPartProvider.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -25,6 +26,11 @@ namespace haylen::lua::nodes {
 // The parts of the trees and nodes of Lua that both dimensions share: the trees of the state, the data tables and the listeners of nodes, and the members of every tree and node, which the module of each dimension adds to its classes next to its own.
 class NodeBinding final {
   public:
+    // What `tree:on` listens to.
+    enum class TreeEvent : std::uint8_t {
+        Destroyed,
+    };
+
     // How the module of a dimension pushes and finds the userdata of its nodes and trees, which it hands over as it installs.
     struct Classes {
         void (*emplaceTree)(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
@@ -198,3 +204,11 @@ class NodeBinding final {
 };
 
 } // namespace haylen::lua::nodes
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::nodes::NodeBinding::TreeEvent> : EnumTable<haylen::lua::nodes::NodeBinding::TreeEvent> {
+    static constexpr std::array<Entry, 1> kNames{{{"destroyed", Value::Destroyed}}};
+};
+
+} // namespace haylen::core

@@ -1264,7 +1264,7 @@ int UiBinding::themeSound(lua_State* L) {
 // Calls `listener(event)` for every event of every mounted GUI with `on('event', listener[, {owner = scene}])` and returns the connection. The listener ends when its owner is released, such as a scene when it unloads, and without the option it belongs to the default owner.
 int UiBinding::on(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
-    if (name != "event") {
+    if (!haylen::core::EnumNames<ModuleEvent>::fromName(name)) {
         const std::string message = std::format("The module \"haylen.ui\" has no event \"{}\". Its only event is \"event\".", name);
         throw std::runtime_error(message);
     }

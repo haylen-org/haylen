@@ -3,9 +3,11 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/WebSocket.hpp"
 
@@ -23,6 +25,17 @@ namespace haylen::lua::net {
 // Installs `haylen.net`, which opens WebSockets and local networks, with the `WebSocket` class and the classes of the peers.
 class NetBinding final {
   public:
+    // What `socket:on` listens to.
+    enum class Event : std::uint8_t {
+        Connected,
+        Message,
+        Pong,
+        Disconnected,
+        Reconnecting,
+        Closed,
+        Error,
+    };
+
     static void install(lua_State* L);
 
   private:
@@ -51,3 +64,11 @@ class NetBinding final {
 };
 
 } // namespace haylen::lua::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::net::NetBinding::Event> : EnumTable<haylen::lua::net::NetBinding::Event> {
+    static constexpr std::array<Entry, 7> kNames{{{"connected", Value::Connected}, {"message", Value::Message}, {"pong", Value::Pong}, {"disconnected", Value::Disconnected}, {"reconnecting", Value::Reconnecting}, {"closed", Value::Closed}, {"error", Value::Error}}};
+};
+
+} // namespace haylen::core

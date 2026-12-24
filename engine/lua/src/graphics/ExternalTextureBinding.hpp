@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -23,6 +25,11 @@ namespace haylen::lua::graphics {
 // Installs the `ExternalTexture` class, the texture that a producer outside the app fills, such as a native video stream of a plugin, which keeps its texture current and announces every frame.
 class ExternalTextureBinding final {
   public:
+    // What `texture:on` listens to.
+    enum class Event : std::uint8_t {
+        Frame,
+    };
+
     static void install(lua_State* L);
 
   private:
@@ -38,3 +45,11 @@ class ExternalTextureBinding final {
 };
 
 } // namespace haylen::lua::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::graphics::ExternalTextureBinding::Event> : EnumTable<haylen::lua::graphics::ExternalTextureBinding::Event> {
+    static constexpr std::array<Entry, 1> kNames{{{"frame", Value::Frame}}};
+};
+
+} // namespace haylen::core

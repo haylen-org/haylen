@@ -54,9 +54,9 @@ int ExternalTextureBinding::getTimestamp(lua_State* L) {
 // Listens with `on('frame', function(timestamp), {owner})` to every frame the texture receives, and returns a connection. A listener with an owner ends with it, like the listeners of events and signals.
 int ExternalTextureBinding::on(lua_State* L) {
     haylen::graphics::ExternalTexture& target = lua::Userdata::check<haylen::graphics::ExternalTexture>(L, 1);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "frame") {
-        throw std::runtime_error(std::format("The external texture has no event \"{}\". Its only event is \"frame\".", event));
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    if (!haylen::core::EnumNames<Event>::fromName(name)) {
+        throw std::runtime_error(std::format("The external texture has no event \"{}\". Its only event is \"frame\".", name));
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);

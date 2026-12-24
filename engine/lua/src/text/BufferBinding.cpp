@@ -187,9 +187,9 @@ int BufferBinding::breakGroup(lua_State* L) {
 // Listens with `on('change', function[, {owner}])`, called with `{changes, kind, source, before}` after every change of the text. A listener ends with its owner, and without one it takes the default owner.
 int BufferBinding::on(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
-    const auto event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "change") {
-        throw std::runtime_error(std::format("The text buffer has no event \"{}\". Its only event is \"change\".", event));
+    const auto name = lua::Stack::read<std::string_view>(L, 2);
+    if (!haylen::core::EnumNames<Event>::fromName(name)) {
+        throw std::runtime_error(std::format("The text buffer has no event \"{}\". Its only event is \"change\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

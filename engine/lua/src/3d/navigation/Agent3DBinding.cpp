@@ -186,15 +186,16 @@ int Agent3DBinding::getId(lua_State* L) {
 
 int Agent3DBinding::on(lua_State* L) {
     const Agent3D& agent = lua::Userdata::check<Agent3D>(L, 1);
-    const auto event = lua::Stack::read<std::string>(L, 2);
-    if (event != "arrive" && event != "link") {
-        throw std::invalid_argument("An agent has no event \"" + event + "\". Listen to \"arrive\" or \"link\".");
+    const auto name = lua::Stack::read<std::string>(L, 2);
+    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    if (!event) {
+        throw std::invalid_argument("An agent has no event \"" + name + "\". Listen to \"arrive\" or \"link\".");
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    if (event == "link") {
+    if (event == Event::Link) {
         auto slot = [main, function = listener.function](const Crowd3D::LinkEntry& entry) {
             lua::Runtime::runReporting(main, [main, &function, &entry] {
                 lua::Runtime::protectedRun(main, [&function, &entry](lua_State* state) {

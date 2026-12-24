@@ -1,9 +1,12 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/ui/Model.hpp"
@@ -16,6 +19,11 @@ namespace haylen::lua::ui {
 // Installs `ui.model` and the `UiModel` class, the fields that the nodes of GUIs show and change through their `bind`, which Lua reads and writes as the fields of the object and whose changes `on('change', listener, {owner})` hears at the end of the frame.
 class ModelBinding final {
   public:
+    // What `model:on` listens to.
+    enum class Event : std::uint8_t {
+        Change,
+    };
+
     static void install(lua_State* L);
 
     // Makes a model from the table of fields at index 1 and pushes it.
@@ -42,3 +50,11 @@ template <> struct Type<haylen::ui::Model> {
 };
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ui::ModelBinding::Event> : EnumTable<haylen::lua::ui::ModelBinding::Event> {
+    static constexpr std::array<Entry, 1> kNames{{{"change", Value::Change}}};
+};
+
+} // namespace haylen::core

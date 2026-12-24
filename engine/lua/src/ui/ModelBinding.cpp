@@ -71,7 +71,7 @@ int ModelBinding::set(lua_State* L) {
 int ModelBinding::on(lua_State* L) {
     haylen::ui::Model& model = *lua::Userdata::checkShared<haylen::ui::Model>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    if (name != "change") {
+    if (!haylen::core::EnumNames<Event>::fromName(name)) {
         throw std::invalid_argument("A model of the UI has no event \"" + std::string(name) + "\". Its only event is \"change\".");
     }
 

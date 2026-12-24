@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string_view>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/text/Buffer.hpp"
 #include "runtime/Owners.hpp"
@@ -23,6 +25,11 @@ namespace haylen::lua::text {
 // Installs the `TextBuffer` class of `haylen.text`: a document with its selection and its undo history, which every edit goes through, and the `change` event that tells what each edit changed.
 class BufferBinding final {
   public:
+    // What `buffer:on` listens to.
+    enum class Event : std::uint8_t {
+        Change,
+    };
+
     static void install(lua_State* L);
 
     // Reads the list of `{from, to, text}` changes on top of the stack, made for a text of the length, as the event of a change holds them.
@@ -80,3 +87,11 @@ class BufferBinding final {
 };
 
 } // namespace haylen::lua::text
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::text::BufferBinding::Event> : EnumTable<haylen::lua::text::BufferBinding::Event> {
+    static constexpr std::array<Entry, 1> kNames{{{"change", Value::Change}}};
+};
+
+} // namespace haylen::core

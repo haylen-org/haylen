@@ -214,9 +214,9 @@ int ConversationBinding::save(lua_State* L) {
 // Listens with `state:on('command', fn, {owner})`, where `fn` receives the name and the arguments of every command, and the commands that ran before the first listener reach it at once.
 int ConversationBinding::on(lua_State* L) {
     const std::shared_ptr<haylen::conversation::ConversationState>& state = lua::Userdata::checkShared<haylen::conversation::ConversationState>(L, 1);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "command") {
-        throw std::runtime_error(std::format("The conversation has no event \"{}\". Its only event is \"command\".", event));
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    if (!haylen::core::EnumNames<Event>::fromName(name)) {
+        throw std::runtime_error(std::format("The conversation has no event \"{}\". Its only event is \"command\".", name));
     }
 
     // Without an owner the state holds the listener itself, so a listener that refers to the state never keeps it alive.

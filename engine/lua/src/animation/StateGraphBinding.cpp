@@ -2,6 +2,7 @@
 
 #include <array>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -182,15 +183,16 @@ int StateGraphBinding::clip(lua_State* L) {
 // Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner.
 int StateGraphBinding::on(lua_State* L) {
     haylen::animation::StateGraphPlayer& player = lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "stateChanged" && event != "update") {
-        throw std::runtime_error(std::format("The state graph player has no event \"{}\". Its events are \"stateChanged\" and \"update\".", event));
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    if (!event) {
+        throw std::runtime_error(std::format("The state graph player has no event \"{}\". Its events are \"stateChanged\" and \"update\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Connection connection;
-    if (event == "update") {
+    if (event == Event::Update) {
         connection = player.updating.connect([function = listener.function, main](float seconds) { notify(*function, main, seconds); }, {.owner = listener.lifetime});
     } else {
         connection = player.stateChanged.connect([function = listener.function, main](std::string_view from, std::string_view to) { notify(*function, main, from, to); }, {.owner = listener.lifetime});

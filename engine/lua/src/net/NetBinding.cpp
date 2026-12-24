@@ -115,7 +115,12 @@ int NetBinding::close(lua_State* L) {
 // A listener ends with its owner, like the listeners of events and signals, and without one it takes the default owner, which in development is the module that registers it at its top level.
 int NetBinding::on(lua_State* L) {
     haylen::net::WebSocket& target = check(L);
-    const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    if (!event) {
+        throw std::invalid_argument(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", name));
+    }
+
     luaL_checktype(L, 3, LUA_TFUNCTION);
     const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 4, {kListenerOptions}));
 
@@ -134,9 +139,9 @@ int NetBinding::on(lua_State* L) {
     // clang-format on
 
     haylen::core::Connection connection;
-    if (event == "connected") {
+    if (event == Event::Connected) {
         connection = target.opened.connect([call] { call([](lua_State*) { return 0; }); }, {.owner = lifetime});
-    } else if (event == "message") {
+    } else if (event == Event::Message) {
         // clang-format off
         connection = target.received.connect([call](std::string_view data, bool binary) {
             call([&](lua_State* state) {
@@ -146,7 +151,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "pong") {
+    } else if (event == Event::Pong) {
         // clang-format off
         connection = target.ponged.connect([call](std::string_view payload) {
             call([&](lua_State* state) {
@@ -155,7 +160,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "closed") {
+    } else if (event == Event::Closed) {
         // clang-format off
         connection = target.closed.connect([call](int code, std::string_view reason) {
             call([&](lua_State* state) {
@@ -165,7 +170,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "disconnected") {
+    } else if (event == Event::Disconnected) {
         // clang-format off
         connection = target.disconnected.connect([call](int code, std::string_view reason) {
             call([&](lua_State* state) {
@@ -175,7 +180,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "reconnecting") {
+    } else if (event == Event::Reconnecting) {
         // clang-format off
         connection = target.reconnecting.connect([call](int attempt, float delay) {
             call([&](lua_State* state) {
@@ -185,7 +190,7 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else if (event == "error") {
+    } else {
         // clang-format off
         connection = target.failed.connect([call](const haylen::net::Failure& failure) {
             call([&](lua_State* state) {
@@ -194,8 +199,6 @@ int NetBinding::on(lua_State* L) {
             });
         }, {.owner = lifetime});
         // clang-format on
-    } else {
-        throw std::invalid_argument(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", event));
     }
 
     lua::Owners::pushConnection(L, owner, std::move(connection));

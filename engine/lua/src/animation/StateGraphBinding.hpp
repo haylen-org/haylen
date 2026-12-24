@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
@@ -31,6 +34,12 @@ namespace haylen::lua::animation {
 // Installs `haylen.animation` with the `StateGraph` and `StateGraphPlayer` classes, which the animation objects of both dimensions play.
 class StateGraphBinding final {
   public:
+    // What `player:on` listens to.
+    enum class Event : std::uint8_t {
+        StateChanged,
+        Update,
+    };
+
     // Makes the target of a state graph player from the animation object at the index `object` and the options of `graph:newPlayer(object, options)` at the index `options`.
     using MakeTarget = std::shared_ptr<haylen::animation::StateGraphPlayer::Target> (*)(lua_State* L, int object, int options);
 
@@ -107,3 +116,11 @@ template <> struct Type<haylen::lua::animation::StateGraphBinding::TargetMaker> 
 };
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::animation::StateGraphBinding::Event> : EnumTable<haylen::lua::animation::StateGraphBinding::Event> {
+    static constexpr std::array<Entry, 2> kNames{{{"stateChanged", Value::StateChanged}, {"update", Value::Update}}};
+};
+
+} // namespace haylen::core
