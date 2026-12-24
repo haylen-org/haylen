@@ -718,7 +718,7 @@ local events = require('haylen.events')
 audio.setBusSession('ui', 'leave')
 
 -- A voice chat records and talks as a call while the scene lives, and the game ducks under it.
-local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = scene})
+local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = self})
 
 events.on('audioSessionChanged', function(event)
     print('The session is now', event.category, event.record, event.yield)
@@ -847,7 +847,7 @@ The microphone of the device is an optional capability, so a plugin of the micro
 local audio = require('haylen.audio')
 
 -- The plugin of the microphone asks for its permission first, through its own Lua API.
-local input = audio.openInput({processing = 'voice', owner = scene})
+local input = audio.openInput({processing = 'voice', owner = self})
 print(input.sampleRate, input.channels)
 
 -- The app hears itself, as a voice chat that checks the microphone does.

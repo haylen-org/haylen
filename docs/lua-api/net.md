@@ -659,21 +659,21 @@ The transport takes the option `lobby` with the ID of a lobby that the player en
 ```lua
 local net = require('haylen.net')
 
-local scene = {}
+local Scene = {}
 
-function scene:enter()
+function Scene:enter()
     local socket = net.connectWebSocket('wss://play.example.com')
     net.connectLobbies('my-game.Lobbies', {peer = socket:addPeer(), playerName = 'Ana', owner = self})
     self.lobby = net.hostLobby('my-game.Lobbies', {maxMembers = 4, data = {mode = 'race'}})
 end
 
-function scene:update(dt)
+function Scene:update(dt)
     if not self.peer and self.lobby.state == 'entered' then
         self.peer = net.newPeer('my-game.Lobbies', 'member', {lobby = self.lobby.id})
     end
 end
 
-return scene
+return Scene
 ```
 
 ### net.signInAsync(authenticator, options)
@@ -922,9 +922,9 @@ local net = require('haylen.net')
 
 local socket = net.connectWebSocket('ws://192.168.1.20:7400')
 local client = socket:addPeer()
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, event in ipairs(client:receive()) do
         if event.kind == 'joined' then
             print('Joined as player ' .. client.localPlayer .. '.')
@@ -932,7 +932,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ### Properties
@@ -1143,13 +1143,13 @@ Moves the clock of the network by `seconds` and hands each peer what arrived mea
 local net = require('haylen.net')
 
 local network = net.newLocalNetwork({latency = 0.05})
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     network:advance(dt)
 end
 
-return scene
+return Scene
 ```
 
 ### Properties
@@ -1348,9 +1348,9 @@ local net = require('haylen.net')
 
 local server = net.newWebSocketServer({port = 7400})
 local host = server:addPeer()
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, event in ipairs(host:receive()) do
         if event.kind == 'joined' then
             host:send(event.player, net.encodeMessagePack({welcome = true}))
@@ -1358,7 +1358,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ### Properties
@@ -1620,9 +1620,9 @@ local net = require('haylen.net')
 
 local server = net.newWebTransportServer({port = 4433, certificate = 'development'})
 local host = server:addPeer()
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, event in ipairs(host:receive()) do
         if event.kind == 'received' then
             host:send(event.player, event.data, {channel = event.channel})
@@ -1630,7 +1630,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ### server:receive()
@@ -1676,9 +1676,9 @@ Binds the socket and returns the peer of the session. The peer of a server serve
 ```lua
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local peer = session:addPeer()
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, event in ipairs(peer:receive()) do
         if event.kind == 'joined' then
             print('Playing as player ' .. peer.localPlayer .. '.')
@@ -1686,7 +1686,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ### session:receive()

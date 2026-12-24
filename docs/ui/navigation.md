@@ -75,7 +75,7 @@ ui.addNavigationEffect('drop', function(frame)
 
     local light = 1 - 0.4 * frame.distance
     return {tint = m.color(light, light, light, 1)}
-end, {owner = scene})
+end, {owner = self})
 
 stack:push(Detail(), {effect = 'drop', duration = 0.35})
 ```
@@ -232,7 +232,7 @@ ui.addPresentationStyle('tools', {
         local panel = m.rect2d(frame.safe.x + frame.safe.width - 360, frame.safe.y, 360, frame.safe.height)
         return {area = panel, surface = panel, shadow = true, backdrop = false}
     end,
-}, {owner = scene})
+}, {owner = self})
 
 ui.present(Tools(), {style = 'tools', modal = false})
 ```
@@ -283,7 +283,7 @@ Messages of one position stack without covering each other, as a list or as a de
 An app adds styles of messages of its own, such as the replies of a chat that drop in at the top end and stay until the person lets them go. A style says where its messages stack, how long they stay without an action and with one, how many show at once, whether one of a higher priority replaces the one that shows, whether they fill the width and how they round and come in, while the theme paints them like every message. [`ui.addMessageStyle`](../lua-api/ui.md#uiaddmessagestylename-style-options) adds a style from Lua, `Navigation::getMessageStyles().add` adds a `ui::MessageStyle` from C++, and a plugin of any language adds one through the service `haylen.ui.MessageStyles` of the contract. The style added last for a name answers, and a message keeps what its style said as it was shown.
 
 ```lua
-ui.addMessageStyle('chat.reply', {position = 'topEnd', duration = 0, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = scene})
+ui.addMessageStyle('chat.reply', {position = 'topEnd', duration = 0, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = self})
 ui.showMessage{style = 'chat.reply', title = 'Ana', text = 'See you at six?'}
 ```
 

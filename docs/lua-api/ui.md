@@ -5340,7 +5340,7 @@ local m = require('haylen.math')
 ui.addNavigationEffect('zoom', function(frame)
     local size = 1 - 0.1 * frame.distance
     return {scale = m.vec2(size, size), opacity = 1 - frame.distance}
-end, {owner = scene})
+end, {owner = self})
 
 stack:push(Detail(), {effect = 'zoom'})
 ```
@@ -5535,7 +5535,7 @@ ui.addPresentationStyle('inspector', {
         local panel = m.rect2d(frame.safe.x + frame.safe.width - width, frame.safe.y, width, frame.safe.height)
         return {area = panel, surface = panel, shadow = true, backdrop = frame.modal}
     end,
-}, {owner = scene})
+}, {owner = self})
 
 ui.present(Inspector(), {style = 'inspector', modal = false})
 ```
@@ -5636,10 +5636,10 @@ An unknown option raises `Unknown option "<key>".`. A wrong value raises the err
 local ui = require('haylen.ui')
 
 -- A short confirmation.
-ui.showMessage{text = 'Progress saved', tone = 'success', indicator = 'icon', owner = scene}
+ui.showMessage{text = 'Progress saved', tone = 'success', indicator = 'icon', owner = self}
 
 -- A deletion that the person may take back.
-ui.showMessage{style = 'snackbar', text = 'The map was deleted.', action = 'Undo', owner = scene, onAction = function()
+ui.showMessage{style = 'snackbar', text = 'The map was deleted.', action = 'Undo', owner = self, onAction = function()
     restoreMap()
 end}
 
@@ -5670,7 +5670,7 @@ A duration below `0` raises `The message style "<name>" needs durations of zero 
 local ui = require('haylen.ui')
 
 -- The replies of a chat drop in at the top end, one at a time, and stay until the person lets them go.
-ui.addMessageStyle('chat.reply', {position = 'topEnd', duration = 0, actionDuration = 0, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = scene})
+ui.addMessageStyle('chat.reply', {position = 'topEnd', duration = 0, actionDuration = 0, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = self})
 
 ui.showMessage{style = 'chat.reply', title = 'Ana', text = 'See you at six?', action = 'Reply', icon = 'images/ana.png'}
 ```

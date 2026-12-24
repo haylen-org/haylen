@@ -1144,7 +1144,7 @@ The options take `owner`, the owner of the request, which is the [default owner]
 ```lua
 local audio = require('haylen.audio')
 
-local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = scene})
+local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = self})
 call:disconnect()
 ```
 

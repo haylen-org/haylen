@@ -90,10 +90,10 @@ local host = server:addPeer()
 local socket = net.connectWebSocket('ws://192.168.1.20:7400')
 local client = socket:addPeer()
 
-local scene = {}
+local Scene = {}
 
 -- The server is the player 1, which a client reaches once it joined.
-function scene:update()
+function Scene:update()
     for _, event in ipairs(client:receive()) do
         if event.kind == 'joined' and event.player == 1 then
             client:send(1, net.encodeMessagePack({input = 'left'}))
@@ -134,9 +134,9 @@ local host = server:addPeer()
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
 
-local scene = {}
+local Scene = {}
 
-function scene:update()
+function Scene:update()
     for _, event in ipairs(client:receive()) do
         if event.kind == 'joined' and event.player == 1 then
             client:send(1, net.encodeMessagePack({input = 'left'}), {channel = 'unreliable'})
@@ -300,9 +300,9 @@ socket:on('message', function(text)
     session:signal(message.from, message.signal)
 end)
 
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, item in ipairs(session:receive()) do
         if item.kind == 'signal' then
             socket:send(json.encode({to = item.player, signal = item.text}))
@@ -314,7 +314,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ```cpp
@@ -351,9 +351,9 @@ local net = require('haylen.net')
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', serverPlayer = 1})
 local peer = session:addPeer(2)
 local joined = false
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, item in ipairs(session:receive()) do
         print('The session ended: ' .. item.text)
     end
@@ -372,7 +372,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ```cpp
@@ -410,9 +410,9 @@ local server = net.newWebTransportServer({host = '0.0.0.0', port = 4433, certifi
 local peer = server:addPeer()
 print('Trust ' .. server.certificateHash .. ' on port ' .. server.port .. '.')
 
-local scene = {}
+local Scene = {}
 
-function scene:update(dt)
+function Scene:update(dt)
     for _, item in ipairs(server:receive()) do
         print('The server failed: ' .. item.text)
     end
@@ -424,7 +424,7 @@ function scene:update(dt)
     end
 end
 
-return scene
+return Scene
 ```
 
 ```cpp
