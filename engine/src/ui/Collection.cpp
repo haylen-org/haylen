@@ -1617,7 +1617,7 @@ bool Collection::takeLift(Context& context) {
     return true;
 }
 
-// The drag of the UI keeps the item in the hand while the content scrolls under it. A list moves its item along its axis alone.
+// The drag of the UI keeps the item in the hand while the content scrolls under it, until the person puts it back. A list moves its item along its axis alone.
 void Collection::holdLift(Context& context) {
     const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
     math::Vec2 position = pointer;
@@ -1626,10 +1626,13 @@ void Collection::holdLift(Context& context) {
     }
 
     const math::Vec2 home = getItemRect(lift->index).getMin();
-    context.getDrag().hold(*this, {.source = getId(), .item = lift->item}, {.backend = context.getBackend(), .start = lift->start, .position = position, .home = home});
-    context.carryItem();
-
     opening.reset();
+    if (!context.getDrag().hold(*this, {.source = getId(), .item = lift->item}, {.backend = context.getBackend(), .start = lift->start, .position = position, .home = home})) {
+        finishLift(context);
+        return;
+    }
+
+    context.carryItem();
     if (const std::optional<std::size_t> target = findItemAt(pointer); target && *target != lift->index) {
         opening = Opening{.from = lift->index, .to = *target};
     }
@@ -1719,7 +1722,7 @@ bool Collection::takeCarry(Context& context, const CollectionCell& cell) {
         return false;
     }
 
-    drag.carry({.source = getId(), .item = cell.item});
+    drag.carry(*this, {.source = getId(), .item = cell.item});
     context.emit(*this, DragStarted{.item = cell.item, .index = cell.index + 1});
     return true;
 }

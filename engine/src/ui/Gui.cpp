@@ -16,6 +16,7 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Model.hpp"
 #include "haylen/ui/PropertyReader.hpp"
@@ -190,6 +191,12 @@ void Gui::adopt(Component& component) {
         component.handle = nodes.add(component);
     }
 
+    if (const auto left = std::ranges::find_if(departing, [&component](const Component* gone) { return gone->key == component.key && &gone->getKindDescriptor() == &component.getKindDescriptor(); }); left != departing.end()) {
+        component.departure = std::move((*left)->departure);
+        component.departure->drag->handOver(**left, component);
+        departing.erase(left);
+    }
+
     component.nodeTable = &nodes;
     component.motions = motions.get();
     component.changedNodes = &changedNodes;
@@ -214,6 +221,10 @@ void Gui::release(Component& component) {
     component.saveKeptState(state);
     if (!state.isEmpty()) {
         states.save(component.key, std::move(state));
+    }
+
+    if (component.departure != nullptr) {
+        departing.push_back(&component);
     }
 
     keepPointed(component);
@@ -694,6 +705,7 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     }
 
     pointed.clear();
+    departing.clear();
     states.clear();
     component.invalidate(Invalidation::kStructure | Invalidation::kAccessibility);
     ids = std::move(remainingIds);
@@ -705,6 +717,7 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     if (delivery) {
         for (const auto& child : leaving) {
             collectLostPresses(*child, unmounts);
+            collectDragEnds(*child, unmounts);
             collectUnmounts(*child, unmounts);
         }
     }
@@ -760,6 +773,7 @@ void Gui::attach(Delivery handler) {
 EventQueue Gui::detach(Context& context) {
     checkLiving();
     EventQueue unmounts(registry.getTypes());
+    collectDragEnds(*root, unmounts);
     collectUnmounts(*root, unmounts);
     {
         const EventScope scope(context, events);
@@ -781,6 +795,17 @@ void Gui::collectLostPresses(Component& component, EventQueue& found) {
 
     for (const auto& child : component.getChildren()) {
         collectLostPresses(*child, found);
+    }
+}
+
+// What left a node by drag and drop ends its way with the node, so no target takes it later, and the node hears of its drop only here when the app removed it for the drop.
+void Gui::collectDragEnds(Component& component, EventQueue& found) {
+    if (std::optional<Component::DragEnded> ended = component.endDeparture()) {
+        found.push(component.getId(), std::move(*ended));
+    }
+
+    for (const auto& child : component.getChildren()) {
+        collectDragEnds(*child, found);
     }
 }
 

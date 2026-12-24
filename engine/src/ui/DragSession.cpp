@@ -8,8 +8,12 @@
 
 namespace haylen::ui {
 
-void DragSession::hold(const Component& source, const PayloadView& value, const Pull& pull) {
-    if (!isPulling(source, value.item)) {
+bool DragSession::hold(const Component& source, const PayloadView& value, const Pull& pull) {
+    if (refused && dragging == &pull.backend) {
+        return false;
+    }
+
+    if (!isDragged() || !isFrom(value.source, value.item)) {
         grab = pull.start - pull.home;
     }
 
@@ -29,6 +33,8 @@ void DragSession::hold(const Component& source, const PayloadView& value, const 
     released = false;
     delivered = false;
     returning = false;
+    refused = false;
+    return true;
 }
 
 void DragSession::release(math::Vec2 pressPosition) noexcept {
@@ -40,13 +46,14 @@ void DragSession::release(math::Vec2 pressPosition) noexcept {
     releasing = true;
 }
 
-void DragSession::carry(const PayloadView& value) {
+void DragSession::carry(const Component& source, const PayloadView& value) {
     payload.type.assign(value.type);
     payload.source.assign(value.source);
     payload.item.assign(value.item);
     payload.image.assign(value.image);
     start = {};
     position = {};
+    holder = &source;
     device = Device::Focus;
     active = true;
     held = false;
@@ -58,6 +65,27 @@ void DragSession::carry(const PayloadView& value) {
 
 void DragSession::cancel() noexcept {
     active = false;
+}
+
+void DragSession::handOver(const Component& from, const Component& to) noexcept {
+    if (holder == &from) {
+        holder = &to;
+    }
+}
+
+void DragSession::forget(const Component& source) noexcept {
+    if (holder == &source) {
+        active = false;
+        returning = false;
+        holder = nullptr;
+    }
+}
+
+void DragSession::putBack() noexcept {
+    if (isDragged() && !released) {
+        refused = true;
+        finish();
+    }
 }
 
 void DragSession::finish() noexcept {
@@ -87,6 +115,8 @@ void DragSession::advance(const Backend& backend, float delta, bool reducedMotio
         return;
     }
 
+    const ScrollArbiter::Press& press = backend.getScrollArbiter().getPress();
+    refused = refused && press.down;
     if (returning) {
         offset = offset * std::exp(-kReturnSpeed * delta);
         returning = !reducedMotion && offset.getLengthSquared() > kReturnedDistance * kReturnedDistance;
@@ -96,7 +126,6 @@ void DragSession::advance(const Backend& backend, float delta, bool reducedMotio
         return;
     }
 
-    const ScrollArbiter::Press& press = backend.getScrollArbiter().getPress();
     const bool lifted = !released && press.lifted;
     if (lifted && !releasing) {
         position = backend.getPointer().getLastPosition();

@@ -12,7 +12,7 @@ ui.list{id = 'stall', draggable = true, minHeight = 160, items = fruit, onDrop =
 ui.slotGrid{id = 'crate', columns = 3, slots = slots, onDrop = move}
 ui.card{id = 'bin', accepts = {'item'}, style = {dropTarget = {background = 'dangerBackground'}},
     onDrop = function(event) remove(event.source, event.sourceItem) end}
-ui.card{id = 'stone', draggable = true, dragType = 'rock'}  -- Only the quarry accepts a rock.
+ui.card{id = 'stone', draggable = true, dragType = 'rock', onDragEnd = function(event) tell(event.item, event.dropped) end}  -- Only the quarry accepts a rock.
 ui.card{id = 'quarry', accepts = {'rock'}, onDragEnter = glow, onDragLeave = dim, onDrop = land}]]
 
 DragDrop.names = {apple = 'Apple', fish = 'Fish', gem = 'Gem', star = 'Star', coin = 'Coin', key = 'Key'}
@@ -106,22 +106,27 @@ function DragDrop:enter()
     local function move(event)
         self:move(event)
     end
+    local function ended(event)
+        if not event.dropped then
+            self:status('Nothing took it, so it goes back to its place.')
+        end
+    end
     -- The lists keep room for four rows, so an item also drops under the last row, and into a list that lost every row.
     local listHeight = ui.themeMetric('listRowHeight') * 4
     self:frame{
-        hint = 'Drag fruit between the stall, the basket and the crate, or into the bin. The stone only drops in the quarry. With keys, a gamepad or a remote, Enter or the south button picks up and drops, and Escape puts back.',
+        hint = 'Drag fruit between the stall, the basket and the crate, or into the bin. The stone only drops in the quarry. With keys, a gamepad or a remote, Enter or the south button picks up and drops. Escape puts back what you carry or drag.',
         code = DragDrop.code,
         focus = 'stall',
         content = {layout.columns{
             justify = 'center',
-            layout.section('Stall', {width = layout.grown(280), ui.list{id = 'stall', draggable = true, minHeight = listHeight, items = self:items('stall'), onDrop = move}}),
-            layout.section('Basket', {width = layout.grown(280), ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move}}),
-            layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move}}),
+            layout.section('Stall', {width = layout.grown(280), ui.list{id = 'stall', draggable = true, minHeight = listHeight, items = self:items('stall'), onDrop = move, onDragEnd = ended}}),
+            layout.section('Basket', {width = layout.grown(280), ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move, onDragEnd = ended}}),
+            layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move, onDragEnd = ended}}),
             layout.section('Yard', {ui.column{gap = 16,
                 ui.card{id = 'bin', width = layout.grown(200), minHeight = layout.grown(96), accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
                     self:remove(event)
                 end, ui.label{text = 'Bin', font = 'button'}, ui.label{text = 'Takes every item.', color = 'textMuted'}},
-                ui.card{id = 'stone', width = layout.grown(150), minHeight = layout.grown(72), draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
+                ui.card{id = 'stone', width = layout.grown(150), minHeight = layout.grown(72), draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', onDragEnd = ended, ui.label{text = 'Stone', font = 'button'}},
                 ui.card{id = 'quarry', width = layout.grown(200), minHeight = layout.grown(96), accepts = {'rock'}, accessibilityLabel = 'Quarry', style = {dropTarget = {background = 'successBackground'}},
                     onDragEnter = function() self:status('The quarry is ready for the stone.') end,
                     onDragLeave = function() self:status('The stone left the quarry.') end,

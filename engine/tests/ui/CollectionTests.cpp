@@ -29,6 +29,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/ScrollArbiter.hpp"
 
@@ -654,10 +655,13 @@ TEST_F(CollectionTest, ReordersWhereAFingerLifts) {
     EXPECT_EQ(findLastEvent("reorder").value, (core::Json{{"item", "i2"}, {"from", 2}, {"to", 5}}));
 }
 
-// The items open the place under the one in the hand, and stay where they are once the app moved the item there.
+// The items open the place under the one in the hand, and stay where they are once the app moved the item there, in both directions of reading.
 TEST_F(CollectionTest, OpensThePlaceWhereTheLiftedItemLands) {
-    for (const std::string layout : {"", R"("layout": "grid", "lanes": 3, )"}) {
-        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "reorderable": true, )" + layout + R"("types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+    const std::string shelf = R"("axis": "horizontal", "width": 1000, )";
+    const std::string grid = R"("layout": "grid", "lanes": 3, )";
+    const std::string mirrored = R"("direction": "rightToLeft", )";
+    for (const std::string& layout : {std::string(), shelf, shelf + mirrored, grid, grid + mirrored}) {
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "reorderable": true, )" + layout + R"("types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "width": 150, "height": 60}}}})");
         Collection& list = gui->getCollection("list");
         const auto source = show(list, makeItems(20));
         std::vector<math::Vec2> places;
@@ -665,7 +669,7 @@ TEST_F(CollectionTest, OpensThePlaceWhereTheLiftedItemLands) {
             places.push_back(getItemBounds(list, index).getMin());
         }
 
-        const math::Vec2 drop = getItemBounds(list, 4).getCenter() - math::Vec2{0.0F, 10.0F};
+        const math::Vec2 drop = getItemBounds(list, 4).getCenter();
         touch(platform::Event::Type::TouchBegan, 1, getItemBounds(list, 1).getCenter());
         frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
         touch(platform::Event::Type::TouchMoved, 1, drop);
@@ -689,6 +693,38 @@ TEST_F(CollectionTest, OpensThePlaceWhereTheLiftedItemLands) {
         getUi().unmount(*gui);
         clearEvents();
     }
+}
+
+// A finger that moves an item over ten thousand others, whose places open and close under it, allocates nothing that the same finger over nothing does not.
+TEST_F(CollectionTest, MovesALiftedItemWithoutAllocating) {
+    // clang-format off
+    const auto measure = [this](math::Vec2 start) {
+        const auto wander = [this, start] {
+            for (int step = 0; step < 120; ++step) {
+                touch(platform::Event::Type::TouchMoved, 1, start + math::Vec2{0.0F, static_cast<float>(step < 60 ? step : 120 - step) * 5.0F});
+                frames();
+            }
+        };
+
+        touch(platform::Event::Type::TouchBegan, 1, start);
+        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        wander();
+        const test::AllocationTracker tracker;
+        wander();
+        return tracker.getTotal();
+    };
+    // clang-format on
+    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "id": "list", "width": 400, "height": 600}]})");
+    const math::Vec2 start = getBounds(*plain, "list").getMin() + math::Vec2{200.0F, 130.0F};
+    const std::size_t without = measure(start);
+    touch(platform::Event::Type::TouchEnded, 1, start);
+    getUi().unmount(*plain);
+
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "width": 400, "height": 600, "gap": 0, "reorderable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+    show(gui->getCollection("list"), makeItems(10000));
+    stopRecording();
+    EXPECT_EQ(measure(start), without);
+    EXPECT_TRUE(getUi().getDrag().isDragged());
 }
 
 // The finger that lifted an item leaves for a gesture of the system, so the list keeps its order.

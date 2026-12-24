@@ -61,6 +61,12 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
     cancelPressed = activeAtEnd == 0 && active == 0 && keys.isPressed(NavigationInput::Action::Cancel);
     const bool accept = keys.isPressed(NavigationInput::Action::Accept);
 
+    // Cancel first puts back what the pointer drags, whatever else it would close.
+    if (drag.isDragged() && keys.isPressed(NavigationInput::Action::Cancel)) {
+        drag.putBack();
+        cancelPressed = false;
+    }
+
     // A tab that a native view hands back moves on from its node, or as the Tab key does when its node was no target.
     if (const std::optional<std::pair<TargetId, bool>> handed = std::exchange(pendingTab, std::nullopt)) {
         const Target* named = find(drawn, handed->first);
@@ -497,7 +503,7 @@ void FocusNavigator::hold(const Target* focused) {
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
     focusedPane = focused != nullptr ? focused->pane : std::nullopt;
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect2D{};
-    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
+    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isActive() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
 }

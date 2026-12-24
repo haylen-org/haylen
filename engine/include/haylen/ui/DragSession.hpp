@@ -48,15 +48,24 @@ class DragSession final {
         math::Vec2 home;
     };
 
-    // Keeps the drag of the pointer while the press of its source holds it in every frame, and lets go of it where the press ended. Holding the same payload again allocates nothing.
-    void hold(const Component& source, const PayloadView& value, const Pull& pull);
+    // Keeps the drag of the pointer while the press of its source holds it in every frame, and lets go of it where the press ended. Holding the same payload again allocates nothing. Returns whether the pointer drags it, which it no longer does once the person put the payload back until it presses again.
+    [[nodiscard]] bool hold(const Component& source, const PayloadView& value, const Pull& pull);
     void release(math::Vec2 pressPosition) noexcept;
 
     // Starts to carry a payload through the focus.
-    void carry(const PayloadView& value);
+    void carry(const Component& source, const PayloadView& value);
 
     // Ends the drag without a drop, such as when cancel puts a carried payload back or its source stops drawing.
     void cancel() noexcept;
+
+    // A node that its GUI built again takes over what left the node before it.
+    void handOver(const Component& from, const Component& to) noexcept;
+
+    // Lets go of a node that leaves for good: what left it moves no longer, so no target takes it.
+    void forget(const Component& source) noexcept;
+
+    // Puts back what the pointer drags while its press still holds it, such as once Escape goes down.
+    void putBack() noexcept;
 
     // Ends the drag that the pointer of a backend makes, such as once its surface stops drawing.
     void leave(const Backend& backend) noexcept;
@@ -95,6 +104,16 @@ class DragSession final {
 
     // How far an entry of a source lies from the place it left while the pointer drags it, by the point that the press went down on, and while it glides back, or nothing for any other entry.
     [[nodiscard]] std::optional<math::Vec2> findOffset(const Component& source, std::string_view item) const noexcept;
+
+    // Whether a payload that moves left this node.
+    [[nodiscard]] bool isHeldBy(const Component& source) const noexcept {
+        return active && holder == &source;
+    }
+
+    // Whether a target took the entry of a node that moved last.
+    [[nodiscard]] bool isTaken(std::string_view source, std::string_view item) const noexcept {
+        return delivered && payload.source == source && payload.item == item;
+    }
 
     // Whether the payload left a node, or one entry of a node.
     [[nodiscard]] bool isFrom(std::string_view source) const noexcept {
@@ -140,6 +159,7 @@ class DragSession final {
     bool released = false;
     bool delivered = false;
     bool returning = false;
+    bool refused = false;
 };
 
 } // namespace haylen::ui

@@ -2919,9 +2919,10 @@ Every node with an `id` can be dragged with `draggable = true` and can take what
 - The mouse and a pen drag a node once they move past the slop of the [gesture arena](../ui/pointer.md#the-gesture-arena), and a finger once it held the node for the theme `longPressDuration`, since a finger that moves at once scrolls. The node follows the pointer above every GUI, held by the point that the press landed on also while the area around it scrolls, and drops where the pointer lets go. What no node takes glides back to its place, or is back at once with the reduced motion of the system. A drag whose press the system takes away, such as for its own swipe to the home screen, or that the window that loses the focus ends, drops nowhere.
 - A dragged node near an end of a `scroll` or a `collection` scrolls that area, faster the closer it gets.
 - The keyboard, gamepads, remotes and screen readers carry a node. Accept, or the activate action of a screen reader, picks the focused node up, the focus moves, and accept drops it on a node that accepts its type. Accept on the carried node, or `uiCancel`, puts it back, and a node whose `accepts` does not name its type keeps it carried.
+- The action `uiCancel`, such as Escape, also puts back what the pointer drags, before it closes anything.
 - A node that drags or takes payloads takes the focus itself, and the [states](#styles) `dragging` and `dropTarget` style the node that is dragged and the node that a payload it accepts lies over.
 
-The nodes only report the move with `dragEnter`, `dragOver`, `dragLeave` and `drop`, so the app moves its own data. A payload of a type that no node under it accepts drops nowhere.
+The nodes only report the move with `dragEnter`, `dragOver`, `dragLeave`, `drop` and the `dragEnd` of the source, so the app moves its own data. A payload of a type that no node under it accepts drops nowhere.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4509,6 +4510,7 @@ A collection with `reorderable = true` lets the player move its items. It report
 - Near an end, the item scrolls the view, faster the closer it gets. It scrolls the `scroll` around a collection that shows all its items.
 - The pointer starts a lift from any part of a cell, also from a control inside it, which then does not report its press.
 - The keyboard, gamepads and remotes move the items of interactive cells. Accept on the item pressed last picks it up, so the first accept presses an item and the second one picks it up. The focus moves to another item, and accept there drops it. Accept on the carried item, or `uiCancel`, puts it back.
+- The action `uiCancel`, such as Escape, also puts back the item that the pointer holds. The event `dragEnd` tells the end of every lift, with `dropped` as `true` when the collection reported a `reorder`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5230,6 +5232,7 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `dragOver` | `x`, `y` (numbers) | The pointer moved a payload that the node accepts over it. |
 | `dragLeave` | none | The payload left the node without dropping on it. |
 | `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
+| `dragEnd` | `type`, `item` (strings), `dropped` (boolean) | What left the node by drag and drop ended its way, or the item that a reorderable collection moves. The value `item` is the entry that left, which is the id of a node that drags itself, and `dropped` tells whether a target took it, or whether the collection reported a `reorder`. It comes once for each drag, after the `drop` of the target, for the pointer, the keyboard, gamepads, remotes and screen readers alike, also when the player puts the payload back and when the node or its GUI leaves. |
 
 Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 

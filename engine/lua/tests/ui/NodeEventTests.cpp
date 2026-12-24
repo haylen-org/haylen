@@ -356,6 +356,35 @@ TEST_F(NodeEventTest, HandsTheDropsOfANodeToLua) {
     EXPECT_EQ(getFixture().lua("return table.concat(page:get('mailbox').accepts, ' ')"), "mail");
 }
 
+// An app that removes the source as it takes the drop still hears that the way of the source ended in a drop.
+TEST_F(NodeEventTest, TellsTheEndOfADragWhoseSourceTheDropRemoves) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{padding = 20, gap = 20,
+            ui.column{id = 'desk',
+                ui.card{id = 'letter', width = 120, height = 80, draggable = true, dragType = 'mail',
+                    onDragEnd = function(event) heard[#heard + 1] = 'end:' .. event.type .. ':' .. event.item .. ':' .. tostring(event.dropped) end},
+            },
+            ui.card{id = 'mailbox', width = 200, height = 120, accepts = {'mail'}, onDrop = function(event)
+                heard[#heard + 1] = 'drop:' .. event.source
+                event.gui:replaceChildren('desk', {})
+            end},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    getFixture().lua("page:command('letter', 'focus')");
+    frames(2);
+    key(haylen::input::Key::Enter);
+    getFixture().lua("page:command('mailbox', 'focus')");
+    frames(2);
+    key(haylen::input::Key::Enter);
+    frames(3);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "drop:letter end:mail:letter:true");
+}
+
 // A click reaches a C++ listener by its type and a Lua handler as the table of its fields, and once both heard a few clicks, a click costs no allocation more than a click on an empty spot.
 TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     // clang-format off

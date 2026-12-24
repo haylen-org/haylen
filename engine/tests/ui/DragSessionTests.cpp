@@ -1,13 +1,16 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -45,6 +48,12 @@ class DragSessionTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::size_t countDrops() const {
         return static_cast<std::size_t>(std::ranges::count(getEventNames(), "basket:drop"));
+    }
+
+    // Checks that the stall told as many ends of drags as expected, and what the last one told.
+    void expectDragEnds(std::ptrdiff_t count, bool dropped) const {
+        EXPECT_EQ(std::ranges::count(getEventNames(), "stall:dragEnd"), count);
+        EXPECT_EQ(findLastEvent("dragEnd").value, (core::Json{{"type", "item"}, {"item", "apple"}, {"dropped", dropped}}));
     }
 
     std::shared_ptr<Gui> gui;
@@ -134,6 +143,105 @@ TEST_F(DragSessionTest, KeepsTheNodeInTheHandWhileTheAreaScrolls) {
     frames(30);
     ASSERT_LT(getBounds(*gui, "rest").y, place.getBottom() - 50.0F);
     EXPECT_NEAR(getBounds(*gui, "letter").getCenter().y, end.y, 20.0F);
+}
+
+// Escape puts the row back while the button of the mouse is still down, so the release drops nothing.
+TEST_F(DragSessionTest, PutsBackWhatTheMouseDragsWithEscape) {
+    pointer(platform::Event::Type::MouseMove, getFirstRow("stall"));
+    frames();
+    pointer(platform::Event::Type::MouseDown, getFirstRow("stall"));
+    frames();
+    pointer(platform::Event::Type::MouseMove, getFirstRow("basket"));
+    frames(2);
+    ASSERT_TRUE(getUi().getDrag().isDragged());
+
+    key(input::Key::Escape);
+    frames(2);
+    EXPECT_FALSE(getUi().getDrag().isActive());
+    pointer(platform::Event::Type::MouseUp, getFirstRow("basket"));
+    frames(3);
+    EXPECT_EQ(countDrops(), 0U);
+
+    drag(getFirstRow("stall"), getFirstRow("basket"));
+    frames();
+    EXPECT_EQ(countDrops(), 1U);
+}
+
+// The source hears the end of every way once: a drop, a finger that the system takes, a row that the focus put back, a row that the mouse grabs again while it still glides back and a GUI that leaves with the row in the hand.
+TEST_F(DragSessionTest, TellsTheSourceTheEndOfEachDragOnce) {
+    gui->listen("stall", Component::Notice::DragEnd, true);
+    carryToBasket();
+    touch(platform::Event::Type::TouchEnded, 1, getFirstRow("basket"));
+    frames(6);
+    expectDragEnds(1, true);
+
+    carryToBasket();
+    touch(platform::Event::Type::TouchCancelled, 1, getFirstRow("basket"));
+    frames(6);
+    expectDragEnds(2, false);
+
+    gui->command(getUi().getContext(), "stall", "focus", core::Json::object());
+    frames(2);
+    key(input::Key::Enter);
+    key(input::Key::Enter);
+    ASSERT_TRUE(getUi().getDrag().isCarried());
+    key(input::Key::Escape);
+    frames(3);
+    expectDragEnds(3, false);
+
+    pointer(platform::Event::Type::MouseMove, getFirstRow("stall"));
+    frames();
+    pointer(platform::Event::Type::MouseDown, getFirstRow("stall"));
+    frames();
+    pointer(platform::Event::Type::MouseMove, getFirstRow("basket"));
+    frames(2);
+    key(input::Key::Escape);
+    pointer(platform::Event::Type::MouseUp, getFirstRow("basket"));
+    frames(2);
+    expectDragEnds(4, false);
+    ASSERT_TRUE(getUi().getDrag().isReturning());
+    drag(getFirstRow("stall"), getFirstRow("basket"), 1);
+    frames(6);
+    expectDragEnds(5, true);
+
+    carryToBasket();
+    getUi().unmount(*gui);
+    frames(3);
+    expectDragEnds(6, false);
+}
+
+// A source that the app removes ends what the focus carries from it, so no target takes it later, and what glides back to it.
+TEST_F(DragSessionTest, EndsWhatLeftASourceThatTheAppRemoves) {
+    getUi().unmount(*gui);
+    gui = mount(R"({"kind": "column", "children": [{"kind": "column", "id": "desk", "children": [{"kind": "card", "id": "letter", "width": 120, "height": 80, "draggable": true}]}, {"kind": "card", "id": "mailbox", "width": 200, "height": 120, "accepts": ["item"]}]})");
+    gui->listen("letter", Component::Notice::DragEnd, true);
+    gui->listen("mailbox", Component::Notice::Drop, true);
+    gui->command(getUi().getContext(), "letter", "focus", core::Json::object());
+    frames(2);
+    key(input::Key::Enter);
+    ASSERT_TRUE(getUi().getDrag().isCarried());
+
+    gui->replaceChildren("desk", core::Json::array());
+    EXPECT_FALSE(getUi().getDrag().isActive());
+    gui->command(getUi().getContext(), "mailbox", "focus", core::Json::object());
+    frames(2);
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "letter:dragEnd"), 1);
+    EXPECT_EQ(findLastEvent("dragEnd").value.at("dropped"), false);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "mailbox:drop"), 0);
+
+    // A node built again under the same id takes over what glides back, and none is left to hold it once the node goes.
+    const core::Json letter = core::Json::parse(R"([{"kind": "card", "id": "letter", "width": 120, "height": 80, "draggable": true}])");
+    gui->replaceChildren("desk", letter);
+    frames(2);
+    const math::Vec2 place = getBounds(*gui, "letter").getCenter();
+    drag(place, place + math::Vec2{600.0F, 0.0F});
+    ASSERT_TRUE(getUi().getDrag().isReturning());
+    gui->replaceChildren("desk", letter);
+    EXPECT_TRUE(getUi().getDrag().isReturning());
+    gui->replaceChildren("desk", core::Json::array());
+    EXPECT_FALSE(getUi().getDrag().isReturning());
 }
 
 // The pointer of the screen alone moves what it drags, whatever the pointers of a surface that shows beside it do.

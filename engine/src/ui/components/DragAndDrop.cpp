@@ -24,12 +24,14 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     // A drag carries the node and the entry it left while the press of the entry holds it. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
     const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
     const bool dragging = common.draggable && press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
-    if (dragging && press->down) {
-        drag.hold(component, payload, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = bounds.getMin()});
-        context.carryItem();
-        result.dragged = true;
-    } else if (dragging) {
+    if (dragging && !press->down) {
         drag.release(press->position);
+    } else if (dragging) {
+        result.dragged = drag.hold(component, payload, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = bounds.getMin()});
+    }
+
+    if (result.dragged) {
+        context.carryItem();
     }
 
     result.lifted = drag.findOffset(component, entry);
@@ -46,7 +48,7 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     result.hovering = received.hovering;
     result.dropped = received.dropped;
     if (activated && !carried && common.draggable) {
-        drag.carry(payload);
+        drag.carry(component, payload);
         result.picked = true;
     }
 

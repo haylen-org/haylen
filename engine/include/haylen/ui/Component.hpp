@@ -70,6 +70,7 @@ namespace haylen::ui {
 class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
+class DragSession;
 class EventQueue;
 class GuiInspector;
 class InputContext;
@@ -207,6 +208,7 @@ class Component {
         DragOver,
         DragLeave,
         Drop,
+        DragEnd,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -420,6 +422,19 @@ class Component {
 
         static void describe(core::TypeBuilder<Dropped>& builder) {
             builder.name("ComponentDropped").category(core::TypeDescriptor::Category::Event).field<&Dropped::type>("type").field<&Dropped::source>("source").field<&Dropped::sourceItem>("sourceItem").field<&Dropped::x>("x").field<&Dropped::y>("y");
+        }
+    };
+
+    // What left the node by drag and drop, or an item that a collection reorders, ended its way: its type, the entry that left, which is the id of a node that drags itself, and whether a target took it. The pointer that lets go over nothing, a cancel and a source that leaves end it without a target.
+    struct DragEnded {
+        static constexpr std::string_view kName = "dragEnd";
+
+        std::string type;
+        std::string item;
+        bool dropped = false;
+
+        static void describe(core::TypeBuilder<DragEnded>& builder) {
+            builder.name("ComponentDragEnded").category(core::TypeDescriptor::Category::Event).field<&DragEnded::type>("type").field<&DragEnded::item>("item").field<&DragEnded::dropped>("dropped");
         }
     };
 
@@ -1021,8 +1036,8 @@ class Component {
     [[nodiscard]] bool isPointerOver() const noexcept {
         return pointerState.isOver();
     }
-    [[nodiscard]] static constexpr std::uint16_t toBit(Notice notice) noexcept {
-        return static_cast<std::uint16_t>(1U << static_cast<unsigned>(notice));
+    [[nodiscard]] static constexpr std::uint32_t toBit(Notice notice) noexcept {
+        return 1U << static_cast<unsigned>(notice);
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
         return (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
@@ -1031,6 +1046,15 @@ class Component {
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
     [[nodiscard]] std::optional<math::Vec2> followDrag(Context& context);
     void followDrop(Context& context, const math::Rect2D& bounds);
+
+    // Remembers what left the node until it is back or taken, and reports the end of its way once.
+    void followDeparture(Context& context);
+
+    // Returns the end of the way of what left the node, or nothing once it was told.
+    [[nodiscard]] std::optional<DragEnded> tellDragEnd();
+
+    // Ends the way of what left a node that stops drawing or leaves its GUI, which the caller reports.
+    [[nodiscard]] std::optional<DragEnded> endDeparture();
     void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
     [[nodiscard]] static std::string_view getButtonName(int button);
@@ -1193,10 +1217,19 @@ class Component {
     // Whether the node drew and did not hear yet that it stopped drawing.
     bool drawsNow = false;
     double hoverStarted = -1.0;
-    std::uint16_t listening = 0;
+    std::uint32_t listening = 0;
 
     // Whether a payload that the node accepts lay over it in the last frame.
     bool dragOver = false;
+
+    // The entry that drag and drop takes away from the node, with the drag of the UI, which holds the node until then, and whether the node told its end.
+    struct Departure {
+        DragSession* drag = nullptr;
+        std::string item;
+        bool told = false;
+    };
+
+    std::unique_ptr<Departure> departure;
 
     // The elements that the app describes for what the node draws itself, made the first time it describes some.
     std::shared_ptr<DrawnElements> drawnElements;
@@ -1257,7 +1290,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 16> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}}};
+    static constexpr std::array<Entry, 17> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}}};
 };
 
 } // namespace haylen::core

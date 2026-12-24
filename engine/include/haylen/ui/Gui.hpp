@@ -312,6 +312,7 @@ class Gui final {
 
     static void collectLostPresses(Component& component, EventQueue& found);
     static void collectUnmounts(Component& component, EventQueue& found);
+    static void collectDragEnds(Component& component, EventQueue& found);
     static void collectShared(Component& component, std::vector<Component*>& found);
 
     // Hands the new children of a node the places of the children of their keys that leave, and keeps the children that leave with a look to disappear to until they disappeared.
@@ -355,6 +356,9 @@ class Gui final {
     // The nodes that left under a pointer, until the nodes that take their places take the handles by which the pointers find them, and the nodes that took one since the GUI last drew.
     std::vector<Pointed> pointed;
     std::vector<NodeHandle> pointing;
+
+    // The nodes that left while drag and drop took something away from them, until the nodes that take their places take it over.
+    std::vector<Component*> departing;
     std::vector<NodeHandle> changedNodes;
     std::vector<NodeHandle> remaking;
 

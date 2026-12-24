@@ -39,6 +39,10 @@
 namespace haylen::ui {
 
 Component::~Component() {
+    if (departure != nullptr) {
+        departure->drag->forget(*this);
+    }
+
     if (motions != nullptr) {
         motions->release(*this);
     }
@@ -87,7 +91,7 @@ bool Component::takeNamedAction(InputContext& input, const ActionEvent& event) {
 }
 
 void Component::setListening(Notice notice, bool value) noexcept {
-    listening = value ? listening | toBit(notice) : listening & static_cast<std::uint16_t>(~toBit(notice));
+    listening = value ? listening | toBit(notice) : listening & ~toBit(notice);
 }
 
 void Component::describe(KindBuilder<Component>& builder) {
@@ -148,7 +152,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
-    builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>();
+    builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -1172,6 +1176,8 @@ void Component::draw(Context& context) {
         followDrop(context, bounds);
     }
 
+    followDeparture(context);
+
     // The states the node gathered while it drew pick its style, which it records its paint with, over the roles of the text of the style it drew its children with.
     commitInteraction(context, firstTarget);
     styled -= popText(context);
@@ -1497,9 +1503,11 @@ std::optional<math::Vec2> Component::followDrag(Context& context) {
     }
 
     const math::Rect2D home = layoutBounds.translated(context.getTranslation() + transform->offset);
-    drag.hold(*this, {.type = common.dragType, .source = id, .item = id}, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = home.getMin()});
-    context.carryItem();
-    addInteraction(InteractionState::State::Dragging);
+    if (drag.hold(*this, {.type = common.dragType, .source = id, .item = id}, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = home.getMin()})) {
+        context.carryItem();
+        addInteraction(InteractionState::State::Dragging);
+    }
+
     return drag.findOffset(*this, id);
 }
 
@@ -1523,7 +1531,7 @@ void Component::followDrop(Context& context, const math::Rect2D& bounds) {
     }
 
     if (activated && common.draggable && !drag.isActive()) {
-        drag.carry({.type = common.dragType, .source = id, .item = id});
+        drag.carry(*this, {.type = common.dragType, .source = id, .item = id});
         addInteraction(InteractionState::State::Dragging);
         return;
     }
@@ -1564,6 +1572,44 @@ void Component::followDrop(Context& context, const math::Rect2D& bounds) {
 
     dragOver = false;
     drag.takeDrop();
+}
+
+// What glides back holds the node until it lies in its place, although the node told its end before, and a new drag that starts meanwhile has an end of its own.
+void Component::followDeparture(Context& context) {
+    DragSession& drag = context.getDrag();
+    const bool away = drag.isHeldBy(*this);
+    if (departure != nullptr && (!away || departure->told || drag.getPayload().item != departure->item)) {
+        if (std::optional<DragEnded> ended = tellDragEnd()) {
+            context.emit(*this, std::move(*ended));
+        }
+
+        if (away || !drag.isReturning()) {
+            departure.reset();
+        }
+    }
+
+    if (away && departure == nullptr) {
+        departure = std::make_unique<Departure>(Departure{.drag = &drag, .item = drag.getPayload().item});
+    }
+}
+
+std::optional<Component::DragEnded> Component::tellDragEnd() {
+    if (std::exchange(departure->told, true) || !isListening(Notice::DragEnd)) {
+        return std::nullopt;
+    }
+
+    return DragEnded{.type = common.dragType, .item = departure->item, .dropped = departure->drag->isTaken(id, departure->item)};
+}
+
+std::optional<Component::DragEnded> Component::endDeparture() {
+    if (departure == nullptr) {
+        return std::nullopt;
+    }
+
+    std::optional<DragEnded> ended = tellDragEnd();
+    departure->drag->forget(*this);
+    departure.reset();
+    return ended;
 }
 
 std::optional<FocusDirection> Component::takeFocusDirection(Context& context) const {
@@ -1762,15 +1808,14 @@ void Component::releasePictures() noexcept {
     paintDirty = paintDirty || released;
 }
 
-// A node that stops drawing lets go of the pictures it painted and of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
+// A node that stops drawing lets go of the pictures it painted and of the pointer, so a hover or a press never stays on while it is hidden, and puts back what left it by drag and drop, so nothing drops a payload whose source is gone.
 void Component::stopDrawing(Context& context) {
     drawsNow = false;
     drawingStopped(context);
     releasePictures();
 
-    DragSession& drag = context.getDrag();
-    if (!id.empty() && drag.isCarried() && drag.isFrom(id)) {
-        drag.cancel();
+    if (std::optional<DragEnded> ended = endDeparture()) {
+        context.emit(*this, std::move(*ended));
     }
 
     dragOver = false;
