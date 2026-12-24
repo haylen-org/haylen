@@ -104,7 +104,7 @@ haylen app run samples/games/raft-rumble --target web --open --with-server
 
 | Option | Meaning |
 | --- | --- |
-| `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. |
+| `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. A target that runs on this machine, such as `player`, `macos`, `web` or `server`, takes none. |
 | `--watch` | The watch that the watch app of a [companion](../tools/distribution.md#companion-apps) installs on, by an identifier that `haylen devices` lists. The watch paired with the simulator or the iPhone otherwise, or on Android the only Wear OS watch that adb reaches. |
 | `--host` | The address that the development server, and the server of a web page, listen on, `127.0.0.1` by default. An address that is not one of this machine fails the command before it builds. For an Apple device, the development server listens on the address of this machine on the CoreDevice tunnel of the device unless `--host` names one. |
 | `--port` | The port of the development server and of a web page, `8000` by default, or the next free one of the ten after it, which the command says. The command takes its ports before it builds and keeps them for the builds that a native change makes, so a port that `--port` names and something else uses fails the command at once. |

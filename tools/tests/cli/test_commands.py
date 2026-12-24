@@ -91,7 +91,7 @@ class CommandsTest:
 
         def describe(self) -> PlatformDescription:
             description = super().describe()
-            return replace(description, operations=description.operations | {Operation.RUN})
+            return replace(description, operations=description.operations | {Operation.RUN, Operation.DEVICES})
 
         def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
             return ("x86_64",) if device == "phone" else None
@@ -322,6 +322,14 @@ class CommandsTest:
         for words in (["--device", "phone"], ["--device", "tablet"], ["--device", "phone", "--architecture", "arm64"]):
             CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", *words])
         assert [product.request.architectures for product in CommandsTest.RunningBackend.launched] == [("x86_64",), None, ("arm64",)]
+
+    def test_a_run_refuses_a_device_for_a_target_of_this_machine(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.ServingBackend])
+        with pytest.raises(UnsupportedTargetError, match=re.escape('The target "server" runs on this machine, so "app run" takes no "--device" for it. Name the target of the device with "--target"')):
+            CommandsTest.run(session, ["app", "run", str(app), "--target", "server", "--device", "emulator-5554"])
 
     def test_hands_the_words_after_the_separator_to_the_app_and_refuses_them_where_no_app_starts(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

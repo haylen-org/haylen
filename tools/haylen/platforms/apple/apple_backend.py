@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping
 
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
@@ -151,6 +152,14 @@ class AppleBackend(PlatformBackend):
 
     def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
         return ApplePrebuild(self.context).build(request)
+
+    def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
+        """A run on this Mac takes no device, and the default architectures of every other target hold what its devices run."""
+        if device is not None and ApplePlatform.named(target).runs_on_mac:
+            raise UnsupportedTargetError(
+                f'The target "{target}" runs on this Mac, so "app run" takes no "--device" for it. Name the target of the device, such as "ios-simulator" or "ios", or leave out "--device".'
+            )
+        return None
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.prepared.product.target_name))

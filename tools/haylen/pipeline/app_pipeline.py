@@ -11,6 +11,7 @@ from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
@@ -178,10 +179,15 @@ class AppPipeline:
         return report
 
     def run_request(self, request: ProductRequest, device: str | None) -> ProductRequest:
-        """The request of `app run`, which builds for the device that the app plays on unless the request names its architectures, through the backend of the target when it runs apps."""
+        """The request of `app run`, which builds for the device that the app plays on unless the request names its architectures, through the backend of the target when it runs apps. A backend that lists no devices plays the app on this machine, so it takes none."""
+        entry = self.registry.entry_for(request.target, Operation.RUN)
+        if device is not None and Operation.DEVICES not in entry.description.operations:
+            raise UnsupportedTargetError(
+                f'The target "{request.target}" runs on this machine, so "app run" takes no "--device" for it. Name the target of the device with "--target", such as "ios-simulator" or "android", or leave out "--device".'
+            )
         if request.architectures is not None:
             return request
-        architectures = self.target_backend(request.target, Operation.RUN).run_architectures(request.target, device)
+        architectures = entry.backend.run_architectures(request.target, device)
         return dataclasses.replace(request, architectures=architectures)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
