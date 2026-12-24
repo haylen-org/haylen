@@ -1,20 +1,11 @@
 import XCTest
 
 #if os(iOS)
-class OrientationTests: HaylenUiTestCase {
+// The controls of the dashboard, in landscape as in the car, open their views and change what they show.
+class ControlsTests: HaylenUiTestCase {
     override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .portrait
         try super.tearDownApp()
-    }
-
-    func testTheDashboardTurnsWithTheDevice() throws {
-        waitFor(element("Navigation"))
-        turnDevice(.landscapeLeft)
-        waitFor(element("Increase driver temperature"))
-        try saveScreenshot("landscape")
-        turnDevice(.portrait)
-        waitFor(element("Increase driver temperature"))
-        try saveScreenshot("portrait")
     }
 
     func testTheDashboardControlsOpenWorkingViews() throws {

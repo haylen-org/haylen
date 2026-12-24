@@ -48,7 +48,7 @@ The sample owns all its data. The road scene, GPS map, battery, climate, instrum
 | `layout.lua`, `cluster.lua`, `panels.lua`, `map.lua` | Instrument placement, gauge and road, cards, projected city and route. |
 | `controls.lua`, `console.lua`, `media.lua` | Retained controls, in-dash tabs and local audio. |
 | `tour.lua` | Automatic checks for route transitions, regeneration, climate, cruise, trip reset, dock navigation and media state. The headless player starts the tour automatically. |
-| `ui-tests/apple/OrientationTests.swift` | Captures the iOS app in both orientations and exercises the map, climate, music, phone, trip and driving settings with touch. |
+| `ui-tests/apple/ControlsTests.swift` | Exercises the map, climate, music, phone, trip and driving settings of the iOS app with touch. |
 
 ## Style guide
 

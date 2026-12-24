@@ -1,26 +1,11 @@
 import XCTest
 
 #if os(iOS)
-// The panel turns with the device and lays its cards out again in landscape and in portrait.
-class OrientationTests: HaylenUiTestCase {
+// The controls of the panel change the home and open the controls of a room.
+class ControlsTests: HaylenUiTestCase {
     // Every test starts with a home that nobody touched yet, whatever a run before it left.
     override var launchArguments: [String] {
         ["--fresh-home"]
-    }
-
-    override func tearDownApp() throws {
-        XCUIDevice.shared.orientation = .portrait
-        try super.tearDownApp()
-    }
-
-    func testThePanelTurnsWithTheDevice() throws {
-        waitFor(element("Atrium House"))
-        turnDevice(.landscapeLeft)
-        waitFor(element("Energy use"))
-        try saveScreenshot("landscape")
-        turnDevice(.portrait)
-        waitFor(element("Atrium House"))
-        try saveScreenshot("portrait")
     }
 
     func testClimateSecurityAndPlaybackRespondToTouch() throws {

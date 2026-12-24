@@ -45,7 +45,7 @@ The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa 
 
 ## Verify
 
-The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking, device controls and the requests of a watch. The iOS tests exercise touch, capture both orientations and check that the home stays as the person left it, which the Android test checks too. The tests of watchOS and Wear OS turn lights on and off from the watch while the app of the phone is closed. They run on the watch paired with the phone, as [the UI tests of watches](../../../docs/tools/testing.md#watches) describe.
+The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking, device controls and the requests of a watch. The iOS tests exercise touch and check that the home stays as the person left it, which the Android test checks too. The tests of watchOS and Wear OS turn lights on and off from the watch while the app of the phone is closed. They run on the watch paired with the phone, as [the UI tests of watches](../../../docs/tools/testing.md#watches) describe.
 
 ```sh
 haylen app test samples/apps/smart-home --target ios-simulator
