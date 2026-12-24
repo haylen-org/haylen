@@ -31,7 +31,7 @@ FirstPerson.touchReach = 90
 FirstPerson.lookLimit = 1.2
 
 -- The floor the walker keeps to, as close to the walls as the near plane lets the eyes come.
-FirstPerson.walkArea = m.box3d({-2.15, FirstPerson.eyeHeight, -2.65}, {2.8, FirstPerson.eyeHeight, 4.5})
+FirstPerson.walkArea = m.box3d({-2.15, FirstPerson.eyeHeight, -2.65}, {2.8, FirstPerson.eyeHeight, 4.55})
 
 -- Where the back of the tool sits in front of the eyes, and how the tool turns toward the middle of the view and up.
 FirstPerson.toolAt = m.vec3(0.17, -0.115, -0.3)
@@ -158,10 +158,9 @@ function FirstPerson:show(mode)
 end
 
 -- Every press of the mouse or a finger belongs to the walk and the look: a finger in the left third of the view walks like a stick, and any other press looks around.
-function FirstPerson:press(ray, pane, phase)
-    local x, y, touch = FirstPerson.pointer()
+function FirstPerson:press(_, _, phase, x, y)
     if phase == 'began' then
-        local walks = touch and x < self.stage.x + self.stage.width / 3
+        local walks = input.lastDevice() == 'touch' and x < self.stage.x + self.stage.width / 3
         self.touchPress = {x = x, y = y, lastX = x, lastY = y, walks = walks}
         return true
     end
@@ -178,16 +177,6 @@ function FirstPerson:press(ray, pane, phase)
     end
     press.lastX, press.lastY = x, y
     return true
-end
-
--- Where the pointer is, the first finger on the screen or else the mouse, and whether it is a finger.
-function FirstPerson.pointer()
-    local touches = input.touches()
-    if #touches > 0 then
-        return touches[1].x, touches[1].y, true
-    end
-    local x, y = input.mousePosition()
-    return x, y, false
 end
 
 -- Turns the eyes by the amounts in radians, to the right and down.
@@ -230,10 +219,11 @@ function FirstPerson:place(stepped)
     end
 end
 
--- How far the eyes stand from the nearer wall.
+-- How far the eyes stand from the nearest wall.
 function FirstPerson:wallDistance()
     local area = FirstPerson.walkArea
-    return math.min(self.walker.z - area.min.z, self.walker.x - area.min.x) + 0.15
+    local at = self.walker
+    return math.min(at.x - area.min.x, area.max.x - at.x, at.z - area.min.z, area.max.z - at.z) + 0.15
 end
 
 -- The card follows the place of the eyes, the field of view of the tool and the view it draws in, written again only when a value it shows changes.
