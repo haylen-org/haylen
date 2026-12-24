@@ -171,7 +171,7 @@ class FrameComposer final : public debug::StatsSource {
     // The algorithms that sort, sum and count the numbers of storage buffers with dispatches of the frame.
     [[nodiscard]] GpuAlgorithms& getAlgorithms() noexcept;
 
-    // Draws a pass over an image in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
+    // Draws a pass over an image in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that fails before them still draws them, and one that is dropped or whose GPU device was lost draws none. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
     // Takes the simulation further in every frame until it is ready, which a simulation asks for while a program of it compiles or its steps wait for one.
@@ -236,7 +236,7 @@ class FrameComposer final : public debug::StatsSource {
     // Drops the frame that waits, such as when its app stops before the frame around it rendered.
     void dropFrame() noexcept;
 
-    // Runs the queued work, the passes over images, the dispatches and the writes that the app asked for since the last frame, with the reads of buffers and textures and the compressions that wait, in a frame of the GPU that draws no entry and presents nothing, for an update whose frame does not draw. A composer that joins another one leaves its work to the next frame of that one. Does nothing while no work waits. Throws what a pass or a dispatch throws, and the frame then ends without the others.
+    // Runs the queued work, the passes over images, the dispatches and the writes that the app asked for since the last frame, with the reads of buffers and textures and the compressions that wait, in a frame of the GPU that draws no entry and presents nothing, for an update whose frame does not draw. A composer that joins another one leaves its work to the next frame of that one. Does nothing while no work waits. Throws what a pass or a dispatch throws, once the others ran.
     void submitWork();
 
     // Drops the queued work, such as when the GPU device was lost with what it would have changed.
