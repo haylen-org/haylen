@@ -134,17 +134,20 @@ TEST_F(VectorImageTest, LaysGradientsOutInTheBoundingBoxOfTheirShape) {
 // A drawing program leaves hidden shapes in documents, such as the background of a logo, which stay hidden like the shapes that display none.
 TEST_F(VectorImageTest, LeavesOutTheShapesThatAreHidden) {
     // clang-format off
-    const haylen::graphics::Image raster = parse(R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="30" height="10">
-        <rect x="0" y="0" width="30" height="10" fill="#FFFFFF" visibility="hidden"/>
+    const haylen::graphics::Image raster = parse(R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10">
+        <rect x="0" y="0" width="40" height="10" fill="#FFFFFF" visibility="hidden"/>
         <rect x="10" y="0" width="10" height="10" fill="#FFFFFF" style="visibility: collapse"/>
         <g display="none"><rect x="20" y="0" width="10" height="10" fill="#FFFFFF"/></g>
+        <g display="none"><rect x="20" y="0" width="10" height="10" fill="#FFFFFF" visibility="visible"/></g>
+        <g visibility="hidden"><rect x="30" y="0" width="5" height="10" fill="#FFFFFF"/><rect x="35" y="0" width="5" height="10" fill="#FF0000" visibility="visible"/></g>
         <rect x="0" y="0" width="5" height="10" fill="#FF0000"/>
     </svg>)svg")
                                                .rasterize(1.0F);
     // clang-format on
     EXPECT_EQ(raster.getPixel(2, 5), haylen::math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(raster.getPixel(37, 5), haylen::math::Color::fromHex(0xFF0000FFU));
 
-    for (const int x : {8, 15, 25}) {
+    for (const int x : {8, 15, 25, 32}) {
         EXPECT_EQ(raster.getPixel(x, 5).a, 0.0F) << "x " << x;
     }
 }

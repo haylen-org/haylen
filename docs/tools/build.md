@@ -954,7 +954,7 @@ Box2D restores a world from a snapshot by freeing every array, set, tree and sol
 
 #### nanosvg-visibility.patch
 
-NanoSVG hides the shapes whose `display` is `none`, but draws those whose `visibility` is `hidden` or `collapse`. A drawing program may leave such a hidden background behind a logo, which the vector images of the engine and the SVG pictures of the UI would then show. The patch hides those shapes too.
+NanoSVG hides the shapes whose `display` is `none`, but draws those whose `visibility` is `hidden` or `collapse`. A drawing program may leave such a hidden background behind a logo, which the vector images of the engine and the SVG pictures of the UI would then show. The patch hides those shapes too. As SVG defines it, a shape inside a hidden group shows again when its own `visibility` is `visible`, while a group whose `display` is `none` hides everything in it.
 
 #### nanosvg-bounding-box-gradients.patch
 

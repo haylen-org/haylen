@@ -1,13 +1,33 @@
 --- a/src/nanosvg.h
 +++ b/src/nanosvg.h
-@@ -1868,6 +1868,10 @@
+@@ -445,6 +445,7 @@
+ 	char hasFill;
+ 	char hasStroke;
+ 	char visible;
++	char hidden;
+     unsigned char paintOrder;
+ } NSVGattrib;
+ 
+@@ -1045,7 +1046,7 @@
+ 	}
+ 
+ 	// Set flags
+-	shape->flags = (attr->visible ? NSVG_FLAGS_VISIBLE : 0x00);
++	shape->flags = (attr->visible && !attr->hidden ? NSVG_FLAGS_VISIBLE : 0x00);
+ 
+ 	// Add to tail
+ 	if (p->image->shapes == NULL)
+@@ -1868,6 +1869,13 @@
  		if (strcmp(value, "none") == 0)
  			attr->visible = 0;
  		// Don't reset ->visible on display:inline, one display:none hides the whole subtree
 +
 +	} else if (strcmp(name, "visibility") == 0) {
++		// A shape inside a hidden group shows again once it is visible itself
 +		if (strcmp(value, "hidden") == 0 || strcmp(value, "collapse") == 0)
-+			attr->visible = 0;
++			attr->hidden = 1;
++		else if (strcmp(value, "visible") == 0)
++			attr->hidden = 0;
  
  	} else if (strcmp(name, "fill") == 0) {
  		if (strcmp(value, "none") == 0) {
