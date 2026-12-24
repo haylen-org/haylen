@@ -53,6 +53,13 @@ struct RendererState3D {
         std::vector<std::uint64_t> programs{};
     };
 
+    // The capture that draws: its number, the number of the tile that it draws, which the view of that tile holds too, and the time that the shader of the sky and the wind of the clouds read in every tile, since the world runs on between them.
+    struct CapturedSky {
+        std::uint64_t id = 0;
+        std::uint64_t tile = 0;
+        std::optional<double> time{};
+    };
+
     RendererState3D(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
 
     [[nodiscard]] const Mesh3D& getDrawMesh(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) const noexcept;
@@ -140,7 +147,10 @@ struct RendererState3D {
     // Whether the shader packages of 3D finished reading, and whether a view or a capture of this frame waited for them.
     bool shadersRead = false;
     Renderer3D::Stats stats;
+
+    // The numbers that stand for the views of captures, picks and preparations, each taken once.
     std::uint64_t captureNumber = 0;
+    CapturedSky capturedSky;
 };
 
 } // namespace haylen::graphics3d

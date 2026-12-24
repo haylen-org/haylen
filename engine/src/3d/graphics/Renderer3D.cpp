@@ -322,9 +322,6 @@ struct Renderer3D::State {
         std::vector<std::string> changes{};
         CaptureCallback done{};
         core::Lifetime owner{};
-
-        // The time that the shader of the sky and the wind of the clouds read in every tile, since the world runs on between them.
-        std::optional<double> skyTime{};
     };
 
     // The view block that the masks of a view draw through: the block of the view, or the block of both eyes for the first eye of a pair that draws in one pass of two views, with the matrix from the world to clip space of the first eye, and the depth of the surfaces of the view, which tells the ones in sight.
@@ -1042,7 +1039,7 @@ struct Renderer3D::State {
     void startAdaptation();
     void takeAdaptation();
     void noteUses() noexcept;
-    void drawSky(SkyJob& job, graphics::FrameSource& source);
+    void drawSkyFaces(SkyJob& job, graphics::FrameSource& source);
     static void giveSky(const SkyJob& job);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
@@ -9743,7 +9740,7 @@ bool Renderer3D::State::holdsSkyTime(const ViewState3D& view) const noexcept {
 }
 
 bool Renderer3D::State::drawsCapture(const ViewState3D& view) const noexcept {
-    return view.capture != 0 && !captures.empty() && captures.front().number == view.capture;
+    return view.capture != 0 && shared.capturedSky.tile == view.capture;
 }
 
 double Renderer3D::State::findSkyTime(const ViewState3D& view, double now) {
@@ -9755,11 +9752,11 @@ double Renderer3D::State::findSkyTime(const ViewState3D& view, double now) {
         return view.skyTime;
     }
 
-    CaptureJob& job = captures.front();
-    if (!job.skyTime) {
-        job.skyTime = now;
+    if (!shared.capturedSky.time) {
+        shared.capturedSky.time = now;
     }
-    return *job.skyTime;
+
+    return *shared.capturedSky.time;
 }
 
 void Renderer3D::State::takeEnvironment(ViewState3D& view) {
@@ -11026,6 +11023,11 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         return;
     }
 
+    if (shared.capturedSky.id != job.id) {
+        shared.capturedSky = {.id = job.id};
+    }
+
+    shared.capturedSky.tile = job.number;
     static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
     const bool measures = job.step == CaptureStep::Measure;
     const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
@@ -11647,7 +11649,7 @@ void Renderer3D::State::noteUses() noexcept {
 }
 
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and they draw again in every frame until one drew all of them whole.
-void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
+void Renderer3D::State::drawSkyFaces(SkyJob& job, graphics::FrameSource& source) {
     static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
@@ -12364,7 +12366,7 @@ void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
     }
 
     try {
-        drawSky(skies.front(), source);
+        drawSkyFaces(skies.front(), source);
     } catch (const std::invalid_argument& error) {
         const SkyCallback done = std::move(skies.front().done);
         skies.erase(skies.begin());
