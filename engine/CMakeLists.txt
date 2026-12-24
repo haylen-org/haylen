@@ -1993,6 +1993,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LodPrograms3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/MarchingMesh3D.cpp
+    src/3d/graphics/MaskDrawer3D.cpp
     src/3d/graphics/Material3D.cpp
     src/3d/graphics/MaterialFile3D.cpp
     src/3d/graphics/MaterialGraph3D.cpp
