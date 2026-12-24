@@ -60,7 +60,7 @@ struct Quality3D {
         friend bool operator==(const LightProbes&, const LightProbes&) = default;
     };
 
-    // The volumes of voxels that the effects of the views read the light of the world from: the voxels along the width and the depth of each of their levels, a multiple of 16 from `kMinResolution` to `kMaxResolution`, whose height takes half as many, and the blocks of 8 voxels on a side with surfaces that a frame fills, from 1 to `kMaxBlocks`. A volume takes 9 MiB at 64 voxels, 29 MiB at 96 and 69 MiB at 128, and more blocks in a frame bring a change of the world into it sooner.
+    // The volumes of voxels that the effects of the views read the light of the world from: the voxels along the width and the depth of each of their levels, a multiple of 16 from `kMinResolution` to `kMaxResolution`, whose height takes half as many, and the blocks of 8 voxels on a side with surfaces that a frame fills, from 1 to `kMaxBlocks`. A volume takes 11 MiB at 64 voxels, 35 MiB at 96 and 84 MiB at 128, and more blocks in a frame bring a change of the world into it sooner.
     struct Voxels {
         static constexpr std::array<std::string_view, 2> kKeys{"resolution", "blocksPerFrame"};
         static constexpr int kStep = 16;
