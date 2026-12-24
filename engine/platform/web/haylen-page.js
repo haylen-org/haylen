@@ -4701,7 +4701,7 @@ class HaylenNativeViews {
     // Makes a view in the window of the output that shows its GUI, or of the page for the output 0.
     create(id, plugin, name, params, mode, interaction, focusable, cutouts, output) {
         this.cutouts = cutouts;
-        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, host: this.findWindow(output), stream: null, view: null, box: null, wrapper: null, before: null, after: null, leaving: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
+        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, host: this.findWindow(output), stream: null, view: null, late: false, box: null, wrapper: null, before: null, after: null, leaving: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
         if (HaylenNativeViews.kModes[mode] === "stream") {
             entry.stream = this.takeStream(plugin);
         }
@@ -4741,6 +4741,11 @@ class HaylenNativeViews {
         entry.view = view ?? {};
         if (HaylenNativeViews.kModes[entry.mode] === "layered") {
             this.mount(entry);
+        }
+
+        // The node may have changed its parameters while the factory still ran, which made the view with the ones before.
+        if (entry.late) {
+            entry.view.setParams?.(entry.params);
         }
 
         this.report(entry.id, HaylenNativeViews.kEvents.ready, { name: entry.stream === null ? "" : entry.stream.name });
@@ -4880,6 +4885,7 @@ class HaylenNativeViews {
         const entry = this.views.get(id);
         if (entry !== undefined) {
             entry.params = JSON.parse(params);
+            entry.late = entry.view === null;
             entry.view?.setParams?.(entry.params);
         }
     }
