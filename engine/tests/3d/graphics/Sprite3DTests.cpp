@@ -89,7 +89,7 @@ TEST_F(Sprite3DTest, KeepsTrimmedFramesInPlace) {
 // A crowd of one sheet shares its material and its quad, so another frame changes only the numbers of its instance, and a sprite with another look takes a material of its own.
 TEST_F(Sprite3DTest, SharesTheMaterialAndTheQuadOfASheet) {
     const std::shared_ptr<Sprite3D> first = add({.texture = sheet, .frame = {.source = {0.0F, 0.0F, 16.0F, 16.0F}}});
-    static_cast<void>(add({.texture = sheet, .frame = {.source = {16.0F, 0.0F, 16.0F, 16.0F}}, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}));
+    static_cast<void>(add({.texture = sheet, .frame = {.source = {16.0F, 0.0F, 16.0F, 16.0F}}, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .billboard = {.pickable = true}}));
     static_cast<void>(add({.texture = sheet, .frame = {.source = {0.0F, 0.0F, 16.0F, 16.0F}}, .billboard = {.lit = true}}));
 
     const RenderWorld3D::Instances instances = world.getInstances();

@@ -28,6 +28,7 @@ Billboard3D BillboardKit3D::keepSurface(const Billboard3D& billboard) noexcept {
     kept.castsShadows = Billboard3D{}.castsShadows;
     kept.receivesShadows = Billboard3D{}.receivesShadows;
     kept.visible = Billboard3D{}.visible;
+    kept.pickable = Billboard3D{}.pickable;
     return kept;
 }
 
