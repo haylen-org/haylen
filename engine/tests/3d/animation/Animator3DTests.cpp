@@ -19,6 +19,7 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
+#include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
@@ -148,6 +149,23 @@ class Animator3DTest : public ::testing::Test {
         }
 
         bool overshoots = false;
+    };
+
+    // A modifier of an app that takes itself out of its animator and then raises the foot by a meter.
+    class LeavingModifier final : public SkeletonModifier3D {
+      public:
+        LeavingModifier(Animator3D holding, std::string held) : animator(std::move(holding)), name(std::move(held)) {}
+
+        void bind(const Skeleton3D&) override {}
+
+        void apply(ModifierPose3D& pose) override {
+            animator.removeModifier(name);
+            pose.setLocal(2, {.position = {0.0F, 1.0F, 0.0F}});
+        }
+
+      private:
+        Animator3D animator;
+        std::string name;
     };
 
     // The result of a call of the contract, which is `HAYLEN_RESULT_OK` for a call that did not fail.
@@ -1037,6 +1055,17 @@ TEST_F(Animator3DTest, MovesItsPoseThroughItsSkeletonModifiersByTheirWeights) {
     animator.removeModifier("leg");
     EXPECT_NEAR(footOf(animator).y, 0.0F, 1e-4F);
     EXPECT_TRUE(animator.getModifiers().empty());
+}
+
+// A modifier of an app that raises the foot and takes itself out runs to its end over a pose that still stands, and the animator keeps the pose of its clips.
+TEST_F(Animator3DTest, GivesThePoseBackOnceAModifierTakesItselfOut) {
+    Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
+    animator.setSkeleton(leg());
+    animator.addModifier("step", std::make_shared<LeavingModifier>(animator, "step"));
+    app.frames(2, 1.0 / 60.0);
+    EXPECT_EQ(app.engine().getError(), nullptr);
+    EXPECT_TRUE(animator.getModifiers().empty());
+    EXPECT_NEAR(footOf(animator).y, 0.0F, 1e-6F);
 }
 
 TEST_F(Animator3DTest, ReachesATargetInTheWorldFromACharacterThatTurnsAndScalesUnevenly) {

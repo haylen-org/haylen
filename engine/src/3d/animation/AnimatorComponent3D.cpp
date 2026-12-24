@@ -131,6 +131,10 @@ void AnimatorComponent3D::runModifiers(Modifiers& modifiers, ModifierPose3D::Sur
     around.tree = &animator.node.getTree();
     const float deltaSeconds = modifiers.deltaSeconds;
     for (const Modifiers::Running& running : modifiers.running) {
+        // A modifier may run code of the app, which may end the animator or give it another skeleton, whose bones the modifiers after it are bound to.
+        if (modifiers.animator == nullptr || !animator.pose || animator.pose->getSkeletonPointer() != modifiers.pose->getSkeletonPointer()) {
+            return;
+        }
         if (running.weight <= 0.0F) {
             continue;
         }
@@ -158,7 +162,12 @@ void AnimatorComponent3D::publishModifiers(Modifiers& modifiers) {
         return;
     }
 
+    // The last modifier that left while the modifiers ran gave the pose back as the clips wrote it.
     const std::span<const math::Transform3D> moved = modifiers.pose->getLocalTransforms();
+    if (modifiers.clipped.size() != moved.size()) {
+        return;
+    }
+
     std::ranges::copy(moved, modifiers.animator->pose->getLocalTransforms().begin());
     modifiers.animator->pose->computeModelMatrices();
 }

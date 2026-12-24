@@ -256,7 +256,7 @@ void Animator3D::addModifier(std::string_view name, std::shared_ptr<SkeletonModi
     AnimatorComponent3D::find(component).animator.addModifier(name, std::move(modifier), weight);
 }
 
-// The last modifier that leaves gives the pose back as the clips wrote it, since no update moves a pose that no clip plays.
+// The last modifier that leaves gives the pose back as the clips wrote it, since no update moves a pose that no clip plays. The pose that the modifiers move stays, since a modifier may take itself out while it moves that pose.
 void Animator3D::removeModifier(std::string_view name) {
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     if (!animator.modifiers) {
@@ -279,7 +279,7 @@ void Animator3D::removeModifier(std::string_view name) {
         std::ranges::copy(modifiers.clipped, animator.pose->getLocalTransforms().begin());
         animator.pose->computeModelMatrices();
     }
-    modifiers.pose.reset();
+    modifiers.clipped.clear();
 }
 
 std::shared_ptr<SkeletonModifier3D> Animator3D::findModifier(std::string_view name) const {
