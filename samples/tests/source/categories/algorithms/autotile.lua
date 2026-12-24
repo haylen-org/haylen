@@ -104,17 +104,16 @@ end
 -- A stroke adds or removes land by what it starts on, painting cells or, in the Wang mode, the corner nearest to the pointer.
 function Autotile:paint()
     local pointer = self.pointer
+    local board = self.board
     if not pointer.down then
+        self.brush, board.last = nil, nil
         return
     end
-    local board = self.board
     if self.mode == 'wang' then
         local column = math.floor((pointer.worldX - board.left) / kCell + 0.5)
         local row = math.floor((pointer.worldY - board.top) / kCell + 0.5)
         if self.corners:contains(column, row) then
-            if pointer.pressed then
-                self.brush = self.corners:get(column, row) == 1 and 2 or 1
-            end
+            self.brush = self.brush or (self.corners:get(column, row) == 1 and 2 or 1)
             self.corners:set(column, row, self.brush)
             self:retile()
         end
