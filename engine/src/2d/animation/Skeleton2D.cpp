@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -150,7 +151,7 @@ class Skeleton2D::Reader final {
 
     void readBones(const core::JsonReader& list) {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader entry = list.item(index).requireObject();
+            const core::JsonReader entry = list.item(index).requireObject({"name", "parent", "x", "y", "rotation", "scaleX", "scaleY", "length"});
             const core::JsonReader named = entry.at("name");
             const std::string name = named.readText();
             if (name.empty() || data.findBone(name)) {
@@ -177,7 +178,7 @@ class Skeleton2D::Reader final {
 
     void readSlots(const core::JsonReader& list) {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader entry = list.item(index).requireObject();
+            const core::JsonReader entry = list.item(index).requireObject({"name", "bone", "attachment", "color", "blend"});
             const core::JsonReader named = entry.at("name");
             const std::string name = named.readText();
             if (name.empty() || data.findSlot(name)) {
@@ -228,7 +229,7 @@ class Skeleton2D::Reader final {
     }
 
     [[nodiscard]] Attachment readAttachment(const std::string& name, const core::JsonReader& entry, const std::string& where) const {
-        entry.requireObject();
+        entry.requireObject({"type", "frame", "x", "y", "rotation", "scaleX", "scaleY", "width", "height", "color", "uvs", "triangles", "vertices", "weights"});
         Attachment attachment{
             .name = name,
             .frame = entry.readText("frame", ""),
@@ -273,7 +274,7 @@ class Skeleton2D::Reader final {
             for (std::size_t vertex = 0; vertex < countItems(*weights); ++vertex) {
                 const core::JsonReader influences = weights->item(vertex);
                 for (std::size_t index = 0; index < countItems(influences); ++index) {
-                    const core::JsonReader influence = influences.item(index).requireObject();
+                    const core::JsonReader influence = influences.item(index).requireObject({"bone", "x", "y", "weight"});
                     attachment.influences.push_back({.bone = bone(influence.at("bone").readText(), "A weight of " + where), .position = {influence.readFloat("x", 0.0F), influence.readFloat("y", 0.0F)}, .weight = influence.readFloat("weight", 1.0F)});
                 }
 
@@ -295,7 +296,7 @@ class Skeleton2D::Reader final {
 
     void readIk(const core::JsonReader& list) {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader entry = list.item(index).requireObject();
+            const core::JsonReader entry = list.item(index).requireObject({"name", "bones", "target", "bendPositive", "mix"});
             const std::string name = entry.readText("name", "");
             const std::string where = "The inverse kinematics constraint \"" + name + "\"";
             IkConstraint constraint{.name = name, .target = bone(entry.at("target").readText(), where), .bendPositive = entry.readBool("bendPositive", true), .mix = entry.readFloat("mix", 1.0F)};
@@ -313,7 +314,7 @@ class Skeleton2D::Reader final {
 
     void readTransforms(const core::JsonReader& list) {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader entry = list.item(index).requireObject();
+            const core::JsonReader entry = list.item(index).requireObject({"name", "bones", "target", "rotateMix", "translateMix", "rotation", "x", "y"});
             const std::string name = entry.readText("name", "");
             const std::string where = "The transform constraint \"" + name + "\"";
             TransformConstraint constraint{
@@ -368,16 +369,18 @@ class Skeleton2D::Reader final {
         return {.easing = *easing};
     }
 
-    // Reads keys in order of time, each with the values its reader takes.
-    template <typename Values> [[nodiscard]] std::vector<Clip2D::Key> keys(const core::JsonReader& list, const std::string& where, Values&& values) const {
+    // Reads keys in order of time, each with its time, its curve and the fields that its reader takes the values from.
+    template <typename Values> [[nodiscard]] std::vector<Clip2D::Key> keys(const core::JsonReader& list, const std::string& where, std::initializer_list<std::string_view> fields, Values&& values) const {
         const std::size_t count = countItems(list);
         if (count == 0) {
             list.fail("a list of at least one key");
         }
 
+        std::vector<std::string_view> known{"time", "curve"};
+        known.insert(known.end(), fields);
         std::vector<Clip2D::Key> parsed;
         for (std::size_t index = 0; index < count; ++index) {
-            const core::JsonReader entry = list.item(index).requireObject();
+            const core::JsonReader entry = list.item(index).requireObject(known);
             Clip2D::Key key{.time = entry.readFloat("time", 0.0F), .curve = readCurve(entry)};
             values(entry, key.values);
 
@@ -436,10 +439,10 @@ class Skeleton2D::Reader final {
                 const core::JsonReader list = properties.at(property);
                 const std::string where = "the " + property + " of the bone \"" + boneName + "\"" + in;
                 if (property == "rotate") {
-                    clip.tracks.push_back({.property = Clip2D::Property::Rotate, .target = target, .keys = keys(list, where, [](const core::JsonReader& key, auto& values) { values[0] = key.readFloat("value", 0.0F) * kDegrees; })});
+                    clip.tracks.push_back({.property = Clip2D::Property::Rotate, .target = target, .keys = keys(list, where, {"value"}, [](const core::JsonReader& key, auto& values) { values[0] = key.readFloat("value", 0.0F) * kDegrees; })});
                 } else {
                     const float fallback = property == "scale" ? 1.0F : 0.0F;
-                    clip.tracks.push_back({.property = property == "scale" ? Clip2D::Property::Scale : Clip2D::Property::Translate, .target = target, .keys = keys(list, where, [fallback](const core::JsonReader& key, auto& values) { readPairKey(key, values, fallback); })});
+                    clip.tracks.push_back({.property = property == "scale" ? Clip2D::Property::Scale : Clip2D::Property::Translate, .target = target, .keys = keys(list, where, {"x", "y"}, [fallback](const core::JsonReader& key, auto& values) { readPairKey(key, values, fallback); })});
                 }
             }
         }
@@ -453,11 +456,11 @@ class Skeleton2D::Reader final {
                 const core::JsonReader list = properties.at(property);
                 const std::string where = "the " + property + " of the slot \"" + slotName + "\"" + in;
                 if (property == "color") {
-                    clip.tracks.push_back({.property = Clip2D::Property::Color, .target = target, .keys = keys(list, where, [](const core::JsonReader& key, auto& values) { readColorKey(key, values); })});
+                    clip.tracks.push_back({.property = Clip2D::Property::Color, .target = target, .keys = keys(list, where, {"color"}, [](const core::JsonReader& key, auto& values) { readColorKey(key, values); })});
                     continue;
                 }
 
-                Clip2D::Track track{.property = Clip2D::Property::Attachment, .target = target, .keys = keys(list, where, [](const core::JsonReader&, auto&) {})};
+                Clip2D::Track track{.property = Clip2D::Property::Attachment, .target = target, .keys = keys(list, where, {"name"}, [](const core::JsonReader&, auto&) {})};
                 for (std::size_t index = 0; index < track.keys.size(); ++index) {
                     track.names.push_back(list.item(index).readText("name", ""));
                 }
@@ -474,7 +477,7 @@ class Skeleton2D::Reader final {
             for (const std::string& attachmentName : keysOf(attachments)) {
                 const core::JsonReader list = attachments.at(attachmentName);
                 const std::string where = "the deform of \"" + attachmentName + "\" of the slot \"" + slotName + "\"" + in;
-                Clip2D::Track track{.property = Clip2D::Property::Deform, .target = target, .keys = keys(list, where, [](const core::JsonReader&, auto&) {}), .attachment = attachmentName};
+                Clip2D::Track track{.property = Clip2D::Property::Deform, .target = target, .keys = keys(list, where, {"offsets"}, [](const core::JsonReader&, auto&) {}), .attachment = attachmentName};
                 const Attachment* mesh = nullptr;
                 for (const Skin& skin : data.skins) {
                     const auto found = skin.slots[target].find(attachmentName);
@@ -507,7 +510,7 @@ class Skeleton2D::Reader final {
             }
 
             const std::string where = "the constraint \"" + constraintName + "\"" + in;
-            clip.tracks.push_back({.property = Clip2D::Property::IkMix, .target = *target, .keys = keys(described.at(constraintName), where, [](const core::JsonReader& key, auto& values) { readIkKey(key, values); })});
+            clip.tracks.push_back({.property = Clip2D::Property::IkMix, .target = *target, .keys = keys(described.at(constraintName), where, {"mix", "bendPositive"}, [](const core::JsonReader& key, auto& values) { readIkKey(key, values); })});
         }
     }
 
@@ -528,14 +531,14 @@ class Skeleton2D::Reader final {
                     data.channels.push_back({.track = trackName, .target = targetName});
                 }
 
-                clip.tracks.push_back({.property = Clip2D::Property::Channel, .target = *channel, .keys = keys(targets.at(targetName), where, [](const core::JsonReader& key, auto& values) { readChannelKey(key, values); })});
+                clip.tracks.push_back({.property = Clip2D::Property::Channel, .target = *channel, .keys = keys(targets.at(targetName), where, {"value"}, [](const core::JsonReader& key, auto& values) { readChannelKey(key, values); })});
             }
         }
     }
 
     void readDrawOrder(Clip2D& clip, const core::JsonReader& list, const std::string& in) const {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader key = list.item(index).requireObject();
+            const core::JsonReader key = list.item(index).requireObject({"time", "order"});
             Clip2D::DrawOrderKey order{.time = key.readFloat("time", 0.0F)};
             if (const std::optional<core::JsonReader> members = key.find("order")) {
                 for (std::size_t member = 0; member < countItems(*members); ++member) {
@@ -562,7 +565,7 @@ class Skeleton2D::Reader final {
 
     void readEvents(Clip2D& clip, const core::JsonReader& list) {
         for (std::size_t index = 0; index < countItems(list); ++index) {
-            const core::JsonReader key = list.item(index).requireObject();
+            const core::JsonReader key = list.item(index).requireObject({"time", "name", "data"});
             const core::JsonReader named = key.at("name");
             animation::Event event{.time = key.readFloat("time", 0.0F), .name = named.readText()};
             if (const std::optional<core::JsonReader> payload = key.find("data")) {
@@ -585,7 +588,7 @@ class Skeleton2D::Reader final {
     }
 
     [[nodiscard]] Clip2D readClip(const std::string& name, const core::JsonReader& entry) {
-        entry.requireObject();
+        entry.requireObject({"bones", "slots", "deform", "ik", "tracks", "drawOrder", "events", "duration"});
         Clip2D clip{.name = name};
         const std::string in = " in the clip \"" + name + "\"";
 
