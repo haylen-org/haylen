@@ -75,10 +75,10 @@ void DecalComponent3D::setDecal(const nodes::Component& component, const RenderW
     const auto [pool, index] = locate(component);
     pool.at(index).settings = {
         .decal = decal,
-        .baseColorTexture = std::string(decal.baseColorTexture.getLabel()),
-        .normalTexture = std::string(decal.normalTexture.getLabel()),
-        .ormTexture = std::string(decal.ormTexture.getLabel()),
-        .emissiveTexture = std::string(decal.emissiveTexture.getLabel()),
+        .baseColorTexture = std::string(decal.baseColorTexture.getPath()),
+        .normalTexture = std::string(decal.normalTexture.getPath()),
+        .ormTexture = std::string(decal.ormTexture.getPath()),
+        .emissiveTexture = std::string(decal.emissiveTexture.getPath()),
         .region = {decal.region.x, decal.region.y, decal.region.width, decal.region.height},
     };
     pool.apply(index);

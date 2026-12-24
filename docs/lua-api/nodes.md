@@ -36,7 +36,7 @@ A description is a table, or the JSON of a `.prefab` file, with the local state 
 | `prefabOptions` | object | none | What the kind of prefab takes. A model takes `scene`, the name of a scene of its file, and a `.prefab` file takes nothing. |
 | `nodes` | object | none | The changes of the nodes under the root of the prefab, by their paths. |
 
-The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made have no path, so a saved description leaves them out. A number without end, such as the `farPlane` of a camera that sees everything, is `math.huge` in Lua and the text `"infinity"` or `"-infinity"` in a description, since JSON has no form for it.
+The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made, a [view](graphics.md#textureviewoptions) of a texture included, have no path, so a saved description leaves them out. A number without end, such as the `farPlane` of a camera that sees everything, is `math.huge` in Lua and the text `"infinity"` or `"-infinity"` in a description, since JSON has no form for it.
 
 ```json
 {

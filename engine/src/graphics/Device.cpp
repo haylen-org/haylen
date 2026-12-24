@@ -1086,6 +1086,11 @@ std::string_view Device::getDepthResolveName(gpu::Device::DepthResolve mode) noe
     return core::EnumNames<gpu::Device::DepthResolve>::name(mode);
 }
 
+void Device::setTexturePath(const Texture& texture, std::string_view path) {
+    texture.getResource()->path = std::string(path);
+    setTextureLabel(texture, path);
+}
+
 void Device::setTextureLabel(const Texture& texture, std::string_view label) {
     texture.getResource()->label = std::string(label);
 }

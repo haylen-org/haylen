@@ -148,6 +148,9 @@ class TextureResource final {
     [[nodiscard]] bool isPremultiplied() const noexcept {
         return isTarget() && !isStorage() && !isSimulated();
     }
+    [[nodiscard]] std::string_view getPath() const noexcept {
+        return path;
+    }
     [[nodiscard]] std::string_view getLabel() const noexcept {
         return label;
     }
@@ -214,7 +217,7 @@ class TextureResource final {
     int loadedLevel = 0;
     std::atomic<float> askedPixels{0.0F};
 
-    // The path of a texture the assets loaded from the package, or the name of an attachment of a renderer, which the debug tools name it by.
+    std::string path;
     std::string label;
 
     // The frame of the graphics device until whose end a renderer keeps the texture alive, which keeps it once however many draws use it.

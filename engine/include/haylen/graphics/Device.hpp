@@ -170,7 +170,10 @@ class Device final {
     // Returns the white texture of one pixel of the kind, with the six faces of a cube and of one cube of a cube array, which the texture slots of that kind of a material sample when the material leaves them unset. It is made the first time it is asked for.
     [[nodiscard]] const Texture& getWhiteTexture(gpu::Device::TextureType type);
 
-    // Names the texture by the path of the package it came from, which debug drawings show and saved node trees keep.
+    // Tells the path of the package that the texture loaded from, which saved node trees keep, and names the texture by it.
+    void setTexturePath(const Texture& texture, std::string_view path);
+
+    // Names the texture for the debug tools and the messages of failures.
     void setTextureLabel(const Texture& texture, std::string_view label);
 
     // Replaces the pixels and size of an existing texture. Every handle to it sees the new contents from the next draw, and a dynamic texture stays dynamic.

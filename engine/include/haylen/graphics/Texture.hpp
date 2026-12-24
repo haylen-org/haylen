@@ -173,7 +173,10 @@ class Texture final {
     // Whether compute programs write the texture, a storage texture or a view of one, through the storage images of their dispatches.
     [[nodiscard]] bool isStorage() const noexcept;
 
-    // The path of a texture that the assets loaded from the package, the name of an attachment of a renderer, or an empty text for any other texture made at run time.
+    // The path of the package that the texture loaded from, which saved node trees and maps name it by, or an empty text for a texture made in code and for a view.
+    [[nodiscard]] std::string_view getPath() const noexcept;
+
+    // The name that the debug tools and the messages of failures show, such as the path of the package, the address that an image came from or the name of an attachment of a renderer, or an empty text.
     [[nodiscard]] std::string_view getLabel() const noexcept;
     [[nodiscard]] const std::shared_ptr<TextureResource>& getResource() const noexcept {
         return resource;

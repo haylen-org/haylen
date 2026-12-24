@@ -73,7 +73,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     // clang-format off
     assets.addKind<Texture, TextureResource>("texture", engine.getTypes(), [&device](const Texture& texture, const assets::Manager::Request& request) {
         if (texture.isValid()) {
-            device.setTextureLabel(texture, request.path);
+            device.setTexturePath(texture, request.path);
         }
 
         return texture.getResource();
@@ -148,7 +148,7 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
             Texture::Options options = TextureAssetOptions::read(TextureAssetOptions::pick(request.options));
             options.keepContent = request.inMemory;
             const Texture texture = device.createTexture(image, options);
-            device.setTextureLabel(texture, request.path);
+            device.setTexturePath(texture, request.path);
             return texture.getResource();
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
@@ -209,7 +209,7 @@ void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
         .decode = [this](assets::Manager::Request& request) { return decodeColorLut(request, imageDecoders); },
         .finalize = [&device](ColorLut lut, const assets::Manager::Request& request) {
             const Texture texture = makeColorLutTexture(device, lut, request.inMemory);
-            device.setTextureLabel(texture, request.path);
+            device.setTexturePath(texture, request.path);
             return texture.getResource();
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },

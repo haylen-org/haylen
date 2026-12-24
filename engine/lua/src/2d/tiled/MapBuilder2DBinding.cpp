@@ -113,10 +113,10 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
         throw std::runtime_error("The \"margin\" and the \"spacing\" of a tileset are 0 or more.");
     }
 
-    // The image of a path comes through the asset cache, and a texture made in code keeps the path it was loaded from, if any.
+    // The image of a path comes through the asset cache, and a texture that the app hands over keeps the path it was loaded from, which one made in code lacks.
     if (lua_getfield(L, 2, "texture") != LUA_TNIL) {
         tileset->texture = lua::Stack::read<haylen::graphics::Texture>(L, -1);
-        tileset->image = tileset->texture.getLabel();
+        tileset->image = tileset->texture.getPath();
     } else {
         lua_getfield(L, 2, "image");
         if (!lua_isstring(L, -1)) {

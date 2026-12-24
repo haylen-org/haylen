@@ -9,14 +9,14 @@ namespace haylen::graphics {
 
 void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const std::string& path, Texture::Filter filter, Texture::Wrap wrap) {
     const Texture::Options options = texture.getOptions();
-    const bool current = options.filter == filter && options.wrapU == wrap;
+    const bool current = path.empty() || (options.filter == filter && options.wrapU == wrap);
     Texture resolved = current ? texture : Texture();
     resolve(assets, resolved, path, {.filter = filter, .wrapU = wrap, .wrapV = wrap});
     texture = std::move(resolved);
 }
 
 void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const std::string& path, const Texture::Options& options) {
-    const bool kept = texture.isValid() ? texture.getLabel() == path : path.empty();
+    const bool kept = texture.isValid() ? texture.getPath() == path : path.empty();
     if (kept) {
         return;
     }
@@ -30,7 +30,7 @@ core::Json ComponentTextures::writeOptions(Texture::Filter filter, Texture::Wrap
 
 void ComponentTextures::describe(const Texture& texture, std::string& path, Texture::Filter& filter, Texture::Wrap& wrap) {
     const Texture::Options options = texture.getOptions();
-    path = std::string(texture.getLabel());
+    path = std::string(texture.getPath());
     filter = options.filter;
     wrap = options.wrapU;
 }

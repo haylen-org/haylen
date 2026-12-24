@@ -134,7 +134,7 @@ TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     EXPECT_FLOAT_EQ(outline[2].x - outline[0].x, 16.0F);
 }
 
-// A texture made in code shows until the settings name a path again, and the sprite that an animation shows writes its source back into the settings.
+// A texture made in code shows until the settings name a path again, whatever label a plugin gave it and whatever filter the settings ask for, a view of a texture of the package is no file either, and the sprite that an animation shows writes its source back into the settings.
 TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
@@ -145,6 +145,20 @@ TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
     const graphics::Texture made = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
     getGraphics().setTexture(sprite, made);
     EXPECT_EQ(getGraphics().getSprite(sprite).texture, made);
+
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture tank = fixture.engine().getAssets().load<graphics::Texture>("texture", "units/tank.png");
+    device.setTextureLabel(made, "https://example.com/tank.png");
+    for (const graphics::Texture& texture : {made, device.createView(tank, {})}) {
+        getGraphics().setTexture(sprite, texture);
+        sprite.set("filter", core::Variant::fromString("nearest"));
+        sprite.set("filter", core::Variant::fromString("linear"));
+        EXPECT_EQ(getGraphics().getSprite(sprite).texture, texture);
+        EXPECT_EQ(sprite.get("texture").getString(), "");
+    }
+
+    sprite.set("texture", core::Variant::fromString("units/tank.png"));
+    EXPECT_EQ(getGraphics().getSprite(sprite).texture.getPath(), "units/tank.png");
 
     Sprite2D shown = getGraphics().getSprite(sprite);
     shown.source = {1.0F, 2.0F, 3.0F, 2.0F};

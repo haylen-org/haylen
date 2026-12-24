@@ -90,7 +90,7 @@ void LightComponent3D::setLight(const nodes::Component& component, const lightin
     static_cast<void>(lighting3d::Light3D::check(light));
     const auto [pool, index] = locate(component);
     pool.at(index).settings.light = light;
-    pool.at(index).settings.cookie = std::string(light.cookie.getLabel());
+    pool.at(index).settings.cookie = std::string(light.cookie.getPath());
     pool.apply(index);
 }
 
