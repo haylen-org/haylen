@@ -305,6 +305,11 @@ std::uint64_t Captions3D::show(const Caption& caption) {
 
 bool Captions3D::remove(std::uint64_t caption) {
     State& current = *state;
+    if (!current.panels->isRunning()) {
+        return false;
+    }
+
+    current.expire();
     if (std::erase_if(current.entries, [caption](const State::Entry& entry) { return entry.id == caption; }) == 0) {
         return false;
     }

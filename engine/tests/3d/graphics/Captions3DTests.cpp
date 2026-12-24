@@ -179,11 +179,12 @@ TEST_F(Captions3DTest, KeepsItsSizeInAnOrthographicView) {
 TEST_F(Captions3DTest, LeavesOnceItsTimeEnds) {
     const std::shared_ptr<Captions3D> captions = add({});
     const std::uint64_t kept = captions->show({.text = "Stay close.", .duration = 0.0F});
-    static_cast<void>(captions->show({.text = "Now!", .duration = 0.5F}));
+    const std::uint64_t brief = captions->show({.text = "Now!", .duration = 0.5F});
     static_cast<void>(captions->show({.text = std::string(60, 'a')}));
     EXPECT_EQ(captions->getCount(), 3U);
     frames(45);
     EXPECT_EQ(captions->getCount(), 2U);
+    EXPECT_FALSE(captions->remove(brief));
     frames(165);
     EXPECT_EQ(captions->getCount(), 2U);
     frames(45);
