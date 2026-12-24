@@ -12,10 +12,10 @@
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 
-namespace haylen::content {
-class BinaryReader;
-class BinaryWriter;
-} // namespace haylen::content
+namespace haylen::core {
+class ByteReader;
+class ByteWriter;
+} // namespace haylen::core
 
 namespace haylen::navigation2d::delaunay {
 
@@ -46,23 +46,26 @@ class NavMeshFile2D final {
     [[nodiscard]] static Contents decode(std::span<const std::uint8_t> bytes, std::string_view file);
 
   private:
-    [[nodiscard]] static std::string getSubject(std::string_view file);
+    static void writePoint(core::ByteWriter& writer, math::Vec2 point);
+    static void writeArea(core::ByteWriter& writer, std::string_view name);
 
-    static void writeFloat(content::BinaryWriter& writer, float value);
-    static void writePoint(content::BinaryWriter& writer, math::Vec2 point);
+    // Refuses bytes that break a rule of the format, as a read past their end does, which `decode` turns into the error that names the file.
+    [[noreturn]] static void refuse();
+    [[nodiscard]] static Contents read(core::ByteReader& reader);
 
-    [[nodiscard]] static float readFinite(content::BinaryReader& reader);
-    [[nodiscard]] static math::Vec2 readPoint(content::BinaryReader& reader);
-    [[nodiscard]] static bool readFlag(content::BinaryReader& reader);
-    [[nodiscard]] static std::size_t readCount(content::BinaryReader& reader, std::size_t itemSize);
-    [[nodiscard]] static NavMeshSettings2D readSettings(content::BinaryReader& reader);
-    [[nodiscard]] static math::Rect2D readRect(content::BinaryReader& reader);
-    [[nodiscard]] static std::vector<std::string> readAreas(content::BinaryReader& reader);
-    [[nodiscard]] static MeshLink2D readLink(content::BinaryReader& reader, std::size_t areaCount);
-    [[nodiscard]] static Tile readTile(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points);
-    [[nodiscard]] static std::vector<NavTile2D::Polygon> readSources(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points);
-    [[nodiscard]] static NavTile2D::Mesh readMesh(content::BinaryReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max);
-    [[nodiscard]] static NavTile2D::Triangle readTriangle(content::BinaryReader& reader, std::size_t areaCount, std::size_t vertexCount, std::size_t triangleCount, std::size_t index);
+    [[nodiscard]] static float readFinite(core::ByteReader& reader);
+    [[nodiscard]] static math::Vec2 readPoint(core::ByteReader& reader);
+    [[nodiscard]] static bool readFlag(core::ByteReader& reader);
+    [[nodiscard]] static std::size_t readCount(core::ByteReader& reader, std::size_t itemSize);
+    [[nodiscard]] static NavMeshSettings2D readSettings(core::ByteReader& reader);
+    [[nodiscard]] static math::Rect2D readRect(core::ByteReader& reader);
+    [[nodiscard]] static std::string readArea(core::ByteReader& reader);
+    [[nodiscard]] static std::vector<std::string> readAreas(core::ByteReader& reader);
+    [[nodiscard]] static MeshLink2D readLink(core::ByteReader& reader, std::size_t areaCount);
+    [[nodiscard]] static Tile readTile(core::ByteReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points);
+    [[nodiscard]] static std::vector<NavTile2D::Polygon> readSources(core::ByteReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max, std::size_t& points);
+    [[nodiscard]] static NavTile2D::Mesh readMesh(core::ByteReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max);
+    [[nodiscard]] static NavTile2D::Triangle readTriangle(core::ByteReader& reader, std::size_t areaCount, std::size_t vertexCount, std::size_t triangleCount, std::size_t index);
 
     // Tells whether every neighbor of every triangle shares its side, from its other end, and names the triangle back across it.
     [[nodiscard]] static bool areNeighborsShared(const std::vector<NavTile2D::Triangle>& triangles) noexcept;
