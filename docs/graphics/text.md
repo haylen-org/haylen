@@ -744,7 +744,7 @@ The tag `[icon=name]` shows an icon by its name. A script adds one with [`graphi
 haylen::text::IconsClient::Icon confirm;
 confirm.path = "@button-kit/images/buttons.png";
 confirm.source = {0.0F, 0.0F, 64.0F, 64.0F};
-icons.add("confirm", confirm, owner);
+const HaylenHandle added = icons.add("confirm", confirm, owner);
 ```
 
 The image of a path is on the device before the call, since the call never waits for the network.
@@ -754,7 +754,7 @@ An icon that the plugin paints takes a texture of `haylen.graphics.Textures` in 
 ```cpp
 haylen::text::IconsClient::Icon badge;
 badge.texture = textures.create(owner, options);
-icons.add("badge", badge, owner);
+const HaylenHandle added = icons.add("badge", badge, owner);
 ```
 
 ## Effects

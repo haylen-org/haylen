@@ -208,6 +208,8 @@ The presenter, the service `haylen.graphics.Presenter` of the plugin contract, b
 A plugin wraps the presenter to stand between the frames of the app and the display, such as the frame generation of a GPU vendor, which draws the frames between two frames of the app into the spare images through a native scope of the device and presents each one with `presentImage`, or its latency reduction, which hands the markers to its middleware and waits in `beforeInputSample` for as long as keeps the GPU from queuing frames:
 
 ```cpp
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/PresenterClient.hpp"
 #include "haylen/graphics/PresenterProvider.hpp"
 
