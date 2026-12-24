@@ -93,7 +93,7 @@ The block `haylen_raw3d_vertex` declares the block of the view, the data of the 
 | `haylen_raw_custom_data()` | `vec4` | The [custom data](surfaces.md#custom-data-of-instances) of the instance, four numbers of the app. |
 | `haylen_instance_attribute(int place)` | `vec4` | An [attribute](surfaces.md#attributes-of-instances) of the instance or of the copy, for a source that includes `haylen/3d/attributes3d.glsl` and pastes its block `haylen_attributes3d` after `haylen_raw3d_vertex`. |
 | `haylen_raw_time()` | `float` | The time of the world in seconds, which the [time of a world](surfaces.md#the-time-of-a-world) moves. A shader that reads it keeps its view moving in every frame. |
-| `haylen_raw_eye()` | `vec3` | The position of the camera of the pass, or of the light of a shadow map. |
+| `haylen_raw_eye()` | `vec3` | The position of the camera of the view. In a shadow map it stays the camera of the view that the map is drawn for, so a card turns the same side to the light as to the camera. |
 | `haylen_raw_clip(world_position, previous_world_position)` | `vec4` | The position in clip space of a point of the world, which the stage writes into `gl_Position`. It takes the point of the frame before for the motion of the G-buffer, so a vertex that does not move passes its point twice. |
 
 The stage reads the attributes of the mesh under their names, `position`, `normal`, `tangent`, `uv0`, `uv1` and `color`, and only those that it declares. A mesh that lacks one of them raises `The shader "<name>" reads the attribute "<attribute>", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.` at its first draw. The attribute `barycentric` also takes the feature `(barycentric)` in each `@variants raw3d` line, as the [edges of the triangles](surfaces.md#edges-of-the-triangles) of a surface shader do.
@@ -107,7 +107,7 @@ The block `haylen_raw3d_fragment` declares the block of the draw, the outputs of
 | `haylen_raw_write(color, world_position, object_position, normal)` | nothing | Writes the fragment in the pass that draws it. The color is light in linear light with its alpha, which the alpha mode of the material reads. The point of the world places the fragment, the point in the space of the mesh keeps the noise of hashed alpha on the surface, and the normal in the world goes into the G-buffer. |
 | `haylen_raw_write(color, world_position, object_position)` | nothing | Writes the fragment with the normal of the face of its triangle, turned toward the camera, for a shader that keeps no normal of its own, such as one that reads only the positions of its mesh. |
 | `haylen_raw_time()` | `float` | The time of the world in seconds. |
-| `haylen_raw_eye()` | `vec3` | The position of the camera of the pass, or of the light of a shadow map. |
+| `haylen_raw_eye()` | `vec3` | The position of the camera of the view. In a shadow map it stays the camera of the view that the map is drawn for, so a card turns the same side to the light as to the camera. |
 | `haylen_raw_ray(world_position)` | `vec3` | The direction in which the pass sees a point of the world, from the camera, the light of a spot or point light, or along the parallel rays of the sun. |
 | `haylen_raw_depth(world_position)` | nothing | Makes the pixel show another point of the world before `haylen_raw_write`, for a source whose variants take `fragdepth`, as [Shapes that a ray marches through](#shapes-that-a-ray-marches-through) explains. |
 
