@@ -27,7 +27,7 @@ function Home:tree()
     }
 end
 
--- The feed follows the posts that change, arrive or go away, and the people to follow show whom the person follows.
+-- The feed follows the posts that change, arrive or go away and the people that the person follows, whom the people to follow show too.
 function Home:start()
     events.on('socialChanged', function(changed)
         if not self.feed then
@@ -35,9 +35,9 @@ function Home:start()
         end
         if Social.person(changed.id) == changed then
             if self.gui:has('suggested') then
+                self.gui:set('myName', {text = Social.me.name})
                 Widgets.showFollow(self.gui:collection('suggested'), changed)
             end
-            return
         end
         self.feed:setItems(Social.feed())
         if self.feed:indexOf(changed.id) then
@@ -107,7 +107,7 @@ function Home:side()
     return ui.column{width = Style.size.side, gap = space.m, padding = {space.xl, 0, 0, 0}, align = 'start',
         ui.row{gap = space.s,
             ui.avatar{image = me.avatar, size = 64},
-            ui.column{gap = 0, grow = 1, ui.label{text = me.handle, font = 'button', wrap = false}, ui.label{text = me.name, font = 'caption', color = 'textMuted', wrap = false}},
+            ui.column{gap = 0, grow = 1, ui.label{text = me.handle, font = 'button', wrap = false}, ui.label{id = 'myName', text = me.name, font = 'caption', color = 'textMuted', wrap = false}},
         },
         ui.label{text = 'People to follow', font = 'button', color = 'textMuted', margin = {space.s, 0, 0, 0}},
         ui.collection{id = 'suggested', height = 80 * 5, gap = 0, types = {person = Widgets.person()},

@@ -133,7 +133,7 @@ function Profile:headTemplate()
             ui.label{part = 'accountText', bind = {text = 'accountText'}, text = '', color = 'textMuted', grow = 1},
             ui.button{part = 'account', bind = {text = 'accountAction'}, text = '', variant = 'link'},
         },
-        ui.segmentedControl{part = 'section', bind = {visible = 'mine'}, items = Profile.sections, selected = 'posts', visible = false},
+        ui.segmentedControl{part = 'section', bind = {visible = 'mine', selected = 'section'}, items = Profile.sections, selected = 'posts', visible = false},
     }
 end
 
@@ -155,6 +155,7 @@ function Profile:headItem()
         accountText = Account.email and ('Signed in as ' .. Account.email) or 'Not signed in',
         accountAction = Account.email and 'Sign out' or 'Sign in',
         mine = mine,
+        section = self.section,
     }
 end
 
@@ -199,7 +200,7 @@ function Profile:openEdit()
         local name = event.result.name:match('^%s*(.-)%s*$')
         self.person.name = name ~= '' and name or self.person.name
         self.person.bio = event.result.bio
-        self:showGrid()
+        events.emit('socialChanged', self.person)
         Shell.notify('Your profile is up to date.')
     end})
 end
