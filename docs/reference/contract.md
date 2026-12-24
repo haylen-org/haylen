@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 303 of the contract.
+The engine follows version 304 of the contract.
 
 ## The context ai
 
@@ -6198,7 +6198,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, transport: object<Transport>, owner: owner)` | `handle<Transport>` | `frame` | `invalid`, `stale` | Adds a transport under a name and an owner, whose end removes it. |
+| `add(name: string, transport: object<Transport>, owner: owner)` | `handle<Transport>` | `frame` | `invalid`, `stale` | Adds a transport under a name and an owner, whose end removes it. As the transport leaves, every peer that it opened gets its `release` and no call after it. |
 | `remove(transport: handle<Transport>)` | Nothing | `frame` | `stale` | Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
 | `find(name: string)` | `object<Transport>` | `frame` | `notFound` | Finds the transport of a name. |
 

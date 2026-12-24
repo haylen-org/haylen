@@ -806,7 +806,7 @@ return Game
 
 ## Transports of plugins
 
-A transport is the interface `haylen.net.Transport` of the [plugin contract](../reference/contract.md), which opens the peers of one way to carry a match, such as the network of a store or the relay of a cloud service. A plugin adds it to the service `haylen.net.Transports` under a name that starts with the id of the plugin and a dot, such as `store-network.Relay`, and an owner whose end removes it, and the game opens its peer by that name. So the code of a match names a transport in one place and runs on whichever one the app picks. Removing a transport keeps the peers that it opened with whoever holds them.
+A transport is the interface `haylen.net.Transport` of the [plugin contract](../reference/contract.md), which opens the peers of one way to carry a match, such as the network of a store or the relay of a cloud service. A plugin adds it to the service `haylen.net.Transports` under a name that starts with the id of the plugin and a dot, such as `store-network.Relay`, and an owner whose end removes it, and the game opens its peer by that name. So the code of a match names a transport in one place and runs on whichever one the app picks. A peer ends with its transport, as a lobby ends with its matchmaker. When the plugin removes the transport, or stops with the app, every peer that the transport opened hears what the transport still held and then every player leave, and from then on `send` fails with the code `notOpen`. The plugin gets the `release` of each peer while the transport leaves, once, and no call after it, so a plugin never waits for a script to let go of a peer.
 
 ```lua
 local net = require('haylen.net')

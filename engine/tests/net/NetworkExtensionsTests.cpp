@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -13,6 +15,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -147,6 +150,51 @@ TEST_F(NetworkExtensionsTest, OpensThePeersOfATransportThatAPluginAddedByName) {
     EXPECT_EQ(sentence, R"(No transport is named "test.Local". Add the plugin that provides it to the app.)");
     static_cast<void>(transports.add("test.Local", carried.getClient(), 0));
     EXPECT_EQ(transports.find("test.Local").getObject().self, carried.getObject().self);
+}
+
+// The peer of the transport goes back while its provider lives, and the holder of the peer hears what it still held and every player leave.
+TEST_F(NetworkExtensionsTest, EndsThePeersOfATransportThatLeaves) {
+    const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
+    test::LocalTransport carried(network);
+    const TransportsClient transports = fixture.engine().getClient<TransportsClient>();
+    const HaylenHandle added = transports.add("test.Local", carried.getClient(), 0);
+    std::optional<Peer> server = getNet().openPeer("test.Local", Peer::Role::Server, core::Variant());
+    const std::uint32_t local = server->getLocalPlayer();
+    const Peer first = network->addPeer(Peer::Role::Client);
+    network->advance(0.1);
+
+    std::vector<std::string> heard;
+    // clang-format off
+    const auto read = [&heard, &server] {
+        heard.clear();
+        server->receive([&heard](const Peer::Event& event) {
+            heard.push_back(std::format("{}:{}:{}", core::EnumNames<Peer::EventKind>::name(event.kind), event.player, event.data.size()));
+        });
+    };
+    // clang-format on
+    read();
+    ASSERT_EQ(heard, std::vector<std::string>{std::format("joined:{}:0", first.getLocalPlayer())});
+
+    const std::array<std::byte, 2> input{std::byte{1}, std::byte{2}};
+    first.send(local, Peer::Channel::ReliableOrdered, input);
+    const Peer second = network->addPeer(Peer::Role::Client);
+    network->advance(0.1);
+    transports.remove(added);
+    EXPECT_EQ(carried.getReleased(), 1U);
+    EXPECT_EQ(server->getLocalPlayer(), local);
+    EXPECT_EQ(server->getRole(), Peer::Role::Server);
+    EXPECT_EQ(refusalOf([&] { server->send(first.getLocalPlayer(), Peer::Channel::ReliableOrdered, input); }), HAYLEN_RESULT_FAILED);
+    EXPECT_EQ(sentence, "The transport of the peer left the app, so the peer sends nothing more.");
+
+    read();
+    std::ranges::sort(heard);
+    std::vector<std::string> expected{std::format("received:{}:2", first.getLocalPlayer()), std::format("joined:{}:0", second.getLocalPlayer()), std::format("left:{}:0", first.getLocalPlayer()), std::format("left:{}:0", second.getLocalPlayer())};
+    std::ranges::sort(expected);
+    EXPECT_EQ(heard, expected);
+    read();
+    EXPECT_TRUE(heard.empty());
+    server.reset();
+    EXPECT_EQ(carried.getReleased(), 1U);
 }
 
 // One entry holds a name at a time, and the name of an entry that left is free again.

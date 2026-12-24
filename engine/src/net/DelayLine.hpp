@@ -52,6 +52,9 @@ class DelayLine final {
     // Loses the messages from and to a player, while its joins and leaves stay on their way.
     void discardMessages(std::uint32_t player);
 
+    // Loses everything that is on its way.
+    void clear() noexcept;
+
     [[nodiscard]] bool empty() const noexcept {
         return packets.empty();
     }

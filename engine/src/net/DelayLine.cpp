@@ -74,6 +74,11 @@ void DelayLine::discardMessages(std::uint32_t player) {
     keep([player](const Packet& packet) { return packet.kind != Peer::EventKind::Received || (packet.from != player && packet.to != player); });
 }
 
+void DelayLine::clear() noexcept {
+    packets.clear();
+    bytes.clear();
+}
+
 template <typename Predicate> void DelayLine::keep(Predicate predicate) {
     kept.clear();
     keptBytes.clear();

@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -15,18 +17,60 @@
 
 namespace haylen::net {
 
-WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed) : watch(std::move(owner)), inner(std::move(peer)), inbound(seed), outbound(seed + 1) {}
+WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport) : watch(std::move(owner)), inner(std::move(peer)), inbound(seed), outbound(seed + 1), ending(transport.onEnd([this] { end(); })) {}
+
+// The peer of the transport goes while its provider lives, so what it still held and what waits on the simulated network become ready for the reader, followed by the leave of every player that is there after it. What the app sent and the simulated network still held is lost.
+void WatchedPeer::end() {
+    std::set<std::uint32_t> players;
+    for (const auto& [player, link] : links) {
+        if (link.isConnected()) {
+            players.insert(player);
+        }
+    }
+
+    // clang-format off
+    inbound.take(std::numeric_limits<double>::infinity(), [this, &players](const DelayLine::Packet& packet, std::span<const std::byte> data) {
+        makeReady(players, packet.kind, packet.from, packet.channel, data);
+    });
+    inner.receive([this, &players](const Peer::Event& event) {
+        const std::span<const std::byte> data = event.kind == Peer::EventKind::Joined ? std::as_bytes(std::span(event.address)) : event.data;
+        makeReady(players, event.kind, event.player, event.channel, data);
+    });
+    // clang-format on
+    for (const std::uint32_t player : players) {
+        ready.add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
+    }
+
+    Closed last{.localPlayer = inner.getLocalPlayer(), .role = inner.getRole()};
+    for (std::size_t channel = 0; channel < last.maxMessageSizes.size(); ++channel) {
+        last.maxMessageSizes[channel] = inner.getMaxMessageSize(static_cast<Peer::Channel>(channel));
+    }
+
+    closed = last;
+    outbound.clear();
+    inner = Peer(PeerClient());
+}
+
+void WatchedPeer::makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
+    if (kind == PeerClient::EventKind::Joined) {
+        players.insert(player);
+    } else if (kind == PeerClient::EventKind::Left) {
+        players.erase(player);
+    }
+
+    ready.add(kind, player, channel, data);
+}
 
 std::uint32_t WatchedPeer::getLocalPlayer() noexcept {
-    return inner.getLocalPlayer();
+    return closed ? closed->localPlayer : inner.getLocalPlayer();
 }
 
 PeerClient::Role WatchedPeer::getRole() noexcept {
-    return inner.getRole();
+    return closed ? closed->role : inner.getRole();
 }
 
 std::uint64_t WatchedPeer::getMaxMessageSize(PeerClient::Channel channel) noexcept {
-    return inner.getMaxMessageSize(channel);
+    return closed ? closed->maxMessageSizes[static_cast<std::size_t>(channel)] : inner.getMaxMessageSize(channel);
 }
 
 bool WatchedPeer::isSimulating() const noexcept {
@@ -35,6 +79,10 @@ bool WatchedPeer::isSimulating() const noexcept {
 
 // A message that waits is refused at once for the reasons that its transport refuses it for.
 void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
+    if (closed) {
+        throw Failure::makeError(Failure::Code::NotOpen, "The transport of the peer left the app, so the peer sends nothing more.");
+    }
+
     if (!isSimulating()) {
         if (isCounted(player)) {
             carry(player, channel, data);
@@ -90,6 +138,11 @@ void WatchedPeer::receive(HaylenSink events) noexcept {
     leavers.clear();
     Reading reading{.peer = *this, .events = events};
     const HaylenSink sink{.write = &WatchedPeer::forward, .user = &reading};
+    if (closed) {
+        ready.read(sink);
+        return;
+    }
+
     if (!isSimulating()) {
         inner.getClient().receive(sink);
         return;
@@ -173,8 +226,16 @@ bool WatchedPeer::isCounted(std::uint32_t player) const noexcept {
     return found != links.end() && found->second.joined;
 }
 
-// The figures of the transport, or nothing for a player that it lost while the news of it still waits for the app. A player that the app never heard join, or heard leave, is refused as the transport refuses it.
+// The figures of the transport, or nothing for a player that it lost, or that went with it, while the news of it still waits for the app. A player that the app never heard join, or heard leave, is refused as the transport refuses it.
 std::optional<PeerClient::Stats> WatchedPeer::findStats(std::uint32_t player) {
+    if (closed) {
+        if (!isCounted(player)) {
+            throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", closed->localPlayer, player));
+        }
+
+        return std::nullopt;
+    }
+
     try {
         return inner.getStats(player);
     } catch (const core::ContractError& error) {

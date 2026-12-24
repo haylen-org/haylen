@@ -77,7 +77,8 @@ Http& NetPlugin::getHttp() const {
 }
 
 Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
-    return watch->watch(Peer(transports->find(transport).open(role, options)));
+    const auto entry = transports->resolve(transport);
+    return watch->watch(Peer(entry.client.open(role, options)), entry.lifetime);
 }
 
 void NetPlugin::watchReplicator(const std::shared_ptr<StateReplicator>& replicator) {

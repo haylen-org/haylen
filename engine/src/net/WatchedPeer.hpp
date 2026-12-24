@@ -6,9 +6,13 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/net/PeerProvider.hpp"
 #include "haylen/net/PeerWatch.hpp"
 #include "net/DelayLine.hpp"
@@ -17,10 +21,10 @@
 
 namespace haylen::net {
 
-// A peer that a `PeerWatch` follows, which forwards every call to the peer of its transport and holds the messages back while the watch simulates a network.
+// A peer that a `PeerWatch` follows, which forwards every call to the peer of its transport and holds the messages back while the watch simulates a network. Once its transport ended, it answers alone what it knew of it.
 class WatchedPeer final : public PeerProvider {
   public:
-    WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed);
+    WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport);
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override;
     [[nodiscard]] PeerClient::Role getRole() noexcept override;
@@ -44,7 +48,7 @@ class WatchedPeer final : public PeerProvider {
     }
 
     [[nodiscard]] bool hasWaiting() const noexcept {
-        return !inbound.empty() || !outbound.empty();
+        return !inbound.empty() || !outbound.empty() || !ready.empty();
     }
 
     // Sends the messages whose time on the simulated network passed.
@@ -88,6 +92,13 @@ class WatchedPeer final : public PeerProvider {
         HaylenSink events;
     };
 
+    // What the peer answers of itself once its transport ended.
+    struct Closed {
+        std::uint32_t localPlayer = 0;
+        PeerClient::Role role = PeerClient::Role::Member;
+        std::array<std::uint64_t, core::EnumNames<PeerClient::Channel>::kNames.size()> maxMessageSizes{};
+    };
+
     // A recording of this peer while its writer exists.
     struct Recording {
         std::unique_ptr<MatchRecorder> writer;
@@ -103,6 +114,9 @@ class WatchedPeer final : public PeerProvider {
     [[nodiscard]] std::optional<PeerClient::Stats> findStats(std::uint32_t player);
     [[nodiscard]] std::vector<std::byte> finish(Recording& recording);
     static void forward(void* user, const void* item);
+    void end();
+    // Adds an event to the ones that the reader hears next and keeps the players that are there after it.
+    void makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data);
     void hear(const PeerClient::Event& event);
     void forget(std::uint32_t player);
     void hold(const PeerClient::Event& event);
@@ -117,6 +131,8 @@ class WatchedPeer final : public PeerProvider {
     std::vector<std::uint32_t> leavers;
     std::array<Recording, 2> recordings;
     bool carrier = false;
+    std::optional<Closed> closed;
+    core::ScopedConnection ending;
 };
 
 } // namespace haylen::net

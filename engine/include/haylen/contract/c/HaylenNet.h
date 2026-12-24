@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d03aa4de9628492c02b326e861705830e6a585ee43a025fe761abf1cbfada31a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e7a0988241ed90f58bf37dbeaeb354eb9222d8c75ec88b0c4f7d3b36657f7934`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -272,7 +272,7 @@ static const char HAYLEN_NET_TRANSPORTS_SERVICE[] = "haylen.net.Transports";
 
 // The transports that plugins add by name, which open the peers of sessions of players next to the sessions of the engine.
 typedef struct HaylenNetTransportsTable {
-    // Adds a transport under a name and an owner, whose end removes it.
+    // Adds a transport under a name and an owner, whose end removes it. As the transport leaves, every peer that it opened gets its `release` and no call after it.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it.
     HaylenResult (*remove)(void* self, HaylenHandle transport, HaylenError* error);

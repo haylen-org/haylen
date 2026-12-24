@@ -516,7 +516,7 @@ local client = net.newStateReplicator({types = types, localPlayer = 2})
 
 ### net.newPeer(transport, role, options)
 
-Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins.
+Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins. The peer ends when the plugin removes the transport: `peer:receive` tells of every player that leaves, and `peer:send` then fails with the code `notOpen`.
 
 ```lua
 local net = require('haylen.net')
@@ -2729,6 +2729,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The data of a lobby is a map of texts in UTF-8, finite numbers and booleans.` | The option `data` of `net.hostLobby` or the data of `lobby:replaceData` holds another value. The filter of a search has the same rule and a sentence that starts with `The filter of a search`. |
 | `The data of a lobby takes <size> bytes, and a lobby server takes up to 2048.` | The data, or the filter of a search, is too large for a lobby server. |
 | `Only the owner of the lobby changes its data.` | The method `lobby:replaceData` ran on another member, with the code `failed`. |
+| `The transport of the peer left the app, so the peer sends nothing more.` | A `peer:send` came after the plugin of the transport removed it. |
 | `The peer of a lobby takes the ID of a lobby that the player entered in the option "lobby", and no other option.` | The options of `net.newPeer` for the lobbies of a server hold no `lobby` or another key. |
 | `The player is in no lobby with the ID "<lobby>". Host or join the lobby first, and open its peer once the player entered.` | The option `lobby` of `net.newPeer` names a lobby whose state is not `'entered'`. |
 | `The player holds a peer of this lobby already. Close it before another one opens.` | A second `net.newPeer` named the lobby. |

@@ -769,7 +769,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a transport under a name and an owner, whose end removes it.",
+          "documentation": "Adds a transport under a name and an owner, whose end removes it. As the transport leaves, every peer that it opened gets its `release` and no call after it.",
           "thread": "frame",
           "errors": [
             "invalid",

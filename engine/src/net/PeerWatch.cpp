@@ -17,8 +17,8 @@ std::shared_ptr<PeerWatch> PeerWatch::create() {
 }
 
 // Each peer draws its losses and delays from two seeds of its own.
-Peer PeerWatch::watch(Peer peer) {
-    auto watched = std::make_unique<WatchedPeer>(shared_from_this(), std::move(peer), nextSeed);
+Peer PeerWatch::watch(Peer peer, const core::Lifetime& transport) {
+    auto watched = std::make_unique<WatchedPeer>(shared_from_this(), std::move(peer), nextSeed, transport);
     nextSeed += 2;
     const PeerClient client = watched->getClient();
     peers.push_back(std::move(watched));

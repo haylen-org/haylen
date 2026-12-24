@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/net/NetworkConditions.hpp"
 #include "haylen/net/Peer.hpp"
 
@@ -52,8 +53,8 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     PeerWatch& operator=(const PeerWatch&) = delete;
     ~PeerWatch();
 
-    // Returns a peer that does what the given one does and that the watch follows until it is destroyed.
-    [[nodiscard]] Peer watch(Peer peer);
+    // Returns a peer that does what the given one does and that the watch follows until it is destroyed. As the lifetime of its transport ends, the peer lets go of the one of the transport at once: its holder hears what the transport still held and then every player leave, and a later `send` fails with the code `notOpen`.
+    [[nodiscard]] Peer watch(Peer peer, const core::Lifetime& transport = {});
 
     // Tells that a watched peer only carries another session, such as the connection to a lobby server, whose own peers the watch follows. The watch leaves it out of the connections and the simulation, so nothing counts or waits twice. A peer that the watch does not follow needs no mark.
     void setCarrier(const Peer& peer);
@@ -72,7 +73,7 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
         return time;
     }
 
-    // Whether messages wait on a simulated network, so an app that redraws on change goes on updating until they arrived.
+    // Whether messages wait on a simulated network or for the reader of a peer whose transport ended, so an app that redraws on change goes on updating until they arrived.
     [[nodiscard]] bool hasWaiting() const noexcept;
 
     // Fills the list with the connection of every peer to every player it reaches, in the storage that the list holds.
