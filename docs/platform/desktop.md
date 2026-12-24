@@ -111,7 +111,7 @@ The function [`display.list()`](../lua-api/display.md#displaylist) returns every
 
 The function `window.setFullscreenAsync(true, {display = id, mode = mode})` covers a display of the desktop, in its own mode for exclusive fullscreen, as the [displays guide](displays.md#the-window-on-a-display) explains.
 
-Events of [`haylen.events`](../lua-api/events.md#engine-events) follow the desktop. The event `windowMoved` follows every move, by the player, the app or the system. The events `displayConnected`, `displayDisconnected` and `displayChanged` follow displays that connect, disconnect or change, and work areas that change when the taskbar or the Dock moves, and `windowDisplayChanged` follows the window onto another display.
+Events of [`haylen.events`](../lua-api/events.md#engine-events) follow the desktop. The event `windowMoved` follows every move, by the player, the app or the system. A minimized window keeps the frame it shows again with, so minimizing it moves nothing and an app may save `window.frame()` at any time. The events `displayConnected`, `displayDisconnected` and `displayChanged` follow displays that connect, disconnect or change, and work areas that change when the taskbar or the Dock moves, and `windowDisplayChanged` follows the window onto another display.
 
 ```lua
 local events = require('haylen.events')

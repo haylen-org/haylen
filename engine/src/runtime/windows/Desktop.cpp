@@ -39,6 +39,13 @@ float Desktop::getDesktopScale() {
     return getScale(MonitorFromPoint({.x = 0, .y = 0}, MONITOR_DEFAULTTOPRIMARY));
 }
 
+RECT Desktop::getContent(HWND window) {
+    RECT content{};
+    GetClientRect(window, &content);
+    MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&content), 2);
+    return content;
+}
+
 // The border and the title bar around a content area depend on the style of the window and the DPI of its monitor.
 RECT Desktop::toOuterFrame(HWND window, RECT content) {
     const auto style = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE));
@@ -50,9 +57,7 @@ RECT Desktop::toOuterFrame(HWND window, RECT content) {
 // Borderless windows have no sizing border, so the app resizes them itself.
 void Desktop::setStyle(const WindowStyle& value) {
     const HWND window = getWindow();
-    RECT content{};
-    GetClientRect(window, &content);
-    MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&content), 2);
+    const RECT content = getContent(window);
 
     constexpr LONG_PTR kKept = WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
     LONG_PTR style = (GetWindowLongPtrW(window, GWL_STYLE) & kKept) | WS_SYSMENU | WS_MINIMIZEBOX;
@@ -80,11 +85,9 @@ void Desktop::setStyle(const WindowStyle& value) {
     }
 }
 
-math::Rect2D Desktop::getFrame() {
+math::Rect2D Desktop::getFrame() const {
     const HWND window = getWindow();
-    RECT content{};
-    GetClientRect(window, &content);
-    MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&content), 2);
+    const RECT content = IsIconic(window) != FALSE ? shownContent : getContent(window);
     const float scale = getDesktopScale();
     return {static_cast<float>(content.left) / scale, static_cast<float>(content.top) / scale, static_cast<float>(content.right - content.left) / scale, static_cast<float>(content.bottom - content.top) / scale};
 }
@@ -237,6 +240,7 @@ void Desktop::raise() {
 // The window keeps the desktop in a property, which its procedure reads, before the procedure stands in front of the one of SDL.
 void Desktop::watch() {
     const HWND window = getWindow();
+    shownContent = getContent(window);
     SetPropW(window, kProperty, this);
     sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
 
@@ -312,6 +316,12 @@ LRESULT Desktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
         PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(static_cast<WORD>(cursor.x), static_cast<WORD>(cursor.y)));
         return 0;
     }
+    case WM_WINDOWPOSCHANGED:
+        if (IsIconic(window) == FALSE) {
+            shownContent = getContent(window);
+        }
+
+        break;
     case WM_MOVE:
         Player::postEvent({.type = Event::Type::WindowMoved});
         break;

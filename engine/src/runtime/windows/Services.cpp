@@ -68,12 +68,12 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
-    const auto displays = std::make_shared<SystemDisplaysService>(&Desktop::getDisplays, &Desktop::getWindowDisplayId, &Desktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
     runtime.addCapability(window);
     const auto accessibility = std::make_shared<Accessibility>();
     runtime.addCapability(accessibility);
     const auto windowsDesktop = std::make_shared<Desktop>(accessibility);
+    const auto displays = std::make_shared<SystemDisplaysService>(&Desktop::getDisplays, &Desktop::getWindowDisplayId, [windowsDesktop] { return windowsDesktop->getFrame(); });
     // clang-format off
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
         .style = [window](const WindowStyle& value) { window->setStyle(value); },

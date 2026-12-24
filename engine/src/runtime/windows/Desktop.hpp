@@ -27,13 +27,14 @@ class Desktop final {
     explicit Desktop(std::shared_ptr<Accessibility> value);
 
     static void setStyle(const WindowStyle& value);
-    [[nodiscard]] static math::Rect2D getFrame();
     static void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
     static void startDrag();
     static void raise();
 
+    // The frame of the content area, which a minimized window keeps, since Windows parks its real one off the screen.
+    [[nodiscard]] math::Rect2D getFrame() const;
     void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void watch();
     void update();
@@ -58,6 +59,7 @@ class Desktop final {
     [[nodiscard]] static HWND getWindow();
     [[nodiscard]] static float getScale(HMONITOR monitor);
     [[nodiscard]] static float getDesktopScale();
+    [[nodiscard]] static RECT getContent(HWND window);
     [[nodiscard]] static RECT toOuterFrame(HWND window, RECT content);
     [[nodiscard]] static Identity identify(std::wstring_view device);
     [[nodiscard]] static std::vector<Display::Mode> getModes(const wchar_t* device, float scale);
@@ -73,6 +75,7 @@ class Desktop final {
     gpu::ThreadQueue queue;
     std::unique_ptr<gpu::AdvancedColorChanges> colorChanges;
     WNDPROC sdlProcedure = nullptr;
+    RECT shownContent{};
     Window::Passthrough passthrough = Window::Passthrough::Off;
     std::vector<math::Polygon2D::Outline> regions;
     math::Vec2 pointer{};
