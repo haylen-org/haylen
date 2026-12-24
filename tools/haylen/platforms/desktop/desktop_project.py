@@ -156,7 +156,7 @@ class DesktopProject:
             values["HAYLEN_MSVC_RUNTIME"] = "MultiThreadedDebugDLL" if debug else "MultiThreadedDLL"
             values["HAYLEN_APP_FILE_NAME"] = app.file_name
             values["HAYLEN_APP_SIGNED"] = "ON" if self.signed else "OFF"
-            values["HAYLEN_APP_MINIMUM_SYSTEM"] = str(product.primary.minimum_system_version.value)
+            values["HAYLEN_APP_MINIMUM_SYSTEM"] = WindowsResources.check_minimum(product.primary.minimum_system_version)
         lines = [
             "# The values of haylen.json and the build of the executable of the app with the installed desktop SDK, which the tooling writes.",
             *(f"set({name} {CMakeApp.text(value)})" for name, value in values.items()),

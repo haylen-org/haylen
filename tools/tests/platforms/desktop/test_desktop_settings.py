@@ -32,6 +32,12 @@ class DesktopSettingsTest:
         assert 'level="asInvoker"' in (project / "resources" / "app.manifest").read_text(encoding="utf-8")
         assert 'set(CPACK_INNOSETUP_SETUP_MinVersion "${HAYLEN_APP_MINIMUM_SYSTEM}")' in (project / "CMakeLists.txt").read_text(encoding="utf-8")
 
+    @pytest.mark.parametrize("version", ["11", "22000"])
+    def test_the_oldest_windows_is_a_build_of_windows(self, fixture, version):
+        app = fixture.app({"platforms": {"windows": {"minimumSystemVersion": version}}}, "garden")
+        with pytest.raises(InvalidManifestError, match=re.escape(f'The oldest Windows of the app is "{version}", from')):
+            DesktopSettingsTest.project(fixture, app, "windows")
+
     def test_a_windows_app_takes_its_executable_its_console_and_its_execution_level(self, fixture):
         windows = {"executableName": "sky-tool", "console": True, "executionLevel": "requireAdministrator", "minimumSystemVersion": "10.0.22000"}
         project = DesktopSettingsTest.project(fixture, fixture.app({"platforms": {"windows": windows}}, "garden"), "windows")

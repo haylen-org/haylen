@@ -1,4 +1,7 @@
+import re
+
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.model.resolved_value import ResolvedValue
 from haylen.platforms.desktop.desktop_app import DesktopApp
 
 
@@ -8,6 +11,8 @@ class WindowsResources:
     MANIFEST = 24
     # The version resource holds numbers of 16 bits.
     MAXIMUM_NUMBER = 65535
+    # Windows 10 and 11 both count their versions as `10.0` with the number of their build.
+    SYSTEM_VERSION = re.compile(r"10\.0\.\d+")
     HEADER = "resources/HaylenApp.h"
 
     @staticmethod
@@ -26,6 +31,16 @@ class WindowsResources:
                 origin=origin,
             )
         return numbers
+
+    @staticmethod
+    def check_minimum(minimum: ResolvedValue) -> str:
+        """The oldest Windows of the app, which the installer and the MSIX package compare with the version that Windows gives itself."""
+        version = str(minimum.value)
+        if WindowsResources.SYSTEM_VERSION.fullmatch(version) is None:
+            raise InvalidManifestError(
+                f'The oldest Windows of the app is "{version}", from {minimum.origin}, and Windows 10 and 11 count their versions as "10.0" with the number of their build. Write it like "10.0.22000", the first Windows 11.'
+            )
+        return version
 
     @staticmethod
     def header(app: DesktopApp, origin: str) -> str:

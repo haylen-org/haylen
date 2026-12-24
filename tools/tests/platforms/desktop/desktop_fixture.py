@@ -58,7 +58,7 @@ class DesktopFixture:
                         "abi": abi,
                         "toolchain": system.toolchain,
                         "runtime": system.runtime,
-                        "minimumSystemVersion": "1.0",
+                        "minimumSystemVersion": system.minimum_system_version,
                         "graphicsApis": list(system.graphics_apis),
                         "xrRuntimes": list(system.xr_runtimes),
                         "capabilities": sorted(DesktopSystem.CAPABILITIES),
