@@ -127,6 +127,9 @@ class GltfRepacker final {
     void renameAttributes(core::Json& attributes, Use use);
     [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
     [[nodiscard]] static core::Json describe(const Data& data, std::size_t view, std::size_t byteOffset);
+
+    // Describes an accessor without a buffer view.
+    [[nodiscard]] static core::Json describe(const Data& data);
     [[nodiscard]] static Data widen(Data data, gltf::Accessor::ComponentType componentType);
     static void storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out);
     template <typename T> static void storeAs(double value, std::uint8_t* out) {

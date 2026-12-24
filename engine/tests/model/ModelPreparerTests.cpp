@@ -19,6 +19,7 @@
 #include "haylen/io/Package.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
+#include "support/SpzFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
@@ -217,6 +218,18 @@ TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
     for (const gltf::Mesh& mesh : document.meshes) {
         EXPECT_EQ(mesh.manifold.has_value(), &mesh == &block);
     }
+}
+
+TEST_F(ModelPreparerTest, KeepsTheCompressedSplatsOfAScan) {
+    const std::vector<std::uint8_t> spz = test::SpzFiles::write(test::SpzFiles::two(4));
+    const std::vector<std::uint8_t> glb = test::GltfFiles::glb(test::GltfFiles::compressedSplats(spz, 2));
+    app.write("content/models/scan.glb", std::string(glb.begin(), glb.end()));
+    ASSERT_EQ(run({"--weld", "--compress", "meshopt"}, "models/scan.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/scan.glb");
+    const auto& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
+    ASSERT_TRUE(splatting && splatting->spzBufferView);
+    EXPECT_TRUE(std::ranges::equal(document.getSplatBytes(*splatting->spzBufferView), spz));
 }
 
 TEST_F(ModelPreparerTest, WritesAGltfFileWithItsOneBufferBesideItAndKeepsTheImageOfTheApp) {

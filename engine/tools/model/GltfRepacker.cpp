@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -175,7 +176,15 @@ std::size_t GltfRepacker::keep(std::size_t accessor, Use use) {
         return found->second;
     }
 
-    const std::size_t index = add(readAccessor(accessor, use));
+    // An accessor without data, such as those of compressed splats, tells its count and its bounds alone.
+    const gltf::Accessor& source = document.accessors.at(accessor);
+    std::size_t index = describedAccessors.size();
+    if (source.bufferView || source.sparse) {
+        index = add(readAccessor(accessor, use));
+    } else {
+        describedAccessors.push_back(describe({.componentType = source.componentType, .type = source.type, .normalized = source.normalized, .count = source.count, .bytes = {}, .min = source.min, .max = source.max, .use = use}));
+    }
+
     kept.emplace(std::pair{accessor, use}, index);
     return index;
 }
@@ -204,7 +213,9 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
             continue;
         }
 
-        for (core::Json& primitive : json["meshes"][mesh]["primitives"]) {
+        core::Json& primitives = json["meshes"][mesh]["primitives"];
+        for (std::size_t index = 0; index < primitives.size(); ++index) {
+            core::Json& primitive = primitives[index];
             renameAttributes(primitive["attributes"], Use::Vertices);
             if (primitive.contains("targets")) {
                 for (core::Json& target : primitive["targets"]) {
@@ -218,6 +229,11 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
             }
             if (primitive.contains("extensions")) {
                 primitive["extensions"].erase("KHR_draco_mesh_compression");
+            }
+
+            const std::optional<gltf::Mesh::Primitive::GaussianSplatting>& splatting = document.meshes[mesh].primitives[index].gaussianSplatting;
+            if (splatting && splatting->spzBufferView) {
+                primitive["extensions"][gltf::FormatNames::kGaussianSplatting]["extensions"][gltf::FormatNames::kSpzCompression]["bufferView"] = keepResource(*splatting->spzBufferView);
             }
         }
 
@@ -444,10 +460,16 @@ void GltfRepacker::storeComponent(gltf::Accessor::ComponentType componentType, d
 }
 
 core::Json GltfRepacker::describe(const Data& data, std::size_t view, std::size_t byteOffset) {
-    core::Json described{{"bufferView", view}, {"componentType", gltf::FormatNames::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames::AccessorTypes::name(data.type)}};
+    core::Json described = describe(data);
+    described["bufferView"] = view;
     if (byteOffset > 0) {
         described["byteOffset"] = byteOffset;
     }
+    return described;
+}
+
+core::Json GltfRepacker::describe(const Data& data) {
+    core::Json described{{"componentType", gltf::FormatNames::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames::AccessorTypes::name(data.type)}};
     if (data.normalized) {
         described["normalized"] = true;
     }
