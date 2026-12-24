@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <system_error>
@@ -188,7 +189,7 @@ core::Json ConversationState::evaluate(const Expression& expression) const {
 }
 
 core::Json ConversationState::call(std::string_view name, std::span<const core::Json> arguments) const {
-    const Extensions::Function* function = extensions.findFunction(name);
+    const std::shared_ptr<const Extensions::Function> function = extensions.findFunction(name);
     if (function == nullptr) {
         throw std::invalid_argument(std::format("The conversation calls the function \"{}\", which no plugin or script adds.", name));
     }
@@ -198,7 +199,7 @@ core::Json ConversationState::call(std::string_view name, std::span<const core::
 
 // A step of an added kind sets the variables that its answer names, and a kind that left with its owner fails the walk with its key.
 void ConversationState::runAdded(const Conversation::Step& action) {
-    const Extensions::StepType* type = extensions.findStepType(action.type);
+    const std::shared_ptr<const Extensions::StepType> type = extensions.findStepType(action.type);
     if (type == nullptr) {
         throw std::invalid_argument(std::format("The node \"{}\" of the conversation has a step of the kind \"{}\", which no plugin or script adds.", conversation->getNode(node).name, action.type));
     }

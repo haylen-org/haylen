@@ -30,8 +30,9 @@ class Extensions final {
     // Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a key without a dot inside it, a key that another kind takes and an empty kind.
     core::Connection addStepType(std::string_view key, StepType type, core::Lifetime owner);
 
-    [[nodiscard]] const Function* findFunction(std::string_view name) const;
-    [[nodiscard]] const StepType* findStepType(std::string_view key) const;
+    // Finds the extension of a name, or null for one that nothing adds. What it returns lives as long as the caller holds it, so an extension may leave from inside its own call.
+    [[nodiscard]] std::shared_ptr<const Function> findFunction(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<const StepType> findStepType(std::string_view key) const;
 
   private:
     template <typename T> struct Entry final : core::Connection::Link {
@@ -56,7 +57,7 @@ class Extensions final {
     };
 
     template <typename T> static core::Connection add(std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name, T value, core::Lifetime owner, std::string_view kind);
-    template <typename T> [[nodiscard]] static const T* find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name);
+    template <typename T> [[nodiscard]] static std::shared_ptr<const T> find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name);
     [[nodiscard]] static bool isName(std::string_view name) noexcept;
 
     std::vector<std::shared_ptr<Entry<Function>>> functions;

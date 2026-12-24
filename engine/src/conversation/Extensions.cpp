@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <memory>
 #include <ranges>
 #include <stdexcept>
 #include <utility>
@@ -34,11 +35,11 @@ core::Connection Extensions::addStepType(std::string_view key, StepType type, co
     return add(stepTypes, key, std::move(type), std::move(owner), "kind of step");
 }
 
-const Extensions::Function* Extensions::findFunction(std::string_view name) const {
+std::shared_ptr<const Extensions::Function> Extensions::findFunction(std::string_view name) const {
     return find(functions, name);
 }
 
-const Extensions::StepType* Extensions::findStepType(std::string_view key) const {
+std::shared_ptr<const Extensions::StepType> Extensions::findStepType(std::string_view key) const {
     return find(stepTypes, key);
 }
 
@@ -56,10 +57,10 @@ template <typename T> core::Connection Extensions::add(std::vector<std::shared_p
     return core::Connection(entry);
 }
 
-template <typename T> const T* Extensions::find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name) {
+template <typename T> std::shared_ptr<const T> Extensions::find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name) {
     for (const std::shared_ptr<Entry<T>>& entry : std::views::reverse(entries)) {
         if (entry->name == name && entry->isConnected() && !entry->isBlocked()) {
-            return &entry->extension;
+            return std::shared_ptr<const T>(entry, &entry->extension);
         }
     }
 

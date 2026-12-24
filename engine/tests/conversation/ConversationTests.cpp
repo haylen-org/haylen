@@ -471,4 +471,23 @@ TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) 
     EXPECT_NE(refusal(R"({"nodes": {"a": {"steps": [{"take": 1}]}}})").find("nor the key of a kind of step that a plugin adds"), std::string::npos);
 }
 
+TEST_F(ConversationTest, AnExtensionThatEndsFromInsideItsOwnCallFinishesTheCall) {
+    const std::shared_ptr<const Conversation> gate = read(R"({"nodes": {"gate": {"steps": [{"text": "open", "if": "once.first() == 1"}, {"text": "again", "if": "once.first() == 2"}]}}})");
+    haylen::core::Connection first;
+    // clang-format off
+    const auto answer = [this, &first, name = std::string("a name that lives as long as the function that holds it")](std::span<const haylen::core::Json>) {
+        first.disconnect();
+        first = extensions.addFunction("once.first", [](std::span<const haylen::core::Json>) { return haylen::core::Json(2); }, {});
+        return haylen::core::Json(name.starts_with("a name") ? 1 : 0);
+    };
+    // clang-format on
+    first = extensions.addFunction("once.first", answer, {});
+
+    ConversationState state(gate, extensions, haylen::core::Json(), 1);
+    state.start("gate");
+    EXPECT_EQ(lineOf(state).text, "open");
+    state.advance();
+    EXPECT_EQ(lineOf(state).text, "again");
+}
+
 } // namespace haylen::conversation
