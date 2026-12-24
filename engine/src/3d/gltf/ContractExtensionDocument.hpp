@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -22,6 +23,9 @@ class ContractExtensionDocument final : public ExtensionDocumentProvider {
         return value;
     }
 
+    // Throws the failure of the file that a call of the reader met, if one did, which reaches the reader as a result of the contract and would otherwise lose its problem on the way back.
+    void raiseRefusal() const;
+
     [[nodiscard]] std::string_view getFile() noexcept override;
     [[nodiscard]] std::span<const std::byte> getBytes(std::uint64_t bufferView) override;
     [[nodiscard]] ExtensionDocumentClient::Accessor getAccessor(std::uint64_t accessor) override;
@@ -33,6 +37,9 @@ class ContractExtensionDocument final : public ExtensionDocumentProvider {
     void setData(const core::Variant& data) override;
 
   private:
+    // Runs what fails with a `ReadError` for the file itself, such as one that takes more than the limits of the read, and keeps that failure. A view that does not fit its accessor is a mistake in the data of the extension, whose failure names the extension instead.
+    template <typename Body> decltype(auto) keepRefusal(Body&& body);
+
     // Returns the index, failing with `notFound` for one past the count of its list.
     [[nodiscard]] static std::size_t find(std::uint64_t index, std::size_t count, std::string_view kind);
     [[nodiscard]] const Accessor& findAccessor(std::uint64_t accessor) const;
@@ -40,6 +47,7 @@ class ContractExtensionDocument final : public ExtensionDocumentProvider {
 
     ExtensionDocument& target;
     std::optional<core::Json> value;
+    std::exception_ptr refusal;
 };
 
 } // namespace haylen::gltf

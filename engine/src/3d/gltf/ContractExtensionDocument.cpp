@@ -8,6 +8,7 @@
 #include "3d/gltf/FormatNames.hpp"
 #include "core/VariantJson.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -32,12 +33,28 @@ const Mesh::Primitive& ContractExtensionDocument::findPrimitive(std::uint64_t me
     return primitives[find(primitive, primitives.size(), "primitive")];
 }
 
+void ContractExtensionDocument::raiseRefusal() const {
+    if (refusal) {
+        std::rethrow_exception(refusal);
+    }
+}
+
+template <typename Body> decltype(auto) ContractExtensionDocument::keepRefusal(Body&& body) {
+    try {
+        return body();
+    } catch (const ReadError&) {
+        refusal = std::current_exception();
+        throw;
+    }
+}
+
 std::string_view ContractExtensionDocument::getFile() noexcept {
     return target.getDocument().file;
 }
 
 std::span<const std::byte> ContractExtensionDocument::getBytes(std::uint64_t bufferView) {
-    return std::as_bytes(target.getBytes(find(bufferView, target.getDocument().bufferViews.size(), "buffer view")));
+    const std::size_t place = find(bufferView, target.getDocument().bufferViews.size(), "buffer view");
+    return std::as_bytes(keepRefusal([&] { return target.getBytes(place); }));
 }
 
 ExtensionDocumentClient::Accessor ContractExtensionDocument::getAccessor(std::uint64_t accessor) {
@@ -74,14 +91,14 @@ void ContractExtensionDocument::readFloats(std::uint64_t accessor, varn_dataview
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The view of {} bytes cannot take the {} elements of accessor {}, which take {} bytes each as floats.", view.size(), found.count, accessor, element));
     }
 
-    const std::vector<float> values = AccessorReader::readFloats(target.getDocument(), static_cast<std::size_t>(accessor));
+    const std::vector<float> values = keepRefusal([&] { return AccessorReader::readFloats(target.getDocument(), static_cast<std::size_t>(accessor)); });
     std::ranges::copy(std::as_bytes(std::span(values)), view.data());
 }
 
 std::uint64_t ContractExtensionDocument::addBufferView(std::span<const std::byte> bytes, std::uint32_t byteStride) {
     const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
     try {
-        return target.addBufferView(std::vector<std::uint8_t>(first, first + bytes.size()), byteStride);
+        return keepRefusal([&] { return target.addBufferView(std::vector<std::uint8_t>(first, first + bytes.size()), byteStride); });
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
