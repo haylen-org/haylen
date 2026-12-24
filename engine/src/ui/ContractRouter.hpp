@@ -18,7 +18,7 @@ namespace haylen::ui {
 class Ui;
 
 // A router of a plugin, whose routes ask the plugin for their screens through `haylen.ui.RouteScreens`. It knows the screens that the plugin made for it by their objects, and keeps the texts and values that its answers lend until the next call.
-class ContractRouter final {
+class ContractRouter final : public std::enable_shared_from_this<ContractRouter> {
   public:
     // Makes the router, whose routes `options` names with neither a screen nor whether they make one, which `screenless` tells by their place. Throws as `Navigation::createRouter` does.
     ContractRouter(Ui& owner, RouteScreensClient maker, Router::Options options, const std::vector<bool>& screenless);

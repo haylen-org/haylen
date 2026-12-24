@@ -84,6 +84,23 @@ TEST_F(RoutersServiceTest, ALinkShowsTheScreenOfItsRouteOverTheOneOfItsParent) {
     EXPECT_EQ(made.size(), 2U);
 }
 
+// An app that signs out as a link opens lets go of its router while the router asks it for the screens.
+TEST_F(RoutersServiceTest, ARouterThatItsPluginReleasesAsItMakesAScreenOpensNothingMore) {
+    // clang-format off
+    maker.answers.makeScreen = [this](std::string_view route, const core::Variant&) {
+        made.emplace_back(route);
+        if (made.size() == 1) {
+            routers.release(router);
+        }
+
+        return root.getClient();
+    };
+    // clang-format on
+    getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://artist/7/album/Blue%20Sea"});
+    EXPECT_EQ(made, (std::vector<std::string>{"artist"}));
+    EXPECT_THROW(routers.open(router, "artist/7", {}), core::ContractError);
+}
+
 TEST_F(RoutersServiceTest, AStateBuildsTheSameScreensAgain) {
     routers.open(router, "artist/7/album/Blue%20Sea", {.effect = "none"});
     const core::Json state = core::VariantJson::toJson(routers.save(router));

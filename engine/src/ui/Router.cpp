@@ -476,13 +476,20 @@ void Router::showWaitingDetails(const NavigationSplit& split) {
     });
     // clang-format on
 
+    const std::shared_ptr<Router> kept = shared_from_this();
     for (const std::string& location : ready) {
+        if (closed) {
+            return;
+        }
+
         push(location, NavigationTransition::instant());
     }
 }
 
 // A link replaces what the person was doing: the modal presentations leave, and the stack of the route holds its root, the screens of its parents and its own screen, or the screen under its detail or its presentation.
 void Router::open(std::string_view link, const NavigationTransition& transition) {
+    // The code of the app that makes the screens may close the router and let go of it, and then nothing more opens.
+    const std::shared_ptr<Router> kept = shared_from_this();
     const Match found = require(link);
     const Route& route = *found.route;
     const std::vector<std::shared_ptr<Presentation>> presented = navigation.getPresentations();
@@ -498,6 +505,10 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
     }
 
     select(route);
+    if (closed) {
+        return;
+    }
+
     const std::shared_ptr<NavigationStack> stack = getStack(route);
     std::vector<std::shared_ptr<Screen>> screens;
     if (!stack->empty()) {
@@ -508,15 +519,22 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
     for (const Route* step : chain) {
         if (step->screen && !(step == &route && aside)) {
             screens.push_back(make(*step, found.parameters));
+            if (closed) {
+                return;
+            }
         }
     }
 
     stack->replaceAll(std::move(screens), transition);
-    if (!route.screen || !aside) {
+    if (!route.screen || !aside || closed) {
         return;
     }
 
     std::shared_ptr<Screen> screen = make(route, found.parameters);
+    if (closed) {
+        return;
+    }
+
     if (route.detail) {
         showDetail(route, screen, transition);
         return;
@@ -526,6 +544,7 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
 }
 
 void Router::push(std::string_view location, const NavigationTransition& transition) {
+    const std::shared_ptr<Router> kept = shared_from_this();
     const Match found = require(location);
     const Route& route = *found.route;
     if (!route.screen) {
@@ -535,6 +554,10 @@ void Router::push(std::string_view location, const NavigationTransition& transit
     }
 
     std::shared_ptr<Screen> screen = make(route, found.parameters);
+    if (closed) {
+        return;
+    }
+
     if (route.presentation) {
         present(route, std::move(screen));
         return;
@@ -620,6 +643,8 @@ void Router::restore(const core::Json& state) {
         throw std::invalid_argument("The state of a router is an object that \"save\" returned.");
     }
 
+    const std::shared_ptr<Router> kept = shared_from_this();
+
     // clang-format off
     const auto locations = [&state](const char* key) {
         const auto found = state.find(key);
@@ -658,10 +683,16 @@ void Router::restore(const core::Json& state) {
             for (const core::Json& location : list.is_array() ? list : core::Json::array()) {
                 if (const std::optional<Match> found = find(location); found && found->route->screen && !found->route->detail && !found->route->presentation) {
                     screens.push_back(make(*found->route, found->parameters));
+                    if (closed) {
+                        return;
+                    }
                 }
             }
 
             stack->replaceAll(std::move(screens), instant);
+            if (closed) {
+                return;
+            }
         }
     }
 
@@ -673,6 +704,10 @@ void Router::restore(const core::Json& state) {
     // A detail of a split that its screen creates the first time it shows, such as in a tab that is not selected, shows once the split exists.
     waitingDetails.clear();
     for (const core::Json& location : locations("details")) {
+        if (closed) {
+            return;
+        }
+
         const std::optional<Match> found = find(location);
         if (!found) {
             continue;
@@ -688,7 +723,7 @@ void Router::restore(const core::Json& state) {
     }
 
     for (const core::Json& location : locations("presented")) {
-        if (find(location)) {
+        if (!closed && find(location)) {
             push(location.get<std::string>(), instant);
         }
     }

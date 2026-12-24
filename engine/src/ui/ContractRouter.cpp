@@ -44,6 +44,8 @@ const core::Variant& ContractRouter::keep(const core::Json& value) {
 }
 
 std::shared_ptr<Screen> ContractRouter::make(std::string_view route, const core::Json& parameters) {
+    // The plugin may release the router as it makes the screen, while a router that restores its state as it is made has no holder yet.
+    const std::shared_ptr<ContractRouter> kept = weak_from_this().lock();
     const ScreenClient made = screens.makeScreen(route, core::VariantJson::fromJson(parameters));
 
     std::erase_if(shown, [](const std::weak_ptr<ContractScreen>& entry) { return entry.expired(); });
