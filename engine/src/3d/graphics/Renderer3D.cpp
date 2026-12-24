@@ -57,6 +57,7 @@
 #include "3d/graphics/MaterialBlocks3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshEdges3D.hpp"
+#include "3d/graphics/MeshState3D.hpp"
 #include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
@@ -66,6 +67,7 @@
 #include "3d/graphics/QualityController3D.hpp"
 #include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
+#include "3d/graphics/RenderState3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
@@ -341,20 +343,6 @@ struct Renderer3D::State {
         SurfaceMask3D mask{};
     };
 
-    // The faces that a draw of the mesh program draws, how it tests depth, as the nearest surface so far, as the depth that the surface wrote before or over everything, and how it draws the alpha of its surface, which the third number of the settings of its material block holds: as 1 for a surface that hides what lies behind it, premultiplied over what lies behind it, as the share of the samples of the pixel that it covers, against the noise of hashed alpha, and premultiplied and weighed by its distance into the images of weighted transparency.
-    enum class Faces : std::uint8_t {
-        Both,
-        Front,
-        Back,
-    };
-
-    enum class DepthTest : std::uint8_t {
-        Nearer,
-        Equal,
-        Always,
-        Exact,
-    };
-
     // What the layers of the surfaces of a mask leave in it: the nearest surface, the sum of every surface, or the edges of the triangles of every surface, those in sight over the hidden ones.
     enum class MaskLayers : std::uint8_t {
         Nearest,
@@ -362,57 +350,10 @@ struct Renderer3D::State {
         Edges,
     };
 
-    enum class AlphaDraw : std::uint8_t {
-        Solid,
-        Blend,
-        Coverage,
-        Hashed,
-        Weighted,
-    };
-
-    // The render state that a material sets on its pipelines: how its blended light lays over what lies behind it, its test and bias of depth, the channels it writes and its stencil, with whether the view that it draws in holds a stencil beside its depth, whose format every pipeline of the view takes, and whether the surface shades at the rates of the tiles of its view. The equation is the one of the mode `Custom` alone, so materials that blend the same way share their pipelines, and the reference of the stencil stays out, since each draw applies its own.
-    struct RenderState {
-        Material3D::Blend blend = Material3D::Blend::Normal;
-        Material3D::BlendEquation equation{};
-        Material3D::DepthTest depthTest = Material3D::DepthTest::Nearer;
-        float depthBias = 0.0F;
-        float depthBiasSlope = 0.0F;
-        Material3D::ColorWrite colorWrite{};
-        std::optional<Material3D::Stencil> stencil{};
-        bool stencilDepth = false;
-        bool coarse = false;
-
-        // Whether the draw changes the stencil alone, through both faces, and writes no color and no depth.
-        bool marks = false;
-
-        [[nodiscard]] static RenderState of(const Material3D::Options& options) noexcept {
-            std::optional<Material3D::Stencil> stencil = options.stencil;
-            if (stencil) {
-                stencil->reference = 0;
-            }
-
-            return {
-                .blend = options.blend,
-                .equation = options.blend == Material3D::Blend::Custom ? options.blendEquation : Material3D::BlendEquation{},
-                .depthTest = options.depthTest,
-                .depthBias = options.depthBias,
-                .depthBiasSlope = options.depthBiasSlope,
-                .colorWrite = options.colorWrite,
-                .stencil = stencil,
-            };
-        }
-
-        [[nodiscard]] bool isDefault() const noexcept {
-            return *this == RenderState{};
-        }
-
-        friend bool operator==(const RenderState&, const RenderState&) = default;
-    };
-
     // A pipeline of a render state that differs from the default: the key it would take with the default and the state, by which the renderer finds the key that it hands it in its place.
     struct StateKey {
         std::uint64_t key = 0;
-        RenderState state{};
+        RenderState3D state{};
 
         friend bool operator==(const StateKey&, const StateKey&) = default;
     };
@@ -431,17 +372,6 @@ struct Renderer3D::State {
         const View* view = nullptr;
         bool still = false;
         std::size_t offset = 0;
-    };
-
-    // How a draw of the mesh program meets its pass: the faces it draws, whether it writes depth, how it tests depth, how it draws its alpha, the render state of its material, and whether it draws through the projection without the jitter of the antialiasing, as the surfaces without tone mapping do.
-    struct MeshState {
-        Faces faces = Faces::Front;
-        bool writesDepth = true;
-        DepthTest depthTest = DepthTest::Nearer;
-        AlphaDraw alpha = AlphaDraw::Solid;
-        bool adds = false;
-        RenderState render{};
-        bool steady = false;
     };
 
     // What a surface writes into a mask: the style of its outline, or for a pick its number, the least alpha that a blended surface counts with and the texel that the draw fills.
@@ -2254,8 +2184,8 @@ struct Renderer3D::State {
     [[nodiscard]] static bool isCap(const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getCapMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
-    [[nodiscard]] static RenderState getCapState(const Draw& draw) noexcept;
-    [[nodiscard]] static RenderState getDrawState(const Draw& draw, const Material3D& material) noexcept;
+    [[nodiscard]] static RenderState3D getCapState(const Draw& draw) noexcept;
+    [[nodiscard]] static RenderState3D getDrawState(const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] const Mesh3D& getDrawMesh(const RenderWorld3D::Instances& instances, const Draw& draw) const noexcept;
     [[nodiscard]] static bool coversMask(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
@@ -2314,7 +2244,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const Receiver& receiver = {kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const Receiver& receiver = {kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
@@ -2326,7 +2256,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept;
     [[nodiscard]] static bool isMasked(const Material3D::Options& options) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool cuts = false) noexcept;
+    [[nodiscard]] static MeshState3D::AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool cuts = false) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
@@ -2505,7 +2435,7 @@ struct Renderer3D::State {
     void fillFog(const View& view);
     void bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const;
     [[nodiscard]] gpu::Device::Buffer getFogCells(const View& view) const noexcept;
-    [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept;
+    [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState3D& meshState, std::uint64_t bits) noexcept;
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
     void findEffects(View& view);
@@ -2746,7 +2676,7 @@ struct Renderer3D::State {
     [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
     [[nodiscard]] static bool takesPreskinned(std::uint32_t casterBits) noexcept;
     void drawCascadeTransmittance(const View& leader);
-    [[nodiscard]] static AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
+    [[nodiscard]] static MeshState3D::AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
     void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
@@ -2767,10 +2697,10 @@ struct Renderer3D::State {
     // Notes that a view follows the motion of the mesh of the draw, and returns the bit of the variant that shows the motion of its vertices, or 0 for a mesh whose vertices stand still, for copies that a compute program writes, whose records name no weights, for a surface shader without the feature `morph` and while the pipeline of the variant compiles.
     [[nodiscard]] std::uint64_t followMotion(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
     void endMotion() noexcept;
-    void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
-    void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied);
+    void drawSurface(const View& view, const Draw& draw, const MeshState3D& meshState, Applied& applied);
+    void drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState3D& meshState, Applied& applied);
     void drawCaps(const View& view, Applied& applied);
-    [[nodiscard]] static MeshState getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept;
+    [[nodiscard]] static MeshState3D getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept;
     [[nodiscard]] std::uint64_t getColorBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
     void collectOutlines(View& view);
     [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
@@ -2803,7 +2733,7 @@ struct Renderer3D::State {
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
     [[nodiscard]] bool masksStencil(const View& view) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const View& view) const noexcept;
-    [[nodiscard]] RenderState getMaskState(const View& view, const Draw& draw) const noexcept;
+    [[nodiscard]] RenderState3D getMaskState(const View& view, const Draw& draw) const noexcept;
     [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples);
     [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept;
     void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, const MaskInk& ink, int samples, Applied& applied);
@@ -2812,7 +2742,7 @@ struct Renderer3D::State {
     void drawPostMasks(View& view);
     void drawMaskClouds(const View& view, const PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
-    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState& render);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState3D& render);
     [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     void prepareTransparency(View& view);
@@ -2947,16 +2877,16 @@ struct Renderer3D::State {
     void applyViewBlock(const View& view);
     [[nodiscard]] static std::uint64_t getViewBits(const View& view) noexcept;
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
-    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState& render);
-    [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState& render);
+    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
+    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState3D& render);
+    [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
-    [[nodiscard]] static RenderState getViewState(const View& view, const RenderState& render) noexcept;
+    [[nodiscard]] static RenderState3D getViewState(const View& view, const RenderState3D& render) noexcept;
     [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
     void applyStencilReference(const View& view, const Draw& draw, const Material3D& material, Applied& applied);
     void applyStencilReference(std::uint8_t reference, Applied& applied);
-    [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState& render) const noexcept;
-    [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState& render) noexcept;
+    [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
+    [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState3D& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const View& view, SkyProgram program);
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
@@ -3432,7 +3362,7 @@ const Material3D& Renderer3D::State::getMarksMaterial() noexcept {
 }
 
 // The front faces add 1 and the back faces take 1 away, whatever lies before them, so the pixels where the ray of the eye enters the body before the plane hold another value than 0. The numbers wrap, so bodies that lie in one another keep their count in any order. The face draws where the count is not 0 and sets it back to 0 even where another surface hides it.
-Renderer3D::State::RenderState Renderer3D::State::getCapState(const Draw& draw) noexcept {
+RenderState3D Renderer3D::State::getCapState(const Draw& draw) noexcept {
     using Compare = gpu::Device::CompareFunction;
     using Operation = gpu::Device::StencilOperation;
     if (draw.part == Part::CapFace) {
@@ -3446,17 +3376,17 @@ Renderer3D::State::RenderState Renderer3D::State::getCapState(const Draw& draw) 
     return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::IncrementWrap}, .back = gpu::Device::StencilFace{.pass = Operation::DecrementWrap}}, .marks = true};
 }
 
-Renderer3D::State::RenderState Renderer3D::State::getDrawState(const Draw& draw, const Material3D& material) noexcept {
+RenderState3D Renderer3D::State::getDrawState(const Draw& draw, const Material3D& material) noexcept {
     if (!isCap(draw)) {
-        return RenderState::of(material.getOptions());
+        return RenderState3D::of(material.getOptions());
     }
 
-    const RenderState cap = getCapState(draw);
+    const RenderState3D cap = getCapState(draw);
     if (cap.marks) {
         return cap;
     }
 
-    RenderState face = RenderState::of(material.getOptions());
+    RenderState3D face = RenderState3D::of(material.getOptions());
     face.stencil = cap.stencil;
     return face;
 }
@@ -4167,7 +4097,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -4352,16 +4282,16 @@ bool Renderer3D::State::writesDepth(const Material3D::Options& options) noexcept
 }
 
 // A masked surface of a view with several samples in each pixel turns its alpha into the share of the samples it covers, so its cut edges smooth as the edges of its triangles do, as an opaque one that clip planes cross does, and with one sample it draws only where its alpha reaches the cutoff.
-Renderer3D::State::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::Options& options, int samples, bool cuts) noexcept {
+MeshState3D::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::Options& options, int samples, bool cuts) noexcept {
     if (options.alphaMode == Material3D::AlphaMode::Blend) {
-        return AlphaDraw::Blend;
+        return MeshState3D::AlphaDraw::Blend;
     }
 
     if (options.alphaMode == Material3D::AlphaMode::Hashed) {
-        return AlphaDraw::Hashed;
+        return MeshState3D::AlphaDraw::Hashed;
     }
 
-    return (options.alphaMode == Material3D::AlphaMode::Mask || cuts) && samples > 1 ? AlphaDraw::Coverage : AlphaDraw::Solid;
+    return (options.alphaMode == Material3D::AlphaMode::Mask || cuts) && samples > 1 ? MeshState3D::AlphaDraw::Coverage : MeshState3D::AlphaDraw::Solid;
 }
 
 // The bits of a float that is not negative grow with its value, so they order distances as integers do.
@@ -6670,12 +6600,12 @@ void Renderer3D::State::answerLevels(View& view) {
         const Mesh3D& mesh = instances.meshes[asked.draw.place];
         const Material3D& material = getDrawMaterial(leader, instances, asked.draw);
         const graphics::Shader& shader = getSurfaceShader(material);
-        const RenderState render = RenderState::of(material.getOptions());
-        const MeshState meshState = getMeshState(view, asked.draw, material, false);
+        const RenderState3D render = RenderState3D::of(material.getOptions());
+        const MeshState3D meshState = getMeshState(view, asked.draw, material, false);
         const std::uint64_t color = getColorBits(view, asked.draw, mesh, material);
         const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(asked.draw, mesh);
         const bool drawsSurface = drawsGBuffer(view);
-        const bool drawsDepth = meshState.depthTest == DepthTest::Equal;
+        const bool drawsDepth = meshState.depthTest == MeshState3D::DepthTest::Equal;
         const bool cuts = findNearestVariant(shader, (color | SurfaceBits3D::kMaskBit) & SurfaceBits3D::kMeshVariantBits, Pass::View, features).has_value();
         const bool cutsSurface = !(drawsSurface || drawsDepth) || findNearestVariant(shader, (surface | SurfaceBits3D::kMaskBit | surfaceBits) & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces, features).has_value();
         level.refused = level.refused || !cuts || !cutsSurface;
@@ -10210,7 +10140,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion() || pass.applied.clips != caster.clips) {
-        const AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
+        const MeshState3D::AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
         const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&getSightCamera(*pass.view), pass.instances, caster.place, material);
         const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
         applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {kEveryLayer, true}, pass.ray);
@@ -10437,12 +10367,12 @@ gpu::Device::Pipeline Renderer3D::State::getWhitePipeline() {
 }
 
 // A caster draws a hashed surface against its noise and a masked one against its cutoff, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
-Renderer3D::State::AlphaDraw Renderer3D::State::getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept {
+MeshState3D::AlphaDraw Renderer3D::State::getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept {
     if (transmittance && options.alphaMode == Material3D::AlphaMode::Blend) {
-        return AlphaDraw::Blend;
+        return MeshState3D::AlphaDraw::Blend;
     }
 
-    return options.alphaMode == Material3D::AlphaMode::Hashed ? AlphaDraw::Hashed : AlphaDraw::Solid;
+    return options.alphaMode == Material3D::AlphaMode::Hashed ? MeshState3D::AlphaDraw::Hashed : MeshState3D::AlphaDraw::Solid;
 }
 
 // The opaque and masked surfaces of a view whose camera names effects draw their normals, their roughness and their depth into its G-buffer, one sample each, with their motion where the effects read it, before the effects read them. The draws of the view sort the blended surfaces last, and the G-buffer stops at the first of them. The depth images take turns, so the depth of the frame before stays.
@@ -10597,7 +10527,7 @@ std::uint64_t Renderer3D::State::followMotion(const View& view, const Draw& draw
         return 0;
     }
 
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState::of(material.getOptions()));
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState3D::of(material.getOptions()));
     return device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{SurfaceBits3D::kMorphBit};
 }
 
@@ -10780,8 +10710,8 @@ gpu::Device::PixelFormat Renderer3D::State::getMaskDepthFormat(const View& view)
     return masksStencil(view) ? *deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat();
 }
 
-Renderer3D::State::RenderState Renderer3D::State::getMaskState(const View& view, const Draw& draw) const noexcept {
-    RenderState render = isCap(draw) ? getCapState(draw) : RenderState{};
+RenderState3D Renderer3D::State::getMaskState(const View& view, const Draw& draw) const noexcept {
+    RenderState3D render = isCap(draw) ? getCapState(draw) : RenderState3D{};
     render.stencilDepth = masksStencil(view);
     return render;
 }
@@ -10876,7 +10806,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 }
 
 // The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
-gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState& render) {
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState3D& render) {
     const std::uint64_t key = getStateKey(kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
         return found;
@@ -11134,7 +11064,7 @@ void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image val
     for (const Draw& draw : view.capDraws) {
         const Material3D* const substitute = draw.part == Part::CapFace ? findSubstitute(view, draw, getDrawMesh(instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
         if (substitute != nullptr) {
-            drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = DepthTest::Exact}, applied);
+            drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = MeshState3D::DepthTest::Exact}, applied);
         }
     }
 
@@ -11158,10 +11088,10 @@ void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image val
         Draw shown = draw;
         shown.fade = colors ? draw.fade : std::int8_t{0};
         shown.clips = colors ? draw.clips : 0U;
-        MeshState meshState = getMeshState(view, shown, *substitute, false);
+        MeshState3D meshState = getMeshState(view, shown, *substitute, false);
         meshState.writesDepth = false;
         if (covers) {
-            meshState.depthTest = DepthTest::Exact;
+            meshState.depthTest = MeshState3D::DepthTest::Exact;
         }
 
         drawSurface(view, shown, *substitute, meshState, applied);
@@ -11791,8 +11721,8 @@ void Renderer3D::State::measureShadingRates(View& view) {
 }
 
 // The opaque lit surfaces of a view shade once for several pixels of its tiles, while a surface that leaves points out, and one that writes its own depth, would leave out or move whole blocks of pixels.
-bool Renderer3D::State::shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept {
-    return view.coarse && meshState.alpha == AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
+bool Renderer3D::State::shadesCoarsely(const View& view, const MeshState3D& meshState, std::uint64_t bits) noexcept {
+    return view.coarse && meshState.alpha == MeshState3D::AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
 }
 
 // The numbers of `ViewEffect3D::Reconstruction`: the size of the view and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
@@ -11960,17 +11890,17 @@ void Renderer3D::State::drawView(View& view) {
             continue;
         }
 
-        MeshState meshState = getMeshState(view, draw, material, pass == DrawPass::Added);
+        MeshState3D meshState = getMeshState(view, draw, material, pass == DrawPass::Added);
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != Queue::Overlay) {
             drawDepthSurface(view, draw, getViewBits(view), true, meshState.adds, applied);
-            meshState.depthTest = DepthTest::Equal;
+            meshState.depthTest = MeshState3D::DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == Queue::Blend && options.doubleSided && !options.singlePass) {
-            meshState.faces = Faces::Back;
+            meshState.faces = MeshState3D::Faces::Back;
             drawSurface(view, draw, meshState, applied);
-            meshState.faces = Faces::Front;
+            meshState.faces = MeshState3D::Faces::Front;
         }
 
         drawSurface(view, draw, meshState, applied);
@@ -12045,14 +11975,14 @@ void Renderer3D::State::drawUntoned(View& view) {
         }
 
         const Material3D::Options& options = material.getOptions();
-        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState::of(options), .steady = true};
+        MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState3D::of(options), .steady = true};
         if (getDrawQueue(draw) == Queue::Overlay) {
-            meshState.depthTest = DepthTest::Always;
+            meshState.depthTest = MeshState3D::DepthTest::Always;
             meshState.writesDepth = false;
         } else if (getQueue(material) == Queue::Blend && options.doubleSided && !options.singlePass) {
-            meshState.faces = Faces::Back;
+            meshState.faces = MeshState3D::Faces::Back;
             drawSurface(view, draw, meshState, applied);
-            meshState.faces = Faces::Front;
+            meshState.faces = MeshState3D::Faces::Front;
         }
 
         drawSurface(view, draw, meshState, applied);
@@ -12248,7 +12178,7 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
             overlaid = {};
         }
 
-        const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState::of(options)};
+        const MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .depthTest = MeshState3D::DepthTest::Always, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState3D::of(options)};
         drawSurface(view, draw, meshState, overlaid);
     }
 
@@ -12376,7 +12306,7 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
 bool Renderer3D::State::isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && !showsPaths(view, draw, material) && draw.part != Part::Wireframe && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
+    return view.weighs && !showsPaths(view, draw, material) && draw.part != Part::Wireframe && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -12466,7 +12396,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (isWeighted(view, instances, draw, material)) {
-            const MeshState meshState{.faces = material.getOptions().doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .alpha = AlphaDraw::Weighted};
+            const MeshState3D meshState{.faces = material.getOptions().doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .alpha = MeshState3D::AlphaDraw::Weighted};
             drawSurface(view, draw, meshState, added);
         }
     }
@@ -12692,20 +12622,20 @@ void Renderer3D::State::layWeighted(const View& view) {
 }
 
 // The state that a surface draws with in the pass of the view, where one that drew its depth before draws only where that depth is its own, and an overlay draws over every surface.
-Renderer3D::State::MeshState Renderer3D::State::getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept {
+MeshState3D Renderer3D::State::getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept {
     const Material3D::Options& options = material.getOptions();
     if (isCap(draw)) {
         const bool faces = draw.part == Part::CapFace;
-        return {.faces = faces ? Faces::Front : Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = getDrawState(draw, material)};
+        return {.faces = faces ? MeshState3D::Faces::Front : MeshState3D::Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = getDrawState(draw, material)};
     }
 
     const Queue queue = getDrawQueue(draw);
-    MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState::of(options)};
+    MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState3D::of(options)};
     if (queue == Queue::Overlay) {
-        meshState.depthTest = DepthTest::Always;
+        meshState.depthTest = MeshState3D::DepthTest::Always;
         meshState.writesDepth = false;
     } else if (view.prepassed && queue == Queue::Opaque && meshState.writesDepth && !testsStencil(view, material)) {
-        meshState.depthTest = DepthTest::Equal;
+        meshState.depthTest = MeshState3D::DepthTest::Equal;
         meshState.writesDepth = false;
     }
 
@@ -12752,11 +12682,11 @@ void Renderer3D::State::drawCaps(const View& view, Applied& applied) {
 }
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
-void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied) {
+void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const MeshState3D& meshState, Applied& applied) {
     drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
 }
 
-void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState& meshState, Applied& applied) {
+void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Material3D& material, const MeshState3D& meshState, Applied& applied) {
     const bool joins = getViews(view) == 1;
     if (joins && draw.follows) {
         return;
@@ -12999,11 +12929,11 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
 }
 
 // The pipelines of the views live with the surface shader, one for each state, set of pipeline bits, count of samples and format, since the bits name the layout of the vertices that the attributes of a mesh give.
-gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view) {
+gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view) {
     const int samples = view.samples;
-    const gpu::Device::PixelFormat format = meshState.alpha == AlphaDraw::Weighted ? kSumsFormat : view.format;
+    const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    RenderState render = getViewState(view, meshState.render);
+    RenderState3D render = getViewState(view, meshState.render);
     render.coarse = shadesCoarsely(view, meshState, bits);
     const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
@@ -13019,15 +12949,15 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     std::array<gpu::Device::ColorTarget, 2> colors{};
     gpu::Device::ColorTarget& color = colors[0];
     color.format = format;
-    if (meshState.alpha == AlphaDraw::Blend) {
+    if (meshState.alpha == MeshState3D::AlphaDraw::Blend) {
         color.blend = getBlend(render);
-    } else if (meshState.alpha == AlphaDraw::Coverage) {
+    } else if (meshState.alpha == MeshState3D::AlphaDraw::Coverage) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::Zero, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
-    } else if (meshState.alpha == AlphaDraw::Weighted) {
+    } else if (meshState.alpha == MeshState3D::AlphaDraw::Weighted) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     }
 
-    if (meshState.alpha != AlphaDraw::Weighted) {
+    if (meshState.alpha != MeshState3D::AlphaDraw::Weighted) {
         color.writeMask = render.marks ? gpu::Device::ColorMask::None : getWriteMask(render.colorWrite);
     }
 
@@ -13035,11 +12965,11 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     using Compare = gpu::Device::CompareFunction;
     gpu::Device::DepthStencil depthStencil = getDepthState(render);
     depthStencil.depthWrite = meshState.writesDepth;
-    if (meshState.depthTest == DepthTest::Always) {
+    if (meshState.depthTest == MeshState3D::DepthTest::Always) {
         depthStencil.depthCompare = Compare::Always;
-    } else if (meshState.depthTest == DepthTest::Equal) {
+    } else if (meshState.depthTest == MeshState3D::DepthTest::Equal) {
         depthStencil.depthCompare = depth.reversedDepth ? Compare::GreaterEqual : Compare::LessEqual;
-    } else if (meshState.depthTest == DepthTest::Exact) {
+    } else if (meshState.depthTest == MeshState3D::DepthTest::Exact) {
         depthStencil.depthCompare = Compare::Equal;
     }
 
@@ -13054,7 +12984,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .cullMode = kCullModes[static_cast<std::size_t>(meshState.faces)],
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
-        .alphaToCoverage = meshState.alpha == AlphaDraw::Coverage,
+        .alphaToCoverage = meshState.alpha == MeshState3D::AlphaDraw::Coverage,
         .coarseShading = render.coarse,
         .compileQueue = pipelineWaits.getQueue(),
         .label = "haylen-mesh3d",
@@ -13063,7 +12993,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
 }
 
 // A pipeline of a render state that differs from the default takes a key that the renderer hands out once for each key and state, past every other key of the pipelines of a shader, so the shaders keep their pipelines under keys of one number.
-std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderState& render) {
+std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderState3D& render) {
     if (render.isDefault()) {
         return key;
     }
@@ -13073,7 +13003,7 @@ std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderStat
 }
 
 std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
-    const RenderState& render = entry.state;
+    const RenderState3D& render = entry.state;
     const Material3D::BlendEquation& equation = render.equation;
     std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U) | (render.marks ? 1ULL << 26U : 0U));
     digest = fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
@@ -13093,8 +13023,8 @@ std::uint64_t Renderer3D::State::foldStencilFace(const gpu::Device::StencilFace&
 }
 
 // Every pipeline of a view that holds a stencil draws into its format, and a surface tests its stencil only there.
-Renderer3D::State::RenderState Renderer3D::State::getViewState(const View& view, const RenderState& render) noexcept {
-    RenderState drawn = render;
+RenderState3D Renderer3D::State::getViewState(const View& view, const RenderState3D& render) noexcept {
+    RenderState3D drawn = render;
     drawn.stencilDepth = view.stencilDepth;
     if (!view.stencilDepth) {
         drawn.stencil.reset();
@@ -13124,7 +13054,7 @@ void Renderer3D::State::applyStencilReference(std::uint8_t reference, Applied& a
 }
 
 // The test of depth of a material compares the nearness that it names, which the reversed depth of a device turns around, and its bias moves the surface toward the camera, which raises a reversed depth and lowers a plain one. Its stencil goes as the material gives it, with the back faces as the front ones unless they have their own.
-gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState& render) const noexcept {
+gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState3D& render) const noexcept {
     using Compare = gpu::Device::CompareFunction;
     using Test = Material3D::DepthTest;
     const bool reversed = depth.reversedDepth;
@@ -13171,7 +13101,7 @@ gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState& re
 }
 
 // A blended surface hands the blend its light multiplied by its alpha. Over it keeps what its alpha leaves of what lies behind, added and taken away it leaves the alpha behind as it is, multiplied it scales what lies behind by its color where its alpha covers it, and premultiplied it blends as over, since its light already carries its alpha.
-gpu::Device::Blend Renderer3D::State::getBlend(const RenderState& render) noexcept {
+gpu::Device::Blend Renderer3D::State::getBlend(const RenderState3D& render) noexcept {
     using Factor = gpu::Device::BlendFactor;
     using Operation = gpu::Device::BlendOperation;
     switch (render.blend) {
@@ -13200,9 +13130,9 @@ gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite wr
 }
 
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState& render) {
+gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState3D& render) {
     // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
-    RenderState depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
+    RenderState3D depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
     if (prepass && depthState.stencil) {
         depthState.stencil->writeMask = 0;
     }
@@ -15819,7 +15749,7 @@ std::uint64_t Renderer3D::State::getInstanceTraits(const RenderWorld3D::Instance
 std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material3D& material) {
     const Material3D::Options& options = material.getOptions();
     const graphics::Shader& shader = getSurfaceShader(material);
-    core::Fnv1a<std::uint64_t> signature(getStateKey(getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState::of(options)));
+    core::Fnv1a<std::uint64_t> signature(getStateKey(getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState3D::of(options)));
     signature.mix(shader.getName());
     for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(planner.getCast(material)), std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, false)}, std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, true)}}) {
         signature.mix(part);
