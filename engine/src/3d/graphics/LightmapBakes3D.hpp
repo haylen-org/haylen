@@ -173,7 +173,6 @@ class LightmapBakes3D final {
         math::Mat4 place{};
         std::uint32_t flags = 0;
         std::uint32_t layers = 0;
-        std::shared_ptr<const TraceMesh3D> mesh{};
         bool meshed = false;
         std::shared_ptr<const Surface> surface{};
         LightmapRegion3D region{};
