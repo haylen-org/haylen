@@ -54,11 +54,11 @@ function LuaComponents:enter()
                     self:calm()
                 end},
             }),
-            layout.section('Kind "catchTile"', {grow = 1, gap = 16,
+            layout.section('Kind "catchTile"', {grow = 1, ui.row{wrap = true, gap = 16, lineGap = 16,
                 ui.catchTile{id = 'catchTile', title = 'Catch', width = layout.grown(220), height = layout.grown(96), bind = {share = 'catch', value = 'percent', variant = 'mood'}},
                 ui.catchTile{id = 'captainTile', title = 'Captain', share = 1, width = layout.grown(220), height = layout.grown(96), bind = {value = 'captain'}},
                 ui.catchTile{id = 'lanternTile', title = 'Lanterns', value = 'Lit', share = 1, variant = 'good', width = layout.grown(220), height = layout.grown(96)},
-            }),
+            }}),
         }},
     }
     self.gui.model = self.harbor

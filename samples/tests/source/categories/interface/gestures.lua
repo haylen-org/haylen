@@ -41,7 +41,7 @@ function Gestures:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Shelves, a menu, a slider and a stick in a list', {grow = 1,
-                ui.scroll{id = 'list', grow = 1, height = 0, minHeight = layout.room(500), ui.column{gap = 16, align = 'stretch', children = self:listContent()}},
+                ui.scroll{id = 'list', grow = 1, height = layout.room(500), ui.column{gap = 16, align = 'stretch', children = self:listContent()}},
             }),
         },
         ui.column{grow = 1, gap = 24,

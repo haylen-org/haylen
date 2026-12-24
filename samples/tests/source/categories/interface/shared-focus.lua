@@ -75,11 +75,11 @@ end
 
 function SharedFocus:barTree()
     return ui.panel{id = 'bar', anchor = 'bottomRight', margin = 24, padding = 12,
-        ui.row{gap = 12,
+        ui.row{wrap = true, gap = 12, lineGap = 12,
             ui.image{image = 'audio/cover.png', width = 64, height = 64, fit = 'cover', radius = 10},
-            ui.column{width = 230, gap = 2, ui.label{id = 'track', text = '', wrap = false}, ui.label{id = 'state', text = '', font = 'caption', color = 'textMuted'}},
+            ui.column{width = layout.grown(230), gap = 2, ui.label{id = 'track', text = '', wrap = false}, ui.label{id = 'state', text = '', font = 'caption', color = 'textMuted'}},
             ui.button{id = 'previous', text = 'Previous', onClick = function() self:skip(-1) end},
-            ui.button{id = 'play', text = 'Play', variant = 'primary', width = 120, onClick = function() self:toggle() end},
+            ui.button{id = 'play', text = 'Play', variant = 'primary', width = layout.grown(120), onClick = function() self:toggle() end},
             ui.button{id = 'next', text = 'Next', onClick = function() self:skip(1) end},
         },
     }

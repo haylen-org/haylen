@@ -94,7 +94,7 @@ function Containers:columns()
                     self:set('status', {text = string.format('The list takes %d%% of the splitter.', math.floor(event.sizes[1] * 100 + 0.5))})
                 end,
                     ui.list{items = {{id = 'north', text = 'North'}, {id = 'south', text = 'South'}, {id = 'east', text = 'East'}}},
-                    ui.label{text = 'The handle moves the share of each side.', color = 'textMuted'},
+                    ui.column{padding = {0, 12}, ui.label{text = 'The handle moves the share of each side.', color = 'textMuted'}},
                 },
             }),
         },

@@ -69,7 +69,7 @@ function SmoothCurves:enter()
             },
             ui.row{grow = 1, gap = 16,
                 ui.scroll{id = 'cards', grow = 1, align = 'stretch', ui.grid{minColumnWidth = 360, gap = 16, children = self:cards()}},
-                ui.panel{width = 560, padding = 16, align = 'stretch', ui.scroll{id = 'crops', grow = 1, height = 0, ui.grid{columns = 5, gap = 10, rowGap = 8, children = crops}}},
+                ui.panel{width = 560, padding = 16, align = 'stretch', ui.scroll{id = 'crops', grow = 1, height = 0, ui.grid{columns = layout.stacks() and 3 or 5, gap = 10, rowGap = 8, children = crops}}},
             },
         },
     }

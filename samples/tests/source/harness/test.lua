@@ -15,6 +15,10 @@ local navigation = require('harness.navigation')
 local Test = haylen.class('Test')
 
 Test.panelWidth = 460
+
+-- The panel of controls of a test that names no width grows with the text up to this many times, so its names stay whole while the play area keeps most of the room.
+Test.panelGrowth = 1.5
+
 Test.stageColor = '#FF181D26'
 Test.statusInterval = 0.2
 
@@ -87,7 +91,8 @@ function Test:frame(options)
     end
     local middle = {ui.column{grow = 1, gap = 12, align = 'stretch', children = main}}
     if options.controls then
-        middle[2] = ui.panel{id = 'panel', width = options.panelWidth or Test.panelWidth, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.column{gap = 12, alignItems = 'stretch', children = options.controls}}}
+        local grown = Test.panelWidth * math.max(1, math.min(ui.textScale(), Test.panelGrowth))
+        middle[2] = ui.panel{id = 'panel', width = options.panelWidth or grown, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.column{gap = 12, alignItems = 'stretch', children = options.controls}}}
     end
 
     local children = {

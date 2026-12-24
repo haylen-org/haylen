@@ -72,7 +72,7 @@ function WindowsPages:columns()
     return layout.columns{
         ui.column{grow = 1, align = 'stretch',
             layout.section('Component "window"', {grow = 1,
-                ui.panel{id = 'dock', height = layout.grown(330), align = 'stretch', justify = 'center', alignItems = 'center', ui.label{text = 'The window opens here.', color = 'textMuted'}},
+                ui.panel{id = 'dock', height = layout.grown(350), align = 'stretch', justify = 'center', alignItems = 'center', ui.label{text = 'The window opens here.', color = 'textMuted'}},
                 ui.label{text = 'The window floats over the page and takes no room in it.', color = 'textMuted'},
                 ui.button{id = 'open-window', text = 'Open the window', onClick = function() self:openWindow() end},
             }),

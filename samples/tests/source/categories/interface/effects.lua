@@ -82,7 +82,7 @@ function Effects:enter()
 end
 
 function Effects:photoCard()
-    return ui.card{id = 'photo', width = 320, gap = 8, padding = 0,
+    return ui.card{id = 'photo', width = layout.grown(320), gap = 8, padding = 0,
         ui.image{image = Effects.photo, height = 180, fit = 'cover', align = 'stretch'},
         ui.label{text = 'A filtered photo', font = 'heading', margin = {0, 16}},
         ui.label{id = 'photo-filter', text = '', color = 'textMuted', margin = {0, 16, 16, 16}},
@@ -90,7 +90,7 @@ function Effects:photoCard()
 end
 
 function Effects:backdrops()
-    return ui.column{gap = 16, width = 260,
+    return ui.column{gap = 16, width = layout.grown(260),
         ui.panel{id = 'blurred', gap = 4, ui.label{text = 'Blurred backdrop', font = 'heading'}, ui.label{text = 'A blur under a dark tint.', style = {color = Effects.blurredCaption}}},
         ui.panel{id = 'frosted', gap = 4, ui.label{text = 'Frosted backdrop', font = 'heading'}, ui.label{text = 'A blur, a richer color and a white haze.', style = {color = Effects.frostedCaption}}},
     }
@@ -101,7 +101,7 @@ function Effects:fadedList()
     for index, name in ipairs(Effects.islands) do
         rows[index] = ui.label{text = string.format('%d. %s', index, name)}
     end
-    return ui.panel{width = 240, gap = 8,
+    return ui.panel{width = layout.grown(240), gap = 8,
         ui.label{text = 'A list that fades', font = 'heading'},
         ui.scroll{height = layout.grown(220), align = 'stretch', style = {mask = Effects.mask}, ui.column{gap = 10, padding = {16, 0}, children = rows}},
     }
@@ -118,12 +118,12 @@ function Effects:blendTiles()
             ui.label{text = mode, font = 'caption'},
         }
     end
-    return ui.panel{gap = 8, width = 440, ui.label{text = 'Blend modes', font = 'heading'}, ui.row{wrap = true, gap = 12, lineGap = 12, children = tiles}}
+    return ui.panel{gap = 8, width = layout.grown(440), ui.label{text = 'Blend modes', font = 'heading'}, ui.row{wrap = true, gap = 12, lineGap = 12, children = tiles}}
 end
 
 -- The labels side by side fade one draw at a time, while the card fades as one image, so its box never shows through its text.
 function Effects:opacities()
-    return ui.column{gap = 16, width = 260,
+    return ui.column{gap = 16, width = layout.grown(260),
         ui.column{id = 'plain', gap = 4, ui.label{text = 'Plain opacity', font = 'heading'}, ui.label{text = 'Labels apart fade draw by draw.'}},
         ui.card{id = 'grouped', gap = 4, ui.label{text = 'Grouped opacity', font = 'heading'}, ui.label{text = 'A box under text fades as one image.'}},
     }

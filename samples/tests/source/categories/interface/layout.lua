@@ -14,6 +14,9 @@ function layout.icon(name)
     return 'interface/themes/fantasy/icons/' .. name .. '.png'
 end
 
+-- Text up to this scale leaves the lists of the pages the room of a few rows.
+layout.normalText = 1.25
+
 -- Text of this scale and larger gets fewer columns, each at least `columnWidth` times the scale wide, and `fullWidth` is as wide as one column ever has to be.
 layout.largeText = 1.75
 layout.columnWidth = 420
@@ -29,12 +32,12 @@ function layout.stacks()
     return ui.textScale() >= layout.largeText
 end
 
--- The `minHeight` of a list that fills the rest of its column, so it keeps room for a few rows once the columns stand below each other in the region that scrolls.
+-- The `height` of a list that grows with its column: nothing at the normal text size, so the list fills the room that the column leaves it, and the `height` of a few rows once larger text takes that room, so the region scrolls instead.
 function layout.room(height)
-    return layout.stacks() and height or 0
+    return ui.textScale() > layout.normalText and height or 0
 end
 
--- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns move below each other once large text leaves them too little width.
+-- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns take the height of their content once larger text needs more than the region has, and move below each other once large text leaves them too little width.
 function layout.columns(node)
     if layout.stacks() then
         local scale = ui.textScale()
@@ -43,6 +46,7 @@ function layout.columns(node)
             child.minWidth = child.grow and math.min(layout.columnWidth * scale, layout.fullWidth) or child.minWidth
         end
     end
+    node.grow = node.grow or (ui.textScale() > layout.normalText and 0 or 1)
     return layout.sideBySide(node)
 end
 

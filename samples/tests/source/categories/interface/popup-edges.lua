@@ -1,6 +1,7 @@
 -- Combo boxes, menus and tooltips at every edge and corner of the test, and a field that opens the on-screen keyboard, so each popup shows that it stays inside the safe area above the keyboard, flips to the side with room and scrolls a list taller than that room.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
+local layout = require('categories.interface.layout')
 
 local Test = require('harness.test')
 
@@ -26,10 +27,10 @@ PopupEdges.actions = {{id = 'open', text = 'Open'}, {id = 'stack', text = 'Stack
 -- A combo, a menu and a label with a tooltip lined up along one edge, from its start to its end.
 function PopupEdges:edge(name)
     return ui.row{justify = 'spaceBetween', alignItems = 'center',
-        ui.combo{id = name .. 'Start', accessibilityLabel = 'Harbor at the start', width = 260, items = PopupEdges.harbors(), selected = 'harbor1', onChange = function(event) self:report(event.value) end},
+        ui.combo{id = name .. 'Start', accessibilityLabel = 'Harbor at the start', width = layout.grown(260), items = PopupEdges.harbors(), selected = 'harbor1', onChange = function(event) self:report(event.value) end},
         ui.menuButton{id = name .. 'Menu', text = 'Crate', items = PopupEdges.actions, onSelect = function(event) self:report(event.item) end},
         ui.label{id = name .. 'Tip', text = 'Tide', tooltip = 'High tide at noon, low tide at dusk.'},
-        ui.combo{id = name .. 'End', accessibilityLabel = 'Harbor at the end', width = 260, items = PopupEdges.harbors(), selected = 'harbor40', onChange = function(event) self:report(event.value) end},
+        ui.combo{id = name .. 'End', accessibilityLabel = 'Harbor at the end', width = layout.grown(260), items = PopupEdges.harbors(), selected = 'harbor40', onChange = function(event) self:report(event.value) end},
     }
 end
 
@@ -45,7 +46,7 @@ function PopupEdges:enter()
         content = {ui.column{grow = 1, justify = 'spaceBetween', alignItems = 'stretch',
             self:edge('top'),
             ui.row{wrap = true, justify = 'center', alignItems = 'center', gap = 24,
-                ui.textField{id = 'note', width = 360, placeholder = 'Note for the harbor master'},
+                ui.textField{id = 'note', width = layout.grown(360), placeholder = 'Note for the harbor master'},
                 ui.label{id = 'picked', text = 'Picked nothing yet.', color = 'textMuted'},
             },
             self:edge('bottom'),

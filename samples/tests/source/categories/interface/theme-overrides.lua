@@ -68,9 +68,9 @@ function ThemeOverrides:columns()
                 end
                 self:apply()
             end}},
-            ui.row{wrap = true, gap = 12, ui.label{text = 'Theme', width = 90, color = 'textMuted'}, ui.button{text = 'Default'}, ui.button{text = 'Primary', variant = 'primary'}},
+            ui.row{wrap = true, gap = 12, ui.label{text = 'Theme', width = layout.grown(90), color = 'textMuted'}, ui.button{text = 'Default'}, ui.button{text = 'Primary', variant = 'primary'}},
             ui.row{id = 'styled', gap = 12, wrap = true, lineGap = 12,
-                ui.label{text = 'Style', width = 90, color = 'textMuted'},
+                ui.label{text = 'Style', width = layout.grown(90), color = 'textMuted'},
                 ui.button{text = 'Default'},
                 ui.button{text = 'Primary', variant = 'primary'},
                 ui.toggle{text = 'On', checked = true},

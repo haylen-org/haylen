@@ -133,7 +133,10 @@ function ThemeTokens:controls()
         for index, item in ipairs(items) do
             shown[index] = {id = item.id, text = item.text}
         end
-        return ui.formField{label = label, ui.segmentedControl{id = id, items = shown, selected = values[id], onChange = function(event)
+
+        -- Large text leaves the segments of a narrow column too little width, so a combo box offers the same choices.
+        local picker = layout.stacks() and ui.combo or ui.segmentedControl
+        return ui.formField{label = label, picker{id = id, items = shown, selected = values[id], onChange = function(event)
             values[id] = event.value
             self:apply()
         end}}

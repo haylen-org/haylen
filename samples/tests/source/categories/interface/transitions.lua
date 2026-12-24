@@ -65,7 +65,7 @@ function Transitions.cardStyle(spring)
 end
 
 function Transitions:columns()
-    local curves = {width = 320, gap = 12}
+    local curves = {width = layout.grown(320), gap = 12}
     for index, entry in ipairs(Transitions.easings) do
         curves[index] = ui.button{id = 'curve-' .. index, text = entry.name, align = 'stretch', style = Transitions.curveStyle(entry.easing)}
     end
@@ -84,9 +84,9 @@ function Transitions:columns()
             }),
             layout.section('Springs that change their target', {gap = 12, align = 'stretch',
                 ui.column{gap = 8,
-                    ui.label{id = 'box-snappy', text = 'Snappy', width = 140, style = Transitions.boxStyle(0, {spring = 'motion.snappy'})},
-                    ui.label{id = 'box-bouncy', text = 'Bouncy', width = 140, style = Transitions.boxStyle(0, {spring = 'motion.bouncy'})},
-                    ui.label{id = 'box-custom', text = 'Sliders', width = 140, style = Transitions.boxStyle(0, self:customSpring())},
+                    ui.label{id = 'box-snappy', text = 'Snappy', width = layout.grown(140), style = Transitions.boxStyle(0, {spring = 'motion.snappy'})},
+                    ui.label{id = 'box-bouncy', text = 'Bouncy', width = layout.grown(140), style = Transitions.boxStyle(0, {spring = 'motion.bouncy'})},
+                    ui.label{id = 'box-custom', text = 'Sliders', width = layout.grown(140), style = Transitions.boxStyle(0, self:customSpring())},
                 },
                 ui.formField{label = 'Stiffness', ui.slider{id = 'stiffness', value = self.stiffness, min = 50, max = 800, step = 10, showValue = true, decimals = 0, onChange = function(event)
                     self.stiffness = event.value
