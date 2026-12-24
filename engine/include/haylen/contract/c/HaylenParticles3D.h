@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8a876caaba6162578c0e5d2ec30151bc371ceaa6af7db2a144fef8d69c6f3fb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `476c6180cff858fc9e4f5c9a544a86b4c7f6c449fc43392d15808a4e6fdcf27c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -44,6 +44,7 @@ typedef struct HaylenParticles3DCloths3DOptions {
     uint32_t iterations;
     float stiffness;
     float foldStiffness;
+    bool selfCollision;
     float damping;
     float drag;
     HaylenVec3 gravity;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `4a4b815ba22a3dee200cb319863970415db03937acd24013caa7270e959ac10e`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `19ea281c9f92b407bceda1eb6763dd410d1c71d2ffa74480f9450710ddb15b67`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,7 @@ class Cloths3DClient final {
         std::uint32_t iterations{};
         float stiffness{};
         float foldStiffness{};
+        bool selfCollision{};
         float damping{};
         float drag{};
         haylen::math::Vec3 gravity{};
@@ -62,6 +63,7 @@ class Cloths3DClient final {
             result.iterations = value.iterations;
             result.stiffness = value.stiffness;
             result.foldStiffness = value.foldStiffness;
+            result.selfCollision = value.selfCollision;
             result.damping = value.damping;
             result.drag = value.drag;
             result.gravity = haylen::core::ContractValues::toC(value.gravity);
@@ -88,6 +90,7 @@ class Cloths3DClient final {
             result.iterations = value.iterations;
             result.stiffness = value.stiffness;
             result.foldStiffness = value.foldStiffness;
+            result.selfCollision = value.selfCollision;
             result.damping = value.damping;
             result.drag = value.drag;
             result.gravity = haylen::core::ContractValues::fromC(value.gravity);

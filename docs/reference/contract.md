@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 446 of the contract.
+The engine follows version 447 of the contract.
 
 ## The context ai
 
@@ -12246,6 +12246,7 @@ How `create` makes a cloth. The numbers of a common cloth come from `getDefaults
 | `iterations` | `u32` | The passes over the links between the points in each part, from 1 to 16. |
 | `stiffness` | `f32` | The share of its stretch that a step takes back, from 0 to 1. |
 | `foldStiffness` | `f32` | The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends. |
+| `selfCollision` | `bool` | Whether the parts of the cloth that lie apart in its mesh stay apart where they meet, so folds pile up in layers instead of passing through each other. It costs about a quarter more on the CPU. |
 | `damping` | `f32` | The share of its speed that a step takes away, from 0 to 1. |
 | `drag` | `f32` | How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it. |
 | `gravity` | `vec3` | The acceleration of the cloth in meters per second squared. |

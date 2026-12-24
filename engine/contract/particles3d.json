@@ -122,6 +122,7 @@
             {"name": "iterations", "type": "u32", "documentation": "The passes over the links between the points in each part, from 1 to 16."},
             {"name": "stiffness", "type": "f32", "documentation": "The share of its stretch that a step takes back, from 0 to 1."},
             {"name": "foldStiffness", "type": "f32", "documentation": "The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends."},
+            {"name": "selfCollision", "type": "bool", "documentation": "Whether the parts of the cloth that lie apart in its mesh stay apart where they meet, so folds pile up in layers instead of passing through each other. It costs about a quarter more on the CPU."},
             {"name": "damping", "type": "f32", "documentation": "The share of its speed that a step takes away, from 0 to 1."},
             {"name": "drag", "type": "f32", "documentation": "How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it."},
             {"name": "gravity", "type": "vec3", "documentation": "The acceleration of the cloth in meters per second squared."},
