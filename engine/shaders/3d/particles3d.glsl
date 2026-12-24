@@ -573,10 +573,7 @@ void collide_with_depth(inout Particle3D particle) {
     vec3 across = cross(seen_slope(pixel, ivec2(1, 0), distance, extent), seen_slope(pixel, ivec2(0, 1), distance, extent));
     float steepness = length(across);
     vec3 normal = steepness > 0.0 ? across / steepness : vec3(0.0, 0.0, 1.0);
-
-    // The rays of a camera without perspective, whose w never changes, all run along its axis.
-    vec3 toward = depth_offsets.z == 0.0 ? vec3(0.0, 0.0, 1.0) : -seen;
-    normal = dot(normal, toward) < 0.0 ? -normal : normal;
+    normal = dot(normal, haylen_view_toward(seen, depth_offsets)) < 0.0 ? -normal : normal;
     float gap = dot(inside - seen, normal) - contact_radius(particle);
     if (gap < 0.0) {
         vec3 turned = depth_axes[0].xyz * normal.x + depth_axes[1].xyz * normal.y + depth_axes[2].xyz * normal.z;
