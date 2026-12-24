@@ -285,7 +285,7 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
         entry->subject = getSubject(*world, held);
         const bool follows = canFollow(device.getGpu().getCapabilities()) && held.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !held.grid.probes;
         if (follows && !entry->following) {
-            entry->following.emplace();
+            entry->following.emplace(Following{});
         } else if (!follows) {
             entry->following.reset();
         }
