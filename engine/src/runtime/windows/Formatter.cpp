@@ -43,6 +43,10 @@ Formatter::Formatter() {
 
 std::string_view Formatter::formatNumber(std::string_view language, double value, const Client::NumberOptions& options) {
     localization::FormatterRules::checkNumber(value, options);
+    if (options.style == Client::NumberStyle::Compact && cldr.hasLanguage(language)) {
+        return cldr.formatNumber(language, value, options);
+    }
+
     int style = kNumberDecimal;
     switch (options.style) {
     case Client::NumberStyle::Decimal:
@@ -71,6 +75,8 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
     }
 
     setNumberAttribute(format.get(), kGroupingUsed, options.grouping ? 1 : 0);
+    setNumberAttribute(format.get(), kMinimumGroupingDigits, cldr.getMinimumGroupingDigits(language));
+    setNumberAttribute(format.get(), kRoundingMode, kRoundHalfUp);
     if (options.minimumFractionDigits >= 0) {
         setNumberAttribute(format.get(), kMinimumFractionDigits, options.minimumFractionDigits);
     }

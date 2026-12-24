@@ -13,7 +13,7 @@
 
 namespace haylen::platform::android {
 
-// The formatter of Android, which writes numbers, dates and lists through the ICU of the system that `dev.haylen.HaylenFormatter` calls. Android joins lists with "or" from Android 13, so the formatter of the CLDR writes them on an older one.
+// The formatter of Android, which writes numbers, dates and lists through the ICU of the system that `dev.haylen.HaylenFormatter` calls. Android joins lists with "or" from Android 13 and groups the digits as a language that writes 1234 whole does from Android 12, so the formatter of the CLDR writes both on an older one, and the compact numbers of the languages that it has, whose rounding ICU lets nobody choose.
 class Formatter final : public localization::FormatterProvider {
   public:
     using Client = localization::FormatterClient;
@@ -41,6 +41,7 @@ class Formatter final : public localization::FormatterProvider {
     Jni::Method dayMethod;
     Jni::Method periodMethod;
     bool joinsWithOr = false;
+    bool choosesGroupingDigits = false;
     cldr::Formatter cldr;
     std::string result;
 };

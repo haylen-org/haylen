@@ -1,9 +1,11 @@
 package dev.haylen;
 
+import android.icu.math.BigDecimal;
 import android.icu.text.CompactDecimalFormat;
 import android.icu.text.DateFormat;
 import android.icu.text.DateFormatSymbols;
 import android.icu.text.DateTimePatternGenerator;
+import android.icu.text.DecimalFormat;
 import android.icu.text.ListFormatter;
 import android.icu.text.NumberFormat;
 import android.icu.util.Currency;
@@ -32,8 +34,8 @@ final class HaylenFormatter {
 
     private HaylenFormatter() {}
 
-    // Called from the frame thread of the engine, whose fraction digits are -1 where the style decides them, and whose currency also sets the fraction digits of an amount.
-    static byte[] formatNumber(byte[] language, double value, int style, int minimum, int maximum, byte[] currency, boolean grouping) {
+    // Called from the frame thread of the engine, whose fraction digits are -1 where the style decides them, whose currency also sets the fraction digits of an amount, and whose number needs the grouping digits before its first group mark to take one, which `choosesGroupingDigits` allows.
+    static byte[] formatNumber(byte[] language, double value, int style, int minimum, int maximum, byte[] currency, boolean grouping, int groupingDigits) {
         ULocale locale = toLocale(language);
         NumberFormat format;
         if (style == COMPACT) {
@@ -48,6 +50,11 @@ final class HaylenFormatter {
         }
 
         format.setGroupingUsed(grouping);
+        format.setRoundingMode(BigDecimal.ROUND_HALF_UP);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ((DecimalFormat) format).setMinimumGroupingDigits(groupingDigits);
+        }
+
         if (minimum >= 0) {
             format.setMinimumFractionDigits(minimum);
         }
@@ -91,6 +98,11 @@ final class HaylenFormatter {
     // Called once by the native side, which joins lists with "or" through the formatter of the CLDR on an Android older than 13.
     static boolean joinsWithOr() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+    }
+
+    // Called once by the native side, which writes the numbers of a language that keeps 1234 whole through the formatter of the CLDR on an Android older than 12.
+    static boolean choosesGroupingDigits() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
     }
 
     // Called from the frame thread of the engine, which hears the first day of the week, from 0 for Sunday, and 1 for a clock of 24 hours or 0 for one of 12.

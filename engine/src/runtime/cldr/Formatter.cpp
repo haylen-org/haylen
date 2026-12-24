@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -24,10 +23,10 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
 
     std::string symbol;
     std::string_view source = locale.decimal;
-    double shown = value;
+    Decimal shown(value);
     if (options.style == Client::NumberStyle::Percent) {
         source = locale.percent;
-        shown = value * 100.0;
+        shown.shift(2);
     } else if (options.style == Client::NumberStyle::Currency) {
         source = locale.currency;
         const auto known = locale.currencies.find(options.currency);
@@ -42,14 +41,15 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
     }
 
     const Digits digits = chooseDigits(options, fallback);
-    result = pattern.write(locale, shown, digits.minimum, digits.maximum, options.grouping, symbol);
+    result = pattern.write(locale, std::move(shown), digits.minimum, digits.maximum, options.grouping, symbol);
     return result;
 }
 
 // A number that rounds up into the next power takes the scale of that power, so 999 999 writes 1M and never 1000K.
 std::string Formatter::writeCompact(std::string_view language, const Locale& locale, double value, const Client::NumberOptions& options) {
-    const Locale::Compact* scale = findScale(locale, std::fabs(value));
-    Compacted shown = compact(scale, std::fabs(value), options);
+    const Decimal number(value);
+    const Locale::Compact* scale = findScale(locale, number);
+    Compacted shown = compact(scale, number, options);
     if (const Locale::Compact* reached = findScale(locale, shown.reached); reached != scale) {
         scale = reached;
         shown = compact(scale, shown.reached, options);
@@ -57,21 +57,19 @@ std::string Formatter::writeCompact(std::string_view language, const Locale& loc
 
     std::string_view source = "0";
     if (scale != nullptr) {
-        const std::string_view category = core::EnumNames<localization::PluralRuleClient::Category>::name(localization::PluralRules::select(language, shown.rounded));
+        const std::string_view category = core::EnumNames<localization::PluralRuleClient::Category>::name(localization::PluralRules::select(language, shown.rounded.getMagnitude()));
         const auto form = scale->forms.find(category);
         source = form == scale->forms.end() ? scale->forms.at("other") : form->second;
     }
 
-    const NumberPattern pattern = NumberPattern::compact(source);
-    const double number = std::signbit(value) ? -shown.rounded : shown.rounded;
-    return pattern.write(locale, number, shown.digits.minimum, shown.digits.maximum, options.grouping, {});
+    return NumberPattern::compact(source).write(locale, shown.rounded, shown.digits.minimum, shown.digits.maximum, options.grouping, {});
 }
 
 // The scale of a compact number is the largest power of ten of the locale that the number reaches, and a number below every power keeps no scale.
-const Locale::Compact* Formatter::findScale(const Locale& locale, double magnitude) {
+const Locale::Compact* Formatter::findScale(const Locale& locale, const Decimal& number) {
     const Locale::Compact* found = nullptr;
     for (const Locale::Compact& scale : locale.compact) {
-        const bool reaches = magnitude >= std::pow(10.0, scale.power);
+        const bool reaches = number.countIntegerDigits() > scale.power;
         if (reaches && (found == nullptr || scale.power > found->power)) {
             found = &scale;
         }
@@ -81,22 +79,22 @@ const Locale::Compact* Formatter::findScale(const Locale& locale, double magnitu
 }
 
 // A compact number shows two significant digits below 10 and whole numbers above, unless the options give its fraction digits.
-Formatter::Compacted Formatter::compact(const Locale::Compact* scale, double magnitude, const Client::NumberOptions& options) {
-    Compacted shown;
+Formatter::Compacted Formatter::compact(const Locale::Compact* scale, const Decimal& number, const Client::NumberOptions& options) {
+    int places = 0;
     if (scale != nullptr) {
-        const NumberPattern pattern = NumberPattern::compact(scale->forms.at("other"));
-        const int digits = pattern.getScaleDigits();
-        shown.divisor = digits == 0 ? 1.0 : std::pow(10.0, scale->power - digits + 1);
+        const int digits = NumberPattern::compact(scale->forms.at("other")).getScaleDigits();
+        places = digits == 0 ? 0 : scale->power - digits + 1;
     }
 
-    const double divided = magnitude / shown.divisor;
-    const int maximum = divided < 1.0 ? 2 : divided < 10.0 ? 1 : 0;
-    shown.digits = chooseDigits(options, {.minimum = 0, .maximum = maximum});
+    Decimal rounded = number;
+    rounded.shift(-places);
+    const int whole = rounded.countIntegerDigits();
+    const Digits digits = chooseDigits(options, {.minimum = 0, .maximum = whole == 0 ? 2 : whole == 1 ? 1 : 0});
+    rounded.round(digits.maximum);
 
-    const double factor = std::pow(10.0, shown.digits.maximum);
-    shown.rounded = std::round(divided * factor) / factor;
-    shown.reached = shown.rounded * shown.divisor;
-    return shown;
+    Decimal reached = rounded;
+    reached.shift(places);
+    return {.rounded = std::move(rounded), .reached = std::move(reached), .digits = digits};
 }
 
 // A minimum without a maximum raises the maximum to it, and a maximum without a minimum lowers the minimum to it.
@@ -203,6 +201,10 @@ std::string_view Formatter::getDayPeriodName(std::string_view language, Client::
 
 bool Formatter::hasLanguage(std::string_view language) {
     return getLocales().has(language);
+}
+
+int Formatter::getMinimumGroupingDigits(std::string_view language) {
+    return findLocale(language).minimumGroupingDigits;
 }
 
 Locales& Formatter::getLocales() {

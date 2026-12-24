@@ -16,7 +16,7 @@
 
 namespace haylen::platform::windows {
 
-// The formatter of Windows, which writes numbers, dates and lists through the ICU that Windows 10 1903 and later hold in `icu.dll`, a component of the system whose C functions Microsoft documents. The lists joined with "or" need the ICU of a later Windows, so on an earlier one the formatter of the CLDR writes them.
+// The formatter of Windows, which writes numbers, dates and lists through the ICU that Windows 10 1903 and later hold in `icu.dll`, a component of the system whose C functions Microsoft documents. The lists joined with "or" need the ICU of a later Windows, so on an earlier one the formatter of the CLDR writes them. It also writes the compact numbers of the languages that it has, whose rounding ICU lets nobody choose.
 class Formatter final : public localization::FormatterProvider {
   public:
     using Client = localization::FormatterClient;
@@ -58,6 +58,9 @@ class Formatter final : public localization::FormatterProvider {
     static constexpr int kNumberCompact = 14;
     static constexpr int kGroupingUsed = 1;
     static constexpr int kMaximumFractionDigits = 6;
+    static constexpr int kRoundingMode = 11;
+    static constexpr int kMinimumGroupingDigits = 22;
+    static constexpr int kRoundHalfUp = 6;
     static constexpr int kMinimumFractionDigits = 7;
     static constexpr int kCurrencyCode = 5;
     static constexpr int kDateNone = -1;

@@ -86,6 +86,24 @@ TEST_F(CldrFormatterTest, WritesCompactNumbersThatRoundIntoTheNextScale) {
     EXPECT_EQ(number("de", 1234, compact), "1234");
 }
 
+// A tie rounds away from zero, and the digits that count are the ones that people read, although the nearest binary number of 1.005 lies below it.
+TEST_F(CldrFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
+    Client::NumberOptions whole = styled(Client::NumberStyle::Decimal);
+    whole.maximumFractionDigits = 0;
+    Client::NumberOptions cents = styled(Client::NumberStyle::Decimal);
+    cents.maximumFractionDigits = 2;
+    EXPECT_EQ(number("en", 2.5, whole), "3");
+    EXPECT_EQ(number("en", -2.5, whole), "-3");
+    EXPECT_EQ(number("en", 1.005, cents), "1.01");
+    EXPECT_EQ(number("en", 0.285, styled(Client::NumberStyle::Percent)), "29%");
+    EXPECT_EQ(number("en", 2.675, styled(Client::NumberStyle::Currency, "USD")), "$2.68");
+    EXPECT_EQ(number("en", 9.995, cents), "10");
+    EXPECT_EQ(number("en", 0.004, cents), "0");
+    EXPECT_EQ(number("en", 0.005, cents), "0.01");
+    EXPECT_EQ(number("en", 1e21, whole), "1,000,000,000,000,000,000,000");
+    EXPECT_EQ(number("en", 1250, styled(Client::NumberStyle::Compact)), "1.3K");
+}
+
 TEST_F(CldrFormatterTest, RefusesNumbersAndDigitsThatNoFormatterWrites) {
     Client::NumberOptions crossed = styled(Client::NumberStyle::Decimal);
     crossed.minimumFractionDigits = 3;

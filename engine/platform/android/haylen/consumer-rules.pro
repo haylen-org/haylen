@@ -74,10 +74,11 @@
 }
 
 -keep class dev.haylen.HaylenFormatter {
-    static byte[] formatNumber(byte[], double, int, int, int, byte[], boolean);
+    static byte[] formatNumber(byte[], double, int, int, int, byte[], boolean, int);
     static byte[] formatDate(byte[], long, int, int, boolean, int);
     static byte[] formatList(byte[], byte[], boolean);
     static boolean joinsWithOr();
+    static boolean choosesGroupingDigits();
     static int[] calendar(byte[]);
     static byte[] monthName(byte[], int, boolean);
     static byte[] dayName(byte[], int, boolean);

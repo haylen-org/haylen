@@ -8,6 +8,7 @@
 
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/FormatterProvider.hpp"
+#include "runtime/cldr/Decimal.hpp"
 #include "runtime/cldr/Locales.hpp"
 #include "runtime/cldr/NumberPattern.hpp"
 
@@ -29,6 +30,9 @@ class Formatter final : public localization::FormatterProvider {
     // Whether the data holds the language or a locale that it stands for, whose texts would otherwise be those of English.
     [[nodiscard]] bool hasLanguage(std::string_view language);
 
+    // The digits that a number needs before its first group mark to take one, which are 2 in a language that writes 1234 whole and groups from 10 000 up, such as Spanish.
+    [[nodiscard]] int getMinimumGroupingDigits(std::string_view language);
+
   private:
     // The fraction digits that a number shows, from the options or, where they give -1, from its pattern.
     struct Digits {
@@ -38,17 +42,16 @@ class Formatter final : public localization::FormatterProvider {
 
     // A number that a compact scale divides, rounded to the digits it shows, and the number that the rounded one stands for.
     struct Compacted {
-        double divisor = 1.0;
-        double rounded = 0.0;
-        double reached = 0.0;
+        Decimal rounded;
+        Decimal reached;
         Digits digits;
     };
 
     [[nodiscard]] Locales& getLocales();
     [[nodiscard]] const Locale& findLocale(std::string_view language);
     [[nodiscard]] static std::string writeCompact(std::string_view language, const Locale& locale, double value, const Client::NumberOptions& options);
-    [[nodiscard]] static const Locale::Compact* findScale(const Locale& locale, double magnitude);
-    [[nodiscard]] static Compacted compact(const Locale::Compact* scale, double magnitude, const Client::NumberOptions& options);
+    [[nodiscard]] static const Locale::Compact* findScale(const Locale& locale, const Decimal& number);
+    [[nodiscard]] static Compacted compact(const Locale::Compact* scale, const Decimal& number, const Client::NumberOptions& options);
     [[nodiscard]] static Digits chooseDigits(const Client::NumberOptions& options, Digits fallback);
     [[nodiscard]] static std::string substitute(std::string_view pattern, std::string_view first, std::string_view second);
     [[nodiscard]] static localization::Calendar::Fields toFields(std::int64_t seconds, const Client::DateOptions& options);

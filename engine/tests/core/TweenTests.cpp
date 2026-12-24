@@ -945,7 +945,6 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
     EXPECT_THROW(static_cast<void>(timeline->getLabelTime("missing")), std::invalid_argument);
 }
 
-// A frame that passes several items plays them by their times and not in the order the app placed them.
 // The places of tweens of these lengths round so the last one starts a little late for its length, and it still ends where it should and says so.
 TEST(TimelineTest, EndsItsLastTweenExactlyWhateverTheLengthsRoundTo) {
     TweenRig rig;
@@ -964,6 +963,7 @@ TEST(TimelineTest, EndsItsLastTweenExactlyWhateverTheLengthsRoundTo) {
     EXPECT_EQ(box.x, 100.0);
 }
 
+// A frame that passes several items plays them by their times and not in the order the app placed them.
 TEST(TimelineTest, PlaysItemsPlacedOutOfOrderByTheirTimes) {
     TweenRig rig;
     TweenRig::Box box;

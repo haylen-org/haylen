@@ -2813,6 +2813,7 @@ haylen_enable_coverage(haylen-system-readers)
 # The formatter of the CLDR writes numbers, dates and lists by the data of the CLDR that `haylen_art.cldr_tables` writes into `data/cldr-locales.json`: everything on the headless platform and on Linux, and what the formatter of another system lacks. A page formats through the `Intl` of its browser and takes from the data only the first day of the week that a browser without the week of `Intl.Locale` does not tell.
 add_library(haylen-cldr STATIC
   src/runtime/cldr/DatePattern.cpp
+  src/runtime/cldr/Decimal.cpp
   src/runtime/cldr/Formatter.cpp
   src/runtime/cldr/Locales.cpp
   src/runtime/cldr/NumberPattern.cpp

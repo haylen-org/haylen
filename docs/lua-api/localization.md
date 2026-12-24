@@ -430,6 +430,8 @@ The fraction digits default by style:
 - A compact number shows one digit below ten and none from ten up, and a minimum alone adds digits only to a number that shows fewer.
 - When you give only one of the two options, the other moves so that the minimum never passes the maximum.
 
+A tie rounds away from zero on every platform, by the digits of the number as it is written: `2.5` without fraction digits is `3`, `-2.5` is `-3` and `1.005` with two digits is `1.01`.
+
 The language also places the percent sign and the currency symbol, such as `25 %` and `1.234,50 €` in German or `%25` in Turkish. The symbol of a currency is the one that the language uses for it, and a code that the language has no symbol for prints itself, such as `XYZ 10.00`.
 
 A compact number takes the largest scale of the language that it reaches, such as thousands or millions. A number below the first scale prints whole, such as `950`. A number that rounds up to the next scale moves to it, so `999950` prints `1M`.

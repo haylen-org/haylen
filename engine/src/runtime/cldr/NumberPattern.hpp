@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "runtime/cldr/Decimal.hpp"
 #include "runtime/cldr/Locale.hpp"
 
 namespace haylen::platform::cldr {
@@ -30,7 +31,7 @@ class NumberPattern final {
     }
 
     // Writes the number with the marks and the digits of the locale, its fraction between the given digits, its groups where grouping is on and the symbol of a currency in place of `¤`.
-    [[nodiscard]] std::string write(const Locale& locale, double value, int fractionMinimum, int fractionMaximum, bool grouping, std::string_view symbol) const;
+    [[nodiscard]] std::string write(const Locale& locale, Decimal value, int fractionMinimum, int fractionMaximum, bool grouping, std::string_view symbol) const;
 
   private:
     // The text before and after the digits as the pattern writes it, with its quotes and its special characters.
@@ -45,7 +46,7 @@ class NumberPattern final {
     [[nodiscard]] static Affixes split(std::string_view pattern, std::string_view& number);
     [[nodiscard]] static std::string expand(std::string_view affix, const Locale& locale, std::string_view symbol);
     [[nodiscard]] static bool needsSpace(std::string_view symbol, bool last);
-    [[nodiscard]] std::string writeDigits(const Locale& locale, double value, int fractionMinimum, int fractionMaximum, bool grouping) const;
+    [[nodiscard]] std::string writeDigits(const Locale& locale, const Decimal& value, int fractionMinimum, bool grouping) const;
 
     Affixes positive;
     std::optional<Affixes> negative;

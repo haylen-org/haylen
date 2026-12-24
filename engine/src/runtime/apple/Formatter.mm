@@ -2,11 +2,13 @@
 
 #import <Foundation/Foundation.h>
 
+#include <cmath>
 #include <cstddef>
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/localization/FormatterRules.hpp"
 #import "runtime/apple/Strings.hpp"
+#include "runtime/cldr/Decimal.hpp"
 
 namespace haylen::platform::apple {
 
@@ -25,6 +27,7 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
     }
 
     formatter.usesGroupingSeparator = options.grouping;
+    formatter.roundingMode = NSNumberFormatterRoundHalfUp;
     if (options.minimumFractionDigits >= 0) {
         formatter.minimumFractionDigits = static_cast<NSUInteger>(options.minimumFractionDigits);
     }
@@ -33,8 +36,17 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
         formatter.maximumFractionDigits = static_cast<NSUInteger>(options.maximumFractionDigits);
     }
 
+    // Foundation multiplies a percentage in binary, which turns the tie of 0.285 into 28.499999999999996, so the digits of the number move two places instead.
+    double shown = value;
+    if (options.style == Client::NumberStyle::Percent) {
+        cldr::Decimal percentage(value);
+        percentage.shift(2);
+        shown = std::copysign(percentage.getMagnitude(), value);
+        formatter.multiplier = @1;
+    }
+
     // Foundation writes a number that rounds to zero from below as "-0", which reads as no number to people.
-    NSString* text = [formatter stringFromNumber:@(value)];
+    NSString* text = [formatter stringFromNumber:@(shown)];
     if (value <= 0.0 && [text isEqualToString:[formatter stringFromNumber:@(-0.0)]]) {
         text = [formatter stringFromNumber:@(0.0)];
     }

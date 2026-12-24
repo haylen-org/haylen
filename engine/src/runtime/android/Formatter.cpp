@@ -14,7 +14,7 @@ namespace haylen::platform::android {
 
 Formatter::Formatter(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     const jclass formatter = jni->findClass("dev/haylen/HaylenFormatter");
-    numberMethod = jni->findMethod(formatter, "formatNumber", "([BDIII[BZ)[B");
+    numberMethod = jni->findMethod(formatter, "formatNumber", "([BDIII[BZI)[B");
     dateMethod = jni->findMethod(formatter, "formatDate", "([BJIIZI)[B");
     listMethod = jni->findMethod(formatter, "formatList", "([B[BZ)[B");
     calendarMethod = jni->findMethod(formatter, "calendar", "([B)[I");
@@ -23,15 +23,24 @@ Formatter::Formatter(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     periodMethod = jni->findMethod(formatter, "dayPeriodName", "([BI)[B");
     const Jni::Method orMethod = jni->findMethod(formatter, "joinsWithOr", "()Z");
     joinsWithOr = jni->callBoolean(orMethod).value_or(false);
+    const Jni::Method groupingMethod = jni->findMethod(formatter, "choosesGroupingDigits", "()Z");
+    choosesGroupingDigits = jni->callBoolean(groupingMethod).value_or(false);
 }
 
 std::string_view Formatter::formatNumber(std::string_view language, double value, const Client::NumberOptions& options) {
     localization::FormatterRules::checkNumber(value, options);
+    const int groupingDigits = cldr.getMinimumGroupingDigits(language);
+    const bool compact = options.style == Client::NumberStyle::Compact;
+    const bool keepsThousands = options.grouping && groupingDigits > 1;
+    if ((compact && cldr.hasLanguage(language)) || (keepsThousands && !choosesGroupingDigits)) {
+        return cldr.formatNumber(language, value, options);
+    }
+
     JNIEnv& env = jni->getEnv();
     const JavaLocalRef tag = Jni::toBytes(env, language);
     const JavaLocalRef currency = Jni::toBytes(env, options.currency);
     const auto style = static_cast<jint>(options.style);
-    return keep(jni->callText(numberMethod, {{.l = tag.get()}, {.d = value}, {.i = style}, {.i = options.minimumFractionDigits}, {.i = options.maximumFractionDigits}, {.l = currency.get()}, {.z = Jni::toBoolean(options.grouping)}}), language);
+    return keep(jni->callText(numberMethod, {{.l = tag.get()}, {.d = value}, {.i = style}, {.i = options.minimumFractionDigits}, {.i = options.maximumFractionDigits}, {.l = currency.get()}, {.z = Jni::toBoolean(options.grouping)}, {.i = groupingDigits}}), language);
 }
 
 std::string_view Formatter::formatDate(std::string_view language, std::int64_t seconds, const Client::DateOptions& options) {

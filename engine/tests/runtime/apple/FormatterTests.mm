@@ -35,11 +35,27 @@ TEST_F(AppleFormatterTest, WritesNumbersAndListsThroughFoundation) {
     EXPECT_EQ(formatter.formatNumber("en", 1234.5, styled(Client::NumberStyle::Decimal)), "1,234.5");
     EXPECT_EQ(formatter.formatNumber("en", -1234.5, styled(Client::NumberStyle::Decimal)), "-1,234.5");
     EXPECT_EQ(formatter.formatNumber("en", -0.0001, styled(Client::NumberStyle::Decimal)), "0");
+    EXPECT_EQ(formatter.formatNumber("es", 1234, styled(Client::NumberStyle::Decimal)), "1234");
+    EXPECT_EQ(formatter.formatNumber("es", 12345, styled(Client::NumberStyle::Decimal)), "12.345");
     EXPECT_EQ(formatter.formatNumber("de", 0.25, styled(Client::NumberStyle::Percent)), "25\u00A0%");
     EXPECT_EQ(formatter.formatNumber("en", 1235.4, styled(Client::NumberStyle::Currency, "JPY")), "¥1,235");
     EXPECT_EQ(formatter.formatNumber("en", 1234, styled(Client::NumberStyle::Compact)), "1.2K");
     EXPECT_EQ(list({"apples", "pears", "plums"}, Client::ListType::And), "apples, pears, and plums");
     EXPECT_EQ(list({"red", "blue"}, Client::ListType::Or), "red or blue");
+}
+
+// A tie rounds away from zero, and the digits that count are the ones that people read, although the nearest binary number of 1.005 lies below it.
+TEST_F(AppleFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
+    Client::NumberOptions whole = styled(Client::NumberStyle::Decimal);
+    whole.maximumFractionDigits = 0;
+    Client::NumberOptions cents = styled(Client::NumberStyle::Decimal);
+    cents.maximumFractionDigits = 2;
+    EXPECT_EQ(formatter.formatNumber("en", 2.5, whole), "3");
+    EXPECT_EQ(formatter.formatNumber("en", -2.5, whole), "-3");
+    EXPECT_EQ(formatter.formatNumber("en", 1.005, cents), "1.01");
+    EXPECT_EQ(formatter.formatNumber("en", 0.285, styled(Client::NumberStyle::Percent)), "29%");
+    EXPECT_EQ(formatter.formatNumber("en", 2.675, styled(Client::NumberStyle::Currency, "USD")), "$2.68");
+    EXPECT_EQ(formatter.formatNumber("en", 1250, styled(Client::NumberStyle::Compact)), "1.3K");
 }
 
 TEST_F(AppleFormatterTest, WritesDatesAndTellsTheCalendarThroughFoundation) {

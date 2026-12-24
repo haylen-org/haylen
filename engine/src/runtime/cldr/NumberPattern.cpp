@@ -1,9 +1,7 @@
 #include "runtime/cldr/NumberPattern.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <format>
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Segmenter.hpp"
@@ -126,15 +124,11 @@ bool NumberPattern::needsSpace(std::string_view symbol, bool last) {
 }
 
 // The digits group only when the integer reaches the minimum grouping digits of the locale past its first group, so `1234` stays whole in Spanish.
-std::string NumberPattern::writeDigits(const Locale& locale, double value, int fractionMinimum, int fractionMaximum, bool grouping) const {
-    std::string plain = std::format("{:.{}f}", std::fabs(value), fractionMaximum);
-    std::string fraction;
-    if (const std::size_t point = plain.find('.'); point != std::string::npos) {
-        fraction = plain.substr(point + 1);
-        plain.resize(point);
-        while (static_cast<int>(fraction.size()) > fractionMinimum && fraction.back() == '0') {
-            fraction.pop_back();
-        }
+std::string NumberPattern::writeDigits(const Locale& locale, const Decimal& value, int fractionMinimum, bool grouping) const {
+    std::string plain = value.getInteger();
+    std::string fraction = value.getFraction();
+    while (static_cast<int>(fraction.size()) < fractionMinimum) {
+        fraction.push_back('0');
     }
 
     if (plain == "0" && minimumInteger == 0 && !fraction.empty()) {
@@ -172,10 +166,10 @@ std::string NumberPattern::writeDigits(const Locale& locale, double value, int f
     return text;
 }
 
-std::string NumberPattern::write(const Locale& locale, double value, int fractionMinimum, int fractionMaximum, bool grouping, std::string_view symbol) const {
-    const std::string digits = writeDigits(locale, value, fractionMinimum, fractionMaximum, grouping);
-    const bool zero = std::format("{:.{}f}", std::fabs(value), fractionMaximum).find_first_of("123456789") == std::string::npos;
-    const bool minus = std::signbit(value) && !zero;
+std::string NumberPattern::write(const Locale& locale, Decimal value, int fractionMinimum, int fractionMaximum, bool grouping, std::string_view symbol) const {
+    value.round(fractionMaximum);
+    const std::string digits = writeDigits(locale, value, fractionMinimum, grouping);
+    const bool minus = value.isNegative();
     const Affixes& affixes = minus && negative ? *negative : positive;
 
     std::string text = minus && !negative ? locale.minusSign : std::string();
