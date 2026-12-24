@@ -365,7 +365,16 @@ TEST_F(UpdaterTest, TakesTheKeyOfAnUpdateThatArrivesOnceTheAppEnded) {
 
     service->releaseAnswers();
     ASSERT_TRUE(pumpUntil([&service] { return !service->getKeyIds().empty(); }));
-    const std::unique_ptr<Client> client = connect(release.getKeys(), service);
+
+    // An app opens its release with every key that its providers hold.
+    auto held = std::make_shared<haylen::content::KeyRing>(*release.getKeys());
+    for (const haylen::content::KeyProvider::KeyId& id : service->getKeyIds()) {
+        haylen::content::KeyProvider::Key key{};
+        ASSERT_TRUE(service->getKey(id, key));
+        held->add(key);
+    }
+
+    const std::unique_ptr<Client> client = connect(held, service);
     static_cast<void>(requireOffer(*client));
     EXPECT_EQ(service->getRequests(), 1);
 }
