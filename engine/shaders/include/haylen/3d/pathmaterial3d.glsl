@@ -18,7 +18,7 @@ layout(binding=5) readonly buffer haylen_path_records {
 layout(binding=1) uniform texture2DArray path_textures;
 layout(binding=1) uniform sampler path_texture_sampler;
 
-// The vectors of a material record: 20 of the standard surface, 14 of its layers, two rows for each of its 29 maps, and then its kind and the layers of its other textures, whose places match those that `graphics3d::TraceMaterials3D` writes.
+// The vectors of a material record: 20 of the standard surface, whose volume holds the start of a projection along the world in the place of its fade, 14 of its layers, two rows for each of its 29 maps, and then its kind and the layers of its other textures, whose places match those that `graphics3d::TraceMaterials3D` writes.
 const uint kPathMaterialVectors = 94u;
 const uint kPathTextureRows = 10u;
 const uint kPathLayerValues = 20u;
@@ -165,10 +165,10 @@ vec3 path_attenuate(vec3 color, float crossed) {
     return pow(max(color, vec3(1e-4)), vec3(crossed));
 }
 
-// Lays the textures of a point on a plane of a triplanar projection, picked by the random number at the weights that the raster blends the planes by: the texture coordinates of both sets, as `haylen_triplanar` gives them, and the directions that they grow along.
-void path_project(inout PathPoint point, vec4 projection, float random) {
+// Lays the textures of a point on a plane of a triplanar projection, picked by the random number at the weights that the raster blends the planes by: the texture coordinates of both sets, as `haylen_triplanar` gives them, and the directions that they grow along. A projection along the world counts from the place of its origin, in meters without its whole kilometers.
+void path_project(inout PathPoint point, vec4 projection, vec3 start, float random) {
     bool in_world = projection.x < 1.5;
-    vec3 place = (in_world ? point.position : point.mesh_position) * projection.y;
+    vec3 place = (in_world ? point.position + start : point.mesh_position) * projection.y;
     vec3 facing = in_world ? (point.front ? point.normal : -point.normal) : point.mesh_normal;
     vec3 sides = haylen_triplanar_sides(facing);
     vec3 weights = pow(abs(facing), vec3(max(projection.z, 1.0)));
@@ -253,7 +253,7 @@ PathPoint path_find_point(HaylenTraceHit hit, vec3 origin, vec3 direction, float
     point.color = path_find_color(hit);
     vec4 projection = path_material(point.material, 7u);
     if (projection.x > 0.5) {
-        path_project(point, projection, random);
+        path_project(point, projection, path_material(point.material, 6u).yzw, random);
     }
     return point;
 }

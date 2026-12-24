@@ -37,6 +37,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -158,7 +159,7 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
 }
 
-// A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it, also on a mirrored box.
+// A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it, also on a mirrored box in a world whose origin moved.
 TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
     constexpr int kSide = 64;
     graphics::Image image(kSide, kSide);
@@ -175,6 +176,7 @@ TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
         SCOPED_TRACE(core::EnumNames<Material3D::Projection>::name(projection));
         for (const float side : {1.0F, -1.0F}) {
             world = std::make_shared<RenderWorld3D>();
+            world->setOrigin(side > 0.0F ? math::DVec3{} : math::DVec3{413.3, 27.9, -1360.1});
             camera.position = {side * 1.6F, side * 1.8F, side * 2.6F};
             camera.rotation = math::Quat::lookRotation(camera.position * -1.0F, math::Vec3::up());
             static_cast<void>(add(Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}), {.model = Material3D::Model::Unlit, .baseColorTexture = quarters, .projection = projection, .projectionScale = 0.45F}, math::Mat4::compose({}, math::Quat::identity(), {side, 1.0F, 1.0F})));

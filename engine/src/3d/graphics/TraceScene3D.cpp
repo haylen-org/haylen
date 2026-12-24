@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "3d/graphics/WorldPattern3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
 #include "haylen/3d/spatial/BvhNodes.hpp"
 #include "haylen/core/Fnv1a.hpp"
@@ -765,8 +766,9 @@ bool TraceScene3D::writeRecords(std::span<const std::span<const lighting3d::Ligh
 
     if (materialsChanged) {
         materialRecords.clear();
+        const math::Vec3 start = WorldPattern3D::wrap(shown.origin);
         for (const SceneMaterial& entry : shown.materials) {
-            materialRecords.add(entry.material);
+            materialRecords.add(entry.material, start);
         }
 
         if (!textures.setSources(materialRecords.getSources())) {

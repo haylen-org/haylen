@@ -8,6 +8,7 @@
 #include "3d/graphics/TraceMesh3D.hpp"
 #include "3d/graphics/TraceTextures3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -25,8 +26,8 @@ class TraceMaterials3D final {
     // Starts again with the record 0 alone.
     void clear();
 
-    // Adds the record of a material, which is the one of a surface that no path meets for a material that `traces` leaves out.
-    void add(const Material3D& material);
+    // Adds the record of a material, which is the one of a surface that no path meets for a material that `traces` leaves out. A texture projected along the world counts from the start, the place of the origin of the world as `WorldPattern3D::wrap` gives it.
+    void add(const Material3D& material, math::Vec3 start);
 
     [[nodiscard]] const std::vector<Words>& getRecords() const noexcept {
         return records;

@@ -40,11 +40,11 @@ void TraceMaterials3D::clear() {
     records[kVectors - 2][0] = kLeftOut;
 }
 
-void TraceMaterials3D::add(const Material3D& material) {
-    const std::size_t start = records.size();
-    records.resize(start + kVectors);
+void TraceMaterials3D::add(const Material3D& material, math::Vec3 start) {
+    const std::size_t first = records.size();
+    records.resize(first + kVectors);
     if (!traces(material)) {
-        records[start + kVectors - 2][0] = kLeftOut;
+        records[first + kVectors - 2][0] = kLeftOut;
         return;
     }
 
@@ -55,7 +55,9 @@ void TraceMaterials3D::add(const Material3D& material) {
         options.metallic = 0.0F;
     }
 
+    // No path fades a surface with its distance, so the numbers of the fade carry the start of the projection.
     MaterialBlocks3D::Surface surface = MaterialBlocks3D::makeSurface(options, 0.0F, 0.0F);
+    surface.volume = {surface.volume[0], start.x, start.y, start.z};
     const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
     std::array<float, 5> layers{};
     for (std::size_t index = 0; index < textures.size(); ++index) {
@@ -78,16 +80,16 @@ void TraceMaterials3D::add(const Material3D& material) {
     const auto surfaceRows = std::bit_cast<std::array<Row, sizeof(MaterialBlocks3D::Surface) / sizeof(Row)>>(surface);
     const auto extensionRows = std::bit_cast<std::array<Row, sizeof(MaterialBlocks3D::Extensions) / sizeof(Row)>>(extensions);
     static_assert(surfaceRows.size() + extensionRows.size() + 2 == kVectors);
-    const auto record = std::ranges::subrange(records.begin() + static_cast<std::ptrdiff_t>(start), records.end());
+    const auto record = std::ranges::subrange(records.begin() + static_cast<std::ptrdiff_t>(first), records.end());
     const auto after = std::ranges::transform(surfaceRows, record.begin(), pack).out;
     std::ranges::transform(extensionRows, after, pack);
 
     const bool blends = options.alphaMode == Material3D::AlphaMode::Blend || options.alphaMode == Material3D::AlphaMode::Hashed;
     const float alphaMode = blends ? 2.0F : (options.alphaMode == Material3D::AlphaMode::Mask ? 1.0F : 0.0F);
-    Words& kind = records[start + kVectors - 2];
+    Words& kind = records[first + kVectors - 2];
     kind = pack({0.0F, layers[0], static_cast<float>(options.imageLayout), alphaMode});
     kind[0] = getFlags(options);
-    records[start + kVectors - 1] = pack({layers[1], layers[2], layers[3], layers[4]});
+    records[first + kVectors - 1] = pack({layers[1], layers[2], layers[3], layers[4]});
 }
 
 std::uint32_t TraceMaterials3D::getFlags(const Material3D::Options& options) noexcept {
