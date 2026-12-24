@@ -47,7 +47,7 @@ Creates an empty [`Map2D`](#map2d) for a map that code builds, such as a generat
 | `renderOrder` | string | `'rightDown'` | One of `'rightDown'`, `'rightUp'`, `'leftDown'` and `'leftUp'`. |
 | `infinite` | boolean | `false` | Makes tile layers hold chunks, which `map:setChunk` adds, instead of one grid of the size of the map. |
 | `staggerAxis`, `staggerIndex` | string | `'y'`, `'odd'` | The axis, `'x'` or `'y'`, and the cells, `'odd'` or `'even'`, that staggered and hexagonal maps shift. |
-| `hexSideLength` | number | `0` | Length of the flat side of a hexagonal cell. |
+| `hexSideLength` | integer | `0` | Length in pixels of the flat side of a hexagonal cell, 0 or more. |
 | `backgroundColor` | Color | none | The background color of the map. |
 
 These errors can happen:
@@ -55,6 +55,7 @@ These errors can happen:
 - A finite map without a positive size, or a tile size that is not positive, raises `A map needs a positive tile size, and a finite map a positive width and height in cells.`.
 - A width and height of more than 16777216 cells raise `A map holds at most 16777216 cells.`.
 - An unknown orientation or render order raises `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".`.
+- A negative `hexSideLength` raises `The "hexSideLength" of a map is 0 or more.`.
 - An unknown stagger axis or index raises `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.`.
 
 ```lua
@@ -622,6 +623,8 @@ These errors can happen:
 - A tile size that is not positive raises `A tileset needs a positive tile width and height.`.
 - A tileset without an image or a texture raises `A tileset needs the package path of its "image" or a "texture".`.
 - An image too small to hold one tile, or a `tileCount` of 0, raises `A tileset needs a positive tile size and at least one tile.`.
+- A `tileCount` above the tiles that the image holds raises `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.`.
+- A negative `margin` or `spacing` raises `The "margin" and the "spacing" of a tileset are 0 or more.`.
 - A Wang set of another type raises `A Wang set has the type "corner", "edge" or "mixed".`.
 - A Wang tile without eight colors raises `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.`.
 - A Wang color that is not a whole number from 0 to 255 raises `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.`.
@@ -909,6 +912,7 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 | `The file "<path>" lacks the key "<key>".` | The map, a tileset, a template, a project or a world lacks a key that it needs, such as the `id` of a layer or the `name` of a class. |
 | `The Tiled map "<path>" has a negative size.` | The width or the height of the map is negative. |
 | `The Tiled map "<path>" needs a positive tile size.` | The tile size of the map is not positive. |
+| `The Tiled map "<path>" has a negative "hexsidelength".` | The flat side of the hexagonal cells of the map is negative. |
 | `The skew of the oblique map "<path>" folds its grid onto a line.` | The skew of an oblique map leaves the grid without area. |
 | `The tile layer "<name>" of the Tiled map "<path>" has a negative size.` | A tile layer has a negative width or height. |
 | `The tile layer "<name>" of the Tiled map "<path>" has more cells than a layer can hold.` | A tile layer is too large. |
@@ -950,8 +954,11 @@ The functions and methods raise these errors:
 | `A map needs a positive tile size, and a finite map a positive width and height in cells.` | The function `tiled.newMap` got a bad size. |
 | `A map holds at most 16777216 cells.` | The function `tiled.newMap` got a width and height of more than 16777216 cells. |
 | `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".` | The function `tiled.newMap` got another orientation or render order. |
+| `The "hexSideLength" of a map is 0 or more.` | The function `tiled.newMap` got a negative `hexSideLength`. |
 | `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.` | The function `tiled.newMap` got another stagger axis or index. |
 | `A tileset needs a positive tile width and height.` | The method `map:addTileset` got a bad tile size. |
+| `The "margin" and the "spacing" of a tileset are 0 or more.` | The method `map:addTileset` got a negative `margin` or `spacing`. |
+| `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.` | The method `map:addTileset` got a `tileCount` above the tiles of the image. |
 | `A tileset needs the package path of its "image" or a "texture".` | The method `map:addTileset` got neither an image nor a texture. |
 | `A Wang set has the type "corner", "edge" or "mixed".` | A Wang set of `map:addTileset` has another type. |
 | `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.` | A Wang tile of `map:addTileset` lacks its eight colors. |

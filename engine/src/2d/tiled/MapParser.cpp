@@ -71,6 +71,10 @@ Map2D MapParser::parse(const core::Json& document, std::string_view file, const 
 
     result.infinite = source.readBool("infinite", false);
     source.readInto("hexsidelength", result.hexSideLength);
+    if (result.hexSideLength < 0) {
+        throw std::invalid_argument("The Tiled map \"" + result.path + "\" has a negative \"hexsidelength\".");
+    }
+
     result.staggerX = source.readText("staggeraxis", "y") == "x";
     result.staggerEven = source.readText("staggerindex", "odd") == "even";
     result.skew = {source.readFloat("skewx", 0.0F), source.readFloat("skewy", 0.0F)};

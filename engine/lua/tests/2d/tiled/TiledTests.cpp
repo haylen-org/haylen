@@ -221,6 +221,9 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     EXPECT_NE(fixture.lua("tiled.newMap({width = 4, height = 4, tileWidth = 16, tileHeight = 16, orientation = 'round'})").find("A map has the orientation"), std::string::npos);
     EXPECT_NE(fixture.lua("tiled.newMap({width = 4, height = 4, tileWidth = 16, tileHeight = 16, depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addTileset({name = 'none', tileWidth = 16, tileHeight = 16})").find("A tileset needs the package path of its \"image\" or a \"texture\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:addTileset({name = 'huge', image = 'maps/images/terrain.png', tileWidth = 128, tileHeight = 128, tileCount = 4})").find("The image of the tileset \"huge\" holds 0 tiles, fewer than its \"tileCount\" of 4."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, spacing = -16})").find("The \"margin\" and the \"spacing\" of a tileset are 0 or more."), std::string::npos);
+    EXPECT_NE(fixture.lua("tiled.newMap({width = 4, height = 4, tileWidth = 16, tileHeight = 16, orientation = 'hexagonal', hexSideLength = -16})").find("The \"hexSideLength\" of a map is 0 or more."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'w', type = 'round'}}})").find("A Wang set has the type \"corner\", \"edge\" or \"mixed\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'ground'})").find("A layer of a map needs a name of its own, and \"ground\" is empty or taken."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'sky', kind = 'image'})").find("A layer built in code has the kind \"tile\" or \"object\"."), std::string::npos);

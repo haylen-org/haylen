@@ -130,6 +130,10 @@ TEST(MapTest, RejectsBrokenData) {
     EXPECT_EQ(failure(map), R"(The key "orientation" of "maps/broken.tmj" needs "orthogonal", "isometric", "staggered", "hexagonal" or "oblique", not "diagonal".)");
 
     map = test::TiledMaps::orthogonalMap();
+    map["hexsidelength"] = -16;
+    EXPECT_EQ(failure(map), R"(The Tiled map "maps/broken.tmj" has a negative "hexsidelength".)");
+
+    map = test::TiledMaps::orthogonalMap();
     map["renderorder"] = "down";
     EXPECT_EQ(failure(map), R"(The key "renderorder" of "maps/broken.tmj" needs "right-down", "right-up", "left-down" or "left-up", not "down".)");
 

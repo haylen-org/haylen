@@ -1,5 +1,6 @@
 #include "2d/tiled/MapBuilderBinding.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -65,8 +66,12 @@ int MapBuilderBinding::newMap(lua_State* L) {
         throw std::runtime_error("A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"rightDown\", \"rightUp\", \"leftDown\" or \"leftUp\".");
     }
 
-    if ((!map->infinite && (map->width < 1 || map->height < 1)) || !(map->tileSize.x > 0.0F && map->tileSize.y > 0.0F)) {
+    if (map->width < 0 || map->height < 0 || (!map->infinite && (map->width == 0 || map->height == 0)) || !(map->tileSize.x > 0.0F && map->tileSize.y > 0.0F)) {
         throw std::runtime_error("A map needs a positive tile size, and a finite map a positive width and height in cells.");
+    }
+
+    if (map->hexSideLength < 0) {
+        throw std::runtime_error("The \"hexSideLength\" of a map is 0 or more.");
     }
 
     if (static_cast<std::int64_t>(map->width) * map->height > haylen::tiled::Map2D::kMaxCells) {
@@ -104,6 +109,10 @@ int MapBuilderBinding::addTileset(lua_State* L) {
         throw std::runtime_error("A tileset needs a positive tile width and height.");
     }
 
+    if (tileset->margin < 0 || tileset->spacing < 0) {
+        throw std::runtime_error("The \"margin\" and the \"spacing\" of a tileset are 0 or more.");
+    }
+
     // The image of a path comes through the asset cache, and a texture made in code keeps the path it was loaded from, if any.
     if (lua_getfield(L, 2, "texture") != LUA_TNIL) {
         tileset->texture = lua::Stack::read<haylen::graphics::Texture>(L, -1);
@@ -125,8 +134,12 @@ int MapBuilderBinding::addTileset(lua_State* L) {
     const float stepY = tileset->tileSize.y + static_cast<float>(tileset->spacing);
     tileset->columns = static_cast<int>(std::floor((tileset->imageSize.x - static_cast<float>(tileset->margin * 2) + static_cast<float>(tileset->spacing)) / stepX));
     const int rows = static_cast<int>(std::floor((tileset->imageSize.y - static_cast<float>(tileset->margin * 2) + static_cast<float>(tileset->spacing)) / stepY));
-    tileset->tileCount = tileset->columns * rows;
+    const int held = std::max(tileset->columns, 0) * std::max(rows, 0);
+    tileset->tileCount = held;
     fieldsAt2.read("tileCount", tileset->tileCount);
+    if (tileset->tileCount > held) {
+        throw std::runtime_error(std::format("The image of the tileset \"{}\" holds {} tiles, fewer than its \"tileCount\" of {}.", tileset->name, held, tileset->tileCount));
+    }
 
     if (lua_getfield(L, 2, "wangSets") != LUA_TNIL) {
         lua::Table::requireType(L, "wangSets", LUA_TTABLE);
