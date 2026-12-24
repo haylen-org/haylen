@@ -37,7 +37,6 @@
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/Degradations3D.hpp"
-#include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/DrawItem3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
@@ -63,7 +62,6 @@
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshEdges3D.hpp"
 #include "3d/graphics/MeshState3D.hpp"
-#include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/PathTracer3D.hpp"
@@ -97,6 +95,7 @@
 #include "3d/graphics/SurfaceTraits3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
+#include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -164,7 +163,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -188,84 +186,6 @@ struct Renderer3D::State {
         Added,
     };
 
-    // A light of the world that a view may take, with the rank it takes it by, the lights without a position first and then those that shine strongest at the camera, and the share of its light that its distance from the camera leaves.
-    struct LightCandidate {
-        bool positional = false;
-        float strength = 0.0F;
-        float share = 1.0F;
-        std::uint32_t place = 0;
-    };
-
-    // A decal that a view can show: its place in the world, the share of its color that its distance from the camera leaves, how much of the view it covers, and its order and turn, in which the decals of a view lie over each other.
-    struct DecalCandidate {
-        std::uint32_t place = 0;
-        float share = 1.0F;
-        float cover = 0.0F;
-        int order = 0;
-        std::uint64_t turn = 0;
-    };
-
-    // The box of a reflection probe or of a grid of light probes that a view can take: its place in the world, how much of the view it covers, and its priority, its volume and its turn, which order the boxes of a view.
-    struct BoxCandidate {
-        std::uint32_t place = 0;
-        int level = 0;
-        float cover = 0.0F;
-        int priority = 0;
-        float volume = 0.0F;
-        std::uint64_t turn = 0;
-    };
-
-    // A block of copies that a view shows at a level of detail, with the step of its change of level, as `DrawItem3D::fade` counts it.
-    struct SeenBlock {
-        std::uint32_t block = 0;
-        std::uint32_t level = 0;
-        int fade = 0;
-    };
-
-    // The levels of the blocks of one batch in a view, with the last frame that showed the batch.
-    struct BlockLevels {
-        LodLevels3D levels;
-        std::uint64_t frame = 0;
-    };
-
-    // A cap that a view draws, with the submesh whose material asks for it.
-    struct Cap {
-        ClipCap3D shape;
-        std::uint32_t submesh = 0;
-    };
-
-    // What a view does with an instance of its world: it draws the visible ones and counts the ones that its frustum, their draw distance or its occluders cull, while it never asks for a hidden one.
-    enum class Verdict : std::uint8_t {
-        Hidden,
-        Outside,
-        Distant,
-        Occluded,
-        Visible,
-    };
-
-    // A light of a view that casts its shadows as volumes or onto a plane: its place among the lights of the world and its channel of the occlusion image, 1 for green, 2 for blue and 3 for alpha.
-    struct ScreenShadow {
-        std::size_t place = 0;
-        int channel = 1;
-    };
-
-    // A pass of the views that a view draws in its frame: its material, the layers of the instances it draws and whether it draws over every surface.
-    struct ViewPass {
-        Material3D material;
-        std::uint32_t layers = 0;
-        std::span<const std::string> tags{};
-        bool overlay = false;
-    };
-
-    // A mask of the effects of the post chain of a view: the layers and the stencil that its instances match, whether it draws through the projection of the frame with its jitter, as the effects of the scene see the view, the draws of the instances it covers, one instance each, and its images.
-    struct PostMaskPass {
-        std::uint32_t layers = 0;
-        std::optional<std::uint8_t> stencil{};
-        bool jittered = false;
-        std::vector<DrawItem3D> draws{};
-        SurfaceMask3D mask{};
-    };
-
     // A pipeline of a render state that differs from the default: the key it would take with the default and the state, by which the renderer finds the key that it hands it in its place.
     struct StateKey {
         std::uint64_t key = 0;
@@ -278,14 +198,12 @@ struct Renderer3D::State {
         [[nodiscard]] std::size_t operator()(const StateKey& entry) const noexcept;
     };
 
-    struct View;
-
     // A block of a surface shader that reads parameters, packed once in a frame: the shader with its version, the place of the block in it, the view whose camera gives the parameters, or none for those of the scene, whether those of the scene leave out its wind, and where its bytes start.
     struct PackedParameters {
         graphics::Shader shader;
         std::uint32_t version = 0;
         std::size_t block = 0;
-        const View* view = nullptr;
+        const ViewState3D* view = nullptr;
         bool still = false;
         std::size_t offset = 0;
     };
@@ -379,14 +297,6 @@ struct Renderer3D::State {
         std::size_t leftOut = 0;
     };
 
-    // The lights of a view that change the programs of every surface: those with shadow maps, and those whose shadows come from the screen.
-    struct LightTraits {
-        bool maps = false;
-        bool screen = false;
-
-        friend bool operator==(const LightTraits&, const LightTraits&) = default;
-    };
-
     // A preparation that waits or draws: the world and the camera whose pipelines compile, the target of its views, the number that stands for them as the tile of a capture does, the frames in a row that drew without waiting, the callback and its owner. A preparation for a change of the quality draws a view of the app again, through the sight of its group, and as the two eyes of a pair where it is one.
     struct PreparationJob {
         std::shared_ptr<RenderWorld3D> world{};
@@ -456,24 +366,11 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // An instance that stands for every one of its world with the same mesh, materials, layers, shadows, stencil and cuts in a view that prepares, at one level of detail.
-    struct PreparedInstance {
-        std::uint32_t place = 0;
-        std::uint32_t level = 0;
-    };
-
     // What a list of the draws of an instance takes: every draw of a level, the surfaces of a level that leaves, or the surfaces whose programs a change of level waits for, which draw nothing.
     enum class Listing : std::uint8_t {
         Shown,
         Leaving,
         Asked,
-    };
-
-    // What a view shows of a group of levels of detail: its level, the step at which the whole group fades with the group around it, above 0 as it comes and below 0 as it leaves, and whether that group shows another level.
-    struct SeenGroup {
-        LodLevels3D::Shown shown{};
-        int step = 0;
-        bool hidden = false;
     };
 
     // How a submesh of an instance joins the draws of a view: its queue, its distance along the camera, whether the lights of the view cast shadows, what it is listed for, and the ranges of its copies that draw.
@@ -492,18 +389,9 @@ struct Renderer3D::State {
         std::uint32_t drawSize = 0;
     };
 
-    // A surface of a level of detail that fades, with the place of the level among those that the view asked for in the frame.
-    struct AskedDraw {
-        DrawItem3D draw{};
-        std::size_t level = 0;
-    };
-
     // The side in pixels of the target of a preparation, whose pipelines are those of a view of any size, and the frames it draws once nothing waits, the second of which runs the steps that read the frame before.
     static constexpr int kPreparedSide = 256;
     static constexpr int kPreparedFrames = 2;
-
-    // The direction that each face of a sky looks along and its up, in the order of the faces of a cube.
-    static constexpr std::array<std::pair<math::Vec3, math::Vec3>, 6> kSkyFaces{{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, {{0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}, {{0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 0.0F, -1.0F}, {0.0F, 1.0F, 0.0F}}}};
 
     // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
     struct CaptureJob {
@@ -615,540 +503,6 @@ struct Renderer3D::State {
         bool placed = false;
     };
     using PassEntry = Registration3D<PassOptions>;
-
-    // An environment that the materials of the draws of a view reflect in place of the environment of the view, with its bake of the frame and the lights block of the view with the reflection of that environment, in a buffer of its own that the lit draws of those materials bind, and whether a draw of the frame lists it.
-    struct ReflectionEnvironment {
-        lighting3d::Environment3D environment;
-        std::optional<EnvironmentBaker3D::Bake> bake{};
-        bool listed = false;
-        LightsBlock3D lights{};
-        graphics::Buffer buffer{};
-        std::optional<LightsBlock3D> written{};
-    };
-
-    // The images of a step between the surfaces of a view and its output, which the step writes the light into in turns, with as many for the added light of a view that keeps it, and what they were made as.
-    struct StepImages {
-        struct Shape {
-            std::size_t count = 0;
-            bool adds = false;
-            int width = 0;
-            int height = 0;
-            gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
-
-            [[nodiscard]] friend bool operator==(const Shape&, const Shape&) = default;
-        };
-
-        Shape shape;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> light{};
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> added{};
-    };
-
-    // What a view draws for, which tells apart the views that never take the slot of each other.
-    enum class ViewKind : std::uint8_t {
-        App,
-        Feeding,
-        Cells,
-        Capture,
-        SkyFace,
-        ProbeFace,
-        Impostor,
-        Preparation,
-        Pick,
-    };
-
-    // What a view shows, by which it finds the slot that it drew through in earlier frames, whatever views came or left before it: its kind, its world, its eye, whether it lands on the screen and otherwise the render target that it lands in. The impostors, the preparations and the picks keep nothing of their world.
-    struct ViewIdentity {
-        ViewKind kind = ViewKind::App;
-        std::weak_ptr<const RenderWorld3D> world{};
-        std::optional<Camera3D::Eye> eye{};
-        bool onScreen = false;
-        std::weak_ptr<graphics::RenderTargetResource> target{};
-
-        // Whether both show the same, also in another target, since an app may draw a view into two targets in turns.
-        [[nodiscard]] bool matches(const ViewIdentity& other) const noexcept;
-        [[nodiscard]] bool sharesTarget(const ViewIdentity& other) const noexcept;
-    };
-
-    // A view of the frame, whose slot keeps its images, its list of draws and its list of lights for the same view of later frames.
-    struct View {
-        // The number of the slot, by which the effects keep their images of the view, what the slot shows and the last frame that a view took it in. The place of the slot in the list follows the order of the views of the frame.
-        std::size_t slot = 0;
-        ViewIdentity identity{};
-        std::uint64_t takenFrame = 0;
-
-        std::shared_ptr<RenderWorld3D> world;
-        Camera3D camera;
-        std::size_t buffer = 0;
-        math::Rect2D area;
-        math::Rect2D scissor;
-        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
-        ViewSight3D::Lines lines = ViewSight3D::Lines::All;
-        int parity = 0;
-        int width = 1;
-        int height = 1;
-        int samples = 1;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
-        bool compresses = false;
-        bool unsignedLight = false;
-        math::Mat4 viewMatrix;
-        math::Mat4 projection;
-        math::Mat4 viewProjection;
-        math::Mat4 inverseViewProjection;
-        ViewBlock3D block;
-        std::array<float, 4> logDepth{};
-        std::array<float, 4> fragmentDistance{};
-        bool logarithmicDepth = false;
-        bool prepassed = false;
-
-        // Whether a draw of the view reads the time of the world, which keeps the view from holding still while the time goes on.
-        bool readsTime = false;
-
-        // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample and a layer for each eye that the view draws, and their images of the samples of the view, which resolve into them.
-        bool weighs = false;
-        std::size_t weightedDraws = 0;
-        std::size_t softDraws = 0;
-        std::array<float, 4> depthNumbers{};
-        math::Vec3 patternStart;
-        bool split = false;
-        graphics::GpuObject<gpu::Device::Image> weightedSums;
-        graphics::GpuObject<gpu::Device::Image> revealage;
-        graphics::GpuObject<gpu::Device::Image> sumSamples;
-        graphics::GpuObject<gpu::Device::Image> revealSamples;
-        int weightedWidth = 0;
-        int weightedHeight = 0;
-        int weightedSamples = 0;
-        int weightedLayers = 0;
-
-        // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in the images of each step: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
-        std::size_t blendedDraws = 0;
-        bool blendsAdded = false;
-        bool keepsAdded = false;
-        gpu::Device::Image additive;
-        StepImages cleared;
-
-        // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
-        std::size_t untonedDraws = 0;
-        ViewBlock3D steadyBlock{};
-        gpu::Device::Image untoned;
-
-        // The count of the draws of surfaces with a stencil in the frame, whether the depth of the view holds a stencil beside it, which it keeps while the view draws frame after frame, so surfaces with a stencil that come and go make no image again, the format of that depth, and the format of the depth that the image of the view was made with.
-        std::size_t stencilDraws = 0;
-        bool stencilDepth = false;
-        gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
-        gpu::Device::PixelFormat targetDepthFormat = gpu::Device::PixelFormat::Depth32Float;
-
-        // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels and a layer for each eye that the view draws.
-        std::size_t transmissiveDraws = 0;
-        bool transmits = false;
-        graphics::GpuObject<gpu::Device::Image> lightCopy;
-        int copyWidth = 0;
-        int copyHeight = 0;
-        int copyLevels = 0;
-        int copyLayers = 0;
-        gpu::Device::PixelFormat copyFormat = gpu::Device::PixelFormat::Rgba16Float;
-
-        // The count of the draws of clouds of splats in the frame, the orders in which the clouds of the view draw, which the view leading a group camera keeps for the views of the group, and the layer that the splats of a run of clouds blend in before it covers the light of the view, of one sample and a layer for each eye that the view draws, with its image of the samples of the view, which resolves into it.
-        std::size_t splatDraws = 0;
-        SplatOrders3D splatOrders;
-        graphics::GpuObject<gpu::Device::Image> splatLayer;
-        graphics::GpuObject<gpu::Device::Image> splatSamples;
-        int splatWidth = 0;
-        int splatHeight = 0;
-        int splatSampleCount = 0;
-        int splatLayers = 0;
-
-        // The turn of the noise of hashed alpha in the frame: below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen that turns every frame while the antialiasing of the view gathers frames.
-        float alphaNoise = -1.0F;
-        float exposure = 1.0F;
-        graphics::RenderTarget target;
-        gpu::Device::PixelFormat targetFormat = gpu::Device::PixelFormat::Rgba16Float;
-
-        // The images of the automatic exposure of the view: the logarithm of its luminance at 64, 16 and 4 texels on a side and their average in one texel, and its exposure in stops of this frame and of the frame before, which swap every frame. A slot whose images are new takes its exposure at once.
-        bool adapts = false;
-        std::array<graphics::RenderTarget, 4> luminance;
-        std::array<graphics::RenderTarget, 2> adapted;
-        std::size_t adaptedIndex = 0;
-        graphics::GpuObject<gpu::Device::Image> sampleDepth;
-        bool weighted = false;
-        bool transientDepth = false;
-        std::vector<DrawItem3D> draws;
-        std::vector<ViewPass> passes;
-
-        // The caps that close the cuts of the clip planes through the instances of the view, and their draws, which come before those of its surfaces. Both are empty on a device without a depth that holds a stencil.
-        std::vector<Cap> caps;
-        std::vector<DrawItem3D> capDraws;
-
-        // The instances at the last level of detail of their meshes that draws nothing, whose level the frame keeps as it keeps the level of every draw.
-        std::vector<DrawItem3D> hiddenLevels;
-
-        // The levels of detail that the view shows its instances and their groups at, kept for one world, and the programs that they fade through, kept while the view draws through the same ones, with the surfaces whose programs the frame looks for.
-        LodLevels3D levels;
-        LodLevels3D groupLevels;
-        std::vector<SeenGroup> groups;
-
-        // The levels of the blocks of each batch by the slot of its instance, the blocks that show of the batch that the view lists, the levels that it shows the blocks of every batch at one after another, with the batches they belong to, and the ranges of copies that its draws cover.
-        LodLevels3D::Frame levelsFrame{};
-        std::unordered_map<std::uint32_t, BlockLevels> blockLevels;
-        std::vector<SeenBlock> seenBlocks;
-        std::vector<std::uint8_t> shownLevels;
-        std::vector<RecordStream3D::BatchRun> shownBatches;
-        std::vector<DrawItem3D::CopyRange> wholeRanges;
-        std::vector<DrawItem3D::CopyRange> blockRanges;
-        LodPrograms3D lodPrograms;
-        std::weak_ptr<RenderWorld3D> levelsWorld;
-        std::uint64_t programsDigest = 0;
-        std::uint64_t traitsDigest = 0;
-        std::vector<AskedDraw> askedDraws;
-
-        // The instances that stand for the others of the world in a view that prepares.
-        bool prepares = false;
-        std::vector<PreparedInstance> prepared;
-
-        // The draws of a view that picks, one for each surface of its job in their order.
-        bool picks = false;
-
-        // The identity of the material whose surfaces the view leaves out, or 0 for none.
-        std::uint32_t without = 0;
-        std::vector<DrawItem3D> pickDraws;
-
-        // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
-        std::array<std::vector<DrawItem3D>, ShadowPlanner3D::kCascades> casters;
-        std::array<std::vector<DrawItem3D>, ShadowPlanner3D::kCascades> transparentCasters;
-        RecordStream3D stream;
-        std::vector<LightCandidate> lightCandidates;
-
-        // The decals that the view shows in the order they lie over each other, the count of those it left out, and the layers that some of its decals and lights ask of an instance while they leave others alone.
-        std::vector<DecalCandidate> decals;
-        std::size_t decalsCut = 0;
-        std::uint32_t receiverLayers = 0;
-
-        // The reflection probes and the grids of light probes that the view takes in their order, the count of those it left out, and the face of the capture of one that the view draws.
-        std::vector<BoxCandidate> reflectionProbes;
-        std::size_t reflectionProbesCut = 0;
-        std::vector<BoxCandidate> lightProbeGrids;
-        std::size_t lightProbeGridsCut = 0;
-        std::optional<ProbeFace3D::Slot> probeFace;
-
-        // The view of a baked impostor that the view draws, whose surfaces give their values in place of their light.
-        std::optional<ImpostorBakes3D::Slot> impostor;
-
-        // Whether the view sees a grid of light probes that follows its world.
-        bool seesLiveProbes = false;
-
-        // The place of the volume of voxels that the effects of the view read, and the volume as they read it once it holds light.
-        std::optional<std::size_t> volume;
-        std::optional<ViewEffect3D::Voxels> voxels;
-        LightsBlock3D lights;
-        std::optional<EnvironmentBaker3D::Bake> environment;
-        math::Quat environmentRotation = math::Quat::identity();
-        float ambientIntensity = 1.0F;
-        std::optional<lighting3d::Fog3D> fog;
-
-        // The volumes of fog that the view shows, and the count of those it leaves out.
-        std::vector<BoxCandidate> fogVolumes;
-        std::size_t fogVolumesCut = 0;
-
-        // The grid that the volumetric fog of the view gathers its light in, whether the frame fills it, and whether the view waits for its programs.
-        FogGrid3D fogGrid;
-        bool gathersFog = false;
-        bool awaitsFog = false;
-
-        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at. The fog and the air lie in front of the surfaces of every view but the picks and the debug views.
-        SkySight3D sight;
-        std::array<math::Vec3, 2> arriving{};
-        std::optional<AirTables3D::Sky> sky;
-        std::array<CloudLayers3D::Shadow, 2> cloudShadows{};
-        bool dimsLights = false;
-        bool seesAir = false;
-        bool feedsWorld = false;
-        bool skyFace = false;
-
-        // The sky that the view goes on with while the shader of a new one compiles: the world and the frame that it last took a sky of, the identifier of the environment that it last showed, that environment while it stands in for the new one, and the pass that last drew its background. The view awaits a sky until its own shows whole, and tells one that its shader draws from one that still shows its cube.
-        std::weak_ptr<const RenderWorld3D> skyWorld;
-        std::uint64_t skyFrame = 0;
-        std::optional<std::uint32_t> shownEnvironment;
-        std::optional<lighting3d::Environment3D> heldEnvironment;
-        std::optional<SkyShader3D::Target> skyTarget;
-        int skyViews = 1;
-        bool awaitsSky = false;
-        bool sharpSky = false;
-
-        // The time of the world that the shader of the sky reads, in this frame and in the one before.
-        double skyTime = 0.0;
-        double previousSkyTime = 0.0;
-        std::vector<lighting3d::Light3D> dimmedLights;
-        std::weak_ptr<const RenderWorld3D> dimmedWorld;
-        std::uint64_t dimmedVersion = 0;
-        std::vector<ReflectionEnvironment> reflectionEnvironments;
-        std::vector<LightClusters3D::Light> clusterLights;
-        LightClusters3D clusters;
-        std::unique_ptr<LightCulling3D> lightCulling;
-
-        // Whether compute programs list the lights of the clusters of this frame, which the CPU does until they compiled.
-        bool culledLights = false;
-        graphics::Buffer lightsBuffer;
-        std::optional<LightsBlock3D> writtenLights;
-
-        // The records of the lights the view took, with two for each of its decals after them, and those that its storage buffer or its data image holds.
-        std::vector<LightRecord3D> lightRecords;
-        std::vector<LightRecord3D> writtenRecords;
-        bool recordsChanged = false;
-
-        // The profiles of the lights of the world that the storage buffer of the records or the data image holds, and their samples.
-        std::vector<lighting3d::LightProfile3D> writtenProfiles;
-        std::vector<float> profileSamples;
-
-        // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the cells of the table of rectangle lights in its first rows, the records under them and the words under the records as the floats of their halves, whose texels `lightPixels` mirrors so that a frame writes the rows that changed in one region. The words grow to twice their rows while the lists outgrow them.
-        graphics::Buffer lightRecordsBuffer;
-        graphics::Buffer clusterBuffer;
-        graphics::GpuObject<gpu::Device::Image> lightImage;
-        std::vector<float> lightPixels;
-        int clusterRows = 0;
-        ShadowPlanner3D::Plan shadows;
-        graphics::Buffer shadowsBuffer;
-        std::optional<ShadowPlanner3D::Block> writtenShadows;
-        std::size_t instances = 0;
-        std::size_t culled = 0;
-        std::size_t distanceCulled = 0;
-        std::size_t occlusionCulled = 0;
-        std::size_t lodDraws = 0;
-        OcclusionBuffer3D occluders;
-
-        // What the loop over the instances of the world does with each one, which the job system finds for every instance ahead of it, and the draws of the surfaces that hide copies of the view on the GPU, with the depth they draw.
-        std::vector<Verdict> verdicts;
-        std::vector<std::pair<float, std::uint32_t>> occluderShares;
-        std::vector<DrawItem3D> occluderDraws;
-        DepthPyramid3D pyramid;
-
-        // Whether the GPU culls copies of the draws of the view in this frame, and whether occluders may hide them.
-        bool culls = false;
-        bool hides = false;
-        std::size_t lightsCut = 0;
-        std::size_t shadowLights = 0;
-        std::size_t shadowsCut = 0;
-        std::vector<std::shared_ptr<ViewEffect3D>> effects;
-        std::vector<std::string_view> effectNames;
-        std::shared_ptr<ToneEntry> tone;
-
-        // The antialiasing of the view and what it reads, the jitter of the frame and of the frame before in pixels, right and down, the count of the cuts of its camera, whether the antialiasing takes the light of the view to the size of its area, the size of the light that it returns and whether the frame before returned light of the same size, the antialiasing that ran in the frame before and whether its history goes on, the images that the antialiasing may write and the image that holds the light that the later steps of the view read.
-        std::shared_ptr<Antialiasing3D> antialiasing;
-        Antialiasing3D::Needs antialiasingNeeds;
-        bool upscales = false;
-        int lightWidth = 1;
-        int lightHeight = 1;
-        bool lightHolds = false;
-        std::weak_ptr<Antialiasing3D> smoothedBy;
-        bool smooths = false;
-        math::Vec2 jitter;
-        math::Vec2 previousJitter;
-        std::uint32_t cuts = 0;
-        StepImages antialiased;
-        gpu::Device::Image light;
-
-        // The images that an antialiasing which asks for them reads of the view: the reactive mask, into which the blended surfaces draw their alpha, of the size of the view, and the colors of the view, of the size of its area.
-        graphics::GpuObject<gpu::Device::Image> reactive;
-        int reactiveWidth = 0;
-        int reactiveHeight = 0;
-        graphics::GpuObject<gpu::Device::Image> colors;
-        int colorsWidth = 0;
-        int colorsHeight = 0;
-
-        // The size in pixels of the area of the view, the scale of this frame that the view draws it at, by its camera and by the dynamic resolution, its place there in the image that it draws a part of, and the images of that size that the filters of its scale write its light into before its output, one for each filter.
-        int areaWidth = 1;
-        int areaHeight = 1;
-        float scale = 1.0F;
-        ViewTile3D areaTile;
-        StepImages scaled;
-
-        // The effects that the parts of the world give the view, with the entries that name them.
-        std::vector<RenderWorld3D::Part::Effect> partEffects;
-        std::vector<Camera3D::PostEffect> partEntries;
-
-        // The effects of the parts of the world and those of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into. The effects of the lens of a view whose antialiasing upscales draw at the size of its area, in images of their own.
-        std::vector<std::shared_ptr<PostEffect3D>> postEffects;
-        std::vector<const Camera3D::PostEffect*> postEntries;
-        PostEffect3D::Needs postNeeds;
-        bool masksLight = false;
-
-        // The pixel with the light of the grids of light probes at the lens, for a view with an effect that asks for it, and whether the frame drew it.
-        graphics::RenderTarget eyeLight;
-        bool litByProbes = false;
-        StepImages post;
-        StepImages lens;
-
-        // The effects of the display and the output that the post chain names, which the view runs on colors of the size of its area in the images of half floats that they write into in turns, after it drew its output into the first one, with a third one where one of them has a mask, and as many for the added light of a view that keeps it.
-        bool displays = false;
-        bool runsOutput = false;
-        bool masksColors = false;
-        StepImages display;
-
-        // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light, with their size and the count of their layers, one for each eye that the view draws.
-        ViewEffect3D::Needs needs;
-        ViewEffect3D::Outputs outputs;
-        std::array<ViewEffect3D::ContactLight, 3> contactLights{};
-        std::size_t contactCount = 0;
-
-        // The lights that cast their shadows as volumes or onto a plane, with the stencil image that they mark their shadows in, the count of those that a device without such an image refused and the count of those past the channels that the view has left.
-        std::array<ScreenShadow, 3> screenShadows{};
-        std::size_t screenShadowCount = 0;
-        std::size_t screenShadowsRefused = 0;
-        std::size_t screenShadowsCut = 0;
-        ScreenShadows3D screenStencil;
-
-        // What the view shows in place of the light of its surfaces, the camera that it draws through then, without what changes the light after its surfaces, and the image that the values of its surfaces draw into with its size and format, or the mask of its layers.
-        DebugView3D debugView = DebugView3D::None;
-        Camera3D debugCamera;
-        graphics::GpuObject<gpu::Device::Image> debugValues;
-        SurfaceMask3D debugMask;
-        int debugWidth = 0;
-        int debugHeight = 0;
-        gpu::Device::PixelFormat debugFormat = gpu::Device::PixelFormat::Rgba16Float;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> surfaceDepths;
-        std::size_t depthIndex = 0;
-        graphics::GpuObject<gpu::Device::Image> surfaceNormals;
-        graphics::GpuObject<gpu::Device::Image> motion;
-        graphics::GpuObject<gpu::Device::Image> previousLight;
-        graphics::GpuObject<gpu::Device::Image> occlusion;
-        graphics::GpuObject<gpu::Device::Image> reflections;
-        graphics::GpuObject<gpu::Device::Image> indirect;
-        int surfaceWidth = 0;
-        int surfaceHeight = 0;
-        int surfaceViews = 1;
-        gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
-
-        // The shading rates of the tiles of the view, whether its opaque lit surfaces follow them and whether the frame measured them, so its pass takes them.
-        ShadingRates3D shadingRates;
-        bool coarse = false;
-        bool measuredRates = false;
-
-        // Whether the view traces paths, the place of its lights among the lists of the scene of its world, why its camera cannot trace, the image that the paths gather, and the scene whose surfaces that image shows in the stead of their draws, none while the view draws them.
-        bool traces = false;
-        std::size_t lightList = 0;
-        std::string_view pathRefusal{};
-        std::unique_ptr<PathTracer3D> tracer;
-        const TraceScene3D* traced = nullptr;
-
-        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame of the same area, and whether it drew it at the same size too, which the effects that keep images of the size of the view need, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
-        std::uint64_t drawnFrame = 0;
-        std::uint64_t slotFrame = 0;
-        math::Mat4 steadyProjection;
-        math::Mat4 previousSteadyProjection;
-        math::Mat4 previousViewMatrix;
-        math::Mat4 previousProjection;
-        math::Mat4 previousViewProjection;
-        math::Quat skyRotation = math::Quat::identity();
-        math::Vec3 groundEye;
-        std::optional<CloudLayers3D::Places> skyClouds;
-
-        // Whether the view marches through the clouds with a body of its sky, and the images that it marches into.
-        bool marchesClouds = false;
-        CloudVolumes3D::Images cloudImages;
-
-        // The arrivals of the blended instances that lie behind the clouds with a body, in this frame and in the one before, in order, and the first draw before those clouds that reads the light behind it once draws behind them ended the pass that it reads, or `kNoDraw`.
-        std::vector<std::uint64_t> cloudedInstances;
-        std::vector<std::uint64_t> previousClouded;
-        std::size_t cloudsCopied = kNoDraw;
-
-        ViewEffect3D::Reconstruction previousReconstruction;
-        math::DVec3 origin{};
-        bool continues = false;
-        bool history = false;
-        std::uint64_t stillFrames = 0;
-        std::uint64_t settledFrames = 0;
-        bool resolved = false;
-        bool jittered = false;
-        bool settling = false;
-
-        // Whether the frame skipped a draw by the time the view drew, whose pipeline the device still compiled, so the view shows nothing and starts its history over.
-        bool waiting = false;
-
-        // Whether the slot showed a picture in the frame before, so a pass that its view did not draw before compiles inside the frame instead of taking the picture off the screen.
-        bool shows = false;
-
-        // The world that the slot showed, the key of the camera and the lights whose programs it draws through, the keys of those that wait for a preparation or 0, and the camera of the app with the programs of the one before it.
-        std::weak_ptr<RenderWorld3D> shownWorld;
-        std::uint64_t cameraKey = 0;
-        std::uint64_t comingCamera = 0;
-        std::uint64_t lightsKey = 0;
-        std::uint64_t comingLights = 0;
-        Camera3D heldCamera;
-
-        // The lights that the view draws with, and those that left while its surfaces still draw through their programs.
-        LightTraits lightTraits;
-        LightTraits keptTraits;
-
-        // What the surfaces of a view that prepares ask of its passes besides those it draws.
-        SurfaceTraits3D like;
-
-        // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before.
-        Camera3D givenCamera;
-        bool cameraKept = false;
-        std::uint64_t digest = 0;
-        std::uint64_t previousDigest = 0;
-
-        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of spot and point lights, its projection without a jitter, which plans those of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares. The number is the one of its sight.
-        ViewTile3D tile;
-        math::Mat4 planningViewProjection;
-        math::Mat4 planningProjection;
-        std::uint32_t number = 0;
-        std::uint64_t capture = 0;
-        std::uint64_t tileFrame = 0;
-        graphics::RenderTarget lockedExposure;
-        bool measuresWhole = false;
-
-        // The view that culls, chooses the lights and plans and draws the shadows of the views of its group camera, through the camera of the group and its projection, which the other views of the group take as they are, or the view itself without a group, and the render target of the capture whose depth the view writes its surfaces into.
-        std::size_t leader = 0;
-        bool grouped = false;
-        Camera3D group;
-        math::Mat4 groupProjection;
-        graphics::RenderTarget depthTarget;
-
-        // For a view of an eye of a pair whose images are the two layers of one image: the other view of the pair, and the layer of the light of the pair that the view shows while both eyes draw in one pass of two views, 0 for the first eye, which draws both into images of two layers of its own through the block of both eyes, with a second color for the light that its blended surfaces add where the view keeps it, and 1 for the second, which shows the second layer of the light of the first, or -1 while each eye draws in a pass of its own.
-        std::optional<std::size_t> partner;
-        int eyeLayer = -1;
-        graphics::GpuObject<gpu::Device::Image> stereoColor;
-        graphics::GpuObject<gpu::Device::Image> stereoDepth;
-        graphics::GpuObject<gpu::Device::Image> stereoAdded;
-        int stereoWidth = 0;
-        int stereoHeight = 0;
-        gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
-        gpu::Device::PixelFormat stereoDepthFormat = gpu::Device::PixelFormat::Depth32Float;
-        StereoViewBlock3D stereoBlock;
-
-        // The count of the views of the images of the steps between the surfaces of the view and its output, its antialiasing, its effects of the lens and the display and its scale, which hold a layer for each eye of a view of two eyes, so the view makes them again when the count changes.
-        int stepViews = 1;
-
-        // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
-        const Camera3D* anchorCamera = nullptr;
-
-        // The depth of the world that the view draws after its G-buffer in this frame for what the GPU simulates, or null.
-        std::shared_ptr<SceneDepth3D> sceneDepth;
-
-        // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
-        Outline3D outline;
-
-        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame with their count, whether the drawing of the shadows shows them in the view, whether its lines test the depth of its G-buffer, and whether the view draws on the screen, where the labels of the drawing show.
-        std::unique_ptr<DebugDraw3D> debug = std::make_unique<DebugDraw3D>();
-        std::size_t debugFirst = 0;
-        std::size_t debugCount = 0;
-        bool showsShadows = false;
-        bool debugTests = false;
-        bool onScreen = false;
-
-        // The cells that the view draws into the image that holds them, or null for every other view.
-        std::shared_ptr<ViewCells3D> cells;
-
-        // The brightest light that the output of the view reaches, the headroom of the screen for a view on the screen and 1 for every other destination, and whether the view fits its light into the gamut of a screen of Display P3 and writes it as colors of sRGB that continue below 0.
-        float peak = 1.0F;
-        bool wideGamut = false;
-        std::vector<DrawItem3D> outlineDraws;
-        std::vector<float> outlineStyles;
-
-        // The masks of the effects of the post chain, which the first `postMaskCount` entries hold and the later ones keep for a later frame without images, and the mask of each effect of the view or `kNoMask`.
-        std::vector<PostMaskPass> postMasks;
-        std::size_t postMaskCount = 0;
-        std::vector<std::size_t> postMaskOfEffect;
-    };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
     struct TransmissionBlock {
@@ -1569,9 +923,6 @@ struct Renderer3D::State {
     static constexpr float kCookieLayers = 512.0F;
     static constexpr float kFogIntensitySteps = 256.0F;
     static constexpr int kSourceStep = 4;
-
-    // The share of the radius of the ground of a background that its views see it from.
-    static constexpr double kGroundReach = 0.98;
     static constexpr float kMaxPackedSource = 1000.0F;
 
     // The profiles of the lights of a view lie before its records, in the storage buffer of the records and in the rows of the data image between the table of rectangle lights and the records: each one its samples four to a vector, which the lighting of the shader library reads by the counts of its grid.
@@ -1654,7 +1005,7 @@ struct Renderer3D::State {
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Depth32Float;
         int samples = 1;
         std::string_view label;
-        const View* view = nullptr;
+        const ViewState3D* view = nullptr;
         const RecordStream3D* stream = nullptr;
         ViewBlock3D viewBlock;
         std::optional<StereoViewBlock3D> stereoBlock{};
@@ -1671,7 +1022,6 @@ struct Renderer3D::State {
         std::optional<std::array<float, 4>> ray{};
         AppliedState3D applied{};
     };
-    static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
 
     // The optical depth of the clouds between the eye and an instance from which it draws behind them, and the one under which it draws before them again.
     static constexpr float kEntersClouds = 1.0F;
@@ -1780,17 +1130,17 @@ struct Renderer3D::State {
     [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const DrawItem3D& draw) noexcept;
 
     // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
-    [[nodiscard]] static const Material3D& getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] static const Material3D& getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
 
     // What a draw of a cap draws with: the material of its face, or the one that marks its body, that of the body itself where its vertices move. The face and the wipe draw a quad of the size of the cap.
     [[nodiscard]] static bool isCap(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getCapMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] static const Material3D& getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
     [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
     [[nodiscard]] static RenderState3D getCapState(const DrawItem3D& draw) noexcept;
     [[nodiscard]] static RenderState3D getDrawState(const DrawItem3D& draw, const Material3D& material) noexcept;
     [[nodiscard]] const Mesh3D& getDrawMesh(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) const noexcept;
-    [[nodiscard]] static bool coversMask(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] static bool coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] static const Material3D& getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     [[nodiscard]] static std::uint64_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
@@ -1811,7 +1161,7 @@ struct Renderer3D::State {
     [[nodiscard]] static bool isMirrored(const DrawItem3D& draw) noexcept;
     [[nodiscard]] static std::uint64_t getDrawBits(const DrawItem3D& draw, const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::uint64_t getCutBits(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static bool readsScreenLight(const View& view) noexcept;
+    [[nodiscard]] static bool readsScreenLight(const ViewState3D& view) noexcept;
     [[nodiscard]] static gpu::Device::FrontFace getFrontFace(std::uint64_t bits) noexcept;
     [[nodiscard]] static std::uint32_t getFirstCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
     [[nodiscard]] static std::uint32_t getDrawnCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
@@ -1823,11 +1173,11 @@ struct Renderer3D::State {
     void countDraw(std::size_t triangles) noexcept;
 
     // Whether a view of cells draws an instance now, which has a cell that changed and is no cloud of splats, whose layer covers the whole view, and the scissor of the cell of a draw. A view without cells calls neither.
-    [[nodiscard]] static bool drawsInCell(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    void scissorCell(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw);
+    [[nodiscard]] static bool drawsInCell(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    void scissorCell(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw);
 
     // Draws the output of a view of cells into the image that holds them, each changed cell inside its scissor, while the others keep their pictures. A view whose pipelines still compile leaves the cells for a later frame.
-    void landCells(View& view);
+    void landCells(ViewState3D& view);
 
     // Clears an image of cells that holds nothing yet, so it shows as transparent while nothing drew into it.
     void clearCells(ViewCells3D& cells);
@@ -1846,8 +1196,8 @@ struct Renderer3D::State {
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const AppliedState3D::Receiver& receiver = {AppliedState3D::kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
-    [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still);
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const ViewState3D& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const AppliedState3D::Receiver& receiver = {AppliedState3D::kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
+    [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const ViewState3D* view, bool still);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
     [[nodiscard]] static bool readsTime(const Material3D& material);
@@ -1872,11 +1222,11 @@ struct Renderer3D::State {
         std::uint32_t slot = 0;
     };
 
-    void askLevels(const View& view, const TexturedSurface& surface, const Material3D& material) const;
+    void askLevels(const ViewState3D& view, const TexturedSurface& surface, const Material3D& material) const;
     void askCutoutLevels(const Material3D& material) const;
-    void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<DrawItem3D>& casters) const;
+    void gatherCasters(ViewState3D& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<DrawItem3D>& casters) const;
     bool foldTexture(std::uint64_t& digest, const graphics::Texture& texture) const;
-    void foldCamera(View& view) const;
+    void foldCamera(ViewState3D& view) const;
     void foldCaustics(std::uint64_t& digest, const RenderWorld3D& world) const;
 
     // Folds what every surface of a world shows besides the lights: the light of its environment, as an eye at a place sees the sky, its fog and the passes over its surfaces. Returns whether one of them moves by itself.
@@ -1884,8 +1234,6 @@ struct Renderer3D::State {
 
     // Tells the live grids that take their light from captures what changed in their worlds.
     void followCapturedWorlds();
-    [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
-    [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock3D& block) noexcept;
     [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
@@ -1908,8 +1256,8 @@ struct Renderer3D::State {
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
 
     // Moves the slot of the next view of the frame to its place: the one that the same view drew through before, the first of them for views that show the same, or one that no view took lately.
-    View& takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight);
-    [[nodiscard]] ViewIdentity identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const;
+    ViewState3D& takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight);
+    [[nodiscard]] ViewState3D::Identity identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const;
     [[nodiscard]] std::size_t findFreeSlot() const noexcept;
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
@@ -1924,35 +1272,27 @@ struct Renderer3D::State {
     };
 
     [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
-    [[nodiscard]] static std::uint32_t getWithout(const ViewOptions& options) noexcept;
-    [[nodiscard]] static ViewSight3D seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static float findScale(const Camera3D& camera, int height) noexcept;
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
-    [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
-    [[nodiscard]] static std::uint64_t getEffectFrame(const View& view) noexcept;
     [[nodiscard]] std::pair<gpu::Device::PixelFormat, int> checkCamera(const Camera3D& camera);
-    [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept;
     [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
     static void planCapture(CaptureJob& job, int tileSize);
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
-
-    // Takes a camera that a job keeps along with every move of the origin of its world since the job last looked, and returns how far the origin moved.
-    static math::DVec3 followCamera(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera);
     void readCapture(CaptureJob& job);
-    void finishCaptureFrame(View& view);
-    void finishPreparedFrame(const View& view);
+    void finishCaptureFrame(ViewState3D& view);
+    void finishPreparedFrame(const ViewState3D& view);
 
     // Whether the arrivals of the job change the passes of their view, so every other program of the world has to be ready for those passes too.
     [[nodiscard]] static bool preparesWhole(const PreparationJob& job) noexcept;
 
     // The quality that the shadows of a view are planned with, which is the one that waits for a view that prepares.
-    [[nodiscard]] const Quality3D& getPlannedQuality(const View& view) const noexcept;
+    [[nodiscard]] const Quality3D& getPlannedQuality(const ViewState3D& view) const noexcept;
     void prepareQuality();
 
     // Whether a view on the screen goes on with the programs of the camera before, since those of the new one still compile.
-    [[nodiscard]] bool holdsCamera(View& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows);
+    [[nodiscard]] bool holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows);
     [[nodiscard]] bool drawsCamera(const Camera3D& camera);
-    void holdLights(View& view, std::size_t taken) const;
+    void holdLights(ViewState3D& view, std::size_t taken) const;
 
     // The buffer of a world, or null for a world that no view drew yet.
     [[nodiscard]] WorldBuffer* findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept;
@@ -1963,11 +1303,11 @@ struct Renderer3D::State {
     [[nodiscard]] bool isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const;
 
     // Takes the programs of a job, whose last frame drew them all without waiting, as ready.
-    void keepReady(const PreparationJob& job, const View& view);
+    void keepReady(const PreparationJob& job, const ViewState3D& view);
     void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
     static void showArrivals(RenderWorld3D& world, std::span<const Arrival> arrivals);
     void finishPreparation(PreparationJob job, const core::Result<void>& prepared);
-    [[nodiscard]] PreparationJob makePreparation(const View& view, std::shared_ptr<RenderWorld3D> world);
+    [[nodiscard]] PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
 
     // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
@@ -1986,12 +1326,12 @@ struct Renderer3D::State {
 
     // Everything of an instance besides its mesh and its materials that picks a program.
     [[nodiscard]] static std::uint64_t getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static SurfaceTraits3D getSurfaceTraits(const View& view) noexcept;
+    [[nodiscard]] static SurfaceTraits3D getSurfaceTraits(const ViewState3D& view) noexcept;
     void finishQualityChange();
     void startAdaptation();
     void takeAdaptation();
     void noteUses() noexcept;
-    [[nodiscard]] ShadowPlanner3D::Shares getShadowShares(const View& view) const noexcept;
+    [[nodiscard]] ShadowPlanner3D::Shares getShadowShares(const ViewState3D& view) const noexcept;
     void drawSky(SkyJob& job, graphics::FrameSource& source);
     static void giveSky(const SkyJob& job);
     void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
@@ -1999,77 +1339,69 @@ struct Renderer3D::State {
     void drawPicks(graphics::FrameSource& source);
     void drawPick(PickJob& job, graphics::FrameSource& source);
     static void followPick(PickJob& job);
-    void collectPicked(View& view);
+    void collectPicked(ViewState3D& view);
     // Adds the draws of one surface of an instance, one for each copy of a batch that the point may lie on, or those of a cap, which draw together for each copy. The first draw names the instance and its copies.
-    void addPicked(View& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
-    void collectPickedCaps(View& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
+    void addPicked(ViewState3D& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
+    void collectPickedCaps(ViewState3D& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
     void preparePickImages();
-    void renderPick(View& view);
-    void drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears);
+    void renderPick(ViewState3D& view);
+    void drawPickPass(const ViewState3D& view, const PickJob& job, const MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears);
     void answerPick(std::uint64_t number, const core::Result<graphics::Device::TargetLight>& texels);
     [[nodiscard]] static std::uint32_t readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept;
     [[nodiscard]] static Camera3D makePickCamera(const Camera3D& camera, std::uint32_t layers);
     void drawNextSky(graphics::FrameSource& source);
     void drawNextCapture(graphics::FrameSource& source);
-    [[nodiscard]] bool isWaiting(const View& view, std::size_t before) const noexcept;
-    void renderView(View& view);
-    void renderPreparation(View& view);
-    [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
+    [[nodiscard]] bool isWaiting(const ViewState3D& view, std::size_t before) const noexcept;
+    void renderView(ViewState3D& view);
+    void renderPreparation(ViewState3D& view);
     void forgetImages();
-    void claimBuffer(View& view);
+    void claimBuffer(ViewState3D& view);
     void chooseSceneDepths();
-    void prepareTarget(View& view);
-    void measureSurfaces(View& view);
-    void prepareSurfaces(View& view);
-    static void releaseSteps(View& view);
-    void choosePaths(View& view, const ViewSight3D& sight);
+    void prepareTarget(ViewState3D& view);
+    void measureSurfaces(ViewState3D& view);
+    void prepareSurfaces(ViewState3D& view);
+    static void releaseSteps(ViewState3D& view);
+    void choosePaths(ViewState3D& view, const ViewSight3D& sight);
     void updateScenes();
     void planVoxels(std::string_view untracedReason);
-    [[nodiscard]] static bool readsVoxels(const View& view) noexcept;
-    void planPaths(View& view, const WorldBuffer& buffer);
-    void drawPaths(const View& view, AppliedState3D& applied);
-    [[nodiscard]] static bool showsPaths(const View& view, const DrawItem3D& draw, const Material3D& material) noexcept;
-    void prepareShadingRates(View& view);
-    void measureShadingRates(View& view);
-    void planFog(View& view);
-    [[nodiscard]] static float getFogVolumesReach(const View& view);
-    [[nodiscard]] static FogGrid3D::Eye makeFogEye(const View& view) noexcept;
-    void fillFog(const View& view);
-    void bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const;
-    [[nodiscard]] gpu::Device::Buffer getFogCells(const View& view) const noexcept;
-    [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState3D& meshState, std::uint64_t bits) noexcept;
-    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
+    void planPaths(ViewState3D& view, const WorldBuffer& buffer);
+    void drawPaths(const ViewState3D& view, AppliedState3D& applied);
+    void prepareShadingRates(ViewState3D& view);
+    void measureShadingRates(ViewState3D& view);
+    void planFog(ViewState3D& view);
+    [[nodiscard]] static float getFogVolumesReach(const ViewState3D& view);
+    [[nodiscard]] static FogGrid3D::Eye makeFogEye(const ViewState3D& view) noexcept;
+    void fillFog(const ViewState3D& view);
+    void bindLights(gpu::Device::Bindings& bindings, const ViewState3D& view, const graphics::Buffer& lights) const;
+    [[nodiscard]] gpu::Device::Buffer getFogCells(const ViewState3D& view) const noexcept;
+    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const ViewState3D& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
-    void findEffects(View& view);
+    void findEffects(ViewState3D& view);
     [[nodiscard]] ViewEffect3D::Support measureEffect(const ViewEffect3D& effect) const;
     [[nodiscard]] PostEffect3D::Support measurePostEffect(const PostEffect3D& effect) const;
     [[nodiscard]] Antialiasing3D::Support measureAntialiasing(const Antialiasing3D& antialiasing) const;
     void checkAntialiasing(const Camera3D& camera) const;
     [[nodiscard]] bool gathersSamples(const Camera3D& camera) const;
-    void findAntialiasing(View& view, const Camera3D& camera);
+    void findAntialiasing(ViewState3D& view, const Camera3D& camera);
     void noteSupport(Degradation3D::Kind kind, std::string_view subject, std::string_view name, bool runs, std::string_view reason);
-    [[nodiscard]] static math::Mat4 applyJitter(const math::Mat4& projection, math::Vec2 jitter, int width, int height) noexcept;
-    [[nodiscard]] static bool drawsGBuffer(const View& view) noexcept;
-    void prepareAntialiasing(View& view);
-    void prepareFrameData(View& view);
-    [[nodiscard]] gpu::Device::Image getAutoExposure(const View& view) const;
-    void antialias(View& view);
-    [[nodiscard]] static Scaling planScaling(const View& view);
-    void rescale(View& view);
-    [[nodiscard]] gpu::Device::Image drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
+    void prepareAntialiasing(ViewState3D& view);
+    void prepareFrameData(ViewState3D& view);
+    [[nodiscard]] gpu::Device::Image getAutoExposure(const ViewState3D& view) const;
+    void antialias(ViewState3D& view);
+    [[nodiscard]] static Scaling planScaling(const ViewState3D& view);
+    void rescale(ViewState3D& view);
+    [[nodiscard]] gpu::Device::Image drawScale(const ViewState3D& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
     void checkPostEffects(const Camera3D& camera) const;
-    void findPostEffects(View& view, const RenderWorld3D::View& shown);
-    void takePostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
-    void preparePostEffects(View& view);
-    bool keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
-    [[nodiscard]] static const StepImages& getStageImages(const View& view, PostEffect3D::Stage stage) noexcept;
-    void runPostEffects(View& view, PostEffect3D::Stage stage);
-    [[nodiscard]] static math::Vec3 getSkyIlluminance(const View& view) noexcept;
-    void drawDisplay(View& view);
-    void keepColors(const View& view);
-    void drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
-    void presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
-    [[nodiscard]] gpu::Device::Bindings makeOutputBindings(const View& view);
+    void findPostEffects(ViewState3D& view, const RenderWorld3D::View& shown);
+    void takePostEffect(ViewState3D& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
+    void preparePostEffects(ViewState3D& view);
+    bool keepStepImages(const ViewState3D& view, ViewState3D::StepImages& images, const ViewState3D::StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
+    void runPostEffects(ViewState3D& view, PostEffect3D::Stage stage);
+    void drawDisplay(ViewState3D& view);
+    void keepColors(const ViewState3D& view);
+    void drawOutput(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
+    void presentColors(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
+    [[nodiscard]] gpu::Device::Bindings makeOutputBindings(const ViewState3D& view);
     void preparePresentShader();
     [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels);
     void checkToneMapping(const Camera3D& camera) const;
@@ -2083,97 +1415,81 @@ struct Renderer3D::State {
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
     template <typename Value> static core::Connection connect(typename Registration3D<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
-
-    // The rows of the matrix that takes light from the primaries of sRGB to those of an output color space and back, with the weights of the luminance of that space.
-    struct OutputSpace {
-        math::Mat3 toOutput;
-        math::Mat3 fromOutput;
-        math::Vec3 luminance;
-    };
-
-    [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
-    void cull(View& view) const;
-    void showBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const;
-    [[nodiscard]] LodLevels3D::Shown showBlockLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const;
-    void listBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const;
-    [[nodiscard]] LodLevels3D::Shown showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const;
-    [[nodiscard]] static std::uint32_t pickLevel(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    void cull(ViewState3D& view) const;
+    void showBlocks(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const;
+    [[nodiscard]] LodLevels3D::Shown showBlockLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const;
+    void listBlocks(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const;
+    [[nodiscard]] LodLevels3D::Shown showLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const;
+    [[nodiscard]] static std::uint32_t pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static LodLevels3D::Instance getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    void showGroups(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
-    [[nodiscard]] static std::uint32_t pickGroupLevel(const View& view, std::uint32_t slot) noexcept;
-    [[nodiscard]] static std::optional<int> getMemberStep(const View& view, std::uint32_t group, std::uint32_t level) noexcept;
-    LodPrograms3D::Readiness askGroup(View& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const;
-    void beginLevels(View& view) const;
-    [[nodiscard]] static bool changesLevels(const View& view) noexcept;
-    LodPrograms3D::Readiness askLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
-    void answerLevels(View& view);
-    [[nodiscard]] std::uint64_t foldPrograms(const View& view) const;
-    [[nodiscard]] std::uint64_t foldTraits(const View& view) const;
+    void showGroups(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
+    [[nodiscard]] static std::uint32_t pickGroupLevel(const ViewState3D& view, std::uint32_t slot) noexcept;
+    [[nodiscard]] static std::optional<int> getMemberStep(const ViewState3D& view, std::uint32_t group, std::uint32_t level) noexcept;
+    LodPrograms3D::Readiness askGroup(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const;
+    void beginLevels(ViewState3D& view) const;
+    [[nodiscard]] static bool changesLevels(const ViewState3D& view) noexcept;
+    LodPrograms3D::Readiness askLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
+    void answerLevels(ViewState3D& view);
+    [[nodiscard]] std::uint64_t foldPrograms(const ViewState3D& view) const;
+    [[nodiscard]] std::uint64_t foldTraits(const ViewState3D& view) const;
 
     // Lists the draws of an instance, and returns whether any of its surfaces draws, which the clip planes may all cut away.
-    bool listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const DrawItem3D::CopyRange> ranges = {}) const;
+    bool listInstance(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing = Listing::Shown, int step = 0, std::span<const DrawItem3D::CopyRange> ranges = {}) const;
 
     // Lists the draws of a submesh, and returns what the clip planes do to it.
-    ClipPlanes3D::Side listSubmesh(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
-    void listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const;
-    static void listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const DrawItem3D::CopyRange> ranges, bool wipes);
-    void prepareCaps(View& view);
+    ClipPlanes3D::Side listSubmesh(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
+    void listCaps(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const;
+    static void listCapDraws(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const DrawItem3D::CopyRange> ranges, bool wipes);
+    void prepareCaps(ViewState3D& view);
     void writeCapQuads();
-    void writeCaps(View& view, const WorldBuffer& buffer);
-    void listParts(View& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
-    void listSurface(View& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const;
-    void listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
-    void takePasses(View& view) const;
-    void listDraw(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const DrawItem3D::CopyRange> ranges) const;
-    static void listContour(View& view, const DrawItem3D& draw, std::span<const DrawItem3D::CopyRange> ranges);
-    void listWireframe(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, DrawItem3D::Queue queue, const Listed& listed) const;
+    void writeCaps(ViewState3D& view, const WorldBuffer& buffer);
+    void listParts(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
+    void listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const;
+    void listPrepared(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
+    void takePasses(ViewState3D& view) const;
+    void listDraw(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const DrawItem3D::CopyRange> ranges) const;
+    static void listContour(ViewState3D& view, const DrawItem3D& draw, std::span<const DrawItem3D::CopyRange> ranges);
+    void listWireframe(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, DrawItem3D::Queue queue, const Listed& listed) const;
     static void takeWhole(std::vector<DrawItem3D::CopyRange>& ranges, const RenderWorld3D::Instances& instances, std::uint32_t place);
     void takeBlocks(RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::uint32_t place, std::vector<DrawItem3D::CopyRange>& ranges) const;
     static void listShortRanges(RecordStream3D& stream, std::uint32_t place, std::vector<DrawItem3D::CopyRange>& ranges, std::size_t first, std::size_t most);
-    void prepareLines(const View& view) const;
-    static void takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment);
-    void prepareReflectionEnvironments(View& view);
-    [[nodiscard]] bool writeReflectionEnvironments(View& view);
-    [[nodiscard]] static const ReflectionEnvironment* findReflectionEnvironment(const View& view, const Material3D& material) noexcept;
-    void follow(View& view, const View& leader) const;
-    [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
+    void prepareLines(const ViewState3D& view) const;
+    void prepareReflectionEnvironments(ViewState3D& view);
+    [[nodiscard]] bool writeReflectionEnvironments(ViewState3D& view);
+    void follow(ViewState3D& view, const ViewState3D& leader) const;
 
     // The planes that cut a draw of a view, and what they do to an instance in its views and in its shadows.
-    [[nodiscard]] static ClipPlanes3D getDrawClip(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material);
+    [[nodiscard]] static ClipPlanes3D getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material);
     [[nodiscard]] static ClipPlanes3D::Side getClipSide(const ClipPlanes3D& clip, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static ClipPlanes3D::Side getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material);
-    [[nodiscard]] const RecordStream3D& getStream(const View& view) const noexcept;
-    void drawOccluders(View& view) const;
-    [[nodiscard]] bool isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
-    [[nodiscard]] math::Sphere3D getDrawnBounds(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
-    void classify(View& view, const RenderWorld3D::Instances& instances) const;
-    [[nodiscard]] static float getProjectionScale(const View& view) noexcept;
-    [[nodiscard]] static float getShare(const View& view, const math::Sphere3D& bounds, float scale) noexcept;
-    [[nodiscard]] static float getPixelsPerMeter(const View& view, const math::Sphere3D& bounds) noexcept;
-    [[nodiscard]] static float getLargestScale(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    [[nodiscard]] const RecordStream3D& getStream(const ViewState3D& view) const noexcept;
+    void drawOccluders(ViewState3D& view) const;
+    [[nodiscard]] bool isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
+    [[nodiscard]] math::Sphere3D getDrawnBounds(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
+    void classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     [[nodiscard]] static bool cullsCopies(const gpu::Device::Capabilities& capabilities) noexcept;
-    [[nodiscard]] bool hidesCopies(const View& view) const noexcept;
-    void collectOccluders(View& view, const RenderWorld3D::Instances& instances) const;
-    void askCulling(View& view, const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] bool hidesCopies(const ViewState3D& view) const noexcept;
+    void collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
+    void askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     void prepareCulling();
-    void listCulling(View& view) const;
+    void listCulling(ViewState3D& view) const;
     [[nodiscard]] static std::uint32_t getCullingCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
     static void cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts);
-    void writeCulling(View& view);
+    void writeCulling(ViewState3D& view);
     [[nodiscard]] bool isCullingReady(InstanceCulling3D::Test test) const;
     [[nodiscard]] gpu::Device::Pipeline getCullingPipeline(CullingProgram program) const;
-    void cullCopies(View& view);
-    void drawPyramid(View& view);
-    static void keepLevels(View& view);
+    void cullCopies(ViewState3D& view);
+    void drawPyramid(ViewState3D& view);
+    static void keepLevels(ViewState3D& view);
     void orderSplats();
     [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
     [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static std::size_t findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first);
-    void prepareSplats(View& view);
-    void drawSplats(const View& view, std::size_t first, std::size_t end);
-    void drawCloud(const View& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target);
-    void laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds);
-    [[nodiscard]] SplatDrawer3D::Look getSplatLook(const View& view) const;
+    [[nodiscard]] static std::size_t findCloudsEnd(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t first);
+    void prepareSplats(ViewState3D& view);
+    void drawSplats(const ViewState3D& view, std::size_t first, std::size_t end);
+    void drawCloud(const ViewState3D& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target);
+    void laySplats(const ViewState3D& view, SplatData3D::ColorSpace colorSpace, bool adds);
+    [[nodiscard]] SplatDrawer3D::Look getSplatLook(const ViewState3D& view) const;
     static void sortDraws(std::vector<DrawItem3D>& draws);
     void addCaster(std::vector<DrawItem3D>& casters, RecordStream3D& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const;
     void joinRuns(std::vector<DrawItem3D>& draws, RecordStream3D& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0, bool apart = false) const;
@@ -2189,31 +1505,31 @@ struct Renderer3D::State {
     static void addShells(DrawItem3D& draw, std::span<const DrawItem3D> members, RecordStream3D& stream, const RenderWorld3D::Instances& instances);
     void writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
-    void chooseLights(View& view) const;
-    void writeFog(View& view, std::size_t globals) const;
-    static void writeFogOptions(View& view);
-    static void writeFogVolumes(View& view);
+    void chooseLights(ViewState3D& view) const;
+    void writeFog(ViewState3D& view, std::size_t globals) const;
+    static void writeFogOptions(ViewState3D& view);
+    static void writeFogVolumes(ViewState3D& view);
     [[nodiscard]] static LightsBlock3D::FogVolumeRecord makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept;
-    static void writeAir(View& view);
-    void chooseDecals(View& view) const;
+    static void writeAir(ViewState3D& view);
+    void chooseDecals(ViewState3D& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord3D, kDecalRecords> records) noexcept;
-    void requestDecalLayers(View& view);
+    void requestDecalLayers(ViewState3D& view);
     // The boxes that a probe or a grid lights, each larger than the one before it, and how far each one reaches from its position.
     [[nodiscard]] int getBoxLevels(const lighting3d::LightProbeGrid3D& grid) const noexcept;
     [[nodiscard]] int getBoxLevels(const lighting3d::ReflectionProbe3D& probe) const noexcept;
     [[nodiscard]] static float getBoxReach(const lighting3d::LightProbeGrid3D& grid, int level) noexcept;
     [[nodiscard]] static float getBoxReach(const lighting3d::ReflectionProbe3D& probe, int level) noexcept;
-    template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const;
-    void chooseProbes(View& view) const;
-    void chooseFogVolumes(View& view) const;
+    template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(ViewState3D& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<ViewState3D::BoxCandidate>& chosen) const;
+    void chooseProbes(ViewState3D& view) const;
+    void chooseFogVolumes(ViewState3D& view) const;
     [[nodiscard]] static LightRecord3D makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept;
     static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord3D, kReflectionProbeRecords> records) noexcept;
     static void writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord3D, kLightProbeGridRecords> records) noexcept;
-    void requestProbes(View& view);
+    void requestProbes(ViewState3D& view);
     void drawProbes(graphics::FrameSource& source, bool whole);
     void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
-    void renderFace(View& view);
-    [[nodiscard]] static bool awaitsLight(const View& view) noexcept;
+    void renderFace(ViewState3D& view);
+    [[nodiscard]] static bool awaitsLight(const ViewState3D& view) noexcept;
 
     // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
     template <typename Work> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work);
@@ -2221,27 +1537,27 @@ struct Renderer3D::State {
     // Throws the sentence that says why the views of an impostor cannot draw the model: a material that blends, or a feature or a variant of a shader that the app leaves out.
     void checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const;
     void drawImpostors(graphics::FrameSource& source);
-    void renderImpostor(View& view);
-    void requestCookieLayers(View& view);
+    void renderImpostor(ViewState3D& view);
+    void requestCookieLayers(ViewState3D& view);
 
     // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
     [[nodiscard]] static std::optional<LightRecord3D> getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept;
 
     // The picture that a light of a view throws, by its place among the lights of the world, or nothing.
-    [[nodiscard]] static std::optional<LightPicture> findLightPicture(const View& view, std::uint32_t place);
+    [[nodiscard]] static std::optional<LightPicture> findLightPicture(const ViewState3D& view, std::uint32_t place);
 
     // The caustics of the world that a light shines through, or null for one that casts a cookie of its own, that comes from no direction or that comes from the side or from below.
     [[nodiscard]] static const RenderWorld3D::Caustics* findCaustics(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
-    void writeLights(View& view, std::size_t taken) const;
-    void planShadows(View& view, std::size_t taken) const;
-    void placeDepth(View& view) const;
-    void prepareLightCulling(View& view);
-    void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
-    void prepareLightBuffers(View& view);
-    void prepareClusters(View& view);
-    [[nodiscard]] int writeLightRecords(View& view);
-    void writeLightProfiles(View& view);
-    [[nodiscard]] int writeClusterHalves(View& view, int rows);
+    void writeLights(ViewState3D& view, std::size_t taken) const;
+    void planShadows(ViewState3D& view, std::size_t taken) const;
+    void placeDepth(ViewState3D& view) const;
+    void prepareLightCulling(ViewState3D& view);
+    void buildClusters(ViewState3D& view, std::size_t globals, std::size_t taken) const;
+    void prepareLightBuffers(ViewState3D& view);
+    void prepareClusters(ViewState3D& view);
+    [[nodiscard]] int writeLightRecords(ViewState3D& view);
+    void writeLightProfiles(ViewState3D& view);
+    [[nodiscard]] int writeClusterHalves(ViewState3D& view, int rows);
     void cacheShadows();
     void resizeShadows();
     void prepareShadows();
@@ -2262,25 +1578,25 @@ struct Renderer3D::State {
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
     void preskinCasters();
-    void drawShadows(View& view);
-    void drawCascades(const View& leader);
+    void drawShadows(ViewState3D& view);
+    void drawCascades(const ViewState3D& leader);
     void drawLocalShadows();
     [[nodiscard]] bool keepsTile(std::size_t index, const TileWaits& before);
     void drawLocalPyramids();
-    void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream, bool moments);
+    void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream, bool moments);
     void drawCaster(CasterPass& pass, const DrawItem3D& caster);
     [[nodiscard]] std::uint32_t getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material, bool clips) const noexcept;
     void prepareCaster(const CasterPass& pass, const DrawItem3D& caster);
-    void prepareCasters(const View& view);
-    void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream);
-    void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream);
+    void prepareCasters(const ViewState3D& view);
+    void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
+    void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     [[nodiscard]] CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
     [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
     [[nodiscard]] static bool takesPreskinned(std::uint32_t casterBits) noexcept;
-    void drawCascadeTransmittance(const View& leader);
+    void drawCascadeTransmittance(const ViewState3D& leader);
     [[nodiscard]] static MeshState3D::AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
-    void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream);
+    void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
     [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
     void drawShadowPyramids(std::span<const ShadowPlanner3D::Tile* const> tiles);
@@ -2292,129 +1608,114 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getShadowPyramidPipeline(ShadowPyramidPass pass);
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
-    void drawSurfaces(View& view);
-    void drawDepthSurfaces(const View& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
-    void drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
+    void drawSurfaces(ViewState3D& view);
+    void drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
+    void drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
 
     // Notes that a view follows the motion of the mesh of the draw, and returns the bit of the variant that shows the motion of its vertices, or 0 for a mesh whose vertices stand still, for copies that a compute program writes, whose records name no weights, for a surface shader without the feature `morph` and while the pipeline of the variant compiles.
-    [[nodiscard]] std::uint64_t followMotion(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
+    [[nodiscard]] std::uint64_t followMotion(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
     void endMotion() noexcept;
-    void drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
-    void drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
-    void drawCaps(const View& view, AppliedState3D& applied);
-    [[nodiscard]] static MeshState3D getMeshState(const View& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept;
-    [[nodiscard]] std::uint64_t getColorBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
-    void collectOutlines(View& view);
-    [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
-    [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
-    void prepareDebug(View& view);
+    void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
+    void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
+    void drawCaps(const ViewState3D& view, AppliedState3D& applied);
+    [[nodiscard]] static MeshState3D getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept;
+    [[nodiscard]] std::uint64_t getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
+    void collectOutlines(ViewState3D& view);
+    [[nodiscard]] float getViewPixelsPerPoint(const ViewState3D& view) const noexcept;
+    void prepareDebug(ViewState3D& view);
 
     // The drawers of the drawings `lights3d`, `bounds3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
     static void drawLights(DebugDraw3D& draw);
     static void drawBounds(DebugDraw3D& draw);
     void markShadows(const DebugDraw3D& draw);
-    void gatherDebugLines(View& view);
-    void drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
-    void drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
+    void gatherDebugLines(ViewState3D& view);
+    void drawOutlineEdge(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip);
+    void drawDebugLines(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void removeDebugDrawers();
-    void postDebugLabels(const View& view);
-    void prepareOutlines(View& view);
+    void postDebugLabels(const ViewState3D& view);
+    void prepareOutlines(ViewState3D& view);
     [[nodiscard]] DebugView3D findDebugView(const ViewSight3D& sight) const noexcept;
     void checkDebugView(DebugView3D value) const;
     static void takeDebugCamera(Camera3D& target, const Camera3D& given);
-    void prepareDebugView(View& view);
-    void drawDebugView(View& view);
-    void drawEyeLight(View& view);
-    void drawDebugValues(const View& view, gpu::Device::Image values);
-    void drawDebugMask(View& view);
-    [[nodiscard]] const Material3D* findSubstitute(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material);
+    void prepareDebugView(ViewState3D& view);
+    void drawDebugView(ViewState3D& view);
+    void drawEyeLight(ViewState3D& view);
+    void drawDebugValues(const ViewState3D& view, gpu::Device::Image values);
+    void drawDebugMask(ViewState3D& view);
+    [[nodiscard]] const Material3D* findSubstitute(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material);
     [[nodiscard]] bool hasVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
-    void noteDebugShader(const View& view, const graphics::Shader& shader, std::string_view feature);
-    void drawOutlines(View& view);
-    [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
+    void noteDebugShader(const ViewState3D& view, const graphics::Shader& shader, std::string_view feature);
+    void drawOutlines(ViewState3D& view);
+    [[nodiscard]] MaskView makeMaskView(const ViewState3D& view, bool jittered) const;
     [[nodiscard]] static DrawItem3D takeCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
-    [[nodiscard]] bool masksStencil(const View& view) const noexcept;
-    [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const View& view) const noexcept;
-    [[nodiscard]] RenderState3D getMaskState(const View& view, const DrawItem3D& draw) const noexcept;
-    [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples);
-    [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept;
-    void drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied);
-    void collectPostMasks(View& view);
-    void preparePostMasks(View& view);
-    void drawPostMasks(View& view);
-    void drawMaskClouds(const View& view, const PostMaskPass& pass);
-    [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
+    [[nodiscard]] bool masksStencil(const ViewState3D& view) const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const ViewState3D& view) const noexcept;
+    [[nodiscard]] RenderState3D getMaskState(const ViewState3D& view, const DrawItem3D& draw) const noexcept;
+    [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const ViewState3D& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples);
+    [[nodiscard]] static std::uint64_t getMaskBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept;
+    void drawMaskSurface(const ViewState3D& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied);
+    void collectPostMasks(ViewState3D& view);
+    void preparePostMasks(ViewState3D& view);
+    void drawPostMasks(ViewState3D& view);
+    void drawMaskClouds(const ViewState3D& view, const ViewState3D::PostMaskPass& pass);
+    [[nodiscard]] gpu::Device::Image mixPostMask(const ViewState3D& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskInk3D::Layers layers, const RenderState3D& render);
-    [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept;
+    [[nodiscard]] static bool isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
-    void prepareTransparency(View& view);
-    [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const View& view, bool first, bool last, bool resolves) const;
-    [[nodiscard]] static DrawPass getDrawPass(const View& view, const Material3D& material, DrawItem3D::Queue queue) noexcept;
-    void layOverlays(const View& view, std::size_t overlays, bool clearsAdded);
-    [[nodiscard]] static std::size_t findOverlays(const View& view);
-    [[nodiscard]] static std::size_t findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass);
-    void beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves = false);
-    void resolveAdded(const View& view, DrawPass lastPass);
-    [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
-    void drawWeighted(const View& view);
-    void drawReactive(const View& view);
-    void drawRevealage(const View& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed);
-    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed);
-    void layWeighted(const View& view);
-    void copyLight(const View& view);
-    void applyTransmissionBlock(const View& view);
+    void prepareTransparency(ViewState3D& view);
+    [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const ViewState3D& view, bool first, bool last, bool resolves) const;
+    [[nodiscard]] static DrawPass getDrawPass(const ViewState3D& view, const Material3D& material, DrawItem3D::Queue queue) noexcept;
+    void layOverlays(const ViewState3D& view, std::size_t overlays, bool clearsAdded);
+    [[nodiscard]] static std::size_t findOverlays(const ViewState3D& view);
+    [[nodiscard]] static std::size_t findLastPass(const ViewState3D& view, std::size_t first, std::size_t end, DrawPass pass);
+    void beginBlendedPass(const ViewState3D& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves = false);
+    void resolveAdded(const ViewState3D& view, DrawPass lastPass);
+    [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const ViewState3D& view, bool first, bool last) const;
+    void drawWeighted(const ViewState3D& view);
+    void drawReactive(const ViewState3D& view);
+    void drawRevealage(const ViewState3D& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed);
+    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, Revealed revealed);
+    void layWeighted(const ViewState3D& view);
+    void copyLight(const ViewState3D& view);
+    void applyTransmissionBlock(const ViewState3D& view);
     void prepareShadowSampler();
     void prepareScaleShader();
     void prepareScreenTexels();
     void loadSkyShader();
-    [[nodiscard]] static bool showsBackground(const View& view) noexcept;
-    [[nodiscard]] static bool fogsBackground(const View& view) noexcept;
-    void drawSky(View& view);
-    void drawBackgroundFog(const View& view);
-    void drawBackground(View& view);
-    void drawBackgroundDepth(const View& view);
-    [[nodiscard]] math::Mat3 getBackgroundPlace(const View& view, bool fitsImage) const;
-    [[nodiscard]] SkyBlock getSkyBlock(const View& view, const math::Mat3& place) const;
-    [[nodiscard]] BackgroundDepthBlock getBackgroundDepthBlock(const View& view) const;
-    void drawEnvironmentBackground(View& view);
+    void drawSky(ViewState3D& view);
+    void drawBackgroundFog(const ViewState3D& view);
+    void drawBackground(ViewState3D& view);
+    void drawBackgroundDepth(const ViewState3D& view);
+    [[nodiscard]] math::Mat3 getBackgroundPlace(const ViewState3D& view, bool fitsImage) const;
+    [[nodiscard]] SkyBlock getSkyBlock(const ViewState3D& view, const math::Mat3& place) const;
+    [[nodiscard]] BackgroundDepthBlock getBackgroundDepthBlock(const ViewState3D& view) const;
+    void drawEnvironmentBackground(ViewState3D& view);
 
     // Draws the background of a view with the shader of its sky and returns whether it drew, which it does once its pipeline compiled.
-    [[nodiscard]] bool drawSkyShader(View& view);
+    [[nodiscard]] bool drawSkyShader(ViewState3D& view);
 
     // Whether the pipeline of the motion that a shader gives the sky of a view still compiles, which the first call starts, in a view that follows motion.
-    [[nodiscard]] bool awaitsSkyMotion(const View& view, const graphics::Shader& shader);
-    [[nodiscard]] static SkyShader3D::Moment getSkyMoment(const View& view);
-    void drawPanoramaBackground(const View& view);
+    [[nodiscard]] bool awaitsSkyMotion(const ViewState3D& view, const graphics::Shader& shader);
+    [[nodiscard]] static SkyShader3D::Moment getSkyMoment(const ViewState3D& view);
+    void drawPanoramaBackground(const ViewState3D& view);
     [[nodiscard]] static SkyStereoBlock joinSkyBlocks(const SkyBlock& first, const SkyBlock& second) noexcept;
     [[nodiscard]] static std::array<float, 4> getPanoramaTurn(const Camera3D::Background& background) noexcept;
-    [[nodiscard]] static std::array<float, 4> getSkyTurn(const math::Quat& rotation) noexcept;
-    [[nodiscard]] static std::array<float, 4> getSkyPlace(const View& view) noexcept;
-    [[nodiscard]] static math::Vec3 getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept;
-    void findEnvironment(View& view);
+    void findEnvironment(ViewState3D& view);
 
     // Takes the environment of a view with the sun and the moon of its world as they are now, whose light the air of an atmosphere dims for the view.
-    void takeSky(View& view);
-    void takeEnvironment(View& view);
-
-    // Whether the background of a view is a sky that a shader draws in the view, which a blurred one and one on a ground take from their cube instead.
-    [[nodiscard]] static bool showsSkyShader(const View& view) noexcept;
-
-    // Whether the picture of a view stays as it is, so the view waits for its own sky.
-    [[nodiscard]] static bool keepsPicture(const View& view) noexcept;
+    void takeSky(ViewState3D& view);
+    void takeEnvironment(ViewState3D& view);
 
     // Whether the view draws the capture that runs, whose tiles all show the sky of the moment in which it began.
-    [[nodiscard]] bool drawsCapture(const View& view) const noexcept;
+    [[nodiscard]] bool drawsCapture(const ViewState3D& view) const noexcept;
 
     // The time of the world that the sky of a view shows, which stands still through the tiles of a capture and while the paths of an image gather.
-    [[nodiscard]] double findSkyTime(const View& view, double now);
-    [[nodiscard]] bool holdsSkyTime(const View& view) const noexcept;
-    static void dimLights(View& view);
+    [[nodiscard]] double findSkyTime(const ViewState3D& view, double now);
+    [[nodiscard]] bool holdsSkyTime(const ViewState3D& view) const noexcept;
+    static void dimLights(ViewState3D& view);
 
     // Takes what the clouds of a view leave of the light of the sun and the moon.
-    void shadeLights(View& view);
-
-    // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
-    [[nodiscard]] static bool showsClouds(const View& view) noexcept;
+    void shadeLights(ViewState3D& view);
 
     // The shares of the light of the sun and of the moon that arrive through the air, and whether they leave the lights of a world as other ones than they are.
     [[nodiscard]] static std::array<math::Vec3, 2> findArriving(const lighting3d::Environment3D::Options& options, const SkySight3D& sight);
@@ -2428,104 +1729,77 @@ struct Renderer3D::State {
     void updateLightmapBake();
 
     // The clouds with a body: whether a view shows them on a device that marches through them, how finely it marches, its image of them and their place in its pass.
-    [[nodiscard]] bool asksForCloudVolume(const View& view) const noexcept;
-    [[nodiscard]] CloudVolumes3D::Detail getCloudDetail(const View& view) const noexcept;
-    void marchClouds(View& view);
-    void layClouds(const View& view, bool adds);
-    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const View& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
-    [[nodiscard]] static bool blends(const View& view, const std::vector<Material3D>& materials) noexcept;
-    [[nodiscard]] static bool isBehindClouds(View& view, math::Vec3 point, std::uint64_t arrival);
-    [[nodiscard]] static std::size_t findCloudsCopied(const View& view, const RenderWorld3D::Instances& instances, std::size_t end);
-    [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
-
-    // The environment that the app gives a view, which another one may stand in for.
-    [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getOwnEnvironment(const View& view) noexcept;
-
-    // The rotation that the world gives the environment of a view, which a camera with an environment of its own does without.
-    [[nodiscard]] static math::Quat getWorldTurn(const View& view) noexcept;
-
-    // Where a view sees the sky of an atmosphere from. The cells of an image show models side by side, so all of them see it from the origin of their world, wherever the image has room for them.
-    [[nodiscard]] static math::Vec3 getSkyEye(const View& view) noexcept;
-
-    // The lights of the world of a view, with the sun and the moon as the air dims them for its eye.
-    [[nodiscard]] static std::span<const lighting3d::Light3D> getLights(const View& view) noexcept;
-    [[nodiscard]] SkyBodiesBlock makeBodiesBlock(const View& view, const SkyEnvironmentBlock& environment) const;
-    [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
-    void runEffects(View& view);
+    [[nodiscard]] bool asksForCloudVolume(const ViewState3D& view) const noexcept;
+    [[nodiscard]] CloudVolumes3D::Detail getCloudDetail(const ViewState3D& view) const noexcept;
+    void marchClouds(ViewState3D& view);
+    void layClouds(const ViewState3D& view, bool adds);
+    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const ViewState3D& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
+    [[nodiscard]] static bool blends(const ViewState3D& view, const std::vector<Material3D>& materials) noexcept;
+    [[nodiscard]] static bool isBehindClouds(ViewState3D& view, math::Vec3 point, std::uint64_t arrival);
+    [[nodiscard]] static std::size_t findCloudsCopied(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t end);
+    [[nodiscard]] SkyBodiesBlock makeBodiesBlock(const ViewState3D& view, const SkyEnvironmentBlock& environment) const;
+    void runEffects(ViewState3D& view);
     static void join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept;
-    void keepLight(const View& view);
+    void keepLight(const ViewState3D& view);
     [[nodiscard]] static math::Vec3 turnIntoView(const math::Mat4& view, math::Vec3 vector, float w) noexcept;
-    void assignContactShadows(View& view, std::size_t taken) const;
-    void assignScreenShadows(View& view, std::size_t taken) const;
-    void prepareScreenShadows(View& view);
-    void drawScreenShadows(View& view);
-    void drawShadowVolumes(const View& view, const lighting3d::Light3D& light);
-    void drawPlanarCasters(View& view, const lighting3d::Light3D& light);
+    void assignContactShadows(ViewState3D& view, std::size_t taken) const;
+    void assignScreenShadows(ViewState3D& view, std::size_t taken) const;
+    void prepareScreenShadows(ViewState3D& view);
+    void drawScreenShadows(ViewState3D& view);
+    void drawShadowVolumes(const ViewState3D& view, const lighting3d::Light3D& light);
+    void drawPlanarCasters(ViewState3D& view, const lighting3d::Light3D& light);
     [[nodiscard]] bool castsDepth(const RenderWorld3D::Instances& instances, std::size_t place) const;
-    [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
-    [[nodiscard]] static int getViews(const View& view) noexcept;
-    [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
-    [[nodiscard]] std::span<const ViewEffect3D::Eye> makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
-    void drawView(View& view);
-    void drawUntoned(View& view);
-    [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
+    [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const ViewState3D& view) const noexcept;
+    [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const ViewState3D& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
+    [[nodiscard]] std::span<const ViewEffect3D::Eye> makePreviousEyes(const ViewState3D& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
+    void drawView(ViewState3D& view);
+    void drawUntoned(ViewState3D& view);
     void pairEyes(std::size_t first, std::size_t second);
-    [[nodiscard]] static float getFogKind(const Material3D::Options& options) noexcept;
     void mergeEyes();
-    [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
+    [[nodiscard]] bool canMergeEyes(const ViewState3D& first, const ViewState3D& second);
     [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
-    void prepareStereoImages(View& view);
-    static void writeStereoBlock(View& view, const View& second);
-    void applyViewBlock(const View& view);
-    [[nodiscard]] static std::uint64_t getViewBits(const View& view) noexcept;
+    void prepareStereoImages(ViewState3D& view);
+    static void writeStereoBlock(ViewState3D& view, const ViewState3D& second);
+    void applyViewBlock(const ViewState3D& view);
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
-    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState3D& render);
+    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view);
+    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render);
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
-    [[nodiscard]] static RenderState3D getViewState(const View& view, const RenderState3D& render) noexcept;
-    [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
-    void applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied);
+    [[nodiscard]] static RenderState3D getViewState(const ViewState3D& view, const RenderState3D& render) noexcept;
+    [[nodiscard]] static bool testsStencil(const ViewState3D& view, const Material3D& material) noexcept;
+    void applyStencilReference(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied);
     void applyStencilReference(std::uint8_t reference, AppliedState3D& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState3D& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
-    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const View& view, SkyProgram program);
-    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
-    [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
+    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const ViewState3D& view, SkyProgram program);
+    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const ViewState3D& view, bool showsImage);
+    [[nodiscard]] math::Mat4 getSkyToWorld(const ViewState3D& view) const;
     [[nodiscard]] math::Mat4 getSkyToWorld(const math::Mat4& projection, const math::Mat4& viewMatrix) const;
 
-    // The matrix of a view without the position of its camera.
-    [[nodiscard]] static math::Mat4 getTurn(const math::Mat4& viewMatrix) noexcept;
-
-    // The rotation of the background of a view in its world, whose turn shows, or nothing for a background that stands still in the view, such as a color or a flat image.
-    [[nodiscard]] static std::optional<math::Quat> getSkyRotation(const View& view);
-    [[nodiscard]] static math::Quat getStarRotation(const View& view);
-
     // The motion of the sky of a view since the frame before, which the G-buffer keeps for the pixels without a surface. The matrix takes a point of the view in clip space to where the frame before showed that point of the sky, and is empty for a sky that stayed where it was.
-    void drawSkyMotion(View& view);
+    void drawSkyMotion(ViewState3D& view);
 
     // Draws the motion that the shader of a sky declares, with that of the view, and returns whether it drew.
-    [[nodiscard]] bool drawSkyShaderMotion(const View& view, const SkyMotion& first, const SkyMotion& second);
-    void applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second);
-    [[nodiscard]] SkyMotion findSkyMotion(View& view) const;
-    [[nodiscard]] static const lighting3d::Environment3D::Ground* findSkyGround(const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view, SkyMotionProgram program);
-    void applyCloudsMotion(const View& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second);
+    [[nodiscard]] bool drawSkyShaderMotion(const ViewState3D& view, const SkyMotion& first, const SkyMotion& second);
+    void applyGroundMotion(const ViewState3D& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second);
+    [[nodiscard]] SkyMotion findSkyMotion(ViewState3D& view) const;
+    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const ViewState3D& view, SkyMotionProgram program);
+    void applyCloudsMotion(const ViewState3D& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second);
     [[nodiscard]] static std::array<float, 4> getCloudsSide(const math::Mat4& toWorld, float side) noexcept;
-    [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
+    [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const ViewState3D& view) const;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
-    void resolveView(const View& view, std::size_t index);
-    [[nodiscard]] gpu::Device::Image getAdded(const View& view);
-    void adaptExposure(View& view, bool waits);
+    void resolveView(const ViewState3D& view, std::size_t index);
+    [[nodiscard]] gpu::Device::Image getAdded(const ViewState3D& view);
+    void adaptExposure(ViewState3D& view, bool waits);
     [[nodiscard]] bool canAdapt(const Camera3D& camera) const;
-    [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program, bool layers);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label);
-    void drawTargetDepth(const View& view);
-    void recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
+    void drawTargetDepth(const ViewState3D& view);
+    void recordTargetDepth(const ViewState3D& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
     [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
     void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
     void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options);
@@ -2536,11 +1810,11 @@ struct Renderer3D::State {
     // The pipeline of a program that covers an area of a destination in place of what lies there, such as a scene transition.
     [[nodiscard]] gpu::Device::Pipeline getCoverPipeline(graphics::Shader& shader, std::string_view program, const graphics::FramePass& pass);
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
-    [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
+    [[nodiscard]] static OutputBlock makeOutputBlock(const ViewState3D& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
-    void prepareOutput(const View& view);
-    [[nodiscard]] static unsigned getOutputVariant(const View& view) noexcept;
+    void prepareOutput(const ViewState3D& view);
+    [[nodiscard]] static unsigned getOutputVariant(const ViewState3D& view) noexcept;
     [[nodiscard]] static std::span<const std::string_view> getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept;
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
@@ -2702,7 +1976,7 @@ struct Renderer3D::State {
     graphics::GpuObject<gpu::Device::Image> whiteTexel;
     graphics::GpuObject<gpu::Device::Image> whiteLayers;
     gpu::Device::Sampler linearSampler{};
-    std::vector<View> views;
+    std::vector<ViewState3D> views;
     std::size_t viewCount = 0;
 
     // The quads that the faces of the caps of every view draw, each a submesh of one mesh: those of the frame, those that the mesh holds, and the data that writes them.
@@ -2921,7 +2195,7 @@ DrawItem3D::Queue Renderer3D::State::getDrawQueue(const DrawItem3D& draw) noexce
 }
 
 // The material of the instance or of the pass whose part a draw shows.
-const Material3D& Renderer3D::State::getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
+const Material3D& Renderer3D::State::getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
     if (isCap(draw)) {
         return getCapMaterial(view, instances, draw);
     }
@@ -2930,7 +2204,7 @@ const Material3D& Renderer3D::State::getPartedMaterial(const View& view, const R
     return draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
 }
 
-const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
+const Material3D& Renderer3D::State::getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
     const Material3D& material = getPartedMaterial(view, instances, draw);
     if (draw.part == DrawItem3D::Part::Contour) {
         return material.getContour();
@@ -2943,7 +2217,7 @@ bool Renderer3D::State::isCap(const DrawItem3D& draw) noexcept {
     return draw.part >= DrawItem3D::Part::CapMarks;
 }
 
-const Material3D& Renderer3D::State::getCapMaterial(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
+const Material3D& Renderer3D::State::getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
     if (draw.part == DrawItem3D::Part::CapFace) {
         return view.caps[draw.cap].shape.getMaterial();
     }
@@ -2999,7 +2273,7 @@ const Mesh3D& Renderer3D::State::getDrawMesh(const RenderWorld3D::Instances& ins
 }
 
 // The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
-bool Renderer3D::State::coversMask(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
+bool Renderer3D::State::coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
     if (draw.pass != 0 || draw.part == DrawItem3D::Part::Contour) {
         return false;
     }
@@ -3265,7 +2539,7 @@ ClipPlanes3D::Side Renderer3D::State::getCasterSide(const RenderWorld3D::Instanc
 }
 
 // The lit surfaces of a view read the light of the screen that its effects write and the shadows of its volumes and planes.
-bool Renderer3D::State::readsScreenLight(const View& view) noexcept {
+bool Renderer3D::State::readsScreenLight(const ViewState3D& view) noexcept {
     return view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0 || view.keptTraits.screen;
 }
 
@@ -3412,13 +2686,13 @@ void Renderer3D::State::drawIndices(const DrawItem3D::IndexRange& range, int cop
     }
 }
 
-bool Renderer3D::State::drawsInCell(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+bool Renderer3D::State::drawsInCell(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
     const std::uint32_t cell = view.cells->findCell(instances.slots[place]);
     return cell != ViewCells3D::kNone && view.cells->hasChanged(cell) && !instances.splats[place];
 }
 
 // Nothing of an instance reaches a cell next to its own, whatever pose it takes.
-void Renderer3D::State::scissorCell(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) {
+void Renderer3D::State::scissorCell(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) {
     const math::Rect2D& area = view.cells->getArea(view.cells->findCell(instances.slots[draw.place]));
     device.getGpu().applyScissor({area.x - view.area.x, area.y - view.area.y, area.width, area.height});
 }
@@ -3454,7 +2728,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
 }
 
 // The face of a cap takes the record of its instance with the matrices of its quad, whose vertices no skin bends.
-void Renderer3D::State::writeCaps(View& view, const WorldBuffer& buffer) {
+void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer& buffer) {
     if (view.caps.empty()) {
         return;
     }
@@ -3699,7 +2973,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const AppliedState3D::Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const ViewState3D& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const AppliedState3D::Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -3720,7 +2994,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const float reached = options.alphaCutoff > 1.0F ? kHidingCutoff : options.alphaCutoff;
         const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? reached : -1.0F;
         DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
-        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), getFogKind(options)};
+        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), ViewState3D::getFogKind(options)};
         const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
         const bool premultiplied = blends && options.blend == Material3D::Blend::Premultiplied;
         const bool adds = blends && options.blend == Material3D::Blend::Additive;
@@ -3782,7 +3056,7 @@ std::array<float, 4> Renderer3D::State::getRay(const std::array<float, 16>& view
 }
 
 // A block of parameters packs once in a frame for the scene, for the scene without its wind or for a view, whatever the draws that read it.
-std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still) {
+std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Shader& shader, std::size_t block, const ViewState3D* view, bool still) {
     const std::size_t size = shader.getBlocks()[block].size;
     // clang-format off
     const auto found = std::ranges::find_if(packedParameters, [&](const PackedParameters& packed) {
@@ -3908,15 +3182,15 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
 
 // A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
 bool Renderer3D::State::foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const {
-    digest = fold(fold(digest, mesh.getId()), mesh.getVersion());
+    digest = ViewState3D::fold(ViewState3D::fold(digest, mesh.getId()), mesh.getVersion());
     return foldMaterial(digest, material);
 }
 
 bool Renderer3D::State::foldMaterial(std::uint64_t& digest, const Material3D& material) const {
-    digest = fold(fold(digest, material.getId()), material.getVersion());
+    digest = ViewState3D::fold(ViewState3D::fold(digest, material.getId()), material.getVersion());
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
-        digest = parameters.digestScene(options.shader, fold(digest, options.shader.getVersion()));
+        digest = parameters.digestScene(options.shader, ViewState3D::fold(digest, options.shader.getVersion()));
         bool streams = false;
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
             streams = foldTexture(digest, material.getTexture(slot.name)) || streams;
@@ -3934,7 +3208,7 @@ bool Renderer3D::State::foldMaterial(std::uint64_t& digest, const Material3D& ma
 }
 
 // Asks for the levels of the streamed textures of a surface that its draw shows, by the pixels that one repeat of each texture covers at the point of the instance nearest to the camera. A texture that the surface reads another way, such as through a shader of the app, asks for every level.
-void Renderer3D::State::askLevels(const View& view, const TexturedSurface& surface, const Material3D& material) const {
+void Renderer3D::State::askLevels(const ViewState3D& view, const TexturedSurface& surface, const Material3D& material) const {
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
         for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
@@ -3949,7 +3223,7 @@ void Renderer3D::State::askLevels(const View& view, const TexturedSurface& surfa
 
     const float scale = options.projection == Material3D::Projection::World ? 1.0F : surface.scale;
     const float images = options.imageLayout == ImageLayout3D::Mono ? 1.0F : 2.0F;
-    const float pixels = getPixelsPerMeter(view, surface.sphere) * scale * images;
+    const float pixels = ViewState3D::getPixelsPerMeter(view, surface.sphere) * scale * images;
     const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
     const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
     for (std::size_t index = 0; index < textures.size(); ++index) {
@@ -3978,26 +3252,6 @@ void Renderer3D::State::askCutoutLevels(const Material3D& material) const {
     }
 }
 
-// The most pixels of the view that a meter of an instance covers, where its bounds come nearest to the camera.
-float Renderer3D::State::getPixelsPerMeter(const View& view, const math::Sphere3D& bounds) noexcept {
-    const Camera3D& sight = getSightCamera(view);
-    const float pixels = std::max(view.projection.get(0, 0) * static_cast<float>(view.width), view.projection.get(1, 1) * static_cast<float>(view.height)) * 0.5F;
-    const bool perspective = view.projection.get(3, 3) == 0.0F;
-    return perspective ? pixels / std::max(math::Vec3::distance(bounds.center, sight.position) - bounds.radius, sight.nearPlane) : pixels;
-}
-
-// The largest scale that an instance gives its mesh. The joints of a skin may scale it too, so a skinned instance measures its posed bounds.
-float Renderer3D::State::getLargestScale(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const Mesh3D& mesh = instances.meshes[place];
-    if (mesh.isSkinned() && mesh.getSphere().radius > 0.0F) {
-        return instances.bounds[place].radius / mesh.getSphere().radius;
-    }
-
-    const math::Vec3& scale = instances.scales[place];
-    const RenderWorld3D::Batch& batch = instances.batches[place];
-    return std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)}) * (batch.batched ? batch.scale : 1.0F);
-}
-
 // A texture folds its number, the revision of its pixels and, where the GPU draws into it, its last write, and tells whether it streams. The passes of a frame write after its views fold, so what they draw into a texture starts the next frame over.
 bool Renderer3D::State::foldTexture(std::uint64_t& digest, const graphics::Texture& texture) const {
     if (!texture.isValid()) {
@@ -4005,57 +3259,57 @@ bool Renderer3D::State::foldTexture(std::uint64_t& digest, const graphics::Textu
     }
 
     const graphics::TextureResource& resource = *texture.getResource();
-    digest = fold(fold(digest, resource.getId()), resource.getRevision());
+    digest = ViewState3D::fold(ViewState3D::fold(digest, resource.getId()), resource.getRevision());
     if (resource.isTarget()) {
-        digest = fold(digest, device.getLastWrite(texture));
+        digest = ViewState3D::fold(digest, device.getLastWrite(texture));
     }
 
     return resource.isStreamed();
 }
 
 // The background image, the environment and the effects belong to the camera of each view, so the views of a group fold their own.
-void Renderer3D::State::foldCamera(View& view) const {
+void Renderer3D::State::foldCamera(ViewState3D& view) const {
     foldTexture(view.digest, view.camera.background.image);
     device.requestLevels(view.camera.background.image);
     device.requestLevels(view.camera.background.depth);
-    view.digest = fold(view.digest, view.environment ? view.environment->revision : 0U);
+    view.digest = ViewState3D::fold(view.digest, view.environment ? view.environment->revision : 0U);
     if (view.camera.clear == Camera3D::Clear::Environment && view.environment) {
-        view.digest = fold(view.digest, getEnvironment(view)->getVersion());
+        view.digest = ViewState3D::fold(view.digest, ViewState3D::getEnvironment(view)->getVersion());
     }
 
     // Clouds in the wind move behind a camera that holds still, and so does their shadow, but not in a capture, whose sky stays at its moment.
-    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(getEnvironment(view)->getOptions())) {
+    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(ViewState3D::getEnvironment(view)->getOptions())) {
         view.readsTime = true;
     }
 
     // A sky that a shader moves by the time moves behind a camera that holds still too, and so does its light where the environment asks for it.
-    if (view.environment && getEnvironment(view)->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
-        const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
-        const bool showsTime = showsSkyShader(view) && !holdsSkyTime(view);
-        view.digest = fold(fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
+    if (view.environment && ViewState3D::getEnvironment(view)->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
+        const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+        const bool showsTime = ViewState3D::showsSkyShader(view) && !holdsSkyTime(view);
+        view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
         view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || (options.lightInterval > 0.0F && !view.sight.captured)));
     }
 
-    if (const std::optional<math::Quat> rotation = getSkyRotation(view)) {
+    if (const std::optional<math::Quat> rotation = ViewState3D::getSkyRotation(view)) {
         for (const float value : {rotation->x, rotation->y, rotation->z, rotation->w}) {
-            view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+            view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
         }
     }
 
-    const Camera3D& sight = getSightCamera(view);
-    view.digest = fold(view.digest, static_cast<std::uint64_t>(sight.clipMode));
+    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    view.digest = ViewState3D::fold(view.digest, static_cast<std::uint64_t>(sight.clipMode));
     for (const math::Plane3D& plane : sight.clipPlanes) {
         for (const float value : {plane.normal.x, plane.normal.y, plane.normal.z, plane.distance}) {
-            view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+            view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
         }
     }
 
     for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
-        view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
+        view.digest = ViewState3D::fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
     }
 
     for (const RenderWorld3D::Part::Effect& effect : view.partEffects) {
-        view.digest = fold(fold(view.digest, std::hash<const PostEffect3D*>{}(effect.value.get())), effect.revision);
+        view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, std::hash<const PostEffect3D*>{}(effect.value.get())), effect.revision);
     }
 }
 
@@ -4067,20 +3321,8 @@ void Renderer3D::State::foldCaustics(std::uint64_t& digest, const RenderWorld3D&
 
     foldTexture(digest, caustics->picture);
     for (const float value : {caustics->scale, caustics->area, caustics->offset.x, caustics->offset.y, caustics->level, caustics->start, caustics->focus}) {
-        digest = fold(digest, std::bit_cast<std::uint32_t>(value));
+        digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
     }
-}
-
-// Mixes a value into a digest with the finalizer of SplitMix64, so a change of any value changes the digest but for odds of 1 in 2 to the 64.
-std::uint64_t Renderer3D::State::fold(std::uint64_t digest, std::uint64_t value) noexcept {
-    std::uint64_t mixed = digest + value + 0x9E3779B97F4A7C15ULL;
-    mixed = (mixed ^ (mixed >> 30U)) * 0xBF58476D1CE4E5B9ULL;
-    mixed = (mixed ^ (mixed >> 27U)) * 0x94D049BB133111EBULL;
-    return mixed ^ (mixed >> 31U);
-}
-
-math::Rect2D Renderer3D::State::placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept {
-    return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
 
 // The identity of an instance or of a copy of its batch stays the same while it lives and takes one of the bytes from 1 to 254 of the G-buffer, far from those of the instances and copies next to it, while the shaders that write no identity leave 255.
@@ -4345,7 +3587,7 @@ math::Rect2D Renderer3D::State::getDestination(std::size_t destination) const {
 }
 
 // A world takes the buffer it had in earlier frames, or a new one.
-void Renderer3D::State::claimBuffer(View& view) {
+void Renderer3D::State::claimBuffer(ViewState3D& view) {
     if (WorldBuffer* const kept = findBuffer(view.world)) {
         kept->drawn = true;
         view.buffer = static_cast<std::size_t>(kept - buffers.data());
@@ -4368,9 +3610,9 @@ void Renderer3D::State::chooseSceneDepths() {
             continue;
         }
 
-        View* chosen = nullptr;
+        ViewState3D* chosen = nullptr;
         for (std::size_t index = 0; index < viewCount; ++index) {
-            View& view = views[index];
+            ViewState3D& view = views[index];
             const bool shows = view.buffer == buffer && !view.picks && !view.prepares && !view.probeFace && view.capture == 0;
             if (shows && (chosen == nullptr || (view.onScreen && !chosen->onScreen))) {
                 chosen = &view;
@@ -4406,7 +3648,7 @@ gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera)
 }
 
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
-void Renderer3D::State::prepareTarget(View& view) {
+void Renderer3D::State::prepareTarget(ViewState3D& view) {
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split && view.untonedDraws == 0;
     const bool weighted = view.samples > 1 && deviceSupport.weighsSamples(view.samples, view.format);
     degradations.add(Degradation3D::Kind::SampleResolve, view.samples > 1 && !weighted ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::SampleResolve), core::Log::Level::Info);
@@ -4434,7 +3676,7 @@ void Renderer3D::State::prepareTarget(View& view) {
 }
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
-void Renderer3D::State::measureSurfaces(View& view) {
+void Renderer3D::State::measureSurfaces(ViewState3D& view) {
     // A debug view shows what one pass over its G-buffer finds, so it takes no steps for the light of its surfaces. Its depth holds a stencil only for caps.
     if (view.debugView != DebugView3D::None) {
         view.stencilDepth = !view.capDraws.empty();
@@ -4472,16 +3714,16 @@ void Renderer3D::State::measureSurfaces(View& view) {
 }
 
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
-void Renderer3D::State::prepareSurfaces(View& view) {
+void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     // The second eye of a pair that draws in one pass of two views runs no step of its own between its surfaces and its output, and the first eye makes the images of its steps again when it starts or stops drawing both.
     if (view.eyeLayer == 1) {
         releaseSteps(view);
         return;
     }
 
-    if (view.stepViews != getViews(view)) {
+    if (view.stepViews != ViewState3D::getViews(view)) {
         releaseSteps(view);
-        view.stepViews = getViews(view);
+        view.stepViews = ViewState3D::getViews(view);
     }
 
     prepareShadingRates(view);
@@ -4490,11 +3732,11 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     preparePostEffects(view);
     prepareScreenShadows(view);
     prepareDebugView(view);
-    if (!drawsGBuffer(view)) {
+    if (!ViewState3D::drawsGBuffer(view)) {
         return;
     }
 
-    const int layers = getViews(view);
+    const int layers = ViewState3D::getViews(view);
     const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
         view.surfaceDepths = {};
@@ -4560,7 +3802,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 }
 
 // A view whose camera asks for variable rate shading shades its tiles by the light that it drew in the frame before and the motion of its surfaces, so its G-buffer keeps both. The passes of the two eyes of a pair draw both at once, which takes no image of rates, the tiles and the panoramas of a capture and the faces of a probe draw few frames, and a debug view shows no light.
-void Renderer3D::State::prepareShadingRates(View& view) {
+void Renderer3D::State::prepareShadingRates(ViewState3D& view) {
     const bool asked = view.camera.variableRateShading && view.debugView == DebugView3D::None && view.eyeLayer == -1 && view.capture == 0 && !view.probeFace && !view.prepares;
     const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::VariableRateShading) : ViewEffect3D::Support{};
     const bool runs = support.state == ViewEffect3D::Support::State::Supported;
@@ -4583,7 +3825,7 @@ void Renderer3D::State::prepareShadingRates(View& view) {
 }
 
 // The views that the app sees trace the paths of their cameras, while those that answer the engine, such as picks and the faces of reflection probes, draw their surfaces.
-void Renderer3D::State::choosePaths(View& view, const ViewSight3D& sight) {
+void Renderer3D::State::choosePaths(ViewState3D& view, const ViewSight3D& sight) {
     const Camera3D& camera = *sight.camera;
     const bool asked = camera.pathTracing && view.debugView == DebugView3D::None && !sight.picks && !sight.prepares && !sight.probeFace && !sight.measuresWhole && !sight.cells;
     const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::PathTracing) : ViewEffect3D::Support{};
@@ -4611,21 +3853,21 @@ void Renderer3D::State::updateScenes() {
     for (std::size_t index = 0; index < buffers.size(); ++index) {
         WorldBuffer& buffer = buffers[index];
         tracedLights.clear();
-        const View* seer = nullptr;
-        for (View& view : std::span(views).first(viewCount)) {
+        const ViewState3D* seer = nullptr;
+        for (ViewState3D& view : std::span(views).first(viewCount)) {
             if (view.traces && view.buffer == index) {
                 view.lightList = tracedLights.size();
-                tracedLights.push_back(getLights(view));
+                tracedLights.push_back(ViewState3D::getLights(view));
             }
 
-            if ((view.seesLiveProbes || readsVoxels(view)) && view.buffer == index && seer == nullptr) {
+            if ((view.seesLiveProbes || ViewState3D::readsVoxels(view)) && view.buffer == index && seer == nullptr) {
                 seer = &view;
             }
         }
 
         const std::size_t probeLights = tracedLights.size();
         if (seer != nullptr) {
-            tracedLights.push_back(getLights(*seer));
+            tracedLights.push_back(ViewState3D::getLights(*seer));
         }
 
         if (!buffer.drawn || tracedLights.empty()) {
@@ -4645,10 +3887,10 @@ void Renderer3D::State::updateScenes() {
         const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
         buffer.scene->update(*world, tracedLights, seer != nullptr ? buffer.tracedChanged : buffer.changed, seer != nullptr, frame);
         if (seer != nullptr) {
-            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, getLights(*seer))});
+            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, ViewState3D::getLights(*seer))});
             if (seer->environment) {
                 const EnvironmentBaker3D::Bake& bake = *seer->environment;
-                probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};
+                probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = ViewState3D::getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};
             }
 
             untracedReason = buffer.scene->getState() == TraceScene3D::State::Unsupported ? std::string_view(buffer.scene->getReason()) : untracedReason;
@@ -4665,17 +3907,13 @@ void Renderer3D::State::updateScenes() {
     }
 }
 
-bool Renderer3D::State::readsVoxels(const View& view) noexcept {
-    return !view.effects.empty() && view.needs.voxelSize > 0.0F;
-}
-
 // A view of a world that the device cannot hold as a scene draws as one without a volume.
 void Renderer3D::State::planVoxels(std::string_view untracedReason) {
-    const std::span<View> shown = std::span(views).first(viewCount);
-    for (View& view : shown) {
+    const std::span<ViewState3D> shown = std::span(views).first(viewCount);
+    for (ViewState3D& view : shown) {
         view.volume.reset();
         view.voxels.reset();
-        if (readsVoxels(view)) {
+        if (ViewState3D::readsVoxels(view)) {
             const math::Vec3 center = view.camera.position + view.camera.getForward() * view.needs.voxelCenterDistance;
             view.volume = radianceVolumes.claim(*view.world, view.world->getOrigin() + math::DVec3::fromVec3(center), view.needs.voxelSize, quality.voxels.resolution);
         }
@@ -4683,7 +3921,7 @@ void Renderer3D::State::planVoxels(std::string_view untracedReason) {
 
     radianceVolumes.plan(probeWorlds, quality.voxels.blocksPerFrame, !appShown);
     degradations.add(Degradation3D::Kind::Effect, radianceVolumes.countUntraced(), untracedReason, core::Log::Level::Info);
-    for (View& view : shown) {
+    for (ViewState3D& view : shown) {
         if (view.volume) {
             view.voxels = radianceVolumes.find(*view.volume, view.world->getOrigin());
         }
@@ -4691,7 +3929,7 @@ void Renderer3D::State::planVoxels(std::string_view untracedReason) {
 }
 
 // The view shows its paths from the frame that gives every pixel a sample, and its surfaces until then.
-void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
+void Renderer3D::State::planPaths(ViewState3D& view, const WorldBuffer& buffer) {
     if (!view.traces) {
         return;
     }
@@ -4722,7 +3960,7 @@ void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
     };
     if (view.environment) {
         const EnvironmentBaker3D::Bake& bake = *view.environment;
-        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity * bake.light, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .number = bake.number, .revision = bake.steadyRevision};
+        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = ViewState3D::getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity * bake.light, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .number = bake.number, .revision = bake.steadyRevision};
     }
 
     view.tracer->update(*pathPrograms, planned);
@@ -4735,14 +3973,9 @@ void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
     degradations.add(Degradation3D::Kind::PathTracing, progress.state == PathTracing3D::State::Unsupported ? 1 : 0, progress.reason, core::Log::Level::Info);
 }
 
-// Whether the image of the paths shows the surface of the draw, so the view draws only its depth.
-bool Renderer3D::State::showsPaths(const View& view, const DrawItem3D& draw, const Material3D& material) noexcept {
-    return view.traced != nullptr && draw.part == DrawItem3D::Part::Surface && view.traced->replaces(draw.place, material);
-}
-
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
-void Renderer3D::State::drawPaths(const View& view, AppliedState3D& applied) {
-    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, getViewBits(view), true, true);
+void Renderer3D::State::drawPaths(const ViewState3D& view, AppliedState3D& applied) {
+    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view), true, true);
     view.tracer->draw(*pathPrograms, pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
@@ -4750,7 +3983,7 @@ void Renderer3D::State::drawPaths(const View& view, AppliedState3D& applied) {
 }
 
 // The images of the steps between the surfaces of a view and its output leave, and the next frame that needs them makes them again.
-void Renderer3D::State::releaseSteps(View& view) {
+void Renderer3D::State::releaseSteps(ViewState3D& view) {
     view.cleared = {};
     view.post = {};
     view.lens = {};
@@ -4763,8 +3996,8 @@ void Renderer3D::State::releaseSteps(View& view) {
 }
 
 // An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
-graphics::GpuObject<gpu::Device::Image> Renderer3D::State::makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label) {
-    const int layers = getViews(view);
+graphics::GpuObject<gpu::Device::Image> Renderer3D::State::makeStepImage(const ViewState3D& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label) {
+    const int layers = ViewState3D::getViews(view);
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     return device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
@@ -4868,7 +4101,7 @@ Antialiasing3D::Support Renderer3D::State::measureAntialiasing(const Antialiasin
 
 // The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, as it runs none where it samples no depth image of the views, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
 // The names of the effects come from the camera that the view keeps for the frame, which the debug groups of the effects name.
-void Renderer3D::State::findEffects(View& view) {
+void Renderer3D::State::findEffects(ViewState3D& view) {
     view.effects.clear();
     view.effectNames.clear();
     view.needs = {};
@@ -4952,7 +4185,7 @@ bool Renderer3D::State::gathersSamples(const Camera3D& camera) const {
 }
 
 // The view takes the antialiasing that its camera names, unless its connection is blocked, the device cannot run it, or it follows the motion of the G-buffer on a device that samples no depth image of the views. The log says once for each antialiasing when it does not run on the device.
-void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
+void Renderer3D::State::findAntialiasing(ViewState3D& view, const Camera3D& camera) {
     view.antialiasing.reset();
     view.antialiasingNeeds = {};
     if (camera.antialiasing.empty()) {
@@ -4977,24 +4210,6 @@ void Renderer3D::State::findAntialiasing(View& view, const Camera3D& camera) {
     view.antialiasingNeeds = entry.value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities());
 }
 
-// Each pixel of jitter moves the view by two pixels of the range from -1 to 1, scaled by w so it holds at every depth, as the jitter of a camera does: the rows of clip space along x and y take the jitter times the row of w.
-math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Vec2 jitter, int width, int height) noexcept {
-    const float shiftX = 2.0F * jitter.x / static_cast<float>(width);
-    const float shiftY = -2.0F * jitter.y / static_cast<float>(height);
-    math::Mat4 jittered = projection;
-    for (std::size_t column = 0; column < 4; ++column) {
-        jittered.values[column * 4] += shiftX * projection.values[column * 4 + 3];
-        jittered.values[column * 4 + 1] += shiftY * projection.values[column * 4 + 3];
-    }
-
-    return jittered;
-}
-
-// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with, it shades its tiles at rates of their own or it shows a debug view.
-bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.like.surfaces || view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests || view.coarse || view.marchesClouds;
-}
-
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
 void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
     for (const Camera3D::PostEffect& effect : camera.post.effects) {
@@ -5012,7 +4227,7 @@ void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
 }
 
 // The view takes the effects that the parts of its world give it and then those of the lens that its camera names in their order, with the names of its own copy of the camera, which last as long as the view, past those whose connection is blocked.
-void Renderer3D::State::findPostEffects(View& view, const RenderWorld3D::View& shown) {
+void Renderer3D::State::findPostEffects(ViewState3D& view, const RenderWorld3D::View& shown) {
     view.postEffects.clear();
     view.postEntries.clear();
     view.partEffects.clear();
@@ -5045,7 +4260,7 @@ void Renderer3D::State::findPostEffects(View& view, const RenderWorld3D::View& s
 }
 
 // Leaves out an effect that the device cannot run and one that reads the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
-void Renderer3D::State::takePostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
+void Renderer3D::State::takePostEffect(ViewState3D& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
     PostEffect3D::Support support = measurePostEffect(*value);
     const PostEffect3D::Needs needs = value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities());
     if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !deviceSupport.samplesDepth()) {
@@ -5076,7 +4291,7 @@ void Renderer3D::State::takePostEffect(View& view, const Camera3D::PostEffect& e
 }
 
 // The images that the effects of the scene and the lens write into keep while the light that they draw holds its size and format, and leave with the effects. The two share their images while they draw at one size. A view that keeps the light that only its effects add starts it as an image of its own.
-void Renderer3D::State::preparePostEffects(View& view) {
+void Renderer3D::State::preparePostEffects(ViewState3D& view) {
     bool scene = false;
     bool lens = false;
     for (const std::shared_ptr<PostEffect3D>& effect : view.postEffects) {
@@ -5096,8 +4311,8 @@ void Renderer3D::State::preparePostEffects(View& view) {
 }
 
 // The images of a step stay while they are what the step asks for, which it returns, and a step that asks for none keeps none.
-bool Renderer3D::State::keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel) {
-    const StepImages::Shape shape = asked.count == 0 ? StepImages::Shape{} : asked;
+bool Renderer3D::State::keepStepImages(const ViewState3D& view, ViewState3D::StepImages& images, const ViewState3D::StepImages::Shape& asked, std::string_view label, std::string_view addedLabel) {
+    const ViewState3D::StepImages::Shape shape = asked.count == 0 ? ViewState3D::StepImages::Shape{} : asked;
     if (images.shape == shape) {
         return true;
     }
@@ -5113,17 +4328,8 @@ bool Renderer3D::State::keepStepImages(const View& view, StepImages& images, con
     return false;
 }
 
-// The images that the effects of a stage write into.
-const Renderer3D::State::StepImages& Renderer3D::State::getStageImages(const View& view, PostEffect3D::Stage stage) noexcept {
-    if (stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output) {
-        return view.display;
-    }
-
-    return stage == PostEffect3D::Stage::Lens && view.upscales ? view.lens : view.post;
-}
-
 // The colors of a view whose antialiasing keeps them land in an image of their own as the composite lands them on a clear destination, encoded for the display where no effect of the output encoded them, before any canvas or GUI draws over the view.
-void Renderer3D::State::keepColors(const View& view) {
+void Renderer3D::State::keepColors(const ViewState3D& view) {
     if (!view.colors.isValid()) {
         return;
     }
@@ -5141,7 +4347,7 @@ void Renderer3D::State::keepColors(const View& view) {
 
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
-    const int passViews = getViews(view);
+    const int passViews = ViewState3D::getViews(view);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
@@ -5150,12 +4356,12 @@ void Renderer3D::State::keepColors(const View& view) {
 }
 
 // A view with effects of the display draws its output into the first image of its display as linear colors of the display, which its effects of the display take, then encodes them into the other image for its effects of the output, and the composite copies the colors that the last effect returned into the destination. A view that keeps added light draws it alone into the images of its added light too, which the effects take as they take the added light of the lens, so the encoding and the copy take it apart from the colors that the surfaces cover. A view of two eyes tones the light of each eye into its layer, and its effects and its encoding draw both eyes at once in passes of two views.
-void Renderer3D::State::drawDisplay(View& view) {
+void Renderer3D::State::drawDisplay(ViewState3D& view) {
     if (!view.displays) {
         return;
     }
 
-    const int passViews = getViews(view);
+    const int passViews = ViewState3D::getViews(view);
     const gpu::Device::Bindings bindings = makeOutputBindings(view);
     OutputBlock block = makeOutputBlock(view);
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
@@ -5226,19 +4432,8 @@ void Renderer3D::State::preparePresentShader() {
     presentShader->prepare(device);
 }
 
-// The nine harmonics of the ambient light of the environment along the up axis, as `haylen_environment_irradiance` of the shader library adds them.
-math::Vec3 Renderer3D::State::getSkyIlluminance(const View& view) noexcept {
-    math::Vec3 light{};
-    for (const auto& [harmonic, share] : {std::pair{0U, 0.282095F}, std::pair{1U, 0.488603F}, std::pair{6U, -0.315392F}, std::pair{8U, -0.546274F}}) {
-        const std::array<float, 4>& color = view.lights.irradiance[harmonic];
-        light += math::Vec3{color[0], color[1], color[2]} * share;
-    }
-
-    return {std::max(light.x, 0.0F), std::max(light.y, 0.0F), std::max(light.z, 0.0F)};
-}
-
 // The grids of light probes light the surfaces on the GPU alone, so an effect that needs their light at the camera reads it from a pixel. The point lies on the near plane, in the clusters of the lights as the surfaces do.
-void Renderer3D::State::drawEyeLight(View& view) {
+void Renderer3D::State::drawEyeLight(ViewState3D& view) {
     view.litByProbes = view.postNeeds.probeLight && !view.lightProbeGrids.empty() && EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
     if (!view.litByProbes) {
         return;
@@ -5278,10 +4473,10 @@ void Renderer3D::State::drawEyeLight(View& view) {
 }
 
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
-void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
+void Renderer3D::State::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-    const StepImages& images = getStageImages(view, stage);
+    const ViewState3D::StepImages& images = ViewState3D::getStageImages(view, stage);
     const bool resized = images.shape.width != view.width || images.shape.height != view.height;
     const bool holds = scene ? view.history : shown ? view.continues : view.lightHolds;
     std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> storage{};
@@ -5302,7 +4497,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .settings = view.postEntries[index]->settings,
             .tier = deviceSupport.getTier(),
             .view = view.slot,
-            .frame = getEffectFrame(view),
+            .frame = ViewState3D::getEffectFrame(view),
             .width = images.shape.width,
             .height = images.shape.height,
             .pixelsPerPoint = resized ? pixelsPerPoint : getViewPixelsPerPoint(view),
@@ -5314,10 +4509,10 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .additive = view.additive,
             .additiveOutput = additiveOutput,
             .eyes = eyes,
-            .lights = getLights(view),
-            .skyIlluminance = getSkyIlluminance(view),
+            .lights = ViewState3D::getLights(view),
+            .skyIlluminance = ViewState3D::getSkyIlluminance(view),
             .probeLight = view.litByProbes ? view.eyeLight.getTexture() : graphics::Texture{},
-            .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
+            .depth = ViewState3D::drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
             .normals = view.surfaceNormals.get(),
             .motion = view.motion.get(),
@@ -5344,7 +4539,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
 }
 
 // The filters that take the light of a view to the size of its area: the filter of its upscaling, or the average of the pixels that each pixel of the area spans for a view larger than its area, and then the sharpening of a camera whose upscaling asks for it. The light that an antialiasing took to the size of the area only sharpens. A view larger than its area averages its detail down, so it never sharpens.
-Renderer3D::State::Scaling Renderer3D::State::planScaling(const View& view) {
+Renderer3D::State::Scaling Renderer3D::State::planScaling(const ViewState3D& view) {
     Scaling scaling;
     const bool larger = view.width > view.areaWidth || view.height > view.areaHeight;
     if (larger) {
@@ -5366,7 +4561,7 @@ Renderer3D::State::Scaling Renderer3D::State::planScaling(const View& view) {
 }
 
 // A view whose light has another size than its area filters it into an image of the size of its area, and one whose camera sharpens it brings the contrast of its detail back there.
-void Renderer3D::State::rescale(View& view) {
+void Renderer3D::State::rescale(ViewState3D& view) {
     const Scaling scaling = planScaling(view);
     keepStepImages(view, view.scaled, {.count = scaling.count, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = view.format}, "haylen-scale3d", "haylen-scale3d-added");
     if (scaling.count == 0) {
@@ -5392,11 +4587,11 @@ void Renderer3D::State::rescale(View& view) {
 }
 
 // Draws a filter of the scale of a view over the image of the size of its area, which it returns.
-gpu::Device::Image Renderer3D::State::drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label) {
+gpu::Device::Image Renderer3D::State::drawScale(const ViewState3D& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = source;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const int passViews = getViews(view);
+    const int passViews = ViewState3D::getViews(view);
     const auto index = static_cast<std::size_t>(filter);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *scaleShader, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
@@ -5405,7 +4600,7 @@ gpu::Device::Image Renderer3D::State::drawScale(const View& view, ScaleFilter fi
 }
 
 // The reactive mask and the image of the colors of a view keep the size of the view and of its area while its antialiasing reads them, and leave with it.
-void Renderer3D::State::prepareFrameData(View& view) {
+void Renderer3D::State::prepareFrameData(ViewState3D& view) {
     const bool reactive = view.antialiasing && view.antialiasingNeeds.reactive;
     if (!reactive) {
         view.reactive = {};
@@ -5426,12 +4621,12 @@ void Renderer3D::State::prepareFrameData(View& view) {
 }
 
 // The automatic exposure that the output of a view applied in the frame before, which the view measures again only once its antialiasing ran, or the exposure that the tiles of a capture hold, and none before a frame measured it.
-gpu::Device::Image Renderer3D::State::getAutoExposure(const View& view) const {
+gpu::Device::Image Renderer3D::State::getAutoExposure(const ViewState3D& view) const {
     if (!view.adapts) {
         return {};
     }
 
-    const View& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
+    const ViewState3D& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
     if (measured.lockedExposure.isValid()) {
         return measured.lockedExposure.getTexture().getResource()->getImage();
     }
@@ -5441,14 +4636,14 @@ gpu::Device::Image Renderer3D::State::getAutoExposure(const View& view) const {
 }
 
 // The image that the antialiasing of a view may write keeps while the light that it returns holds its size and format, and leaves with the antialiasing. The history of the antialiasing goes on while the same one ran in the frame before for the same image, so a view that only changes the size it draws at while its antialiasing upscales it keeps what it gathered.
-void Renderer3D::State::prepareAntialiasing(View& view) {
+void Renderer3D::State::prepareAntialiasing(ViewState3D& view) {
     const bool kept = keepStepImages(view, view.antialiased, {.count = view.antialiasing ? 1U : 0U, .adds = view.keepsAdded, .width = view.lightWidth, .height = view.lightHeight, .format = view.format}, "haylen-antialiased3d", "haylen-antialiased3d-added");
     view.smooths = view.antialiasing != nullptr && view.continues && kept && view.smoothedBy.lock() == view.antialiasing;
     view.smoothedBy = view.antialiasing;
 }
 
 // The antialiasing of the view smooths the light that its samples resolved into, and the later steps of the view read the light it returns. It takes the frames of a still view as still only once the effects of the view keep their results, so it never gathers the noise of an effect that still gathers its own.
-void Renderer3D::State::antialias(View& view) {
+void Renderer3D::State::antialias(ViewState3D& view) {
     view.settledFrames = view.stillFrames > 0 && !view.settling ? view.settledFrames + 1 : 0;
     view.resolved = false;
     if (!view.antialiasing) {
@@ -5464,7 +4659,7 @@ void Renderer3D::State::antialias(View& view) {
         .camera = view.camera,
         .tier = deviceSupport.getTier(),
         .view = view.slot,
-        .frame = getEffectFrame(view),
+        .frame = ViewState3D::getEffectFrame(view),
         .eyes = makeEyes(view, false, storage),
         .width = view.width,
         .height = view.height,
@@ -5503,7 +4698,7 @@ void Renderer3D::State::antialias(View& view) {
 }
 
 // A view takes the passes whose connections are not blocked, in the order of their names, and keeps their materials for its frame.
-void Renderer3D::State::takePasses(View& view) const {
+void Renderer3D::State::takePasses(ViewState3D& view) const {
     view.passes.clear();
     for (const auto& [name, entry] : passes) {
         if (entry->isConnected() && !entry->isBlocked()) {
@@ -5572,7 +4767,7 @@ void Renderer3D::State::listShortRanges(RecordStream3D& stream, std::uint32_t pl
 }
 
 // Lists a draw of a view for each range of copies and gathers what its material asks of the view.
-void Renderer3D::State::listDraw(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const DrawItem3D::CopyRange> ranges) const {
+void Renderer3D::State::listDraw(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const DrawItem3D::CopyRange> ranges) const {
     const auto listed = static_cast<std::uint32_t>(ranges.size());
     for (const DrawItem3D::CopyRange& range : ranges) {
         view.draws.push_back(draw);
@@ -5581,28 +4776,28 @@ void Renderer3D::State::listDraw(View& view, const DrawItem3D& draw, const Rende
         view.draws.back().range = range;
     }
 
-    view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
-    view.digest = fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
+    view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
+    view.digest = ViewState3D::fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
     const Mesh3D& mesh = instances.meshes[draw.place];
     if (foldSurface(view.digest, mesh, material)) {
-        askLevels(view, {.sphere = instances.bounds[draw.place], .scale = getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
+        askLevels(view, {.sphere = instances.bounds[draw.place], .scale = ViewState3D::getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
     }
 
     view.splatDraws += isCloud(instances, draw) ? listed : 0U;
     view.weightedDraws += isWeighted(view, instances, draw, material) ? listed : 0U;
-    view.blendedDraws += getQueue(material) == DrawItem3D::Queue::Blend && !isUntoned(material) ? listed : 0U;
-    view.untonedDraws += isUntoned(material) ? listed : 0U;
+    view.blendedDraws += getQueue(material) == DrawItem3D::Queue::Blend && !ViewState3D::isUntoned(material) ? listed : 0U;
+    view.untonedDraws += ViewState3D::isUntoned(material) ? listed : 0U;
     view.stencilDraws += material.getOptions().stencil ? listed : 0U;
     view.transmissiveDraws += Material3D::isTransmissive(material.getOptions()) ? listed : 0U;
     view.readsTime = view.readsTime || readsTime(material);
     view.softDraws += isSoft(material) ? listed : 0U;
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
-        takeReflectionEnvironment(view, *environment);
+        ViewState3D::takeReflectionEnvironment(view, *environment);
     }
 }
 
 // The contour of a surface draws in the queue of the surface, after or before the surfaces of its material, since its key takes the tangents without lights that no standard surface has, so the contours of a material and a mesh join their runs as the surfaces do. The digest of the view follows the surface, whose material holds the contour.
-void Renderer3D::State::listContour(View& view, const DrawItem3D& draw, std::span<const DrawItem3D::CopyRange> ranges) {
+void Renderer3D::State::listContour(ViewState3D& view, const DrawItem3D& draw, std::span<const DrawItem3D::CopyRange> ranges) {
     for (const DrawItem3D::CopyRange& range : ranges) {
         view.draws.push_back(draw);
         view.draws.back().key = (draw.key & ~(std::uint64_t{SurfaceBits3D::kLitBit} << SurfaceBits3D::kPipelineShift)) | (std::uint64_t{SurfaceBits3D::kTangentBit} << SurfaceBits3D::kPipelineShift) | (range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
@@ -5612,7 +4807,7 @@ void Renderer3D::State::listContour(View& view, const DrawItem3D& draw, std::spa
 }
 
 // The lines of a surface blend in its place of the order of the view, after it.
-void Renderer3D::State::listWireframe(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, DrawItem3D::Queue queue, const Listed& listed) const {
+void Renderer3D::State::listWireframe(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, DrawItem3D::Queue queue, const Listed& listed) const {
     const Material3D& lines = material.getWireframe();
     const Mesh3D& mesh = instances.meshes[draw.place];
     DrawItem3D drawn = draw;
@@ -5622,7 +4817,7 @@ void Renderer3D::State::listWireframe(View& view, const DrawItem3D& draw, const 
 }
 
 // The views cull in parallel, so the materials of the contours and the wireframes that they list take their changes after it, on the frame thread.
-void Renderer3D::State::prepareLines(const View& view) const {
+void Renderer3D::State::prepareLines(const ViewState3D& view) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.draws) {
         if (draw.part == DrawItem3D::Part::Surface) {
@@ -5656,48 +4851,32 @@ void Renderer3D::State::prepareLines(const View& view) const {
     }
 }
 
-// A view lists each environment that its draws reflect once a frame, and folds its number and version into its digest, so a change of the environment keeps the view from holding still.
-void Renderer3D::State::takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment) {
-    auto found = std::ranges::find(view.reflectionEnvironments, environment, &ReflectionEnvironment::environment);
-    if (found == view.reflectionEnvironments.end()) {
-        view.reflectionEnvironments.push_back({.environment = environment});
-        found = std::prev(view.reflectionEnvironments.end());
-    }
-
-    if (found->listed) {
-        return;
-    }
-
-    found->listed = true;
-    view.digest = fold(fold(view.digest, environment.getId()), environment.getVersion());
-}
-
 // A view of a group camera reflects what the draws of its leader reflect. The environments that no draw of the frame lists leave the view, and the others take their bakes of the frame, which a device that bakes no environments leaves empty, so their draws reflect the environment of the view.
-void Renderer3D::State::prepareReflectionEnvironments(View& view) {
-    const View& leader = views[view.leader];
+void Renderer3D::State::prepareReflectionEnvironments(ViewState3D& view) {
+    const ViewState3D& leader = views[view.leader];
     if (&leader != &view) {
-        for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+        for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
             reflection.listed = false;
         }
 
-        for (const ReflectionEnvironment& reflection : leader.reflectionEnvironments) {
+        for (const ViewState3D::ReflectionEnvironment& reflection : leader.reflectionEnvironments) {
             if (reflection.listed) {
-                takeReflectionEnvironment(view, reflection.environment);
+                ViewState3D::takeReflectionEnvironment(view, reflection.environment);
             }
         }
     }
 
-    std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
-    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
-        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), getSkyEye(view)), frame);
-        view.digest = fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
+    std::erase_if(view.reflectionEnvironments, [](const ViewState3D::ReflectionEnvironment& reflection) { return !reflection.listed; });
+    for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), ViewState3D::getSkyEye(view)), frame);
+        view.digest = ViewState3D::fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
 
 // Each environment that a view reflects takes the lights block of the view with the reflection intensity, the mip levels and the turn of its own sky, which no reflection probe covers, while the ambient light stays that of the view, and the block goes with the upload when it changed. Returns whether every block stayed as it was.
-bool Renderer3D::State::writeReflectionEnvironments(View& view) {
+bool Renderer3D::State::writeReflectionEnvironments(ViewState3D& view) {
     bool kept = true;
-    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+    for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         if (!reflection.bake) {
             continue;
         }
@@ -5707,7 +4886,7 @@ bool Renderer3D::State::writeReflectionEnvironments(View& view) {
         reflection.lights.environment[1] = static_cast<float>(reflection.bake->levels - 1);
         reflection.lights.environment[3] = 0.0F;
         const lighting3d::Environment3D::Options& options = reflection.environment.getOptions();
-        reflection.lights.environmentTurn = getSkyTurn(options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : options.rotation);
+        reflection.lights.environmentTurn = ViewState3D::getSkyTurn(options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : options.rotation);
         if (reflection.written == reflection.lights) {
             continue;
         }
@@ -5725,22 +4904,11 @@ bool Renderer3D::State::writeReflectionEnvironments(View& view) {
     return kept;
 }
 
-// The environment that a material reflects in place of the environment of the view, once its bake of the frame is there.
-const Renderer3D::State::ReflectionEnvironment* Renderer3D::State::findReflectionEnvironment(const View& view, const Material3D& material) noexcept {
-    const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment;
-    if (!environment) {
-        return nullptr;
-    }
-
-    const auto found = std::ranges::find(view.reflectionEnvironments, *environment, &ReflectionEnvironment::environment);
-    return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
-}
-
 // The sphere around everything that an instance draws in a view: its bounds, and past them the widest line of the contours of its materials and of the passes that draw it, so a line stays until it left the view too. The shader widens a line in meters by the mean of the axes of the matrix of each copy, which the longest one bounds, and a line in points by the distance of each vertex along the camera, which the far side of the bounds bounds.
-math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept {
+math::Sphere3D Renderer3D::State::getDrawnBounds(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept {
     math::Sphere3D drawn = instances.bounds[place];
     RenderWorld3D::ContourReach reach = instances.contours[place];
-    for (const ViewPass& pass : view.passes) {
+    for (const ViewState3D::MaterialPass& pass : view.passes) {
         if (!pass.overlay && (pass.layers & instances.layers[place]) != 0) {
             reach = reach.join(pass.material);
         }
@@ -5763,7 +4931,7 @@ math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderW
 }
 
 // Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
-void Renderer3D::State::cull(View& view) const {
+void Renderer3D::State::cull(ViewState3D& view) const {
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     view.draws.clear();
@@ -5780,7 +4948,7 @@ void Renderer3D::State::cull(View& view) const {
     view.shownLevels.clear();
     view.shownBatches.clear();
     view.instances = 0;
-    for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
+    for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.listed = false;
     }
 
@@ -5797,24 +4965,24 @@ void Renderer3D::State::cull(View& view) const {
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.splatDraws = 0;
-    view.readsTime = std::ranges::any_of(view.fogVolumes, [&view](const BoxCandidate& candidate) { return view.world->getFogVolumes()[candidate.place].volume.isMoving(); });
+    view.readsTime = std::ranges::any_of(view.fogVolumes, [&view](const ViewState3D::BoxCandidate& candidate) { return view.world->getFogVolumes()[candidate.place].volume.isMoving(); });
     view.previousDigest = view.digest;
-    view.digest = fold(fold(0, view.world->getLightsVersion()), qualityVersion);
+    view.digest = ViewState3D::fold(ViewState3D::fold(0, view.world->getLightsVersion()), qualityVersion);
     const ShadowPlanner3D::Shares shares = getShadowShares(view);
-    view.digest = fold(fold(view.digest, std::bit_cast<std::uint32_t>(shares.sun)), std::bit_cast<std::uint32_t>(shares.local));
-    view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
+    view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(shares.sun)), std::bit_cast<std::uint32_t>(shares.local));
+    view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
     foldCaustics(view.digest, *view.world);
     for (const CloudLayers3D::Shadow& shadow : view.cloudShadows) {
         if (shadow.strength > 0.0F) {
             foldTexture(view.digest, shadow.picture);
             for (const float value : {shadow.area, shadow.level, shadow.offset.x, shadow.offset.y, shadow.strength}) {
-                view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+                view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
             }
         }
     }
 
-    for (const DecalCandidate& candidate : view.decals) {
+    for (const ViewState3D::DecalCandidate& candidate : view.decals) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
         for (const graphics::Texture* texture : {&decal.baseColorTexture, &decal.normalTexture, &decal.ormTexture, &decal.emissiveTexture}) {
             foldTexture(view.digest, *texture);
@@ -5822,7 +4990,7 @@ void Renderer3D::State::cull(View& view) const {
     }
 
     for (std::size_t index = 0; index < view.lightCandidates.size() - view.lightsCut; ++index) {
-        foldTexture(view.digest, getLights(view)[view.lightCandidates[index].place].cookie);
+        foldTexture(view.digest, ViewState3D::getLights(view)[view.lightCandidates[index].place].cookie);
     }
 
     if (view.prepares) {
@@ -5841,11 +5009,11 @@ void Renderer3D::State::cull(View& view) const {
     }
 
     for (std::uint32_t place = 0; place < view.verdicts.size(); ++place) {
-        const Verdict verdict = view.verdicts[place];
-        if (verdict != Verdict::Visible) {
-            view.culled += verdict == Verdict::Outside ? 1U : 0U;
-            view.distanceCulled += verdict == Verdict::Distant ? 1U : 0U;
-            view.occlusionCulled += verdict == Verdict::Occluded ? 1U : 0U;
+        const ViewState3D::Verdict verdict = view.verdicts[place];
+        if (verdict != ViewState3D::Verdict::Visible) {
+            view.culled += verdict == ViewState3D::Verdict::Outside ? 1U : 0U;
+            view.distanceCulled += verdict == ViewState3D::Verdict::Distant ? 1U : 0U;
+            view.occlusionCulled += verdict == ViewState3D::Verdict::Occluded ? 1U : 0U;
             continue;
         }
 
@@ -5915,7 +5083,7 @@ void Renderer3D::State::cull(View& view) const {
 }
 
 // A view keeps its levels while it draws one world from frame to frame. Its levels change at once in the first frame of a view, after a cut of its camera, in a capture, for a camera without a duration, and in an app that leaves out the alpha mask, whose programs leave points out.
-void Renderer3D::State::beginLevels(View& view) const {
+void Renderer3D::State::beginLevels(ViewState3D& view) const {
     if (view.levelsWorld.lock() != view.world) {
         view.levels.reset();
         view.groupLevels.reset();
@@ -5923,7 +5091,7 @@ void Renderer3D::State::beginLevels(View& view) const {
         view.levelsWorld = view.world;
     }
 
-    const float duration = getSightCamera(view).lodFadeDuration;
+    const float duration = ViewState3D::getSightCamera(view).lodFadeDuration;
     const bool fades = duration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask);
     view.askedDraws.clear();
     view.lodPrograms.begin();
@@ -5934,12 +5102,12 @@ void Renderer3D::State::beginLevels(View& view) const {
 }
 
 // Whether the view needs its next frame for a level of detail that changes or waits for its programs.
-bool Renderer3D::State::changesLevels(const View& view) noexcept {
+bool Renderer3D::State::changesLevels(const ViewState3D& view) noexcept {
     return view.levels.isChanging() || view.groupLevels.isChanging() || std::ranges::any_of(view.blockLevels, [](const auto& entry) { return entry.second.levels.isChanging(); });
 }
 
 // The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing. A mesh that streams its levels hears which one it needs and shows the finest that it holds until then.
-LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const {
+LodLevels3D::Shown Renderer3D::State::showLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const {
     const LodLevels3D::Instance instance = getLevelsInstance(instances, place);
     const Mesh3D& mesh = instances.meshes[place];
     const std::uint32_t picked = pickLevel(view, instances, place);
@@ -5955,7 +5123,7 @@ LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D:
 }
 
 // A view shows a batch by its blocks: it leaves out the blocks outside its frustum and picks a level for every other one, or keeps the level of each while the group of the instance fades. The change of a block takes `kBlockSteps` steps, so the blocks that change together share their draws and a batch takes a bounded count of them, whatever its count of blocks. The mesh hears the finest level that a block in sight needs.
-void Renderer3D::State::showBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const {
+void Renderer3D::State::showBlocks(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, int groupStep) const {
     constexpr int kBlockSteps = 4;
     constexpr int kStep = LodLevels3D::kSteps / kBlockSteps;
     const Mesh3D& mesh = instances.meshes[place];
@@ -5965,7 +5133,7 @@ void Renderer3D::State::showBlocks(View& view, const RenderWorld3D::Instances& i
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
     const float margin = getDrawnBounds(view, instances, place, viewProjection).radius - instances.bounds[place].radius;
     if (leveled) {
-        BlockLevels& kept = view.blockLevels[instances.slots[place]];
+        ViewState3D::BlockLevels& kept = view.blockLevels[instances.slots[place]];
         kept.frame = frame;
         kept.levels.begin(view.levelsFrame);
         view.shownBatches.push_back({.place = place, .first = static_cast<std::uint32_t>(view.shownLevels.size()), .count = static_cast<std::uint32_t>(blocks.size())});
@@ -6013,13 +5181,13 @@ void Renderer3D::State::showBlocks(View& view, const RenderWorld3D::Instances& i
 }
 
 // The level of a block of copies, which follows the rules of an instance: it is measured by the largest copy of the block where the block comes closest to the eye, so no copy shows coarser than it would alone, and a change waits for its programs. A block that holds still for its group keeps its level, and one out of sight takes its level at once.
-LodLevels3D::Shown Renderer3D::State::showBlockLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const {
+LodLevels3D::Shown Renderer3D::State::showBlockLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t block, bool shadowed, bool holds) const {
     const Mesh3D& mesh = instances.meshes[place];
     const CopyBlocks3D& copies = instances.batches[place].blocks;
     const CopyBlocks3D::Block& entry = copies.getBlocks()[block];
     const math::Sphere3D whole = RenderWorld3D::placeBounds(entry.bounds, instances.transforms[place]);
     math::Sphere3D largest = RenderWorld3D::placeBounds({.center = entry.bounds.center, .radius = entry.radius}, instances.transforms[place]);
-    const math::Vec3 toEye = getSightCamera(view).position - whole.center;
+    const math::Vec3 toEye = ViewState3D::getSightCamera(view).position - whole.center;
     const float distance = toEye.getLength();
     if (distance > 0.0F) {
         largest.center = largest.center + toEye * (std::clamp(whole.radius - largest.radius, 0.0F, distance) / distance);
@@ -6027,7 +5195,7 @@ LodLevels3D::Shown Renderer3D::State::showBlockLevel(View& view, const RenderWor
 
     LodLevels3D& levels = view.blockLevels.at(instances.slots[place]).levels;
     const LodLevels3D::Instance instance{.slot = block, .generation = copies.getGeneration(), .mesh = mesh.getId()};
-    const float share = getShare(view, largest, getProjectionScale(view)) * instances.lodBiases[place];
+    const float share = ViewState3D::getShare(view, largest, ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
     const std::uint32_t picked = LodLevels3D::pick(mesh.getLods(), share, levels.getLevel(instance, entry.level));
     const LodLevels3D::Shown shown = levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
     if (shown.wanted == shown.level || holds) {
@@ -6040,17 +5208,17 @@ LodLevels3D::Shown Renderer3D::State::showBlockLevel(View& view, const RenderWor
 }
 
 // The blocks that a view shows at one level and one step of a change draw together, the levels that come before those that leave.
-void Renderer3D::State::listBlocks(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const {
+void Renderer3D::State::listBlocks(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed) const {
     const Mesh3D& mesh = instances.meshes[place];
-    std::ranges::sort(view.seenBlocks, [](const SeenBlock& lhs, const SeenBlock& rhs) { return std::tuple(lhs.level, -lhs.fade, lhs.block) < std::tuple(rhs.level, -rhs.fade, rhs.block); });
+    std::ranges::sort(view.seenBlocks, [](const ViewState3D::SeenBlock& lhs, const ViewState3D::SeenBlock& rhs) { return std::tuple(lhs.level, -lhs.fade, lhs.block) < std::tuple(rhs.level, -rhs.fade, rhs.block); });
     bool drawn = false;
     std::size_t index = 0;
     while (index < view.seenBlocks.size()) {
-        const SeenBlock first = view.seenBlocks[index];
+        const ViewState3D::SeenBlock first = view.seenBlocks[index];
         view.stream.chosenBlocks.clear();
         while (index < view.seenBlocks.size() && view.seenBlocks[index].level == first.level && view.seenBlocks[index].fade == first.fade) {
             view.stream.chosenBlocks.push_back(view.seenBlocks[index].block);
-            view.digest = fold(view.digest, view.seenBlocks[index].block);
+            view.digest = ViewState3D::fold(view.digest, view.seenBlocks[index].block);
             ++index;
         }
 
@@ -6081,26 +5249,26 @@ LodLevels3D::Instance Renderer3D::State::getLevelsInstance(const RenderWorld3D::
     return {.slot = slot, .generation = instances.generations[slot], .mesh = instances.meshes[place].getId()};
 }
 
-std::uint32_t Renderer3D::State::pickLevel(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const float share = getShare(view, instances.bounds[place], getProjectionScale(view)) * instances.lodBiases[place];
+std::uint32_t Renderer3D::State::pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const float share = ViewState3D::getShare(view, instances.bounds[place], ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
     const std::uint32_t current = view.levels.getLevel(getLevelsInstance(instances, place), std::as_const(*view.world).getLodLevels()[place]);
     return LodLevels3D::pick(instances.meshes[place].getLods(), share, current);
 }
 
-std::uint32_t Renderer3D::State::pickGroupLevel(const View& view, std::uint32_t slot) noexcept {
+std::uint32_t Renderer3D::State::pickGroupLevel(const ViewState3D& view, std::uint32_t slot) noexcept {
     const LodGroups3D::Group& group = view.world->getLodGroups().getGroups()[slot];
-    const float share = getShare(view, group.bounds, getProjectionScale(view)) * group.options.lodBias;
+    const float share = ViewState3D::getShare(view, group.bounds, ViewState3D::getProjectionScale(view)) * group.options.lodBias;
     const std::uint32_t current = view.groupLevels.getLevel({.slot = slot, .generation = group.generation}, group.level);
     return std::max(LodLevels3D::pick(group.options.screenSizes, share, current), group.options.minLodLevel);
 }
 
 // Chooses the level of every group, the groups around it first. A group inside one that fades or shows another level keeps the level it has, so no surface fades twice.
-void Renderer3D::State::showGroups(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
+void Renderer3D::State::showGroups(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
     const LodGroups3D& groups = view.world->getLodGroups();
     view.groups.assign(groups.getGroups().size(), {});
     for (const std::uint32_t slot : groups.getOrder()) {
         const LodGroups3D::Group& group = groups.getGroups()[slot];
-        SeenGroup& seen = view.groups[slot];
+        ViewState3D::SeenGroup& seen = view.groups[slot];
         if (group.parent != LodGroups3D::kNone) {
             const std::optional<int> step = getMemberStep(view, group.parent, group.options.lodGroupLevel);
             seen.hidden = !step;
@@ -6126,8 +5294,8 @@ void Renderer3D::State::showGroups(View& view, const RenderWorld3D::Instances& i
 }
 
 // The step at which the members of a group at a level draw, 0 for those that draw in full, or none for those that draw nothing.
-std::optional<int> Renderer3D::State::getMemberStep(const View& view, std::uint32_t group, std::uint32_t level) noexcept {
-    const SeenGroup& seen = view.groups[group];
+std::optional<int> Renderer3D::State::getMemberStep(const ViewState3D& view, std::uint32_t group, std::uint32_t level) noexcept {
+    const ViewState3D::SeenGroup& seen = view.groups[group];
     if (seen.hidden) {
         return std::nullopt;
     }
@@ -6141,10 +5309,10 @@ std::optional<int> Renderer3D::State::getMemberStep(const View& view, std::uint3
 }
 
 // Whether the programs of every member that a level of a group draws are known, where a member without programs that leave points out changes at once and holds no other back.
-LodPrograms3D::Readiness Renderer3D::State::askGroup(View& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const {
+LodPrograms3D::Readiness Renderer3D::State::askGroup(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const {
     const LodGroups3D& groups = view.world->getLodGroups();
     const LodGroups3D::Group& group = groups.getGroups()[slot];
-    const std::uint32_t layers = getSightCamera(view).layers;
+    const std::uint32_t layers = ViewState3D::getSightCamera(view).layers;
     LodPrograms3D::Readiness readiness = LodPrograms3D::Readiness::Ready;
     for (const std::uint32_t member : group.instances) {
         const std::uint32_t place = instances.placesOfSlots[member];
@@ -6163,14 +5331,14 @@ LodPrograms3D::Readiness Renderer3D::State::askGroup(View& view, const RenderWor
 }
 
 // Whether the programs that a level of an instance fades through are ready, which the frame looks for while nothing is known of them. Instances of one mesh with the same materials fade through the same programs.
-LodPrograms3D::Readiness Renderer3D::State::askLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const {
-    std::uint64_t key = fold(fold(0, instances.meshes[place].getId()), level);
+LodPrograms3D::Readiness Renderer3D::State::askLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const {
+    std::uint64_t key = ViewState3D::fold(ViewState3D::fold(0, instances.meshes[place].getId()), level);
     for (const Material3D& material : instances.materials[place]) {
-        key = fold(key, material.getId());
+        key = ViewState3D::fold(key, material.getId());
     }
 
-    for (const ViewPass& pass : view.passes) {
-        key = fold(key, (pass.layers & instances.layers[place]) != 0 ? pass.material.getId() : 0U);
+    for (const ViewState3D::MaterialPass& pass : view.passes) {
+        key = ViewState3D::fold(key, (pass.layers & instances.layers[place]) != 0 ? pass.material.getId() : 0U);
     }
 
     const LodPrograms3D::Readiness readiness = view.lodPrograms.getReadiness(key);
@@ -6182,8 +5350,8 @@ LodPrograms3D::Readiness Renderer3D::State::askLevel(View& view, const RenderWor
 }
 
 // Starts the pipelines that the surfaces of the levels asked for draw through, with and without points left out, and tells which ones still compile. The view asks again once it draws through other programs.
-void Renderer3D::State::answerLevels(View& view) {
-    View& leader = views[view.leader];
+void Renderer3D::State::answerLevels(ViewState3D& view) {
+    ViewState3D& leader = views[view.leader];
     if (&leader == &view) {
         const std::uint64_t digest = foldPrograms(view);
         if (view.programsDigest != digest) {
@@ -6195,9 +5363,9 @@ void Renderer3D::State::answerLevels(View& view) {
     // The levels ask ahead of their draws, so their programs compile in the background for a view that shows too.
     pipelineWaits.setPatient(true);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const std::uint64_t surfaceBits = getViewBits(view) | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
+    const std::uint64_t surfaceBits = ViewState3D::getViewBits(view) | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
     std::vector<std::string_view> features;
-    for (const AskedDraw& asked : leader.askedDraws) {
+    for (const ViewState3D::AskedDraw& asked : leader.askedDraws) {
         LodPrograms3D::Asked& level = leader.lodPrograms.getAsked()[asked.level];
         const Mesh3D& mesh = instances.meshes[asked.draw.place];
         const Material3D& material = getDrawMaterial(leader, instances, asked.draw);
@@ -6206,7 +5374,7 @@ void Renderer3D::State::answerLevels(View& view) {
         const MeshState3D meshState = getMeshState(view, asked.draw, material, false);
         const std::uint64_t color = getColorBits(view, asked.draw, mesh, material);
         const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(asked.draw, mesh);
-        const bool drawsSurface = drawsGBuffer(view);
+        const bool drawsSurface = ViewState3D::drawsGBuffer(view);
         const bool drawsDepth = meshState.depthTest == MeshState3D::DepthTest::Equal;
         const bool cuts = findNearestVariant(shader, (color | SurfaceBits3D::kMaskBit) & SurfaceBits3D::kMeshVariantBits, Pass::View, features).has_value();
         const bool cutsSurface = !(drawsSurface || drawsDepth) || findNearestVariant(shader, (surface | SurfaceBits3D::kMaskBit | surfaceBits) & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces, features).has_value();
@@ -6224,7 +5392,7 @@ void Renderer3D::State::answerLevels(View& view) {
             }
 
             if (drawsDepth) {
-                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
         }
 
@@ -6239,24 +5407,24 @@ void Renderer3D::State::answerLevels(View& view) {
 }
 
 // What picks the programs of the opaque surfaces of a view besides their meshes and materials.
-std::uint64_t Renderer3D::State::foldPrograms(const View& view) const {
-    return fold(foldTraits(view), view.coarse ? 1U : 0U);
+std::uint64_t Renderer3D::State::foldPrograms(const ViewState3D& view) const {
+    return ViewState3D::fold(foldTraits(view), view.coarse ? 1U : 0U);
 }
 
-std::uint64_t Renderer3D::State::foldTraits(const View& view) const {
+std::uint64_t Renderer3D::State::foldTraits(const ViewState3D& view) const {
     const bool screen = readsScreenLight(view);
-    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, drawsGBuffer(view) && view.motion.isValid()};
-    std::uint64_t digest = fold(fold(fold(0, getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
-    digest = fold(digest, drawsGBuffer(view) ? 1U : 0U);
+    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
+    std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, ViewState3D::getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
+    digest = ViewState3D::fold(digest, ViewState3D::drawsGBuffer(view) ? 1U : 0U);
     for (const bool trait : traits) {
-        digest = fold(digest, trait ? 1U : 0U);
+        digest = ViewState3D::fold(digest, trait ? 1U : 0U);
     }
 
     return digest;
 }
 
 // Lists the draws of an instance, or of some ranges of its copies, at a level of detail that draws something, at a step of a change of level, where every surface that fades leaves out the points that the other level draws.
-bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step, std::span<const DrawItem3D::CopyRange> ranges) const {
+bool Renderer3D::State::listInstance(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed, Listing listing, int step, std::span<const DrawItem3D::CopyRange> ranges) const {
     if (ranges.empty()) {
         takeWhole(view.wholeRanges, instances, place);
         ranges = view.wholeRanges;
@@ -6265,7 +5433,7 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
-    const Camera3D& sight = getSightCamera(view);
+    const Camera3D& sight = ViewState3D::getSightCamera(view);
     const std::optional<math::Vec3>& sortPoint = instances.sortPoints[place];
     const math::Vec3 sorted = sortPoint ? (instances.transforms[place] * math::Vec4::fromVec3(*sortPoint, 1.0F)).getXyz() : instances.bounds[place].center;
     const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
@@ -6299,7 +5467,7 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 
     // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
     for (std::uint32_t pass = 0; pass < view.passes.size(); ++pass) {
-        const ViewPass& taken = view.passes[pass];
+        const ViewState3D::MaterialPass& taken = view.passes[pass];
         if ((instances.layers[place] & taken.layers) == 0) {
             continue;
         }
@@ -6321,8 +5489,8 @@ bool Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 }
 
 // An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws each instance whole and cut, since a plane may reach it later. The splats of a cloud take no planes.
-ClipPlanes3D::Side Renderer3D::State::listSubmesh(View& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
-    const ClipOwners3D owners = ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material);
+ClipPlanes3D::Side Renderer3D::State::listSubmesh(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
+    const ClipOwners3D owners = ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(view), instances, draw.place, material);
     if (instances.splats[draw.place] || !owners.cuts()) {
         listParts(view, draw, instances, material, listed);
         return ClipPlanes3D::Side::Kept;
@@ -6343,8 +5511,8 @@ ClipPlanes3D::Side Renderer3D::State::listSubmesh(View& view, const DrawItem3D& 
 }
 
 // The first of the materials of an instance that asks for caps gives those of the whole instance, whose body is solid between the faces of all its submeshes. A cap shows from the cut side of its plane alone, which only the views of one eye know ahead.
-void Renderer3D::State::listCaps(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const {
-    const Camera3D& sight = getSightCamera(view);
+void Renderer3D::State::listCaps(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const {
+    const Camera3D& sight = ViewState3D::getSightCamera(view);
     const Mesh3D& mesh = instances.meshes[place];
     const Material3D& surface = getMaterial(instances.materials[place], mesh.getSubmeshes(level)[capped].material);
     const ClipOwners3D owners = ClipOwners3D::ofSurface(&sight, instances, place, surface);
@@ -6382,19 +5550,19 @@ void Renderer3D::State::listCaps(View& view, const RenderWorld3D::Instances& ins
     }
 
     view.stencilDraws += added;
-    view.digest = fold(fold(view.digest, place), added);
+    view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, place), added);
     if (foldSurface(view.digest, mesh, material)) {
         askLevels(view, {.sphere = bounds}, material);
     }
 
     view.readsTime = view.readsTime || readsTime(material);
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
-        takeReflectionEnvironment(view, *environment);
+        ViewState3D::takeReflectionEnvironment(view, *environment);
     }
 }
 
 // The draws of the last cap of the view.
-void Renderer3D::State::listCapDraws(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const DrawItem3D::CopyRange> ranges, bool wipes) {
+void Renderer3D::State::listCapDraws(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const DrawItem3D::CopyRange> ranges, bool wipes) {
     const auto cap = static_cast<std::uint32_t>(view.caps.size() - 1);
     const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[place].getSubmeshes(level);
     for (const DrawItem3D::CopyRange& range : ranges) {
@@ -6414,7 +5582,7 @@ void Renderer3D::State::listCapDraws(View& view, const RenderWorld3D::Instances&
 }
 
 // Each cap of the view takes the next quad of the frame. A device without a depth that holds a stencil draws no caps, which `measureSurfaces` tells as it does for the materials with a stencil.
-void Renderer3D::State::prepareCaps(View& view) {
+void Renderer3D::State::prepareCaps(ViewState3D& view) {
     if (!deviceSupport.getStencilDepthFormat()) {
         view.caps.clear();
         view.capDraws.clear();
@@ -6422,7 +5590,7 @@ void Renderer3D::State::prepareCaps(View& view) {
     }
 
     const auto first = static_cast<std::uint32_t>(capQuads.size());
-    for (const Cap& cap : view.caps) {
+    for (const ViewState3D::Cap& cap : view.caps) {
         capQuads.push_back(cap.shape.getQuad());
     }
 
@@ -6451,7 +5619,7 @@ void Renderer3D::State::writeCapQuads() {
 }
 
 // An opaque surface that planes cross draws among the masked ones, whose edges take the share of the samples that the cut leaves, so it hides nothing before it draws.
-void Renderer3D::State::listParts(View& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
+void Renderer3D::State::listParts(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const bool cloud = instances.splats[draw.place].has_value();
     const DrawItem3D::Queue queue = draw.clips != 0 && listed.queue == DrawItem3D::Queue::Opaque ? DrawItem3D::Queue::Mask : listed.queue;
@@ -6474,8 +5642,8 @@ void Renderer3D::State::listParts(View& view, DrawItem3D draw, const RenderWorld
 }
 
 // Opaque and masked surfaces fade between two levels, while the blended ones, those without tone mapping and those over every surface show the level that comes from its first step, as the contours and the wireframes do.
-void Renderer3D::State::listSurface(View& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const {
-    const bool fades = getDrawQueue(draw) <= DrawItem3D::Queue::Mask && !isUntoned(material) && !isCloud(instances, draw);
+void Renderer3D::State::listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const {
+    const bool fades = getDrawQueue(draw) <= DrawItem3D::Queue::Mask && !ViewState3D::isUntoned(material) && !isCloud(instances, draw);
     if (listing == Listing::Shown) {
         draw.fade = fades ? draw.fade : std::int8_t{0};
         listDraw(view, draw, instances, material, ranges);
@@ -6498,8 +5666,8 @@ void Renderer3D::State::listSurface(View& view, DrawItem3D draw, const RenderWor
 }
 
 // A view that prepares draws one instance for all those that share a mesh, materials, layers, shadows, a stencil and what cuts them, at every level of detail, whether it is hidden, far away or out of sight, so the work follows the assets of the world and never the count of its instances.
-void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
-    const std::uint32_t layers = getSightCamera(view).layers;
+void Renderer3D::State::listPrepared(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
+    const std::uint32_t layers = ViewState3D::getSightCamera(view).layers;
     std::unordered_set<std::uint64_t> listed;
     view.prepared.clear();
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
@@ -6512,13 +5680,13 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
         const bool drawn = instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0;
         const bool grouped = instances.getMember(place) != nullptr;
         const std::array<bool, 3> traits{drawn, grouped, instances.getCopyCount(place, false) != 0};
-        std::uint64_t key = fold(getInstanceTraits(instances, place), mesh.getId());
+        std::uint64_t key = ViewState3D::fold(getInstanceTraits(instances, place), mesh.getId());
         for (const bool trait : traits) {
-            key = fold(key, trait ? 1U : 0U);
+            key = ViewState3D::fold(key, trait ? 1U : 0U);
         }
 
         for (const Material3D& material : instances.materials[place]) {
-            key = fold(key, material.getId());
+            key = ViewState3D::fold(key, material.getId());
         }
 
         if (!listed.insert(key).second) {
@@ -6539,7 +5707,7 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
         }
 
         // The levels of the mesh and of its group fade through programs of their own, which the preparation waits for too.
-        if (drawn && (grouped || !mesh.getLods().empty()) && getSightCamera(view).lodFadeDuration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask)) {
+        if (drawn && (grouped || !mesh.getLods().empty()) && ViewState3D::getSightCamera(view).lodFadeDuration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask)) {
             for (std::uint32_t level = 0; level <= mesh.getLods().size(); ++level) {
                 askLevel(view, instances, place, level, shadowed);
             }
@@ -6548,18 +5716,18 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
 }
 
 // The jobs of the job system test the instances of a large world, each a span of them, and a small world tests all of its own in the job of its view. An instance that takes no culling skips the tests of the frustum and the occluders.
-void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& instances) const {
+void Renderer3D::State::classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
     const math::Mat4& viewProjection = view.grouped ? view.planningViewProjection : view.viewProjection;
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, depth.depthRange);
-    const Camera3D& sight = getSightCamera(view);
+    const Camera3D& sight = ViewState3D::getSightCamera(view);
     view.verdicts.resize(instances.meshes.size());
     // clang-format off
     jobs.parallelFor(0, view.verdicts.size(), kClassifiedInstances, [&](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             const auto place = static_cast<std::uint32_t>(index);
             const RenderWorld3D::Batch& batch = instances.batches[place];
-            Verdict& verdict = view.verdicts[place];
-            verdict = Verdict::Hidden;
+            ViewState3D::Verdict& verdict = view.verdicts[place];
+            verdict = ViewState3D::Verdict::Hidden;
             if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (instances.layers[place] & sight.layers) == 0 || (batch.batched && batch.shown == 0)) {
                 continue;
             }
@@ -6576,36 +5744,21 @@ void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& ins
             const math::Sphere3D drawn = getDrawnBounds(view, instances, place, viewProjection);
             const bool culled = instances.culled[place] != 0;
             if (culled && frustum.classify(drawn) == math::Frustum3D::Containment::Outside) {
-                verdict = Verdict::Outside;
+                verdict = ViewState3D::Verdict::Outside;
                 continue;
             }
 
             const float range = math::Vec3::distance(instances.bounds[place].center, sight.position);
             const math::Vec2 drawDistance = instances.drawDistances[place];
             if (range < drawDistance.x || range > drawDistance.y) {
-                verdict = Verdict::Distant;
+                verdict = ViewState3D::Verdict::Distant;
                 continue;
             }
 
-            verdict = culled && isOccluded(view, instances, place, drawn) ? Verdict::Occluded : Verdict::Visible;
+            verdict = culled && isOccluded(view, instances, place, drawn) ? ViewState3D::Verdict::Occluded : ViewState3D::Verdict::Visible;
         }
     });
     // clang-format on
-}
-
-// The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture and the pixel of a pick draw the levels of the whole view.
-float Renderer3D::State::getProjectionScale(const View& view) noexcept {
-    const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
-    const float across = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
-    const float down = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
-    return std::max(projection.get(0, 0) * across, projection.get(1, 1) * down);
-}
-
-float Renderer3D::State::getShare(const View& view, const math::Sphere3D& bounds, float scale) noexcept {
-    const Camera3D& sight = getSightCamera(view);
-    const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
-    const bool perspective = projection.get(3, 3) == 0.0F;
-    return bounds.radius * scale / (perspective ? std::max(math::Vec3::distance(bounds.center, sight.position), sight.nearPlane) : 1.0F);
 }
 
 // The programs that cull copies write the places they keep and the arguments of the draws, and read the records and the places of a draw.
@@ -6614,16 +5767,16 @@ bool Renderer3D::State::cullsCopies(const gpu::Device::Capabilities& capabilitie
 }
 
 // The surfaces of a view hide its copies on a device whose compute programs read the depth pyramid beside the other buffers. The views of a group camera share their draws and each sees past the occluders from its own eye, so they test the frustum of the group alone.
-bool Renderer3D::State::hidesCopies(const View& view) const noexcept {
+bool Renderer3D::State::hidesCopies(const ViewState3D& view) const noexcept {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && deviceSupport.samplesDepth();
 }
 
 // The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself. No app asks for a surface to hide copies, so one whose shader draws no depth alone, such as a sky, is never picked.
-void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instances& instances) const {
+void Renderer3D::State::collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
     std::vector<std::pair<float, std::uint32_t>>& shares = view.occluderShares;
     shares.clear();
-    const float scale = getProjectionScale(view);
+    const float scale = ViewState3D::getProjectionScale(view);
     for (std::uint32_t index = 0; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
         if (getDrawQueue(draw) != DrawItem3D::Queue::Opaque) {
@@ -6633,7 +5786,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         const bool plain = draw.pass == 0 && draw.part == DrawItem3D::Part::Surface && draw.shells == 0 && draw.fade == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
-        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !material.hasCaster() || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
+        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || ViewState3D::isUntoned(material) || !material.hasCaster() || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
             continue;
         }
 
@@ -6646,7 +5799,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
         float share = 0.0F;
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            share = std::max(share, getShare(view, instances.bounds[place], scale));
+            share = std::max(share, ViewState3D::getShare(view, instances.bounds[place], scale));
         }
 
         if (share >= kOccluderShare) {
@@ -6669,7 +5822,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
 }
 
 // A view asks for the programs that cull copies only once a surface or a caster of it draws many.
-void Renderer3D::State::askCulling(View& view, const RenderWorld3D::Instances& instances) const {
+void Renderer3D::State::askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
     view.occluderDraws.clear();
     view.culls = false;
     view.hides = false;
@@ -6691,7 +5844,7 @@ void Renderer3D::State::askCulling(View& view, const RenderWorld3D::Instances& i
 // A program is made on the frame thread, so the views that culled side by side wait for it to ask. The programs decide only which copies a view cannot see, so while they compile the view draws every copy and shows the same image.
 void Renderer3D::State::prepareCulling() {
     for (std::size_t index = 0; index < viewCount; ++index) {
-        View& view = views[index];
+        ViewState3D& view = views[index];
         if (view.leader != index) {
             view.culls = false;
             view.hides = false;
@@ -6704,7 +5857,7 @@ void Renderer3D::State::prepareCulling() {
 }
 
 // The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it.
-void Renderer3D::State::listCulling(View& view) const {
+void Renderer3D::State::listCulling(ViewState3D& view) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     if (view.hides) {
         collectOccluders(view, instances);
@@ -6800,7 +5953,7 @@ void Renderer3D::State::addCaster(std::vector<DrawItem3D>& casters, RecordStream
 }
 
 // The casters of a cascade become draws, and the digest of the view folds in each one and its surface.
-void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<DrawItem3D>& casters) const {
+void Renderer3D::State::gatherCasters(ViewState3D& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<DrawItem3D>& casters) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.shadows.cascades[tile].viewProjection, depth.depthRange);
     view.stream.casts.clear();
@@ -6813,12 +5966,12 @@ void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<co
         const std::size_t listed = casters.size();
         addCaster(casters, view.stream, caster, frustum, instances);
         for (const DrawItem3D& draw : std::span<const DrawItem3D>(casters).subspan(listed)) {
-            view.digest = fold(fold(view.digest, draw.range.first), draw.range.count);
+            view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, draw.range.first), draw.range.count);
         }
 
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
-        view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
+        view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, tile), caster.place), caster.submesh), caster.level);
         if (foldSurface(view.digest, mesh, material)) {
             askCutoutLevels(material);
         }
@@ -6860,7 +6013,7 @@ void Renderer3D::State::sortDraws(std::vector<DrawItem3D>& draws) {
 }
 
 // A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
-void Renderer3D::State::follow(View& view, const View& leader) const {
+void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) const {
     planner.begin(view.shadows, view.camera, leader.shadows.quality, leader.shadows.shares);
     view.draws = leader.draws;
     view.caps = leader.caps;
@@ -6922,47 +6075,43 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     assignScreenShadows(view, taken);
 }
 
-const Camera3D& Renderer3D::State::getSightCamera(const View& view) noexcept {
-    return view.grouped ? view.group : view.camera;
-}
-
 // The planes that cut a draw of a view, those of its sight, its clip groups and its material, or none for a draw that no plane crosses.
-ClipPlanes3D Renderer3D::State::getDrawClip(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) {
+ClipPlanes3D Renderer3D::State::getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) {
     if (isCap(draw)) {
         const ClipCap3D& shape = view.caps[draw.cap].shape;
         return draw.part == DrawItem3D::Part::CapMarks ? shape.getPlane() : draw.part == DrawItem3D::Part::CapFace ? shape.getCut() : ClipPlanes3D{};
     }
 
-    return draw.clips != 0 ? ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
+    return draw.clips != 0 ? ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
 }
 
 // The draws of a view of a group camera are those of the view leading it, so they draw the runs of its stream.
-const RecordStream3D& Renderer3D::State::getStream(const View& view) const noexcept {
+const RecordStream3D& Renderer3D::State::getStream(const ViewState3D& view) const noexcept {
     return views[view.leader].stream;
 }
 
 // A view of a group camera draws the occluders of the layers that the group sees through its own eye.
-void Renderer3D::State::drawOccluders(View& view) const {
-    if (!getSightCamera(view).occlusionCulling) {
+void Renderer3D::State::drawOccluders(ViewState3D& view) const {
+    if (!ViewState3D::getSightCamera(view).occlusionCulling) {
         return;
     }
 
     const float aspect = static_cast<float>(view.width) / static_cast<float>(view.height);
-    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = depth.depthRange, .layers = getSightCamera(view).layers, .aspect = aspect}, view.world->getOccluders(), jobs);
+    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = depth.depthRange, .layers = ViewState3D::getSightCamera(view).layers, .aspect = aspect}, view.world->getOccluders(), jobs);
 }
 
 // The views that share the draws of the view leading them skip an instance only when the occluders hide it from the eye of every one of them. An instance with an outline or under a pass over every surface shows through what hides it, so occluders never skip it.
-bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept {
-    if (!getSightCamera(view).occlusionCulling || instances.outlines[place]) {
+bool Renderer3D::State::isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept {
+    if (!ViewState3D::getSightCamera(view).occlusionCulling || instances.outlines[place]) {
         return false;
     }
 
     // clang-format off
-    if (std::ranges::any_of(view.passes, [&](const ViewPass& pass) { return pass.overlay && (pass.layers & instances.layers[place]) != 0; })) {
+    if (std::ranges::any_of(view.passes, [&](const ViewState3D::MaterialPass& pass) { return pass.overlay && (pass.layers & instances.layers[place]) != 0; })) {
         return false;
     }
 
-    return std::ranges::all_of(std::span(views).first(viewCount), [&](const View& other) {
+    return std::ranges::all_of(std::span(views).first(viewCount), [&](const ViewState3D& other) {
         return other.leader != view.leader || other.occluders.hides(drawn);
     });
     // clang-format on
@@ -6971,7 +6120,7 @@ bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instan
 // Each view orders the splats of its clouds for its own eye once every view culled, without the jitter of its antialiasing, so the order of a still view stays, and the views of a group camera draw the clouds in the order of the view leading them.
 void Renderer3D::State::orderSplats() {
     for (std::size_t index = 0; index < viewCount; ++index) {
-        View& view = views[index];
+        ViewState3D& view = views[index];
         if (view.leader != index || view.splatDraws == 0 || view.picks) {
             continue;
         }
@@ -6981,7 +6130,7 @@ void Renderer3D::State::orderSplats() {
         }
 
         const SplatOrders3D::Sorts sorts = splatDrawer->getSorts(composer, jobs);
-        const Camera3D& camera = getSightCamera(view);
+        const Camera3D& camera = ViewState3D::getSightCamera(view);
         SplatKeys3D::Sight sight{.viewProjection = view.grouped ? view.planningViewProjection : view.steadyProjection * view.viewMatrix, .depthRange = depth.depthRange, .eye = camera.position};
         if (camera.projection == Camera3D::Projection::Orthographic) {
             sight.along = camera.getForward();
@@ -6997,7 +6146,7 @@ void Renderer3D::State::orderSplats() {
     }
 
     // The orders of the clouds that no view of the frame draws leave with their handles of the clouds, those of the slots that no view takes included.
-    for (View& view : views) {
+    for (ViewState3D& view : views) {
         view.splatOrders.endFrame();
     }
 }
@@ -7013,7 +6162,7 @@ std::uint64_t Renderer3D::State::getInstanceKey(const RenderWorld3D::Instances& 
 }
 
 // The end of the run of clouds of one color space that the draw at the place starts, whose splats blend in one layer, since no other surface draws between them.
-std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first) {
+std::size_t Renderer3D::State::findCloudsEnd(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t first) {
     const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
     const std::uint64_t side = view.draws[first].key & SurfaceBits3D::kBeforeClouds;
     std::size_t end = first + 1;
@@ -7025,14 +6174,14 @@ std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld
 }
 
 // A view without clouds and the second eye of a pair that draws in one pass of two views keep no layer.
-void Renderer3D::State::prepareSplats(View& view) {
+void Renderer3D::State::prepareSplats(ViewState3D& view) {
     if (view.splatDraws == 0 || view.eyeLayer == 1) {
         view.splatLayer = {};
         view.splatSamples = {};
         return;
     }
 
-    const int layers = getViews(view);
+    const int layers = ViewState3D::getViews(view);
     const gpu::Device::PixelFormat format = deviceSupport.getSplatFormat(view.samples);
     degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, deviceSupport.getReason(Degradation3D::Kind::Splats), core::Log::Level::Info);
     const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
@@ -7051,15 +6200,15 @@ void Renderer3D::State::prepareSplats(View& view) {
     }
 }
 
-SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
-    SplatDrawer3D::Look look{.views = getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)};
+SplatDrawer3D::Look Renderer3D::State::getSplatLook(const ViewState3D& view) const {
+    SplatDrawer3D::Look look{.views = ViewState3D::getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)};
     if (view.camera.projection == Camera3D::Projection::Orthographic) {
         look.rays = math::Vec3{view.block.depthRow[0], view.block.depthRow[1], view.block.depthRow[2]};
     }
 
     look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
     if (view.eyeLayer == 0) {
-        const View& second = views[*view.partner];
+        const ViewState3D& second = views[*view.partner];
         look.eyes[1] = {.viewProjection = second.viewProjection, .position = second.camera.position};
     }
 
@@ -7067,11 +6216,11 @@ SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
 }
 
 // The clouds of a run draw from the farthest to the nearest into the layer of the view, against the depth of the surfaces that the view drew before them, and blend there in their own color space.
-void Renderer3D::State::drawSplats(const View& view, std::size_t first, std::size_t end) {
+void Renderer3D::State::drawSplats(const ViewState3D& view, std::size_t first, std::size_t end) {
     const bool resolves = view.samples > 1;
     const gpu::Device::ColorAttachment layer{.image = resolves ? view.splatSamples.get() : view.splatLayer.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.splatLayer.get() : gpu::Device::Image{}};
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, false);
-    composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -7087,7 +6236,7 @@ void Renderer3D::State::drawSplats(const View& view, std::size_t first, std::siz
 }
 
 // A cloud whose pipeline still compiles counts as a draw that waits, as a surface does.
-void Renderer3D::State::drawCloud(const View& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target) {
+void Renderer3D::State::drawCloud(const ViewState3D& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const SplatOrders3D::Entry& order = views[view.leader].splatOrders.get(getInstanceKey(instances, draw.place));
     if (splatDrawer->draw(order, instances.transforms[draw.place], instances.tints[draw.place], look, part, target)) {
@@ -7100,14 +6249,14 @@ void Renderer3D::State::drawCloud(const View& view, const DrawItem3D& draw, cons
 }
 
 // The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
-void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds) {
-    splatDrawer->lay(pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = getViews(view)});
+void Renderer3D::State::laySplats(const ViewState3D& view, SplatData3D::ColorSpace colorSpace, bool adds) {
+    splatDrawer->lay(pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = ViewState3D::getViews(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
 
 // A group keeps the level that the view shows it at. A draw of a run keeps the level of every instance of the run, an instance whose level changes keeps the one that comes, an instance at a level that draws nothing keeps that level, and a batch that draws by its blocks keeps the level of each and the finest of them.
-void Renderer3D::State::keepLevels(View& view) {
+void Renderer3D::State::keepLevels(ViewState3D& view) {
     for (const std::uint32_t slot : view.world->getLodGroups().getOrder()) {
         if (!view.groups[slot].hidden) {
             view.world->keepLodGroupLevel(slot, view.groups[slot].shown.level);
@@ -7293,7 +6442,7 @@ AppliedState3D::Receiver Renderer3D::State::getReceiver(const RenderWorld3D::Ins
 }
 
 // A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
-void Renderer3D::State::chooseDecals(View& view) const {
+void Renderer3D::State::chooseDecals(ViewState3D& view) const {
     const std::span<const RenderWorld3D::Decal> decals = view.picks ? std::span<const RenderWorld3D::Decal>{} : view.world->getDecals();
     view.decals.clear();
     view.decalsCut = 0;
@@ -7303,7 +6452,7 @@ void Renderer3D::State::chooseDecals(View& view) const {
     }
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
-    const math::Vec3 eye = getSightCamera(view).position;
+    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
     for (std::uint32_t place = 0; place < decals.size(); ++place) {
         const RenderWorld3D::DecalOptions& decal = decals[place].options;
         const float distance = math::Vec3::distance(decal.position, eye);
@@ -7324,18 +6473,18 @@ void Renderer3D::State::chooseDecals(View& view) const {
     // clang-format off
     if (view.decals.size() > RenderWorld3D::kMaxViewDecals) {
         view.decalsCut = view.decals.size() - RenderWorld3D::kMaxViewDecals;
-        std::ranges::nth_element(view.decals, view.decals.begin() + static_cast<std::ptrdiff_t>(RenderWorld3D::kMaxViewDecals), [](const DecalCandidate& lhs, const DecalCandidate& rhs) {
+        std::ranges::nth_element(view.decals, view.decals.begin() + static_cast<std::ptrdiff_t>(RenderWorld3D::kMaxViewDecals), [](const ViewState3D::DecalCandidate& lhs, const ViewState3D::DecalCandidate& rhs) {
             return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
         });
         view.decals.resize(RenderWorld3D::kMaxViewDecals);
     }
 
-    std::ranges::sort(view.decals, [](const DecalCandidate& lhs, const DecalCandidate& rhs) {
+    std::ranges::sort(view.decals, [](const ViewState3D::DecalCandidate& lhs, const ViewState3D::DecalCandidate& rhs) {
         return lhs.order != rhs.order ? lhs.order < rhs.order : lhs.turn < rhs.turn;
     });
     // clang-format on
 
-    for (const DecalCandidate& candidate : view.decals) {
+    for (const ViewState3D::DecalCandidate& candidate : view.decals) {
         const std::uint32_t layers = decals[candidate.place].options.layers;
         view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
@@ -7358,14 +6507,14 @@ float Renderer3D::State::getBoxReach(const lighting3d::ReflectionProbe3D& probe,
 }
 
 // A view takes the boxes of one kind that it can see, at most `most`: those that cover the most of it, in the order they give their light. Returns the count of the others.
-template <typename Held, typename Options> std::size_t Renderer3D::State::chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const {
+template <typename Held, typename Options> std::size_t Renderer3D::State::chooseBoxes(ViewState3D& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<ViewState3D::BoxCandidate>& chosen) const {
     chosen.clear();
     if (held.empty() || view.picks || view.prepares) {
         return 0;
     }
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
-    const math::Vec3 eye = getSightCamera(view).position;
+    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
     for (std::uint32_t place = 0; place < held.size(); ++place) {
         const Options& box = held[place].*options;
         if (!box.visible || box.layers == 0) {
@@ -7389,13 +6538,13 @@ template <typename Held, typename Options> std::size_t Renderer3D::State::choose
     std::size_t cut = 0;
     if (chosen.size() > most) {
         cut = chosen.size() - most;
-        std::ranges::nth_element(chosen, chosen.begin() + static_cast<std::ptrdiff_t>(most), [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
+        std::ranges::nth_element(chosen, chosen.begin() + static_cast<std::ptrdiff_t>(most), [](const ViewState3D::BoxCandidate& lhs, const ViewState3D::BoxCandidate& rhs) {
             return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
         });
         chosen.resize(most);
     }
 
-    std::ranges::sort(chosen, [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
+    std::ranges::sort(chosen, [](const ViewState3D::BoxCandidate& lhs, const ViewState3D::BoxCandidate& rhs) {
         if (lhs.priority != rhs.priority) {
             return lhs.priority > rhs.priority;
         }
@@ -7404,7 +6553,7 @@ template <typename Held, typename Options> std::size_t Renderer3D::State::choose
     });
     // clang-format on
 
-    for (const BoxCandidate& candidate : chosen) {
+    for (const ViewState3D::BoxCandidate& candidate : chosen) {
         const std::uint32_t layers = (held[candidate.place].*options).layers;
         view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
@@ -7413,14 +6562,14 @@ template <typename Held, typename Options> std::size_t Renderer3D::State::choose
 }
 
 // The view of a face of a capture takes no reflection probe, so no probe mirrors the light of another one, while it takes the grids of light probes, whose light the surfaces of the capture throw back. The views that show no image take neither.
-void Renderer3D::State::chooseProbes(View& view) const {
+void Renderer3D::State::chooseProbes(ViewState3D& view) const {
     const std::span<const RenderWorld3D::ReflectionProbe> probes = view.probeFace ? std::span<const RenderWorld3D::ReflectionProbe>() : view.world->getReflectionProbes();
     view.reflectionProbesCut = chooseBoxes(view, probes, &RenderWorld3D::ReflectionProbe::probe, RenderWorld3D::kMaxViewReflectionProbes, view.reflectionProbes);
     view.lightProbeGridsCut = chooseBoxes(view, view.world->getLightProbeGrids(), &RenderWorld3D::LightProbeGrid::grid, RenderWorld3D::kMaxViewLightProbeGrids, view.lightProbeGrids);
 }
 
 // A view shows the volumes of fog that its camera sees, at most as many as its tier holds: those that cover the most of it.
-void Renderer3D::State::chooseFogVolumes(View& view) const {
+void Renderer3D::State::chooseFogVolumes(ViewState3D& view) const {
     view.fogVolumes.clear();
     view.fogVolumesCut = 0;
     const std::span<const RenderWorld3D::FogVolume> held = view.world->getFogVolumes();
@@ -7428,7 +6577,7 @@ void Renderer3D::State::chooseFogVolumes(View& view) const {
         return;
     }
 
-    const Camera3D& camera = getSightCamera(view);
+    const Camera3D& camera = ViewState3D::getSightCamera(view);
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
     for (std::uint32_t place = 0; place < held.size(); ++place) {
         const lighting3d::FogVolume3D& volume = held[place].volume;
@@ -7449,11 +6598,11 @@ void Renderer3D::State::chooseFogVolumes(View& view) const {
 
     // clang-format off
     view.fogVolumesCut = view.fogVolumes.size() - most;
-    std::ranges::nth_element(view.fogVolumes, view.fogVolumes.begin() + static_cast<std::ptrdiff_t>(most), [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
+    std::ranges::nth_element(view.fogVolumes, view.fogVolumes.begin() + static_cast<std::ptrdiff_t>(most), [](const ViewState3D::BoxCandidate& lhs, const ViewState3D::BoxCandidate& rhs) {
         return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
     });
     view.fogVolumes.resize(most);
-    std::ranges::sort(view.fogVolumes, {}, &BoxCandidate::turn);
+    std::ranges::sort(view.fogVolumes, {}, &ViewState3D::BoxCandidate::turn);
     // clang-format on
 }
 
@@ -7494,24 +6643,24 @@ void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& 
 }
 
 // The probes and the grids of a view take their places on the frame thread, once the view chose them. The records of one without light yet hold no layer, so no surface takes it.
-void Renderer3D::State::requestProbes(View& view) {
+void Renderer3D::State::requestProbes(ViewState3D& view) {
     std::size_t record = view.lightCandidates.size() - view.lightsCut + view.decals.size() * kDecalRecords;
-    for (const BoxCandidate& candidate : view.reflectionProbes) {
+    for (const ViewState3D::BoxCandidate& candidate : view.reflectionProbes) {
         const RenderWorld3D::ReflectionProbe& reflection = view.world->getReflectionProbes()[candidate.place];
         if (const std::optional<ReflectionProbes3D::Light> light = reflectionProbes.request(view.world, reflection)) {
             writeReflectionProbe(reflection.probe, *light, std::span(view.lightRecords).subspan(record).first<kReflectionProbeRecords>());
-            view.digest = fold(view.digest, light->revision);
+            view.digest = ViewState3D::fold(view.digest, light->revision);
         }
 
         record += kReflectionProbeRecords;
     }
 
     std::size_t captured = 0;
-    for (const BoxCandidate& candidate : view.lightProbeGrids) {
+    for (const ViewState3D::BoxCandidate& candidate : view.lightProbeGrids) {
         const RenderWorld3D::LightProbeGrid& held = view.world->getLightProbeGrids()[candidate.place];
         if (const std::optional<LightProbeGrids3D::Light> light = lightProbeGrids.request(view.world, held, candidate.level, view.probeFace.has_value())) {
             writeLightProbeGrid(held.grid, *light, std::span(view.lightRecords).subspan(record).first<kLightProbeGridRecords>());
-            view.digest = fold(view.digest, light->revision);
+            view.digest = ViewState3D::fold(view.digest, light->revision);
         }
 
         const bool asksForRays = held.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !held.grid.probes;
@@ -7553,7 +6702,7 @@ void Renderer3D::State::writeDecal(const RenderWorld3D::DecalOptions& decal, flo
 }
 
 // The decals of a view take the layers of their textures on the frame thread, once the view chose them.
-void Renderer3D::State::requestDecalLayers(View& view) {
+void Renderer3D::State::requestDecalLayers(ViewState3D& view) {
     const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
     for (std::size_t index = 0; index < view.decals.size(); ++index) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[view.decals[index].place].options;
@@ -7565,12 +6714,12 @@ void Renderer3D::State::requestDecalLayers(View& view) {
 }
 
 // The lights of a view take the layers of their cookies as its decals take those of their textures.
-void Renderer3D::State::requestCookieLayers(View& view) {
+void Renderer3D::State::requestCookieLayers(ViewState3D& view) {
     const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
     for (std::size_t index = 0; index < taken; ++index) {
         const std::uint32_t place = view.lightCandidates[index].place;
         const std::optional<LightPicture> picture = findLightPicture(view, place);
-        const graphics::Texture& cookie = picture ? picture->texture : getLights(view)[place].cookie;
+        const graphics::Texture& cookie = picture ? picture->texture : ViewState3D::getLights(view)[place].cookie;
         if (cookie.isValid()) {
             const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
             view.lightRecords[details].position[3] += static_cast<float>(decalAtlas.requestCookie(cookie, frame));
@@ -7586,7 +6735,7 @@ const RenderWorld3D::Caustics* Renderer3D::State::findCaustics(const RenderWorld
     return caustics && shines ? &*caustics : nullptr;
 }
 
-std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPicture(const View& view, std::uint32_t place) {
+std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPicture(const ViewState3D& view, std::uint32_t place) {
     const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         const CloudLayers3D::Shadow& shadow = view.cloudShadows[index];
@@ -7595,7 +6744,7 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
         }
     }
 
-    if (const RenderWorld3D::Caustics* caustics = findCaustics(*view.world, getLights(view)[place])) {
+    if (const RenderWorld3D::Caustics* caustics = findCaustics(*view.world, ViewState3D::getLights(view)[place])) {
         return LightPicture{.texture = caustics->picture, .area = caustics->area, .level = caustics->level, .offset = caustics->offset, .numbers = {caustics->start, caustics->scale, 1.0F / caustics->focus, 0.0F}};
     }
 
@@ -7650,10 +6799,10 @@ std::optional<LightRecord3D> Renderer3D::State::getLightDetails(const lighting3d
 }
 
 // A view takes the lights that can reach what it sees, at most the light budget and the lights of the quality: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
-void Renderer3D::State::chooseLights(View& view) const {
-    const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : getLights(view);
+void Renderer3D::State::chooseLights(ViewState3D& view) const {
+    const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : ViewState3D::getLights(view);
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
-    const math::Vec3 eye = getSightCamera(view).position;
+    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
     view.lightCandidates.clear();
 
     for (std::uint32_t place = 0; place < lights.size(); ++place) {
@@ -7684,7 +6833,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     view.lightsCut = view.lightCandidates.size() - taken;
 
     // clang-format off
-    std::ranges::partial_sort(view.lightCandidates, view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& lhs, const LightCandidate& rhs) {
+    std::ranges::partial_sort(view.lightCandidates, view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const ViewState3D::LightCandidate& lhs, const ViewState3D::LightCandidate& rhs) {
         if (lhs.positional != rhs.positional) {
             return !lhs.positional;
         }
@@ -7706,17 +6855,17 @@ void Renderer3D::State::chooseLights(View& view) const {
 }
 
 // The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals, of its reflection probes and then of its grids of light probes, which take theirs once those gave them their light, follow those of its lights, and after them come the details of the lights that have any.
-void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
+void Renderer3D::State::writeLights(ViewState3D& view, std::size_t taken) const {
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     const math::Vec3 eye = view.camera.position;
-    const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
+    const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const ViewState3D::LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock3D& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
     block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
 
     view.lightRecords.assign(taken + view.decals.size() * kDecalRecords + view.reflectionProbes.size() * kReflectionProbeRecords + view.lightProbeGrids.size() * kLightProbeGridRecords, {});
     for (std::size_t index = 0; index < taken; ++index) {
-        const LightCandidate& candidate = view.lightCandidates[index];
+        const ViewState3D::LightCandidate& candidate = view.lightCandidates[index];
         const lighting3d::Light3D& light = lights[candidate.place];
         const math::Color color = light.getLinearColor();
         const float intensity = light.getStandardIntensity() * candidate.share;
@@ -7728,7 +6877,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     for (std::size_t index = 0; index < view.decals.size(); ++index) {
-        const DecalCandidate& candidate = view.decals[index];
+        const ViewState3D::DecalCandidate& candidate = view.decals[index];
         writeDecal(view.world->getDecals()[candidate.place].options, candidate.share, std::span(view.lightRecords).subspan(taken + index * kDecalRecords).first<kDecalRecords>());
     }
 
@@ -7743,12 +6892,12 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
     block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), static_cast<float>(view.lightProbeGrids.size()), static_cast<float>(view.number)};
     block.environment = {};
-    block.environmentTurn = getSkyTurn(math::Quat::identity());
+    block.environmentTurn = ViewState3D::getSkyTurn(math::Quat::identity());
     block.irradiance = {};
     if (view.environment) {
         const EnvironmentBaker3D::Bake& bake = *view.environment;
         block.environment = {bake.reflectionIntensity, static_cast<float>(bake.levels - 1), bake.ambient ? 1.0F : 0.0F, 0.0F};
-        block.environmentTurn = getSkyTurn(view.environmentRotation);
+        block.environmentTurn = ViewState3D::getSkyTurn(view.environmentRotation);
         block.irradiance = EnvironmentBaker3D::turnIrradiance(bake.irradiance, view.environmentRotation);
     }
 
@@ -7759,7 +6908,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 }
 
 // The fog of a view and its volumes glow around the strongest directional light that the view takes, which its candidates hold first.
-void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
+void Renderer3D::State::writeFog(ViewState3D& view, std::size_t globals) const {
     LightsBlock3D& block = view.lights;
     block.fogLight = {};
     block.fogNumbers = {};
@@ -7783,10 +6932,10 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     const auto candidates = std::span(view.lightCandidates).first(globals);
     // clang-format off
-    const auto sun = std::ranges::find_if(candidates, [lights](const LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
+    const auto sun = std::ranges::find_if(candidates, [lights](const ViewState3D::LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
     // clang-format on
     if (sun == candidates.end()) {
         return;
@@ -7800,7 +6949,7 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     block.fogVolumeSun = {lit.r * intensity, lit.g * intensity, lit.b * intensity, block.fogVolumeSun[3]};
 }
 
-void Renderer3D::State::writeFogOptions(View& view) {
+void Renderer3D::State::writeFogOptions(ViewState3D& view) {
     LightsBlock3D& block = view.lights;
     const lighting3d::Fog3D::Options& options = view.fog->getOptions();
     const bool linear = options.falloff == lighting3d::Fog3D::Falloff::Linear;
@@ -7814,7 +6963,7 @@ void Renderer3D::State::writeFogOptions(View& view) {
     block.fogVolumeNumbers[0] = options.volumetric ? 1.0F : 0.0F;
 }
 
-void Renderer3D::State::writeFogVolumes(View& view) {
+void Renderer3D::State::writeFogVolumes(ViewState3D& view) {
     LightsBlock3D& block = view.lights;
     block.fogVolumeSun = {0.0F, 0.0F, 0.0F, static_cast<float>(view.fogVolumes.size())};
     block.fogVolumeNumbers = {};
@@ -7864,7 +7013,7 @@ LightsBlock3D::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const ligh
 }
 
 // The air of an atmosphere lies over the surfaces of a view as it lies in its sky: the light of the sun and the moon that arrives at the eye, whether or not it dims their light on the surfaces, and the light that the air scattered before, whose mean over every direction the bake of the environment holds.
-void Renderer3D::State::writeAir(View& view) {
+void Renderer3D::State::writeAir(ViewState3D& view) {
     LightsBlock3D& block = view.lights;
     block.airGas = {};
     block.airHaze = {};
@@ -7872,7 +7021,7 @@ void Renderer3D::State::writeAir(View& view) {
     block.airScattered = {};
     block.airToward = {};
     block.airLight = {};
-    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
     if (!view.seesAir || !environment) {
         return;
     }
@@ -7899,14 +7048,14 @@ void Renderer3D::State::writeAir(View& view) {
 }
 
 // A volumetric fog and the volumes of fog of a view gather in a grid of the view the light that they scatter and that of the light probes in sight, and any other fog is a function of the ray alone. The volumes of a view without a volumetric fog reach as far in the grid as the farthest of them, at most as far as such a fog does by default. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
-void Renderer3D::State::planFog(View& view) {
+void Renderer3D::State::planFog(ViewState3D& view) {
     view.gathersFog = false;
     view.awaitsFog = false;
     const lighting3d::Fog3D::Options fog = view.fog ? view.fog->getOptions() : lighting3d::Fog3D::Options{};
     const bool volumetric = fog.volumetric && (fog.scattering > 0.0F || (fog.environment > 0.0F && !view.lightProbeGrids.empty()));
     // clang-format off
     const bool probed = !view.lightProbeGrids.empty();
-    const bool clouded = std::ranges::any_of(view.fogVolumes, [&view, probed](const BoxCandidate& candidate) {
+    const bool clouded = std::ranges::any_of(view.fogVolumes, [&view, probed](const ViewState3D::BoxCandidate& candidate) {
         const lighting3d::FogVolume3D& volume = view.world->getFogVolumes()[candidate.place].volume;
         return volume.scattering > 0.0F || (volume.environment > 0.0F && probed);
     });
@@ -7933,7 +7082,7 @@ void Renderer3D::State::planFog(View& view) {
     }
 
     const bool paired = view.eyeLayer == 0;
-    const View& second = paired ? views[*view.partner] : view;
+    const ViewState3D& second = paired ? views[*view.partner] : view;
     const std::array<FogGrid3D::Eye, 2> eyes{makeFogEye(view), makeFogEye(second)};
     const math::Mat4 clusters = paired ? view.groupProjection * view.group.getViewMatrix() : view.steadyProjection * view.viewMatrix;
     const FogGrid3D::Frame planned{
@@ -7958,10 +7107,10 @@ void Renderer3D::State::planFog(View& view) {
     stats.uploadedBytes += planned.eyes.size() * FogGrid3D::kEyeBlockSize;
 }
 
-float Renderer3D::State::getFogVolumesReach(const View& view) {
+float Renderer3D::State::getFogVolumesReach(const ViewState3D& view) {
     constexpr float kNearest = 1.0F;
     float reach = kNearest;
-    for (const BoxCandidate& candidate : view.fogVolumes) {
+    for (const ViewState3D::BoxCandidate& candidate : view.fogVolumes) {
         const lighting3d::FogVolume3D& volume = view.world->getFogVolumes()[candidate.place].volume;
         reach = std::max(reach, math::Vec3::distance(volume.position, view.camera.position) + volume.getReach());
     }
@@ -7969,13 +7118,13 @@ float Renderer3D::State::getFogVolumesReach(const View& view) {
     return std::min(reach, lighting3d::Fog3D::Options{}.volumetricDistance);
 }
 
-FogGrid3D::Eye Renderer3D::State::makeFogEye(const View& view) noexcept {
+FogGrid3D::Eye Renderer3D::State::makeFogEye(const ViewState3D& view) noexcept {
     return {.viewMatrix = view.viewMatrix, .projection = view.steadyProjection, .previousViewMatrix = view.previousViewMatrix, .previousProjection = view.previousSteadyProjection};
 }
 
 // The lights of the fog shine through the shadows of the view that leads the group.
-void Renderer3D::State::fillFog(const View& view) {
-    const View& leader = views[view.leader];
+void Renderer3D::State::fillFog(const ViewState3D& view) {
+    const ViewState3D& leader = views[view.leader];
     const gpu::Device::Image cookies = decalAtlas.getImage();
     view.fogGrid.fill(device, composer, *fogPrograms,
                       {
@@ -7993,12 +7142,12 @@ void Renderer3D::State::fillFog(const View& view) {
 }
 
 // Every program that knows the fog declares the block of the lights and, on the modern tier, the cells of its grid.
-void Renderer3D::State::bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const {
+void Renderer3D::State::bindLights(gpu::Device::Bindings& bindings, const ViewState3D& view, const graphics::Buffer& lights) const {
     bindings.uniformBuffers[SurfaceSlots3D::kLightsBlock] = {.buffer = lights.getGpuBuffer()};
     bindings.storageBuffers[SurfaceSlots3D::kFogStorage] = getFogCells(view);
 }
 
-gpu::Device::Buffer Renderer3D::State::getFogCells(const View& view) const noexcept {
+gpu::Device::Buffer Renderer3D::State::getFogCells(const ViewState3D& view) const noexcept {
     return view.gathersFog ? view.fogGrid.getCells() : noFogCells.getGpuBuffer();
 }
 
@@ -8009,7 +7158,7 @@ math::Vec3 Renderer3D::State::turnIntoView(const math::Mat4& view, math::Vec3 ve
 }
 
 // The first three directional, spot and point lights that the view takes in its order and that ask for contact shadows take the green, blue and alpha channels of the occlusion image in turn, where the effects of the view write them, and the fourth extra of each holds its channel.
-void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) const {
+void Renderer3D::State::assignContactShadows(ViewState3D& view, std::size_t taken) const {
     view.contactCount = 0;
     view.screenShadowsCut = 0;
     const bool written = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Green)) != 0;
@@ -8017,7 +7166,7 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
         if (!light.contactShadows || !light.canCastShadows()) {
@@ -8043,14 +7192,14 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
 }
 
 // The directional, spot and point lights that cast their shadows as volumes or onto a plane take the channels of the occlusion image that contact shadows leave, in the order of the view, or share the channel of their own contact shadows, so the first three lights of the view that take a channel cast them. The fourth extra of each holds its channel.
-void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const {
+void Renderer3D::State::assignScreenShadows(ViewState3D& view, std::size_t taken) const {
     view.screenShadowCount = 0;
     view.screenShadowsRefused = 0;
     if (view.comingLights != 0 && !view.lightTraits.screen) {
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     std::size_t channels = view.contactCount;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
@@ -8080,12 +7229,12 @@ void Renderer3D::State::assignScreenShadows(View& view, std::size_t taken) const
 }
 
 // The depth of a point along the camera is minus its z in the space of the view, the third row of the view matrix negated, and the motion of the G-buffer takes the matrix and the row of the frame before, that matrix with the jitter of this frame, so the motion holds no jitter. Logarithmic depth replaces the depth of clip space with one that is linear in that depth and meets the near and far values of the graphics API at the near and far planes, through the w of clip space that the projection gives each depth, so the view clips there for every projection.
-void Renderer3D::State::placeDepth(View& view) const {
+void Renderer3D::State::placeDepth(ViewState3D& view) const {
     const std::array<float, 16>& matrix = view.viewMatrix.values;
     const std::array<float, 16>& previous = view.previousViewMatrix.values;
     view.block.viewProjection = view.viewProjection.values;
     view.block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
-    view.block.previousViewProjection = (applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * view.previousViewMatrix).values;
+    view.block.previousViewProjection = (ViewState3D::applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * view.previousViewMatrix).values;
     view.block.previousDepthRow = {-previous[2], -previous[6], -previous[10], -previous[14]};
     const bool parallel = view.camera.projection == Camera3D::Projection::Orthographic;
     view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), getViewPixelsPerPoint(view), parallel ? 1.0F : 0.0F};
@@ -8126,7 +7275,7 @@ void Renderer3D::State::placeDepth(View& view) const {
 }
 
 // The frame thread owns the buffers and the programs of the GPU, so it makes them and asks whether they compiled before the views choose their lights on the workers.
-void Renderer3D::State::prepareLightCulling(View& view) {
+void Renderer3D::State::prepareLightCulling(ViewState3D& view) {
     view.culledLights = false;
     if (!computesClusters || view.picks) {
         return;
@@ -8139,8 +7288,8 @@ void Renderer3D::State::prepareLightCulling(View& view) {
     view.culledLights = view.lightCulling->isReady();
 }
 
-void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
+void Renderer3D::State::buildClusters(ViewState3D& view, std::size_t globals, std::size_t taken) const {
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     view.clusterLights.clear();
     for (std::size_t index = globals; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
@@ -8185,7 +7334,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
 }
 
 // Every view writes the block of its lights, which the programs of its surfaces declare, a view that picks included, whose surfaces take no light.
-void Renderer3D::State::prepareLightBuffers(View& view) {
+void Renderer3D::State::prepareLightBuffers(ViewState3D& view) {
     if (deviceSupport.getTier() == Tier3D::Modern && !noFogCells.isValid()) {
         constexpr std::array<std::uint32_t, 4> kNoCells{};
         noFogCells = device.createBuffer(std::as_bytes(std::span(kNoCells)), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-fog3d-none"});
@@ -8207,7 +7356,7 @@ void Renderer3D::State::prepareLightBuffers(View& view) {
 }
 
 // The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals, reflection probes and grids of light probes of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
-void Renderer3D::State::prepareClusters(View& view) {
+void Renderer3D::State::prepareClusters(ViewState3D& view) {
     const bool storage = deviceSupport.getTier() == Tier3D::Modern;
     bool made = false;
 
@@ -8289,7 +7438,7 @@ void Renderer3D::State::prepareClusters(View& view) {
 }
 
 // The records of the lights of a view become the ones it holds, and on the portable tier they also fill the first rows of the texels of its data image, with zeros after the last one. This returns the count of the rows of texels that the records take.
-int Renderer3D::State::writeLightRecords(View& view) {
+int Renderer3D::State::writeLightRecords(ViewState3D& view) {
     view.writtenRecords = view.lightRecords;
     const std::span<const std::byte> bytes = std::as_bytes(std::span(view.writtenRecords));
     stats.uploadedBytes += bytes.size();
@@ -8306,7 +7455,7 @@ int Renderer3D::State::writeLightRecords(View& view) {
 }
 
 // The profiles of the world of a view become the ones it holds, their samples one after another with zeros after the last one, which on the portable tier also fill the rows of the data image before the records.
-void Renderer3D::State::writeLightProfiles(View& view) {
+void Renderer3D::State::writeLightProfiles(ViewState3D& view) {
     const std::span<const lighting3d::LightProfile3D> profiles = view.world->getLightProfiles();
     view.writtenProfiles.assign(profiles.begin(), profiles.end());
     view.profileSamples.assign(kProfilesVectors * 4, 0.0F);
@@ -8323,7 +7472,7 @@ void Renderer3D::State::writeLightProfiles(View& view) {
 }
 
 // The words of the clusters fill the rows of texels under the records, two words in a texel as the floats of their lower and upper halves, with zeros after the last one, and this returns the count of those rows.
-int Renderer3D::State::writeClusterHalves(View& view, int rows) {
+int Renderer3D::State::writeClusterHalves(ViewState3D& view, int rows) {
     const std::span<const std::uint16_t> halves = view.clusters.getHalves();
     const int texelRows = (rows + 1) / 2;
     const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows + kProfileRows + kLightRows) * kLightRowFloats);
@@ -8336,9 +7485,9 @@ int Renderer3D::State::writeClusterHalves(View& view, int rows) {
 }
 
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
-void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
-    const Camera3D& sight = getSightCamera(view);
+void Renderer3D::State::planShadows(ViewState3D& view, std::size_t taken) const {
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const Camera3D& sight = ViewState3D::getSightCamera(view);
     planner.begin(view.shadows, sight, getPlannedQuality(view).shadows, getShadowShares(view));
     view.shadowLights = 0;
     view.shadowsCut = 0;
@@ -8386,8 +7535,8 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
 void Renderer3D::State::cacheShadows() {
     shadowCache.begin(quality.shadows);
     for (std::size_t index = 0; index < viewCount; ++index) {
-        View& view = views[index];
-        const std::span<const lighting3d::Light3D> lights = getLights(view);
+        ViewState3D& view = views[index];
+        const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
         for (ShadowPlanner3D::Request& request : view.shadows.requests) {
             const lighting3d::Light3D& light = lights[request.light];
             request.entry = shadowCache.request({.world = view.world.get(), .light = request.light, .face = request.face}, light, view.buffer, request.texels, light.shadowMapSize ? 1.0F : view.shadows.shares.local);
@@ -8407,7 +7556,7 @@ void Renderer3D::State::cacheShadows() {
     // A light whose tiles found no room lights without shadows in the view that planned it and in the views of its group, which took its lights. The digest of a tile, which changes with its casters, joins the digests of the views that read it, so a view stops holding still when its shadows draw again.
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < viewCount; ++index) {
-        View& view = views[index];
+        ViewState3D& view = views[index];
         std::optional<std::size_t> cut;
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
             if (request.entry) {
@@ -8415,7 +7564,7 @@ void Renderer3D::State::cacheShadows() {
                 ShadowPlanner3D::setSlot(view.shadows.block, request.slot, entry.slot);
                 for (std::size_t other = 0; other < viewCount; ++other) {
                     if (views[other].leader == index) {
-                        views[other].digest = fold(views[other].digest, entry.digest);
+                        views[other].digest = ViewState3D::fold(views[other].digest, entry.digest);
                     }
                 }
 
@@ -8509,7 +7658,7 @@ void Renderer3D::State::resizeShadows() {
 
 // The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, one without half floats that it filters softens the shadows of its lights by the percentage-closer filter alone, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
 void Renderer3D::State::prepareShadows() {
-    const bool planned = std::ranges::any_of(std::span(views).first(viewCount), [](const View& view) { return view.shadows.hasTiles(); });
+    const bool planned = std::ranges::any_of(std::span(views).first(viewCount), [](const ViewState3D& view) { return view.shadows.hasTiles(); });
     if (planned && !shadowAtlas.isValid()) {
         shadowAtlas = device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
         prepareShadowSampler();
@@ -8530,7 +7679,7 @@ void Renderer3D::State::noteShadows() {
     std::size_t translucent = 0;
     std::size_t caustics = 0;
     for (std::size_t index = 0; index < viewCount; ++index) {
-        const View& view = views[index];
+        const ViewState3D& view = views[index];
         if (view.leader != index) {
             continue;
         }
@@ -9106,7 +8255,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
 }
 
 // The tasks take the storage buffers of their records and their places once the frame wrote them.
-void Renderer3D::State::writeCulling(View& view) {
+void Renderer3D::State::writeCulling(ViewState3D& view) {
     RecordStream3D& stream = view.stream;
     const WorldBuffer& buffer = buffers[view.buffer];
     for (InstanceCulling3D::Task& task : stream.culling.getTasks()) {
@@ -9137,7 +8286,7 @@ gpu::Device::Pipeline Renderer3D::State::getCullingPipeline(CullingProgram progr
 }
 
 // The first view that draws from a stream culls the copies of its draws and of the cascades of its shadows by their planes, before the shadows draw, and the surfaces that hide copies draw their depth for the pyramid that the other copies ask. A pass of two views draws every copy, since the copies of a pass follow the arguments of its draws alone.
-void Renderer3D::State::cullCopies(View& view) {
+void Renderer3D::State::cullCopies(ViewState3D& view) {
     InstanceCulling3D& culling = views[view.leader].stream.culling;
     if (culling.getTasks().empty()) {
         return;
@@ -9146,7 +8295,7 @@ void Renderer3D::State::cullCopies(View& view) {
     composer.pushDebugGroup("haylen-culling3d");
 
     if (culling.has(InstanceCulling3D::Test::Planes)) {
-        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = getCullingPipeline(CullingProgram::Frustum), .castsOnly = getViews(view) == 2});
+        stats.testedCopies += culling.dispatch(device, composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = getCullingPipeline(CullingProgram::Frustum), .castsOnly = ViewState3D::getViews(view) == 2});
     }
 
     if (culling.has(InstanceCulling3D::Test::Occluders)) {
@@ -9158,7 +8307,7 @@ void Renderer3D::State::cullCopies(View& view) {
 }
 
 // The occluders draw their depth through the caster variants of their surface shaders with the projection of the view, whose jitter their copies draw through too.
-void Renderer3D::State::drawPyramid(View& view) {
+void Renderer3D::State::drawPyramid(ViewState3D& view) {
     view.pyramid.prepare(device, view.width, view.height, deviceSupport.getDepthFormat(), depth.reversedDepth);
     const gpu::Device::DepthStencilAttachment attachment{.image = view.pyramid.getImage(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
     composer.beginPass({.depthStencil = attachment, .label = "haylen-occluders3d-pass"});
@@ -9193,9 +8342,9 @@ void Renderer3D::State::preskinCasters() {
 }
 
 // The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, the cascades of soft shadows then build their pyramids, a cascade of moments draws its moments, blurs them into its tile of the atlas of the moments and draws its part of the transmittance map while its moments wait in the images of its side, and then the transparent casters of the cascades of depths draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
-void Renderer3D::State::drawShadows(View& view) {
+void Renderer3D::State::drawShadows(ViewState3D& view) {
     drawLocalShadows();
-    const View& leader = views[view.leader];
+    const ViewState3D& leader = views[view.leader];
     const ShadowPlanner3D::Plan& plan = leader.shadows;
     if (plan.cascadeCount == 0 || shadowsHeld == view.leader + 1) {
         return;
@@ -9207,7 +8356,7 @@ void Renderer3D::State::drawShadows(View& view) {
     cascadesWait = pipelineWaits.getCount() > waited;
 }
 
-void Renderer3D::State::drawCascades(const View& leader) {
+void Renderer3D::State::drawCascades(const ViewState3D& leader) {
     const ShadowPlanner3D::Plan& plan = leader.shadows;
     if (isMoments(plan.cascades[0].filter)) {
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
@@ -9247,7 +8396,7 @@ void Renderer3D::State::drawCascades(const View& leader) {
 }
 
 // The cascades with transparent casters draw their parts of the transmittance map in one pass that keeps the tiles of spot and point lights there.
-void Renderer3D::State::drawCascadeTransmittance(const View& leader) {
+void Renderer3D::State::drawCascadeTransmittance(const ViewState3D& leader) {
     const ShadowPlanner3D::Plan& plan = leader.shadows;
     const bool transparent = std::ranges::any_of(std::span(plan.cascades.data(), plan.cascadeCount), [](const ShadowPlanner3D::Tile& tile) { return !tile.transparent.empty(); });
     if (!transparent) {
@@ -9267,7 +8416,7 @@ void Renderer3D::State::drawCascadeTransmittance(const View& leader) {
 }
 
 // A view whose destination is a render target with a depth attachment that outlives its passes writes the depth of its opaque and masked surfaces there, in its area and its scissor, through the caster variants of their surface shaders with the projection of its camera without the jitter of its antialiasing, so later passes and draws read the depth of what the target shows. The first view of the frame that writes into the target clears its depth, the nearest surface of the views that cover a pixel keeps its depth there, and a target with several samples resolves its depth into its depth texture after each view. A surface whose shader draws no depth alone, such as a sky, leaves none there.
-void Renderer3D::State::drawTargetDepth(const View& view) {
+void Renderer3D::State::drawTargetDepth(const ViewState3D& view) {
     if (!view.depthTarget.isValid()) {
         return;
     }
@@ -9326,7 +8475,7 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
 }
 
 // The first view of a frame into a target replaces what the frame before recorded, and the later ones widen the distances that the record spans. The records of targets that no longer exist leave.
-void Renderer3D::State::recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest) {
+void Renderer3D::State::recordTargetDepth(const ViewState3D& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest) {
     std::erase_if(targetDepthRecords, [](const TargetDepth& record) { return record.target.expired(); });
     auto found = std::ranges::find_if(targetDepthRecords, [&](const TargetDepth& record) { return record.target.lock() == target.getResource(); });
     if (found == targetDepthRecords.end()) {
@@ -9475,7 +8624,7 @@ void Renderer3D::State::clearTile(const math::Rect2D& pixels) {
 }
 
 // Draws the casters of a tile with the projection of its light, into its tile of the atlas, or into the image of the moments of its side, where the casters write the moments of their depths.
-void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream, bool moments) {
+void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream, bool moments) {
     gpu::Device& gpu = device.getGpu();
     const float side = planner.getLayerPixels(tile.pixels).width;
     const math::Rect2D pixels = moments ? math::Rect2D{0.0F, 0.0F, side, side} : tile.pixels;
@@ -9495,7 +8644,7 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
 }
 
 // The transparent casters of a tile draw into its part of the transmittance map, at its pixels there, which clears to white and the farthest depth first: each multiplies the colors there by the light it lets through and keeps the depth of the nearest one.
-void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream) {
+void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream) {
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     gpu.applyViewport(pixels);
@@ -9527,7 +8676,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
 }
 
 // The parts of the transmittance map of a tile of a variance filter draw in a pass of their own right after its moments, which the next tile of its side draws over.
-void Renderer3D::State::drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream) {
+void Renderer3D::State::drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream) {
     if (tile.transparent.empty()) {
         return;
     }
@@ -9600,7 +8749,7 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& 
 }
 
 // The casters of a world that prepares compile for every kind of shadow map that its lights in sight draw, wherever the casters stand, and for the depth of the occluders of a view that hides copies, with the programs that cull them.
-void Renderer3D::State::prepareCasters(const View& view) {
+void Renderer3D::State::prepareCasters(const ViewState3D& view) {
     bool depths = false;
     bool moments = false;
     const auto take = [&](lighting3d::Light3D::ShadowFilter filter) { (isMoments(filter) ? moments : depths) = true; };
@@ -9631,7 +8780,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
     }
 
     bool transmits = false;
-    for (const PreparedInstance& prepared : view.prepared) {
+    for (const ViewState3D::PreparedInstance& prepared : view.prepared) {
         const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[prepared.place].getSubmeshes(prepared.level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = getMaterial(instances.materials[prepared.place], submeshes[submesh].material);
@@ -9657,7 +8806,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
                     prepareCaster(shadow, caster);
                 }
 
-                if (hides && getDrawQueue(material) == DrawItem3D::Queue::Opaque && !isUntoned(material) && material.hasCaster() && writesDepth(material.getOptions())) {
+                if (hides && getDrawQueue(material) == DrawItem3D::Queue::Opaque && !ViewState3D::isUntoned(material) && material.hasCaster() && writesDepth(material.getOptions())) {
                     prepareCaster(occluder, caster);
                 }
             }
@@ -9743,7 +8892,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion() || pass.applied.clips != caster.clips) {
         const MeshState3D::AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&getSightCamera(*pass.view), pass.instances, caster.place, material);
+        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(*pass.view), pass.instances, caster.place, material);
         const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
         applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {AppliedState3D::kEveryLayer, true}, pass.ray);
         pass.applied.material = &material;
@@ -9756,7 +8905,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
 }
 
 // The moments of a tile draw at its side in the layers of the light into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
-void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const View& view, const RecordStream3D& stream) {
+void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream) {
     const math::Rect2D placed = planner.getLayerPixels(tile.pixels);
     const int side = static_cast<int>(placed.width);
     const MomentsScratch& scratch = getMomentsScratch(side);
@@ -9978,8 +9127,8 @@ MeshState3D::AlphaDraw Renderer3D::State::getCasterAlphaDraw(const Material3D::O
 }
 
 // The opaque and masked surfaces of a view whose camera names effects draw their normals, their roughness and their depth into its G-buffer, one sample each, with their motion where the effects read it, before the effects read them. The draws of the view sort the blended surfaces last, and the G-buffer stops at the first of them. The depth images take turns, so the depth of the frame before stays.
-void Renderer3D::State::drawSurfaces(View& view) {
-    if (!drawsGBuffer(view)) {
+void Renderer3D::State::drawSurfaces(ViewState3D& view) {
+    if (!ViewState3D::drawsGBuffer(view)) {
         return;
     }
 
@@ -9994,13 +9143,13 @@ void Renderer3D::State::drawSurfaces(View& view) {
         {.image = view.motion.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()},
     }};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
-    composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, getViewBits(view) | (moving ? SurfaceBits3D::kMotionBit : 0U), false);
+    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view) | (moving ? SurfaceBits3D::kMotionBit : 0U), false);
     if (moving) {
         drawSkyMotion(view);
     }
@@ -10008,7 +9157,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
 }
 
 // Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth and those that test a stencil, which the pass of the view fills in the order of its draws. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
-void Renderer3D::State::drawDepthSurfaces(const View& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
+void Renderer3D::State::drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     if (!prepass) {
@@ -10023,11 +9172,11 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, DrawItem3D::Queue la
             break;
         }
 
-        if ((isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
+        if ((ViewState3D::isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
             continue;
         }
 
-        if (pathsOnly && !showsPaths(view, draw, material)) {
+        if (pathsOnly && !ViewState3D::showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -10035,8 +9184,8 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, DrawItem3D::Queue la
     }
 }
 
-void Renderer3D::State::drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied) {
-    const bool joins = getViews(view) == 1;
+void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied) {
+    const bool joins = ViewState3D::getViews(view) == 1;
     if (joins && draw.follows) {
         return;
     }
@@ -10109,7 +9258,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const DrawItem3D& dra
     drawRange(getStream(view), draw, *range, copies, joins);
 }
 
-std::uint64_t Renderer3D::State::followMotion(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits) {
+std::uint64_t Renderer3D::State::followMotion(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits) {
     if (std::ranges::find(followedMeshes, mesh) == followedMeshes.end()) {
         followedMeshes.push_back(mesh);
     }
@@ -10148,7 +9297,7 @@ void Renderer3D::State::endMotion() noexcept {
 }
 
 // The outlined instances of a view draw their mask one instance at a time, each with the style of its outline, after the view culled and sorted its draws, and the view keeps the part of its image that they reach, so the search and the edge stay inside it. The mask compares its surfaces with the depth of the G-buffer, so a device that samples no depth image draws no outline.
-void Renderer3D::State::collectOutlines(View& view) {
+void Renderer3D::State::collectOutlines(ViewState3D& view) {
     view.outlineDraws.clear();
     view.outlineStyles.clear();
     view.outline.begin();
@@ -10188,7 +9337,7 @@ void Renderer3D::State::collectOutlines(View& view) {
 
             view.outlineDraws.push_back(takeCopy(draw, instances, member, place));
             view.outlineStyles.push_back(view.outline.addStyle(*outline));
-            const math::Rect2D reach = getPixelBounds(steady, instances.bounds[place], view.width, view.height);
+            const math::Rect2D reach = ViewState3D::getPixelBounds(steady, instances.bounds[place], view.width, view.height);
             if (!reach.isEmpty()) {
                 view.outline.addBounds(reach);
             }
@@ -10196,36 +9345,13 @@ void Renderer3D::State::collectOutlines(View& view) {
     }
 }
 
-// The rectangle in pixels from the top-left corner of the view that holds the box around the sphere, or the whole view when a corner of the box lies behind the camera.
-math::Rect2D Renderer3D::State::getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept {
-    const math::Rect2D whole{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
-    math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-    math::Vec2 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
-    for (int corner = 0; corner < 8; ++corner) {
-        const math::Vec3 offset{(corner & 1) != 0 ? sphere.radius : -sphere.radius, (corner & 2) != 0 ? sphere.radius : -sphere.radius, (corner & 4) != 0 ? sphere.radius : -sphere.radius};
-        const math::Vec3 point = sphere.center + offset;
-        const math::Vec4 clip = viewProjection * math::Vec4::fromVec3(point, 1.0F);
-        if (clip.w <= 0.0F) {
-            return whole;
-        }
-
-        const math::Vec2 device{clip.x / clip.w, clip.y / clip.w};
-        low = {std::min(low.x, device.x), std::min(low.y, device.y)};
-        high = {std::max(high.x, device.x), std::max(high.y, device.y)};
-    }
-
-    const math::Vec2 topLeft{(low.x * 0.5F + 0.5F) * whole.width, (0.5F - high.y * 0.5F) * whole.height};
-    const math::Vec2 bottomRight{(high.x * 0.5F + 0.5F) * whole.width, (0.5F - low.y * 0.5F) * whole.height};
-    return math::Rect2D::fromMinMax(topLeft, bottomRight).intersection(whole);
-}
-
 // The widths of outlines and contours are in points of the screen, and a view drawn at a resolution scale has fewer pixels in each of them.
-float Renderer3D::State::getViewPixelsPerPoint(const View& view) const noexcept {
+float Renderer3D::State::getViewPixelsPerPoint(const ViewState3D& view) const noexcept {
     return pixelsPerPoint * static_cast<float>(view.width) / static_cast<float>(view.areaWidth);
 }
 
 // A view without outlines keeps none of their images, nor does the second eye of a pair whose first eye draws the outlines of both. The mask takes the samples of the view where the device draws them in its format, so the outline meets the smoothed edge of the instance.
-void Renderer3D::State::prepareOutlines(View& view) {
+void Renderer3D::State::prepareOutlines(ViewState3D& view) {
     if (view.outlineDraws.empty() || view.eyeLayer == 1) {
         view.outline.release();
         return;
@@ -10236,18 +9362,18 @@ void Renderer3D::State::prepareOutlines(View& view) {
     }
 
     const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
-    view.outline.prepare(device, view.width, view.height, samples, getViews(view), getMaskDepthFormat(view));
+    view.outline.prepare(device, view.width, view.height, samples, ViewState3D::getViews(view), getMaskDepthFormat(view));
 }
 
 // The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample. The first eye of a pair that draws in one pass of two views draws the mask of both eyes at once.
-void Renderer3D::State::drawOutlines(View& view) {
+void Renderer3D::State::drawOutlines(ViewState3D& view) {
     if (view.outlineDraws.empty()) {
         return;
     }
 
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color = view.outline.getMask().getColorAttachment();
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask", .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -10266,7 +9392,7 @@ void Renderer3D::State::drawOutlines(View& view) {
 }
 
 // The masks draw through the projections of the frame with the jitter of the antialiasing of the view or without it, for both eyes of a pair that draws in one pass of two views.
-Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bool jittered) const {
+Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const ViewState3D& view, bool jittered) const {
     MaskView mask{.block = view.block, .eyes = {}, .stereo = false, .depth = view.surfaceDepths[view.depthIndex].get()};
     const math::Mat4& projection = jittered ? view.projection : view.steadyProjection;
     mask.block.viewProjection = (projection * view.viewMatrix).values;
@@ -10274,7 +9400,7 @@ Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bo
         return mask;
     }
 
-    const View& second = views[*view.partner];
+    const ViewState3D& second = views[*view.partner];
     const math::Mat4& secondProjection = jittered ? second.projection : second.steadyProjection;
     mask.eyes = view.stereoBlock;
     mask.eyes.viewProjection[0] = mask.block.viewProjection;
@@ -10290,13 +9416,13 @@ DrawItem3D Renderer3D::State::takeCopy(const DrawItem3D& draw, const RenderWorld
 }
 
 // A pick cuts a blended surface of the standard material by its alpha, which only the variants that cut a masked surface read from its textures and the colors of its mesh.
-std::uint64_t Renderer3D::State::getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept {
+std::uint64_t Renderer3D::State::getMaskBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept {
     const bool cuts = ink.texel != MaskInk3D::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | getViewBits(view);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | ViewState3D::getViewBits(view);
 }
 
-gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples) {
+gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const ViewState3D& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
     const Material3D& material = getPartedMaterial(view, instances, draw);
@@ -10304,22 +9430,22 @@ gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const
 }
 
 // The masks of a view hold a stencil beside their depth for its caps, and the image of the picks holds one on every device that has the format. The surfaces of a mask test the nearest depth, whatever their materials test.
-bool Renderer3D::State::masksStencil(const View& view) const noexcept {
+bool Renderer3D::State::masksStencil(const ViewState3D& view) const noexcept {
     return view.picks ? deviceSupport.getStencilDepthFormat().has_value() : !view.capDraws.empty() && view.debugView == DebugView3D::None;
 }
 
-gpu::Device::PixelFormat Renderer3D::State::getMaskDepthFormat(const View& view) const noexcept {
+gpu::Device::PixelFormat Renderer3D::State::getMaskDepthFormat(const ViewState3D& view) const noexcept {
     return masksStencil(view) ? *deviceSupport.getStencilDepthFormat() : deviceSupport.getDepthFormat();
 }
 
-RenderState3D Renderer3D::State::getMaskState(const View& view, const DrawItem3D& draw) const noexcept {
+RenderState3D Renderer3D::State::getMaskState(const ViewState3D& view, const DrawItem3D& draw) const noexcept {
     RenderState3D render = isCap(draw) ? getCapState(draw) : RenderState3D{};
     render.stencilDepth = masksStencil(view);
     return render;
 }
 
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
-void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied) {
+void Renderer3D::State::drawMaskSurface(const ViewState3D& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
@@ -10403,7 +9529,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         applied.clips = draw.clips;
     }
 
-    drawIndices(*range, copies, getViews(view) == 1);
+    drawIndices(*range, copies, ViewState3D::getViews(view) == 1);
     countDraw(static_cast<std::size_t>(copies) * (range->count / (lines ? 6 : 3)));
 }
 
@@ -10449,7 +9575,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
 }
 
 // Effects that name the same layers and stencil share one mask, apart from the effects of the scene, whose mask follows the jitter of the frame, as their light does. A frame that draws the masks of the frame before allocates nothing.
-void Renderer3D::State::collectPostMasks(View& view) {
+void Renderer3D::State::collectPostMasks(ViewState3D& view) {
     view.postMaskCount = 0;
     view.postMaskOfEffect.assign(view.postEntries.size(), kNoMask);
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -10462,7 +9588,7 @@ void Renderer3D::State::collectPostMasks(View& view) {
 
         const bool jittered = view.postEffects[index]->getStage() == PostEffect3D::Stage::Scene;
         const auto kept = std::span(view.postMasks.data(), view.postMaskCount);
-        const auto same = std::ranges::find_if(kept, [&](const PostMaskPass& pass) { return pass.layers == mask->layers && pass.stencil == mask->stencil && pass.jittered == jittered; });
+        const auto same = std::ranges::find_if(kept, [&](const ViewState3D::PostMaskPass& pass) { return pass.layers == mask->layers && pass.stencil == mask->stencil && pass.jittered == jittered; });
         if (same != kept.end()) {
             view.postMaskOfEffect[index] = static_cast<std::size_t>(same - kept.begin());
             continue;
@@ -10472,7 +9598,7 @@ void Renderer3D::State::collectPostMasks(View& view) {
             view.postMasks.emplace_back();
         }
 
-        PostMaskPass& pass = view.postMasks[view.postMaskCount];
+        ViewState3D::PostMaskPass& pass = view.postMasks[view.postMaskCount];
         pass.layers = mask->layers;
         pass.stencil = mask->stencil;
         pass.jittered = jittered;
@@ -10507,11 +9633,11 @@ void Renderer3D::State::collectPostMasks(View& view) {
 }
 
 // Each mask takes the samples of the view where the device draws them in the format of masks, so its edges keep the antialiasing of the view, and a layer for each eye of a pair that draws in one pass of two views. The masks that the frame does not use let go of their images, as do those of the second eye of such a pair, whose first eye draws the masks of both.
-void Renderer3D::State::preparePostMasks(View& view) {
+void Renderer3D::State::preparePostMasks(ViewState3D& view) {
     const int samples = deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
         if (index < view.postMaskCount && view.eyeLayer != 1) {
-            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), getMaskDepthFormat(view));
+            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, ViewState3D::getViews(view), getMaskDepthFormat(view));
         } else {
             view.postMasks[index].mask.release();
         }
@@ -10570,7 +9696,7 @@ void Renderer3D::State::takeDebugCamera(Camera3D& target, const Camera3D& given)
     target.background = {};
 }
 
-void Renderer3D::State::prepareDebugView(View& view) {
+void Renderer3D::State::prepareDebugView(ViewState3D& view) {
     if (view.debugView != DebugView3D::None && !debugViewShader) {
         debugViewShader = shaders.get("inspect3d");
     }
@@ -10598,7 +9724,7 @@ void Renderer3D::State::prepareDebugView(View& view) {
 }
 
 // A debug view covers the image of the view with one triangle that reads the G-buffer, the lists of the lights, and the values or the mask that the surfaces drew.
-void Renderer3D::State::drawDebugView(View& view) {
+void Renderer3D::State::drawDebugView(ViewState3D& view) {
     if (view.debugMask.getImage().isValid()) {
         drawDebugMask(view);
     } else if (view.debugValues.isValid()) {
@@ -10650,7 +9776,7 @@ void Renderer3D::State::drawDebugView(View& view) {
 }
 
 // The surfaces of the G-buffer draw their values only where the depth that they wrote is the one that stayed, so what their alpha cuts away and what other surfaces hide keeps the value of the surface in sight. The base color shows the blended surfaces and the overlays over them too, as the view does.
-void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image values) {
+void Renderer3D::State::drawDebugValues(const ViewState3D& view, gpu::Device::Image values) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = values, .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
@@ -10703,7 +9829,7 @@ void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image val
 }
 
 // The layers of the surfaces draw through the projection of the G-buffer, whose depth tells the edges in sight from the hidden ones, and every pass of a material counts as a layer of its own.
-void Renderer3D::State::drawDebugMask(View& view) {
+void Renderer3D::State::drawDebugMask(ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color = view.debugMask.getColorAttachment();
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.debugMask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-debug3d-mask"});
@@ -10733,7 +9859,7 @@ void Renderer3D::State::drawDebugMask(View& view) {
 }
 
 // A surface shader of the app gives its base color through its variant without light, where it has one, and no other value.
-const Material3D* Renderer3D::State::findSubstitute(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material) {
+const Material3D* Renderer3D::State::findSubstitute(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material) {
     const Material3D* const substitute = substitutes.find(material, mesh, view.debugView, shaders.get("values3d"), frame);
     if (!material.hasShader()) {
         return substitute;
@@ -10772,7 +9898,7 @@ bool Renderer3D::State::hasVariant(const graphics::Shader& shader, std::uint64_t
 }
 
 // The surfaces of a shader of the app reach a debug view through a variant of the feature, and through one without light for the base color, while the other values come from the standard material alone. The bake of an impostor asked for the variants that it needs before it started.
-void Renderer3D::State::noteDebugShader(const View& view, const graphics::Shader& shader, std::string_view feature) {
+void Renderer3D::State::noteDebugShader(const ViewState3D& view, const graphics::Shader& shader, std::string_view feature) {
     if (view.impostor) {
         return;
     }
@@ -10795,13 +9921,13 @@ void Renderer3D::State::noteDebugShader(const View& view, const graphics::Shader
 }
 
 // The masks draw after the G-buffer, whose depth tells the surfaces of a mask in sight from those that other surfaces hide.
-void Renderer3D::State::drawPostMasks(View& view) {
+void Renderer3D::State::drawPostMasks(ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     for (std::size_t index = 0; index < view.postMaskCount; ++index) {
-        const PostMaskPass& pass = view.postMasks[index];
+        const ViewState3D::PostMaskPass& pass = view.postMasks[index];
         const gpu::Device::ColorAttachment color = pass.mask.getColorAttachment();
-        composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask", .views = getViews(view)});
+        composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask", .views = ViewState3D::getViews(view)});
         ++stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
@@ -10821,7 +9947,7 @@ void Renderer3D::State::drawPostMasks(View& view) {
 }
 
 // The clouds of a mask cover it by their alpha over its surfaces, seen where no surface of the G-buffer hides their splats, through the projection of the mask.
-void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pass) {
+void Renderer3D::State::drawMaskClouds(const ViewState3D& view, const ViewState3D::PostMaskPass& pass) {
     if (view.splatDraws == 0) {
         return;
     }
@@ -10830,7 +9956,7 @@ void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pas
     if (!pass.jittered) {
         look.eyes[0].viewProjection = view.steadyProjection * view.viewMatrix;
         if (view.eyeLayer == 0) {
-            const View& second = views[*view.partner];
+            const ViewState3D& second = views[*view.partner];
             look.eyes[1].viewProjection = second.steadyProjection * second.viewMatrix;
         }
     }
@@ -10845,17 +9971,17 @@ void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pas
 }
 
 // The mix writes into the image of the stage, of the light or of the added light, that neither the light before the effect nor its result holds, for both eyes at once in a pass of two views.
-gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after) {
+gpu::Device::Image Renderer3D::State::mixPostMask(const ViewState3D& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after) {
     if (!maskShader) {
         maskShader = shaders.get("mask3d");
         maskShader->prepare(device);
     }
 
-    const StepImages::Shape& shape = getStageImages(view, view.postEffects[index]->getStage()).shape;
+    const ViewState3D::StepImages::Shape& shape = ViewState3D::getStageImages(view, view.postEffects[index]->getStage()).shape;
     const auto spare = std::ranges::find_if(images, [&](const graphics::GpuObject<gpu::Device::Image>& image) { return image.get() != before && image.get() != after; });
     const gpu::Device::Image target = spare->get();
 
-    const PostMaskPass& pass = view.postMasks[view.postMaskOfEffect[index]];
+    const ViewState3D::PostMaskPass& pass = view.postMasks[view.postMaskOfEffect[index]];
     const MaskBlock block{.settings = {view.postEntries[index]->mask->invert ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
     gpu::Device::Bindings bindings;
     bindings.textures[0] = before;
@@ -10864,7 +9990,7 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const int layers = getViews(view);
+    const int layers = ViewState3D::getViews(view);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *maskShader, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, shape.width, shape.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
@@ -10941,7 +10067,7 @@ std::array<float, 4> Renderer3D::State::makeTangents(const Camera3D::Edges& edge
 // The first eye takes the left half of the view, and each eye joins the frame as a view of an image of its own and an entry that bends the image against its lens.
 void Renderer3D::State::drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options) {
     const math::Rect2D& area = placed.area;
-    const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
+    const math::Rect2D shown = camera.scissor ? ViewState3D::placePart(*camera.scissor, destination).intersection(area) : area;
     const math::Rect2D first{area.x, area.y, std::round(area.width * 0.5F), area.height};
     const math::Rect2D second{first.getRight(), area.y, std::max(1.0F, area.width - first.width), area.height};
     const bool swapped = camera.stereo->swapEyes;
@@ -10976,7 +10102,7 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     through.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
-    const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = getWithout(options)};
+    const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options)};
     captureInto(image, math::Color::black(), [&] { composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
 
     draw.image = image;
@@ -11028,7 +10154,7 @@ gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shad
 }
 
 // A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image draws those lights without shadows.
-void Renderer3D::State::prepareScreenShadows(View& view) {
+void Renderer3D::State::prepareScreenShadows(ViewState3D& view) {
     degradations.add(Degradation3D::Kind::ScreenShadows, view.screenShadowsRefused, deviceSupport.getReason(Degradation3D::Kind::ScreenShadows));
     degradations.add(Degradation3D::Kind::ScreenShadowsCut, view.screenShadowsCut, "The contact shadows, the shadow volumes and the planar shadows of the lights of a 3D view share three channels of one image, so the lights past them cast none of these.");
     if (view.screenShadowCount == 0) {
@@ -11036,11 +10162,11 @@ void Renderer3D::State::prepareScreenShadows(View& view) {
         return;
     }
 
-    view.screenStencil.prepare(device, view.width, view.height, *deviceSupport.getScreenStencilFormat(), getViews(view));
+    view.screenStencil.prepare(device, view.width, view.height, *deviceSupport.getScreenStencilFormat(), ViewState3D::getViews(view));
 }
 
 // The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
-void Renderer3D::State::drawScreenShadows(View& view) {
+void Renderer3D::State::drawScreenShadows(ViewState3D& view) {
     if (view.screenShadowCount == 0) {
         return;
     }
@@ -11059,11 +10185,11 @@ void Renderer3D::State::drawScreenShadows(View& view) {
         .eyes = makeEyes(view, false, eyes),
         .occlusion = view.occlusion.get(),
     };
-    const std::span<const ScreenShadow> casting(view.screenShadows.data(), view.screenShadowCount);
+    const std::span<const ViewState3D::ScreenShadow> casting(view.screenShadows.data(), view.screenShadowCount);
     const bool contacts = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Green)) != 0;
     if (!contacts) {
         std::uint8_t channels = 0;
-        for (const ScreenShadow& shadow : casting) {
+        for (const ViewState3D::ScreenShadow& shadow : casting) {
             channels |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(shadow.channel));
         }
 
@@ -11072,8 +10198,8 @@ void Renderer3D::State::drawScreenShadows(View& view) {
         ++stats.drawCalls;
     }
 
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
-    const bool volumes = std::ranges::any_of(casting, [&](const ScreenShadow& shadow) { return lights[shadow.place].shadowMethod == lighting3d::Light3D::ShadowMethod::Volume; });
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const bool volumes = std::ranges::any_of(casting, [&](const ViewState3D::ScreenShadow& shadow) { return lights[shadow.place].shadowMethod == lighting3d::Light3D::ShadowMethod::Volume; });
     if (volumes) {
         view.screenStencil.copyDepth(device, composer, *screenShadowsShader, target);
         ++stats.passes;
@@ -11082,9 +10208,9 @@ void Renderer3D::State::drawScreenShadows(View& view) {
 
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
-    for (const ScreenShadow& shadow : casting) {
+    for (const ViewState3D::ScreenShadow& shadow : casting) {
         const lighting3d::Light3D& light = lights[shadow.place];
-        composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass", .views = getViews(view)});
+        composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass", .views = ViewState3D::getViews(view)});
         ++stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
@@ -11120,7 +10246,7 @@ bool Renderer3D::State::castsDepth(const RenderWorld3D::Instances& instances, st
 }
 
 // Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume while a surface of it holds back the whole light, as an opaque or a masked one does, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
-void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Light3D& light) {
+void Renderer3D::State::drawShadowVolumes(const ViewState3D& view, const lighting3d::Light3D& light) {
     gpu::Device& gpu = device.getGpu();
     const bool positional = light.type != lighting3d::Light3D::Type::Directional;
     const math::Vec3 source = positional ? light.position : light.direction;
@@ -11205,7 +10331,7 @@ float Renderer3D::State::getPlaneSide(const math::Plane3D& plane, const ViewBloc
 }
 
 // The casters of a planar shadow draw as they cast into the atlas, with every point flattened onto the shadow plane along the line from the light before the camera sees it, and mark the stencil wherever they land, for both eyes at once through the variants of `stereo` in the first eye of a pair that draws both eyes in one pass.
-void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D& light) {
+void Renderer3D::State::drawPlanarCasters(ViewState3D& view, const lighting3d::Light3D& light) {
     const bool positional = light.type != lighting3d::Light3D::Type::Directional;
     const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
     const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
@@ -11241,7 +10367,7 @@ void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D&
 }
 
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
-void Renderer3D::State::runEffects(View& view) {
+void Renderer3D::State::runEffects(ViewState3D& view) {
     if (view.effects.empty()) {
         return;
     }
@@ -11255,7 +10381,7 @@ void Renderer3D::State::runEffects(View& view) {
         .camera = view.camera,
         .tier = deviceSupport.getTier(),
         .view = view.slot,
-        .frame = getEffectFrame(view),
+        .frame = ViewState3D::getEffectFrame(view),
         .stillFrames = view.stillFrames,
         .width = view.width,
         .height = view.height,
@@ -11288,7 +10414,7 @@ void Renderer3D::State::runEffects(View& view) {
 }
 
 // The light that the view drew goes without its exposure into the image that its effects read in the next frame.
-void Renderer3D::State::keepLight(const View& view) {
+void Renderer3D::State::keepLight(const ViewState3D& view) {
     if (!view.previousLight.isValid()) {
         return;
     }
@@ -11305,7 +10431,7 @@ void Renderer3D::State::keepLight(const View& view) {
     bindings.samplers[0] = device.getSampler({.filter = filter, .mipmaps = false});
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
-    const int passViews = getViews(view);
+    const int passViews = ViewState3D::getViews(view);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *historyShader, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass", passViews);
     ++stats.passes;
@@ -11313,7 +10439,7 @@ void Renderer3D::State::keepLight(const View& view) {
 }
 
 // The tiles take their rates once the program compiled, in a view that holds the light of the frame before at its size, and every other frame shades every pixel.
-void Renderer3D::State::measureShadingRates(View& view) {
+void Renderer3D::State::measureShadingRates(ViewState3D& view) {
     if (!view.coarse || !shadingRateProgram->isReady(device) || !view.history) {
         return;
     }
@@ -11322,13 +10448,8 @@ void Renderer3D::State::measureShadingRates(View& view) {
     view.measuredRates = true;
 }
 
-// The opaque lit surfaces of a view shade once for several pixels of its tiles, while a surface that leaves points out, and one that writes its own depth, would leave out or move whole blocks of pixels.
-bool Renderer3D::State::shadesCoarsely(const View& view, const MeshState3D& meshState, std::uint64_t bits) noexcept {
-    return view.coarse && meshState.alpha == MeshState3D::AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
-}
-
 // The numbers of `ViewEffect3D::Reconstruction`: the size of the view and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
-ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& view) const noexcept {
+ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const ViewState3D& view) const noexcept {
     const std::array<float, 16>& projection = view.projection.values;
     const bool negativeOne = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     ViewEffect3D::Reconstruction reconstruction{
@@ -11345,16 +10466,11 @@ ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& v
     return reconstruction;
 }
 
-// A view draws one view in each pass, and the first eye of a pair that draws both eyes in one pass draws two.
-int Renderer3D::State::getViews(const View& view) noexcept {
-    return view.eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
-}
-
 // The eyes that the steps of a view see in the order of the layers of its images: the view, and the second eye of a pair that draws both eyes in one pass, with the projection that the frame drew through, which holds the jitter of the frame, or the steady projection without it.
-std::span<const ViewEffect3D::Eye> Renderer3D::State::makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
-    const auto count = static_cast<std::size_t>(getViews(view));
+std::span<const ViewEffect3D::Eye> Renderer3D::State::makeEyes(const ViewState3D& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
+    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
     for (std::size_t index = 0; index < count; ++index) {
-        const View& eye = index == 0 ? view : views[*view.partner];
+        const ViewState3D& eye = index == 0 ? view : views[*view.partner];
         eyes[index] = {.viewMatrix = eye.viewMatrix, .projection = steady ? eye.steadyProjection : eye.projection, .reconstruction = makeReconstruction(eye)};
     }
 
@@ -11362,33 +10478,23 @@ std::span<const ViewEffect3D::Eye> Renderer3D::State::makeEyes(const View& view,
 }
 
 // The eyes of a view in the frame before, as many as it sees in this frame, which hold this frame where the view has no frame before.
-std::span<const ViewEffect3D::Eye> Renderer3D::State::makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
-    const auto count = static_cast<std::size_t>(getViews(view));
+std::span<const ViewEffect3D::Eye> Renderer3D::State::makePreviousEyes(const ViewState3D& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
+    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
     for (std::size_t index = 0; index < count; ++index) {
-        const View& eye = index == 0 ? view : views[*view.partner];
+        const ViewState3D& eye = index == 0 ? view : views[*view.partner];
         eyes[index] = {.viewMatrix = eye.previousViewMatrix, .projection = eye.previousProjection, .reconstruction = eye.previousReconstruction};
     }
 
     return std::span<const ViewEffect3D::Eye>(eyes.data(), count);
 }
 
-// The clear color of a view in linear light, premultiplied, which a view of 8 bits keeps compressed as its surfaces keep their light.
-math::Color Renderer3D::State::getClearLight(const View& view) noexcept {
-    math::Color light = view.camera.clearColor.getLinear();
-    if (view.compresses) {
-        light = {light.r / (1.0F + light.r), light.g / (1.0F + light.g), light.b / (1.0F + light.b), light.a};
-    }
-
-    return light.getPremultiplied();
-}
-
 // Draws the sorted draws of a view into its image, applying a pipeline, the bindings and the material block only when they change. The depth prepass draws the depth of the opaque surfaces first, and the sky queue draws between the masked surfaces and the blended ones.
-void Renderer3D::State::drawView(View& view) {
+void Renderer3D::State::drawView(ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = getViewColor(view, true, !view.split, view.transmits);
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, true, !view.split);
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = getViews(view), .shadingRates = view.measuredRates ? view.shadingRates.getImage() : gpu::Device::Image{}});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = ViewState3D::getViews(view), .shadingRates = view.measuredRates ? view.shadingRates.getImage() : gpu::Device::Image{}});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -11401,7 +10507,7 @@ void Renderer3D::State::drawView(View& view) {
 
     const bool prepassed = view.prepassed;
     if (prepassed) {
-        drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, getViewBits(view), true);
+        drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, ViewState3D::getViewBits(view), true);
     }
 
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
@@ -11410,7 +10516,7 @@ void Renderer3D::State::drawView(View& view) {
     view.cloudsCopied = findCloudsCopied(view, instances, overlays);
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     AppliedState3D applied;
-    bool skyDrawn = !showsBackground(view) && !fogsBackground(view);
+    bool skyDrawn = !ViewState3D::showsBackground(view) && !ViewState3D::fogsBackground(view);
     if (view.traced != nullptr) {
         if (!skyDrawn) {
             drawSky(view);
@@ -11430,7 +10536,7 @@ void Renderer3D::State::drawView(View& view) {
         const Material3D::Options& options = material.getOptions();
         const DrawItem3D::Queue queue = getQueue(material);
         const DrawItem3D::Queue drawQueue = getDrawQueue(draw);
-        if (isUntoned(material) || showsPaths(view, draw, material)) {
+        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -11496,7 +10602,7 @@ void Renderer3D::State::drawView(View& view) {
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == DrawItem3D::Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != DrawItem3D::Queue::Overlay) {
-            drawDepthSurface(view, draw, getViewBits(view), true, meshState.adds, applied);
+            drawDepthSurface(view, draw, ViewState3D::getViewBits(view), true, meshState.adds, applied);
             meshState.depthTest = MeshState3D::DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
@@ -11539,7 +10645,7 @@ void Renderer3D::State::drawView(View& view) {
 }
 
 // The surfaces without tone mapping draw after every other surface of the view, in the order of their queues, into the last color of its image, which their pass clears, over the depth of the view, which they test and write as their materials say, through the projection without the jitter of the antialiasing, so their edges hold still while the antialiasing gathers frames. The samples of that color resolve as the pass ends, or by their weights in a pass of their own on a device that reads them one by one.
-void Renderer3D::State::drawUntoned(View& view) {
+void Renderer3D::State::drawUntoned(ViewState3D& view) {
     if (view.untonedDraws == 0) {
         view.untoned = {};
         return;
@@ -11562,7 +10668,7 @@ void Renderer3D::State::drawUntoned(View& view) {
         depthAttachment.stencilStore = store;
     }
 
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-untoned3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-untoned3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -11572,7 +10678,7 @@ void Renderer3D::State::drawUntoned(View& view) {
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (!isUntoned(material)) {
+        if (!ViewState3D::isUntoned(material)) {
             continue;
         }
 
@@ -11598,35 +10704,6 @@ void Renderer3D::State::drawUntoned(View& view) {
     view.untoned = resolved;
 }
 
-// How the fog of a view meets a surface, by the numbers of `haylen/3d/draw3d.glsl`: not at all for one that takes none or draws without tone mapping, over the light that the surface hides from what lies behind it, or, for a surface that changes the light behind it, which already holds its fog, only as less of that change.
-float Renderer3D::State::getFogKind(const Material3D::Options& options) noexcept {
-    if (!options.fog || !options.toneMapped) {
-        return 0.0F;
-    }
-
-    if (options.alphaMode != Material3D::AlphaMode::Blend) {
-        return 1.0F;
-    }
-
-    switch (options.blend) {
-    case Material3D::Blend::Normal:
-    case Material3D::Blend::Premultiplied:
-    case Material3D::Blend::Custom:
-        break;
-    case Material3D::Blend::Additive:
-    case Material3D::Blend::Subtractive:
-        return 2.0F;
-    case Material3D::Blend::Multiply:
-        return 3.0F;
-    }
-
-    return 1.0F;
-}
-
-bool Renderer3D::State::isUntoned(const Material3D& material) noexcept {
-    return !material.getOptions().toneMapped;
-}
-
 // A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of the same size and format of one sample, which is all a pass of two views draws into, and every shader of their surfaces draws two views. Everything the eyes draw then runs on both at once: the background with its depth, the logarithmic depth, the G-buffer and every step that reads it, the effects of the screen, the volumes and planar shadows of the lights, the soft, weighted, transmissive and blended surfaces with the light they add, the outlines, the masks of the effects, the debug drawings, the antialiasing, the effects of the lens and the display. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
 void Renderer3D::State::mergeEyes() {
     for (const auto& [first, second] : eyePairs) {
@@ -11634,7 +10711,7 @@ void Renderer3D::State::mergeEyes() {
             continue;
         }
 
-        View& left = views[first];
+        ViewState3D& left = views[first];
         left.eyeLayer = 0;
         views[second].eyeLayer = 1;
         left.outline.addBounds(views[second].outline);
@@ -11645,7 +10722,7 @@ void Renderer3D::State::mergeEyes() {
     }
 }
 
-bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
+bool Renderer3D::State::canMergeEyes(const ViewState3D& first, const ViewState3D& second) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const bool shown = first.debugView == DebugView3D::None && second.debugView == DebugView3D::None;
     if (!shown || !capabilities.multiview || !capabilities.depthLayers || !shaders.getFeatures().has("stereoViews")) {
@@ -11689,7 +10766,7 @@ bool Renderer3D::State::drawsStereo(const graphics::Shader& shader) {
 }
 
 // The first eye of a pair that draws both eyes in one pass draws into a color and a depth of two layers, and into a second color of two layers for the light that its blended surfaces add where it keeps it, which it keeps while its size and format stay, and which go once the eyes draw apart.
-void Renderer3D::State::prepareStereoImages(View& view) {
+void Renderer3D::State::prepareStereoImages(ViewState3D& view) {
     if (view.eyeLayer != 0) {
         view.stereoColor = {};
         view.stereoDepth = {};
@@ -11717,7 +10794,7 @@ void Renderer3D::State::prepareStereoImages(View& view) {
 }
 
 // The block of both eyes takes the matrices, rows and axes of each eye from the block of its view, and what the eyes share from the first, with the sight of the group camera that the clusters of the first eye follow.
-void Renderer3D::State::writeStereoBlock(View& view, const View& second) {
+void Renderer3D::State::writeStereoBlock(ViewState3D& view, const ViewState3D& second) {
     StereoViewBlock3D& block = view.stereoBlock;
     const std::array<const ViewBlock3D*, 2> eyes{&view.block, &second.block};
     for (std::size_t eye = 0; eye < eyes.size(); ++eye) {
@@ -11738,7 +10815,7 @@ void Renderer3D::State::writeStereoBlock(View& view, const View& second) {
 }
 
 // The first eye of a pair that draws both eyes in one pass draws its surfaces through the block of both eyes, and every other view through its own.
-void Renderer3D::State::applyViewBlock(const View& view) {
+void Renderer3D::State::applyViewBlock(const ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     if (view.eyeLayer == 0) {
         gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.stereoBlock, 1)));
@@ -11748,13 +10825,8 @@ void Renderer3D::State::applyViewBlock(const View& view) {
     gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.block, 1)));
 }
 
-// The bits of the variants that every surface of a view takes: logarithmic depth, and the two eyes of a pass of two views.
-std::uint64_t Renderer3D::State::getViewBits(const View& view) noexcept {
-    return (view.logarithmicDepth ? SurfaceBits3D::kLogDepthBit : 0U) | (view.eyeLayer == 0 ? SurfaceBits3D::kStereoBit : 0U);
-}
-
 // The weighted surfaces of a view draw into their sums and their revealage, which a pass lays over the light of the view, and the overlays draw over them in that pass, or in passes of the light alone from an overlay cut by a mask on, in a view that keeps the light that its blended surfaces add.
-void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool clearsAdded) {
+void Renderer3D::State::layOverlays(const ViewState3D& view, std::size_t overlays, bool clearsAdded) {
     drawWeighted(view);
     const DrawPass laid = view.blendsAdded ? DrawPass::Added : DrawPass::Light;
     const std::size_t lastPass = view.blendsAdded ? findLastPass(view, overlays, view.draws.size(), laid) : overlays;
@@ -11768,7 +10840,7 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
         const DrawItem3D& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
-        if (isUntoned(material) || showsPaths(view, draw, material)) {
+        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
             continue;
         }
 
@@ -11789,13 +10861,13 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
 }
 
 // The place of the first overlay of a view that weighs, whose overlays draw after its weighted surfaces, past every draw of the other queues, which the order of the draws keeps before them.
-std::size_t Renderer3D::State::findOverlays(const View& view) {
+std::size_t Renderer3D::State::findOverlays(const ViewState3D& view) {
     const auto found = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return getDrawQueue(draw) == DrawItem3D::Queue::Overlay; });
     return static_cast<std::size_t>(found - view.draws.begin());
 }
 
 // A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it, which only the programs of the surfaces that transmit in the view do there.
-Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material, DrawItem3D::Queue queue) noexcept {
+Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const ViewState3D& view, const Material3D& material, DrawItem3D::Queue queue) noexcept {
     if (!(view.transmits || view.blendsAdded || view.splatDraws > 0) || queue < DrawItem3D::Queue::Blend) {
         return DrawPass::View;
     }
@@ -11806,13 +10878,13 @@ Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, con
 }
 
 // The place of the draw from which the draws of a range draw in their last pass, past the weighted surfaces that a view draws apart, or the end of the range when they never leave the pass they start in, so that pass resolves the samples of the view as it ends.
-std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass) {
+std::size_t Renderer3D::State::findLastPass(const ViewState3D& view, std::size_t first, std::size_t end, DrawPass pass) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     std::size_t last = first;
     for (std::size_t index = first; index < end; ++index) {
         const DrawItem3D& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isUntoned(material) || showsPaths(view, draw, material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
+        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
             continue;
         }
 
@@ -11833,7 +10905,7 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
 }
 
 // The samples of the added light of a view resolve as its last pass ends, and in a pass of their own after a last pass that drew the light alone.
-void Renderer3D::State::resolveAdded(const View& view, DrawPass lastPass) {
+void Renderer3D::State::resolveAdded(const ViewState3D& view, DrawPass lastPass) {
     if (!view.blendsAdded || view.samples == 1 || view.weighted || lastPass == DrawPass::Added) {
         return;
     }
@@ -11845,7 +10917,7 @@ void Renderer3D::State::resolveAdded(const View& view, DrawPass lastPass) {
 }
 
 // A pass of the blended surfaces keeps the light and the depth of the view, and takes the light that they add as its second color where they draw it, cleared in the first such pass, for both eyes at once in a pass of two views. Its last pass resolves the samples of both.
-void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves) {
+void Renderer3D::State::beginBlendedPass(const ViewState3D& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label, bool resolves) {
     std::array<gpu::Device::ColorAttachment, 2> colors{};
     colors[0] = getViewColor(view, false, last, resolves);
     std::size_t count = 1;
@@ -11860,7 +10932,7 @@ void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool c
     }
 
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, last);
-    composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label, .views = getViews(view)});
+    composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label, .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -11869,10 +10941,10 @@ void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool c
 }
 
 // The color of the pass of a view: cleared as the camera says in its first pass and kept in the passes after it, and with several samples, kept for the passes after it, and resolved into the image of the view at the end of its last pass or of a pass that the copy of its light reads, unless a pass of its own resolves them.
-gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, bool first, bool last, bool resolves) const {
+gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const ViewState3D& view, bool first, bool last, bool resolves) const {
     const Camera3D::Clear clear = view.camera.clear;
     const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image || clear == Camera3D::Clear::Environment;
-    const math::Color background = clearsColor ? getClearLight(view) : math::Color::transparent();
+    const math::Color background = clearsColor ? ViewState3D::getClearLight(view) : math::Color::transparent();
     const gpu::Device::Image image = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getColorAttachment(0);
     gpu::Device::ColorAttachment color{.image = image, .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
@@ -11884,7 +10956,7 @@ gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, b
 }
 
 // The depth of the pass of a view, with the stencil of a view that holds one: cleared in its first pass unless the camera keeps it, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
-gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& view, bool first, bool last) const {
+gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const ViewState3D& view, bool first, bool last) const {
     const bool keeps = view.camera.clear == Camera3D::Clear::None;
     gpu::Device::Image image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment();
     if (view.eyeLayer == 0) {
@@ -11906,9 +10978,9 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 }
 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
-bool Renderer3D::State::isWeighted(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept {
+bool Renderer3D::State::isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && !showsPaths(view, draw, material) && draw.part != DrawItem3D::Part::Wireframe && options.toneMapped && getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
+    return view.weighs && !ViewState3D::showsPaths(view, draw, material) && draw.part != DrawItem3D::Part::Wireframe && options.toneMapped && getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -11917,7 +10989,7 @@ bool Renderer3D::State::sharesTag(std::span<const std::string> tags, std::span<c
 }
 
 // A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye.
-void Renderer3D::State::prepareTransparency(View& view) {
+void Renderer3D::State::prepareTransparency(ViewState3D& view) {
     if (view.eyeLayer == 1) {
         view.lightCopy = {};
         view.weightedSums = {};
@@ -11928,7 +11000,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const int layers = getViews(view);
+    const int layers = ViewState3D::getViews(view);
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     if (view.transmits) {
         // The copy keeps a mip level down to one pixel where the device makes the smaller levels of the format of the view, and the shadows of a frame without an atlas read a stand-in of one texel, which no light reads.
@@ -11982,7 +11054,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
 }
 
 // The weighted surfaces add their weighted light and alpha into the sums in one pass and multiply the revealage by 1 minus their alpha in another, in any order, both tested against the depth of the view without writing it, and both for the two eyes at once in passes of two views.
-void Renderer3D::State::drawWeighted(const View& view) {
+void Renderer3D::State::drawWeighted(const ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, false);
@@ -11990,7 +11062,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
 
     const gpu::Device::ColorAttachment sums{.image = resolves ? view.sumSamples.get() : view.weightedSums.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.weightedSums.get() : gpu::Device::Image{}};
-    composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -12006,7 +11078,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     composer.endPass();
 
     const gpu::Device::ColorAttachment revealed{.image = resolves ? view.revealSamples.get() : view.revealage.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::white(), .resolve = resolves ? view.revealage.get() : gpu::Device::Image{}};
-    composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -12022,7 +11094,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
 }
 
 // The blended surfaces of a view whose antialiasing reads its reactive mask draw their alpha into it once the view drew its surfaces, the overlays aside, tested against the depth of its opaque surfaces in the G-buffer without writing it, so each pixel holds how much the blended surfaces in front of the opaque ones cover it. A material that keeps `reactive` off leaves its surfaces out, as do the surfaces without tone mapping, which join the image after the antialiasing.
-void Renderer3D::State::drawReactive(const View& view) {
+void Renderer3D::State::drawReactive(const ViewState3D& view) {
     if (!view.reactive.isValid()) {
         return;
     }
@@ -12030,7 +11102,7 @@ void Renderer3D::State::drawReactive(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment mask{.image = view.reactive.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Store, .clear = math::Color::transparent()};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
-    composer.beginPass({.colors = std::span(&mask, 1), .depthStencil = depthAttachment, .label = "haylen-reactive3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&mask, 1), .depthStencil = depthAttachment, .label = "haylen-reactive3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -12046,7 +11118,7 @@ void Renderer3D::State::drawReactive(const View& view) {
         }
 
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !isUntoned(material) && !showsPaths(view, draw, material)) {
+        if (getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !ViewState3D::isUntoned(material) && !ViewState3D::showsPaths(view, draw, material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
@@ -12055,11 +11127,11 @@ void Renderer3D::State::drawReactive(const View& view) {
 }
 
 // The transmissive surfaces of a view read the turn and the row of its camera, or of each eye in a pass of two views, and the size of the copy of its light.
-void Renderer3D::State::applyTransmissionBlock(const View& view) {
+void Renderer3D::State::applyTransmissionBlock(const ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, static_cast<float>(view.copyLevels)};
     if (view.eyeLayer == 0) {
-        const View& second = views[*view.partner];
+        const ViewState3D& second = views[*view.partner];
         const StereoTransmissionBlock block{.viewProjection = {view.viewProjection.values, second.viewProjection.values}, .depthRow = {view.block.depthRow, second.block.depthRow}, .pixels = pixels};
         gpu.applyUniforms(SurfaceSlots3D::kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
         return;
@@ -12070,7 +11142,7 @@ void Renderer3D::State::applyTransmissionBlock(const View& view) {
 }
 
 // Draws the alpha of a blended surface into the revealage or the reactive mask with the variant of the revealage of its surface program.
-void Renderer3D::State::drawRevealage(const View& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed) {
+void Renderer3D::State::drawRevealage(const ViewState3D& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -12082,7 +11154,7 @@ void Renderer3D::State::drawRevealage(const View& view, const DrawItem3D& draw, 
     }
 
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | getDrawBits(draw, mesh) | getViewBits(view);
+    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view, revealed);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -12121,12 +11193,12 @@ void Renderer3D::State::drawRevealage(const View& view, const DrawItem3D& draw, 
         applied.clips = draw.clips;
     }
 
-    drawIndices(*range, copies, getViews(view) == 1);
+    drawIndices(*range, copies, ViewState3D::getViews(view) == 1);
     countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
 // The pipelines of the revealage live with the surface shader, one for each set of bits and count of samples, and multiply the revealage by 1 minus the alpha they draw, tested against the depth of the view without writing it. Those of the reactive mask draw one sample, since the depth of the G-buffer they test against holds one, and lay the alpha over what the mask holds, so it holds 1 minus the product of 1 minus the alpha of every surface.
-gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed) {
+gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, Revealed revealed) {
     const bool reactive = revealed == Revealed::Reactive;
     const int samples = reactive ? 1 : view.samples;
     const std::uint64_t key = getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), getViewState(view, {}));
@@ -12135,7 +11207,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     }
 
     const std::string name = getVariant(shader, bits, Pass::Reveal);
-    const graphics::Shader::Program& program = shader.getProgram(device, name, getViews(view));
+    const graphics::Shader::Program& program = shader.getProgram(device, name, ViewState3D::getViews(view));
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     using Factor = gpu::Device::BlendFactor;
     const Factor source = reactive ? Factor::One : Factor::Zero;
@@ -12159,12 +11231,12 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
 }
 
 // Copies the light of the view, resolved into one sample, into the copy that transmissive surfaces read, both eyes at once in a pass of two views, and fills its smaller mip levels, which blur it for rough surfaces.
-void Renderer3D::State::copyLight(const View& view) {
+void Renderer3D::State::copyLight(const ViewState3D& view) {
     if (view.weighted) {
         resolveView(view, 0);
     }
 
-    const int passViews = getViews(view);
+    const int passViews = ViewState3D::getViews(view);
     const ScaleBlock block{.settings = {1.0F, 1.0F, 1.0F, 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
@@ -12179,7 +11251,7 @@ void Renderer3D::State::copyLight(const View& view) {
 }
 
 // Lays the weighted average of the light of the weighted surfaces over the view, premultiplied by the share of each pixel that they cover, into every sample of the view, or over both eyes at once in a pass of two views, with the depth of the view that the overlays after it draw with.
-void Renderer3D::State::layWeighted(const View& view) {
+void Renderer3D::State::layWeighted(const ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const bool adds = view.blendsAdded;
     const bool stereo = view.eyeLayer == 0;
@@ -12201,7 +11273,7 @@ void Renderer3D::State::layWeighted(const View& view) {
         }
 
         const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
-        const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value(), getViews(view));
+        const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value(), ViewState3D::getViews(view));
         pipeline = weightedShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-weighted3d"}));
     }
 
@@ -12224,7 +11296,7 @@ void Renderer3D::State::layWeighted(const View& view) {
 }
 
 // The state that a surface draws with in the pass of the view, where one that drew its depth before draws only where that depth is its own, and an overlay draws over every surface.
-MeshState3D Renderer3D::State::getMeshState(const View& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept {
+MeshState3D Renderer3D::State::getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept {
     const Material3D::Options& options = material.getOptions();
     if (isCap(draw)) {
         const bool faces = draw.part == DrawItem3D::Part::CapFace;
@@ -12245,10 +11317,10 @@ MeshState3D Renderer3D::State::getMeshState(const View& view, const DrawItem3D& 
 }
 
 // The features of the program that a surface draws its color with in a view, which the shadows and the light of the screen of the view pick beside its mesh and its material. The programs of the transmissive, the soft and the added surfaces cut by themselves, so they take no mask for the clip planes.
-std::uint64_t Renderer3D::State::getColorBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds) const {
-    const View& leader = views[view.leader];
+std::uint64_t Renderer3D::State::getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds) const {
+    const ViewState3D& leader = views[view.leader];
     const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
-    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | getDrawBits(draw, mesh) | getViewBits(view);
+    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
     if (!transmits && !adds && !isSoft(material)) {
         bits |= getCutBits(draw);
     }
@@ -12275,7 +11347,7 @@ std::uint64_t Renderer3D::State::getColorBits(const View& view, const DrawItem3D
 }
 
 // The caps draw before every surface of the view and leave its stencil as they found it, 0, so a material with a stencil never meets their count.
-void Renderer3D::State::drawCaps(const View& view, AppliedState3D& applied) {
+void Renderer3D::State::drawCaps(const ViewState3D& view, AppliedState3D& applied) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.capDraws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
@@ -12284,12 +11356,12 @@ void Renderer3D::State::drawCaps(const View& view, AppliedState3D& applied) {
 }
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
-void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
+void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
     drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
 }
 
-void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied) {
-    const bool joins = getViews(view) == 1;
+void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied) {
+    const bool joins = ViewState3D::getViews(view) == 1;
     if (joins && draw.follows) {
         return;
     }
@@ -12303,7 +11375,7 @@ void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, co
         return;
     }
 
-    const View& leader = views[view.leader];
+    const ViewState3D& leader = views[view.leader];
     const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
     checkCoordinates(mesh, material);
     const std::uint64_t bits = getColorBits(view, draw, mesh, material, meshState.adds);
@@ -12333,7 +11405,7 @@ void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, co
     applyStencilReference(view, draw, material, applied);
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
-    const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
+    const ViewState3D::ReflectionEnvironment* reflection = ViewState3D::findReflectionEnvironment(view, material);
     bindLights(bindings, view, reflection != nullptr ? reflection->buffer : view.lightsBuffer);
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & SurfaceBits3D::kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
@@ -12531,12 +11603,12 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
 }
 
 // The pipelines of the views live with the surface shader, one for each state, set of pipeline bits, count of samples and format, since the bits name the layout of the vertices that the attributes of a mesh give.
-gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view) {
+gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view) {
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
     RenderState3D render = getViewState(view, meshState.render);
-    render.coarse = shadesCoarsely(view, meshState, bits);
+    render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
     const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
         return found;
@@ -12607,13 +11679,13 @@ std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderStat
 std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
     const RenderState3D& render = entry.state;
     const Material3D::BlendEquation& equation = render.equation;
-    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U) | (render.marks ? 1ULL << 26U : 0U));
-    digest = fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
-    digest = fold(fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
+    std::uint64_t digest = ViewState3D::fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U) | (render.marks ? 1ULL << 26U : 0U));
+    digest = ViewState3D::fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
+    digest = ViewState3D::fold(ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
     if (render.stencil) {
         const Material3D::Stencil& stencil = *render.stencil;
-        digest = fold(digest, foldStencilFace(stencil.front) | (static_cast<std::uint64_t>(stencil.readMask) << 16U) | (static_cast<std::uint64_t>(stencil.writeMask) << 24U) | (1ULL << 32U));
-        digest = stencil.back ? fold(digest, foldStencilFace(*stencil.back)) : digest;
+        digest = ViewState3D::fold(digest, foldStencilFace(stencil.front) | (static_cast<std::uint64_t>(stencil.readMask) << 16U) | (static_cast<std::uint64_t>(stencil.writeMask) << 24U) | (1ULL << 32U));
+        digest = stencil.back ? ViewState3D::fold(digest, foldStencilFace(*stencil.back)) : digest;
     }
 
     return static_cast<std::size_t>(digest);
@@ -12625,7 +11697,7 @@ std::uint64_t Renderer3D::State::foldStencilFace(const gpu::Device::StencilFace&
 }
 
 // Every pipeline of a view that holds a stencil draws into its format, and a surface tests its stencil only there.
-RenderState3D Renderer3D::State::getViewState(const View& view, const RenderState3D& render) noexcept {
+RenderState3D Renderer3D::State::getViewState(const ViewState3D& view, const RenderState3D& render) noexcept {
     RenderState3D drawn = render;
     drawn.stencilDepth = view.stencilDepth;
     if (!view.stencilDepth) {
@@ -12635,12 +11707,12 @@ RenderState3D Renderer3D::State::getViewState(const View& view, const RenderStat
     return drawn;
 }
 
-bool Renderer3D::State::testsStencil(const View& view, const Material3D& material) noexcept {
+bool Renderer3D::State::testsStencil(const ViewState3D& view, const Material3D& material) noexcept {
     return view.stencilDepth && material.getOptions().stencil.has_value();
 }
 
 // The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
-void Renderer3D::State::applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied) {
+void Renderer3D::State::applyStencilReference(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied) {
     if (isCap(draw)) {
         applyStencilReference(0, applied);
     } else if (testsStencil(view, material)) {
@@ -12732,7 +11804,7 @@ gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite wr
 }
 
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState3D& render) {
+gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render) {
     // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
     RenderState3D depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
     if (prepass && depthState.stencil) {
@@ -12837,38 +11909,18 @@ void Renderer3D::State::loadSkyShader() {
     }
 }
 
-// The view shows its background image in the queue of the sky, unless the depth of the background drew it already, and the background of its environment.
-bool Renderer3D::State::showsBackground(const View& view) noexcept {
-    const bool showsImage = view.camera.clear == Camera3D::Clear::Image && !view.camera.background.depth.isValid();
-    return showsImage || view.camera.clear == Camera3D::Clear::Environment;
-}
-
-// The fog of the view lies in front of the background that the view clears to, and never over what another view or the 2D renderer drew behind it.
-bool Renderer3D::State::fogsBackground(const View& view) noexcept {
-    if (view.camera.clear == Camera3D::Clear::None || view.camera.clear == Camera3D::Clear::Depth) {
-        return false;
-    }
-
-    if (!view.fog || !view.fogVolumes.empty()) {
-        return !view.fogVolumes.empty();
-    }
-
-    const lighting3d::Fog3D::Options& options = view.fog->getOptions();
-    return options.maxOpacity > 0.0F && options.backgroundOpacity > 0.0F;
-}
-
-void Renderer3D::State::drawSky(View& view) {
-    if (showsBackground(view)) {
+void Renderer3D::State::drawSky(ViewState3D& view) {
+    if (ViewState3D::showsBackground(view)) {
         drawBackground(view);
     }
 
-    if (fogsBackground(view)) {
+    if (ViewState3D::fogsBackground(view)) {
         drawBackgroundFog(view);
     }
 }
 
 // The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the ray of each pixel.
-void Renderer3D::State::drawBackgroundFog(const View& view) {
+void Renderer3D::State::drawBackgroundFog(const ViewState3D& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Fog);
@@ -12883,7 +11935,7 @@ void Renderer3D::State::drawBackgroundFog(const View& view) {
 
     const math::Vec3 forward = view.camera.getForward();
     const float parallel = view.camera.projection == Camera3D::Projection::Orthographic ? 1.0F : 0.0F;
-    const SkyFogBlock block{.toWorld = getSkyToWorld(view).values, .place = getSkyPlace(view), .facing = {forward.x, forward.y, forward.z, parallel}};
+    const SkyFogBlock block{.toWorld = getSkyToWorld(view).values, .place = ViewState3D::getSkyPlace(view), .facing = {forward.x, forward.y, forward.z, parallel}};
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     if (view.eyeLayer == 0) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
@@ -12900,7 +11952,7 @@ void Renderer3D::State::drawBackgroundFog(const View& view) {
 }
 
 // The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha, and each eye of a pass of two views shows its own image. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
-void Renderer3D::State::drawBackground(View& view) {
+void Renderer3D::State::drawBackground(ViewState3D& view) {
     loadSkyShader();
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
@@ -12940,7 +11992,7 @@ void Renderer3D::State::drawBackground(View& view) {
         return;
     }
 
-    const View& second = views[*view.partner];
+    const ViewState3D& second = views[*view.partner];
     const Camera3D::Background& secondBackground = second.camera.background;
     const SkyBlock secondBlock = getSkyBlock(second, secondBackground.transform * getBackgroundPlace(second, true));
     const SkyStereoBlock eyeBlock = joinSkyBlocks(block, secondBlock);
@@ -12955,7 +12007,7 @@ void Renderer3D::State::drawBackground(View& view) {
 }
 
 // The depth of the background turns each distance along the view into the depth of the graphics API through the terms of the projection that hold the distance, which every projection of a camera without an oblique plane keeps apart from the place across the view. The draw comes first and covers every pixel, with the background image of a view that clears to it, so the surfaces that draw after it pass only where they stand nearer than what the image shows. Each eye of a pass of two views shows its own image and depth.
-void Renderer3D::State::drawBackgroundDepth(const View& view) {
+void Renderer3D::State::drawBackgroundDepth(const ViewState3D& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Background& background = view.camera.background;
@@ -12983,7 +12035,7 @@ void Renderer3D::State::drawBackgroundDepth(const View& view) {
         return;
     }
 
-    const View& second = views[*view.partner];
+    const ViewState3D& second = views[*view.partner];
     const BackgroundDepthBlock secondBlock = getBackgroundDepthBlock(second);
     const BackgroundDepthStereoBlock eyeBlock{
         .image = joinSkyBlocks(block.image, secondBlock.image),
@@ -13004,7 +12056,7 @@ void Renderer3D::State::drawBackgroundDepth(const View& view) {
 }
 
 // The block of the depth of the background of one view: its image, the rows that take a point of the view to the texture coordinates of its depth, the terms of its projection and the place of the depth.
-Renderer3D::State::BackgroundDepthBlock Renderer3D::State::getBackgroundDepthBlock(const View& view) const {
+Renderer3D::State::BackgroundDepthBlock Renderer3D::State::getBackgroundDepthBlock(const ViewState3D& view) const {
     const Camera3D::Background& background = view.camera.background;
     const math::Mat3 depthPlace = background.depthTransform * getBackgroundPlace(view, false);
     const std::array<float, 16>& projection = view.projection.values;
@@ -13023,11 +12075,11 @@ Renderer3D::State::BackgroundDepthBlock Renderer3D::State::getBackgroundDepthBlo
 }
 
 // The points of a tile move to their place in the whole image that it draws a part of, fitted to the background image or stretched over the view, and the transforms of the background then take them to where its image and its depth are read.
-math::Mat3 Renderer3D::State::getBackgroundPlace(const View& view, bool fitsImage) const {
+math::Mat3 Renderer3D::State::getBackgroundPlace(const ViewState3D& view, bool fitsImage) const {
     const Camera3D::Background& background = view.camera.background;
     const std::array<float, 16>& projection = view.projection.values;
     const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
-    const std::array<float, 4> whole = fitsImage ? getBackgroundFit(background, aspect) : std::array<float, 4>{1.0F, 1.0F, 0.0F, 0.0F};
+    const std::array<float, 4> whole = fitsImage ? ViewState3D::getBackgroundFit(background, aspect) : std::array<float, 4>{1.0F, 1.0F, 0.0F, 0.0F};
     const float acrossShare = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
     const float downShare = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
     const float left = static_cast<float>(view.tile.x) / static_cast<float>(view.tile.width);
@@ -13035,7 +12087,7 @@ math::Mat3 Renderer3D::State::getBackgroundPlace(const View& view, bool fitsImag
     return math::Mat3::fromColumns({whole[0] * acrossShare, 0.0F, 0.0F}, {0.0F, whole[1] * downShare, 0.0F}, {whole[0] * left + whole[2], whole[1] * top + whole[3], 1.0F});
 }
 
-Renderer3D::State::SkyBlock Renderer3D::State::getSkyBlock(const View& view, const math::Mat3& place) const {
+Renderer3D::State::SkyBlock Renderer3D::State::getSkyBlock(const ViewState3D& view, const math::Mat3& place) const {
     const Camera3D::Background& background = view.camera.background;
     return {
         .across = {place.get(0, 0), place.get(0, 1), place.get(0, 2), 0.0F},
@@ -13047,7 +12099,7 @@ Renderer3D::State::SkyBlock Renderer3D::State::getSkyBlock(const View& view, con
 }
 
 // A panorama of the background looks along the direction of each pixel of the whole image that the view draws a part of, as the background of the environment does, into the equirectangular image through the transform of the background, turned by its rotation, and the eye of each view reads its half of a stereo image.
-void Renderer3D::State::drawPanoramaBackground(const View& view) {
+void Renderer3D::State::drawPanoramaBackground(const ViewState3D& view) {
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Background& background = view.camera.background;
     const SkyBlock image = getSkyBlock(view, background.transform);
@@ -13061,7 +12113,7 @@ void Renderer3D::State::drawPanoramaBackground(const View& view) {
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     if (!stereo) {
-        SkyPanoramaBlock block{.place = getSkyPlace(view), .image = image, .turn = getPanoramaTurn(background)};
+        SkyPanoramaBlock block{.place = ViewState3D::getSkyPlace(view), .image = image, .turn = getPanoramaTurn(background)};
         std::ranges::copy(getSkyToWorld(view).values, block.toWorld.begin());
         const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
         gpu.applyBindings(bindings);
@@ -13074,7 +12126,7 @@ void Renderer3D::State::drawPanoramaBackground(const View& view) {
     }
 
     // Each eye of a pass of two views shows the panorama of its own camera, which the vertex stage looks through the matrix of the eye.
-    const View& second = views[*view.partner];
+    const ViewState3D& second = views[*view.partner];
     const Camera3D::Background& secondBackground = second.camera.background;
     const SkyPanoramaStereoBlock eyeBlock{
         .image = joinSkyBlocks(image, getSkyBlock(second, secondBackground.transform)),
@@ -13101,51 +12153,32 @@ std::array<float, 4> Renderer3D::State::getPanoramaTurn(const Camera3D::Backgrou
     return {std::cos(background.rotation), -std::sin(background.rotation), half, 0.0F};
 }
 
-// The inverse of the rotation of a sky as the parts x, y, z and w of a quaternion, which takes a direction of the world back into the cube that holds the sky without its rotation.
-std::array<float, 4> Renderer3D::State::getSkyTurn(const math::Quat& rotation) noexcept {
-    return {-rotation.x, -rotation.y, -rotation.z, rotation.w};
-}
-
-// The scale and offset that take a pixel of the view to its point in the clip space of the view. The projection of a tile of a capture is already that of its part of the whole image.
-std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
-    return {2.0F / static_cast<float>(view.width), -2.0F / static_cast<float>(view.height), -1.0F, 1.0F};
-}
-
-// The place of the eye of a view from the middle of the ground of its background. The picture ends at the dome, so an eye that leaves it sees the picture from the edge.
-math::Vec3 Renderer3D::State::getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept {
-    const math::DVec3 origin = view.world->getOrigin();
-    const math::DVec3 eye = math::DVec3::fromVec3(view.camera.position) + origin - ground.center;
-    const double away = eye.getLength();
-    const double farthest = static_cast<double>(ground.radius) * kGroundReach;
-    return (away > farthest ? eye * (farthest / away) : eye).toVec3();
-}
-
 // The background of the environment looks along the direction of each pixel of the view, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
-void Renderer3D::State::drawEnvironmentBackground(View& view) {
+void Renderer3D::State::drawEnvironmentBackground(ViewState3D& view) {
     view.skyTarget = SkyShader3D::Target{.format = view.format, .depthFormat = view.depthFormat, .reversedDepth = depth.reversedDepth, .samples = view.samples};
-    view.skyViews = getViews(view);
-    if (showsSkyShader(view) && drawSkyShader(view)) {
+    view.skyViews = ViewState3D::getViews(view);
+    if (ViewState3D::showsSkyShader(view) && drawSkyShader(view)) {
         return;
     }
 
     gpu::Device& gpu = device.getGpu();
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     const lighting3d::Environment3D::Background& background = options.background;
     const math::Quat rotation = options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : (view.environmentRotation * background.rotation).getNormalized();
     const EnvironmentBaker3D::Bake& bake = *view.environment;
     const math::Mat4 toWorld = getSkyToWorld(view);
 
     SkyEnvironmentBlock block{
-        .place = getSkyPlace(view),
+        .place = ViewState3D::getSkyPlace(view),
         .settings = {background.intensity * view.exposure * (view.sky ? view.sky->scale * options.intensity : bake.light), view.compresses ? 1.0F : 0.0F, background.blur * static_cast<float>(bake.levels - 1), view.unsignedLight ? 1.0F : 0.0F},
-        .turn = getSkyTurn(rotation),
+        .turn = ViewState3D::getSkyTurn(rotation),
     };
     std::ranges::copy(toWorld.values, block.toWorld.begin());
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
     const bool holdsBodies = options.sky == lighting3d::Environment3D::Sky::Gradient || options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const bool stereo = view.eyeLayer == 0;
-    const bool cloudy = showsClouds(view);
+    const bool cloudy = ViewState3D::showsClouds(view);
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment);
     if (waitsForPipeline(pipeline)) {
         return;
@@ -13179,8 +12212,8 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
         const SkyBodiesBlock bodies = makeBodiesBlock(view, block);
         gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
     } else if (background.ground) {
-        const math::Vec3 first = getGroundEye(view, *background.ground);
-        const math::Vec3 second = stereo ? getGroundEye(views[*view.partner], *background.ground) : first;
+        const math::Vec3 first = ViewState3D::getGroundEye(view, *background.ground);
+        const math::Vec3 second = stereo ? ViewState3D::getGroundEye(views[*view.partner], *background.ground) : first;
         const SkyGroundBlock ground{
             .environment = block,
             .ground = {background.ground->radius, background.ground->height, 0.0F, 0.0F},
@@ -13196,28 +12229,28 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
     ++stats.pipelineChanges;
 }
 
-bool Renderer3D::State::awaitsSkyMotion(const View& view, const graphics::Shader& shader) {
+bool Renderer3D::State::awaitsSkyMotion(const ViewState3D& view, const graphics::Shader& shader) {
     return view.motion.isValid() && skyShaders.getMotionState(shader, view.depthFormat, depth.reversedDepth, view.skyViews) == gpu::Device::PipelineState::Compiling;
 }
 
 // The shader runs for each pixel, so its sky stays sharp at any size of the view. A view shows the cube of the sky while its program compiles, and one that never showed a sky waits for it. The first frame of a sky waits for the program of its motion too, since the temporal effects would smear a sky that moves without it, while a view that starts to follow motion under a sky that it shows goes on with that sky.
-bool Renderer3D::State::drawSkyShader(View& view) {
-    const lighting3d::Environment3D& environment = *getEnvironment(view);
+bool Renderer3D::State::drawSkyShader(ViewState3D& view) {
+    const lighting3d::Environment3D& environment = *ViewState3D::getEnvironment(view);
     const lighting3d::Environment3D::Options& options = environment.getOptions();
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{getSkyToWorld(view), view.skyViews > 1 ? getSkyToWorld(views[*view.partner]) : math::Mat4::identity()};
     const SkyShader3D::View shown{
         .toWorld = std::span(toWorld).first(static_cast<std::size_t>(view.skyViews)),
-        .place = getSkyPlace(view),
+        .place = ViewState3D::getSkyPlace(view),
         .light = options.background.intensity * view.exposure * options.intensity,
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
     };
-    const bool shows = view.shownEnvironment == environment.getId() && !keepsPicture(view);
+    const bool shows = view.shownEnvironment == environment.getId() && !ViewState3D::keepsPicture(view);
     const bool awaitsMotion = awaitsSkyMotion(view, options.shader) && !shows;
     const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
     if (progress == gpu::Device::PipelineState::Compiling || awaitsMotion) {
         view.settling = true;
-        if (!view.shownEnvironment || keepsPicture(view)) {
+        if (!view.shownEnvironment || ViewState3D::keepsPicture(view)) {
             pipelineWaits.add();
         }
         return false;
@@ -13226,7 +12259,7 @@ bool Renderer3D::State::drawSkyShader(View& view) {
     // The second eye of a pass of two views draws no background of its own, so it takes what the pass showed.
     view.shownEnvironment = environment.getId();
     if (view.skyViews > 1) {
-        View& second = views[*view.partner];
+        ViewState3D& second = views[*view.partner];
         second.shownEnvironment = view.shownEnvironment;
         second.skyTarget = view.skyTarget;
         second.skyViews = view.skyViews;
@@ -13243,16 +12276,16 @@ bool Renderer3D::State::drawSkyShader(View& view) {
 }
 
 // The sun and the moon stay where the lights of the world come from while the background alone turns.
-SkyShader3D::Moment Renderer3D::State::getSkyMoment(const View& view) {
-    const math::Quat turn = getEnvironment(view)->getOptions().background.rotation.getNormalized();
+SkyShader3D::Moment Renderer3D::State::getSkyMoment(const ViewState3D& view) {
+    const math::Quat turn = ViewState3D::getEnvironment(view)->getOptions().background.rotation.getNormalized();
     SkyBodies3D bodies = view.sight.bodies;
     bodies.turn(turn.getInverse());
     return {.time = view.skyTime, .lights = view.feedsWorld, .bodies = bodies, .rotation = (view.environmentRotation * turn).getNormalized()};
 }
 
 // The disk of a body gives a surface that faces it the light of the body, so it holds that light over the angle that it covers. A view that the world reads shows no body, since the surfaces take that light from the lights already. The air dims the disk as it stands at its middle, its bottom and its top, since a low one reddens toward the horizon. A blurred background spreads the disks as the roughness of its level spreads a reflection, and shows them through the mean of its clouds.
-Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View& view, const SkyEnvironmentBlock& environment) const {
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const ViewState3D& view, const SkyEnvironmentBlock& environment) const {
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const AirOptics3D optics(options.atmosphere);
     const double height = view.sight.height;
@@ -13301,14 +12334,14 @@ Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View&
     }
 
     const math::Vec3 overhead = optics.getThrough(height, 1.0);
-    block.starTurn = getSkyTurn(getStarRotation(view));
+    block.starTurn = ViewState3D::getSkyTurn(ViewState3D::getStarRotation(view));
     block.starAir = {-std::log(std::max(overhead.x, kDarkestShare)), -std::log(std::max(overhead.y, kDarkestShare)), -std::log(std::max(overhead.z, kDarkestShare)), options.starIntensity * light * optics.getDarkness(view.sight)};
     return block;
 }
 
 // The camera names the environment of the view, or else its world does, and the view takes the bake of that environment, turned by the rotation of its sky and then, for the environment of the world, by the environment rotation of the world. A device that bakes no environments draws the view without one, which the log says once.
-void Renderer3D::State::findEnvironment(View& view) {
-    const bool named = getEnvironment(view).has_value();
+void Renderer3D::State::findEnvironment(ViewState3D& view) {
+    const bool named = ViewState3D::getEnvironment(view).has_value();
     if (!named && view.camera.clear == Camera3D::Clear::Environment) {
         throw std::invalid_argument("A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.");
     }
@@ -13321,7 +12354,7 @@ void Renderer3D::State::findEnvironment(View& view) {
 }
 
 // A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws. A view whose new sky is one of a shader goes on with the environment that it showed until that shader compiled and its light is there.
-void Renderer3D::State::takeSky(View& view) {
+void Renderer3D::State::takeSky(ViewState3D& view) {
     if (view.skyFrame + 1 < frame || view.skyWorld.lock() != view.world) {
         view.shownEnvironment.reset();
         view.skyTarget.reset();
@@ -13334,13 +12367,13 @@ void Renderer3D::State::takeSky(View& view) {
     view.sharpSky = false;
     takeEnvironment(view);
 
-    const std::optional<lighting3d::Environment3D>& own = getOwnEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& own = ViewState3D::getOwnEnvironment(view);
     if (view.picks || !own || !EnvironmentBaker3D::canBake(device.getGpu().getCapabilities())) {
         return;
     }
 
     const lighting3d::Environment3D::Options& options = own->getOptions();
-    const bool shows = showsSkyShader(view);
+    const bool shows = ViewState3D::showsSkyShader(view);
     if (shows && view.skyTarget) {
         const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
         view.sharpSky = progress == gpu::Device::PipelineState::Ready;
@@ -13355,7 +12388,7 @@ void Renderer3D::State::takeSky(View& view) {
     }
 
     const bool replaces = view.shownEnvironment && *view.shownEnvironment != own->getId();
-    if (!view.awaitsSky || !replaces || keepsPicture(view)) {
+    if (!view.awaitsSky || !replaces || ViewState3D::keepsPicture(view)) {
         return;
     }
 
@@ -13366,29 +12399,15 @@ void Renderer3D::State::takeSky(View& view) {
     }
 }
 
-bool Renderer3D::State::showsSkyShader(const View& view) noexcept {
-    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
-    if (!view.environment || view.camera.clear != Camera3D::Clear::Environment) {
-        return false;
-    }
-
-    const lighting3d::Environment3D::Options& options = environment->getOptions();
-    return options.sky == lighting3d::Environment3D::Sky::Shader && options.background.blur == 0.0F && !options.background.ground;
-}
-
-bool Renderer3D::State::keepsPicture(const View& view) noexcept {
-    return view.capture != 0 || view.prepares || view.skyFace || view.probeFace || view.cells;
-}
-
-bool Renderer3D::State::holdsSkyTime(const View& view) const noexcept {
+bool Renderer3D::State::holdsSkyTime(const ViewState3D& view) const noexcept {
     return drawsCapture(view) || (view.traces && view.tracer && view.tracer->shows());
 }
 
-bool Renderer3D::State::drawsCapture(const View& view) const noexcept {
+bool Renderer3D::State::drawsCapture(const ViewState3D& view) const noexcept {
     return view.capture != 0 && !captures.empty() && captures.front().number == view.capture;
 }
 
-double Renderer3D::State::findSkyTime(const View& view, double now) {
+double Renderer3D::State::findSkyTime(const ViewState3D& view, double now) {
     if (!holdsSkyTime(view)) {
         return now;
     }
@@ -13404,12 +12423,12 @@ double Renderer3D::State::findSkyTime(const View& view, double now) {
     return *job.skyTime;
 }
 
-void Renderer3D::State::takeEnvironment(View& view) {
+void Renderer3D::State::takeEnvironment(ViewState3D& view) {
     view.sky.reset();
     view.cloudShadows = {};
     view.dimsLights = false;
     view.marchesClouds = false;
-    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
     if (view.picks || !environment) {
         view.environment.reset();
         return;
@@ -13417,7 +12436,7 @@ void Renderer3D::State::takeEnvironment(View& view) {
 
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    view.sight = SkySight3D::find(*view.world, options, getSkyEye(view), getWorldTurn(view));
+    view.sight = SkySight3D::find(*view.world, options, ViewState3D::getSkyEye(view), ViewState3D::getWorldTurn(view));
 
     // The tiles of a capture stand at one time, for the clouds, for their shadows and for the light of the sky alike.
     if (drawsCapture(view)) {
@@ -13429,7 +12448,7 @@ void Renderer3D::State::takeEnvironment(View& view) {
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
-        view.environmentRotation = (getWorldTurn(view) * options.rotation).getNormalized();
+        view.environmentRotation = (ViewState3D::getWorldTurn(view) * options.rotation).getNormalized();
         return;
     }
 
@@ -13454,7 +12473,7 @@ void Renderer3D::State::takeEnvironment(View& view) {
 }
 
 // A light throws one picture, so one with a cookie or over the caustics of a water takes the clouds evenly.
-void Renderer3D::State::shadeLights(View& view) {
+void Renderer3D::State::shadeLights(ViewState3D& view) {
     const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         if (!bodies[index]->shines()) {
@@ -13463,13 +12482,9 @@ void Renderer3D::State::shadeLights(View& view) {
 
         const lighting3d::Light3D& light = view.world->getLights()[bodies[index]->place];
         const bool throwsPicture = light.cookie.isValid() || findCaustics(*view.world, light) != nullptr;
-        view.cloudShadows[index] = environments.getClouds().findShadow(*getEnvironment(view), view.sight, *bodies[index], throwsPicture);
+        view.cloudShadows[index] = environments.getClouds().findShadow(*ViewState3D::getEnvironment(view), view.sight, *bodies[index], throwsPicture);
         view.arriving[index] = view.arriving[index] * view.cloudShadows[index].light;
     }
-}
-
-bool Renderer3D::State::showsClouds(const View& view) noexcept {
-    return view.sky && CloudLayers3D::isVisible(getEnvironment(view)->getOptions());
 }
 
 std::array<math::Vec3, 2> Renderer3D::State::findArriving(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) {
@@ -13486,18 +12501,18 @@ bool Renderer3D::State::isDimming(const lighting3d::Environment3D::Options& opti
 }
 
 // A face of a sky or of a probe, a cell of a model atlas or an impostor, a view that traces its paths and one without a perspective show the flat form of the clouds, as every view does by a quality without volumes.
-bool Renderer3D::State::asksForCloudVolume(const View& view) const noexcept {
+bool Renderer3D::State::asksForCloudVolume(const ViewState3D& view) const noexcept {
     const bool shown = !view.skyFace && !view.probeFace && !view.impostor && !view.cells && !view.traces;
-    if (!shown || !quality.clouds.volumes || view.camera.projection == Camera3D::Projection::Orthographic || !showsClouds(view)) {
+    if (!shown || !quality.clouds.volumes || view.camera.projection == Camera3D::Projection::Orthographic || !ViewState3D::showsClouds(view)) {
         return false;
     }
 
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     return CloudVolumes3D::findVolume(options) < options.clouds.size();
 }
 
 // What a mirror or water shows takes half of the steps, since its waves and its size hide the difference, and a capture keeps the whole quality.
-CloudVolumes3D::Detail Renderer3D::State::getCloudDetail(const View& view) const noexcept {
+CloudVolumes3D::Detail Renderer3D::State::getCloudDetail(const ViewState3D& view) const noexcept {
     const float share = (view.feedsWorld ? 0.5F : 1.0F) * (view.capture != 0 ? 1.0F : adaptation.cloudStepScale);
     // clang-format off
     const auto take = [share](int count) {
@@ -13507,7 +12522,7 @@ CloudVolumes3D::Detail Renderer3D::State::getCloudDetail(const View& view) const
     return {.pixels = static_cast<int>(1.0F / quality.clouds.resolution), .steps = take(quality.clouds.steps), .lightSteps = take(quality.clouds.lightSteps)};
 }
 
-void Renderer3D::State::marchClouds(View& view) {
+void Renderer3D::State::marchClouds(ViewState3D& view) {
     if (!view.marchesClouds) {
         view.cloudImages = {};
         return;
@@ -13523,8 +12538,8 @@ void Renderer3D::State::marchClouds(View& view) {
 }
 
 // The clouds take the light that the sky draws with.
-void Renderer3D::State::layClouds(const View& view, bool adds) {
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+void Renderer3D::State::layClouds(const ViewState3D& view, bool adds) {
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
     const CloudVolumes3D::Target target{
         .format = view.format,
@@ -13534,24 +12549,24 @@ void Renderer3D::State::layClouds(const View& view, bool adds) {
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
         .adds = adds,
-        .fog = fogsBackground(view) ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = getFogCells(view)}) : std::nullopt,
+        .fog = ViewState3D::fogsBackground(view) ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = getFogCells(view)}) : std::nullopt,
     };
     cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, eyes), target);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
 
-CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
-    const auto count = static_cast<std::size_t>(getViews(view));
-    const std::array<float, 4> place = getSkyPlace(view);
+CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const ViewState3D& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
+    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
+    const std::array<float, 4> place = ViewState3D::getSkyPlace(view);
     for (std::size_t index = 0; index < count; ++index) {
-        const View& eye = index == 0 ? view : views[*view.partner];
+        const ViewState3D& eye = index == 0 ? view : views[*view.partner];
         const std::array<float, 16>& rows = eye.viewMatrix.values;
-        const std::array<float, 16> clip = (eye.projection * getTurn(eye.viewMatrix)).values;
+        const std::array<float, 16> clip = (eye.projection * ViewState3D::getTurn(eye.viewMatrix)).values;
         eyes[index] = {
             .position = eye.camera.position,
             .toWorld = getSkyToWorld(eye.steadyProjection, eye.viewMatrix),
-            .toPrevious = eye.previousSteadyProjection * getTurn(eye.previousViewMatrix),
+            .toPrevious = eye.previousSteadyProjection * ViewState3D::getTurn(eye.previousViewMatrix),
             .forward = {-rows[2], -rows[6], -rows[10]},
             .pixel = std::abs(place[1] / eye.steadyProjection.values[5]),
             .slope = {clip[2], clip[6], clip[10], clip[14]},
@@ -13559,7 +12574,7 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
         };
     }
 
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     return {
         .eyes = std::span<const CloudVolumes3D::Eye>(eyes.data(), count),
         .width = view.width,
@@ -13581,16 +12596,16 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
     };
 }
 
-bool Renderer3D::State::blends(const View& view, const std::vector<Material3D>& materials) noexcept {
+bool Renderer3D::State::blends(const ViewState3D& view, const std::vector<Material3D>& materials) noexcept {
     return !view.passes.empty() || std::ranges::any_of(materials, [](const Material3D& material) { return getDrawQueue(material) == DrawItem3D::Queue::Blend || material.hasWireframe(); });
 }
 
 // An instance draws whole, behind the clouds once enough of them lie between the eye and the point it sorts by to hide most of it, and before them again only once they became half as many, so one at their edge never flickers.
-bool Renderer3D::State::isBehindClouds(View& view, math::Vec3 point, std::uint64_t arrival) {
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+bool Renderer3D::State::isBehindClouds(ViewState3D& view, math::Vec3 point, std::uint64_t arrival) {
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     const std::size_t body = CloudVolumes3D::findVolume(options);
     const lighting3d::Environment3D::CloudLayer& layer = *options.clouds[body];
-    const math::Vec3 away = point - getSightCamera(view).position;
+    const math::Vec3 away = point - ViewState3D::getSightCamera(view).position;
     const auto base = static_cast<float>(view.sight.clouds[body].y);
     const float lowest = std::max(std::min(away.y, 0.0F), base);
     const float highest = std::min(std::max(away.y, 0.0F), base + layer.thickness);
@@ -13610,21 +12625,21 @@ bool Renderer3D::State::isBehindClouds(View& view, math::Vec3 point, std::uint64
     return true;
 }
 
-std::size_t Renderer3D::State::findCloudsCopied(const View& view, const RenderWorld3D::Instances& instances, std::size_t end) {
+std::size_t Renderer3D::State::findCloudsCopied(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t end) {
     if (!view.marchesClouds || !view.transmits) {
-        return kNoDraw;
+        return ViewState3D::kNoDraw;
     }
 
     const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return getDrawQueue(draw) >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
     const auto index = static_cast<std::size_t>(first - view.draws.begin());
     if (index == 0 || index >= end || getDrawQueue(view.draws[index - 1]) != DrawItem3D::Queue::Blend) {
-        return kNoDraw;
+        return ViewState3D::kNoDraw;
     }
-    return Material3D::isTransmissive(getDrawMaterial(view, instances, *first).getOptions()) ? index : kNoDraw;
+    return Material3D::isTransmissive(getDrawMaterial(view, instances, *first).getOptions()) ? index : ViewState3D::kNoDraw;
 }
 
 // The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed.
-void Renderer3D::State::dimLights(View& view) {
+void Renderer3D::State::dimLights(ViewState3D& view) {
     const RenderWorld3D& world = *view.world;
     const std::span<const lighting3d::Light3D> lights = world.getLights();
     if (view.dimmedWorld.lock() != view.world || view.dimmedVersion != world.getLightsVersion() || view.dimmedLights.size() != lights.size()) {
@@ -13701,7 +12716,7 @@ void Renderer3D::State::takeBakeSky() {
 
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const math::Quat turn = holdsAir ? math::Quat::identity() : (world.getEnvironmentRotation() * options.rotation).getNormalized();
-    bakeSky = LightmapBakes3D::Sky{.cube = bake->cube, .turn = getSkyTurn(turn), .light = options.ambientIntensity * bake->light, .revision = bake->revision};
+    bakeSky = LightmapBakes3D::Sky{.cube = bake->cube, .turn = ViewState3D::getSkyTurn(turn), .light = options.ambientIntensity * bake->light, .revision = bake->revision};
     bakeSkyWaits = !bake->complete && !bake->follows;
 }
 
@@ -13728,49 +12743,8 @@ void Renderer3D::State::updateLightmapBake() {
     // clang-format on
 }
 
-math::Vec3 Renderer3D::State::getSkyEye(const View& view) noexcept {
-    return view.cells ? math::Vec3{} : view.camera.position;
-}
-
-const std::optional<lighting3d::Environment3D>& Renderer3D::State::getEnvironment(const View& view) noexcept {
-    return view.heldEnvironment ? view.heldEnvironment : getOwnEnvironment(view);
-}
-
-math::Quat Renderer3D::State::getWorldTurn(const View& view) noexcept {
-    return view.camera.environment ? math::Quat::identity() : view.world->getEnvironmentRotation();
-}
-
-const std::optional<lighting3d::Environment3D>& Renderer3D::State::getOwnEnvironment(const View& view) noexcept {
-    return view.camera.environment ? view.camera.environment : view.world->getEnvironment();
-}
-
-std::span<const lighting3d::Light3D> Renderer3D::State::getLights(const View& view) noexcept {
-    return view.dimsLights ? std::span<const lighting3d::Light3D>(view.dimmedLights) : view.world->getLights();
-}
-
-// The scale and offset of the texture coordinates of the image across the view: the image fills the view when stretched, fills its longer side and loses the edges of the other when it covers, and fills its shorter side with bars along the other when the view contains it.
-std::array<float, 4> Renderer3D::State::getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept {
-    if (background.fit == Camera3D::BackgroundFit::Stretch) {
-        return {1.0F, 1.0F, 0.0F, 0.0F};
-    }
-
-    // The image of one eye of a stereo layout takes half of the image.
-    const float across = background.layout == ImageLayout3D::SideBySide ? 0.5F : 1.0F;
-    const float down = background.layout == ImageLayout3D::TopAndBottom ? 0.5F : 1.0F;
-    const float imageAspect = static_cast<float>(background.image.getWidth()) * across / (static_cast<float>(background.image.getHeight()) * down);
-    const bool wider = viewAspect > imageAspect;
-    const bool fillsWidth = background.fit == Camera3D::BackgroundFit::Cover ? wider : !wider;
-    if (fillsWidth) {
-        const float scale = imageAspect / viewAspect;
-        return {1.0F, scale, 0.0F, (1.0F - scale) * 0.5F};
-    }
-
-    const float scale = viewAspect / imageAspect;
-    return {scale, 1.0F, (1.0F - scale) * 0.5F, 0.0F};
-}
-
 // The matrix from the corners of the view to the near plane in the world, through the projection and the turn of the view without its position, so the camera of the matrix stands at the origin.
-math::Mat4 Renderer3D::State::getSkyToWorld(const View& view) const {
+math::Mat4 Renderer3D::State::getSkyToWorld(const ViewState3D& view) const {
     return getSkyToWorld(view.projection, view.viewMatrix);
 }
 
@@ -13778,58 +12752,19 @@ math::Mat4 Renderer3D::State::getSkyToWorld(const math::Mat4& projection, const 
     const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
     math::Mat4 nearPlane = math::Mat4::identity();
     nearPlane.values[10] = nearDepth;
-    return (projection * getTurn(viewMatrix)).getInverse() * nearPlane;
-}
-
-math::Mat4 Renderer3D::State::getTurn(const math::Mat4& viewMatrix) noexcept {
-    math::Mat4 turn = viewMatrix;
-    turn.values[12] = 0.0F;
-    turn.values[13] = 0.0F;
-    turn.values[14] = 0.0F;
-    return turn;
-}
-
-// The sky of an atmosphere stands still in its world while its stars turn, and the stars are what shows where the sky moved to.
-std::optional<math::Quat> Renderer3D::State::getSkyRotation(const View& view) {
-    const Camera3D::Background& background = view.camera.background;
-    if (view.camera.clear == Camera3D::Clear::Image && background.projection != Camera3D::BackgroundProjection::Flat) {
-        return math::Quat::fromAxisAngle(math::Vec3::up(), background.rotation);
-    }
-
-    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
-        return std::nullopt;
-    }
-
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
-    const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    return holdsAir ? getStarRotation(view) : (view.environmentRotation * options.background.rotation).getNormalized();
-}
-
-// The stars of an atmosphere turn with the rotation of its environment, and with that of the world where the world names it.
-math::Quat Renderer3D::State::getStarRotation(const View& view) {
-    return (getWorldTurn(view) * getEnvironment(view)->getOptions().rotation).getNormalized();
-}
-
-// The ground that the picture behind a view lies on, or nothing for a sky that is far away on every side.
-const lighting3d::Environment3D::Ground* Renderer3D::State::findSkyGround(const View& view) {
-    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
-        return nullptr;
-    }
-
-    const std::optional<lighting3d::Environment3D::Ground>& ground = getEnvironment(view)->getOptions().background.ground;
-    return ground ? &*ground : nullptr;
+    return (projection * ViewState3D::getTurn(viewMatrix)).getInverse() * nearPlane;
 }
 
 // The clear values of the G-buffer already say that a sky without motion stayed, so a view whose camera and sky hold still draws nothing here.
-void Renderer3D::State::drawSkyMotion(View& view) {
-    if (!getSkyRotation(view)) {
+void Renderer3D::State::drawSkyMotion(ViewState3D& view) {
+    if (!ViewState3D::getSkyRotation(view)) {
         return;
     }
 
     const bool stereo = view.eyeLayer == 0;
     const SkyMotion first = findSkyMotion(view);
     const SkyMotion second = stereo ? findSkyMotion(views[*view.partner]) : first;
-    const bool shaded = showsSkyShader(view) && SkyShader3D::declaresMotion(getEnvironment(view)->getOptions().shader, getViews(view));
+    const bool shaded = ViewState3D::showsSkyShader(view) && SkyShader3D::declaresMotion(ViewState3D::getEnvironment(view)->getOptions().shader, ViewState3D::getViews(view));
     const bool flowed = shaded && view.continues && view.previousSkyTime != view.skyTime;
     if (!first.moved && !second.moved && !flowed) {
         return;
@@ -13842,8 +12777,8 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
-    const bool cloudy = showsClouds(view);
+    const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
+    const bool cloudy = ViewState3D::showsClouds(view);
     const gpu::Device::Pipeline pipeline = getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far);
     if (waitsForPipeline(pipeline)) {
         return;
@@ -13868,22 +12803,22 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     ++stats.pipelineChanges;
 }
 
-bool Renderer3D::State::drawSkyShaderMotion(const View& view, const SkyMotion& first, const SkyMotion& second) {
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
-    const auto count = static_cast<std::size_t>(getViews(view));
+bool Renderer3D::State::drawSkyShaderMotion(const ViewState3D& view, const SkyMotion& first, const SkyMotion& second) {
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{getSkyToWorld(view), count > 1 ? getSkyToWorld(views[*view.partner]) : math::Mat4::identity()};
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toPrevious{first.toPrevious, second.toPrevious};
     const SkyShader3D::Motion motion{
         .toWorld = std::span(toWorld).first(count),
         .toPrevious = std::span(toPrevious).first(count),
-        .place = getSkyPlace(view),
+        .place = ViewState3D::getSkyPlace(view),
         .pixels = {static_cast<float>(view.width), static_cast<float>(view.height)},
         .timeBefore = view.continues ? view.previousSkyTime : view.skyTime,
     };
     return skyShaders.drawMotion(options.shader, options.values, getSkyMoment(view), motion, view.depthFormat, depth.reversedDepth);
 }
 
-void Renderer3D::State::applyCloudsMotion(const View& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second) {
+void Renderer3D::State::applyCloudsMotion(const ViewState3D& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second) {
     gpu::Device& gpu = device.getGpu();
     const math::Mat4 toWorld = getSkyToWorld(view);
     if (view.eyeLayer != 0) {
@@ -13907,7 +12842,7 @@ std::array<float, 4> Renderer3D::State::getCloudsSide(const math::Mat4& toWorld,
     return {toWorld.values[1] * side, toWorld.values[5] * side, toWorld.values[9] * side, toWorld.values[13] * side};
 }
 
-void Renderer3D::State::applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second) {
+void Renderer3D::State::applyGroundMotion(const ViewState3D& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second) {
     gpu::Device& gpu = device.getGpu();
     const std::array<float, 4> dome{ground.radius, ground.height, 0.0F, 0.0F};
     const std::array<float, 4> eye{view.groundEye.x, view.groundEye.y, view.groundEye.z, 0.0F};
@@ -13917,7 +12852,7 @@ void Renderer3D::State::applyGroundMotion(const View& view, const std::array<flo
         return;
     }
 
-    const View& other = views[*view.partner];
+    const ViewState3D& other = views[*view.partner];
     const SkyGroundMotionStereoBlock block{
         .pixels = pixels,
         .ground = dome,
@@ -13929,33 +12864,33 @@ void Renderer3D::State::applyGroundMotion(const View& view, const std::array<flo
 }
 
 // The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place.
-Renderer3D::State::SkyMotion Renderer3D::State::findSkyMotion(View& view) const {
-    const math::Quat rotation = getSkyRotation(view).value_or(math::Quat::identity());
-    const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
-    const math::Vec3 eye = ground != nullptr ? getGroundEye(view, *ground) : math::Vec3{};
+Renderer3D::State::SkyMotion Renderer3D::State::findSkyMotion(ViewState3D& view) const {
+    const math::Quat rotation = ViewState3D::getSkyRotation(view).value_or(math::Quat::identity());
+    const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
+    const math::Vec3 eye = ground != nullptr ? ViewState3D::getGroundEye(view, *ground) : math::Vec3{};
     const math::Quat rotationBefore = std::exchange(view.skyRotation, rotation);
     const math::Vec3 eyeBefore = std::exchange(view.groundEye, eye);
     const bool turned = view.continues && rotationBefore != rotation;
     const bool walked = view.continues && eyeBefore != eye;
-    const bool looked = view.steadyProjection != view.previousSteadyProjection || getTurn(view.viewMatrix) != getTurn(view.previousViewMatrix);
+    const bool looked = view.steadyProjection != view.previousSteadyProjection || ViewState3D::getTurn(view.viewMatrix) != ViewState3D::getTurn(view.previousViewMatrix);
 
     const math::Quat back = turned ? (rotationBefore * rotation.getInverse()).getNormalized() : math::Quat::identity();
     const math::Vec3 seenFrom = ground != nullptr ? math::Vec3{0.0F, ground->height, 0.0F} - (walked ? eyeBefore : eye) : math::Vec3{};
-    const math::Mat4 before = applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * getTurn(view.previousViewMatrix);
+    const math::Mat4 before = ViewState3D::applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * ViewState3D::getTurn(view.previousViewMatrix);
     const math::Mat4 toPrevious = before * math::Mat4::compose(seenFrom, back, {1.0F, 1.0F, 1.0F});
-    if (!showsClouds(view)) {
+    if (!ViewState3D::showsClouds(view)) {
         view.skyClouds.reset();
         return {.toPrevious = toPrevious, .cloudsToPrevious = toPrevious, .moved = turned || walked || looked};
     }
 
     const CloudLayers3D::Places cloudsBefore = view.continues ? view.skyClouds.value_or(view.sight.clouds) : view.sight.clouds;
     view.skyClouds = view.sight.clouds;
-    const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(getEnvironment(view)->getOptions(), view.sight.clouds, cloudsBefore);
+    const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(ViewState3D::getEnvironment(view)->getOptions(), view.sight.clouds, cloudsBefore);
     const bool drifted = clouds.turn != math::Mat4::identity();
     return {.toPrevious = toPrevious, .cloudsToPrevious = before * clouds.turn, .side = clouds.side, .moved = turned || looked || drifted};
 }
 
-gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, SkyMotionProgram program) {
+gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const ViewState3D& view, SkyMotionProgram program) {
     const graphics::Shader& shader = shaders.get("skymotion3d");
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U) | (static_cast<std::uint64_t>(program) << 9U);
@@ -13971,7 +12906,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, 
 }
 
 // The sky of a pass of two views takes the matrix of each eye in its vertex stage, the first eye from its view and the second from the view of the other eye.
-Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(const View& view) const {
+Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(const ViewState3D& view) const {
     SkyStereoDepthBlock block{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
     block.eyeToWorld[0] = getSkyToWorld(view).values;
     block.eyeToWorld[1] = getSkyToWorld(views[*view.partner]).values;
@@ -13979,7 +12914,7 @@ Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(con
 }
 
 // The pipelines of the background image, of the panorama of the background and of the background of the environment live with the sky program, one for each program, count of samples, format, whether the view holds a stencil and count of views, and pass only at the farthest depth, which they do not write.
-gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyProgram program) {
+gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const ViewState3D& view, SkyProgram program) {
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); pipelineWaits.serves(found)) {
@@ -13997,7 +12932,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyPro
 }
 
 // The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it, one for each count of samples, format, whether the view holds a stencil, whether it shows the image and count of views. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
-gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& view, bool showsImage) {
+gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const ViewState3D& view, bool showsImage) {
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (std::uint64_t{1} << 19U) | (showsImage ? std::uint64_t{1} << 18U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); pipelineWaits.serves(found)) {
@@ -14020,43 +12955,34 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& 
     return skyShader->keepPipeline(key, std::move(made));
 }
 
-bool Renderer3D::State::ViewIdentity::matches(const ViewIdentity& other) const noexcept {
-    const bool sameWorld = !world.owner_before(other.world) && !other.world.owner_before(world);
-    return kind == other.kind && sameWorld && eye == other.eye && onScreen == other.onScreen;
-}
-
-bool Renderer3D::State::ViewIdentity::sharesTarget(const ViewIdentity& other) const noexcept {
-    return !target.owner_before(other.target) && !other.target.owner_before(target);
-}
-
-Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const {
+ViewState3D::Identity Renderer3D::State::identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const {
     if (sight.picks) {
-        return {.kind = ViewKind::Pick};
+        return {.kind = ViewState3D::Kind::Pick};
     }
 
     if (sight.prepares) {
-        return {.kind = ViewKind::Preparation};
+        return {.kind = ViewState3D::Kind::Preparation};
     }
 
     if (sight.impostor) {
-        return {.kind = ViewKind::Impostor};
+        return {.kind = ViewState3D::Kind::Impostor};
     }
 
     if (sight.probeFace) {
-        return {.kind = ViewKind::ProbeFace, .world = world};
+        return {.kind = ViewState3D::Kind::ProbeFace, .world = world};
     }
 
     if (sight.skyFace) {
-        return {.kind = ViewKind::SkyFace, .world = world};
+        return {.kind = ViewState3D::Kind::SkyFace, .world = world};
     }
 
     if (sight.capture != 0) {
-        return {.kind = ViewKind::Capture, .world = world, .eye = sight.eye};
+        return {.kind = ViewState3D::Kind::Capture, .world = world, .eye = sight.eye};
     }
 
     const std::size_t destination = composer.getCurrentDestination();
-    ViewIdentity identity{.kind = sight.cells ? ViewKind::Cells : ViewKind::App, .world = world, .eye = sight.eye, .onScreen = destination == 0};
-    identity.kind = sight.feedsWorld ? ViewKind::Feeding : identity.kind;
+    ViewState3D::Identity identity{.kind = sight.cells ? ViewState3D::Kind::Cells : ViewState3D::Kind::App, .world = world, .eye = sight.eye, .onScreen = destination == 0};
+    identity.kind = sight.feedsWorld ? ViewState3D::Kind::Feeding : identity.kind;
     if (destination != 0) {
         identity.target = composer.getCaptureTarget(destination).getResource();
     }
@@ -14065,17 +12991,17 @@ Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_pt
 }
 
 // The slots of the views that the frame already holds come first in the list in the order of those views, and the others keep the order that they had, so views that show the same stay apart by their order among each other.
-Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) {
-    const ViewIdentity identity = identify(world, sight);
+ViewState3D& Renderer3D::State::takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) {
+    const ViewState3D::Identity identity = identify(world, sight);
     const auto next = views.begin() + static_cast<std::ptrdiff_t>(viewCount);
-    auto taken = std::find_if(next, views.end(), [&identity](const View& view) { return view.identity.matches(identity) && view.identity.sharesTarget(identity); });
+    auto taken = std::find_if(next, views.end(), [&identity](const ViewState3D& view) { return view.identity.matches(identity) && view.identity.sharesTarget(identity); });
     if (taken == views.end()) {
-        taken = std::find_if(next, views.end(), [&identity](const View& view) { return view.identity.matches(identity); });
+        taken = std::find_if(next, views.end(), [&identity](const ViewState3D& view) { return view.identity.matches(identity); });
     }
 
     // The slot of a view of the frame before stays, since that view may still come in this one.
     if (taken == views.end()) {
-        taken = std::find_if(next, views.end(), [this](const View& view) { return view.takenFrame + 1 < frame; });
+        taken = std::find_if(next, views.end(), [this](const ViewState3D& view) { return view.takenFrame + 1 < frame; });
     }
 
     if (taken == views.end()) {
@@ -14089,7 +13015,7 @@ Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<Rende
         std::rotate(place, taken, std::next(taken));
     }
 
-    View& view = views[viewCount];
+    ViewState3D& view = views[viewCount];
     view.identity = identity;
     view.takenFrame = frame;
     return view;
@@ -14097,7 +13023,7 @@ Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<Rende
 
 std::size_t Renderer3D::State::findFreeSlot() const noexcept {
     std::size_t slot = 0;
-    while (std::ranges::any_of(views, [slot](const View& view) { return view.slot == slot; })) {
+    while (std::ranges::any_of(views, [slot](const ViewState3D& view) { return view.slot == slot; })) {
         ++slot;
     }
 
@@ -14106,7 +13032,7 @@ std::size_t Renderer3D::State::findFreeSlot() const noexcept {
 
 // A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
 std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
-    View& view = takeSlot(world, sight);
+    ViewState3D& view = takeSlot(world, sight);
     const Camera3D& given = *sight.camera;
     const DebugView3D shown = findDebugView(sight);
     const bool sameCamera = view.givenCamera == given && view.debugView == shown;
@@ -14195,7 +13121,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const std::size_t into = composer.getCurrentDestination();
     const bool writesTargetDepth = into != 0 && !sight.cells && keepsDepth(composer.getCaptureTarget(into));
     view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
-    view.tile = sight.capture != 0 ? scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
+    view.tile = sight.capture != 0 ? ViewState3D::scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
     view.areaTile = sight.capture != 0 ? sight.tile : ViewTile3D{.width = sight.width, .height = sight.height};
 
     view.cameraKept = view.history && sameCamera && held == holds;
@@ -14212,7 +13138,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.seesAir = !sight.picks && shown == DebugView3D::None;
     view.fog = !view.seesAir ? std::nullopt : camera.fog ? camera.fog : world->getFog();
     view.area = sight.area;
-    view.scissor = camera.scissor ? placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
+    view.scissor = camera.scissor ? ViewState3D::placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
     view.channels = sight.channels;
     view.lines = sight.lines;
     view.parity = sight.parity;
@@ -14238,13 +13164,13 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const bool showedPaths = std::exchange(view.traced, nullptr) != nullptr;
     const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && (view.resolved || showedPaths));
     view.jittered = jitters;
-    view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view), enlarged) : math::Vec2{};
+    view.jitter = jitters ? view.antialiasing->getJitter(ViewState3D::getEffectFrame(view), enlarged) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
-    const std::uint64_t alphaStep = getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
+    const std::uint64_t alphaStep = ViewState3D::getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
     view.alphaNoise = jitters ? (static_cast<float>(alphaStep) + 0.5F) / static_cast<float>(ViewEffect3D::kNoiseFrames) : -1.0F;
     view.steadyProjection = sight.projection;
     view.viewMatrix = sight.viewMatrix;
-    view.projection = view.antialiasingNeeds.jitter ? applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
+    view.projection = view.antialiasingNeeds.jitter ? ViewState3D::applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
     view.viewProjection = view.projection * sight.viewMatrix;
     view.inverseViewProjection = view.viewProjection.getInverse();
     view.planningViewProjection = sight.wholeProjection ? *sight.wholeProjection * sight.viewMatrix : view.viewProjection;
@@ -14334,7 +13260,7 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
         throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the {} of the camera.", size.x, size.y, scale, scaledWidth, scaledHeight, largest, camera.renderHeight ? "render height" : "resolution scale"));
     }
 
-    const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
+    const math::Rect2D shown = camera.scissor ? ViewState3D::placePart(*camera.scissor, destination).intersection(area) : area;
     if (shown.intersection(destination).isEmpty()) {
         return std::nullopt;
     }
@@ -14342,15 +13268,6 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
     // A debug view draws one sample in each pixel, so the edges of its surfaces mix no values.
     const bool shows = debugView != DebugView3D::None || camera.debugView != DebugView3D::None;
     return Placement{.area = area, .size = size, .format = format, .samples = shows ? 1 : samples};
-}
-
-std::uint32_t Renderer3D::State::getWithout(const ViewOptions& options) noexcept {
-    return options.without ? options.without->getId() : 0;
-}
-
-// An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
-ViewSight3D Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth) {
-    return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area, .eye = eye};
 }
 
 // A view adapts its exposure where the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere.
@@ -14364,9 +13281,9 @@ bool Renderer3D::State::canAdapt(const Camera3D& camera) const {
 }
 
 // The light of the view goes into the logarithms of its luminance, which shrink to their average in one texel, and the exposure of the frame before moves toward the one that takes that average to middle gray, by the speeds of the camera over the time of the frame.
-void Renderer3D::State::adaptExposure(View& view, bool waits) {
+void Renderer3D::State::adaptExposure(ViewState3D& view, bool waits) {
     // An exposure measures only a whole picture, and each of its passes reads the one before it.
-    const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", getViews(view) > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
+    const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", ViewState3D::getViews(view) > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
     const auto compiling = std::ranges::count_if(steps, [this](gpu::Device::Pipeline step) { return waitsForPipeline(step); });
     if (compiling > 0 || waits) {
         return;
@@ -14390,7 +13307,7 @@ void Renderer3D::State::adaptExposure(View& view, bool waits) {
     measure.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     const float lookup = 1.0F / static_cast<float>(4 * kLuminanceSides[0]);
     const LuminanceBlock luminance{.settings = {lookup, lookup, view.compresses ? 1.0F : 0.0F, 0.0F}};
-    drawExposurePass(view.luminance[0], "exposure3d_luminance", getViews(view) > 1, measure, std::as_bytes(std::span(&luminance, 1)));
+    drawExposurePass(view.luminance[0], "exposure3d_luminance", ViewState3D::getViews(view) > 1, measure, std::as_bytes(std::span(&luminance, 1)));
 
     for (std::size_t index = 1; index < kLuminanceSides.size(); ++index) {
         gpu::Device::Bindings reduce;
@@ -14449,7 +13366,7 @@ gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view pr
 }
 
 // The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
-void Renderer3D::State::resolveView(const View& view, std::size_t index) {
+void Renderer3D::State::resolveView(const ViewState3D& view, std::size_t index) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = view.target.getTexture(index).getResource()->getImage(), .load = gpu::Device::Load::DontCare};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-resolve3d-pass"});
@@ -14481,7 +13398,7 @@ void Renderer3D::State::resolveView(const View& view, std::size_t index) {
 }
 
 // The light that the blended surfaces of a view add lies in the second color of its image, or of the images of both eyes in a pass of two views, and a view whose effects alone add light starts it as an image that a pass clears.
-gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
+gpu::Device::Image Renderer3D::State::getAdded(const ViewState3D& view) {
     if (view.blendsAdded) {
         return view.eyeLayer == 0 ? view.stereoAdded.get() : view.target.getTexture(1).getResource()->getImage();
     }
@@ -14491,7 +13408,7 @@ gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
     }
 
     const gpu::Device::ColorAttachment cleared{.image = view.cleared.light[0].get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
-    composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = getViews(view)});
+    composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = ViewState3D::getViews(view)});
     ++stats.passes;
     composer.endPass();
     return view.cleared.light[0].get();
@@ -14510,7 +13427,7 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFo
 }
 
 // A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
-Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& view) {
+Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const ViewState3D& view) {
     const Camera3D& camera = view.camera;
     const Camera3D::Grading& grading = camera.post.grading;
     const bool graded = !grading.isNeutral();
@@ -14521,7 +13438,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
     block.lookPower = {look.power.x, look.power.y, look.power.z, camera.post.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
     block.lut[3] = view.compresses ? 1.0F : 0.0F;
-    const OutputSpace space = getOutputSpace(view.wideGamut ? graphics::Texture::ColorSpace::DisplayP3 : camera.outputColorSpace);
+    const ViewState3D::OutputSpace space = ViewState3D::getOutputSpace(view.wideGamut ? graphics::Texture::ColorSpace::DisplayP3 : camera.outputColorSpace);
     for (std::size_t row = 0; row < 3; ++row) {
         const math::Vec3 to = space.toOutput.getRow(row);
         const math::Vec3 from = space.fromOutput.getRow(row);
@@ -14554,27 +13471,6 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     }
 
     return block;
-}
-
-// The output of a view of sRGB or of linear light keeps the primaries of sRGB, and one of Display P3 moves to its primaries. The columns of each matrix are the primaries of one space seen in the other.
-Renderer3D::State::OutputSpace Renderer3D::State::getOutputSpace(graphics::Texture::ColorSpace space) noexcept {
-    if (space != graphics::Texture::ColorSpace::DisplayP3) {
-        return {.toOutput = math::Mat3::identity(), .fromOutput = math::Mat3::identity(), .luminance = {0.2126F, 0.7152F, 0.0722F}};
-    }
-
-    using Kind = math::ColorSpace::Kind;
-    const std::array<math::Color, 3> primaries{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 1.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
-    std::array<math::Vec3, 3> to{};
-    std::array<math::Vec3, 3> from{};
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-        const math::Color moved = math::ColorSpace::convert(primaries[axis], Kind::Srgb, Kind::DisplayP3);
-        const math::Color back = math::ColorSpace::convert(primaries[axis], Kind::DisplayP3, Kind::Srgb);
-        to[axis] = {moved.r, moved.g, moved.b};
-        from[axis] = {back.r, back.g, back.b};
-    }
-
-    const math::Vec3 luminance{math::ColorSpace::luminance(primaries[0], Kind::DisplayP3), math::ColorSpace::luminance(primaries[1], Kind::DisplayP3), math::ColorSpace::luminance(primaries[2], Kind::DisplayP3)};
-    return {.toOutput = math::Mat3::fromColumns(to[0], to[1], to[2]), .fromOutput = math::Mat3::fromColumns(from[0], from[1], from[2]), .luminance = luminance};
 }
 
 // The colors of a view reach a swapchain without its alpha unless the pass keeps it, and blend over what lies there unless the view clears to its own colors.
@@ -14610,7 +13506,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::Co
 }
 
 // The pass that lands a view in the swapchain takes no pipeline of a queue, so its program starts while the view still waits for its other pipelines, and the frame that shows the view has less left to compile.
-void Renderer3D::State::prepareOutput(const View& view) {
+void Renderer3D::State::prepareOutput(const ViewState3D& view) {
     if (view.displays) {
         return;
     }
@@ -14634,7 +13530,7 @@ std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned 
 }
 
 // The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps, the layer of the light of a pair of eyes that it shows and the light of its surfaces without tone mapping, in the order of `kOutputFeatures`.
-unsigned Renderer3D::State::getOutputVariant(const View& view) noexcept {
+unsigned Renderer3D::State::getOutputVariant(const ViewState3D& view) noexcept {
     return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U) | (view.untoned.isValid() ? kUntonedOutput : 0U);
 }
 
@@ -14770,33 +13666,6 @@ std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Ca
     return {format, samples};
 }
 
-// A tile of a capture places itself in the whole image in the pixels that the view draws at its resolution scale, which a capture rounds so 64 pixels of the image draw a whole number of pixels.
-ViewTile3D Renderer3D::State::scaleTile(const ViewTile3D& tile, float scale) noexcept {
-    const auto scaled = [scale](int side) { return static_cast<int>(std::lround(static_cast<float>(side) * scale)); };
-    return {.x = scaled(tile.x), .y = scaled(tile.y), .width = std::max(1, scaled(tile.width)), .height = std::max(1, scaled(tile.height)), .reach = scaled(tile.reach), .capture = tile.capture};
-}
-
-// The effects of a tile of a capture count the frames of the tile, so every tile draws the same noise and jitter in the same frame of its own, and the effects of a view of the screen count the frames of its slot, so a view draws the same sequence from its first frame whatever the engine drew before it.
-std::uint64_t Renderer3D::State::getEffectFrame(const View& view) noexcept {
-    return view.capture != 0 ? view.tileFrame : view.slotFrame;
-}
-
-// The projection of a part of the whole image: the rows of clip space along x and y scale the part to the range from -1 to 1 and move its middle to the middle, times the row of w so the move holds at every depth, as the jitter of a camera does. The rows of an image run down from its top, and y runs up in clip space.
-math::Mat4 Renderer3D::State::cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept {
-    const float scaleX = static_cast<float>(width) / part.width;
-    const float scaleY = static_cast<float>(height) / part.height;
-    const float middleX = 2.0F * (part.x + part.width * 0.5F) / static_cast<float>(width) - 1.0F;
-    const float middleY = 1.0F - 2.0F * (part.y + part.height * 0.5F) / static_cast<float>(height);
-    math::Mat4 cropped = projection;
-    for (std::size_t column = 0; column < 4; ++column) {
-        const float w = projection.values[column * 4 + 3];
-        cropped.values[column * 4] = scaleX * (projection.values[column * 4] - middleX * w);
-        cropped.values[column * 4 + 1] = scaleY * (projection.values[column * 4 + 1] - middleY * w);
-    }
-
-    return cropped;
-}
-
 // The tiles cover the image in rows from its top-left corner, each core at most a tile on a side, and each part reaches the guard band past its core within the image, since the whole image shows nothing past its edges.
 void Renderer3D::State::planCapture(CaptureJob& job, int tileSize) {
     const auto band = static_cast<float>(kGuardBand);
@@ -14860,7 +13729,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         return;
     }
 
-    static_cast<void>(followCamera(*job.world, job.origin, job.camera));
+    static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
     const bool measures = job.step == CaptureStep::Measure;
     const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
     const CaptureTile& tile = measures ? whole : job.tiles[job.tile];
@@ -14881,7 +13750,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         .width = width,
         .height = height,
         .viewMatrix = job.camera.getViewMatrix(),
-        .projection = measures ? job.camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth) : cropProjection(wholeProjection, tile.part, job.width, job.height),
+        .projection = measures ? job.camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth) : ViewState3D::cropProjection(wholeProjection, tile.part, job.width, job.height),
         .area = {0.0F, 0.0F, size.x, size.y},
         .tile = {.x = static_cast<int>(tile.part.x), .y = static_cast<int>(tile.part.y), .width = measures ? width : job.width, .height = measures ? height : job.height, .reach = measures ? 0 : kGuardBand, .capture = job.id},
         .wholeProjection = measures ? std::nullopt : std::optional(wholeProjection),
@@ -14931,7 +13800,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
 }
 
 // After a frame, the view of the whole image of a capture hands its exposure to the tiles, and a tile whose effects and antialiasing hold still, or that drew `kMaxTileFrames` frames, waits for its read, which `drawCapture` starts once nothing of it loads.
-void Renderer3D::State::finishCaptureFrame(View& view) {
+void Renderer3D::State::finishCaptureFrame(ViewState3D& view) {
     CaptureJob& job = captures.front();
     if (view.measuresWhole) {
         job.exposure = view.adapts ? view.adapted[view.adaptedIndex] : graphics::RenderTarget{};
@@ -14967,7 +13836,7 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
 }
 
 // After a frame, a preparation whose view waited for a pipeline counts its frames again, and the second eye of a pair, which comes after the first, only starts the count over. The view belongs to the preparation in front, or to one that a callback of the frame ended.
-void Renderer3D::State::finishPreparedFrame(const View& view) {
+void Renderer3D::State::finishPreparedFrame(const ViewState3D& view) {
     if (preparations.empty() || preparations.front().number != view.capture) {
         return;
     }
@@ -14986,7 +13855,7 @@ bool Renderer3D::State::preparesWhole(const PreparationJob& job) noexcept {
     return job.arrival != 0 && !job.whole && job.traits != job.expected;
 }
 
-void Renderer3D::State::keepReady(const PreparationJob& job, const View& view) {
+void Renderer3D::State::keepReady(const PreparationJob& job, const ViewState3D& view) {
     WorldBuffer* const buffer = findBuffer(job.source);
     if (buffer != nullptr) {
         buffer->sights.insert(view.cameraKey);
@@ -14994,7 +13863,7 @@ void Renderer3D::State::keepReady(const PreparationJob& job, const View& view) {
     }
 
     const RenderWorld3D::Instances instances = job.world->getInstances();
-    const std::uint64_t drawn = fold(view.cameraKey, job.traits);
+    const std::uint64_t drawn = ViewState3D::fold(view.cameraKey, job.traits);
     std::optional<std::uint32_t> before;
     std::uint64_t signature = 0;
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
@@ -15006,19 +13875,19 @@ void Renderer3D::State::keepReady(const PreparationJob& job, const View& view) {
             continue;
         }
 
-        readyPrograms.insert(fold(drawn, signature));
+        readyPrograms.insert(ViewState3D::fold(drawn, signature));
         if (buffer != nullptr) {
-            buffer->programs.insert(fold(view.cameraKey, signature));
+            buffer->programs.insert(ViewState3D::fold(view.cameraKey, signature));
         }
     }
 }
 
-const Quality3D& Renderer3D::State::getPlannedQuality(const View& view) const noexcept {
+const Quality3D& Renderer3D::State::getPlannedQuality(const ViewState3D& view) const noexcept {
     return view.prepares && qualityChange ? qualityChange->value : quality;
 }
 
 // A view draws through the programs of its camera at once while it shows nothing yet, on a device that compiles every pipeline as it is made, and once those programs are ready. A camera whose effects left with their plugin holds nothing.
-bool Renderer3D::State::holdsCamera(View& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
+bool Renderer3D::State::holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
     const std::uint64_t key = CameraPrograms3D::getKey(camera);
     const bool changes = shows && pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey;
     const WorldBuffer* const buffer = changes ? findBuffer(world) : nullptr;
@@ -15047,9 +13916,9 @@ bool Renderer3D::State::drawsCamera(const Camera3D& camera) {
 }
 
 // The first light of a view with a shadow, or the last one that leaves, gives every surface other programs. The view draws without the shadows that come and keeps the programs of those that left until the others are ready.
-void Renderer3D::State::holdLights(View& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
-    LightTraits traits;
+void Renderer3D::State::holdLights(ViewState3D& view, std::size_t taken) const {
+    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    ViewState3D::LightTraits traits;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
         if (!light.castsShadows || !light.canCastShadows()) {
@@ -15061,7 +13930,7 @@ void Renderer3D::State::holdLights(View& view, std::size_t taken) const {
         traits.screen = traits.screen || (!maps && deviceSupport.getScreenStencilFormat().has_value());
     }
 
-    const std::uint64_t key = fold(fold(view.cameraKey, traits.maps ? 1U : 0U), traits.screen ? 1U : 0U);
+    const std::uint64_t key = ViewState3D::fold(ViewState3D::fold(view.cameraKey, traits.maps ? 1U : 0U), traits.screen ? 1U : 0U);
     const bool waits = view.shows && pipelineWaits.hasWaited() && key != view.lightsKey && !buffers[view.buffer].sights.contains(key);
     view.comingLights = waits && view.comingCamera == 0 ? key : 0;
     if (!waits) {
@@ -15077,7 +13946,7 @@ void Renderer3D::State::holdLights(View& view, std::size_t taken) const {
 // Each camera and each set of lights that waits prepares once, for the first view that asks, before the worlds that the app prepares ahead, since a view on the screen waits for it.
 void Renderer3D::State::prepareComing() {
     for (std::size_t index = 0; index < viewCount; ++index) {
-        const View& view = views[index];
+        const ViewState3D& view = views[index];
         const std::uint64_t key = view.comingCamera != 0 ? view.comingCamera : view.comingLights;
         const bool prepares = std::ranges::any_of(preparations, [key, &view](const PreparationJob& job) { return job.coming == key && job.source.lock() == view.world; });
         if (key == 0 || prepares) {
@@ -15090,7 +13959,7 @@ void Renderer3D::State::prepareComing() {
     }
 }
 
-Renderer3D::State::PreparationJob Renderer3D::State::makePreparation(const View& view, std::shared_ptr<RenderWorld3D> world) {
+Renderer3D::State::PreparationJob Renderer3D::State::makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world) {
     PreparationJob job{.world = std::move(world), .camera = view.givenCamera, .number = ++captureNumber, .source = view.world};
     job.origin = job.world->getOrigin();
     job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
@@ -15108,7 +13977,7 @@ Renderer3D::State::PreparationJob Renderer3D::State::makePreparation(const View&
 // The instances that joined a world since the last frame show at once where no view shows the world yet, whose first picture waits for them, and where their programs are known. The others wait out of every pass until a preparation readied them, and the programs that no view saw yet prepare once a view shows the world.
 void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
     const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
-    const bool shows = pipelineWaits.hasWaited() && std::ranges::any_of(std::span(views).first(viewCount), [index](const View& view) { return view.buffer == index && view.shows; });
+    const bool shows = pipelineWaits.hasWaited() && std::ranges::any_of(std::span(views).first(viewCount), [index](const ViewState3D& view) { return view.buffer == index && view.shows; });
     const RenderWorld3D::Instances instances = world->getInstances();
     std::vector<std::uint32_t> coming;
     if (shows) {
@@ -15166,9 +14035,9 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
 
 bool Renderer3D::State::isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const {
     // clang-format off
-    return std::ranges::all_of(std::span(views).first(viewCount), [&](const View& view) {
+    return std::ranges::all_of(std::span(views).first(viewCount), [&](const ViewState3D& view) {
         const bool draws = view.buffer == index && view.shows;
-        return !draws || buffer.programs.contains(fold(view.cameraKey, signature)) || readyPrograms.contains(fold(fold(view.cameraKey, view.traitsDigest), signature));
+        return !draws || buffer.programs.contains(ViewState3D::fold(view.cameraKey, signature)) || readyPrograms.contains(ViewState3D::fold(ViewState3D::fold(view.cameraKey, view.traitsDigest), signature));
     });
     // clang-format on
 }
@@ -15178,8 +14047,8 @@ void Renderer3D::State::prepareArrivals(const RenderWorld3D& world, std::size_t 
     const std::shared_ptr<RenderWorld3D> programs = gatherPrograms(world, places);
     std::vector<std::uint64_t> prepared;
     for (std::size_t index = 0; index < viewCount; ++index) {
-        const View& view = views[index];
-        const std::uint64_t key = fold(view.cameraKey, view.traitsDigest);
+        const ViewState3D& view = views[index];
+        const std::uint64_t key = ViewState3D::fold(view.cameraKey, view.traitsDigest);
         if (view.buffer != buffer || !view.shows || std::ranges::find(prepared, key) != prepared.end()) {
             continue;
         }
@@ -15311,7 +14180,7 @@ void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& wor
     std::vector<std::uint64_t> taken;
     for (const lighting3d::Light3D& light : world.getLights()) {
         const std::uint64_t filter = light.shadowFilter ? static_cast<std::uint64_t>(*light.shadowFilter) + 1 : 0;
-        const std::uint64_t kind = fold(fold(fold(fold(0, static_cast<std::uint64_t>(light.type)), light.castsShadows ? 1U : 0U), static_cast<std::uint64_t>(light.shadowMethod)), filter);
+        const std::uint64_t kind = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, static_cast<std::uint64_t>(light.type)), light.castsShadows ? 1U : 0U), static_cast<std::uint64_t>(light.shadowMethod)), filter);
         if (light.visible && std::ranges::find(taken, kind) == taken.end()) {
             taken.push_back(kind);
             static_cast<void>(into.addLight(light));
@@ -15322,7 +14191,7 @@ void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& wor
 std::uint64_t Renderer3D::State::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
     std::uint64_t signature = getInstanceTraits(instances, place);
     for (const Material3D& material : instances.materials[place]) {
-        signature = fold(signature, getSignature(instances.meshes[place], material));
+        signature = ViewState3D::fold(signature, getSignature(instances.meshes[place], material));
     }
 
     return signature;
@@ -15345,7 +14214,7 @@ std::uint64_t Renderer3D::State::getInstanceTraits(const RenderWorld3D::Instance
         digest = (digest << 1U) | (trait ? 1U : 0U);
     }
 
-    return fold(fold(fold(digest, instances.layers[place]), instances.stencils[place]), cap != nullptr ? cap->getId() : 0U);
+    return ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, instances.layers[place]), instances.stencils[place]), cap != nullptr ? cap->getId() : 0U);
 }
 
 std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material3D& material) {
@@ -15358,7 +14227,7 @@ std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material
     }
 
     const Material3D* const cap = material.findClipCap();
-    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, isUntoned(material), isSoft(material), writesDepth(options), focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
+    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, ViewState3D::isUntoned(material), isSoft(material), writesDepth(options), focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
         signature.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
     }
 
@@ -15374,7 +14243,7 @@ std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material
     return signature.getValue();
 }
 
-SurfaceTraits3D Renderer3D::State::getSurfaceTraits(const View& view) noexcept {
+SurfaceTraits3D Renderer3D::State::getSurfaceTraits(const ViewState3D& view) noexcept {
     return {
         .weighted = view.weightedDraws > 0,
         .blended = view.blendedDraws > 0,
@@ -15383,7 +14252,7 @@ SurfaceTraits3D Renderer3D::State::getSurfaceTraits(const View& view) noexcept {
         .transmissive = view.transmissiveDraws > 0,
         .soft = view.softDraws > 0,
         .splats = view.splatDraws > 0,
-        .surfaces = drawsGBuffer(view),
+        .surfaces = ViewState3D::drawsGBuffer(view),
     };
 }
 
@@ -15395,14 +14264,14 @@ void Renderer3D::State::prepareQuality() {
 
     qualityChange->collected = true;
     for (std::size_t index = 0; index < viewCount; ++index) {
-        const View& view = views[index];
+        const ViewState3D& view = views[index];
         const bool second = view.partner && view.leader == *view.partner;
         if (view.capture != 0 || view.probeFace || view.impostor || view.cells || second || !views[view.leader].shadows.hasTiles()) {
             continue;
         }
 
-        const std::uint64_t sight = fold(getSightCamera(view).layers, view.eyeLayer == 0 ? 1U : 0U);
-        const std::uint64_t programs = fold(fold(foldPrograms(view), sight), std::hash<const RenderWorld3D*>{}(view.world.get()));
+        const std::uint64_t sight = ViewState3D::fold(ViewState3D::getSightCamera(view).layers, view.eyeLayer == 0 ? 1U : 0U);
+        const std::uint64_t programs = ViewState3D::fold(ViewState3D::fold(foldPrograms(view), sight), std::hash<const RenderWorld3D*>{}(view.world.get()));
         if (std::ranges::find(qualityChange->programs, programs) != qualityChange->programs.end()) {
             continue;
         }
@@ -15489,7 +14358,7 @@ void Renderer3D::State::noteUses() noexcept {
     qualityUses = {.reflectionProbes = quality.reflectionProbes.facesPerFrame > 1 && reflectionProbes.isFollowingQuality()};
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < viewCount; ++index) {
-        const View& view = views[index];
+        const ViewState3D& view = views[index];
         qualityUses.clouds = qualityUses.clouds || (view.marchesClouds && view.capture == 0);
         qualityUses.sunShadows = qualityUses.sunShadows || view.shadows.sunFollows;
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
@@ -15501,7 +14370,7 @@ void Renderer3D::State::noteUses() noexcept {
 }
 
 // The captures, the cells, which keep their pictures over many frames, and the views that gather paths of light draw the whole shadows.
-ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const View& view) const noexcept {
+ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const ViewState3D& view) const noexcept {
     if (view.capture != 0 || view.cells || view.traces) {
         return {};
     }
@@ -15511,13 +14380,13 @@ ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const View& view) con
 
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and they draw again in every frame until one drew all of them whole.
 void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
-    static_cast<void>(followCamera(*job.world, job.origin, job.camera));
+    static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
-    const auto [format, samples] = checkCamera(makeSkyCamera(job.camera, 0));
+    const auto [format, samples] = checkCamera(ViewState3D::makeSkyCamera(job.camera, 0));
     job.drawn = 0;
-    for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
-        const Camera3D camera = makeSkyCamera(job.camera, face);
+    for (std::size_t face = 0; face < ViewState3D::kSkyFaces.size(); ++face) {
+        const Camera3D camera = ViewState3D::makeSkyCamera(job.camera, face);
         graphics::RenderTarget& target = job.targets[face];
         if (!target.isValid()) {
             target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
@@ -15532,7 +14401,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
 void Renderer3D::State::giveSky(const SkyJob& job) {
     lighting3d::Environment3D environment = job.environment;
     lighting3d::Environment3D::Options options = environment.getOptions();
-    for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
+    for (std::size_t face = 0; face < ViewState3D::kSkyFaces.size(); ++face) {
         options.faces[face] = job.targets[face].getTexture();
     }
 
@@ -15568,7 +14437,7 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
     placed.clear = face.world->getEnvironment() ? Camera3D::Clear::Environment : Camera3D::Clear::Color;
     placed.clearColor = face.clearColor;
 
-    const Camera3D camera = makeSkyCamera(placed, face.slot.index % ProbeFace3D::kFaces);
+    const Camera3D camera = ViewState3D::makeSkyCamera(placed, face.slot.index % ProbeFace3D::kFaces);
     const math::Vec2 size = face.target.getSize();
     const auto [format, samples] = checkCamera(camera);
     const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
@@ -15650,7 +14519,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
     }
 
-    const math::DVec3 moved = followCamera(*job.world, job.origin, job.camera);
+    const math::DVec3 moved = ViewState3D::followCamera(*job.world, job.origin, job.camera);
     if (job.group && moved != math::DVec3{}) {
         job.group->shiftOrigin(moved);
     }
@@ -15684,34 +14553,6 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         }
     });
     // clang-format on
-}
-
-// A face of a sky looks along an axis of the world from the position of the camera through a square of a right angle, and keeps the light of the world as it is, in an image of half floats without the curve of sRGB.
-Camera3D Renderer3D::State::makeSkyCamera(const Camera3D& camera, std::size_t face) {
-    const auto& [forward, up] = kSkyFaces[face];
-    const math::Vec3 right = math::Vec3::cross(forward, up);
-    Camera3D view = camera;
-    view.rotation = math::Quat::fromMatrix(math::Mat3::fromColumns(right, up, -forward));
-    view.projection = Camera3D::Projection::Perspective;
-    view.fieldOfView = math::Math::kPi / 2.0F;
-    view.fovAxis = Camera3D::FovAxis::Vertical;
-    view.physical.reset();
-    view.exposure = 1.0F;
-    view.autoExposure.reset();
-    view.stereo.reset();
-    view.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
-    view.scissor.reset();
-    view.jitter = {};
-    view.effects.clear();
-    view.antialiasing.clear();
-    view.post = {};
-    view.post.toneMapping = "none";
-    view.samples.reset();
-    view.resolutionScale = 1.0F;
-    view.renderHeight.reset();
-    view.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
-    view.outputColorSpace = graphics::Texture::ColorSpace::Linear;
-    return view;
 }
 
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
@@ -15790,7 +14631,7 @@ void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D
         throw std::invalid_argument("A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.");
     }
 
-    static_cast<void>(current.checkCamera(State::makeSkyCamera(camera, 0)));
+    static_cast<void>(current.checkCamera(ViewState3D::makeSkyCamera(camera, 0)));
     const math::DVec3 origin = world->getOrigin();
     current.skies.push_back({.world = std::move(world), .camera = camera, .origin = origin, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
     current.shaders.preload();
@@ -15901,7 +14742,7 @@ void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& came
     Camera3D drawn = State::makePickCamera(camera, options.layers);
     static_cast<void>(current.checkCamera(drawn));
     const math::Rect2D area = camera.getViewArea(options.destination);
-    const bool seen = area.contains(options.point) && (!camera.scissor || State::placePart(*camera.scissor, options.destination).contains(options.point));
+    const bool seen = area.contains(options.point) && (!camera.scissor || ViewState3D::placePart(*camera.scissor, options.destination).contains(options.point));
     const math::DVec3 origin = world->getOrigin();
     State::PickJob job{.world = std::move(world), .camera = std::move(drawn), .origin = origin, .minAlpha = options.minAlpha, .number = ++current.captureNumber, .step = seen ? State::PickStep::Drawing : State::PickStep::Ended, .done = owner.guard(std::move(done)), .owner = owner};
     if (seen) {
@@ -15973,18 +14814,8 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
 }
 
 void Renderer3D::State::followPick(PickJob& job) {
-    const math::DVec3 offset = followCamera(*job.world, job.origin, job.camera);
+    const math::DVec3 offset = ViewState3D::followCamera(*job.world, job.origin, job.camera);
     job.ray.origin = offset.rebase(job.ray.origin);
-}
-
-math::DVec3 Renderer3D::State::followCamera(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera) {
-    const math::DVec3 offset = world.getOrigin() - origin;
-    origin = world.getOrigin();
-    if (offset != math::DVec3{}) {
-        camera.shiftOrigin(offset);
-    }
-
-    return offset;
 }
 
 // A pick adds a view of the one pixel around its point, whose projection is that of the whole view cut to the pixel, so the surfaces keep the levels of detail and the sizes on the screen that the whole view shows. A camera that cannot draw anymore ends the pick with the sentence that says why.
@@ -15998,7 +14829,7 @@ void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
             .camera = &job.camera,
             .position = job.camera.position,
             .viewMatrix = job.camera.getViewMatrix(),
-            .projection = cropProjection(wholeProjection, job.pixel, job.width, job.height),
+            .projection = ViewState3D::cropProjection(wholeProjection, job.pixel, job.width, job.height),
             .area = kPixel,
             .tile = {.x = static_cast<int>(job.pixel.x), .y = static_cast<int>(job.pixel.y), .width = job.width, .height = job.height, .capture = job.number},
             .wholeProjection = wholeProjection,
@@ -16024,7 +14855,7 @@ void Renderer3D::State::preparePickImages() {
 }
 
 // Every surface that the pixel may see takes a number of its own, the surfaces of the overlays after the others, as the view orders them.
-void Renderer3D::State::collectPicked(View& view) {
+void Renderer3D::State::collectPicked(ViewState3D& view) {
     PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.viewProjection, depth.depthRange);
@@ -16045,7 +14876,7 @@ void Renderer3D::State::collectPicked(View& view) {
 }
 
 // The draws of a cap mark the body once for each range of its copies, then draw its face.
-void Renderer3D::State::collectPickedCaps(View& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+void Renderer3D::State::collectPickedCaps(ViewState3D& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
     std::vector<DrawItem3D> group;
     std::size_t begin = 0;
     while (begin < view.capDraws.size()) {
@@ -16068,7 +14899,7 @@ void Renderer3D::State::collectPickedCaps(View& view, PickJob& job, const Render
 }
 
 // Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and follow the order that `assignRecords` gives them, while the pick answers with the number that the app gave the copy. A blended surface whose color is fainter than the least alpha draws nothing.
-void Renderer3D::State::addPicked(View& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
+void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
     const DrawItem3D& draw = draws.front();
     const std::uint32_t place = draw.place;
     const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -16117,7 +14948,7 @@ void Renderer3D::State::addPicked(View& view, PickJob& job, std::span<const Draw
 }
 
 // A pick whose pipelines still compile draws again in the next frame and keeps its waits from the views of the app. The surfaces of the overlays draw in a pass of their own over the others, with a depth of their own, and the read of the texels answers in a later frame.
-void Renderer3D::State::renderPick(View& view) {
+void Renderer3D::State::renderPick(ViewState3D& view) {
     PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
     const std::size_t waited = pipelineWaits.getCount();
     try {
@@ -16166,7 +14997,7 @@ void Renderer3D::State::renderPick(View& view) {
 }
 
 // The surfaces draw twice, their numbers into the first texel and their distances into the second, each through the projection of the one pixel.
-void Renderer3D::State::drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears) {
+void Renderer3D::State::drawPickPass(const ViewState3D& view, const PickJob& job, const MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = job.texels.getTexture().getResource()->getImage(), .load = clears ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = pickDepth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
@@ -16255,7 +15086,7 @@ void Renderer3D::drawCaptures(bool appShown) {
 
 // The environment takes the faces in the frame after the one that drew all of them whole, so no sky lacks what still compiled or the light that was still on its way.
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
-    if (!skies.empty() && skies.front().drawn == kSkyFaces.size()) {
+    if (!skies.empty() && skies.front().drawn == ViewState3D::kSkyFaces.size()) {
         const SkyJob sky = std::move(skies.front());
         skies.erase(skies.begin());
         giveSky(sky);
@@ -16390,7 +15221,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
             .order = options.order,
             .number = number,
             .feedsWorld = options.feedsWorld,
-            .without = State::getWithout(options),
+            .without = ViewState3D::getWithout(options),
         };
         current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
         if (onScreen) {
@@ -16403,10 +15234,10 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     const Camera3D::Stereo& stereo = *camera.stereo;
     const Camera3D::Eye firstEye = stereo.swapEyes ? Camera3D::Eye::Right : Camera3D::Eye::Left;
     const Camera3D::Eye secondEye = stereo.swapEyes ? Camera3D::Eye::Left : Camera3D::Eye::Right;
-    ViewSight3D first = State::seeEye(camera, firstEye, area, size, current.depth);
-    ViewSight3D second = State::seeEye(camera, secondEye, area, size, current.depth);
+    ViewSight3D first = ViewState3D::seeEye(camera, firstEye, area, size, current.depth);
+    ViewSight3D second = ViewState3D::seeEye(camera, secondEye, area, size, current.depth);
     first.feedsWorld = options.feedsWorld;
-    first.without = State::getWithout(options);
+    first.without = ViewState3D::getWithout(options);
     second.feedsWorld = first.feedsWorld;
     second.without = first.without;
     switch (stereo.layout) {
@@ -16447,38 +15278,38 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
 
 // An environment whose first bake still works out its light, or whose bake follows a sky that moves, moves by itself.
 bool Renderer3D::State::foldSurroundings(std::uint64_t& digest, const RenderWorld3D& world, math::Vec3 eye) {
-    digest = fold(digest, qualityVersion);
+    digest = ViewState3D::fold(digest, qualityVersion);
     bool moves = false;
     if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
         const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, SkySight3D::find(world, environment->getOptions(), eye, world.getEnvironmentRotation()), frame);
-        digest = fold(fold(fold(digest, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
-        digest = fold(digest, bake && bake->ambient ? 1U : 0U);
+        digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
+        digest = ViewState3D::fold(digest, bake && bake->ambient ? 1U : 0U);
         const bool settles = bake ? !bake->ambient || bake->follows || bake->pending : EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
         moves = settles || (CloudLayers3D::isMoving(environment->getOptions()) && world.getTimeScale() > 0.0F);
         if (bake) {
-            digest = fold(digest, std::bit_cast<std::uint32_t>(bake->light));
+            digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(bake->light));
             for (const std::array<float, 4>& harmonic : bake->irradiance) {
                 for (const float value : harmonic) {
-                    digest = fold(digest, std::bit_cast<std::uint32_t>(value));
+                    digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
                 }
             }
         }
 
         for (const float value : {world.getEnvironmentRotation().x, world.getEnvironmentRotation().y, world.getEnvironmentRotation().z, world.getEnvironmentRotation().w}) {
-            digest = fold(digest, std::bit_cast<std::uint32_t>(value));
+            digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
         }
     }
 
     if (const std::optional<lighting3d::Fog3D>& fog = world.getFog()) {
-        digest = fold(fold(digest, fog->getId()), fog->getVersion());
+        digest = ViewState3D::fold(ViewState3D::fold(digest, fog->getId()), fog->getVersion());
     }
 
-    digest = fold(digest, world.getFogVolumesVersion());
+    digest = ViewState3D::fold(digest, world.getFogVolumesVersion());
     moves = moves || std::ranges::any_of(world.getFogVolumes(), [](const RenderWorld3D::FogVolume& held) { return held.volume.visible && held.volume.isMoving(); });
 
     for (const auto& [name, entry] : passes) {
         if (entry->isConnected() && !entry->isBlocked()) {
-            digest = fold(fold(digest, entry->value.material.getId()), entry->value.material.getVersion());
+            digest = ViewState3D::fold(ViewState3D::fold(digest, entry->value.material.getId()), entry->value.material.getVersion());
         }
     }
 
@@ -16496,7 +15327,7 @@ void Renderer3D::State::followCapturedWorlds() {
 
         std::uint64_t surroundings = 0;
         if (foldSurroundings(surroundings, *world, *eye)) {
-            surroundings = fold(surroundings, frame);
+            surroundings = ViewState3D::fold(surroundings, frame);
         }
 
         foldCaustics(surroundings, *world);
@@ -16514,7 +15345,7 @@ void Renderer3D::State::followCapturedWorlds() {
         lightProbeGrids.followChanges(*world, surroundings, [this, &world](const Material3D& material) {
             std::uint64_t digest = 0;
             static_cast<void>(foldMaterial(digest, material));
-            return readsTime(material) ? fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
+            return readsTime(material) ? ViewState3D::fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
         });
         // clang-format on
     }
@@ -16524,7 +15355,7 @@ void Renderer3D::State::followCapturedWorlds() {
 void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
     requireRunning();
     State& current = *state;
-    std::uint64_t light = State::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
+    std::uint64_t light = ViewState3D::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
     const bool moves = current.foldSurroundings(light, world, {});
     const std::size_t count = cells.getCapacity();
     current.cellDigests.assign(count, light);
@@ -16549,7 +15380,7 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
     // clang-format off
     const auto foldFloats = [&digest](std::span<const float> values) {
         for (const float value : values) {
-            digest = fold(digest, std::bit_cast<std::uint32_t>(value));
+            digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
         }
     };
     // clang-format on
@@ -16566,8 +15397,8 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
     foldFloats(std::array{baked.x, baked.y, baked.z, baked.w});
 
     const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U) | (instances.castsShadows[place] != 0 ? 2U : 0U) | (instances.receivesShadows[place] != 0 ? 4U : 0U);
-    digest = fold(fold(fold(digest, flags), instances.layers[place]), instances.deformVersions[place]);
-    digest = fold(fold(fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
+    digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, flags), instances.layers[place]), instances.deformVersions[place]);
+    digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
     bool moves = false;
     for (const Material3D& material : instances.materials[place]) {
         moves = foldSurface(digest, instances.meshes[place], material) || readsTime(material) || moves;
@@ -16695,7 +15526,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
         const Camera3D& subcamera = *subcameras[index];
         const State::Placement& placed = *placements[index];
         const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.depth.depthRange, current.depth.reversedDepth);
-        const ViewSight3D sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = State::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
+        const ViewSight3D sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
         const std::size_t view = current.addView(world, sight, destination, placed.samples, placed.format);
         current.composer.addEntry(*this, view, options.order);
         leader = leader.value_or(view);
@@ -17097,7 +15928,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         current.claimBuffer(view);
         current.prepareLightCulling(view);
     }
@@ -17127,7 +15958,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     });
     current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
-            State::View& view = current.views[index];
+            ViewState3D& view = current.views[index];
             if (view.leader != index) {
                 continue;
             }
@@ -17169,7 +16000,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         // clang-format off
         current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
             for (std::size_t index = begin; index < end; ++index) {
-                State::View& view = current.views[index];
+                ViewState3D& view = current.views[index];
                 if (view.leader != index) {
                     current.follow(view, current.views[view.leader]);
                 }
@@ -17218,7 +16049,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // The pairs of eyes choose whether they draw in one pass of two views once each eye knows what it draws, before any view makes its images, which hold a layer for each eye of a pair that draws in one pass, and only the views that draw on their own make images of one view.
     current.mergeEyes();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         if (view.picks) {
             continue;
         }
@@ -17258,7 +16089,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         if (view.eyeLayer == 1) {
             continue;
         }
@@ -17303,7 +16134,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     current.updateScenes();
     current.updateLightmapBake();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         current.writeStream(view.stream, buffer);
         current.writeArguments(view.stream);
@@ -17325,7 +16156,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
 
     current.debugLines.begin();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         current.gatherDebugLines(view);
     }
 
@@ -17357,7 +16188,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
 
     // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, no block of its volume of voxels changes, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
@@ -17419,7 +16250,7 @@ void Renderer3D::addCompositePasses(graphics::FrameComposer&, std::size_t entry,
 
 // The passes of a view stand in the debug groups of its steps inside the group of the view, and each effect in a group of its name, so a capture of the GPU shows the frame of 3D by its parts.
 void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry) {
-    State::View& view = state->views[entry];
+    ViewState3D& view = state->views[entry];
     if (view.picks) {
         state->pipelineWaits.setPatient(true);
         composer.pushDebugGroup("haylen-pick3d");
@@ -17455,7 +16286,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
 }
 
 // The surfaces that a preparation waits for blank no view of the app, so their count leaves the frame with it, while the tiles of spot and point lights that a view of the app reads keep theirs.
-void Renderer3D::State::renderPreparation(View& view) {
+void Renderer3D::State::renderPreparation(ViewState3D& view) {
     composer.pushDebugGroup("haylen-shadows3d");
     drawLocalShadows();
     composer.popDebugGroup();
@@ -17468,7 +16299,7 @@ void Renderer3D::State::renderPreparation(View& view) {
 }
 
 // The surfaces that a face of a probe or of a captured sky waits for blank no view of the app, so their count leaves the frame with it, and the face draws again in the next one.
-void Renderer3D::State::renderFace(View& view) {
+void Renderer3D::State::renderFace(ViewState3D& view) {
     composer.pushDebugGroup(view.skyFace ? "haylen-sky-face3d" : "haylen-probe-face3d");
     drawLocalShadows();
     const std::size_t waited = pipelineWaits.getCount();
@@ -17478,7 +16309,7 @@ void Renderer3D::State::renderFace(View& view) {
 }
 
 // The view draws its G-buffer and then each value of its surfaces over it, which the bake writes into its images. A cell whose pipelines still compile draws again in the next frame, and the draws it waits for blank no view of the app, so their count leaves the frame with it. The cells take the slots of each other, so none leaves a history to the next.
-void Renderer3D::State::renderImpostor(View& view) {
+void Renderer3D::State::renderImpostor(ViewState3D& view) {
     static constexpr std::array<DebugView3D, ImpostorBakes3D::kValues> kValues{DebugView3D::BaseColor, DebugView3D::Metallic, DebugView3D::Occlusion};
     composer.pushDebugGroup("haylen-impostor3d");
     const std::size_t waited = pipelineWaits.getCount();
@@ -17500,23 +16331,23 @@ void Renderer3D::State::renderImpostor(View& view) {
 }
 
 // A view waits for its own draws and for the shadows that it reads, whichever view draws them, and never for the draws of another view.
-bool Renderer3D::State::isWaiting(const View& view, std::size_t before) const noexcept {
+bool Renderer3D::State::isWaiting(const ViewState3D& view, std::size_t before) const noexcept {
     const bool shadowsWait = localShadowsWait || (cascadesWait && shadowsHeld == view.leader + 1);
     return shadowsWait || pipelineWaits.getCount() > before;
 }
 
 // The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake, also after a change of the sky, whose old light the views of the app show meanwhile.
-bool Renderer3D::State::awaitsLight(const View& view) noexcept {
+bool Renderer3D::State::awaitsLight(const ViewState3D& view) noexcept {
     return view.awaitsSky || (view.environment && (!view.environment->ambient || view.environment->changes));
 }
 
-void Renderer3D::State::renderView(View& view) {
+void Renderer3D::State::renderView(ViewState3D& view) {
     const std::size_t before = pipelineWaits.getCount();
 
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
     if (view.eyeLayer == 1) {
-        const View& first = views[*view.partner];
+        const ViewState3D& first = views[*view.partner];
         view.light = first.light;
         view.additive = {};
         view.untoned = {};
@@ -17653,7 +16484,7 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::sh
     }
 
     // clang-format off
-    const auto found = std::ranges::find_if(state->views, [this, &world, &camera](const State::View& view) {
+    const auto found = std::ranges::find_if(state->views, [this, &world, &camera](const ViewState3D& view) {
         return view.tracer && view.capture == 0 && view.drawnFrame == state->frame && view.identity.world.lock() == world && view.givenCamera == camera;
     });
     // clang-format on
@@ -17771,7 +16602,7 @@ bool Renderer3D::isSettling() const noexcept {
 }
 
 // The output draws the light of the view through the grading and the tone mapping of its camera into its area of the destination.
-void Renderer3D::State::drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
+void Renderer3D::State::drawOutput(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
     gpu::Device& gpu = device.getGpu();
     gpu.applyPipeline(getOutputPipeline(pass, over, view.tone->value, getOutputVariant(view), view.channels));
     gpu.applyBindings(makeOutputBindings(view));
@@ -17793,7 +16624,7 @@ void Renderer3D::State::clearCells(ViewCells3D& cells) {
     cells.finishClear();
 }
 
-void Renderer3D::State::landCells(View& view) {
+void Renderer3D::State::landCells(ViewState3D& view) {
     ViewCells3D& cells = *view.cells;
     clearCells(cells);
     if (view.waiting) {
@@ -17822,7 +16653,7 @@ void Renderer3D::State::landCells(View& view) {
 }
 
 // The output reads the light of the view, the color table of its grading, its automatic exposure, the light that its blended surfaces add to what lies behind it and the light of its surfaces without tone mapping, as its variant has them.
-gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
+gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const ViewState3D& view) {
     const graphics::Texture& table = view.camera.post.grading.lut;
     device.requestLevels(table);
     gpu::Device::Bindings bindings;
@@ -17835,7 +16666,7 @@ gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
 
     // The second eye of a pair that draws in one pass of two views takes the exposure that the first measured over both.
     if (view.adapts) {
-        const View& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
+        const ViewState3D& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
         const graphics::RenderTarget& exposure = measured.lockedExposure.isValid() ? measured.lockedExposure : measured.adapted[measured.adaptedIndex];
         bindings.textures[2] = exposure.getTexture().getResource()->getImage();
         bindings.samplers[2] = bindings.samplers[0];
@@ -17856,7 +16687,7 @@ gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
 }
 
 // The colors that the last effect of the display or the output returned reach the area of the view in the destination, encoded there when no effect of the output encoded them, with the added light of a view that keeps it encoded apart from the colors that the surfaces cover.
-void Renderer3D::State::presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
+void Renderer3D::State::presentColors(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
     gpu::Device& gpu = device.getGpu();
     preparePresentShader();
     const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
@@ -17891,7 +16722,7 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
         return;
     }
 
-    const State::View& view = current.views[entry];
+    const ViewState3D& view = current.views[entry];
     const math::Rect2D clip = view.scissor.intersection(pass.bounds);
     if (view.waiting || view.picks || view.impostor || clip.isEmpty()) {
         return;
@@ -17920,7 +16751,7 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
 }
 
 // The outlines of the view draw over its image in its destination, and each eye of a pair that draws in one pass of two views draws its layer of the outlines that the first eye drew.
-void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
+void Renderer3D::State::drawOutlineEdge(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
     const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     const Outline3D::Edge edge{
         .pass = pass,
@@ -17929,25 +16760,25 @@ void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FrameP
         .pixelsPerPoint = getViewPixelsPerPoint(view),
         .lines = static_cast<float>(view.lines),
         .parity = static_cast<float>(view.parity),
-        .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
+        .toOutput = ViewState3D::getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = encodes,
         .channels = view.channels,
         .seconds = reducedMotion ? std::optional<double>() : elapsedSeconds,
         .layer = view.eyeLayer,
     };
-    const View& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
+    const ViewState3D& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
     if (drawn.outline.drawEdge(device, *outlineShader, edge)) {
         ++stats.drawCalls;
     }
 }
 
 // The lines of the debug drawing of the view draw over its image and its outlines in its destination, through its camera without jitter, so they hold still while its antialiasing moves the view, and each eye of a pair that draws in one pass of two views tests its layer of the depth that the first eye drew.
-void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
+void Renderer3D::State::drawDebugLines(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
     if (!debugShader) {
         debugShader = shaders.get("debug3d");
     }
 
-    const View& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
+    const ViewState3D& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
     const DebugLines3D::Edge edge{
         .pass = pass,
         .area = view.area,
@@ -17959,7 +16790,7 @@ void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePa
         .reconstruction = makeReconstruction(view),
         .lines = static_cast<float>(view.lines),
         .parity = static_cast<float>(view.parity),
-        .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
+        .toOutput = ViewState3D::getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear,
         .channels = view.channels,
         .layer = view.eyeLayer,
@@ -18004,7 +16835,7 @@ void Renderer3D::State::markShadows(const DebugDraw3D& draw) {
 }
 
 // The volume of a tile is what its projection sees, the cube of clip space with the range of depth of the device. The cascades follow the camera of the view that they shade, which stands inside them, so they show as the tint of the surfaces that take each one.
-void Renderer3D::State::gatherDebugLines(View& view) {
+void Renderer3D::State::gatherDebugLines(ViewState3D& view) {
     const ShadowPlanner3D::Plan& plan = views[view.leader].shadows;
     if (view.showsShadows) {
         const math::Mat4 fromUnit = math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, depth.depthRange);
@@ -18035,7 +16866,7 @@ void Renderer3D::State::gatherDebugLines(View& view) {
 }
 
 // A view whose lines test their depth keeps the depth of its surfaces in a G-buffer, where the device samples the depth images of the views and the app keeps the variants of the surfaces that draw a G-buffer.
-void Renderer3D::State::prepareDebug(View& view) {
+void Renderer3D::State::prepareDebug(ViewState3D& view) {
     view.debugTests = false;
     degradations.add(Degradation3D::Kind::DebugDrawings, view.debug->isFull() ? 1 : 0, "A 3D view drew more lines or labels of debug drawings than a frame keeps, so it left the rest out. Draw less in the drawers of the debug drawings.");
 
@@ -18161,7 +16992,7 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
     // clang-format on
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         if (view.capture != 0) {
             continue;
         }
@@ -18188,7 +17019,7 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
 }
 
 // The labels of a view on the screen go to the drawings at the point of the screen where the camera without jitter sees them, in design units, unless they lie behind the camera or outside the view.
-void Renderer3D::State::postDebugLabels(const View& view) {
+void Renderer3D::State::postDebugLabels(const ViewState3D& view) {
     const std::span<const DebugDraw3D::Label> labels = view.debug->getLabels();
     if (!view.onScreen || labels.empty()) {
         return;
@@ -18236,7 +17067,7 @@ void Renderer3D::endFrame() noexcept {
 
     const bool skyFollows = current.environments.isFollowing(current.frame);
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        State::View& view = current.views[index];
+        ViewState3D& view = current.views[index];
         view.settling = view.settling || (skyFollows && view.environment && !view.sight.captured);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
@@ -18280,7 +17111,7 @@ void Renderer3D::endFrame() noexcept {
     }
 
     // The images of a slot that no view took for a while go back to the device.
-    std::erase_if(current.views, [&current](const State::View& view) { return view.takenFrame + State::kKeptSlotFrames < current.frame; });
+    std::erase_if(current.views, [&current](const ViewState3D& view) { return view.takenFrame + State::kKeptSlotFrames < current.frame; });
     debugDraw.finishFrame();
     current.viewCount = 0;
     current.numberedViews = 0;
