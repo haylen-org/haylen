@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 415 of the contract.
+The engine follows version 416 of the contract.
 
 ## The context ai
 
@@ -7701,7 +7701,7 @@ How a material draws. A struct of zeros is a black material that writes no color
 
 A singleton service. The meshes of plugins, made of vertices and indices in memory, which the instances of `RenderWorlds3D` and the nodes of scripts draw. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. When another GPU device replaces a lost one, a mesh comes back with its content, unless `discardContent` let go of it. The C++ layer calls it through `graphics3d::Meshes3DClient` and implements it through `graphics3d::Meshes3DProvider`.
 
-In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or make with `graphics3d.newMeshData`, and change them with `mesh:updateVertices`.
+In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or make with `graphics3d.newMeshData`, change them with `mesh:updateVertices` and join them with `graphics3d.meshTools`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -7715,6 +7715,7 @@ In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or m
 | `getInstance(mesh: handle<Mesh3D>)` | `instance` | `frame` | `stale` | Returns a mesh as an object of the registered type `Mesh3D`, which reaches a script as a mesh of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the mesh itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<Mesh3D>` | `frame` | `invalid`, `stale` | Returns a handle of a mesh that a script or another plugin hands over as an object of the registered type `Mesh3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the mesh takes its handle here. |
 | `release(mesh: handle<Mesh3D>)` | Nothing | `frame` | `stale` | Lets a mesh go, whose memory returns once nothing draws it. |
+| `merge(parts: list<struct<MergePart>>, options: struct<MergeOptions>, owner: owner, merged: callback<Merged>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has and the material slots of each part one after another, so an instance names the materials of the first part, then those of the second. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback. |
 
 #### The enum `Meshes3D.Semantic` of graphics3d
 
@@ -7753,6 +7754,15 @@ How the GPU keeps the vertices.
 | --- | --- |
 | `interleaved` | The values of a vertex lie together. |
 | `separatePositions` | The positions lie apart, which draws shadows and depth faster. |
+
+#### The enum `Meshes3D.Outcome` of graphics3d
+
+How a merge ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The mesh is there. |
+| `failed` | The parts do not merge, or the device takes no mesh of them. |
 
 #### The struct `Meshes3D.Attribute` of graphics3d
 
@@ -7806,7 +7816,7 @@ What a mesh is made of and how it changes. A struct with vertices alone makes a 
 | `generateTangents` | `bool` | Whether the mesh takes tangents made from its first texture coordinates, which a normal texture needs. |
 | `dynamic` | `bool` | Whether `updateVertices` and `updateIndices` change the mesh. |
 | `pickable` | `bool` | Whether rays meet the triangles of the mesh, which then stay in memory. |
-| `keepData` | `bool` | Whether scripts read the vertices back, which then stay in memory. |
+| `keepData` | `bool` | Whether scripts and `merge` read the vertices back, which then stay in memory. |
 | `motion` | `bool` | Whether a dynamic mesh tells the effects of the lens how each vertex moved since the frame before. |
 | `shadowVolume` | `bool` | Whether the lights cast hard shadows of the mesh by volumes, for a mesh that is closed on every side. |
 | `layout` | `enum<Layout>` | How the GPU keeps the vertices. |
@@ -7829,6 +7839,50 @@ What a mesh is now.
 | `bounds` | `box3d` | The box that holds the mesh. |
 | `dynamic` | `bool` | Whether the mesh changes. |
 | `skinned` | `bool` | Whether joints bend the mesh. |
+
+#### The struct `Meshes3D.MergePart` of graphics3d
+
+A mesh that a merge places. Several parts may name one mesh, such as the blocks of a wall.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mesh` | `handle<Mesh3D>` | The mesh, made with `keepData`. |
+| `transform` | `mat4` | Where the mesh stands in the merged one. A matrix of zeros leaves it as it is. |
+
+#### The struct `Meshes3D.MergeOptions` of graphics3d
+
+What a merge does with the triangles of its parts and how it makes the mesh. A struct of zeros joins the parts and changes nothing else. The steps run in the order of the fields: the weld, the simplification and the levels of detail.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `weld` | `bool` | Whether vertices at one place whose other attributes agree become one, and the triangles that lose their area leave. |
+| `weldTolerance` | `f32` | The meters between the vertices that weld, or 0 for 0.0001. |
+| `attributeTolerance` | `f32` | The most that the other attributes of the vertices that weld differ by, or 0 for 0.0001. A small one keeps the seams of texture coordinates apart. |
+| `ratio` | `f32` | The share of the triangles that a simplification keeps, up to 1, or 0 to simplify nothing. |
+| `maxError` | `f32` | How far the simplification moves the surface at most, a share of the size of the mesh, or meters with `absoluteError`, or 0 for 0.01. |
+| `absoluteError` | `bool` | Whether `maxError` counts in meters. |
+| `lockBorder` | `bool` | Whether the simplification and the levels of detail keep the edges that only one triangle holds in place, so the tiles of a ground still meet. |
+| `levels` | `u32` | The levels of detail after the full mesh, up to 8, or 0 for none. The mesh gets fewer once a level cannot get simpler. |
+| `levelRatio` | `f32` | The share of the triangles of the level before that each level keeps, below 1, or 0 for 0.5. |
+| `levelMaxError` | `f32` | How far each level moves the surface at most, a share of the size of the mesh, or 0 for 0.05. |
+| `screenSize` | `f32` | The share of the narrower side of the view below which the first level draws, and each next one below half of it, or 0 for 0.5. |
+| `pickable` | `bool` | Whether rays meet the triangles of the mesh, which then stay in memory. |
+| `keepData` | `bool` | Whether scripts and another merge read the vertices back, which then stay in memory. |
+| `shadowVolume` | `bool` | Whether the lights cast hard shadows of the mesh by volumes, for a mesh that is closed on every side. |
+| `layout` | `enum<Layout>` | How the GPU keeps the vertices. |
+| `discardContent` | `bool` | Whether the engine keeps no copy of the content, which saves memory and leaves the mesh empty once another GPU device replaced a lost one. |
+| `label` | `string` | The name that the debug tools show, or an empty text. |
+
+#### The struct `Meshes3D.Merged` of graphics3d
+
+How a merge ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `mesh` | `handle<Mesh3D>` | The mesh, or 0 for a merge that did not complete. |
+| `reachedError` | `f32` | How far the simplification moved the surface, in the unit of `maxError`. |
+| `message` | `string` | The sentence of a merge that did not complete, or an empty text. |
 
 ### `haylen.graphics3d.Models3D`
 

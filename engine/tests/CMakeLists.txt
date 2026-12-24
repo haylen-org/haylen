@@ -163,6 +163,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshBooleans3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
+  3d/graphics/Meshes3DServiceTests.cpp
   3d/graphics/Model3DTests.cpp
   3d/graphics/ModelExport3DTests.cpp
   3d/graphics/ModelObjects3DTests.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `499a1849297b6d61ff0557c4149fd1ec887268ee9a842b053beebb70037052b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2773679ec4dcb5afa9275ad034d9183f0e89a034b158516c971ff8e961a541f9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -511,6 +511,9 @@ enum HaylenGraphics3DMeshes3DFormat { HAYLEN_GRAPHICS3D_MESHES3D_FORMAT_FULL = 0
 // How the GPU keeps the vertices.
 enum HaylenGraphics3DMeshes3DLayout { HAYLEN_GRAPHICS3D_MESHES3D_LAYOUT_INTERLEAVED = 0, HAYLEN_GRAPHICS3D_MESHES3D_LAYOUT_SEPARATE_POSITIONS = 1 };
 
+// How a merge ended.
+enum HaylenGraphics3DMeshes3DOutcome { HAYLEN_GRAPHICS3D_MESHES3D_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS3D_MESHES3D_OUTCOME_FAILED = 1 };
+
 // The values of one kind for every vertex.
 typedef struct HaylenGraphics3DMeshes3DAttribute {
     HaylenStruct header;
@@ -598,6 +601,53 @@ typedef struct HaylenGraphics3DMeshes3DDescription {
 
 // The id of the type of `HaylenGraphics3DMeshes3DDescription`, the hash of `haylen.graphics3d.Meshes3D.Description`.
 static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_DESCRIPTION_TYPE = 0x03E27A4F6F4726A0ULL;
+
+// A mesh that a merge places. Several parts may name one mesh, such as the blocks of a wall.
+typedef struct HaylenGraphics3DMeshes3DMergePart {
+    HaylenStruct header;
+    HaylenHandle mesh;
+    HaylenMat4 transform;
+} HaylenGraphics3DMeshes3DMergePart;
+
+// The id of the type of `HaylenGraphics3DMeshes3DMergePart`, the hash of `haylen.graphics3d.Meshes3D.MergePart`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_MERGE_PART_TYPE = 0xE7FF7D07E75EB147ULL;
+
+// What a merge does with the triangles of its parts and how it makes the mesh. A struct of zeros joins the parts and changes nothing else. The steps run in the order of the fields: the weld, the simplification and the levels of detail.
+typedef struct HaylenGraphics3DMeshes3DMergeOptions {
+    HaylenStruct header;
+    bool weld;
+    float weldTolerance;
+    float attributeTolerance;
+    float ratio;
+    float maxError;
+    bool absoluteError;
+    bool lockBorder;
+    uint32_t levels;
+    float levelRatio;
+    float levelMaxError;
+    float screenSize;
+    bool pickable;
+    bool keepData;
+    bool shadowVolume;
+    uint32_t layout;
+    bool discardContent;
+    HaylenString label;
+} HaylenGraphics3DMeshes3DMergeOptions;
+
+// The id of the type of `HaylenGraphics3DMeshes3DMergeOptions`, the hash of `haylen.graphics3d.Meshes3D.MergeOptions`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE = 0xCB3AF787E2ED8320ULL;
+
+// How a merge ended.
+typedef struct HaylenGraphics3DMeshes3DMerged {
+    HaylenStruct header;
+    uint32_t outcome;
+    HaylenHandle mesh;
+    float reachedError;
+    HaylenString message;
+} HaylenGraphics3DMeshes3DMerged;
+
+// The id of the type of `HaylenGraphics3DMeshes3DMerged`, the hash of `haylen.graphics3d.Meshes3D.Merged`.
+static const uint64_t HAYLEN_GRAPHICS3D_MESHES3D_MERGED_TYPE = 0xD4A6D29D8003B1BEULL;
 
 // How a decode ended.
 enum HaylenGraphics3DModels3DOutcome { HAYLEN_GRAPHICS3D_MODELS3D_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS3D_MODELS3D_OUTCOME_FAILED = 1 };
@@ -1073,6 +1123,8 @@ typedef struct HaylenGraphics3DMeshes3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets a mesh go, whose memory returns once nothing draws it.
     HaylenResult (*release)(void* self, HaylenHandle mesh, HaylenError* error);
+    // Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has and the material slots of each part one after another, so an instance names the materials of the first part, then those of the second. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback.
+    HaylenResult (*merge)(void* self, const HaylenGraphics3DMeshes3DMergePart* parts, size_t partsCount, const HaylenGraphics3DMeshes3DMergeOptions* options, HaylenOwner owner, HaylenCallback merged, HaylenError* error);
 } HaylenGraphics3DMeshes3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DModels3DTable`.

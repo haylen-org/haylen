@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `bcd152d3b5227c1208ce3b326fbd3c7f7e83202f1f2cc7c154ec1d445a4d4872`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8d8a966f1be2558adc103f2e03cce2c0c21db016d43a2c1261fdc6eb2a1a8ae4`.
 #pragma once
 
 #include <array>
@@ -14,6 +14,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/IndexType.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Mat4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -47,6 +48,12 @@ class Meshes3DClient final {
     enum class Layout : std::uint32_t {
         Interleaved,
         SeparatePositions,
+    };
+
+    // How a merge ended.
+    enum class Outcome : std::uint32_t {
+        Completed,
+        Failed,
     };
 
     // The values of one kind for every vertex.
@@ -264,6 +271,126 @@ class Meshes3DClient final {
         }
     };
 
+    // A mesh that a merge places. Several parts may name one mesh, such as the blocks of a wall.
+    struct MergePart {
+        HaylenHandle mesh{};
+        haylen::math::Mat4 transform{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMeshes3DMergePart toC(const MergePart& value) noexcept {
+            HaylenGraphics3DMeshes3DMergePart result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_PART_TYPE;
+            result.header.next = value.next;
+            result.mesh = value.mesh;
+            result.transform = haylen::core::ContractValues::toC(value.transform);
+            return result;
+        }
+        [[nodiscard]] static MergePart fromC(const HaylenGraphics3DMeshes3DMergePart& value) noexcept {
+            MergePart result;
+            result.mesh = value.mesh;
+            result.transform = haylen::core::ContractValues::fromC(value.transform);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a merge does with the triangles of its parts and how it makes the mesh. A struct of zeros joins the parts and changes nothing else. The steps run in the order of the fields: the weld, the simplification and the levels of detail.
+    struct MergeOptions {
+        bool weld{};
+        float weldTolerance{};
+        float attributeTolerance{};
+        float ratio{};
+        float maxError{};
+        bool absoluteError{};
+        bool lockBorder{};
+        std::uint32_t levels{};
+        float levelRatio{};
+        float levelMaxError{};
+        float screenSize{};
+        bool pickable{};
+        bool keepData{};
+        bool shadowVolume{};
+        Meshes3DClient::Layout layout{};
+        bool discardContent{};
+        std::string_view label{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMeshes3DMergeOptions toC(const MergeOptions& value) noexcept {
+            HaylenGraphics3DMeshes3DMergeOptions result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.weld = value.weld;
+            result.weldTolerance = value.weldTolerance;
+            result.attributeTolerance = value.attributeTolerance;
+            result.ratio = value.ratio;
+            result.maxError = value.maxError;
+            result.absoluteError = value.absoluteError;
+            result.lockBorder = value.lockBorder;
+            result.levels = value.levels;
+            result.levelRatio = value.levelRatio;
+            result.levelMaxError = value.levelMaxError;
+            result.screenSize = value.screenSize;
+            result.pickable = value.pickable;
+            result.keepData = value.keepData;
+            result.shadowVolume = value.shadowVolume;
+            result.layout = static_cast<std::uint32_t>(value.layout);
+            result.discardContent = value.discardContent;
+            result.label = haylen::core::ContractValues::toC(value.label);
+            return result;
+        }
+        [[nodiscard]] static MergeOptions fromC(const HaylenGraphics3DMeshes3DMergeOptions& value) noexcept {
+            MergeOptions result;
+            result.weld = value.weld;
+            result.weldTolerance = value.weldTolerance;
+            result.attributeTolerance = value.attributeTolerance;
+            result.ratio = value.ratio;
+            result.maxError = value.maxError;
+            result.absoluteError = value.absoluteError;
+            result.lockBorder = value.lockBorder;
+            result.levels = value.levels;
+            result.levelRatio = value.levelRatio;
+            result.levelMaxError = value.levelMaxError;
+            result.screenSize = value.screenSize;
+            result.pickable = value.pickable;
+            result.keepData = value.keepData;
+            result.shadowVolume = value.shadowVolume;
+            result.layout = static_cast<Meshes3DClient::Layout>(value.layout);
+            result.discardContent = value.discardContent;
+            result.label = haylen::core::ContractValues::fromC(value.label);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a merge ended.
+    struct Merged {
+        Meshes3DClient::Outcome outcome{};
+        HaylenHandle mesh{};
+        float reachedError{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMeshes3DMerged toC(const Merged& value) noexcept {
+            HaylenGraphics3DMeshes3DMerged result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGED_TYPE;
+            result.header.next = value.next;
+            result.outcome = static_cast<std::uint32_t>(value.outcome);
+            result.mesh = value.mesh;
+            result.reachedError = value.reachedError;
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Merged fromC(const HaylenGraphics3DMeshes3DMerged& value) noexcept {
+            Merged result;
+            result.outcome = static_cast<Meshes3DClient::Outcome>(value.outcome);
+            result.mesh = value.mesh;
+            result.reachedError = value.reachedError;
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.graphics3d.Meshes3D";
 
     Meshes3DClient() = default;
@@ -345,6 +472,13 @@ class Meshes3DClient final {
         failure.check(code, kName, "release");
     }
 
+    void merge(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged) const {
+        const HaylenGraphics3DMeshes3DMergeOptions optionsValue = Meshes3DClient::MergeOptions::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->merge(self, parts.data(), parts.size(), &optionsValue, owner, merged, failure.getError());
+        failure.check(code, kName, "merge");
+    }
+
   private:
     const HaylenGraphics3DMeshes3DTable* table = nullptr;
     void* self = nullptr;
@@ -364,6 +498,10 @@ template <> struct EnumNames<haylen::graphics3d::Meshes3DClient::Format> : EnumT
 
 template <> struct EnumNames<haylen::graphics3d::Meshes3DClient::Layout> : EnumTable<haylen::graphics3d::Meshes3DClient::Layout> {
     static constexpr std::array<Entry, 2> kNames{{{"interleaved", Value::Interleaved}, {"separatePositions", Value::SeparatePositions}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Meshes3DClient::Outcome> : EnumTable<haylen::graphics3d::Meshes3DClient::Outcome> {
+    static constexpr std::array<Entry, 2> kNames{{{"completed", Value::Completed}, {"failed", Value::Failed}}};
 };
 
 } // namespace haylen::core

@@ -1,23 +1,37 @@
 #include "3d/graphics/Meshes3DService.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <format>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
+
+void Meshes3DService::stop() {
+    lifetime.end();
+    merges.clear();
+    meshes.clear();
+}
 
 const Mesh3D& Meshes3DService::get(HaylenHandle mesh) const {
     return change(mesh);
@@ -242,6 +256,147 @@ HaylenHandle Meshes3DService::fromInstance(HaylenInstance instance, HaylenOwner 
 
 void Meshes3DService::release(HaylenHandle mesh) {
     meshes.remove(mesh, std::format("The mesh {} of 3D", mesh));
+}
+
+void Meshes3DService::merge(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged) {
+    // clang-format off
+    merges.begin(merged, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+        core::PendingCallbacks::require(merged, "Meshes3D.merge");
+        beginMerge(waiting, parts, options, owner);
+    });
+    // clang-format on
+}
+
+// The worker holds the data of the parts and the options, so the callback stays with the frame thread.
+void Meshes3DService::beginMerge(HaylenHandle waiting, std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const Meshes3DClient::MergeOptions& options, HaylenOwner owner) {
+    if (parts.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A merge needs one mesh or more.");
+    }
+
+    const std::shared_ptr<Merge> merge = readMerge(options);
+    merge->contours = !engine->getGraphics().leavesOut(Features3D::kContours);
+    merge->parts.reserve(parts.size());
+    for (const HaylenGraphics3DMeshes3DMergePart& given : parts) {
+        merge->parts.push_back(readPart(Meshes3DClient::MergePart::fromC(given), merge->parts.size()));
+    }
+
+    // clang-format off
+    static_cast<void>(engine->getJobs().run([merge] {
+        run(*merge);
+        return merge;
+    }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::JobSystem::Result<std::shared_ptr<Merge>>& result) {
+        if (!alive.isEnded()) {
+            finish(waiting, owner, result);
+        }
+    }, {.owner = engine->getKernel().getLifetimes().toLifetime(owner)}));
+    // clang-format on
+}
+
+Meshes3DService::MergePart Meshes3DService::readPart(const Meshes3DClient::MergePart& part, std::size_t place) const {
+    MergePart read{.kept = get(part.mesh).getKeptData(), .transform = part.transform};
+    if (!read.kept) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The mesh {} of a merge keeps no vertices in memory. Make it, or load its model, with \"keepData\".", part.mesh));
+    }
+
+    if (read.kept->skinWeights) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The mesh {} of a merge has a skin of more than 4 joints for each vertex, which a merge cannot join.", part.mesh));
+    }
+
+    const std::array<float, 16>& values = part.transform.values;
+    if (std::ranges::all_of(values, [](float value) { return value == 0.0F; })) {
+        read.transform = math::Mat4::identity();
+    } else if (!part.transform.isAffine() || !std::ranges::all_of(values, [](float value) { return std::isfinite(value); })) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The matrix of the part {} of a merge, counted from 0, must hold finite numbers with 0, 0, 0 and 1 in its last row.", place));
+    }
+
+    return read;
+}
+
+std::shared_ptr<Meshes3DService::Merge> Meshes3DService::readMerge(const Meshes3DClient::MergeOptions& options) {
+    // clang-format off
+    const auto valueOr = [](float value, float usual) { return value == 0.0F ? usual : value; };
+    // clang-format on
+    auto merge = std::make_shared<Merge>();
+    merge->label = options.label;
+    merge->made = {
+        .pickable = options.pickable,
+        .keepData = options.keepData,
+        .shadowVolume = options.shadowVolume,
+        .layout = core::ContractEnums::convert<Mesh3D::Layout>(options.layout, "layout of a mesh"),
+        .keepContent = !options.discardContent,
+    };
+    if (options.weld) {
+        const MeshTools3D::WeldOptions usual;
+        merge->weld = {.tolerance = valueOr(options.weldTolerance, usual.tolerance), .attributeTolerance = valueOr(options.attributeTolerance, usual.attributeTolerance)};
+    }
+
+    if (options.ratio != 0.0F) {
+        merge->simplify = {.ratio = options.ratio, .maxError = valueOr(options.maxError, MeshTools3D::SimplifyOptions{}.maxError), .absoluteError = options.absoluteError, .lockBorder = options.lockBorder};
+    }
+
+    if (options.levels != 0) {
+        const MeshTools3D::LodOptions usual;
+        const auto levels = static_cast<int>(std::min<std::uint32_t>(options.levels, std::numeric_limits<int>::max()));
+        merge->levels = {.levels = levels, .ratio = valueOr(options.levelRatio, usual.ratio), .maxError = valueOr(options.levelMaxError, usual.maxError), .screenSize = valueOr(options.screenSize, usual.screenSize), .lockBorder = options.lockBorder};
+    }
+
+    return merge;
+}
+
+void Meshes3DService::run(Merge& merge) {
+    std::vector<MeshTools3D::PlacedMesh> placed;
+    placed.reserve(merge.parts.size());
+    for (const MergePart& part : merge.parts) {
+        placed.push_back({.mesh = &part.kept->data, .transform = part.transform});
+    }
+
+    merge.data = MeshTools3D::merge(placed);
+    if (merge.weld) {
+        merge.data = MeshTools3D::weld(merge.data, *merge.weld);
+    }
+
+    if (merge.simplify) {
+        MeshTools3D::Simplified simplified = MeshTools3D::simplify(merge.data, *merge.simplify);
+        merge.data = std::move(simplified.mesh);
+        merge.error = simplified.error;
+    }
+
+    if (merge.data.getIndexCount() == 0) {
+        throw std::invalid_argument("The merged mesh keeps no triangle, so nothing of it draws. Weld with a smaller tolerance, or simplify with a larger ratio or a smaller error.");
+    }
+
+    if (merge.levels) {
+        merge.data = MeshTools3D::generateLods(merge.data, *merge.levels);
+    }
+
+    merge.data.recomputeBounds();
+    if (merge.contours) {
+        merge.contourNormals = merge.data.makeContourNormals();
+    }
+}
+
+void Meshes3DService::finish(HaylenHandle callback, HaylenOwner owner, const core::JobSystem::Result<std::shared_ptr<Merge>>& result) {
+    if (!merges.isWaiting(callback)) {
+        return;
+    }
+
+    std::string failure = result.error;
+    Meshes3DClient::Merged merged{.outcome = Meshes3DClient::Outcome::Failed};
+    if (result.isOk()) {
+        Merge& merge = **result.value;
+        merge.made.label = merge.label;
+        merge.made.contourNormals = &merge.contourNormals;
+        try {
+            merged.mesh = add(Mesh3D::create(engine->getGraphics(), merge.data, merge.made), owner);
+            merged.outcome = Meshes3DClient::Outcome::Completed;
+            merged.reachedError = merge.error;
+        } catch (const std::exception& refusal) {
+            failure = core::ExceptionText::describe(refusal);
+        }
+    }
+
+    merged.message = failure;
+    merges.answer(callback, merged);
 }
 
 } // namespace haylen::graphics3d

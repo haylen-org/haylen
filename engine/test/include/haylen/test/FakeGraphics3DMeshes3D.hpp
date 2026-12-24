@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `317a76cb01b9b94373bd3ab9ac26a736459bc380a0afebe2e51f4a56a3680d80`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `d94f7f1ab48a2965dec8a37ea1c2f39f3ab85164b4b88032b93e35f7861b5643`.
 #pragma once
 
 #include <functional>
@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Meshes3DProvider.hpp"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace haylen::test {
 
@@ -23,6 +24,7 @@ class FakeGraphics3DMeshes3D final : public haylen::graphics3d::Meshes3DProvider
         std::function<HaylenInstance(HaylenHandle mesh)> getInstance;
         std::function<HaylenHandle(HaylenInstance instance, HaylenOwner owner)> fromInstance;
         std::function<void(HaylenHandle mesh)> release;
+        std::function<void(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const haylen::graphics3d::Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged)> merge;
     };
 
     Answers answers;
@@ -100,6 +102,15 @@ class FakeGraphics3DMeshes3D final : public haylen::graphics3d::Meshes3DProvider
         if (answers.release) {
             answers.release(mesh);
         }
+    }
+
+    void merge(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const haylen::graphics3d::Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged) override {
+        calls.emplace_back("merge");
+        if (answers.merge) {
+            answers.merge(parts, options, owner, merged);
+            return;
+        }
+        haylen::core::ContractCallback(merged).release();
     }
 };
 

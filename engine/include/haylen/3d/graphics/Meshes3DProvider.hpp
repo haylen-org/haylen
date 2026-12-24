@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8d03899b8a0390c241b1054a20f78e4e7164d51d6962bd2132adb59cd3208957`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `61674130841c08c955c739be71cfd68603bffcab96b12ff06d5d1b4945d538a6`.
 #pragma once
 
 #include <cstddef>
@@ -53,6 +53,7 @@ class Meshes3DProvider {
     [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle mesh) = 0;
     [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle mesh) = 0;
+    virtual void merge(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged) = 0;
 
   protected:
     Meshes3DProvider() = default;
@@ -103,8 +104,17 @@ class Meshes3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Meshes3DClient::kName, "release", {}}, [&] { static_cast<Meshes3DProvider*>(self)->release(mesh); });
     }
 
+    static HaylenResult mergeEntry(void* self, const HaylenGraphics3DMeshes3DMergePart* parts, size_t partsCount, const HaylenGraphics3DMeshes3DMergeOptions* options, HaylenOwner owner, HaylenCallback merged, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Meshes3DClient::kName, "merge", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE, "haylen.graphics3d.Meshes3D.MergeOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Meshes3DProvider*>(self)->getKnownChains(), Meshes3DClient::kName, "merge");
+            static_cast<Meshes3DProvider*>(self)->merge(partsCount == 0 ? std::span<const HaylenGraphics3DMeshes3DMergePart>() : std::span<const HaylenGraphics3DMeshes3DMergePart>(parts, partsCount), Meshes3DClient::MergeOptions::fromC(*options), owner, merged);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenGraphics3DMeshes3DTable& getTable() noexcept {
-        static constexpr HaylenGraphics3DMeshes3DTable table{.create = &Meshes3DProvider::createEntry, .updateVertices = &Meshes3DProvider::updateVerticesEntry, .updateIndices = &Meshes3DProvider::updateIndicesEntry, .setDrawRange = &Meshes3DProvider::setDrawRangeEntry, .clearDrawRange = &Meshes3DProvider::clearDrawRangeEntry, .setBounds = &Meshes3DProvider::setBoundsEntry, .describe = &Meshes3DProvider::describeEntry, .getInstance = &Meshes3DProvider::getInstanceEntry, .fromInstance = &Meshes3DProvider::fromInstanceEntry, .release = &Meshes3DProvider::releaseEntry};
+        static constexpr HaylenGraphics3DMeshes3DTable table{.create = &Meshes3DProvider::createEntry, .updateVertices = &Meshes3DProvider::updateVerticesEntry, .updateIndices = &Meshes3DProvider::updateIndicesEntry, .setDrawRange = &Meshes3DProvider::setDrawRangeEntry, .clearDrawRange = &Meshes3DProvider::clearDrawRangeEntry, .setBounds = &Meshes3DProvider::setBoundsEntry, .describe = &Meshes3DProvider::describeEntry, .getInstance = &Meshes3DProvider::getInstanceEntry, .fromInstance = &Meshes3DProvider::fromInstanceEntry, .release = &Meshes3DProvider::releaseEntry, .merge = &Meshes3DProvider::mergeEntry};
         return table;
     }
 };

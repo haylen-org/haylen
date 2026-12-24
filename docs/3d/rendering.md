@@ -1058,7 +1058,7 @@ A plugin builds a whole scene of 3D without a script. These services of the plug
 
 | Service | What it does |
 | --- | --- |
-| `haylen.graphics3d.Meshes3D` | Makes meshes from the vertices and the indices of a plugin, and changes those of dynamic meshes. |
+| `haylen.graphics3d.Meshes3D` | Makes meshes from the vertices and the indices of a plugin, changes those of dynamic meshes, and [joins meshes](#join-meshes-in-a-plugin) into one. |
 | `haylen.graphics3d.Materials3D` | Makes materials and changes them while they draw. |
 | `haylen.graphics3d.Models3D` | Makes models of meshes and materials or of the bytes of a glTF file, and places them in trees of nodes. |
 | `haylen.graphics3d.RenderWorlds3D` | Makes render worlds, puts meshes, models and lights into them, and moves, changes and removes these. |
@@ -1138,6 +1138,44 @@ These rules hold for all of them:
 - **A lost device.** Meshes, materials and models come back with another GPU device by themselves. A mesh made with `discardContent` and the picture of a render target come back empty, as [textures of plugins](../graphics/rendering.md#textures-of-plugins-of-any-language) describe.
 
 A plugin that loads a model format of its own hands its models out as the asset type `model3d`, as [objects of the engine from a plugin](../content/loading.md#objects-of-the-engine-from-a-plugin) describes.
+
+#### Join meshes in a plugin
+
+Each mesh instance is a draw of its own, so a house of 500 placed blocks costs 500 draws. The function `merge` of `haylen.graphics3d.Meshes3D` joins placed meshes into a new one on a worker thread and answers it in a callback. In the same call it welds the vertices that meet, simplifies the triangles and makes levels of detail, each only when the options ask for it. A field of 0 takes the default that the [reference](../reference/contract.md#haylengraphics3dmeshes3d) names. The parts need the option `keepData`, since the worker reads their vertices from memory. The new mesh keeps the material slots of each part one after another, and the levels of detail and the morph targets of the parts stay behind.
+
+```cpp
+#include <functional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/graphics/Meshes3DClient.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/math/Mat4.hpp"
+
+using Meshes = haylen::graphics3d::Meshes3DClient;
+
+// Joins the blocks of a wall, which share one mesh, into a mesh with two levels of detail.
+void joinWall(const Meshes& meshes, HaylenHandle block, std::span<const haylen::math::Mat4> places, HaylenOwner owner, std::function<void(HaylenHandle)> ready) {
+    std::vector<HaylenGraphics3DMeshes3DMergePart> parts;
+    for (const haylen::math::Mat4& place : places) {
+        parts.push_back(Meshes::MergePart::toC({.mesh = block, .transform = place}));
+    }
+
+    // clang-format off
+    const HaylenCallback joined = haylen::core::ContractCallback::make<Meshes::Merged>([ready = std::move(ready)](const Meshes::Merged& wall) {
+        if (wall.outcome == Meshes::Outcome::Failed) {
+            throw std::runtime_error(std::string(wall.message));
+        }
+
+        ready(wall.mesh);
+    });
+    // clang-format on
+    meshes.merge(parts, {.weld = true, .levels = 2, .label = "wall"}, owner, joined);
+}
+```
 
 ## From C++
 
