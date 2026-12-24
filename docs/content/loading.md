@@ -176,11 +176,12 @@ An app also makes assets from bytes that never were files of its package, such a
 local async = require('async')
 local assets = require('haylen.assets')
 local storage = require('haylen.storage')
+local tiled = require('haylen.tiled')
 
 async.spawn(function()
     local bytes = storage.readTextAsync('levels/shared.tmj'):await()
     local level, message = assets.decodeAsync('levels/shared.tmj', bytes):await()
-    print(level and level.width or message)
+    print(level and tiled.newMap(level).width or message)
 end)
 ```
 
@@ -624,11 +625,13 @@ haylen app run ~/apps/my-game --target web --config Release
 The command `app build` makes the site in `build/apps/<app>-<hash>/web-release/products/`, and `app run` serves it on this machine with byte ranges, as a content delivery network does. The site holds the runtime of the app, linked with the bootstrap of the app, and the release in `app/`.
 
 ```text
-index.html, loader.js, loader.css, app.js, config.json, splash.png
-haylen.js, haylen.wasm, haylen-audio-worklet.js, haylen-content-store.js, haylen-splash.css, haylen-splash.js
+index.html, loader.js, loader.css, config.json, headers.json, manifest.webmanifest, haylen-plugins.json, splash.png
+haylen.js, haylen.wasm, haylen-audio-worklet.js, haylen-content-store.js, haylen-page.js, haylen-worker.js, haylen-splash.css, haylen-splash.js
 app/app.hmanifest
 app/content.hmanifest
 app/<id>.hpak                  Every shard of the release.
+plugins/<id>/                  The web module of every plugin of the app.
+licenses/                      The licenses of what the site links.
 ```
 
 The site holds no `app.zip`, no `source/`, no `content/` and no Lua text. The page downloads only what the app needs, by byte range from `app/`, so the page of a large game starts after a download of a few megabytes, as [the web](content.md#the-web) section of the content guide explains. The server serves `app/` by byte range with a strong `ETag` and long cache lifetimes, as [serving a release](content.md#serving-a-release) lists with the headers.
@@ -730,11 +733,12 @@ A release keeps the files of an app away from the common ways of taking them: br
 C++ code reaches the same loading through the engine.
 
 - The call `engine.getAssets()` returns the `assets::Manager`, with `load`, `loadAsync`, `defineGroups`, `preload`, `unloadGroup` and `setUploadBudget`. The typed `load<T>` hands out the value of the asset type, such as `assets.load<graphics::Texture>("texture", "images/hero.png")`. The typed `loadAsync<T>` returns an `assets::Handle<T>`, which tells the `LoadState` of the load with `getState()`, hands out the asset with `get()` or the reason it failed with `getError()`, and calls back once the load ends with `onDone(callback, owner)`, which returns a `Connection`. A handle holds the asset while it lives, and the load is given up once its last handle goes before it ends, so no callback runs and nothing stays in the cache. The `cancellation` of its options is the lifetime of an owner whose end fails the handle with `LoadError::Problem::Cancelled` on the frame thread as soon as it ends, through `Lifetime::onEnd`, even while the asset still decodes on the pool, and the decoded asset is then given up. A plugin adds a type of its own with `addType(type, owner)`, whose `assets::Manager::Type<T, Decoded, Resource>` decodes a file into `Decoded` on a worker, makes the `Resource` that the cache keeps from it on the frame thread with `finalize` and hands out `T` with `view`, such as a `graphics::Texture` around its `graphics::TextureResource`, so a reload that changes the resource in place reaches every value that a load handed out. A type names the assets it needs with `dependencies`, such as the image of an atlas, which load through the cache before `finalize` takes them with `load<T>`. A type names its options in `options`, and the manager refuses any other key with `Unknown option "<key>".` before the type sees it, while no type may name `owner` or `cancel`, which every load keeps for itself. A plugin changes how a type of another plugin loads with `replaceType(type, owner)`, which names the type it replaces, makes the same kind of value and ends with its owner. A decoder reads the files beside its own through the `package` of its `Request`, and the manager brings the ones that are not on the device and decodes again, as many times as the files name new ones. A decoder that knows several of its files early names them with `request.expect(paths)` before it reads the first one, so they come down in one download, and it leaves the `bytes` of the request as they are, since it may run again. A tool that reads a file with code of its own instead of an asset type takes the same path with `readAsync<T>(path, read, callback, owner)`, whose function `read` runs on the I/O pool and returns a `std::shared_ptr<T>`, and whose callback runs on the frame thread with it or with the `LoadError`. Files that no asset names come down with `acquireAsync(paths, callback)`, which calls back on the frame thread with an error, empty once every file is on the device, and at once when they are there already, and a synchronous reader guards each file with `requireLocal(path)`, which throws for a file that is not on the device yet. Scripts reach each of these through `haylen.assets`, and a script adds an asset type of its own with `assets.addType`, whose function makes the value of an asset on the frame thread from the bytes that the manager read on the I/O pool, as the [reference](../lua-api/assets.md#asset-types-of-scripts) describes.
+
 ```cpp
 const haylen::assets::Handle<haylen::graphics::Texture> hero = engine.getAssets().loadAsync<haylen::graphics::Texture>("texture", "images/hero.png", {.cancellation = level.getLifetime()});
 hero.onDone([this](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
     if (done.getState() == haylen::assets::LoadState::Ready) {
-        sprite.setTexture(done.get());
+        sprite.texture = done.get();
     }
 }, lifetime.getLifetime());
 ```

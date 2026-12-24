@@ -89,18 +89,19 @@ A file that streams never exists whole in memory or on disk, decrypted or not. I
 | --- | --- |
 | Streamed sounds, with `stream = true` | Loading reads the header alone. Each voice decodes through a window of 64 KiB on the I/O pool into about a second of frames ahead of its cursor, a seek reads the range at the new cursor, and the thread that mixes never reads, as the [audio guide](../audio/audio.md#streamed-sounds) describes. |
 | `assets.bytes(path, offset, count)`, `readRange`, `openReader` and `openAssetReader` | They read only the range asked for, which serves large data files of an app. |
+| Textures and models, with `stream = true` | Loading reads the small levels of KTX2 images and the coarse levels of meshes, and the finer levels come in ranges as the camera needs them, as [streaming the levels of a texture](../graphics/rendering.md#streaming-the-levels-of-a-texture) and [streaming a model](../3d/models.md#streaming-a-model) describe. |
+| Video files | Loading reads nothing of the file. The decoder of the platform reads its ranges as the video plays, while a web page hands the browser the whole file, as the [reference of videos](../lua-api/video.md) describes. |
 | Asset types whose `assets::Manager::Type::streams` returns true for their options | Their decoder receives a reader of the file instead of its bytes and runs on the I/O pool, which is how a new kind of large media streams. |
 
 Every other consumer reads a file whole, within `Package::kMaxReadSize`, because it needs all of the file at once.
 
 | Consumer | Why it reads the whole file |
 | --- | --- |
-| Textures, and the images of atlases, particles, bitmap fonts and Tiled tilesets | The image decoder needs the whole compressed image, and the pixels it uploads take more memory than the file. |
+| Textures that load without `stream` or whose files hold no levels to stream, such as PNG images, and the images of atlases, particles, bitmap fonts and Tiled tilesets | The image decoder needs the whole compressed image, and the pixels it uploads take more memory than the file. |
 | Fonts, of the `font` asset type and of the UI | The rasterizer and the shaper look up tables anywhere in the file for as long as the font lives. |
 | Tiled maps and worlds, JSON, localization tables, shaders, SVG images, `haylen.json` and plugin manifests | The parser builds a document from the whole text, and the document takes more memory than the text, so reading the text in ranges would not lower the peak. |
 | Lua modules | A module compiles or loads as one chunk. |
 | `assets.bytes(path)` without a range | It returns the whole file as one Lua string, and the ranges of the same function serve large files. |
-| Video streams | They carry frames that native code pushes, such as a camera or a decoder of a plugin, so no video file passes through a package. |
 
 ## Building content
 
@@ -245,7 +246,7 @@ The bootstrap holds the content keys in a `content::EmbeddedKeyProvider`, with e
 
 ### Opening the release that ships
 
-The runtime opens the package that ships with an app through `ReleasePackage::openBundled`. A folder that holds `app.hmanifest` opens as a protected release with the bootstrap of the app, and any other package opens as it is, which is what development builds ship. On Windows and Linux the runtime finds the release in the folder `app` next to the executable. On Apple platforms it finds it in `app` of the resources of the bundle. On Android it finds it in the flat folder `app` of the APK assets, whose shards the APK keeps uncompressed, so the runtime reads their ranges in place.
+The runtime opens the package that ships with an app through `content::BundledPackage::open` of `haylen/content/BundledPackage.hpp`. A folder that holds `app.hmanifest` opens as a protected release with the bootstrap of the app, and any other package opens as it is, which is what development builds ship. On Windows and Linux the runtime finds the release in the folder `app` next to the executable. On Apple platforms it finds it in `app` of the resources of the bundle. On Android it finds it in the flat folder `app` of the APK assets, whose shards the APK keeps uncompressed, so the runtime reads their ranges in place.
 
 The runtime asks the provider for every key it lists, derives the subkeys of each one into the `KeyRing` and wipes the key. A key that the provider cannot give, or that does not match its ID, raises `KeyUnavailable`, which names the key ID and asks to install the app again. A release in a build without a bootstrap raises `KeyUnavailable` too, and never opens in any other way.
 
@@ -472,7 +473,7 @@ The tool `haylen-content` is the host tool that builds, verifies, inspects, comp
 - The engine library holds the reading side: the parsers, the verification, the decryption, the decoding, the downloads and the local store.
 - The library `haylen-content-writer` holds the writing side: the builders, the writers of shards, catalogs, manifests and channels, the sealing of records, the compressor, the chunker, the record cache, the Lua compiler and the signing key. The tool, the tests and the benchmarks link it, and no app does. So an app carries no code that signs, seals or compresses content.
 
-The desktop SDK of each machine carries the tool as a host tool, next to the desktop player, so `haylen sdk build --target player` on a Mac, or with the target `windows` or `linux` on those systems, installs it in `build/sdk/desktop-release/<system>-<architecture>/bin/`. The tooling runs only the tool of the system and architecture of this machine, from an SDK of the current engine sources, and stops with the `haylen sdk build` command to run when it is missing. A developer runs it through the `content` commands, and the release builds of every target run it on their own. The command `haylen app bake boolean` runs it too, to [combine the meshes of two nodes](../3d/procedural.md#shapes-that-never-change), and so do `haylen app bake collision` and `haylen app bake fracture`, to bake the convex hulls of the colliders of glTF files and the pieces that their nodes break into, as the [3D physics guide](../3d/physics.md#baking-convex-hulls) describes, and so do `haylen app bake impostors`, which bakes the views of a far model, and `haylen app bake vertex-animation`, which bakes the clips of a crowd, as the [guide of surfaces](../3d/surfaces.md#impostors) describes.
+The desktop SDK of each machine carries the tool as a host tool, next to the desktop player, so `haylen sdk build --target player` on a Mac, or with the target `windows` or `linux` on those systems, installs it in `build/sdk/desktop-release/<system>-<architecture>/bin/`. The tooling runs only the tool of the system and architecture of this machine, from an SDK of the current engine sources, and stops with the `haylen sdk build` command to run when it is missing. A developer runs it through the `content` commands, and the release builds of every target run it on their own. The commands of [`haylen app bake`](../reference/commands.md#app-bake-boolean) prepare glTF files with the other host tool of the SDK, the model tool `haylen-model`.
 
 | Command of `haylen` | What it does |
 | --- | --- |
@@ -713,6 +714,7 @@ The class `content::ContentManager` of `haylen/content/ContentManager.hpp` drive
 
 ```cpp
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/core/Engine.hpp"
 
 haylen::content::ContentManager& content = engine.getContent();
 if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
@@ -726,8 +728,9 @@ if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
 | --- | --- |
 | `isProtected()` | Whether the app plays a protected release. |
 | `getGeneration()`, `getChannel()` | The generation of the content that plays, and the channel of the app. |
+| `getUpdate()` | The update that the last check found, with its generation and the bytes that it downloads and reuses. |
 | `getStatus()`, `getProgress()`, `getError()` | What the content does now, the bytes of its download and the last failure with its details. |
-| `isLocal(path)` | Whether every byte of an asset is on the device. |
+| `isLocal(path)`, `isGroupLocal(group)` | Whether every byte of an asset, or of every asset of a preload group, is on the device. |
 | `acquire(paths, progress, done)` | Brings assets onto the device and makes them readable for a load that follows. |
 | `prefetch(paths, progress, done)` | Brings assets onto the device without reading them in, which `content.prefetchAsync` calls. |
 | `bringBeforeStart(paths, ready)` | Holds the start of the app until files that the engine reads before any Lua runs are on the device, and calls `ready` to read them, at once when they are there already. |
@@ -804,7 +807,7 @@ The next visit reads the small files of the store before the app starts: its sta
 
 Downloads hold back their next transfers while the records that wait to be checked and the bytes that the worker has not written yet pass 16 MiB. So neither the checks nor the writes fall behind the network without a bound. The command `haylen engine test --target web` checks this in a headless browser. A page downloads a file of 384 MiB of a protected release. The check fails when the memory of WebAssembly grows past half of the file, or when the page and its workers keep more than 64 MiB of array buffers after a collection.
 
-A browser that keeps no files for the page, or whose files another tab of the app holds, gives the page a store in memory for the visit instead. The records it downloads stay in memory, since nothing else holds them, within a room of 256 MiB, past which a download fails with `InsufficientStorage`. The next visit downloads them again, and the page says so in the console. Such a page reports no room, so it installs no update, which fails with `insufficientStorage`, and it downloads on-demand content into memory for the visit. The saves of the app live apart, in IndexedDB, so clearing the content store never touches them.
+A browser that keeps no files for the page, or whose files another tab of the app holds, gives the page a store in memory for the visit instead. The records it downloads stay in memory, since nothing else holds them, within a room of 256 MiB, past which a download fails with `InsufficientStorage`. The next visit downloads them again, and the page says so in the console. An update takes the same room, so one that fits plays in this visit after `content.apply()` and is gone with it, and a larger one fails with `InsufficientStorage`. The saves of the app live apart, in IndexedDB, so clearing the content store never touches them.
 
 The page asks the browser to keep its storage with `navigator.storage.persist()`, and the room that an update needs comes from `navigator.storage.estimate()`. So an update that does not fit fails with `insufficientStorage` before it writes a byte. A browser may still refuse a change past the quota, such as one that lowered the quota after its estimate. The change then fails with `quotaExceeded`, and the worker keeps no later change. So the files of the browser stay at the last state they hold whole, and every later change of that visit fails with the same code. Browsers decide how much an origin keeps and may clear it, which no page can prevent. Content that the browser cleared downloads again the next time the app needs it.
 
@@ -841,7 +844,7 @@ indexes/<shard>.hidx           The header and the encrypted index of shards whos
 staging/<shard>-<offset>.hpart The first bytes of a record whose download stopped.
 ```
 
-Records go into segments that close near 256 MiB, so a store of hundreds of gigabytes holds a few hundred files and never rewrites a large one. Each record that a segment receives gets an entry of 96 bytes in the journal, with a checksum: its stored ID, the ID of the key that sealed it, its segment, its offset and its size. The journal only grows, so a crash can tear only its last entry, which the store finds and drops when it opens. A segment that the platform removed, or that lost its end, takes the records of its entries with it, and downloads bring them back. The store keeps its files open while the app runs. When the platform removes one of them meanwhile, the store treats the file as gone, as the next run would. So when the app becomes active, the store forgets the records of that file, and it writes what downloads again into a new file in the folder, never into the removed one.
+Records go into segments that close near 256 MiB, so a store of a hundred gigabytes holds about four hundred files and never rewrites a large one. Each record that a segment receives gets an entry of 96 bytes in the journal, with a checksum: its stored ID, the ID of the key that sealed it, its segment, its offset and its size. The journal only grows, so a crash can tear only its last entry, which the store finds and drops when it opens. A segment that the platform removed, or that lost its end, takes the records of its entries with it, and downloads bring them back. The store keeps its files open while the app runs. When the platform removes one of them meanwhile, the store treats the file as gone, as the next run would. So when the app becomes active, the store forgets the records of that file, and it writes what downloads again into a new file in the folder, never into the removed one.
 
 The state names the content manifest that the app plays, the one before it and the one that an install is bringing. It also holds the generation that the app accepted last from its channel and the journal of the records. It goes into two slots in turn, `state-a` and `state-b`, each with a sequence number and a BLAKE2b-256 checksum. So a write that a crash or a loss of power tears leaves the other slot whole, and the store opens with the whole slot of the higher sequence. A new state becomes durable only after every record it relies on, since the store flushes the segments and the journal to the disk before it writes the slot. A new build of the app starts again from the content it ships with, keeping the records and the generation it accepted, and a store of another app opens empty.
 
@@ -893,9 +896,9 @@ Measured this way, protected content does three things:
 
 - It makes loads faster where the release holds a cooked form. Lua modules load from bytecode three times faster than from their text, 4.9 ms against 14.7 ms for 2 MiB, and an update stores only the chunks that changed.
 - It is about neutral where parsing outweighs reading. A map of JSON parses in 6.8 ms from the release against 6.5 ms from the folder, opening a release costs about a millisecond, and textures finish within the upload budget whether they come from a folder or a release, so a frame stays near its time while many of them load.
-- It adds an unavoidable cost to every byte it reads, the price of the authentication and the decryption. An incompressible file reads at 370 MiB/s on one thread and 1.4 GiB/s on four, against 6 GiB/s from the file cache, so a PNG of 1024 pixels decodes in 19.2 ms from the release against 11.3 ms from the folder. That work runs on the threads of the task pool, never on the frame thread, and scales with the cores.
+- It adds an unavoidable cost to every byte it reads, the price of the authentication and the decryption. An incompressible file reads at 370 MiB/s on one thread and 1.3 GiB/s on four, against 6 GiB/s from the file cache, so a PNG of 1024 pixels decodes in 19.2 ms from the release against 11.3 ms from the folder. That work runs on the threads of the task pool, never on the frame thread, and scales with the cores.
 
-The largest allocation of every read stays at the size of one chunk, at most 4 MiB, whatever the size of the file or the release. A read authenticates, decrypts and decompresses the whole chunk that holds its first byte. So reading a file in order costs each chunk once, while a small read at a random place costs a whole chunk, about 4 ms for a chunk of 1 MiB of incompressible data. Formats that read small pieces at random places, such as a database of many records, keep each piece in a file of its own or read their file in order.
+The largest allocation of every read stays at the size of one chunk, at most 4 MiB, whatever the size of the file or the release. A read authenticates, decrypts and decompresses the whole chunk that holds its first byte. So reading a file in order costs each chunk once, while a small read at a random place costs a whole chunk, about 3 ms for a chunk of 1 MiB of incompressible data. Formats that read small pieces at random places, such as a database of many records, keep each piece in a file of its own or read their file in order.
 
 A change of the content system keeps these criteria, which the benchmark shows and the tests check where they can:
 
@@ -946,7 +949,7 @@ The method `isRetryable` tells whether trying again may succeed without a new bu
 | `CorruptIndex` | A shard index fails authentication or its checks. |
 | `CorruptChunk` | A record header is malformed or does not match its index and catalog, or its encoded bytes do not decode to the declared size. |
 | `CorruptCatalog` | A catalog fails its checks or holds a file that its domain does not allow. |
-| `CorruptManifest` | A manifest or a channel descriptor is malformed, or a manifest belongs to the other domain. |
+| `CorruptManifest` | A manifest or a channel descriptor is malformed, a manifest belongs to the other domain or is not the one that its channel or its file names, or a descriptor names another app or channel. |
 | `InvalidOffset` | A shard index places a record outside the data of its shard or over another record. |
 | `ChunkAuthenticationFailed` | A record fails authentication, so its shard is damaged or was changed. |
 | `ChunkHashMismatch` | A record decodes to other bytes than its content ID names. |
@@ -958,11 +961,11 @@ The method `isRetryable` tells whether trying again may succeed without a new bu
 | `KeyUnavailable` | The provider of the app cannot give a key that it lists, the app ships a release and its build holds no bootstrap, or no provider gives the key of an update, which `keyId` names. |
 | `MissingChunk` | A shard does not hold a chunk that its catalog places in it, or a chunk or a part of a shard is not on the device yet and must be downloaded before it is read. |
 | `MissingShard` | The file of a shard that a manifest names is missing. |
-| `MissingManifest` | A publication tree lacks a manifest that a channel names, or a release build finds plain files or nothing in the place of the protected release it plays. |
+| `MissingManifest` | A publication tree lacks a manifest that a channel names, the content store lost the manifest of the content that the app plays, or a release build finds plain files or nothing in the place of the protected release it plays. |
 | `LuaBytecodeIncompatible` | The app manifest holds Lua bytecode of another ABI than the Lua of the running build loads. |
 | `NetworkOffline` | The server could not be reached. |
 | `NetworkTimeout` | A request passed its deadline. |
-| `NetworkCancelled` | A download was cancelled. |
+| `NetworkCancelled` | A download or a check for an update was cancelled. |
 | `NetworkFailed` | A request failed in another way, such as an address that the transport refuses or a redirect that it does not follow. |
 | `TlsFailed` | The secure connection failed, such as a certificate that does not verify. |
 | `RangeUnsupported` | The server answered a range with another range, with more bytes than it announced, or with a whole file of another size than the shard. |
@@ -972,8 +975,8 @@ The method `isRetryable` tells whether trying again may succeed without a new bu
 | `QuotaExceeded` | The browser refused a change of the store past the quota of the site. The worker then keeps no later change, so the files of the browser stay at the last state they hold whole, and the page plays the content it held before. |
 | `PermissionDenied` | The device does not let the store write its folder. |
 | `CacheCorrupt` | A file of the local store is damaged, such as a record that fails its checks, which the store removes so a download replaces it. |
-| `InsufficientStorage` | The device lacks the room that an update needs, which the error names with the room that is free. |
-| `StoreAssetUnavailable` | Content is not on the device, and the app names no server to download it from, such as an asset of a [pack](#packs) that its store did not install. |
+| `InsufficientStorage` | The device lacks the room that an update or other content that downloads needs, which the error names with the room that is free. |
+| `StoreAssetUnavailable` | Content is not on the device, and the app names no server to download it from, such as an asset of a [pack](#packs) that its store did not install, or a source of packs failed to deliver a pack. |
 
 ## Checks that need devices
 
