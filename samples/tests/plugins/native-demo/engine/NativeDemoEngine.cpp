@@ -199,11 +199,10 @@ void NativeDemoEngine::addArRuntime(std::uint64_t call) {
 
     if (arHandle == 0) {
         std::string message;
-        HaylenError error{.user = &message, .write = &NativeDemoEngine::keepMessage};
+        HaylenError error = Contract::into(message);
         const auto* table = static_cast<const HaylenXrRuntimesTable*>(xrRuntimes.table);
         if (table->add(xrRuntimes.self, ar.getObject(), services.getOwner(), &arHandle, &error) != HAYLEN_RESULT_OK) {
-            const nlohmann::json failure{{"message", message}, {"code", "failed"}, {"data", {{"language", "C++"}}}};
-            services.resolve(call, false, failure.dump());
+            failCall(call, message);
             return;
         }
     }
@@ -211,16 +210,22 @@ void NativeDemoEngine::addArRuntime(std::uint64_t call) {
     services.resolve(call, true, R"({"runtime": "nativeDemo", "language": "C++"})");
 }
 
-void NativeDemoEngine::keepMessage(void* user, HaylenString message, HaylenString) {
-    static_cast<std::string*>(user)->assign(Contract::view(message));
-}
-
 void NativeDemoEngine::removeArRuntime(std::uint64_t call) {
     if (arHandle != 0) {
-        static_cast<const HaylenXrRuntimesTable*>(xrRuntimes.table)->remove(xrRuntimes.self, std::exchange(arHandle, 0), nullptr);
+        std::string message;
+        HaylenError error = Contract::into(message);
+        if (static_cast<const HaylenXrRuntimesTable*>(xrRuntimes.table)->remove(xrRuntimes.self, std::exchange(arHandle, 0), &error) != HAYLEN_RESULT_OK) {
+            failCall(call, message);
+            return;
+        }
     }
 
     services.resolve(call, true, "null");
+}
+
+void NativeDemoEngine::failCall(std::uint64_t call, std::string_view message) const {
+    const nlohmann::json failure{{"message", message}, {"code", "failed"}, {"data", {{"language", "C++"}}}};
+    services.resolve(call, false, failure.dump());
 }
 
 } // namespace native_demo_plugin

@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,7 +16,7 @@ const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeD
 NativeDemoIslandView::NativeDemoIslandView(const NativeDemoServices& contract, haylen::core::ContractCallback events, std::string_view modeName) : services(contract), listener(std::move(events)), mode(modeName) {}
 
 // The stream of a view takes the number of the view in its name, and a stream of the same name that an earlier app of the process opened serves the view again.
-HaylenResult NativeDemoIslandView::make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events, HaylenObject* result, HaylenError* error) {
+HaylenObject NativeDemoIslandView::make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events) {
     const bool streamed = request.mode == HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_STREAM;
     std::unique_ptr<NativeDemoIslandView> view(new NativeDemoIslandView(services, std::move(events), streamed ? "stream" : "layered"));
     NativeDemoIslandView* made = view.get();
@@ -31,20 +30,18 @@ HaylenResult NativeDemoIslandView::make(const NativeDemoServices& services, cons
             },
         });
         // clang-format on
-        *result = {&kTable, view.release()};
-        return HAYLEN_RESULT_OK;
+        return {&kTable, view.release()};
     }
 
     const std::string name = "view-" + std::to_string(request.id);
-    const std::optional<HaylenObject> stream = services.openVideo(name, HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
-    if (!stream) {
-        return Contract::fail(error, HAYLEN_RESULT_FAILED, "The video stream of the island view of Native Demo could not open.");
-    }
-
-    view->player = std::jthread([made, video = *stream](const std::stop_token& stop) { made->play(stop, video); });
+    const HaylenObject video = services.openVideo(name, HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
+    // clang-format off
+    view->player = std::jthread([made, video](const std::stop_token& stop) {
+        made->answer([made, video, &stop] { made->play(stop, video); });
+    });
+    // clang-format on
     view->report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY, name);
-    *result = {&kTable, view.release()};
-    return HAYLEN_RESULT_OK;
+    return {&kTable, view.release()};
 }
 
 std::uint64_t NativeDemoIslandView::getWindow(void* self) {

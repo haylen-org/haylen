@@ -42,7 +42,7 @@ class NativeDemoEngine final {
 
     void addArRuntime(std::uint64_t call);
     void removeArRuntime(std::uint64_t call);
-    static void keepMessage(void* user, HaylenString message, HaylenString code);
+    void failCall(std::uint64_t call, std::string_view message) const;
 
     static constexpr std::array<std::string_view, 4> kMethods{"native-demo.engineInfo", "native-demo.windowHandles", "native-demo.addArRuntime", "native-demo.removeArRuntime"};
     // The names of the window systems of `haylen.platform.NativeHandles` by their values.

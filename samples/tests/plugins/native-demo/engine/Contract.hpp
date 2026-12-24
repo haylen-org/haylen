@@ -22,6 +22,12 @@ class Contract final {
 
     static HaylenResult fail(HaylenError* error, HaylenResult result, std::string_view message) noexcept;
 
+    // The place where a call of the engine writes the sentence of its failure, which lives as long as the message.
+    [[nodiscard]] static HaylenError into(std::string& message) noexcept;
+
+    // Throws `std::runtime_error` with the message when a call of the engine failed.
+    static void require(HaylenResult result, const std::string& message);
+
     // Runs a function of a table and answers what it throws as the failure of the call.
     template <typename Function> static HaylenResult guard(HaylenError* error, Function&& function) noexcept {
         try {
@@ -32,6 +38,9 @@ class Contract final {
             return fail(error, HAYLEN_RESULT_FAILED, failure.what());
         }
     }
+
+  private:
+    static void keep(void* user, HaylenString message, HaylenString data);
 };
 
 } // namespace native_demo_plugin

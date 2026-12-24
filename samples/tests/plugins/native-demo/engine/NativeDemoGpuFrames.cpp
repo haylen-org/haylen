@@ -1,5 +1,9 @@
 #include "NativeDemoGpuFrames.hpp"
 
+#include <string>
+
+#include "Contract.hpp"
+
 namespace native_demo_plugin {
 
 NativeDemoGpuFrames::NativeDemoGpuFrames(std::uint64_t adapter, std::uint32_t width, std::uint32_t height) : pool(std::make_shared<Pool>()) {
@@ -32,7 +36,10 @@ bool NativeDemoGpuFrames::push(HaylenObject stream, std::span<const std::uint8_t
     // The engine runs the callback once it let go of the buffer, or at once when it refuses the frame, and then releases it.
     auto* hold = new Hold{.pool = pool, .index = index};
     const HaylenCallback callback{.invoke = &NativeDemoGpuFrames::released, .user = hold, .release = &NativeDemoGpuFrames::forget};
-    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->pushGpuFrame(stream.self, &frame, timestamp, callback, nullptr) == HAYLEN_RESULT_OK;
+    std::string message;
+    HaylenError error = Contract::into(message);
+    Contract::require(static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->pushGpuFrame(stream.self, &frame, timestamp, callback, &error), message);
+    return true;
 }
 
 HaylenResult NativeDemoGpuFrames::released(void* user, const HaylenStruct*, HaylenError*) {

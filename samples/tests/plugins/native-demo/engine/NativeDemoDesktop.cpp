@@ -77,8 +77,10 @@ NativeDemoDesktop::NativeDemoDesktop(NativeDemoServices& contract) : services(co
 
 HaylenResult NativeDemoDesktop::start(NativeDemoMemory& kept, HaylenError* error) {
     memory = &kept;
-    if (services.hasPlatformPart()) {
-        return HAYLEN_RESULT_OK;
+    bool answered = false;
+    const HaylenResult found = services.findPlatformPart(answered, error);
+    if (found != HAYLEN_RESULT_OK || answered) {
+        return found;
     }
 
     const HaylenResult added = add(error);
@@ -320,18 +322,32 @@ void NativeDemoDesktop::emit(std::string_view event, const Json& payload, bool r
 
 void NativeDemoDesktop::run(Work work, std::function<void(const std::stop_token& stop)> body) {
     end(work);
-    works[static_cast<std::size_t>(work)] = std::jthread(std::move(body));
+    // clang-format off
+    works[static_cast<std::size_t>(work)] = std::jthread([this, body = std::move(body)](const std::stop_token& stop) {
+        try {
+            body(stop);
+        } catch (const std::exception& failure) {
+            services.logError(failure.what());
+        }
+    });
+    // clang-format on
 }
 
 void NativeDemoDesktop::end(Work work) {
     works[static_cast<std::size_t>(work)] = {};
 }
 
-void NativeDemoDesktop::runTask(std::function<void(const std::stop_token& stop)> body) {
+void NativeDemoDesktop::runTask(std::uint64_t call, std::function<void(const std::stop_token& stop)> body) {
     // clang-format off
     std::erase_if(tasks, [](const std::future<void>& task) { return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+    tasks.push_back(std::async(std::launch::async, [this, call, body = std::move(body), stop = tasksEnd.get_token()] {
+        try {
+            body(stop);
+        } catch (const std::exception& failure) {
+            fail(call, failure.what(), "failed");
+        }
+    }));
     // clang-format on
-    tasks.push_back(std::async(std::launch::async, std::move(body), tasksEnd.get_token()));
 }
 
 bool NativeDemoDesktop::pause(const std::stop_token& stop, std::chrono::steady_clock::time_point until) {
@@ -391,7 +407,8 @@ void NativeDemoDesktop::captureFrame(const Call& call) {
     const auto columns = static_cast<int>(width);
     const auto rows = static_cast<int>(height);
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) * 4);
-    varn_dataview* frame = services.allocateView(pixels.size());
+    const auto release = [this](varn_dataview* view) { services.releaseView(view); };
+    const std::unique_ptr<varn_dataview, decltype(release)> frame(services.allocateView(pixels.size()), release);
     if (frame == nullptr) {
         fail(call.id, "The frame could not be allocated.", "outOfMemory");
         return;
@@ -399,10 +416,9 @@ void NativeDemoDesktop::captureFrame(const Call& call) {
 
     const unsigned index = ++capturedFrames;
     NativeDemoPicture::fillCameraFrame(pixels, columns, rows, index);
-    services.writeView(frame, 0, std::as_bytes(std::span(pixels)));
-    const Json token = Json::parse(services.getToken(frame), nullptr, false);
+    services.writeView(frame.get(), 0, std::as_bytes(std::span(pixels)));
+    const Json token = Json::parse(services.getToken(frame.get()), nullptr, false);
     succeed(call.id, {{"frame", token}, {"width", columns}, {"height", rows}, {"index", index}, {"language", kLanguage}});
-    services.releaseView(frame);
 }
 
 // Reads the view of the parameters, answers with the sum of its bytes, and writes a mark into its first bytes that the app reads back from the same memory.
@@ -446,9 +462,11 @@ varn_dataview* NativeDemoDesktop::findView(const Call& call, const Json& token) 
 
 void NativeDemoDesktop::startVideo(const Call& call) {
     end(Work::Video);
-    const std::optional<HaylenObject> stream = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
-    if (!stream) {
-        fail(call.id, "The video stream could not open.", "streamFailed");
+    HaylenObject island{};
+    try {
+        island = services.openVideo("island", HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
+    } catch (const std::runtime_error& failure) {
+        fail(call.id, failure.what(), "streamFailed");
         return;
     }
 
@@ -463,7 +481,7 @@ void NativeDemoDesktop::startVideo(const Call& call) {
     }
 
     // clang-format off
-    run(Work::Video, [island = *stream, frames](const std::stop_token& stop) { playVideo(stop, island, frames); });
+    run(Work::Video, [island, frames](const std::stop_token& stop) { playVideo(stop, island, frames); });
     // clang-format on
     succeed(call.id, {{"width", NativeDemoPicture::kVideoWidth}, {"height", NativeDemoPicture::kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"buffers", buffers}, {"language", kLanguage}});
 }
@@ -476,14 +494,16 @@ void NativeDemoDesktop::stopVideo(const Call& call) {
 void NativeDemoDesktop::startTone(const Call& call) {
     end(Work::Tone);
     const double frequency = readNumber(call.params, "frequency").value_or(440);
-    const std::optional<HaylenObject> stream = services.openAudio("tone", kToneRate, 1, HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_INT16, kToneRate);
-    if (!stream) {
-        fail(call.id, "The audio stream could not open.", "streamFailed");
+    HaylenObject tone{};
+    try {
+        tone = services.openAudio("tone", kToneRate, 1, HAYLEN_PLATFORM_STREAMS_SAMPLE_FORMAT_INT16, kToneRate);
+    } catch (const std::runtime_error& failure) {
+        fail(call.id, failure.what(), "streamFailed");
         return;
     }
 
     // clang-format off
-    run(Work::Tone, [tone = *stream, frequency](const std::stop_token& stop) { playTone(stop, tone, frequency); });
+    run(Work::Tone, [tone, frequency](const std::stop_token& stop) { playTone(stop, tone, frequency); });
     // clang-format on
     succeed(call.id, {{"frequency", frequency}, {"sampleRate", kToneRate}, {"channels", 1}, {"format", "int16"}, {"language", kLanguage}});
 }
@@ -511,7 +531,7 @@ void NativeDemoDesktop::compute(const Call& call) {
     const auto bound = static_cast<long long>(*limit);
     const std::uint64_t id = call.id;
     // clang-format off
-    runTask([this, id, bound](const std::stop_token& stop) { countPrimes(stop, id, bound); });
+    runTask(id, [this, id, bound](const std::stop_token& stop) { countPrimes(stop, id, bound); });
     // clang-format on
 }
 
@@ -617,7 +637,7 @@ void NativeDemoDesktop::openApp(const Call& call) {
 #else
     const std::uint64_t id = call.id;
     // clang-format off
-    runTask([this, id, url](const std::stop_token& stop) { runOpener(stop, id, url); });
+    runTask(id, [this, id, url](const std::stop_token& stop) { runOpener(stop, id, url); });
     // clang-format on
 #endif
 }

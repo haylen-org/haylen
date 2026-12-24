@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,8 +39,8 @@ class NativeDemoServices final {
         return types;
     }
 
-    // Tells whether a native part of the plugin in the language of the platform answers its calls, such as its Swift part in the macOS app.
-    [[nodiscard]] bool hasPlatformPart() const;
+    // Finds whether a native part of the plugin in the language of the platform answers its calls, such as its Swift part in the macOS app.
+    HaylenResult findPlatformPart(bool& found, HaylenError* error) const;
 
     // The owner of what the part adds, which ends when the engine stops the part.
     [[nodiscard]] HaylenOwner getOwner() const noexcept {
@@ -62,8 +61,11 @@ class NativeDemoServices final {
 
     // Listens under the owner of the part to the errors that stop the app, which `readError` reads in the listener on the frame thread.
     HaylenResult listenToErrors(HaylenCallback listener, HaylenError* error);
+
+    // The error of the event, which throws `std::runtime_error` with the sentence of the engine when it reads none.
     [[nodiscard]] AppError readError(const HaylenStruct* arguments) const;
 
+    // Answers a call from any thread. No caller hears a failure of an answer, an event or the end of a screen, so it goes to the log of the engine.
     void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
 
     // Sends an event, which a retained event also keeps for the next app while no app runs.
@@ -79,8 +81,9 @@ class NativeDemoServices final {
     // The GPU of the app as the native handles of its graphics device name it, on which the part makes the buffers of its video, or 0 without a device, on the frame thread.
     [[nodiscard]] std::uint64_t getGpuAdapter() const;
 
-    [[nodiscard]] std::optional<HaylenObject> openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const;
-    [[nodiscard]] std::optional<HaylenObject> openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const;
+    // The streams and the views throw `std::runtime_error` with the sentence of the engine when it refuses a call.
+    [[nodiscard]] HaylenObject openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const;
+    [[nodiscard]] HaylenObject openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const;
     static void pushVideo(HaylenObject stream, std::span<const std::uint8_t> pixels, std::uint32_t width, std::uint32_t height, std::uint32_t stride, double timestamp);
 
     // Whether the graphics API of the app samples frames of BGRA8 in buffers of the kind without a copy, which stays `false` until the app drew the stream.
@@ -98,7 +101,9 @@ class NativeDemoServices final {
 
   private:
     [[nodiscard]] static HaylenString text(std::string_view value) noexcept;
+    [[nodiscard]] HaylenVariant readProperty(HaylenInstance event, std::uint32_t property) const;
     [[nodiscard]] std::string readText(HaylenInstance event, std::uint32_t property) const;
+    void logFailure(HaylenResult result, std::string_view message) const noexcept;
 
     HaylenObject types{};
     HaylenObject events{};

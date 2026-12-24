@@ -23,8 +23,8 @@ namespace native_demo_plugin {
 // The view `video` of the demo on a desktop, the moving island. In the `layered` mode it is the child window of `NativeDemoIslandWindow`, and in the `stream` mode a thread of the part pushes its frames into the video stream `view-<id>` while the view shows, as on the other platforms. A click on either sends the event `tapped` with the mode. The platform calls it on the frame thread from the call that made it until it releases it.
 class NativeDemoIslandView final {
   public:
-    // Makes the view that the request asks for, which owns the callback of its events from then on.
-    static HaylenResult make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events, HaylenObject* result, HaylenError* error);
+    // Makes the view that the request asks for, which owns the callback of its events from then on, and throws `std::runtime_error` with the reason when the system or the engine refuses one.
+    static HaylenObject make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events);
 
     NativeDemoIslandView(const NativeDemoIslandView&) = delete;
     NativeDemoIslandView& operator=(const NativeDemoIslandView&) = delete;
@@ -48,7 +48,7 @@ class NativeDemoIslandView final {
     void report(std::uint32_t kind, std::string_view name = {}, std::string_view data = {}) const;
     void tap() const;
 
-    // Runs what the person did in the window of the view, whose failure no caller hears, so it goes to the log of the engine.
+    // Runs what the person did in the window of the view or the thread of its frames, whose failure no caller hears, so it goes to the log of the engine.
     template <std::invocable Body> void answer(Body&& body) const {
         try {
             body();

@@ -24,7 +24,12 @@ HaylenResult NativeDemoViews::add(HaylenError* error) {
 HaylenResult NativeDemoViews::makeIsland(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) {
     haylen::core::ContractCallback listener(events);
     const auto& views = *static_cast<const NativeDemoViews*>(self);
-    return Contract::guard(error, [&] { return NativeDemoIslandView::make(views.services, *request, std::move(listener), result, error); });
+    // clang-format off
+    return Contract::guard(error, [&] {
+        *result = NativeDemoIslandView::make(views.services, *request, std::move(listener));
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
 }
 
 // The maker owns the callback once the call arrives, so the failure releases it.

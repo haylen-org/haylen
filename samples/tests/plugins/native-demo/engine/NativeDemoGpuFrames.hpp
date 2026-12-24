@@ -23,7 +23,7 @@ class NativeDemoGpuFrames final {
     // The kind of the buffers, as `HaylenGpuFrameKind` names it, whose pixels are BGRA8.
     [[nodiscard]] std::uint32_t getKind() const noexcept;
 
-    // Fills a free buffer with rows of BGRA8 pixels without padding and pushes it into the stream, and returns `false` while the engine holds every buffer or when the stream refuses the frame.
+    // Fills a free buffer with rows of BGRA8 pixels without padding and pushes it into the stream, and returns `false` while the engine holds every buffer. Throws `std::runtime_error` with the sentence of the engine when the stream refuses the frame.
     bool push(HaylenObject stream, std::span<const std::uint8_t> pixels, double timestamp);
 
   private:

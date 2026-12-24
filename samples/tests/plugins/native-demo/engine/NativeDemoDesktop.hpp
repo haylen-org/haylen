@@ -107,12 +107,12 @@ class NativeDemoDesktop final {
     void failUnsupported(std::uint64_t call, std::string_view message) const;
     void emit(std::string_view event, const Json& payload, bool retain = false, bool batched = false) const;
 
-    // Ends the thread of the work, which wakes up at once, and runs the body on a new one.
+    // Ends the thread of the work, which wakes up at once, and runs the body on a new one, whose failure no caller hears, so it goes to the log of the engine.
     void run(Work work, std::function<void(const std::stop_token& stop)> body);
     void end(Work work);
 
-    // Runs a task that ends by itself on a thread of the part, besides the tasks that still run.
-    void runTask(std::function<void(const std::stop_token& stop)> body);
+    // Runs a task that answers the call and ends by itself on a thread of the part, besides the tasks that still run. A failure of the task fails the call.
+    void runTask(std::uint64_t call, std::function<void(const std::stop_token& stop)> body);
 
     // Waits until the time and tells whether the thread goes on, or returns at once when the thread has to end.
     [[nodiscard]] static bool pause(const std::stop_token& stop, std::chrono::steady_clock::time_point until);
