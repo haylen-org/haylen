@@ -588,7 +588,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     // Plays frames until the scene drew its count of frames and the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
     void finishScene(const test::DrawingScene& scene) {
-        EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene.hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
+        EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene.hasDrawnItsFrames(fixture->engine()); }, test::EngineFixture::kCompileTimeout)) << "The scene never drew its frames.";
     }
 
     // Replaces the scene with one that runs the drawing in the frames of a count, and plays them until the engine completed the last of them.
@@ -601,7 +601,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     // Plays frames of a scene that draws in every frame until the engine completes one, since a device that compiles pipelines in the background shows a view only once they compiled.
     void waitForView() {
         fixture->frames(1);
-        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); })) << "The view never drew.";
+        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew.";
     }
 
     // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it.

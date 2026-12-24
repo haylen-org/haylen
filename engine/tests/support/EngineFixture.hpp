@@ -36,6 +36,9 @@ namespace haylen::test {
 // A running app on the headless device with an in-memory package, which the player plays in a process of the fixture the way the runtime of a platform plays it, with a C++ application, by default one that does nothing, so the tests of the core run without Lua. The fixtures of a test program live one after another, since one process lives at a time.
 class EngineFixture {
   public:
+    // The time that a device may take to compile the programs that views of 3D need, which a processor that draws in place of a GPU takes for most of a minute.
+    static constexpr std::chrono::seconds kCompileTimeout{60};
+
     // Makes the application of the fixture when a test gives none, at the start and at every restart.
     using ApplicationMaker = std::function<std::unique_ptr<core::Application>()>;
 
@@ -148,9 +151,6 @@ class EngineFixture {
     };
 
     static constexpr std::array<ViewProgram, 9> kViewPrograms{{{"clusters3d", "clusters3d_count", 2}, {"clusters3d", "clusters3d_scan", 2}, {"clusters3d", "clusters3d_fill", 2}, {"culling3d", "culling3d_frustum", 4}, {"culling3d", "culling3d_occlusion", 5}, {"culling3d", "culling3d_first_level", 1}, {"culling3d", "culling3d_level", 1}, {"preskin3d", "preskin3d", 1}, {"shadingrate3d", "shadingrate3d", 1}}};
-
-    // The time that a device may take to compile them.
-    static constexpr std::chrono::seconds kCompileTimeout{60};
 
     [[nodiscard]] std::unique_ptr<core::Application> createApplication();
     [[nodiscard]] static std::vector<std::string> getCommandLine(const Options& options);
