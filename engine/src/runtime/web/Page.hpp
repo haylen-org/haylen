@@ -59,6 +59,9 @@ class Page final {
     void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
     void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
+    // Downloads a file of the notices of the site, which answers `Granted` with its text and `Unsupported` with the sentence that says why it did not arrive.
+    void readNotice(std::string_view file, std::function<void(SystemAnswer answer, std::string text)> callback);
+
     // Answers a gated call with the JSON `{state, message, missing, text}` of `SystemAnswer::fromJson` and the text of a read.
     void answerGatedCall(double id, const char* json);
 

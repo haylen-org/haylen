@@ -47,6 +47,10 @@ EM_JS(void, haylen_js_read_clipboard, (double id), {
     Module.haylenRuntime.page.readClipboard(id);
 });
 
+EM_JS(void, haylen_js_read_notice, (double id, const char* file), {
+    Module.haylenRuntime.page.readNotice(id, UTF8ToString(file));
+});
+
 EM_JS(void, haylen_js_request_every_screen, (double id), {
     Module.haylenRuntime.page.requestEveryScreen(id);
 });
@@ -106,6 +110,10 @@ void Page::setClipboard(std::string_view text, std::function<void(SystemAnswer a
 
 void Page::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
     haylen_js_read_clipboard(awaitGatedCall(std::move(callback)));
+}
+
+void Page::readNotice(std::string_view file, std::function<void(SystemAnswer answer, std::string text)> callback) {
+    haylen_js_read_notice(awaitGatedCall(std::move(callback)), std::string(file).c_str());
 }
 
 void Page::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {

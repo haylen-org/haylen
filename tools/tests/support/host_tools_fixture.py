@@ -6,6 +6,7 @@ from haylen.content.model_tool import ModelTool
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.model.sdk_manifest import SdkManifest
+from tests.support.sdk_licenses import SdkLicenses
 
 
 class HostToolsFixture:
@@ -38,11 +39,12 @@ class HostToolsFixture:
                     "capabilities": [],
                     "linkage": "static",
                     "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
+                    "licenses": SdkLicenses.write(folder),
                 }
             ],
             "hostTools": [{"name": name, "system": system or Host.system(), "architecture": Host.architecture(), "path": f"bin/{Host.executable(name)}"} for name in names],
         }
-        folder.mkdir(parents=True)
+        folder.mkdir(parents=True, exist_ok=True)
         (folder / SdkManifest.FILE).write_text(json.dumps(document), encoding="utf-8")
         if tool:
             (folder / "bin").mkdir()

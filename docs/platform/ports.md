@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 72
+  CONTRACT 73
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -265,6 +265,22 @@ std::shared_ptr<haylen::io::Package> ConsoleRuntime::openBundledPackage() {
 ```
 
 The store files have no Lua binding. A port opens the package before any engine or Lua runs, because the required content downloads while the start of the app holds, and store files of a script would carry every byte of every shard through the Lua state.
+
+### The notices of the app
+
+Every app carries the [licenses of what it links](../tools/distribution.md#the-notices-of-an-app). The port takes part in three places:
+
+1. Its `port.cmake` names the license of each library that it brings with `haylen_license`, with the file of its text and the targets that carry its code, such as a target of `RUNTIME_LIBRARIES`. The SDK of the port then installs the text with those of the engine, and a missing file stops the configuration.
+2. Its engine port of the tooling hands `SdkLicense.installed` to `SdkSlice.of`, and its backend writes `ProductLicenses.files` of the product into the package of the app.
+3. Its runtime opens the folder with those files in the function `openNotices` of `port::Process::Runtime`, which a worker calls when the app reads its licenses first. A port without the function answers `unsupported`.
+
+```cmake
+haylen_license(console-codec NAME "Console Codec" SPDX BSD-3-Clause FILES "${CMAKE_CURRENT_LIST_DIR}/codec/LICENSE" TARGETS console-codec)
+```
+
+```cpp
+runtime.openNotices = [] { return io::Package::openDirectory("licenses"); };
+```
 
 ### The audio output of a port
 

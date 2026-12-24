@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 port::Process::Runtime TestPortServices::create(const std::filesystem::path& executableFolder, std::shared_ptr<TestPortAudioOutput> audio, std::shared_ptr<TestPortWindowService> window) {
-    port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [executableFolder] { return openBundledPackage(executableFolder); }};
+    port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [executableFolder] { return openBundledPackage(executableFolder); }, .openNotices = [executableFolder] { return io::Package::openDirectory(executableFolder / "licenses"); }};
     runtime.provisions.push_back(port::Provision::of(std::move(window)));
     runtime.provisions.push_back(port::Provision::of(std::make_shared<TestPortSystem>()));
     runtime.provisions.push_back(port::Provision::of(std::make_shared<TestPortUserData>()));

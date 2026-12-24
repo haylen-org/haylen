@@ -26,6 +26,8 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             options.developmentServer = argv[++index];
         } else if (argument == "--native" && hasValue) {
             options.nativeFolders.emplace_back(argv[++index]);
+        } else if (argument == "--licenses" && hasValue) {
+            options.licenses = argv[++index];
         } else if (argument == "--plugins" && hasValue) {
             options.plugins = argv[++index];
         } else if (argument == "--graphics-api" && hasValue) {

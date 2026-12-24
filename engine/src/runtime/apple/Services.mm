@@ -34,6 +34,7 @@
 #include "platform/MainThreadService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeHandlesService.hpp"
+#include "platform/NoticesFolder.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -313,6 +314,12 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     }
 
     return io::Package::open(folder.string() + ".zip");
+}
+
+// A plain executable, such as the player of the SDK, finds its notices as the desktops do.
+std::shared_ptr<io::Package> Services::openNotices() {
+    const std::filesystem::path folder = std::filesystem::path(NSBundle.mainBundle.resourcePath.UTF8String) / "licenses";
+    return std::filesystem::is_directory(folder) ? io::Package::openDirectory(folder) : NoticesFolder::open();
 }
 
 core::Engine::AppVariant Services::getAppVariant() {

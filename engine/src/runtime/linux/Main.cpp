@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "platform/BoundaryGuard.hpp"
+#include "platform/NoticesFolder.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
@@ -35,7 +36,7 @@ int Main::run(int argc, char** argv) {
         Services::provide(runtime, accessibility, desktop);
     };
     // clang-format on
-    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = provide, .openBundledPackage = &Services::openBundledPackage})) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = provide, .openBundledPackage = &Services::openBundledPackage, .openNotices = &NoticesFolder::open})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
     }

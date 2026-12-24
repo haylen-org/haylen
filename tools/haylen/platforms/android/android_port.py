@@ -1,4 +1,5 @@
 import shutil
+from pathlib import Path
 from typing import ClassVar
 
 from haylen.cmake.cmake_tree import CMakeTree
@@ -12,6 +13,7 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.port_description import PortDescription
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
@@ -62,7 +64,7 @@ class AndroidPort(EnginePort):
 
         kept = self.kept_slices(request)
         trees = [self.build_abi(request, abi) for abi in abis]
-        slices = {entry.abi: entry for entry in kept} | {abi: AndroidPort.slice(abi) for abi in abis}
+        slices = {entry.abi: entry for entry in kept} | {abi: AndroidPort.slice(request.folder, abi) for abi in abis}
         ordered = tuple(slices[abi] for abi in AndroidNdk.ABIS if abi in slices)
         self.publish_libraries(request, trees[0])
 
@@ -93,14 +95,15 @@ class AndroidPort(EnginePort):
         return ()
 
     @staticmethod
-    def slice(abi: str) -> SdkSlice:
+    def slice(folder: Path, abi: str) -> SdkSlice:
         files = {
             AndroidPlatform.CMAKE_FILE: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/cmake/haylen",
             AndroidPlatform.LIBRARIES_FILE: f"{AndroidPort.ABIS_FOLDER}/{abi}/{AndroidPort.LIBRARIES_FILE}",
             SdkSlice.SHADERS: f"{AndroidPort.ABIS_FOLDER}/{abi}/{SdkSlice.SHADERS_FOLDER.as_posix()}",
         }
         libraries = {name: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()}
-        return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files, SdkSlice.Linkage.STATIC)
+        licenses = SdkLicense.installed(folder / AndroidPort.ABIS_FOLDER / abi, folder)
+        return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files, licenses, SdkSlice.Linkage.STATIC)
 
     def build_abi(self, request: SdkRequest, abi: str) -> CMakeTree:
         """Builds the SDK of one ABI in its tree under `build/engine` and installs it into the SDK folder with the list of the system libraries that the engine links."""

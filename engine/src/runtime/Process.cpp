@@ -54,6 +54,10 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
     plugin->provide(covers);
     plugin->provide(dataViews);
     plugin->provide(frameDriver);
+    if (value.openNotices) {
+        plugin->provide(notices.emplace(value.openNotices));
+    }
+
     value.provide(*plugin);
     checkRequired(*plugin);
     if (!bundledPackage) {
@@ -63,6 +67,12 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
     runtimePlugin = std::move(plugin);
     kernel.getServices().set(core::EmbeddingClient::kName, embedding.getObject());
     current = this;
+}
+
+void Process::setNoticesFolder(const std::filesystem::path& folder) {
+    if (notices) {
+        notices->setFolder(folder);
+    }
 }
 
 void Process::loadPluginLibraries(const std::filesystem::path& list) {

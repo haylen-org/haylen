@@ -8,15 +8,17 @@ from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_slice import SdkSlice
 from haylen.native.engine_part_list import EnginePartList
 from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 @dataclass(frozen=True)
 class ServerProject:
-    """The CMake project of the dedicated server of an app, which the backend generates whole from its template: the files of the template, the files that `platforms.server.files` of `haylen.json` puts in their place, the generated `app.cmake`, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and `SERVER` with the engine parts of the plugins, and the `Dockerfile` of the container image with the executable of the server. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
+    """The CMake project of the dedicated server of an app, which the backend generates whole from its template: the files of the template, the files that `platforms.server.files` of `haylen.json` puts in their place, the generated `app.cmake`, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and `SERVER` with the engine parts of the plugins, the notices of what the server ships, and the `Dockerfile` of the container image with the executable of the server. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
 
     TEMPLATE = Path(__file__).parent / "template"
     SECTION = "server"
@@ -61,6 +63,7 @@ class ServerProject:
         files[ServerProject.VALUES] = (self.values(executable).encode(), None)
         files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
+        files |= {relative: (content, None) for relative, content in ProductLicenses.files(self.product, SdkSlice.SERVER).items()}
         if self.bootstrap is not None:
             files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, file_mode) in sorted(files.items()):

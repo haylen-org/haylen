@@ -935,6 +935,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/LaunchOptions.cpp
   src/platform/LinkRelay.cpp
   src/platform/SdkShaders.cpp
+  src/platform/NoticesFolder.cpp
+  src/platform/LicenseReader.cpp
   src/platform/System.cpp
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
@@ -2453,6 +2455,7 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/native/PluginLibraries.cpp
   src/runtime/SystemFontReader.cpp
   src/runtime/SystemFontsService.cpp
+  src/runtime/NoticesService.cpp
   src/runtime/AccessibilityService.cpp
   src/runtime/UserDataService.cpp
   src/runtime/SharedContainerService.cpp
@@ -2650,7 +2653,7 @@ elseif(ANDROID)
   set_source_files_properties(src/runtime/android/VideoDecoder.cpp src/runtime/android/FrameTransactions.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::web::Main` picks as the page asks.
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/web/AudioOutput.cpp src/runtime/web/Formatter.cpp src/runtime/web/PeerConnections.cpp src/runtime/web/WebSockets.cpp src/runtime/web/WebTransports.cpp src/runtime/web/AccessibilitySettings.cpp src/runtime/web/Battery.cpp src/runtime/web/Bridge.cpp src/runtime/web/Displays.cpp src/runtime/web/Editor.cpp src/runtime/web/Exports.cpp src/runtime/web/GlColorSpace.cpp src/runtime/web/GlContextLoss.cpp src/runtime/web/Languages.cpp src/runtime/web/Main.cpp src/runtime/web/NativeListeners.cpp src/runtime/web/NativeViews.cpp src/runtime/web/Network.cpp src/runtime/web/OpenedFiles.cpp src/runtime/web/Outputs.cpp src/runtime/web/Page.cpp src/runtime/web/Services.cpp src/runtime/web/StoreFiles.cpp src/runtime/web/Streams.cpp src/runtime/web/SystemObserver.cpp src/runtime/web/TextInput.cpp src/runtime/web/Theme.cpp src/runtime/web/TimeZone.cpp src/runtime/web/VideoDecoder.cpp src/runtime/web/xr/Runtime.cpp src/runtime/web/xr/Session.cpp src/runtime/worker/GlContext.cpp src/runtime/worker/Runtime.cpp src/runtime/worker/Window.cpp src/runtime/worker/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/web/AudioOutput.cpp src/runtime/web/Formatter.cpp src/runtime/web/PeerConnections.cpp src/runtime/web/WebSockets.cpp src/runtime/web/WebTransports.cpp src/runtime/web/AccessibilitySettings.cpp src/runtime/web/Battery.cpp src/runtime/web/Bridge.cpp src/runtime/web/Displays.cpp src/runtime/web/Editor.cpp src/runtime/web/Exports.cpp src/runtime/web/GlColorSpace.cpp src/runtime/web/GlContextLoss.cpp src/runtime/web/Languages.cpp src/runtime/web/Main.cpp src/runtime/web/NativeListeners.cpp src/runtime/web/NativeViews.cpp src/runtime/web/Network.cpp src/runtime/web/Notices.cpp src/runtime/web/OpenedFiles.cpp src/runtime/web/Outputs.cpp src/runtime/web/Page.cpp src/runtime/web/Services.cpp src/runtime/web/StoreFiles.cpp src/runtime/web/Streams.cpp src/runtime/web/SystemObserver.cpp src/runtime/web/TextInput.cpp src/runtime/web/Theme.cpp src/runtime/web/TimeZone.cpp src/runtime/web/VideoDecoder.cpp src/runtime/web/xr/Runtime.cpp src/runtime/web/xr/Session.cpp src/runtime/worker/GlContext.cpp src/runtime/worker/Runtime.cpp src/runtime/worker/Window.cpp src/runtime/worker/WindowService.cpp)
 else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/linux/Accessibility.cpp src/runtime/linux/AccessibilitySettings.cpp src/runtime/linux/AudioPorts.cpp src/runtime/linux/AudioRoute.cpp src/runtime/linux/Battery.cpp src/runtime/linux/X11ChildWindows.cpp src/runtime/linux/X11Desktop.cpp src/runtime/linux/Fonts.cpp src/runtime/linux/Glib.cpp src/runtime/linux/Gstreamer.cpp src/runtime/linux/Languages.cpp src/runtime/linux/Links.cpp src/runtime/linux/Main.cpp src/runtime/linux/Memory.cpp src/runtime/linux/Network.cpp src/runtime/linux/PowerSaving.cpp src/runtime/linux/Services.cpp src/runtime/linux/SessionBus.cpp src/runtime/linux/Signal.cpp src/runtime/linux/System.cpp src/runtime/linux/Theme.cpp src/runtime/linux/TimeZone.cpp src/runtime/linux/ToldElements.cpp src/runtime/linux/VideoDecoder.cpp)
 endif()

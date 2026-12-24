@@ -267,10 +267,14 @@ A binary gives one `file` for every architecture, or `files` with the file of ea
 | `helperExecutable` | `name`, `file` or `files` | `unique` by `name` | A prebuilt executable that the product carries in the folder of the app under its `name`, such as `vendor-helper.exe`. |
 | `productFile` | `file`, `destination` | `unique` by `destination` | A file that the product carries at `destination`, a path inside the folder of the app, such as `vendor/servers.json`. |
 | `launcher` | `executable` | `exclusive` | A helper executable of the plugin that the packages, the installers and the entries of the system start instead of the app, which starts the app. |
-| `license` | `name`, `file` | `unique` by `name` | A license that the product carries in its notices, the folder `licenses/` of the app. |
+| `license` | `name`, `license`, `file` | `unique` by `name` | A license that the product carries in its [notices](../tools/distribution.md#the-notices-of-an-app), the folder `licenses/` of the app. The `name` is what it covers, `license` its SPDX name, such as `MIT` or `LicenseRef-Vendor` for a license of its own, and `file` the text. |
 
 ```json
 {"type": "productLibrary", "platforms": ["windows"], "name": "vendor.dll", "files": {"x86_64": "bin/windows/x86_64/vendor.dll", "arm64": "bin/windows/arm64/vendor.dll"}}
+```
+
+```json
+{"type": "license", "platforms": ["windows"], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "licenses/vendor-sdk.txt"}
 ```
 
 ### Apple contributions

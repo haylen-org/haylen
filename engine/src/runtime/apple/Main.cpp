@@ -17,7 +17,7 @@
 namespace haylen::platform::apple {
 
 int Main::run(int argc, char** argv) {
-    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = &Services::provide, .openBundledPackage = &Services::openBundledPackage, .appVariant = Services::getAppVariant()})) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = &Services::provide, .openBundledPackage = &Services::openBundledPackage, .openNotices = &Services::openNotices, .appVariant = Services::getAppVariant()})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
     }

@@ -4171,6 +4171,33 @@ class HaylenClipboard {
     }
 }
 
+// The notices of what the site ships lie in the folder `licenses` next to the runtime, and the page downloads each file as the app asks for it, so no page that never shows them pays for them.
+class HaylenNotices {
+    constructor(page) {
+        this.page = page;
+    }
+
+    read(id, file) {
+        this.page.gated.settle(id, async () => {
+            const address = this.page.runtimeFile("licenses/" + file.split("/").map(encodeURIComponent).join("/"));
+            try {
+                const response = await fetch(address);
+                if (!response.ok) {
+                    return HaylenNotices.failed(address, "The server answered with the status " + response.status + ".");
+                }
+
+                return { state: "granted", text: await response.text() };
+            } catch (error) {
+                return HaylenNotices.failed(address, "The browser says: " + error.message);
+            }
+        });
+    }
+
+    static failed(address, reason) {
+        return { state: "unsupported", message: "The page could not download the notice \"" + address + "\" of the app. " + reason + " Serve the folder \"licenses\" of the site next to its other files." };
+    }
+}
+
 // The orientation of the app is its lock, which the engine declares from the `orientation` of `haylen.json` as the app starts and which `window.lockOrientationAsync` changes, as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
 class HaylenOrientation {
     static kNames = ["landscape", "portrait", "any"];
@@ -6717,6 +6744,7 @@ class HaylenPage {
         this.pointerLock = new HaylenPointerLock(this);
         this.wakeLock = new HaylenWakeLock(this);
         this.clipboard = new HaylenClipboard(this);
+        this.notices = new HaylenNotices(this);
         this.screenOrientation = new HaylenOrientation(this);
         this.peerConnections = new HaylenPeerConnections(this);
         this.nativeViews = new HaylenNativeViews(this);
@@ -6984,6 +7012,10 @@ class HaylenPage {
 
     readClipboard(id) {
         this.clipboard.read(id);
+    }
+
+    readNotice(id, file) {
+        this.notices.read(id, file);
     }
 
     clipboardText() {

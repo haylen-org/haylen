@@ -1,6 +1,6 @@
 # 📖 `haylen.system`
 
-The module `haylen.system` tells what the device and its operating system are, and follows the theme, the battery, the power saving mode, the thermal state, the time zone and the languages of the system. It also offers services that every system has. It reads and writes the clipboard, whose calls the system may refuse, as the [failures](#failures) describe. Use it to know the languages the person prefers, to match the colors of the app to the system, and to do less work on a low battery, while the system saves power or while the device runs hot. Optional capabilities of the device, such as the camera, the location, opening links, vibrating, native dialogs or the controls of the system that show what the app plays, live in plugins with the permissions that they need, and the methods of the app and its plugins live in [`haylen.bridge`](bridge.md).
+The module `haylen.system` tells what the device and its operating system are, and follows the theme, the battery, the power saving mode, the thermal state, the time zone and the languages of the system. It also offers services that every system has. It reads the licenses of what the app ships, and it reads and writes the clipboard, whose calls the system may refuse, as the [failures](#failures) describe. Use it to know the languages the person prefers, to match the colors of the app to the system, and to do less work on a low battery, while the system saves power or while the device runs hot. Optional capabilities of the device, such as the camera, the location, opening links, vibrating, native dialogs or the controls of the system that show what the app plays, live in plugins with the permissions that they need, and the methods of the app and its plugins live in [`haylen.bridge`](bridge.md).
 
 ```lua
 local system = require('haylen.system')
@@ -199,6 +199,43 @@ async.spawn(function()
 end)
 ```
 
+### system.licensesAsync(options)
+
+Reads the licenses of everything that the app ships, for a screen of credits. It returns a Varn promise that resolves on a later frame with a new list, the engine and its libraries first and the plugins of the app after them. Each entry is a table:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | What the license covers, such as `'Haylen'`. |
+| `license` | string | The SPDX name of the license, such as `'MIT'`. |
+| `text` | string | The whole text of the license. |
+
+The texts are files of the app that `haylen app build` places there, as [the notices of an app](../tools/distribution.md#the-notices-of-an-app) describe. A page downloads them from the folder `licenses/` next to its `haylen.js` when the app asks, so a page that is offline or a server without the folder `licenses/` rejects the promise. A call reads the files again each time, so a screen that shows them keeps the list.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "system.licensesAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local system = require('haylen.system')
+
+async.spawn(function()
+    local licenses, message = system.licensesAsync():await()
+    if not licenses then
+        print(message)
+        return
+    end
+
+    for _, entry in ipairs(licenses) do
+        print(entry.name .. ' (' .. entry.license .. ')')
+        print(entry.text)
+    end
+end)
+```
+
 ### Failures
 
 A promise of this module that a platform or the person refuses rejects with the message, and with a table that `await` returns as its third value. The table is `{code, message, data}`, and `code` is one of these.
@@ -206,6 +243,7 @@ A promise of this module that a platform or the person refuses rejects with the 
 | Code | When |
 | --- | --- |
 | `'denied'` | The person or the platform refused the call, such as a clipboard that the person did not allow or a browser that wants an input of the person first. The message names the capability and how to allow it again. |
+| `'failed'` | A file of the licenses is missing, is damaged or did not download, and the message names it. |
 | `'unsupported'` | The platform has no such capability, with the reason, or the project of the app lacks a requirement, which `data.missing` lists as `{kind, name, file, snippet}`. |
 
 ```lua
@@ -283,4 +321,4 @@ end)
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `system.readClipboardAsync`, as its section explains. |
+| `Unknown option "<key>".` | Raised by `system.readClipboardAsync`, `system.writeClipboardAsync` and `system.licensesAsync`, as their sections explain. |

@@ -64,14 +64,14 @@ class PlayerBackendTest:
         fixture.plugin(app, "helper", ["macos", "windows", "linux"], [])
         return app
 
-    def test_the_preparation_stages_the_package_with_its_plugins_and_generates_nothing_else(self, fixture: DesktopFixture):
+    def test_the_preparation_stages_the_package_with_its_plugins_and_generates_only_the_notices(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "player")
         folders = DesktopFixture.folders(product)
         prepared = PlayerBackend(fixture.context).prepare(product, folders)
 
         assert (folders.package / "source" / "main.lua").is_file()
         assert (folders.package / "plugins" / "helper" / "plugin.json").is_file()
-        assert [path.name for path in folders.project.iterdir()] == [PreparationState.FILE]
+        assert {path.name for path in folders.project.iterdir()} == {PreparationState.FILE, "licenses"}
         assert prepared.project == folders.project
         assert not PlayerBackend(fixture.context).prepare(fixture.resolve(product.app.folder, "player"), folders).changed
 
@@ -103,7 +103,7 @@ class PlayerBackendTest:
         assert (listed.parent / library).is_file()
         backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
         command = PlayerBackendTest.RecordedRun.commands[0][0]
-        assert command[3:5] == ["--plugins", str(listed)]
+        assert command[3:7] == ["--plugins", str(listed), "--licenses", str(prepared.folders.project / "licenses")]
         assert command[-3:] == ["--", "--test", "PLG-030"]
 
     def test_the_player_has_no_release(self, fixture: DesktopFixture):
@@ -156,7 +156,16 @@ class PlayerBackendTest:
 
         command, environment = PlayerBackendTest.RecordedRun.commands[0]
         plugins = str(HostEngineParts.file(built.prepared.folders))
-        assert command == [str(product.primary.sdk.file("player")), "--dev-server", "ws://127.0.0.1:8000/development", "--plugins", plugins, str(built.path)]
+        assert command == [
+            str(product.primary.sdk.file("player")),
+            "--dev-server",
+            "ws://127.0.0.1:8000/development",
+            "--plugins",
+            plugins,
+            "--licenses",
+            str(built.prepared.folders.project / "licenses"),
+            str(built.path),
+        ]
         assert built.auxiliary == (product.primary.sdk.file("player"), HostNativeLibraries.folder(built.prepared.folders), HostEngineParts.file(built.prepared.folders))
         assert json.loads(HostEngineParts.file(built.prepared.folders).read_text(encoding="utf-8")) == {"plugins": []}
         capture = {"MTL_CAPTURE_ENABLED": "1"} if Host.system() == "macos" else {}

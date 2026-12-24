@@ -1886,6 +1886,10 @@ class HaylenPageLink {
         this.callPage("readClipboard", [id]);
     }
 
+    readNotice(id, file) {
+        this.callPage("readNotice", [id, file]);
+    }
+
     requestEveryScreen(id) {
         this.callPage("requestEveryScreen", [id]);
     }

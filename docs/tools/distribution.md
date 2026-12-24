@@ -595,12 +595,14 @@ build/apps/my-game-1a2b3c4d/windows-debug/products/
   my-game.exe             The executable of the app, with its icon, version resource and manifest.
   app/                    The package, or the manifests and shards of the protected release.
   my-glue.dll             The native libraries of the app.
+  licenses/               The notices of what the app ships.
 
 build/apps/my-game-1a2b3c4d/linux-debug/products/
   bin/my-game             A link to the executable.
   lib/my-game/my-game     The executable of the app.
   lib/my-game/app/        The package, or the manifests and shards of the protected release.
   lib/my-game/lib/        The native libraries of the app.
+  lib/my-game/licenses/   The notices of what the app ships.
   share/applications/     The desktop entry, named after the identifier.
   share/metainfo/         The AppStream metainfo.
   share/icons/hicolor/    The icons.
@@ -652,7 +654,7 @@ The metainfo of the template declares the `CC0-1.0` license for the metadata its
 
 ### Files of plugins on Windows and Linux
 
-A plugin puts prebuilt binaries and files of its own into the product with the [product contributions](../reference/plugin-json.md#product-contributions) of the core, such as the library and the helper executable of a closed SDK. The desktop backend copies a `productLibrary` beside the native libraries of the app, next to the executable on Windows and into `lib/` on Linux, where the `RUNPATH` finds it, and a `helperExecutable`, a `productFile` at its `destination` and a `license` as `licenses/<name>.txt` into the folder of the app, next to the executable on Windows and into `lib/<executable>/` on Linux. A Windows helper ends in `.exe`. No two of them, and none of them and a file of the app such as the executable or the folder `app`, take one path, so the preparation stops with both owners named. The verification of every build checks that the app holds each of them.
+A plugin puts prebuilt binaries and files of its own into the product with the [product contributions](../reference/plugin-json.md#product-contributions) of the core, such as the library and the helper executable of a closed SDK. The desktop backend copies a `productLibrary` beside the native libraries of the app, next to the executable on Windows and into `lib/` on Linux, where the `RUNPATH` finds it, and a `helperExecutable`, a `productFile` at its `destination` and a `license` among the [notices](#the-notices-of-an-app), as `licenses/<name>.txt`, into the folder of the app, next to the executable on Windows and into `lib/<executable>/` on Linux. A Windows helper ends in `.exe`. No two of them, and none of them and a file of the app such as the executable or the folder `app`, take one path, so the preparation stops with both owners named. The verification of every build checks that the app holds each of them.
 
 A `launcher` names a helper executable of its plugin that starts the app, such as the launcher of an anti-cheat. The Start menu, the desktop shortcut, the last page of the installer and the URL schemes of Windows start it, and so does `bin/<executable>` of Linux, which the desktop entry, the `.deb` and the AppImage start. The launcher starts the executable of the app with the arguments it received. The command `haylen app run` starts the executable of the app itself, so the development session reaches it.
 
@@ -1045,6 +1047,55 @@ Every binary joins an app whose other libraries the plugin never sees, so the co
 | The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores, such as `camera_scanner`, since no tool makes a symbol of a WebAssembly object local. Next to it, a side module of the same sources compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK exports, which the command checks against the list of the SDK. |
 | Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. |
 
+## The notices of an app
+
+The engine links libraries of others, such as the one that shapes text and the one that steps 3D physics. Their licenses are free, and most of them ask for one thing in return: the text of the license goes with every copy of the program. So every app that the tooling builds carries those texts in its folder `licenses/`, in every configuration and for every target, and the developer has nothing to do for it.
+
+The folder holds:
+
+- `licenses/haylen/<id>.txt`, the license of Haylen and of each library, font and table of data that the app links from the engine. A library under the Mozilla Public License 2.0 says there where its source is and which patches of the engine it carries, as that license asks.
+- `licenses/<name>.txt`, each notice that a plugin brings with the contribution [`license`](../reference/plugin-json.md#product-contributions).
+- `licenses/haylen-licenses.json`, the list of them all, each with its `name`, its `license`, which is the SPDX name such as `MIT`, and its `file`.
+
+An app carries only the licenses of what it links. A plugin that `engine.remove` of `haylen.json` leaves out leaves its licenses out too, and a C++ app without Lua carries no license of the Lua layer. The tools that run on the machine that builds never reach an app, so their licenses stay in the SDK.
+
+| Target | Folder |
+| --- | --- |
+| macOS and Mac Catalyst | `Contents/Resources/licenses/` of the app. |
+| iOS, iPadOS, tvOS and visionOS | `licenses/` of the app. |
+| Android | `licenses/` of the assets. |
+| Web | `licenses/` of the site, which a page downloads only when the app asks for it. |
+| Windows and servers | `licenses/` next to the executable. |
+| Linux | `lib/<executable>/licenses/`, next to the executable. |
+
+A screen of credits shows them with [`system.licensesAsync`](../lua-api/system.md#systemlicensesasyncoptions) in Lua and `platform::System::readLicenses` in C++, which read the notices of the engine and of the plugins alike:
+
+```lua
+local async = require('async')
+local system = require('haylen.system')
+
+async.spawn(function()
+    for _, entry in ipairs(system.licensesAsync():await() or {}) do
+        print(entry.name .. ' comes under the license ' .. entry.license .. '.')
+    end
+end)
+```
+
+```cpp
+engine.getSystem().readLicenses([](std::vector<haylen::platform::License> licenses, std::optional<haylen::core::ContractError> failure) {
+    if (failure) {
+        haylen::core::Log::warning("{}", failure->what());
+        return;
+    }
+
+    for (const haylen::platform::License& entry : licenses) {
+        haylen::core::Log::info("{} comes under the license {}.", entry.name, entry.license);
+    }
+});
+```
+
+The texts come from the pinned sources of the libraries while the engine builds, and the [SDK](../reference/haylen-sdk-json.md) lists which library or optional plugin brings each one. A project that builds its app with `haylen_add_app` in a CMake project of its own, without `haylen app build`, copies the folder `share/haylen/licenses/` of the SDK next to its executable, as `licenses/`.
+
 ## Engine SDKs of each platform
 
 Apps build against the engine SDK of their target, which `haylen sdk build` installs, and the [build guide](build.md#engine-sdks) describes what the SDK of each platform carries for apps.
@@ -1124,6 +1175,7 @@ Development mode is [hot reload](../core/lua.md#hot-reload): the running app rel
 | `--dev-server <address>` | Runs in development and connects to the development server at that WebSocket address, which pushes the saved files. The player then takes the saved files from the server alone and watches no folder, so a save never reloads twice. |
 | `--native <folder>` | Adds a folder that `native.load` searches before the folders of the platform. It may repeat. |
 | `--plugins <file>` | Loads the libraries of the plugins of the app that the file lists, with the id, the library and the entry of each one, and adds their plugins to every engine, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe. A release build ignores it with a warning, since it links its plugins in. |
+| `--licenses <folder>` | Reads the [notices of the app](#the-notices-of-an-app) from that folder, which `haylen app run` writes for an app that plays in the player of the SDK, instead of the notices of the player. A release build ignores it with a warning, since it ships its own. |
 | `--link <link>` | The link that opened the app. The process hands it to the instance of the app that runs already and ends, or plays the app with it, as [links on Windows and Linux](#links-on-windows-and-linux) describe. |
 | `--graphics-api <name>` | The graphics API that the window tries first, such as `vulkan`, before the other APIs of the build. It replaces the `window.graphicsApis` of `haylen.json`, and the web page passes the API that its address names the same way. A name that is not a graphics API fails the app, whose error screen, log and page show the reason, and an API that the build lacks logs a warning. |
 | The first argument that is not an option | The package to play, a folder or a zip. Without one, the runtime plays the package bundled with the app. A release build ignores it with a warning, since it plays only its own release. |

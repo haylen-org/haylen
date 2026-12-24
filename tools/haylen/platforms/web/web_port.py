@@ -11,6 +11,7 @@ from haylen.model.capability import Capability
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.operation import Operation
 from haylen.model.port_description import PortDescription
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
@@ -69,7 +70,7 @@ class WebPort(EnginePort):
         files = {**WebPort.slice_files(request, installed), "player": player.relative_to(request.folder).as_posix()}
         # The slice holds the graphics APIs that the engine tree built.
         built = dataclasses.replace(WebPlatform.ENGINE, graphics_apis=tree.graphics_apis())
-        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files, SdkSlice.Linkage.STATIC)
+        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files, SdkLicense.installed(installed, request.folder), SdkSlice.Linkage.STATIC)
         return folder.save(added, ())
 
     def build_dynamic_runtime(self, request: SdkRequest, folder: SdkFolder, configuration: str) -> SdkManifest:
@@ -92,7 +93,7 @@ class WebPort(EnginePort):
         files = {**WebPort.slice_files(request, installed), "player": player.relative_to(request.folder).as_posix(), "exports": exports.relative_to(request.folder).as_posix()}
 
         built = dataclasses.replace(WebPlatform.ENGINE, graphics_apis=tree.graphics_apis(), capabilities=frozenset({Capability.DYNAMIC_LIBRARIES}))
-        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files, SdkSlice.Linkage.DYNAMIC)
+        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files, SdkLicense.installed(installed, request.folder), SdkSlice.Linkage.DYNAMIC)
         return folder.save(added, ())
 
     @staticmethod

@@ -28,6 +28,7 @@ from haylen.sdk.sdk_folder import SdkFolder
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.recorded_commands import RecordedCommands
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -68,6 +69,7 @@ class DesktopPortTest:
             ):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
+            SdkLicenses.install(prefix)
 
     def test_the_desktop_sdk_holds_the_players_the_dedicated_server_the_content_tool_and_the_model_tool(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
@@ -142,6 +144,7 @@ class DesktopPortTest:
             frozenset(),
             MappingProxyType({SdkSlice.ENGINE: "lib/libhaylen.a", SdkSlice.LUA: "lib/libhaylen-lua.a"}),
             MappingProxyType({}),
+            SdkLicenses.ENTRIES,
             SdkSlice.Linkage.STATIC,
         )
 

@@ -137,7 +137,7 @@ class DesktopBackend(PlatformBackend):
             for part in project.engine_parts:
                 if part.prebuilt is not None:
                     HostNativeLibraries.copy_into(part.path(part.library(PrebuiltEnginePart.Kind.SHARED).file), native)
-        DesktopProductFiles.place(project, DesktopApp.of_product(product), native, files)
+        DesktopProductFiles.place(product, DesktopApp.of_product(product), native, files)
         tree = GeneratedTree(folders.project)
         signed = any(self.context.environment.get(name) for name in (DesktopMsix.CERTIFICATE, DesktopMsix.THUMBPRINT))
         for warning in DesktopProject(product, content, native, files, bootstrap, signed).write(tree):

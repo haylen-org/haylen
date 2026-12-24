@@ -19,6 +19,7 @@ from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
 from tests.support.fake_backend import FakeBackend
+from tests.support.sdk_licenses import SdkLicenses
 
 
 class ToolingFixture:
@@ -92,6 +93,7 @@ class ToolingFixture:
                 "capabilities": list(capabilities),
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
                 "files": {"shaders": "share/haylen/shaders"},
+                "licenses": SdkLicenses.write(folder),
                 "linkage": linkage,
             }
             for architecture in architectures

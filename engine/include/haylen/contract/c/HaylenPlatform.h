@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f2fdab7342682b52d9a659878938164af1901771eee941bb973e4e3e7c7936bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4fe9585892d47413620993803e31c444c55209495b5bf06e888b2e8ea15fc2ec`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1098,6 +1098,16 @@ typedef struct HaylenPlatformClipboardContents {
 // The id of the type of `HaylenPlatformClipboardContents`, the hash of `haylen.platform.Clipboard.Contents`.
 static const uint64_t HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE = 0xF402889B7119FCFBULL;
 
+// What a read of a file of the notices found.
+typedef struct HaylenPlatformNoticesContents {
+    HaylenStruct header;
+    HaylenString text;
+    HaylenString message;
+} HaylenPlatformNoticesContents;
+
+// The id of the type of `HaylenPlatformNoticesContents`, the hash of `haylen.platform.Notices.Contents`.
+static const uint64_t HAYLEN_PLATFORM_NOTICES_CONTENTS_TYPE = 0x7D051D79C47B144AULL;
+
 // The insets of the safe area changed, such as when the device turned, the simulation of the safe area changed, the window attached or a native view reserved an edge.
 typedef struct HaylenPlatformSafeAreaSafeAreaChanged {
     HaylenStruct header;
@@ -2049,6 +2059,15 @@ typedef struct HaylenPlatformClipboardTable {
     // Reads the text of the clipboard, asking the person first where the system does, and answers once with what it found. The platform may answer during the call or later, from any thread.
     HaylenResult (*readText)(void* self, HaylenCallback contents, HaylenError* error);
 } HaylenPlatformClipboardTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNoticesTable`.
+static const char HAYLEN_PLATFORM_NOTICES_SERVICE[] = "haylen.platform.Notices";
+
+// The notices that the product of the app carries in its folder `licenses/`: the index `haylen-licenses.json`, which lists every license by the name of its software, its SPDX name and its file, and the texts that it lists.
+typedef struct HaylenPlatformNoticesTable {
+    // Reads a file of the notices and answers once with its text or with the sentence of its failure. The engine calls it on a worker of the I/O pool, so a platform that reads files answers during the call, while a browser, which has no such worker, downloads the file and answers later.
+    HaylenResult (*read)(void* self, HaylenString file, HaylenCallback contents, HaylenError* error);
+} HaylenPlatformNoticesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSafeAreaTable`.
 static const char HAYLEN_PLATFORM_SAFE_AREA_SERVICE[] = "haylen.platform.SafeArea";

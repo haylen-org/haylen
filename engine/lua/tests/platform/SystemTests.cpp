@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
+#include "runtime/Process.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TemporaryDirectory.hpp"
 
 namespace haylen::lua::platform {
 
@@ -118,6 +121,47 @@ TEST(SystemTest, TheOwnerOrTheCancellationGivesUpAClipboardCall) {
     EXPECT_EQ(fixture.lua("return pasted"), "Island seed: 184467");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("system.readClipboardAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
+// The licenses come from the folder of notices of the product, in the order of its index, and one missing text fails the whole read with a sentence that names its file.
+TEST(SystemTest, ReadsTheLicensesOfWhatTheAppShips) {
+    test::LuaFixture fixture;
+    const test::TemporaryDirectory folder;
+    folder.write("haylen-licenses.json", R"([{"name": "Haylen", "license": "MIT", "file": "haylen/haylen.txt"}, {"name": "Buoy Kit", "license": "Zlib", "file": "ocean-kit/notice.txt"}])");
+    folder.write("haylen/haylen.txt", "Free forever.");
+    folder.write("ocean-kit/notice.txt", "Buoys by the kit.");
+    haylen::platform::Process::getCurrent().setNoticesFolder(folder.getPath());
+    // clang-format off
+    fixture.runLua(R"(
+        system, async = require('haylen.system'), require('async')
+        function read()
+            answer = nil
+            async.spawn(function()
+                local licenses, message, failure = system.licensesAsync():await()
+                if failure then
+                    answer = failure.code .. ': ' .. message
+                    return
+                end
+
+                local lines = {}
+                for index, entry in ipairs(licenses) do
+                    lines[index] = entry.name .. ' (' .. entry.license .. '): ' .. entry.text
+                end
+                answer = table.concat(lines, ' | ')
+            end)
+        end
+        read()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return answer ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return answer"), "Haylen (MIT): Free forever. | Buoy Kit (Zlib): Buoys by the kit.");
+
+    ASSERT_TRUE(std::filesystem::remove(folder.getPath() / "ocean-kit" / "notice.txt"));
+    fixture.runLua("read()");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return answer ~= nil") == "true"; }));
+    const std::string failure = fixture.lua("return answer");
+    EXPECT_TRUE(failure.starts_with("failed: ")) << failure;
+    EXPECT_NE(failure.find("ocean-kit/notice.txt"), std::string::npos) << failure;
 }
 
 } // namespace haylen::lua::platform

@@ -54,6 +54,7 @@
 #include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
+#include "runtime/web/Notices.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
 #include "runtime/web/PeerConnections.hpp"
@@ -249,6 +250,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.provide(std::move(window));
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(std::make_shared<Notices>(page)));
     runtime.provide(port::Provision::of(gamepads));
     runtime.provide(port::Provision::of(textInput));
     runtime.provide(port::Provision::of(outputs));

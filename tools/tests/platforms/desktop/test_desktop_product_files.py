@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 from typing import ClassVar
@@ -47,7 +48,7 @@ class DesktopProductFilesTest:
             {"type": "helperExecutable", "platforms": [target], "name": f"vendor-{helper}", "file": f"vendor/{helper}"},
             {"type": "launcher", "platforms": [target], "executable": f"vendor-{helper}"},
             {"type": "productFile", "platforms": [target], "file": "vendor/servers.json", "destination": "vendor/servers.json"},
-            {"type": "license", "platforms": [target], "name": "vendor-sdk", "file": "vendor/LICENSE"},
+            {"type": "license", "platforms": [target], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor/LICENSE"},
         ]
         native, files, values = DesktopProductFilesTest.prepare(fixture, contributions, target)
 
@@ -57,10 +58,35 @@ class DesktopProductFilesTest:
         assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
         assert "set(HAYLEN_APP_LAUNCHER [[vendor-helper]])" in values
 
+    @pytest.mark.parametrize(
+        ("document", "names"),
+        [
+            ({}, ["Haylen", "Window Library", "Lua", "Box2D", "vendor-sdk"]),
+            ({"engine": {"remove": ["haylen.physics2d"]}}, ["Haylen", "Window Library", "Lua", "vendor-sdk"]),
+            ({"kind": "cpp", "cpp": {"sources": ["src"]}}, ["Haylen", "Window Library", "Box2D", "vendor-sdk"]),
+        ],
+    )
+    def test_the_product_holds_the_license_of_everything_that_the_app_links_and_nothing_else(self, fixture: DesktopFixture, document: dict, names: list[str]):
+        app = fixture.app({**document, "plugins": {"vendor": {}}}, "vendor-app")
+        if "cpp" in document:
+            (app / "src").mkdir()
+            (app / "src" / "App.cpp").write_text("// The app.\n", encoding="utf-8")
+        license_of_vendor = {"type": "license", "platforms": ["linux"], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor/LICENSE"}
+        fixture.plugin(app, "vendor", ["linux"], [license_of_vendor], DesktopProductFilesTest.FILES)
+        product = fixture.resolve(app, "linux")
+        DesktopBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
+        folder = DesktopProductFiles.folder(DesktopFixture.folders(product)) / "licenses"
+
+        entries = json.loads((folder / "haylen-licenses.json").read_text(encoding="utf-8"))
+        assert [entry["name"] for entry in entries] == names
+        assert entries[-1] == {"name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor-sdk.txt"}
+        held = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+        assert held == {"haylen-licenses.json", *(entry["file"] for entry in entries)}
+
     def test_an_app_without_a_launcher_starts_its_own_executable(self, fixture: DesktopFixture):
         _, files, values = DesktopProductFilesTest.prepare(fixture, [], "linux")
 
-        assert not any(files.iterdir())
+        assert [path.name for path in files.iterdir()] == ["licenses"]
         assert "set(HAYLEN_APP_LAUNCHER [[vendor-app]])" in values
 
     @pytest.mark.parametrize(

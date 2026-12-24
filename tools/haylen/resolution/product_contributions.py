@@ -23,6 +23,12 @@ class ProductContributions:
         source: Path
         owners: tuple[str, ...]
 
+    @dataclass(frozen=True)
+    class Notice(Placed):
+        """The text of a license that plugins bring, with the SPDX name of the license."""
+
+        license: str
+
     @staticmethod
     def check(project: ResolvedProject) -> None:
         """Fails on a binary without a file for the architecture of the project, a file that does not exist, a binary that `ProductBinary` refuses for the target and a launcher that names no helper executable of its plugin. The backend of an Apple platform checks the slice that it takes of an xcframework, which only it tells apart."""
@@ -65,9 +71,12 @@ class ProductContributions:
         return tuple(ProductContributions.Placed(str(item.field("destination")), ProductContributions.source(item, kind, str(item.field("file"))), item.owners) for item in project.of_type(kind))
 
     @staticmethod
-    def licenses(project: ResolvedProject) -> tuple[ProductContributions.Placed, ...]:
+    def licenses(project: ResolvedProject) -> tuple[ProductContributions.Notice, ...]:
         kind = CoreContributions.LICENSE
-        return tuple(ProductContributions.Placed(str(item.field("name")), ProductContributions.source(item, kind, str(item.field("file"))), item.owners) for item in project.of_type(kind))
+        return tuple(
+            ProductContributions.Notice(str(item.field("name")), ProductContributions.source(item, kind, str(item.field("file"))), item.owners, str(item.field("license")))
+            for item in project.of_type(kind)
+        )
 
     @staticmethod
     def launcher(project: ResolvedProject) -> str | None:

@@ -14,6 +14,7 @@
 #include "localization/LocalTime.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractClipboard.hpp"
+#include "platform/LicenseReader.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
@@ -21,9 +22,11 @@
 namespace haylen::platform {
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
-System::System(core::Kernel& kernel, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
+System::System(core::Kernel& kernel, core::JobSystem& jobs, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), licenses(std::make_unique<LicenseReader>(jobs, RuntimeServices::find<NoticesClient>(kernel))), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
+
+System::~System() = default;
 
 const SystemInfo& System::getInfo() const noexcept {
     return info;
@@ -77,6 +80,10 @@ void System::setClipboard(std::string_view text, std::function<void(SystemAnswer
     clipboard.setText(text, ContractAnswers::make(std::move(reply)));
 }
 
+void System::readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback) {
+    licenses->read(std::move(callback));
+}
+
 // The platform may answer during the call, and the answer waits for the next pump like any other. A call without a callback, such as a copy of the UI, keeps none.
 System::Callback System::awaitReply(Callback callback) {
     const std::uint64_t id = nextRequest++;
@@ -119,7 +126,8 @@ bool System::pump() {
         callback(std::move(reply.answer), std::move(reply.text));
     }
 
-    return publishChanges() || !replies.empty();
+    const bool read = licenses->pump();
+    return publishChanges() || read || !replies.empty();
 }
 
 // The revision tells of a report without reading every value, and a value that changed back between two frames publishes nothing.

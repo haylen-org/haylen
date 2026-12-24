@@ -38,6 +38,7 @@ from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
 from haylen.platforms.player.player_prebuild import PlayerPrebuild
 from haylen.resolution.language_runtimes import LanguageRuntimes
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 class PlayerBackend(PlatformBackend):
@@ -102,7 +103,10 @@ class PlayerBackend(PlatformBackend):
         maps = PrefixMaps.of(product, folders)
         HostNativeLibraries(self.context).place(project, package, folders.build / "libraries", HostNativeLibraries.folder(folders), maps)
         HostEngineParts(self.context).place(project, package, folders.build / "engine-parts", HostEngineParts.folder(folders), maps)
-        return preparation.finish(GeneratedTree(folders.project), folders.project)
+        tree = GeneratedTree(folders.project)
+        for relative, content in ProductLicenses.files(product).items():
+            tree.write_bytes(relative, content)
+        return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
         """Checks that the SDK holds the player, which every app of this machine shares, and builds nothing."""
@@ -140,12 +144,12 @@ class PlayerBackend(PlatformBackend):
         return PlayerPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folder of the native libraries and the list of the engine parts of the plugins."""
+        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folder of the native libraries, the list of the engine parts of the plugins and the folder of the notices of the app."""
         player = product.prepared.product.primary.sdk.file("player")
         package = product.prepared.folders.package
         native = HostNativeLibraries.folder(product.prepared.folders)
         options: list[object] = ["--native", native] if any(native.iterdir()) else []
-        options += ["--plugins", HostEngineParts.file(product.prepared.folders)]
+        options += ["--plugins", HostEngineParts.file(product.prepared.folders), "--licenses", product.prepared.folders.project / ProductLicenses.FOLDER]
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             capture = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else {}
             environment = {**run.environment, **capture}

@@ -15,6 +15,7 @@ from haylen.model.engine_target import EngineTarget
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.host_tool import HostTool
 from haylen.model.port_description import PortDescription
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
@@ -114,7 +115,7 @@ class PortEngine(EnginePort):
         # The slice holds the graphics APIs that the engine tree built and the capabilities that the CMake port declares.
         built = dataclasses.replace(PortEngine.engine_target(), graphics_apis=tree.graphics_apis(), capabilities=record.capabilities)
         files = {"cmake": package.relative_to(request.folder).as_posix(), SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix()}
-        added = SdkSlice.of(built, (architecture,), EngineSdkTree.libraries(installed, request.folder), files, SdkSlice.Linkage.STATIC)
+        added = SdkSlice.of(built, (architecture,), EngineSdkTree.libraries(installed, request.folder), files, SdkLicense.installed(installed, request.folder), SdkSlice.Linkage.STATIC)
         return folder.save(added, tuple(tools))
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:

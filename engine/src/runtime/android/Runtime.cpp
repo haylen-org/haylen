@@ -51,7 +51,8 @@ jint Runtime::load(JavaVM& vm) {
     const std::optional<std::string_view> missing = Process::start({
         .name = "android",
         .provide = [&vm](RuntimePlugin& runtime) { Services::provide(runtime, vm); },
-        .openBundledPackage = &Services::openBundledPackage});
+        .openBundledPackage = &Services::openBundledPackage,
+        .openNotices = &Services::openNotices});
     // clang-format on
     if (missing) {
         core::Log::error("{}", *missing);

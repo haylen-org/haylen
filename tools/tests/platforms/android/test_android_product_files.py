@@ -25,7 +25,7 @@ class AndroidProductFilesTest:
 
     def test_each_abi_takes_its_library_and_the_assets_hold_the_files_and_licenses(self, tmp_path: Path):
         library = {"type": "productLibrary", "name": "libvendor.so", "files": {"arm64-v8a": "libs/arm64.so", "x86_64": "libs/x86_64.so"}}
-        files = [{"type": "productFile", "file": "servers.json", "destination": "vendor/servers.json"}, {"type": "license", "name": "vendor-sdk", "file": "LICENSE"}]
+        files = [{"type": "productFile", "file": "servers.json", "destination": "vendor/servers.json"}, {"type": "license", "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "LICENSE"}]
         project = AndroidProductFilesTest.project(tmp_path, [library, *files])
 
         assert (project / "app/src/main/jniLibs/arm64-v8a/libvendor.so").read_bytes() == NativeBinaries.loaded(183, 16384)

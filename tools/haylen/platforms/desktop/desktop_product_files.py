@@ -5,15 +5,14 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.folders import Folders
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.product_folders import ProductFolders
-from haylen.model.resolved_project import ResolvedProject
+from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.resolution.product_contributions import ProductContributions
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 class DesktopProductFiles:
-    """Places the binaries and files that the plugins of a Windows or Linux app put into its product: the libraries with the native libraries of the app, which Windows finds beside the executable and Linux in the folder `lib` of the app, and the helper executables, the files and the licenses in a folder that the project installs into the folder of the app, with the licenses under `licenses/`. No two of them, and none of them and a file of the app, take one path."""
-
-    LICENSES = "licenses"
+    """Places the binaries and files that the plugins of a Windows or Linux app put into its product, with the notices of what the app ships: the libraries with the native libraries of the app, which Windows finds beside the executable and Linux in the folder `lib` of the app, and the helper executables, the files and the licenses in a folder that the project installs into the folder of the app, with the licenses under `licenses/`. No two of them, and none of them and a file of the app, take one path."""
 
     @staticmethod
     def folder(folders: ProductFolders) -> Path:
@@ -21,12 +20,13 @@ class DesktopProductFiles:
         return folders.build / "product"
 
     @staticmethod
-    def place(project: ResolvedProject, app: DesktopApp, native: Path, folder: Path) -> None:
+    def place(product: ResolvedProduct, app: DesktopApp, native: Path, folder: Path) -> None:
         """Copies the libraries into `native`, beside the native libraries of the app, and every other file into `folder`, which it empties first."""
         Folders.remove(folder)
         folder.mkdir(parents=True)
+        project = product.primary
         windows = project.platform == "windows"
-        own = {f"{app.executable}.exe", "app", DesktopProductFiles.LICENSES} if windows else {app.executable, "app", "lib", DesktopProductFiles.LICENSES}
+        own = {f"{app.executable}.exe", "app", ProductLicenses.FOLDER} if windows else {app.executable, "app", "lib", ProductLicenses.FOLDER}
         taken = {name: ("the app", False) for name in own}
         libraries = {path.name: ("a native library of the app", False) for path in native.iterdir()}
         if windows:
@@ -43,8 +43,10 @@ class DesktopProductFiles:
         for item in ProductContributions.files(project):
             DesktopProductFiles.claim(taken, item.name, CoreContributions.PRODUCT_FILE, item)
             DesktopProductFiles.copy(item.source, folder / item.name, executable=False)
-        for notice in ProductContributions.licenses(project):
-            DesktopProductFiles.copy(notice.source, folder / DesktopProductFiles.LICENSES / f"{notice.name}{notice.source.suffix or '.txt'}", executable=False)
+        for relative, content in ProductLicenses.files(product).items():
+            path = folder / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
 
     @staticmethod
     def claim(taken: dict[str, tuple[str, bool]], path: str, kind: str, placed: ProductContributions.Placed) -> None:

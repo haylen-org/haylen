@@ -14,11 +14,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/ClipboardClient.hpp"
+#include "haylen/platform/License.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
@@ -27,10 +29,13 @@
 
 namespace haylen::core {
 class EventBus;
+class JobSystem;
 class Kernel;
 } // namespace haylen::core
 
 namespace haylen::platform {
+
+class LicenseReader;
 
 // The operating system of the device as the app sees it: what the device is, its theme, its battery, its power saving mode, its thermal state, its time zone and the languages the person prefers, and the services it offers apps. The engine owns it and publishes `systemThemeChanged`, `batteryChanged`, `powerSavingChanged`, `thermalStateChanged`, `timeZoneChanged` and `systemLanguagesChanged` once per change. Every method runs on the frame thread, and so does every callback.
 class System final {
@@ -89,8 +94,9 @@ class System final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    // The info comes from the services of the platform in the kernel, with the name of the GPU the graphics device runs on.
-    System(core::Kernel& kernel, core::EventBus& events, std::string gpuName);
+    // The info comes from the services of the platform in the kernel, with the name of the GPU the graphics device runs on. The licenses read on the I/O pool of the job system.
+    System(core::Kernel& kernel, core::JobSystem& jobs, core::EventBus& events, std::string gpuName);
+    ~System();
 
     System(const System&) = delete;
     System& operator=(const System&) = delete;
@@ -119,10 +125,13 @@ class System final {
     // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key.
     void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
 
+    // Reads the licenses of what the app ships, the ones of its plugins included, for a screen that shows its credits, and calls back at a later pump with the whole list in the order of the notices, or with no license and the reason: `HAYLEN_RESULT_UNSUPPORTED` where the platform hands the app no file of its notices, and `HAYLEN_RESULT_FAILED` when a file is missing or did not download.
+    void readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback);
+
     // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window.
     [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback);
 
-    // Delivers the answers the platform gave since the last pump and publishes the changes of the theme, the battery, the power saving, the thermal state, the time zone and the languages, and returns whether it delivered or published anything. The engine calls it at the start of every frame.
+    // Delivers the answers and the licenses the platform gave since the last pump and publishes the changes of the theme, the battery, the power saving, the thermal state, the time zone and the languages, and returns whether it delivered or published anything. The engine calls it at the start of every frame.
     bool pump();
 
   private:
@@ -151,6 +160,7 @@ class System final {
     core::EventBus& events;
     SystemStateClient reports;
     ClipboardClient clipboard;
+    std::unique_ptr<LicenseReader> licenses;
     SystemInfo info;
     std::uint64_t revision = 0;
     Theme theme;

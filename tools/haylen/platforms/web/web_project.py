@@ -29,6 +29,7 @@ from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_splash import WebSplash
 from haylen.resolution.product_contributions import ProductContributions
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 @dataclass(frozen=True)
@@ -286,17 +287,15 @@ class WebProject:
         return parts, files
 
     def product_files(self, files: dict[str, tuple[bytes, int | None]]) -> dict[str, tuple[bytes, int | None]]:
-        """The files and the licenses that plugins put into the site, the licenses under `licenses/`, which never take a file that the site holds or the folder of the runtime."""
+        """The files that plugins put into the site and the notices of what the app ships, under `licenses/`, which never take a file that the site holds or the folder of the runtime."""
         placed: dict[str, tuple[bytes, int | None]] = {}
         primary = self.product.primary
         for item in ProductContributions.files(primary):
-            if item.name in files or item.name in WebPlatform.PLAYER_FILES or item.name.split("/", 1)[0] in (WebProject.RUNTIME, "licenses"):
+            if item.name in files or item.name in WebPlatform.PLAYER_FILES or item.name.split("/", 1)[0] in (WebProject.RUNTIME, ProductLicenses.FOLDER):
                 owners = " and ".join(f'the plugin "{owner}"' for owner in item.owners)
                 raise InvalidManifestError(f'The "productFile" "{item.name}" of {owners} takes a path that the site holds itself. Give it another destination.')
             placed[item.name] = (item.source.read_bytes(), None)
-        for notice in ProductContributions.licenses(primary):
-            placed[f"licenses/{notice.name}{notice.source.suffix or '.txt'}"] = (notice.source.read_bytes(), None)
-        return placed
+        return placed | {relative: (content, None) for relative, content in ProductLicenses.files(self.product).items()}
 
     def cmake(self) -> str:
         """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts and the libraries of the plugins."""

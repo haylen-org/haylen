@@ -3,12 +3,15 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "core/EventsBinding.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -16,6 +19,7 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/License.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "platform/SystemAnswerBinding.hpp"
@@ -107,6 +111,42 @@ int SystemBinding::setClipboard(lua_State* L) {
     return 1;
 }
 
+// Returns a promise that resolves on a later frame with a list of `{name, license, text}`, in the order of the notices of the app.
+int SystemBinding::licenses(lua_State* L) {
+    lua::Promise::checkOptions(L, 1);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    // clang-format off
+    engine.getSystem().readLicenses([promise](std::vector<haylen::platform::License> found, const std::optional<haylen::core::ContractError>& failure) {
+        if (failure) {
+            promise.reject({.code = std::string(haylen::core::ContractError::getResultName(failure->getResult())), .message = failure->what()});
+            return;
+        }
+
+        promise.resolveWith([found = std::move(found)](lua_State* state) { pushLicenses(state, found); });
+    });
+    // clang-format on
+    promise.tie(L, 1, "system.licensesAsync");
+    promise.push(L);
+    return 1;
+}
+
+void SystemBinding::pushLicenses(lua_State* L, const std::vector<haylen::platform::License>& licenses) {
+    lua_createtable(L, static_cast<int>(licenses.size()), 0);
+    for (std::size_t index = 0; index < licenses.size(); ++index) {
+        const haylen::platform::License& license = licenses[index];
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, license.name);
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, license.license);
+        lua_setfield(L, -2, "license");
+        lua::Stack::push(L, license.text);
+        lua_setfield(L, -2, "text");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
 int SystemBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"info", &lua::Binding::native<&info>},
@@ -118,6 +158,7 @@ int SystemBinding::open(lua_State* L) {
         {"languages", &lua::Binding::native<&languages>},
         {"readClipboardAsync", &lua::Binding::native<&clipboard>},
         {"writeClipboardAsync", &lua::Binding::native<&setClipboard>},
+        {"licensesAsync", &lua::Binding::native<&licenses>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

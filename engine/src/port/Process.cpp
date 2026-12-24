@@ -25,6 +25,7 @@ void Process::start(Runtime runtime) {
             }
         },
         .openBundledPackage = std::move(runtime.openBundledPackage),
+        .openNotices = std::move(runtime.openNotices),
     };
     // clang-format on
     if (const std::optional<std::string_view> missing = platform::Process::start(process)) {

@@ -411,9 +411,14 @@ class CoreContributions:
         notice = {
             "type": "object",
             "additionalProperties": False,
-            "required": ["name", "file"],
+            "required": ["name", "license", "file"],
             "properties": {
                 "name": {**CoreContributions.NAME, "description": 'The name of the software that the license covers, such as "vendor-sdk".'},
+                "license": {
+                    "type": "string",
+                    "pattern": r"^[A-Za-z0-9.+()-]+( [A-Za-z0-9.+()-]+)*$",
+                    "description": 'The SPDX name of the license, such as "MIT", or "LicenseRef-" with a name of its own for a license that SPDX does not list.',
+                },
                 "file": {**CoreContributions.RELATIVE, "description": "The text of the license, a path inside the plugin folder."},
             },
         }

@@ -22,6 +22,7 @@ from haylen.model.selected_sdk import SelectedSdk
 from haylen.model.shader_features import ShaderFeatures
 from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.shader_compiler import ShaderCompiler
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -63,6 +64,7 @@ class AppShadersTest:
             "capabilities": [],
             "linkage": "static",
             "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
+            "licenses": SdkLicenses.write(folder),
         }
         tool = {"name": "port-shaders.cmake", "system": Host.system(), "architecture": Host.architecture(), "path": "bin/port-shaders.cmake"}
         document = {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b1c55df33b8883a099b25419370eb79657b40b8865b03fb5469ec36819667523`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c5f80b84abb35072c01a7fbc73794e752668d82997a8a0217d5d72829419f292`.
 #pragma once
 
 #include <array>
@@ -123,6 +123,7 @@
 #include "haylen/lua/platform/NativeViewMakersClientBinding.hpp"
 #include "haylen/lua/platform/NativeViewsClientBinding.hpp"
 #include "haylen/lua/platform/NetworkClientBinding.hpp"
+#include "haylen/lua/platform/NoticesClientBinding.hpp"
 #include "haylen/lua/platform/OutputsClientBinding.hpp"
 #include "haylen/lua/platform/PeerConnectionClientBinding.hpp"
 #include "haylen/lua/platform/PeerConnectionsClientBinding.hpp"
@@ -329,6 +330,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::DeviceScreenClientBinding::kMetatable, haylen::lua::platform::DeviceScreenClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DesktopClientBinding::kMetatable, haylen::lua::platform::DesktopClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ClipboardClientBinding::kMetatable, haylen::lua::platform::ClipboardClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::NoticesClientBinding::kMetatable, haylen::lua::platform::NoticesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SafeAreaClientBinding::kMetatable, haylen::lua::platform::SafeAreaClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::GamepadsClientBinding::kMetatable, haylen::lua::platform::GamepadsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::TextInputClientBinding::kMetatable, haylen::lua::platform::TextInputClientBinding::getMethods());

@@ -3711,6 +3711,36 @@
       ]
     },
     {
+      "name": "Notices",
+      "kind": "singleton",
+      "documentation": "The notices that the product of the app carries in its folder `licenses/`: the index `haylen-licenses.json`, which lists every license by the name of its software, its SPDX name and its file, and the texts that it lists.",
+      "lua": {"module": "haylen.system"},
+      "absent": "This platform hands the app no file of its notices, so the app cannot read the licenses of what it ships.",
+      "structs": [
+        {
+          "name": "Contents",
+          "documentation": "What a read of a file of the notices found.",
+          "failure": {"message": "message"},
+          "fields": [
+            {"name": "text", "type": "string", "documentation": "The text of the file in UTF-8, empty when the read failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why the read failed, or an empty text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "read",
+          "documentation": "Reads a file of the notices and answers once with its text or with the sentence of its failure. The engine calls it on a worker of the I/O pool, so a platform that reads files answers during the call, while a browser, which has no such worker, downloads the file and answers later.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "file", "type": "string", "documentation": "The path of the file in the folder `licenses/`, such as `haylen-licenses.json`."},
+            {"name": "contents", "type": "callback<Contents>", "documentation": "The callback that receives what the file holds, from any thread."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "SafeArea",
       "kind": "singleton",
       "documentation": "The safe area of the window, which the interface of the app keeps inside: the safe area of the screen around the app, or of its simulation, widened on each edge by what the native views of plugins reserve there, and the whole window while the app has no window to show. The engine provides it for every platform.",

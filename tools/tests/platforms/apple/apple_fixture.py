@@ -14,6 +14,7 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.platforms.apple.apple_backend import AppleBackend
@@ -29,6 +30,7 @@ from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.xcodegen import XcodeGen
 from tests.support.native_binaries import NativeBinaries
 from tests.support.recorded_commands import RecordedCommands
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -95,13 +97,14 @@ class AppleFixture:
         shutil.copytree(engine / AppleSdkFiles.SWIFT_HELPERS_NAME, folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
         settings = {"frameworks": AppleFixture.FRAMEWORKS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
         (folder / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps(settings), encoding="utf-8")
+        licenses = tuple(SdkLicense.parse(entry) for entry in SdkLicenses.write(folder))
         slices = []
         for target in ApplePlatform.ALL:
             libraries = {
                 SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{target.slice}/{AppleSdkFiles.LIBRARY_NAME}",
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{target.slice}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
-            slices.append(SdkSlice.of(target.engine_target(), tuple(target.target.architectures), libraries, {}, SdkSlice.Linkage.STATIC).describe())
+            slices.append(SdkSlice.of(target.engine_target(), tuple(target.target.architectures), libraries, {}, licenses, SdkSlice.Linkage.STATIC).describe())
         files = {
             AppleSdkFiles.FRAMEWORK: AppleSdkFiles.FRAMEWORK_NAME,
             AppleSdkFiles.LUA: AppleSdkFiles.LUA_NAME,

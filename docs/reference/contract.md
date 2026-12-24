@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 300 of the contract.
+The engine follows version 301 of the contract.
 
 ## The context ai
 
@@ -11124,6 +11124,27 @@ What a read of the clipboard found.
 | --- | --- | --- |
 | `answer` | `struct<Answer>` | Whether the system let the app read the clipboard. |
 | `text` | `string` | The text of the clipboard, empty unless the answer is `granted`. |
+
+### `haylen.platform.Notices`
+
+A singleton service. The notices that the product of the app carries in its folder `licenses/`: the index `haylen-licenses.json`, which lists every license by the name of its software, its SPDX name and its file, and the texts that it lists. The C++ layer calls it through `platform::NoticesClient` and implements it through `platform::NoticesProvider`.
+
+Without a provider: This platform hands the app no file of its notices, so the app cannot read the licenses of what it ships.
+
+In Lua: the module `haylen.system` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read(file: string, contents: callback<Contents>)` | Nothing | `any` | `unsupported` | Reads a file of the notices and answers once with its text or with the sentence of its failure. The engine calls it on a worker of the I/O pool, so a platform that reads files answers during the call, while a browser, which has no such worker, downloads the file and answers later. |
+
+#### The struct `Notices.Contents` of platform
+
+What a read of a file of the notices found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The text of the file in UTF-8, empty when the read failed. |
+| `message` | `string` | The sentence that says why the read failed, or an empty text. |
 
 ### `haylen.platform.SafeArea`
 

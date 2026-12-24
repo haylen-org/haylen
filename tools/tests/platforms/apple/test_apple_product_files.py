@@ -46,7 +46,7 @@ class AppleProductFilesTest:
             apple,
             [
                 {"type": "productFile", "file": "data/servers.json", "destination": "vendor/servers.json"},
-                {"type": "license", "name": "vendor-sdk", "file": "LICENSE"},
+                {"type": "license", "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "LICENSE"},
                 {"type": "helperExecutable", "platforms": ["macos"], "name": "vendor-helper", "file": "vendor-helper"},
             ],
         )
@@ -60,7 +60,8 @@ class AppleProductFilesTest:
 
         project = prepared.folders.project
         assert {"path": str(project / "PluginFiles/vendor/servers.json"), "buildPhase": {"copyFiles": {"destination": "resources", "subpath": "vendor"}}, "group": "Plugins"} in sources
-        assert {"path": str(project / "PluginFiles/licenses/vendor-sdk.txt"), "buildPhase": {"copyFiles": {"destination": "resources", "subpath": "licenses"}}, "group": "Plugins"} in sources
+        assert {"path": str(project / "licenses"), "type": "folder", "buildPhase": "resources"} in sources
+        assert (project / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "The license.\n"
         helper = {
             "path": str(project / "PluginHelpers/vendor-helper"),
             "buildPhase": {"copyFiles": {"destination": "wrapper", "subpath": "Contents/Helpers"}},

@@ -10,6 +10,7 @@
 #include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
+#include "platform/NoticesFolder.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
@@ -20,7 +21,7 @@ Device::Device(std::filesystem::path directory, math::Vec2 size) : windowSize(si
 
 Process::Runtime Device::getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication, std::function<void(core::PluginSet& set)> configureProcess, std::function<std::span<const core::AppPlugins::Entry>()> appPlugins, std::function<void(NativeLibraries& libraries)> nativeLibraries) {
     // clang-format off
-    return {.name = "headless", .provide = [this](RuntimePlugin& runtime) { provide(runtime); }, .openBundledPackage = [this] { return openBundledPackage(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess), .appPlugins = std::move(appPlugins), .nativeLibraries = std::move(nativeLibraries)};
+    return {.name = "headless", .provide = [this](RuntimePlugin& runtime) { provide(runtime); }, .openBundledPackage = [this] { return openBundledPackage(); }, .openNotices = &NoticesFolder::open, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess), .appPlugins = std::move(appPlugins), .nativeLibraries = std::move(nativeLibraries)};
     // clang-format on
 }
 

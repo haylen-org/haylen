@@ -33,6 +33,9 @@ class Services final {
     static void provide(RuntimePlugin& runtime, JavaVM& vm);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
+    // Opens the folder `licenses` of the app with the notices of what it ships.
+    [[nodiscard]] static std::shared_ptr<io::Package> openNotices();
+
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:

@@ -1,6 +1,8 @@
+import dataclasses
 import json
 import plistlib
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
@@ -18,6 +20,7 @@ from haylen.model.environment_report import EnvironmentReport
 from haylen.model.operation import Operation
 from haylen.model.port_description import PortDescription
 from haylen.model.sdk_join_request import SdkJoinRequest
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
@@ -41,6 +44,17 @@ class ApplePort(EnginePort):
     FRAMEWORK_COMPONENT = "haylen-framework"
     SDK_COMPONENT = "haylen-sdk"
 
+    @dataclass(frozen=True)
+    class Slice:
+        """The files of a slice that goes into the SDK: its library and its Lua layer, its architectures, its shader packages of 3D and its licenses, whose files are whole paths."""
+
+        target: XcodeTarget
+        library: Path
+        lua: Path
+        architectures: tuple[str, ...]
+        shaders: Path
+        licenses: tuple[SdkLicense, ...]
+
     def describe(self) -> PortDescription:
         targets = tuple(target.engine_target() for target in ApplePlatform.ALL)
         return PortDescription(
@@ -61,7 +75,7 @@ class ApplePort(EnginePort):
         kept = folder.kept()
         configuration = request.configuration.value
 
-        built: dict[str, tuple[XcodeTarget, Path, Path, Path]] = {}
+        built: dict[str, ApplePort.Slice] = {}
         component: Path | None = None
         for target in targets:
             architectures = ApplePort.architectures(target, request.architectures)
@@ -72,7 +86,8 @@ class ApplePort(EnginePort):
             self.check_frameworks(target, library, components[0])
             self.check_symbols(target, library)
             lua = self.join([path / "lib" / AppleSdkFiles.LUA_LIBRARY_NAME for path in components], joined / AppleSdkFiles.LUA_LIBRARY_NAME)
-            built[target.slice] = (target, library, lua, components[0] / SdkSlice.SHADERS_FOLDER)
+            licenses = ApplePort.located(components[0], SdkLicense.installed(components[0], components[0]))
+            built[target.slice] = ApplePort.Slice(target, library, lua, architectures, components[0] / SdkSlice.SHADERS_FOLDER, licenses)
         if component is None:
             raise UnsupportedTargetError("The request names no slice of the Apple SDK to build.")
         installed = self.install_headers(component.parent, configuration)
@@ -80,7 +95,7 @@ class ApplePort(EnginePort):
         # The libraries of the slices that stay come out of the frameworks before they are made again.
         staging = request.folder.parent / f"{request.folder.name}.slices"
         Folders.remove(staging)
-        slices: dict[str, tuple[XcodeTarget, Path, Path, tuple[str, ...], Path]] = {}
+        slices: dict[str, ApplePort.Slice] = {}
         for entry in kept.slices if kept else ():
             target = ApplePlatform.of_system(entry.system, entry.environment)
             if target.slice in built:
@@ -90,9 +105,9 @@ class ApplePort(EnginePort):
             library = shutil.copy2(request.folder / entry.libraries[SdkSlice.ENGINE], copy / AppleSdkFiles.LIBRARY_NAME)
             lua = shutil.copy2(request.folder / entry.libraries[SdkSlice.LUA], copy / AppleSdkFiles.LUA_LIBRARY_NAME)
             shaders = Path(shutil.copytree(request.folder / entry.files[SdkSlice.SHADERS], copy / SdkSlice.SHADERS))
-            slices[target.slice] = (target, Path(library), Path(lua), entry.architectures, shaders)
-        for name, (target, library, lua, shaders) in built.items():
-            slices[name] = (target, library, lua, ApplePort.architectures(target, request.architectures), shaders)
+            licenses = ApplePort.copy_licenses(copy, SdkLicense.FOLDER.name, ApplePort.located(request.folder, entry.licenses))
+            slices[target.slice] = ApplePort.Slice(target, Path(library), Path(lua), entry.architectures, shaders, ApplePort.located(copy, licenses))
+        slices |= built
 
         shared = ApplePort.install_shared(request.folder, installed, component)
         manifest = self.create_sdk(request.folder, request.revision, request.configuration, slices, installed / "include", shared)
@@ -105,7 +120,7 @@ class ApplePort(EnginePort):
         if request.folder.resolve() in sources:
             raise InvalidOptionError(f"The joined SDK goes into `{Repository.shown(request.folder)}`, which holds one of the SDKs to join. Name another folder.")
 
-        slices: dict[str, tuple[XcodeTarget, Path, Path, tuple[str, ...], Path]] = {}
+        slices: dict[str, ApplePort.Slice] = {}
         for manifest in request.manifests:
             for entry in manifest.slices:
                 target = ApplePlatform.of_system(entry.system, entry.environment)
@@ -113,7 +128,8 @@ class ApplePort(EnginePort):
                     raise UnsupportedTargetError(f'More than one of the SDKs to join holds the slice "{target.slice}". Join SDKs that hold different slices.')
                 library = manifest.folder / entry.libraries[SdkSlice.ENGINE]
                 lua = manifest.folder / entry.libraries[SdkSlice.LUA]
-                slices[target.slice] = (target, library, lua, entry.architectures, manifest.folder / entry.files[SdkSlice.SHADERS])
+                licenses = ApplePort.located(manifest.folder, entry.licenses)
+                slices[target.slice] = ApplePort.Slice(target, library, lua, entry.architectures, manifest.folder / entry.files[SdkSlice.SHADERS], licenses)
 
         first = request.manifests[0]
         Folders.remove(request.folder)
@@ -133,31 +149,33 @@ class ApplePort(EnginePort):
         shared[AppleSdkFiles.LUA] = AppleSdkFiles.LUA_NAME
         return self.create_sdk(request.folder, first.revision, first.configuration, slices, first.file(AppleSdkFiles.INCLUDE), shared)
 
-    def create_sdk(
-        self, folder: Path, revision: str, configuration: Configuration, slices: dict[str, tuple[XcodeTarget, Path, Path, tuple[str, ...], Path]], include: Path, shared: dict[str, str]
-    ) -> SdkManifest:
+    def create_sdk(self, folder: Path, revision: str, configuration: Configuration, slices: dict[str, ApplePort.Slice], include: Path, shared: dict[str, str]) -> SdkManifest:
         """Creates the frameworks of an SDK folder from the libraries of its slices and writes its manifest with its shared files."""
         ordered = [slices[target.slice] for target in ApplePlatform.ALL if target.slice in slices]
         framework = folder / AppleSdkFiles.FRAMEWORK_NAME
         lua_framework = folder / AppleSdkFiles.LUA_NAME
-        self.create_framework(framework, [(library, include) for _, library, _, _, _ in ordered])
-        self.create_framework(lua_framework, [(lua, None) for _, _, lua, _, _ in ordered])
+        self.create_framework(framework, [(entry.library, include) for entry in ordered])
+        self.create_framework(lua_framework, [(entry.lua, None) for entry in ordered])
 
         identifiers = ApplePort.identifiers(framework)
         lua_identifiers = ApplePort.identifiers(lua_framework)
         entries = []
-        for target, _, _, architectures, shaders in ordered:
+        for entry in ordered:
+            target = entry.target
             key = (target.xcframework_platform, target.xcframework_variant)
             # Each slice keeps the shader packages of 3D whose Metal libraries its kind of device loads.
             kept_shaders = folder / SdkSlice.SHADERS / target.slice
             Folders.remove(kept_shaders)
-            shutil.copytree(shaders, kept_shaders)
+            shutil.copytree(entry.shaders, kept_shaders)
+            texts = f"{SdkLicense.FOLDER.name}/{target.slice}"
+            Folders.remove(folder / texts)
+            licenses = ApplePort.copy_licenses(folder, texts, entry.licenses)
             libraries = {
                 SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{identifiers[key]}/{AppleSdkFiles.LIBRARY_NAME}",
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{lua_identifiers[key]}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
             files = {SdkSlice.SHADERS: f"{SdkSlice.SHADERS}/{target.slice}"}
-            entries.append(SdkSlice.of(target.engine_target(), architectures, libraries, files, SdkSlice.Linkage.STATIC))
+            entries.append(SdkSlice.of(target.engine_target(), entry.architectures, libraries, files, licenses, SdkSlice.Linkage.STATIC))
         manifest = SdkManifest(
             folder=folder.resolve(),
             port=ApplePort.NAME,
@@ -171,6 +189,22 @@ class ApplePort(EnginePort):
         )
         manifest.save()
         return manifest
+
+    @staticmethod
+    def located(root: Path, licenses: tuple[SdkLicense, ...]) -> tuple[SdkLicense, ...]:
+        """The licenses of a folder with the whole paths of their files."""
+        return tuple(dataclasses.replace(entry, file=(root / entry.file).as_posix()) for entry in licenses)
+
+    @staticmethod
+    def copy_licenses(root: Path, folder: str, licenses: tuple[SdkLicense, ...]) -> tuple[SdkLicense, ...]:
+        """Copies the texts of licenses, which name whole paths, into a folder of `root` and returns them with their files relative to `root`."""
+        (root / folder).mkdir(parents=True, exist_ok=True)
+        copied = []
+        for entry in licenses:
+            source = Path(entry.file)
+            shutil.copy2(source, root / folder / source.name)
+            copied.append(dataclasses.replace(entry, file=f"{folder}/{source.name}"))
+        return tuple(copied)
 
     @staticmethod
     def architectures(target: XcodeTarget, requested: tuple[str, ...] | None) -> tuple[str, ...]:

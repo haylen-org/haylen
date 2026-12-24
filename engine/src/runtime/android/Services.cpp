@@ -220,6 +220,10 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     return AssetPackage::openIndexed(manager, "app");
 }
 
+std::shared_ptr<io::Package> Services::openNotices() {
+    return AssetPackage::openFlat(&Process::getCurrent().getCapabilities().get<Context>().getAssets(), "licenses");
+}
+
 std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
     return Process::getCurrent().getCapabilities().get<Context>().getFilesFolder() / std::string(identifier);
 }

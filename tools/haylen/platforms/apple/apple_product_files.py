@@ -12,15 +12,16 @@ from haylen.native.xc_framework import XcFramework
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.resolution.product_contributions import ProductContributions
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 class AppleProductFiles:
-    """The binaries and files that the plugins of an Apple app put into its bundle. A library is a Mach-O file, a framework or an xcframework, whose slice of the target the backend checks, and the app embeds and signs a dynamic one and links a static one, as the type of its Mach-O file says. The files and the licenses join the resources of the bundle, the licenses under `licenses/`, and a helper executable of macOS lies in `Contents/Helpers`, signed with the app and its hardened runtime. An Apple app links one file for all its architectures, so a binary names one file that holds them all."""
+    """The binaries and files that the plugins of an Apple app put into its bundle, with the notices of what the app ships. A library is a Mach-O file, a framework or an xcframework, whose slice of the target the backend checks, and the app embeds and signs a dynamic one and links a static one, as the type of its Mach-O file says. The files join the resources of the bundle, the notices in the folder `licenses/`, and a helper executable of macOS lies in `Contents/Helpers`, signed with the app and its hardened runtime. An Apple app links one file for all its architectures, so a binary names one file that holds them all."""
 
     FILES = "PluginFiles"
     HELPERS = "PluginHelpers"
     # The names at the root of the resources that the system or Xcode gives the bundle.
-    SYSTEM_NAMES = frozenset({"Info.plist", "Frameworks", "PlugIns", "Extensions", "_CodeSignature", "SC_Info", "PrivacyInfo.xcprivacy", "Assets.car", "licenses"})
+    SYSTEM_NAMES = frozenset({"Info.plist", "Frameworks", "PlugIns", "Extensions", "_CodeSignature", "SC_Info", "PrivacyInfo.xcprivacy", "Assets.car", ProductLicenses.FOLDER})
     VERIFY_SECONDS: ClassVar[float] = 120
 
     def __init__(self, context: ToolingContext, product: ResolvedProduct, target: XcodeTarget, tree: GeneratedTree) -> None:
@@ -49,7 +50,7 @@ class AppleProductFiles:
         return dependencies
 
     def sources(self, taken: Mapping[str, str]) -> list[dict]:
-        """The files, the licenses and the helpers as sources of the XcodeGen spec that build phases copy into the bundle, where `taken` names the owner of every name at the root of the resources that the app already holds."""
+        """The files, the notices and the helpers as sources of the XcodeGen spec that build phases copy into the bundle, where `taken` names the owner of every name at the root of the resources that the app already holds."""
         sources = []
         for item in ProductContributions.files(self.product.primary):
             root = item.name.split("/", 1)[0]
@@ -58,8 +59,9 @@ class AppleProductFiles:
                 title = ProductContributions.title(CoreContributions.PRODUCT_FILE, item)
                 raise InvalidManifestError(f'The {title} lies at "{root}" of the resources of the app, which {owner} holds. Give it another destination.')
             sources.append(self.copied(f"{AppleProductFiles.FILES}/{item.name}", item, "resources", str(PurePosixPath(item.name).parent)))
-        for notice in ProductContributions.licenses(self.product.primary):
-            sources.append(self.copied(f"{AppleProductFiles.FILES}/licenses/{notice.name}{notice.source.suffix or '.txt'}", notice, "resources", "licenses"))
+        for relative, content in ProductLicenses.files(self.product).items():
+            self.tree.write_bytes(relative, content)
+        sources.append({"path": str(self.tree.root / ProductLicenses.FOLDER), "type": "folder", "buildPhase": "resources"})
         for helper in self.binaries(CoreContributions.HELPER_EXECUTABLE):
             source = self.copied(f"{AppleProductFiles.HELPERS}/{helper.name}", helper, "wrapper", "Contents/Helpers")
             source["attributes"] = ["CodeSignOnCopy"]

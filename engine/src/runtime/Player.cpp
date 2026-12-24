@@ -99,6 +99,12 @@ void Player::prepare(int argc, char** argv, const Options& options) {
         process.getNativeLibraries().addSearchFolder(folder);
     }
 
+    if (!launchOptions.licenses.empty() && content::Bootstrap::find() != nullptr) {
+        core::Log::warning("The release build of the app ignores the notices of \"{}\", since it ships its own.", launchOptions.licenses);
+    } else if (!launchOptions.licenses.empty()) {
+        process.setNoticesFolder(launchOptions.licenses);
+    }
+
     runtime.launches.setArguments(std::move(launchOptions.arguments));
 
     if (launchOptions.development) {

@@ -10,6 +10,7 @@ from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.extension_environment import ExtensionEnvironment
+from tests.support.sdk_licenses import SdkLicenses
 
 
 @pytest.mark.port
@@ -177,6 +178,7 @@ class ExternalPortTest:
                     "linkage": "static",
                     "libraries": {"haylen": f"test-port-{architecture}/lib/libhaylen.a", "haylen-lua": f"test-port-{architecture}/lib/libhaylen-lua.a"},
                     "files": {"cmake": f"test-port-{architecture}/lib/cmake/haylen"},
+                    "licenses": SdkLicenses.write(tmp_path),
                 }
             ],
         }

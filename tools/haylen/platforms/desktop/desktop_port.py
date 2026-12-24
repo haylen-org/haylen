@@ -11,6 +11,7 @@ from haylen.extensions.engine_port import EnginePort
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.host_tool import HostTool
 from haylen.model.port_description import PortDescription
+from haylen.model.sdk_license import SdkLicense
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
@@ -104,7 +105,9 @@ class DesktopPort(EnginePort):
         }
         # The slice holds the graphics APIs that the engine tree built, which a machine without the SDK of one leaves out.
         built = dataclasses.replace(system.engine_target(), graphics_apis=tree.graphics_apis())
-        added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder, desktop=True), files, SdkSlice.Linkage.STATIC)
+        added = SdkSlice.of(
+            built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder, desktop=True), files, SdkLicense.installed(installed, request.folder), SdkSlice.Linkage.STATIC
+        )
         tools = (
             HostTool(name=DesktopPort.CONTENT_TOOL, system=system.name, architecture=Host.architecture(), path=content_tool.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.MODEL_TOOL, system=system.name, architecture=Host.architecture(), path=model_tool.relative_to(request.folder).as_posix()),

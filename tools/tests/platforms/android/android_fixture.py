@@ -21,6 +21,7 @@ from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.android_ndk import AndroidNdk
 from tests.support.native_binaries import NativeBinaries
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -59,6 +60,7 @@ class AndroidFixture:
                 "linkage": "static",
                 "libraries": {name: f"abis/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()},
                 "files": {"cmake": f"abis/{abi}/lib/cmake/haylen", "libraries": f"abis/{abi}/haylen-android.json"},
+                "licenses": SdkLicenses.write(folder, f"abis/{abi}/licenses"),
             }
             for abi in AndroidNdk.ABIS
         ]
@@ -72,7 +74,7 @@ class AndroidFixture:
             "slices": slices,
             "files": {"maven": "maven"},
         }
-        folder.mkdir(parents=True)
+        folder.mkdir(parents=True, exist_ok=True)
         (folder / SdkManifest.FILE).write_text(json.dumps(document), encoding="utf-8")
         for abi in AndroidNdk.ABIS:
             (folder / "abis" / abi).mkdir(parents=True, exist_ok=True)

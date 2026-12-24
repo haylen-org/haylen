@@ -57,7 +57,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
         });
     // clang-format on
 
-    system = std::make_unique<System>(kernel, state.events, state.graphics->getAdapterName());
+    system = std::make_unique<System>(kernel, *state.jobs, state.events, state.graphics->getAdapterName());
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(state.services), RuntimeServices::require<SystemStateClient>(kernel), state.config.accessibility.outputMirror);

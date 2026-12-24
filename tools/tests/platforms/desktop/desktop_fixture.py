@@ -23,6 +23,7 @@ from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -42,6 +43,7 @@ class DesktopFixture:
     def desktop_sdk(self) -> SdkManifest:
         folder = self.folder / "sdk" / "desktop"
         slices = []
+        licenses = SdkLicenses.write(folder)
         for system in DesktopSystem.all():
             for architecture, abi in system.architectures.items():
                 name = f"{system.name}-{architecture}"
@@ -68,6 +70,7 @@ class DesktopFixture:
                             "haylen-player": f"{name}/lib/haylen-player.o",
                         },
                         "files": {"cmake": f"{name}/lib/cmake/haylen", "player": f"{name}/bin/haylen"},
+                        "licenses": licenses,
                     }
                 )
         return DesktopFixture.manifest(folder, "desktop", slices)
@@ -101,6 +104,7 @@ class DesktopFixture:
                     "player": f"{WebPort.SLICE}/player",
                     "platform": f"{WebPort.SLICE}/share/haylen/platform/web",
                 },
+                "licenses": SdkLicenses.write(folder),
             }
         ]
         return DesktopFixture.manifest(folder, "web", slices)

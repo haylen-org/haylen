@@ -28,7 +28,7 @@ class WebProductFilesTest:
         contributions = [
             {"type": "productLibrary", "name": "libvendor.a", "file": "libvendor.a"},
             {"type": "productFile", "file": "servers.json", "destination": "vendor/servers.json"},
-            {"type": "license", "name": "vendor-sdk", "file": "LICENSE"},
+            {"type": "license", "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "LICENSE"},
         ]
         project = WebProductFilesTest.project(fixture, contributions)
 

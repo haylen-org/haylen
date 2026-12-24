@@ -33,6 +33,7 @@ from haylen.model.target_environment import TargetEnvironment
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.resolution.product_licenses import ProductLicenses
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from testport.linked_parts import LinkedParts
@@ -151,7 +152,7 @@ class PortBackend(PlatformBackend):
         return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
-        """Builds the project in the configuration of the engine SDK, whose libraries the executable links, and copies the folder of the executable with its content into the products of the app."""
+        """Builds the project in the configuration of the engine SDK, whose libraries the executable links, and copies the folder of the executable with its content and the notices of the app into the products of the app."""
         folders = prepared.folders
         configuration = prepared.product.request.engine_configuration.value
         tree = CMakeTree(self.context, PortBackend.cmake_folder(folders))
@@ -166,6 +167,7 @@ class PortBackend(PlatformBackend):
         name = PortAppProject(prepared.product, folders.package).executable
         Folders.remove(folders.products)
         shutil.copytree(tree.folder / "bin" / name, folders.products / name)
+        shutil.copytree(folders.project / ProductLicenses.FOLDER, folders.products / name / ProductLicenses.FOLDER)
         executable = PortBackend.executable(prepared.product, folders)
         components = tuple(ProductComponent(target=project.target, path=executable, kind="executable") for project in prepared.product.projects)
         return BuildProduct(prepared=prepared, path=executable.parent, kind="app", components=components, auxiliary=())

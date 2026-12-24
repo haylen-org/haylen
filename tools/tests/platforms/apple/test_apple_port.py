@@ -19,6 +19,7 @@ from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_symbol_check import AppleSymbolCheck
 from tests.support.recorded_commands import RecordedCommands
+from tests.support.sdk_licenses import SdkLicenses
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -49,6 +50,7 @@ class ApplePortTest:
             for name in ("lib/libhaylen.a", "lib/libhaylen-lua.a", "lib/cmake/haylen/haylen-config.cmake", "share/haylen/shaders/haylen-shaders/mesh3d.shader"):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
+            SdkLicenses.install(prefix)
             frameworks = {platform: [f"{platform}Kit.framework"] for platform in ("iOS", "macCatalyst", "tvOS", "visionOS", "macOS")}
             (prefix / "share" / "haylen").mkdir(parents=True, exist_ok=True)
             (prefix / "share" / "haylen" / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps({"frameworks": frameworks}), encoding="utf-8")

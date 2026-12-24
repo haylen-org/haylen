@@ -35,6 +35,7 @@
 #include "runtime/EventQueueService.hpp"
 #include "runtime/FrameDriverService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/NoticesService.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
 #include "runtime/RuntimePlugin.hpp"
 #include "runtime/native/PluginLibraries.hpp"
@@ -57,6 +58,9 @@ class Process final {
 
         // Opens the package that ships with the app, which plays when the command line names none, with the local content store of a protected release apart from the user data and in a place the system does not back up. Throws `std::runtime_error` with a sentence that says where it looked.
         std::function<std::shared_ptr<io::Package>()> openBundledPackage;
+
+        // Opens the folder `licenses` of the product with the notices of what the app ships, which a worker calls when the app reads them first. A runtime without it provides `haylen.platform.Notices` itself, such as the one of the web, which downloads the files, or leaves the app without its licenses. Throws `std::runtime_error` with a sentence that says what is missing.
+        std::function<std::shared_ptr<io::Package>()> openNotices{};
 
         std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
         std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
@@ -124,6 +128,9 @@ class Process final {
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() const {
         return bundledPackage();
     }
+
+    // Reads the notices of the app from a folder in place of the one of the product, which the player gets as `--licenses`. A runtime that downloads its notices keeps its own.
+    void setNoticesFolder(const std::filesystem::path& folder);
 
     // What the system of the process reported, which the plugin of the runtime provides as `haylen.platform.SystemState` and which the runtime reports into from any thread.
     [[nodiscard]] SystemStateService& getSystemState() noexcept {
@@ -252,6 +259,7 @@ class Process final {
     StreamsService streams{pluginStreams};
     CoversService covers{nativeOverlays};
     DataViewsService dataViews;
+    std::optional<NoticesService> notices;
     core::Kernel kernel;
 
     // The registries end their entries through the owners of the kernel, so they go before the kernel, once its shutdown ended the owners.

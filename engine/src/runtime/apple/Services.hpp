@@ -35,6 +35,9 @@ class Services final {
     static void provide(RuntimePlugin& runtime);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
+    // Opens the folder `licenses` of the app with the notices of what it ships.
+    [[nodiscard]] static std::shared_ptr<io::Package> openNotices();
+
     // The App Clip when the bundle declares one with its key `NSAppClip`, which only an App Clip of iOS holds, or else the app.
     [[nodiscard]] static core::Engine::AppVariant getAppVariant();
 
