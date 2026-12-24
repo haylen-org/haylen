@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -278,6 +279,8 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
         const gltf::Mesh::Primitive& cloud = mesh.primitives.front();
         ASSERT_TRUE(cloud.octree);
         const std::size_t count = document.accessors[*cloud.findAttribute("POSITION")].count;
+
+        // The reader refuses a node with more points than a node may hold and a table that leaves a point of the file out or names it twice.
         const graphics3d::PointOctree3D octree = graphics3d::PointOctree3D::read(document.getViewBytes(cloud.octree->bufferView), count, cloud.octree->corner, cloud.octree->size, document.file);
         for (const gltf::Mesh::Attribute& attribute : cloud.attributes) {
             EXPECT_FALSE(document.bufferViews[*document.accessors[attribute.accessor].bufferView].compression) << attribute.name;
@@ -287,6 +290,20 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
         const std::vector<float> tints = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("COLOR_0"));
         const std::vector<float> facings = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("NORMAL"));
         ASSERT_EQ(tints.size(), places.size());
+
+        // Every place that a point of the scan had is there once.
+        std::set<std::array<float, 3>> scanned;
+        std::set<std::array<float, 3>> kept;
+        const std::size_t before = mesh.primitives.size() == 1 ? kLarge : kSmall;
+        for (std::size_t value = 0; value < before * 3; value += 3) {
+            scanned.insert({positions[value], positions[value + 1], positions[value + 2]});
+        }
+        for (std::size_t value = 0; value < places.size(); value += 3) {
+            kept.insert({places[value], places[value + 1], places[value + 2]});
+        }
+
+        EXPECT_EQ(kept.size(), count);
+        EXPECT_EQ(kept, scanned);
         std::size_t mistakes = 0;
         for (const graphics3d::PointOctree3D::Node& node : octree.getNodes()) {
             const math::Box3D cube = math::Box3D{node.corner, node.corner + math::Vec3{node.size, node.size, node.size}}.expanded(1e-5F);
