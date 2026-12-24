@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -169,6 +170,30 @@ TEST_F(Ragdoll3DTest, ReadsItsPoseBackSoAnAnimationBlendsFromIt) {
 
     const animation3d::Pose3D other(std::make_shared<const animation3d::Skeleton3D>(std::vector<animation3d::Skeleton3D::Bone>{{.name = "solo"}}));
     EXPECT_EQ(refusal<std::invalid_argument>([&] { ragdoll.setPose(other, {}); }), "A 3D ragdoll takes the poses of its own skeleton.");
+}
+
+// A skeleton that a tool exported in centimeters scales its root, and an animation squashes a figure that lands and scales one that vanishes to nothing.
+TEST_F(Ragdoll3DTest, ReadsItsPoseBackUnderBonesOfAnyScale) {
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    Ragdoll3D ragdoll(world, makeOptions({}));
+    const Body3D::Transform placement{.position = {3.0F, 0.5F, -2.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 1.0F)};
+    for (const math::Vec3 scale : {math::Vec3{0.01F, 0.01F, 0.01F}, math::Vec3{1.2F, 0.7F, 1.2F}, math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{}}) {
+        animation3d::Pose3D posed(skeleton);
+        const std::span<math::Transform3D> bones = posed.getLocalTransforms();
+        bones[0].rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.3F);
+        bones[0].scale = scale;
+        bones[1].scale = {1.1F, 0.9F, 1.1F};
+        bones[3].rotation = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, 0.4F);
+        ragdoll.setPose(posed, placement);
+
+        animation3d::Pose3D read = posed;
+        const Body3D::Transform found = ragdoll.readPose(read);
+        EXPECT_NEAR(math::Vec3::distance(found.position, placement.position), 0.0F, 1.0e-4F);
+        EXPECT_NEAR(math::Quat::angleBetween(found.rotation, placement.rotation), 0.0F, 1.0e-3F);
+        for (std::size_t bone = 0; bone < bones.size(); ++bone) {
+            EXPECT_TRUE(math::Transform3D::approximately(read.getLocalTransforms()[bone], bones[bone], 1.0e-3F)) << "bone " << bone << " under a root scaled by " << scale.x;
+        }
+    }
 }
 
 TEST_F(Ragdoll3DTest, RefusesPartsThatFormNoTree) {

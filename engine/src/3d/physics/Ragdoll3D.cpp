@@ -91,8 +91,15 @@ void Ragdoll3D::check() const {
     }
 }
 
-Body3D::Transform Ragdoll3D::toBody(const math::Transform3D& value) noexcept {
+Body3D::Transform Ragdoll3D::toBody(const math::Transform3D& value) {
     return {.position = value.position, .rotation = value.rotation.getNormalized()};
+}
+
+// The scale of the bone moves the offset of its part and mirrors its turn, so both leave the way they came at any scale, zero included.
+math::Transform3D Ragdoll3D::toBone(const Built& built, math::Vec3 scale) {
+    const math::Transform3D offset = math::Transform3D{.scale = scale} * built.offset;
+    const math::Quat rotation = built.body.getRotation() * offset.rotation.getInverse();
+    return {.position = built.body.getPosition() - rotation.rotate(offset.position), .rotation = rotation, .scale = scale};
 }
 
 math::Transform3D Ragdoll3D::toTransform(const Body3D::Transform& value) noexcept {
@@ -318,8 +325,8 @@ void Ragdoll3D::driveParts(std::span<const math::Transform3D> local) {
         }
 
         const Built& parent = parts[*built.parent];
-        const math::Quat parentRotation = worlds[parent.bone].rotation * parent.offset.rotation;
-        const math::Quat childRotation = worlds[built.bone].rotation * built.offset.rotation;
+        const math::Quat parentRotation = (worlds[parent.bone] * parent.offset).rotation;
+        const math::Quat childRotation = (worlds[built.bone] * built.offset).rotation;
         const math::Quat target = (parentRotation * built.frameInParent).getInverse() * (childRotation * built.frameInChild);
         built.joint->setTargetRotation(target.getNormalized());
     }
@@ -372,27 +379,30 @@ Body3D::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
         chain = local[*above] * chain;
     }
 
-    const math::Transform3D rootWorld = toTransform(rootPart.body.getTransform()) * rootPart.offset.getInverse();
-    const Body3D::Transform placement = toBody(rootWorld * chain.getInverse());
+    const math::Transform3D bone = toBone(rootPart, chain.scale);
+    const math::Quat rotation = (bone.rotation * chain.rotation.getInverse()).getNormalized();
+    const Body3D::Transform placement{.position = bone.position - rotation.rotate(chain.position), .rotation = rotation};
     readParts(local, toTransform(placement));
     return placement;
 }
 
-// The bones keep their scale, which bodies lack, and the bones without parts keep their local transforms under the bones above them.
+// The bones keep their scale, which bodies lack, and the bones without parts keep their local transforms under the bones above them. A bone under one that is scaled to nothing keeps its position too, since every position there lands on the same place.
 void Ragdoll3D::readParts(std::span<math::Transform3D> local, const math::Transform3D& origin) const {
     const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const math::Transform3D parent = bones[bone].parent ? worlds[*bones[bone].parent] : origin;
-        if (const std::optional<std::size_t> part = partOfBone[bone]; part && parts[*part].body.isValid()) {
-            const Built& built = parts[*part];
-            worlds[bone] = toTransform(built.body.getTransform()) * built.offset.getInverse();
-            const math::Vec3 scale = local[bone].scale;
-            local[bone] = parent.getInverse() * worlds[bone];
-            local[bone].scale = scale;
+        worlds[bone] = parent * local[bone];
+        const std::optional<std::size_t> part = partOfBone[bone];
+        if (!part || !parts[*part].body.isValid()) {
             continue;
         }
 
-        worlds[bone] = parent * local[bone];
+        worlds[bone] = toBone(parts[*part], worlds[bone].scale);
+        const math::Transform3D turned{.rotation = parent.rotation.getInverse() * worlds[bone].rotation};
+        local[bone].rotation = (math::Transform3D{.scale = parent.scale} * turned).rotation;
+        if (parent.scale.x != 0.0F && parent.scale.y != 0.0F && parent.scale.z != 0.0F) {
+            local[bone].position = parent.applyInverse(worlds[bone].position);
+        }
     }
 }
 

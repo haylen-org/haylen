@@ -147,7 +147,10 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     void check() const;
     void requireLive() const;
     void requirePose(const animation3d::Pose3D& pose) const;
-    [[nodiscard]] static Body3D::Transform toBody(const math::Transform3D& value) noexcept;
+    [[nodiscard]] static Body3D::Transform toBody(const math::Transform3D& value);
+
+    // The transform in the world of the bone of a part, for the scale that the pose gives the bone, from where its body stands.
+    [[nodiscard]] static math::Transform3D toBone(const Built& built, math::Vec3 scale);
     [[nodiscard]] static math::Transform3D toTransform(const Body3D::Transform& value) noexcept;
 
     // Fills `worlds` with the transform of every bone in the world for the local transforms and the transform of the skeleton in the world.
