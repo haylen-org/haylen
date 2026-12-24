@@ -1105,6 +1105,41 @@ TEST(TimelineTest, CompletesOnceItsLongestItemLeaves) {
     }
 }
 
+// The length of a timeline is where its last item ends now, whatever its items gained since they joined.
+TEST(TimelineTest, GrowsWithTheItemsInsideIt) {
+    TweenRig rig;
+    TweenRig::Box box;
+    auto inner = std::make_shared<Timeline>();
+    auto outer = std::make_shared<Timeline>();
+    outer->append(inner);
+    outer->setAutoRemove(false);
+    inner->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
+    EXPECT_FLOAT_EQ(outer->getDuration(), 1.0F);
+
+    // It grows while it plays, and slower items take longer.
+    rig.tweens.add(outer);
+    rig.step(0.5);
+    auto slow = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(20.0)), false);
+    inner->append(slow);
+    slow->setTimeScale(0.5F);
+    EXPECT_FLOAT_EQ(outer->getDuration(), 3.0F);
+    rig.step(1.5);
+    EXPECT_DOUBLE_EQ(box.x, 15.0);
+    rig.step(1.0);
+    EXPECT_DOUBLE_EQ(box.x, 20.0);
+    EXPECT_TRUE(outer->isCompleted());
+
+    // A timeline that completed stays completed until it plays again, which then reaches the new end.
+    inner->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(30.0)), false));
+    rig.step(1.0);
+    EXPECT_TRUE(outer->isCompleted());
+    EXPECT_DOUBLE_EQ(box.x, 20.0);
+    inner->play();
+    outer->play();
+    rig.step(1.0);
+    EXPECT_DOUBLE_EQ(box.x, 30.0);
+}
+
 TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     TweenRig rig;
     TweenRig::Box first;

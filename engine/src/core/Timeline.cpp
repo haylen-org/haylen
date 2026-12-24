@@ -213,6 +213,7 @@ Timeline& Timeline::stagger(std::vector<std::shared_ptr<Tween>> tweens, float ea
     return *this;
 }
 
+// A timeline inside another one lengthens or shortens its place there too.
 void Timeline::updateDuration() {
     float end = 0.0F;
     std::fill(stepEnds.begin(), stepEnds.end(), 0.0F);
@@ -232,6 +233,9 @@ void Timeline::updateDuration() {
     }
 
     duration = end;
+    if (parent != nullptr) {
+        parent->updateDuration();
+    }
 }
 
 void Timeline::remove(const Tween& child) {
@@ -350,6 +354,7 @@ void Timeline::discard() noexcept {
 
     for (Child& child : children) {
         if (child.tween) {
+            child.tween->parent = nullptr;
             child.tween->discard();
         }
     }

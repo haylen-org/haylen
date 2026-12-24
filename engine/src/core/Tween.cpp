@@ -43,6 +43,9 @@ void Tween::setTimeScale(float value) {
     }
 
     timeScale = value;
+    if (parent != nullptr) {
+        parent->updateDuration();
+    }
 }
 
 void Tween::setTag(std::string value) {
